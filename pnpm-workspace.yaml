@@ -1,0 +1,7 @@
+packages:
+  - frontend/mobile
+  - frontend/web
+  - frontend/shared/*
+strictPeerDependencies: true
+allowBuilds:
+  esbuild@0.28.2: true

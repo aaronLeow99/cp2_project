@@ -1,0 +1,57 @@
+name: CI
+
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql+psycopg://gatherx@127.0.0.1:5432/gatherx
+      REDIS_URL: redis://127.0.0.1:6379/0
+      GATHERX_RUN_INTEGRATION: "1"
+    services:
+      postgres:
+        image: postgis/postgis:16-3.7
+        env:
+          POSTGRES_USER: gatherx
+          POSTGRES_DB: gatherx
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gatherx -d gatherx -h 127.0.0.1"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: pnpm
+      - run: uv sync --project backend --locked
+      - run: pnpm install --frozen-lockfile
+      - name: Initialise database extensions
+        run: docker exec -i ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U gatherx -d gatherx < database/init/01_extensions.sql
+      - run: make migrate
+      - run: make test
+      - run: make gen-client
+      - name: Verify checked-in OpenAPI and client
+        run: |
+          git diff --exit-code -- docs/api/openapi.json frontend/shared/api-client/src/generated
+          test -z "$(git status --porcelain -- docs/api/openapi.json frontend/shared/api-client/src/generated)"
+      - run: make lint
+      - run: pnpm --filter web build
+      - run: pnpm --filter mobile exec expo config --type public

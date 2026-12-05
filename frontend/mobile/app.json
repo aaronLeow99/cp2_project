@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "GatherX",
+    "slug": "gatherx",
+    "scheme": "gatherx",
+    "platforms": ["android"],
+    "plugins": ["expo-router"],
+    "android": { "package": "com.gatherx.app" }
+  }
+}
