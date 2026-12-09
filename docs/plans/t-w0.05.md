@@ -33,13 +33,18 @@ Reminder and attendance-finalisation tasks are keyed by the activity's `schedule
   | `processing`, `succeeded`, `failed` | untouched |
 
 - Reminder cancellation finds tasks by `rsvp_id` + kind + status, not by recomputing keys.
-- Worker: the scheduled-task payload carries `rsvp_version`; reminders read it from there.
+- Worker: `scheduled_tasks.rsvp_version` is the only source of the RSVP version for the
+  send-time check. `scheduled_tasks` has no payload column: the claim's `payload` is built from
+  the row's columns in the same `UPDATE ... RETURNING` (`outbox/repository.py` `claim_next`),
+  so it is a read of the column, not a second copy. The reminder push row then records it in
+  `notifications.rsvp_version` (T-5.02), which `send()` checks again before the push.
   Offer expiry still reads its version from its key (unchanged).
 - Attendance finalisation key `{activity_id}:label_finalise:v{schedule_version}`; cancellation
   was already by `activity_id` + kind + status. A venue change does not move it (time unchanged).
 - Reminder push key gains `:v{rsvp_version}`. A revived task keeps its id, and the push key is
   built from that id, so without the version a push left over from an earlier attempt would
-  swallow the revived one.
+  swallow the revived one. Rule for W5 (T-W5.01): email and in-app notification keys for
+  reminders end in `:v{rsvp_version}` too.
 - Design: §6.2 (bump on time or venue), §6.4 (`rsvp_version`), §10.2 (`label_finalise` key);
   two lines in ADR 0010 Consequences.
 

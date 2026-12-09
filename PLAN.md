@@ -14,8 +14,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). Next: **T-W0.04** (Q4 to Q7 in `docs/plans/t-w0.02.md` §9 before the
-  tasks they touch).
+- Track: Web (ADR 0010). Next: **T-W0.04** (with web lint), then T-W0.06 agent guardrails,
+  both before W1 (Q4 to Q7 in `docs/plans/t-w0.02.md` §9 before the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -63,6 +63,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - T-W0.02 audit questions (`docs/plans/t-w0.02.md` §9): Q1 to Q3 decided (roadmap; Q3 done in
   T-W0.05). Open: Q4 `/status` route, Q5 `shared/schemas` package, Q6 10 error codes outside
   §9.2, Q7 §7.5 wording.
+- WebSocket `/ws/activities/{id}` polls the database once per connection to re-check access
+  (`realtime/router.py:72-90`, `docs/agent-audit.md` #8): fixed in T-W4.02 (`/ws/me`). Do not
+  copy the pattern before then.
 - Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
   duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
   in flight across the deploy can be pushed twice (accepted, §10.2).
@@ -74,7 +77,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 todo | T-W0.05 done
+W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 todo | T-W0.05 done | T-W0.06 todo
 W1 foundation   T-W1.01 todo | T-W1.02 todo | T-W1.03 todo | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
