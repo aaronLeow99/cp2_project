@@ -20,3 +20,4 @@
 | 2026-12-08 | Phase 4 RSVP ExecPlan | Drafted after 37 backend tests, 12 Mobile tests, both builds, generated-contract comparison and fresh migration passed | Review decisions before T-4.01 |
 | 2026-12-08 | T-4.01 | Pending default, migration and constraints verified; 53 backend and 12 Mobile tests passed | Review T-4.02 decisions |
 | 2026-12-08 | T-4.02 | RSVP API, state machine, atomic side effects and replay verified in 77 backend tests | T-4.03 concurrent last-seat tests |
+| 2026-12-08 | T-4.04 | Durable leases, retries, Celery task through local Redis | T-4.05 |

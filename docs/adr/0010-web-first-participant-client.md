@@ -1,0 +1,42 @@
+# ADR 0010: Web-first client, share links, map-free locations
+
+- Status: Accepted 2026-12-10. D-08, D-09, D-10 await supervisor confirmation.
+- Changes: `system_design.md` 2.1 -> 3.0 (applied in place).
+
+## Context
+
+Backend Phases 2 to 5 and a web organiser console exist. The Android app has discovery, RSVP and
+push code but device checks are deferred. The full participant experience is faster to finish and
+demo on the web. New needs: share links for activities and profiles, no map or paid map API,
+user-chosen reminders by email.
+
+## Decision
+
+1. The web app becomes the full client (participants, hosts, role-gated `/admin`), built by
+   refactoring the existing console. SQLAdmin moves to `/sqladmin/`.
+2. Android is frozen (no edits). After the web track it is rebuilt from the finished web on the
+   same API. Web-track API changes are additive; `/ws/activities/{id}` and bearer auth stay. (D-07)
+3. Architecture unchanged. INV-01 to INV-18 stand; INV-19 to INV-25 added.
+4. Share links `/a/{public_slug}`, `/u/{username}` with an Open Graph renderer; previews hide
+   address, payment note, participants and chat (INV-20). Invite-only uses hashed revocable tokens. (D-08)
+5. Locations: seeded `regions` + venue address; no map UI; Maps search link for members; RQ1
+   distance from venue point else area centroid.
+6. Web check-in: host shows rotating QR, participants scan with the phone camera, host verifies
+   the rest. GPS returns with Android.
+7. User reminders (30, 60, 180 min) add to the standard reminders, identical in both arms, logged
+   separately; critical notifications never suppressed (INV-24).
+8. Show-up rate visible only to the user (avoids a reputation effect on RQ2). (D-09)
+9. Fees are information only. (D-10)
+10. Chat access derived from RSVP state, no membership table (INV-19). Leave chat = cancel RSVP.
+11. Correction: `skill` no longer imports `grouping`; it consumes `formation.result_finalised` events (§5.3).
+
+## Alternatives rejected
+
+Parallel web and Android (doubles work); embedded maps (keys, cost); chat membership table
+(drifts from RSVPs); web push (email and in-app suffice for the pilot).
+
+## Consequences
+
+One client to finish before the pilot; free reach through share links. Push, camera and GPS are
+delayed; distance precision falls to area level for venues without a point. Larger public surface,
+covered by INV-19 to INV-25 and the W7 audit.

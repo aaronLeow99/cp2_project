@@ -1,0 +1,44 @@
+# frontend/web/AGENTS.md
+
+Local rules for the web app. Root `AGENTS.md` still applies; here this file wins.
+Design: `docs/architecture/web_architecture.md`. Tasks: `docs/plans/web-roadmap.md`.
+
+## Rules
+
+1. **Refactor, do not restart.** Read the existing component before changing it. Keep working auth,
+   API wrapper and pages; move them into the structure below. Delete old code only when its
+   replacement is merged and tested.
+2. Stack is fixed (web_architecture §2). Anything else: ask first.
+3. Structure (web_architecture §3): `app/ routes/ features/<f>/{api.ts,components,hooks} components/{ui,common} lib/ styles/`.
+   Only `features/*/api.ts` calls `@gatherx/api-client` (generated, never edit).
+4. Server data only in TanStack Query. Zustand for UI state only. Filters, tabs, modals in the URL.
+5. RSVP is never optimistic; show the server error code message.
+6. Forms: React Hook Form + zod from `frontend/shared/schemas`; messages are i18n keys.
+7. Text through `t()` with JSON in `frontend/shared/i18n`; dates through `lib/time.ts`.
+8. Tokens only: no raw hex, no off-scale spacing, no inline style except computed sizes. Dark mode works.
+9. Use `components/ui` primitives; icon buttons need `aria-label`; no click handlers on `div`.
+10. Auth: cookies only, CSRF header on writes, single-flight refresh in `lib/api.ts`. Never store tokens.
+11. Realtime: one `/ws/me` socket via `lib/ws.ts`; events patch caches; send chat by REST.
+12. Chat is plain text (INV-22); never `dangerouslySetInnerHTML`. Never show `p_attend` (INV-13).
+13. Public pages (`/a/:slug`, `/u/:username`) work logged out and call no member-only endpoint.
+14. Lazy-load FullCalendar, ECharts, react-easy-crop, `/admin`.
+15. `api.ts`, schemas, formatters use no browser APIs (reused by the Android rebuild).
+16. Never import from or edit `frontend/mobile/`.
+
+## Commands
+
+```
+pnpm --filter web dev        proxy /api /ws /a /u /media to the backend
+pnpm --filter web test       Vitest
+pnpm --filter web lint       ESLint + Prettier check
+pnpm --filter web typecheck  tsc --noEmit
+pnpm --filter web e2e        Playwright (needs `make dev`)
+pnpm --filter web build
+```
+
+## Done
+
+- Component tests: happy, validation, server error, empty (MSW). Playwright when the phase exit needs it.
+- axe clean on touched routes; checked at 375 and 1440 px, light and dark; §9 checklist passes.
+- en keys complete; zh-CN and ms keys present (English placeholder marked `TODO-i18n` until T-W7.04).
+- lint, typecheck, test green; `make gen-client` leaves no diff.

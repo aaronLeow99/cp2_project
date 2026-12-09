@@ -1,0 +1,142 @@
+# PLAN.md
+
+Status board for GatherX. Agents read it at session start and update it at task end.
+
+## Rules
+
+- One task `in_progress` at a time. Status: `todo`, `in_progress`, `blocked`, `review`, `done`,
+  `deferred`, `frozen`.
+- Web tasks `T-Wx.yy`: scope and acceptance in `docs/plans/web-roadmap.md`; status here only.
+- Other tasks `T-x.yy`: one line each below; details in their ExecPlan when linked.
+- Design changes never happen here: ADR first, then `system_design.md`. `§n` = system_design section.
+- ExecPlan required for `execplan: yes` tasks (AGENTS.md section 3).
+- Session log keeps 10 lines; older lines go to `docs/plan_history.md`.
+
+## Current focus
+
+- Track: Web (ADR 0010). Next: **T-W0.02**.
+- SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
+- Frozen: all Android work (`frontend/mobile/`).
+
+## Decisions
+
+| ID | Decision | Status |
+|---|---|---|
+| D-01 | RQ2 x RQ3 2x2 factorial randomisation (§14) | pending supervisor |
+| D-02 | Attendance labels with `unknown` and organiser verification (§7.3) | pending supervisor |
+| D-03 | Pilot framed as feasibility study; effect sizes with CIs (§14.4) | pending supervisor |
+| D-04 | Hosting: Oracle Always Free vs student credit vs local server | pending |
+| D-05 | Ethics approval route and timeline | pending |
+| D-06 | Primary metric per RQ, fixed before pilot (§14.3) | pending |
+| D-07 | Web first; Android frozen and rebuilt from the finished web (ADR 0010) | accepted 2026-12-10 |
+| D-08 | Share previews hide address, payment note, participants, chat (INV-20) | default, confirm with supervisor |
+| D-09 | Show-up rate visible only to the user | default, confirm with supervisor |
+| D-10 | Fees are information only; no payment processing | default, confirm with supervisor |
+| D-11 | Python 3.14 + uv (resolves review R01) | accepted |
+
+## Known issues
+
+- Branches: `wip/phases-2-6` (af2b032, pushed) holds Phase 2 to 6 work; `web/t-w0` adds the
+  web-first docs on top (local). `main` is still empty; `foundation/stage-1` is PR #1. Local
+  branch `auth/t-2.01` is stale at ecff0a3 (owner may delete). Old `PLANS.md` retired in T-W0.01;
+  its content is in af2b032.
+- Main-branch CI not verified (PR #1 CI passed).
+- mypy: 1 error in `backend/src/gatherx/realtime/schemas.py:49` (TypeAdapter union, pre-existing in
+  af2b032). `make lint` is red until fixed.
+- `make` is not on PATH (Windows): run the Makefile commands directly. Integration tests skip
+  unless `GATHERX_RUN_INTEGRATION=1` with migrated PostgreSQL and Redis (128 pass with it).
+- uv warns that `VIRTUAL_ENV=C:\Users\User\sklearn-env` is ignored (harmless; project uses
+  `backend/.venv`). No `.gitattributes`; `core.autocrlf=true` gives LF/CRLF warnings.
+- Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
+- Device checks deferred: Android install, SecureStore, push delivery (frozen with the app).
+- T-3.03 web organiser uses a map venue picker: replaced in T-W3.01 (no map, ADR 0010).
+- Open review items: R04 grouping/skill cycle (fixed in §5.3 v3.0), R05 outbox terminal status
+  name per table (check against T-4.04 code), R06 research protocol details (T-0.05).
+- Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
+  Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
+
+## Web track (detail: docs/plans/web-roadmap.md)
+
+```
+W0 contract     T-W0.01 done | T-W0.02 todo | T-W0.03 todo | T-W0.04 todo
+W1 foundation   T-W1.01 todo | T-W1.02 todo | T-W1.03 todo | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
+W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
+W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
+W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo
+W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
+W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo
+W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo
+W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 todo
+A1 Android      frozen until W8 done (rebuild from finished web)
+```
+
+## Backend, research and app tasks
+
+Phase 0 Design freeze
+- T-0.01 confirm D-01 to D-03 with supervisor: todo (Aaron)
+- T-0.02 ERD `docs/architecture/erd.md` (§6, §8): todo
+- T-0.03 state machines `docs/architecture/state_machines.md` (§7): todo
+- T-0.04 API contract `docs/api/endpoints.md`, `websocket.md` (§9): todo
+- T-0.05 research protocols `research/protocols/` (§11 to §14): todo (human-led)
+- T-0.06 ADRs 0001 to 0009 (§2.3): todo
+
+Phase 1 Foundation: done 2026-12-05 (T-1.01 to T-1.07). T-1.08 mobile skeleton: frozen (device install deferred).
+
+Phase 2 Auth and users
+- T-2.01 auth module: review
+- T-2.02 users module: review (category lookup brought forward)
+- T-2.03 web auth (cookies, CSRF, single-flight refresh): review
+- T-2.04 mobile auth: frozen (runtime checks deferred)
+- T-2.05 security tests: done
+
+Phase 3 Activities
+- T-3.01 venues and activities model (migration 0004): done
+- T-3.02 activity API ([plan](docs/plans/t-3.02.md)): review
+- T-3.03 web organiser ([plan](docs/plans/t-3.03.md)): review; refactored in T-W3.01, T-W3.03
+- T-3.04 mobile discovery: frozen
+
+Phase 4 RSVP and waitlist ([plan](docs/plans/phase-4-rsvp.md), [T-4.02](docs/plans/t-4.02.md))
+- T-4.01 rsvps, history, EXCLUDE (migration 0005): review
+- T-4.02 state machine and lock protocol: review
+- T-4.03 concurrency tests INV-01 to INV-05: review
+- T-4.04 outbox, dispatcher, Celery, leases: review
+- T-4.05 offer expiry, capacity and time changes: review
+- T-4.06 web roster: review; mobile RSVP: frozen
+
+Phase 5 Attendance and notifications
+- T-5.01 notifications + Expo push (simulated provider): review; push delivery frozen
+- T-5.02 standard T-24h and T-2h reminders: review
+- T-5.03 QR and GPS check-in: deferred; web QR in T-W8.03
+- T-5.04 attendance labels and verification (migration 0009): review
+- T-5.05 WebSocket hub `/ws/activities/{id}`: review
+
+Phase 6 Research offline (SIDE)
+- T-6.01 synthetic generator ([plan](docs/plans/t-6.01.md)): review
+- T-6.02 Kaggle pipeline validation ([plan](docs/plans/t-6.02.md)): in_progress, waits dataset approval
+- T-6.03 point-in-time features + leakage tests (execplan: yes): todo
+- T-6.04 LR, LightGBM, CatBoost, calibration, export: todo
+- T-6.05 Poisson-binomial DP with oracle: todo (module exists in `ml/stats`)
+- T-6.06 grouping objective, random, snake, GA, property tests (execplan: yes): todo
+- T-6.07 CP-SAT benchmark, multi-seed, manifest: todo
+- T-6.08 recommendation scoring, MMR, offline harness: todo
+
+Phase 7 Research online: delivered through W8 (T-7.01 to T-7.07).
+Phase 8 Product: T-8.01 chat via W4; T-8.02, T-8.03 via T-W8.05; T-8.04 SHAP (P1) todo.
+Phase 9 Release: T-9.01 to T-9.04 via T-W8.06; T-9.05 APK frozen.
+Phase 10 Pilot and thesis: human-led.
+
+## Session log (last 10)
+
+```
+date       | task    | result                                                          | next
+2026-12-08 | T-4.05  | Scheduled expiry, capacity policy, rescheduling on PostgreSQL   | T-4.06
+2026-12-08 | T-4.06  | Mobile RSVP and Edge roster passed; 90 backend tests            | T-5.01
+2026-12-08 | T-5.01  | Device API, simulated push/receipts; 98 backend tests           | T-5.02
+2026-12-08 | T-5.02  | Standard reminders, backfill, stale suppression; 108 tests      | T-5.03
+2026-12-08 | T-5.04  | T-5.03 deferred. Attendance API, worker, 0009; 113 tests        | T-5.05
+2026-12-08 | T-5.05  | Cookie handshake, outbox, Redis delivery, access controls       | owner review
+2026-12-08 | T-6.01  | Seed 42 reproducible synthetic dataset; 121 backend tests       | T-6.02
+2026-12-08 | T-6.02  | Offline validator, 7 fixture tests, 128 backend tests           | dataset approval
+2026-12-10 | docs    | ADR 0010 web-first; docs v3.0; web track W0 to W8               | T-W0.01
+2026-12-10 | T-W0.01 | Snapshot af2b032 pushed (wip/phases-2-6); docs on web/t-w0      | T-W0.02
+```

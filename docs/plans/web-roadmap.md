@@ -1,0 +1,131 @@
+# Web roadmap (W0 to W8, then A1)
+
+Scope and acceptance of web tasks. Status lives in PLAN.md. Design: `system_design.md` v3.0,
+`web_architecture.md`. Why: ADR 0010.
+
+## Rules
+
+- **Refactor, do not restart.** The backend (Phases 2 to 5) and the web console (T-2.03, T-3.03,
+  T-4.06, T-5.04) exist. Each task names what it reuses. Move and restyle existing web code;
+  rewrite only what conflicts with the design (the map venue picker).
+- Backend changes are additive; the frozen Android app must keep working.
+- One Alembic revision per task that changes schema.
+- Done = AGENTS.md section 12 + web_architecture §9 checklist + the phase exit test.
+- SIDE research tasks must be done before the W8 task that needs them.
+
+## W0 Contract (0.5 week)
+
+| ID | Task | Acceptance |
+|---|---|---|
+| T-W0.01 | Install docs | Overwrite set committed (`AGENTS.md`, `PLAN.md`, `README.md`, `system_design.md`, `web_architecture.md`, `web-roadmap.md`, `docs/adr/0010-*.md`, `frontend/web/AGENTS.md`). Owner pushes current local work to a branch first |
+| T-W0.02 | Baseline audit | `docs/plans/t-w0.02.md`: existing web routes/components with their new route (web_architecture §4), existing endpoints and migrations, gaps vs §6 and §9. R05 checked |
+| T-W0.03 | Regions and categories | Migration: `regions`; categories `is_pilot`, `icon`, `cover_color_key`, `sort_order`, `is_active`; `venues.area_id`, `venues.location` nullable. Seeds (KL, Selangor areas with centroids; 10 categories, pilot = futsal, badminton, board games). `GET /regions`, `GET /categories` |
+| T-W0.04 | Web toolchain | Pre-approved deps installed; Vitest, Testing Library, MSW, Playwright, axe, ESLint, Prettier; `pnpm --filter web test|lint|e2e`; web job in CI |
+
+Exit: Codex can name the next task and every reused module from the repo alone.
+
+## W1 Foundation and auth (1.5 weeks)
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W1.01 | Restructure web | all existing web code | Folder structure of `frontend/web/AGENTS.md`; existing pages still work after the move; no behaviour change |
+| T-W1.02 | Design system | | `tokens.css` light and dark, Tailwind mapped, shadcn base components, `/dev/ui` (dev only) |
+| T-W1.03 | i18n and time | | i18next with `frontend/shared/i18n` (en, zh-CN, ms); `lib/time.ts`; test fails on hard-coded UI strings |
+| T-W1.04 | App shell | route guards from T-2.03 | Sidebar, rail, bottom bar per web_architecture §8; existing organiser pages reachable |
+| T-W1.05 | Email verification | T-2.01 auth, T-2.03 cookies/CSRF | `integrations/smtp` (Mailpit in dev) via outbox; verify, resend, forgot, reset; `EMAIL_NOT_VERIFIED` gate on create and join |
+| T-W1.06 | Onboarding | T-2.02 users, interests | Migration: `username`, `email_verified_at`, `bio`, `home_area_id`, `user_settings`, `username_history`; `/onboarding` (username, area, interests 1 to 5) |
+| T-W1.07 | Login QR, settings shell | | Login page QR to `/download/`; `/settings/:section` modal; Appearance and Language saved to `user_settings` |
+
+Exit (Playwright): sign up, verify in Mailpit, onboard, switch theme and language, reload `/settings/appearance`.
+
+## W2 Discovery (1.5 weeks)
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W2.01 | Activity read API | T-3.02 search | Add filters area (incl. children), price, `q` (pg_trgm), public only; `public_slug` (migration + backfill), lookup by slug; limited view for non-members (INV-20) |
+| T-W2.02 | For You ranking | | `GET /recommendations` behind `Ranker`; v0 = soonest public in pinned categories and home area; impressions and `POST /recommendations/events` (§11.2) |
+| T-W2.03 | Cards and For You page | | ActivityCard (§10 of web_architecture), search bar, area picker, tabs, category rows, skeleton, empty, error |
+| T-W2.04 | Explore | T-2.02 interests | `user_category_prefs`; 3 pinned tabs, `+` dialog, dnd-kit reorder (keyboard); filters in URL |
+| T-W2.05 | Search and area filter | | `/search?q=`; state then area picker from `/regions`; default home area |
+| T-W2.06 | Activity page | T-3.02 detail | `/a/:slug` view: time, area, venue (address and Maps link for members only), price, slots, waitlist, host |
+
+Exit: filter Badminton in Petaling Jaya this weekend, open an activity, reload keeps filters.
+
+## W3 Create, RSVP, share (2.5 weeks)
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W3.01 | Create dialog | T-3.02 create + publish, T-3.03 form | One UI action = create then publish; migration `visibility`, `payment_note`, `rsvps.is_organiser`; `host_plays`; organiser role auto-grant; area + venue fields replace the map picker; local draft; zod rules in `shared/schemas` |
+| T-W3.02 | RSVP on activity page | T-4.02 to T-4.05 | Join, waitlist, cancel (confirm), offer banner with countdown, accept; never optimistic; error codes mapped |
+| T-W3.03 | Host manage | T-4.06 roster, T-3.03 edit, T-5.04 verification | `/a/:slug/manage`: edit with version, cancel, roster, remove participant (`RSVP_BLOCKED_BY_ORGANISER`), `HOST_CANNOT_LEAVE`; old console pages retired. execplan: yes |
+| T-W3.04 | Visibility and invites | | `activity_invites` (hashed), create, list, revoke; `invite_only` join needs token; `unlisted` hidden from lists |
+| T-W3.05 | Share | | ShareDialog (copy, native share, WhatsApp, Telegram, QR); `/share/activity/{slug}`; Nginx `/a/` to OG renderer; `share_clicks` with `ref`; logged-out join-after-signup flow |
+| T-W3.06 | Core loop tests | T-4.03 | Authz matrix for every new endpoint and role; Playwright exit below |
+
+Exit: host creates paid activity with 2 slots; A joins; B waitlists; A cancels; B accepts offer;
+logged-out browser opens share link, sees no address, signs up, lands back and joins.
+
+## W4 Group chat (2 weeks)
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W4.01 | Chat API | | `chat_messages` (kind, system fields), `chat_user_state`; `GET /chats`, messages with cursors, send idempotent, read, mute; 1000 chars; 20/min; INV-19 property test |
+| T-W4.02 | `/ws/me` | T-5.05 hub | `POST /ws-tickets`; multiplex accessible activities; drop on RSVP cancel; `/ws/activities/{id}` unchanged; test through Nginx. execplan: yes |
+| T-W4.03 | System messages, lifecycle | T-4.04 outbox | joined, left, time or venue changed, cancelled; read-only on cancel and 7 days after end; daily purge at 30 days |
+| T-W4.04 | Chat UI | | List (unread, search), room (virtuoso, pending bubbles, day separators), info panel (Add = share, Mute, Remind, Leave = RSVP cancel) |
+
+Exit: two browsers exchange messages under 1 s; 30 s offline then reconnect shows gaps filled;
+Leave frees the seat and the waitlisted user gets the offer.
+
+## W5 Calendar and notifications (1.5 weeks)
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W5.01 | Email and in-app | T-5.01 notifications | Channels `email`, `in_app`; templates en, zh-CN, ms; critical kinds never suppressed (INV-24) |
+| T-W5.02 | Notification center | | `GET /notifications`, read, read-all; offer card; badge via `notification.created` |
+| T-W5.03 | User reminders | T-5.02 scheduler | `rsvp_reminders` (30, 60, 180 min), `PUT /rsvps/{id}/reminders`, defaults in `user_settings`; rescheduled on `schedule_version` |
+| T-W5.04 | Calendar | | FullCalendar month and week from `GET /users/me/rsvps` + hosted; `.ics` per activity; Google Calendar link |
+
+Exit: join, get confirmation email with `.ics`; host changes time; reminder rescheduled, update email arrives.
+
+## W6 Profile (1.5 weeks)
+
+| ID | Task | Acceptance |
+|---|---|---|
+| T-W6.01 | Profile API | `GET /users/{username}` by `profile_visibility`; `/stats` (heatmap counts, category mix); `/history` cursor; show-up rate self only (D-09) |
+| T-W6.02 | Media upload | `media_files`; avatar and banner endpoints; Pillow re-encode WebP, EXIF stripped (INV-23 tests) |
+| T-W6.03 | Profile page and edit | Banner, avatar, member since, current groups, tabs Groups, History, Stats (ECharts heatmap, radar); edit modal with crop |
+| T-W6.04 | History and dashboard | `/history` filters; Join again or Host again (prefills create); Settings > Dashboard |
+| T-W6.05 | Share profile | `/u/:username` OG; username change once per 30 days; 90-day redirect |
+
+Exit: crop a new avatar; logged-out browser sees exactly what visibility allows.
+
+## W7 Security and preferences (1.5 weeks)
+
+| ID | Task | Acceptance |
+|---|---|---|
+| T-W7.01 | MFA | TOTP setup QR, verify, disable (password + code), 10 recovery codes, login challenge |
+| T-W7.02 | Sessions and account | Sessions list and revoke; email change with verification; password change; deactivate; delete with 30-day grace |
+| T-W7.03 | Privacy | `profile_visibility`, `invite_policy` enforced server-side with tests |
+| T-W7.04 | Translation | All strings zh-CN and ms; long-string layout check |
+| T-W7.05 | Hardening audit | Authz matrix review, CSP and headers, rate limits, `docs/security/asvs-l1.md`, `pnpm audit`, `pip-audit`, axe and Lighthouse on all routes |
+
+Exit: W1 to W7 E2E green in CI; no open high findings.
+
+## W8 Research and pilot readiness (3 weeks)
+
+| ID | Task | Needs | Acceptance |
+|---|---|---|---|
+| T-W8.01 | RQ1 ranker | T-6.08, T-7.01 | Experiments module; weighted + MMR replaces v0 behind `Ranker`; contract unchanged |
+| T-W8.02 | RQ2 risk | T-6.03 to T-6.05, T-7.04, T-7.05 | Scheduled predictions, risk, interventions as research notifications; reconfirm button; INV-13 |
+| T-W8.03 | Web check-in | T-5.04 | Host screen shows rotating QR; participant scans, opens `/checkin/:token`; verification reuses T-5.04 |
+| T-W8.04 | RQ3 teams | T-6.06, T-6.07, T-7.06, T-7.07 | Host generates teams; result on activity page and as system message; match results |
+| T-W8.05 | `/admin` | T-8.02, T-8.03 | Experiments, freeze, attendance audit, moderation, pseudonymised exports |
+| T-W8.06 | Pilot readiness | T-9.01 to T-9.04 | Research consent step; prod compose, Nginx, TLS; backup and restore drill; monitoring; runbook; configs frozen |
+
+Exit: dry-run week with 5 to 10 friends; export contains every label the analysis needs.
+
+## A1 Android rebuild (after W8, not scheduled)
+
+Rebuild `frontend/mobile` from the finished web: same API, flows, `shared/i18n`, `shared/schemas`,
+tokens; add push, camera QR, GPS check-in, App Links for `/a/` and `/u/`. Detail before starting.
