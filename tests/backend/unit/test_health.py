@@ -7,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_session
-from gatherx.core.health import get_redis
+from gatherx.core.redis_client import get_redis
 from gatherx.main import app
 
 

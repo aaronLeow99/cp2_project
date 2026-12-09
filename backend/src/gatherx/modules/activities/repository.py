@@ -1,0 +1,103 @@
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import DateTime, Float, Select, func, literal, select, tuple_
+from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.orm import Session
+
+from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.activities.schemas import ActivitySearch, VenueInput
+
+type ActivityRecord = tuple[Activity, Venue, float, float]
+type ActivityCursor = tuple[datetime, UUID]
+
+
+def add_venue(session: Session, data: VenueInput) -> UUID:
+    venue = Venue(
+        id=uuid4(),
+        name=data.name,
+        address=data.address,
+        location=f"SRID=4326;POINT({data.longitude} {data.latitude})",
+    )
+    session.add(venue)
+    session.flush()
+    return venue.id
+
+
+def references_exist(session: Session, category_id: UUID, venue_id: UUID) -> bool:
+    return (
+        session.get(Category, category_id) is not None and session.get(Venue, venue_id) is not None
+    )
+
+
+def save_activity(session: Session, activity: Activity) -> None:
+    session.add(activity)
+    session.flush()
+
+
+def lock_owned_activity(session: Session, activity_id: UUID, owner_id: UUID) -> Activity | None:
+    return session.scalar(
+        select(Activity)
+        .where(Activity.id == activity_id, Activity.organiser_id == owner_id)
+        .with_for_update()
+    )
+
+
+def lock_activity(session: Session, activity_id: UUID) -> Activity | None:
+    return session.scalar(select(Activity).where(Activity.id == activity_id).with_for_update())
+
+
+def is_owned(session: Session, activity_id: UUID, user_id: UUID) -> bool:
+    return (
+        session.scalar(
+            select(Activity.id).where(
+                Activity.id == activity_id,
+                Activity.organiser_id == user_id,
+            )
+        )
+        is not None
+    )
+
+
+def booking_details(session: Session, ids: set[UUID]) -> dict[UUID, tuple[str, datetime]]:
+    activities = session.scalars(select(Activity).where(Activity.id.in_(ids)))
+    return {activity.id: (activity.title, activity.starts_at) for activity in activities}
+
+
+def _activity_view() -> Select[ActivityRecord]:
+    geometry = func.geometry(Venue.location)
+    latitude = func.ST_Y(geometry, type_=Float)
+    longitude = func.ST_X(geometry, type_=Float)
+    return select(Activity, Venue, latitude, longitude).join(Venue, Activity.venue_id == Venue.id)
+
+
+def read_activity(session: Session, activity_id: UUID) -> ActivityRecord | None:
+    return (
+        session.execute(_activity_view().where(Activity.id == activity_id)).tuples().one_or_none()
+    )
+
+
+def search_activities(
+    session: Session, filters: ActivitySearch, owner_id: UUID | None, after: ActivityCursor | None
+) -> list[ActivityRecord]:
+    start = func.lower(Activity.time_range)
+    query = _activity_view()
+    if owner_id is None:
+        query = query.where(Activity.status == "published", start > datetime.now(UTC))
+    else:
+        query = query.where(Activity.organiser_id == owner_id)
+    if filters.category_id is not None:
+        query = query.where(Activity.category_id == filters.category_id)
+    if filters.from_at is not None or filters.until_at is not None:
+        query = query.where(Activity.time_range.overlaps(Range(filters.from_at, filters.until_at)))
+    if filters.radius_m is not None:
+        centre = func.ST_GeogFromText(f"SRID=4326;POINT({filters.longitude} {filters.latitude})")
+        query = query.where(func.ST_DWithin(Venue.location, centre, filters.radius_m))
+    if after is not None:
+        query = query.where(
+            tuple_(start, Activity.id)
+            > tuple_(literal(after[0], DateTime(timezone=True)), literal(after[1]))
+        )
+    return list(
+        session.execute(query.order_by(start, Activity.id).limit(filters.limit + 1)).tuples()
+    )

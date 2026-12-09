@@ -1,0 +1,232 @@
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import case, delete, func, select, text, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from gatherx.modules.users.models import ConsentRecord, DeviceToken, User, UserInterest, UserRole
+from gatherx.modules.users.schemas import ConsentGrant, HomePoint, Interest
+
+
+def register_device(session: Session, user_id: UUID, token: str, now: datetime) -> UUID | None:
+    return session.scalar(
+        insert(DeviceToken)
+        .values(
+            id=uuid4(),
+            user_id=user_id,
+            expo_token=token,
+            push_capable=True,
+            last_seen_at=now,
+        )
+        .on_conflict_do_update(
+            index_elements=[DeviceToken.expo_token],
+            where=(DeviceToken.user_id == user_id) | DeviceToken.revoked_at.is_not(None),
+            set_={
+                "user_id": user_id,
+                "push_capable": True,
+                "last_seen_at": now,
+                "revoked_at": None,
+                "generation": DeviceToken.generation
+                + case((DeviceToken.revoked_at.is_not(None), 1), else_=0),
+            },
+        )
+        .returning(DeviceToken.id)
+    )
+
+
+def revoke_device(
+    session: Session,
+    user_id: UUID,
+    device_id: UUID,
+    now: datetime,
+    generation: int | None = None,
+) -> bool:
+    query = update(DeviceToken).where(DeviceToken.user_id == user_id, DeviceToken.id == device_id)
+    if generation is not None:
+        query = query.where(DeviceToken.generation == generation)
+    return (
+        session.scalar(
+            query.values(
+                push_capable=False,
+                revoked_at=func.coalesce(DeviceToken.revoked_at, now),
+            ).returning(DeviceToken.id)
+        )
+        is not None
+    )
+
+
+def push_registrations(session: Session, user_id: UUID) -> list[DeviceToken]:
+    return list(
+        session.scalars(
+            select(DeviceToken)
+            .join(User)
+            .where(
+                DeviceToken.user_id == user_id,
+                DeviceToken.push_capable.is_(True),
+                DeviceToken.revoked_at.is_(None),
+                User.account_status == "active",
+            )
+        )
+    )
+
+
+def push_token(session: Session, user_id: UUID, device_id: UUID, generation: int) -> str | None:
+    return session.scalar(
+        select(DeviceToken.expo_token)
+        .join(User)
+        .where(
+            DeviceToken.user_id == user_id,
+            DeviceToken.push_capable.is_(True),
+            DeviceToken.revoked_at.is_(None),
+            User.account_status == "active",
+            DeviceToken.id == device_id,
+            DeviceToken.generation == generation,
+        )
+    )
+
+
+def create_user(session: Session, email: str, password_hash: str, display_name: str) -> None:
+    user_id = session.scalar(
+        insert(User)
+        .values(id=uuid4(), email=email, password_hash=password_hash, display_name=display_name)
+        .on_conflict_do_nothing(index_elements=[User.email])
+        .returning(User.id)
+    )
+    if user_id is not None:
+        session.add(UserRole(user_id=user_id, role="participant"))
+
+
+def get_user_by_email(session: Session, email: str) -> User | None:
+    return session.scalar(select(User).where(User.email == email))
+
+
+def get_user(session: Session, user_id: UUID, *, lock: bool = False) -> User | None:
+    return session.get(User, user_id, with_for_update=lock)
+
+
+def read_roles(session: Session, user_id: UUID) -> list[str]:
+    return list(
+        session.scalars(
+            select(UserRole.role)
+            .where(
+                UserRole.user_id == user_id,
+            )
+            .order_by(UserRole.role)
+        )
+    )
+
+
+def read_interests(session: Session, user_id: UUID) -> list[UserInterest]:
+    return list(
+        session.scalars(
+            select(UserInterest)
+            .where(
+                UserInterest.user_id == user_id,
+            )
+            .order_by(UserInterest.category_id)
+        )
+    )
+
+
+def read_category_skill(session: Session, user_id: UUID, category_id: UUID) -> int | None:
+    return session.scalar(
+        select(UserInterest.self_skill).where(
+            UserInterest.user_id == user_id,
+            UserInterest.category_id == category_id,
+        )
+    )
+
+
+def display_names(session: Session, ids: set[UUID]) -> dict[UUID, str]:
+    result = session.execute(select(User.id, User.display_name).where(User.id.in_(ids)))
+    return {row.id: row.display_name for row in result}
+
+
+def read_location(session: Session, user_id: UUID) -> HomePoint | None:
+    point = session.execute(
+        text(
+            "SELECT ST_Y(home_point::geometry), ST_X(home_point::geometry) "
+            "FROM users WHERE id = :user_id AND home_point IS NOT NULL"
+        ),
+        {"user_id": user_id},
+    ).one_or_none()
+    return HomePoint(latitude=point[0], longitude=point[1]) if point is not None else None
+
+
+def write_location(session: Session, user_id: UUID, point: HomePoint | None) -> None:
+    if point is None:
+        session.execute(
+            text("UPDATE users SET home_point = NULL WHERE id = :user_id"), {"user_id": user_id}
+        )
+    else:
+        session.execute(
+            text(
+                "UPDATE users SET home_point = "
+                "ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography "
+                "WHERE id = :user_id"
+            ),
+            {
+                "user_id": user_id,
+                "latitude": round(point.latitude, 2),
+                "longitude": round(point.longitude, 2),
+            },
+        )
+
+
+def replace_interests(session: Session, user_id: UUID, interests: list[Interest]) -> None:
+    session.execute(delete(UserInterest).where(UserInterest.user_id == user_id))
+    session.add_all(
+        UserInterest(
+            user_id=user_id, category_id=interest.category_id, self_skill=interest.self_skill
+        )
+        for interest in interests
+    )
+    session.flush()
+
+
+def grant_consent(session: Session, user_id: UUID, grant: ConsentGrant) -> ConsentRecord:
+    existing = session.scalar(
+        select(ConsentRecord).where(
+            ConsentRecord.user_id == user_id,
+            ConsentRecord.consent_type == grant.consent_type,
+            ConsentRecord.consent_version == grant.consent_version,
+            ConsentRecord.withdrawn_at.is_(None),
+        )
+    )
+    if existing is not None:
+        return existing
+    result = ConsentRecord(
+        id=uuid4(),
+        user_id=user_id,
+        consent_type=grant.consent_type,
+        consent_version=grant.consent_version,
+    )
+    session.add(result)
+    session.flush()
+    return result
+
+
+def read_active_consents(session: Session, user_id: UUID) -> list[ConsentRecord]:
+    return list(
+        session.scalars(
+            select(ConsentRecord)
+            .where(ConsentRecord.user_id == user_id, ConsentRecord.withdrawn_at.is_(None))
+            .order_by(ConsentRecord.granted_at, ConsentRecord.id)
+        )
+    )
+
+
+def withdraw_consent(session: Session, user_id: UUID, consent_id: UUID) -> bool:
+    saved_id = session.scalar(
+        update(ConsentRecord)
+        .where(ConsentRecord.id == consent_id, ConsentRecord.user_id == user_id)
+        .values(
+            withdrawn_at=func.coalesce(
+                ConsentRecord.withdrawn_at,
+                func.greatest(func.now(), ConsentRecord.granted_at),
+            )
+        )
+        .returning(ConsentRecord.id)
+    )
+    return saved_id is not None

@@ -1,4 +1,3 @@
-from functools import lru_cache
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request
@@ -10,9 +9,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from gatherx.core.config import get_settings
 from gatherx.core.database import get_session
 from gatherx.core.errors import ErrorEnvelope, error_response
+from gatherx.core.redis_client import get_redis
 
 router = APIRouter(tags=["health"])
 
@@ -24,11 +23,6 @@ class Liveness(BaseModel):
 class Readiness(Liveness):
     db: Literal["ok"] = "ok"
     redis: Literal["ok"] = "ok"
-
-
-@lru_cache
-def get_redis() -> Redis:
-    return Redis.from_url(get_settings().redis_url, socket_timeout=2, socket_connect_timeout=2)
 
 
 @router.get("/health/live", operation_id="get_liveness")

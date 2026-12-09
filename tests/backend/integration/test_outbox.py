@@ -1,0 +1,137 @@
+import json
+import os
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
+from typing import cast
+from uuid import UUID, uuid4
+
+import pytest
+from redis import Redis
+from redis.client import PubSub
+from sqlalchemy import Connection, text
+from sqlalchemy.orm import Session
+
+from gatherx.core.database import get_engine
+from gatherx.core.redis_client import get_redis
+from gatherx.integrations import realtime
+from gatherx.outbox import repository, service
+from gatherx.outbox.repository import Claim, Queue
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        os.getenv("GATHERX_RUN_INTEGRATION") != "1", reason="Requires PostgreSQL and Redis"
+    ),
+]
+NOW = datetime(2030, 1, 1, tzinfo=UTC)
+
+
+@pytest.fixture
+def local_queue(monkeypatch: pytest.MonkeyPatch) -> Iterator[Connection]:
+    with get_engine().connect() as connection:
+        with connection.begin():
+            connection.execute(
+                text("CREATE TEMP TABLE outbox_events (LIKE public.outbox_events INCLUDING ALL)")
+            )
+        monkeypatch.setattr(service, "get_engine", lambda: connection)
+        try:
+            yield connection
+        finally:
+            connection.rollback()
+            with connection.begin():
+                connection.execute(text("DROP TABLE pg_temp.outbox_events"))
+
+
+def _event(conn: Connection) -> tuple[UUID, UUID]:
+    event, activity = uuid4(), uuid4()
+    with conn.begin():
+        conn.execute(
+            text("""
+            INSERT INTO outbox_events (id, event_type, event_version, aggregate_type,
+                aggregate_id, payload, correlation_id, idempotency_key, available_at)
+            VALUES (:event, 'rsvp.updated', 1, 'rsvp', :event,
+                jsonb_build_object('activity_id', CAST(:activity AS uuid)), 'fixture', :key, :now)
+        """),
+            {"event": event, "activity": activity, "key": str(event), "now": NOW},
+        )
+    return event, activity
+
+
+def test_expired_lease_may_be_reclaimed_and_stale_claim_cannot_finish(
+    local_queue: Connection,
+) -> None:
+    event, _ = _event(local_queue)
+    with Session(bind=local_queue) as session, session.begin():
+        old = repository.claim_next(session, Queue.OUTBOX, NOW)
+        assert old is not None and old.id == event
+    with Session(bind=local_queue) as session, session.begin():
+        assert repository.claim_next(session, Queue.OUTBOX, NOW) is None
+        later = NOW + repository.LEASE + timedelta(seconds=1)
+        repository.recover_expired(session, Queue.OUTBOX, later)
+        new = repository.claim_next(session, Queue.OUTBOX, later)
+        assert new is not None and new.attempts == 2
+        assert not repository.finish(session, old, later)
+        assert repository.finish(session, new, later)
+
+
+def test_inv17_redis_failure_retries_and_preserves_outbox(
+    local_queue: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    event, activity = _event(local_queue)
+    real = get_redis()
+    unavailable = Redis(host="127.0.0.1", port=1, socket_connect_timeout=0.05, socket_timeout=0.05)
+    with monkeypatch.context() as patch:
+        patch.setattr(realtime, "get_redis", lambda: unavailable)
+        assert service.dispatch(Queue.OUTBOX, realtime.publish_activity_event, now=lambda: NOW) == 0
+    with local_queue.begin():
+        row = local_queue.execute(
+            text("SELECT status, attempts FROM outbox_events WHERE id=:id"), {"id": event}
+        ).one()
+        assert row == ("retry_pending", 1)
+    assert service.dispatch(Queue.OUTBOX, realtime.publish_activity_event, now=lambda: NOW) == 0
+    later = NOW + timedelta(minutes=1)
+    try:
+        open_subscription = cast(Callable[..., PubSub], real.pubsub)
+        with open_subscription(ignore_subscribe_messages=True) as subscriber:
+            subscribe = cast(Callable[[str], None], subscriber.subscribe)
+            subscribe(f"gatherx:activity:{activity}")
+            subscriber.get_message(timeout=1)
+            assert (
+                service.dispatch(Queue.OUTBOX, realtime.publish_activity_event, now=lambda: later)
+                == 1
+            )
+            message = subscriber.get_message(timeout=2)
+            assert message is not None and json.loads(message["data"])["event_id"] == str(event)
+            replay = Claim(
+                Queue.OUTBOX,
+                event,
+                str(event),
+                "rsvp.updated",
+                1,
+                {"activity_id": str(activity)},
+                "fixture",
+                2,
+                later,
+                NOW,
+            )
+            realtime.publish_activity_event(replay)
+            assert subscriber.get_message(timeout=0.1) is None
+    finally:
+        real.delete(f"gatherx:broker-publish:{event}")
+        unavailable.close()
+
+
+def test_dispatch_bounds_retries(local_queue: Connection) -> None:
+    event, _ = _event(local_queue)
+
+    def fail(claim: Claim) -> None:
+        raise RuntimeError("Fixture failure")
+
+    for hour in range(repository.MAX_ATTEMPTS + 1):
+        instant = NOW + timedelta(hours=hour)
+        assert service.dispatch(Queue.OUTBOX, fail, now=lambda: instant) == 0
+    with local_queue.begin():
+        row = local_queue.execute(
+            text("SELECT status, attempts FROM outbox_events WHERE id=:id"), {"id": event}
+        ).one()
+        assert row == ("failed", repository.MAX_ATTEMPTS)

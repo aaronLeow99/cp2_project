@@ -1,0 +1,49 @@
+from gatherx.core.errors import ApiError
+
+
+class ActivityFull(ApiError):
+    status = 409
+    code = "ACTIVITY_FULL"
+    message = "This activity has no available seats"
+
+
+class WaitlistFull(ApiError):
+    status = 409
+    code = "WAITLIST_FULL"
+    message = "This activity's waitlist is full"
+
+
+class InvalidRsvpTransition(ApiError):
+    status = 409
+    code = "RSVP_INVALID_TRANSITION"
+    message = "This RSVP cannot change to the requested state"
+
+
+class OfferExpired(ApiError):
+    status = 409
+    code = "OFFER_EXPIRED"
+    message = "This offer is no longer available"
+
+
+class RsvpNotFound(ApiError):
+    status = 404
+    code = "PERMISSION_DENIED"
+    message = "RSVP not found"
+
+
+class RsvpTimeConflict(ApiError):
+    status = 409
+    code = "RSVP_TIME_CONFLICT"
+    message = "This time overlaps another confirmed RSVP or active offer"
+
+
+class RsvpNotEligible(ApiError):
+    status = 403
+    code = "PERMISSION_DENIED"
+    message = "Your account does not meet the activity's eligibility requirements"
+
+
+class IdempotencyConflict(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "This Idempotency-Key was already used for a different request"

@@ -1,0 +1,22 @@
+# Archived GatherX plan entries
+
+| Date | Task | Result | Next step |
+|---|---|---|---|
+| 2026-12-03 | setup | AGENTS.md, PLAN.md, system_design.md created   | T-0.02 |
+| 2026-12-03 | T01 rerun | Environment and V2.1 review recorded; runtime checks blocked | Await review |
+| 2026-12-03 | Windows audit | Existing tools and cleanup paths verified; migration pending | Await approval |
+| 2026-12-05 | Foundation | Locked installs, live local checks and cleanup completed | Android device demo and main CI |
+| 2026-12-05 | Foundation follow-up | Owner deferred Android device verification | Confirm CI or T-2.01 as the next task |
+| 2026-12-06 | Foundation | PR #1 CI passed | Await merge and main CI |
+| 2026-12-06 | T-2.01 | Auth API, migration and nine local tests passed | Review |
+| 2026-12-06 | T-2.02 | Users API, fresh-schema migrations and twelve local tests passed | T-2.03 Web authentication |
+| 2026-12-06 | T-2.03 | Web authentication and two-tab Edge smoke passed; preview on localhost:5173 | T-2.04 |
+| 2026-12-06 | T-2.04 | Mobile authentication passed six tests, live API and Android bundle; Edge phone layout checked | T-2.05 |
+| 2026-12-06 | T-2.05 | Access token, logout, consent and CSRF regression checks passed | T-3.01 |
+| 2026-12-06 | T-3.01 | Venue/activity models, migration and 32 backend tests passed | Await owner direction |
+| 2026-12-06 | T-3.02 | Activity API, concurrent edits, search and 37 backend tests passed | T-3.03 Web organiser |
+| 2026-12-06 | T-3.03 | Web organiser, map selection, version conflict and role checks passed in Edge | T-3.04 Mobile discovery |
+| 2026-12-07 | T-3.04 | Android bundle, live discovery API and 11 Mobile plus 37 backend tests passed | Phase 4 RSVP ExecPlan before T-4.01 |
+| 2026-12-08 | Phase 4 RSVP ExecPlan | Drafted after 37 backend tests, 12 Mobile tests, both builds, generated-contract comparison and fresh migration passed | Review decisions before T-4.01 |
+| 2026-12-08 | T-4.01 | Pending default, migration and constraints verified; 53 backend and 12 Mobile tests passed | Review T-4.02 decisions |
+| 2026-12-08 | T-4.02 | RSVP API, state machine, atomic side effects and replay verified in 77 backend tests | T-4.03 concurrent last-seat tests |

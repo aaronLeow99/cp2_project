@@ -1,1 +1,109 @@
 @import "tailwindcss";
+
+.auth-shell {
+  min-height: 100dvh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 5.5rem 1.25rem 2rem;
+  position: relative;
+  background: radial-gradient(ellipse at 15% 15%, #e0ebe0, transparent 55%), #f5f5ef;
+  color: #192e24;
+}
+
+.auth-header {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.2rem clamp(1.25rem, 5vw, 3.25rem);
+}
+
+.wordmark {
+  display: inline-flex;
+  gap: .6rem;
+  align-items: center;
+  font-size: 1.25rem;
+  font-weight: 750;
+  letter-spacing: -.04em;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .55rem;
+  background: #20503b;
+  color: white;
+}
+
+.status-link, .form-switch button {
+  color: #20503b;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-card {
+  width: min(100%, 28rem);
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  border: 1px solid #dbe4da;
+  border-radius: 1.3rem;
+  background: #fff;
+  box-shadow: 0 18px 45px rgb(24 46 36 / 8%);
+}
+
+.auth-card h1 {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 750;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+  margin-bottom: 1.5rem;
+}
+
+.auth-card label {
+  display: grid;
+  gap: .35rem;
+  margin-bottom: 1rem;
+  font-size: .925rem;
+  font-weight: 650;
+}
+
+.auth-card input {
+  width: 100%;
+  padding: .7rem .75rem;
+  background: #fafbf9;
+  border: 1px solid #bfcfc0;
+  border-radius: .55rem;
+  font-weight: 400;
+}
+
+.auth-shell :focus-visible {
+  outline: 2px solid #347357;
+  outline-offset: 3px;
+}
+
+.primary-action {
+  display: block;
+  width: 100%;
+  margin-top: 1.25rem;
+  padding: .72rem 1rem;
+  border-radius: .55rem;
+  background: #20503b;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-action:hover:not(:disabled) { background: #173e2d; }
+.auth-card button:disabled { opacity: .65; cursor: wait; }
+.form-switch { text-align: center; margin-top: 1.25rem; }
+.form-switch, .status-link, .password-note { font-size: .875rem; }
+.password-note { margin-top: -.5rem; color: #45584c; }
+.account-email { overflow-wrap: anywhere; color: #45584c; }
+.form-error, .form-notice { margin-top: 1rem; font-size: .9rem; }
+.form-error { color: #a32323; }
+.form-notice { color: #20503b; }

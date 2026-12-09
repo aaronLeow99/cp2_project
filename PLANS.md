@@ -16,12 +16,11 @@ and update it at the end of every task.
 
 ## Current focus
 
-- Phase: 1 Foundation
-- Status: review — local checks passed
-- Next task: Verify Foundation CI after publication. Android device verification is deferred by the owner.
-- Waiting on: a published Foundation revision and a GitHub Actions result.
-- Next business task after sign-off: T-2.01 authentication.
-
+- Phase: 6 Offline research
+- Current task: T-6.02 Kaggle pipeline validation
+- Status: in progress — local validator and full regression checks passed. External validation awaits source approval. See [T-6.02](docs/plans/t-6.02.md).
+- Foundation: PR #1 CI passed. Main CI is pending merge. Android device verification is deferred.
+- Next task: run T-6.02 against the approved dataset. T-5.03 remains deferred.
 
 ## Known issues and tech debt
 
@@ -107,7 +106,7 @@ Actual results: `docker compose config --quiet` passed with a process-only place
 
 ### Foundation environment recovery (2026-12-05)
 
-Status: review. The local Foundation checks pass with the existing Windows toolchain. The owner deferred the Android device demo. GitHub Actions on main remains unverified.
+Status: review. The local Foundation checks pass with the existing Windows toolchain. The owner deferred the Android device demo. GitHub Actions passed on [Foundation PR #1](https://github.com/aaronLeow99/cp2_project/pull/1). The main-branch run remains pending merge.
 
 | Area | Verified evidence |
 |---|---|
@@ -241,56 +240,80 @@ Exit: empty repo to green CI; App and Web can call `/health/ready` through the g
 Exit: register, log in, refresh and log out work on App and Web; security tests pass.
 
 ### T-2.01 Auth module
+- Status: review (local migration, nine tests, lint, type checks and client generation passed).
 - Refs: §15.1, §9
 - Acceptance: register, login, refresh, logout; Argon2id; access JWT 15 min;
   refresh token 30 days, rotated atomically, family revoked on reuse;
   login and register rate-limited; uniform errors (no account enumeration)
 
 ### T-2.02 Users module
+- Status: review. Migration 0003, twelve backend tests, lint, type checks and client generation passed.
+- The interests foreign key required bringing forward the launch category lookup from T-3.01. Venue and activity work remains in Phase 3.
 - Refs: §6.1, §15.2
 - Acceptance: `GET/PATCH /users/me`, interests with self-skill 1 to 5, multi-role,
   consent records with separate `terms` and `research` types and withdrawal
 
 ### T-2.03 Web authentication
+- Status: review. Thirteen backend tests, Web build and Edge registration, sign-in, cross-tab refresh and sign-out passed.
 - Acceptance: httpOnly Secure SameSite=Lax cookies, CSRF token + Origin check, single-flight refresh
 
 ### T-2.04 Mobile authentication
+- Status: review. Six session tests, a live API smoke test, both type checks, and Android bundle export passed. Native installation and SecureStore runtime verification are deferred by the owner.
 - Acceptance: SecureStore, single-flight refresh, logout clears tokens and device token
 
 ### T-2.05 Security tests
+- Status: done. Sixteen backend tests with live PostgreSQL and Redis and six Mobile tests passed. Lint, type checks and repeatable client generation passed.
 - Acceptance: refresh replay revokes family; another user's resources return 403/404 (IDOR)
 
 ---
 
-## Phase 3 - Activities (outline, detail before starting)
+## Phase 3 - Activities
 
-- T-3.01 categories, venues (PostGIS), activities with constraints and `version`
-- T-3.02 activity API: create, update with version check, publish, cancel, search
-  (distance, time, keyset pagination)
-- T-3.03 Web organiser: create and manage activity, venue picker (react-leaflet)
-- T-3.04 Mobile: discovery list, detail, Google Maps / Waze deep link
+### T-3.01 Venue and activity data model
+- Status: done. Migration 0004 passed upgrade and scoped downgrade, and all 32 backend tests passed.
+- Refs: §6.2, §7.1, INV-15, INV-18
+- Acceptance: retain the T-2.02 category lookup; store PostGIS venues and finite half-open activity ranges; enforce reference, capacity, fee, skill and status constraints; default new activities to draft at version 1.
 
-## Phase 4 - RSVP and waitlist (outline)
+### T-3.02 Activity API
+- Status: review. Thirty-seven backend tests, Ruff, mypy, generated API artifacts and both frontend type checks passed.
+- Refs: §§7.1, 9.1–9.3 and 15.2.
+- Acceptance: role- and owner-scoped create, edit, publish and cancel; optimistic versions protected by row locks; category, time and distance search with keyset pagination; stable error codes and complete API contract.
+- See [T-3.02](docs/plans/t-3.02.md) for API behavior and verification.
 
-- T-4.01 rsvps, rsvp_status_history, EXCLUDE constraint
-- T-4.02 RSVP state machine and lock protocol (§7.2): join, waitlist, offer, accept, expire, cancel, withdraw
-- T-4.03 concurrency tests INV-01 to INV-05 (100 requests for the last seat)
-- T-4.04 outbox_events, dispatcher, Celery app, queues, lease processing (§10)
-- T-4.05 offer expiry; activity time and capacity changes (§7.2)
-- T-4.06 Mobile RSVP flows; Web roster
+### T-3.03 Web organiser
+- Status: review. Web build and type checks, live organiser and participant checks in Edge, and backend and Mobile regression tests passed.
+- Scope: organisers' activity list, draft form, venue selection and publish/cancel controls through the generated client.
+- Acceptance: an organiser can create and edit their own draft, select a venue on the map, publish and cancel under the version contract, and reload a stale record after a conflict.
+- See [T-3.03](docs/plans/t-3.03.md) for verification.
+
+### T-3.04 Mobile discovery
+- Status: review. The mobile client passed live API checks for cursor pagination, time and distance filters, draft visibility and published activity details. Android bundle export and all regression checks passed.
+- Scope: signed-in activity list, detail, distance/time filters and Google Maps/Waze links.
+- Acceptance: participants see upcoming published activities, can load subsequent pages, open a detail view and follow a venue map link. On-device acceptance remains deferred by the owner.
+- See [T-3.04](docs/plans/t-3.04.md) for the distance reference point, map-link verification and remaining UI checks.
+
+## Phase 4 - RSVP and waitlist
+
+- [ExecPlan and local evidence](docs/plans/phase-4-rsvp.md). The owner approved Celery, the active-offer capacity and time-change rules, and the two RSVP read interfaces.
+- T-4.01 rsvps, rsvp_status_history, EXCLUDE constraint — review. The owner selected `pending` as the initial attendance cache. PostgreSQL rejected duplicate and overlapping occupied RSVPs. Fresh and incremental migration checks passed, and the local development database is on `0005_rsvps`.
+- T-4.02 RSVP state machine and lock protocol (§7.2) — review. Join, accept and cancel routes, atomic history and side effects, receipt replay and internal expiry passed local checks. Review [decisions and verification](docs/plans/t-4.02.md) before T-4.03.
+- T-4.03 concurrency tests INV-01 to INV-05 — review. 100 concurrent requests confirmed one last seat. All five invariant races passed.
+- T-4.04 outbox, dispatcher, Celery, queues and leases — review. Lease reclaim, bounded retries, broker recovery and duplicate suppression passed. A Celery worker consumed a task through local Redis.
+- T-4.05 offer expiry and activity changes — review. PostgreSQL checks verified the scheduled expiry consumer, occupied seat limits, time-conflict withdrawal and replacement of shortened deadlines.
+- T-4.06 Mobile RSVP flows and Web roster — review. Bearer and cookie access, roster ownership and paging passed locally. Edge rendered the live roster, and Web and Android bundles built. Android device acceptance remains deferred.
 
 ## Phase 5 - Attendance and notifications (outline)
 
-- T-5.01 device tokens, Expo push integration, idempotent notifications, receipt polling
-- T-5.02 scheduled_tasks: standard T-24h and T-2h reminders
-- T-5.03 QR check-in (signed rotating token) and GPS check-in (§15.3)
-- T-5.04 attendance events, labels, organiser verification, label finalisation (§7.3)
-- T-5.05 WebSocket hub with Redis pub/sub, handshake auth, versioned envelope
+- T-5.01 device tokens, Expo push integration, idempotent notifications, receipt polling — review. Local schemas, device routes, Android opt-in, delivery and receipt flow passed verification with a simulated provider. Device delivery remains deferred.
+- T-5.02 scheduled_tasks: standard T-24h and T-2h reminders — review. Confirmation schedules future thresholds. Cancellation and rescheduling revoke obsolete jobs. Migration backfill and simulated push checks passed.
+- T-5.03 QR check-in (signed rotating token) and GPS check-in (§15.3) — deferred by owner on 2026-12-08.
+- T-5.04 attendance events, labels, organiser verification, label finalisation (§7.3) — review. Owner-only Web verification and append-only corrections passed; the worker finalises unresolved bookings as `unknown`. The research protocol and exemptions remain pending D-02.
+- T-5.05 WebSocket hub with Redis pub/sub, handshake auth, versioned envelope — review. Uvicorn delivered a committed activity event through PostgreSQL and Redis. Integration tests verified membership and RSVP event privacy. `websockets` 16.1.1 is locked with uv.
 
 ## Phase 6 - Research offline (outline)
 
-- T-6.01 synthetic data generator
-- T-6.02 Kaggle pipeline validation (data never committed)
+- T-6.01 synthetic data generator (§§11.3, 12.2, 12.5, 13.4, 14.5) — review. The offline CLI produced 120 activities and 588 confirmed bookings with seed 42. Time-order, label, capacity and reproducibility checks passed. See [T-6.01 verification](docs/plans/t-6.01.md).
+- T-6.02 Kaggle pipeline validation (§12.5, data never committed) — in progress. Offline CSV validation passes fixture tests. Version 5 of the proposed Medical Appointment No Shows data awaits owner approval.
 - T-6.03 point-in-time feature builder and leakage tests
 - T-6.04 LR, LightGBM, CatBoost, calibration, metrics, model export with checksum
 - T-6.05 Poisson-binomial DP with brute-force oracle test
@@ -333,9 +356,14 @@ Exit: register, log in, refresh and log out work on App and Web; security tests 
 
 ```
 date       | task  | result                                         | next
-2026-12-03 | setup | AGENTS.md, PLAN.md, system_design.md created   | T-0.02
-2026-12-03 | T01 rerun | Environment and V2.1 review recorded; runtime checks blocked | Await review
-2026-12-03 | Windows audit | Existing tools and cleanup paths verified; migration pending | Await approval
-2026-12-05 | Foundation | Locked installs, live local checks and cleanup completed | Android device demo and main CI
-2026-12-05 | Foundation follow-up | Owner deferred Android device verification | Confirm CI or T-2.01 as the next task
+2026-12-08 | T-4.03 | One confirmation from 100 simultaneous last-seat requests; five invariant races passed | T-4.04
+2026-12-08 | T-4.04 | Durable leases, retries and a Celery task through local Redis verified | T-4.05
+2026-12-08 | T-4.05 | Scheduled expiry, capacity policy and rescheduling passed on PostgreSQL | T-4.06
+2026-12-08 | T-4.06 | Mobile RSVP and Edge roster passed local checks; 90 backend tests passed | T-5.01 after owner review
+2026-12-08 | T-5.01 | Device API, simulated push/receipt flow, Android bundle and 98 backend tests passed | T-5.02 standard reminders
+2026-12-08 | T-5.02 | Standard reminder timing, backfill and stale delivery suppression verified in 108 backend tests | T-5.03 QR and GPS check-in
+2026-12-08 | T-5.04 | T-5.03 deferred. Attendance API, worker, Web build and `0009_attendance` verified in 113 backend tests | T-5.05 realtime hub
+2026-12-08 | T-5.05 | Real Uvicorn cookie handshake, PostgreSQL outbox, Redis delivery and access controls passed | Owner review
+2026-12-08 | T-6.01 | Seed 42 produced a reproducible synthetic dataset; 121 backend and 12 Mobile tests passed | T-6.02 after owner review
+2026-12-08 | T-6.02 | Offline validator passed seven fixture tests and 128 backend tests | Await approval or local Kaggle source file
 ```

@@ -1,0 +1,108 @@
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import (
+    CHAR,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import TSTZRANGE, Range
+from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import UserDefinedType
+
+from gatherx.core.database import Base
+
+
+class GeographyPoint(UserDefinedType[str]):
+    """Map a WGS84 PostGIS point through psycopg's text representation."""
+
+    cache_ok = True
+
+    def get_col_spec(self, **_kwargs: object) -> str:
+        return "geography(Point,4326)"
+
+
+class Category(Base):
+    __tablename__ = "categories"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
+    is_team_based: Mapped[bool] = mapped_column(Boolean)
+    is_outdoor: Mapped[bool] = mapped_column(Boolean)
+
+
+class Venue(Base):
+    __tablename__ = "venues"
+    __table_args__ = (Index("ix_venues_location", "location", postgresql_using="gist"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    address: Mapped[str] = mapped_column(Text)
+    location: Mapped[str] = mapped_column(GeographyPoint())
+
+
+class Activity(Base):
+    __tablename__ = "activities"
+    __table_args__ = (
+        CheckConstraint("min_players > 0", name="ck_activities_min_players"),
+        CheckConstraint("max_players >= min_players", name="ck_activities_max_players"),
+        CheckConstraint("waitlist_capacity >= 0", name="ck_activities_waitlist_capacity"),
+        CheckConstraint("fee_minor_units >= 0", name="ck_activities_fee"),
+        CheckConstraint("skill_min <= skill_max", name="ck_activities_skill_range"),
+        CheckConstraint(
+            "NOT isempty(time_range) AND NOT lower_inf(time_range) AND NOT upper_inf(time_range) "
+            "AND isfinite(lower(time_range)) AND isfinite(upper(time_range)) "
+            "AND lower_inc(time_range) AND NOT upper_inc(time_range)",
+            name="ck_activities_time_range",
+        ),
+        CheckConstraint(
+            "status IN ('draft', 'published', 'cancelled', 'completed')",
+            name="ck_activities_status",
+        ),
+        CheckConstraint("version >= 1", name="ck_activities_version"),
+        Index("ix_activities_time_range", "time_range", postgresql_using="gist"),
+        Index("ix_activities_status_organiser_id", "status", "organiser_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    organiser_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", name="fk_activities_organiser")
+    )
+    category_id: Mapped[UUID] = mapped_column(
+        ForeignKey("categories.id", name="fk_activities_category")
+    )
+    venue_id: Mapped[UUID] = mapped_column(ForeignKey("venues.id", name="fk_activities_venue"))
+    title: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text)
+    time_range: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)
+    min_players: Mapped[int]
+    max_players: Mapped[int]
+    waitlist_capacity: Mapped[int]
+    fee_minor_units: Mapped[int]
+    currency: Mapped[str] = mapped_column(CHAR(3), server_default="MYR")
+    skill_min: Mapped[int]
+    skill_max: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16), server_default="draft")
+    version: Mapped[int] = mapped_column(server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def starts_at(self) -> datetime:
+        start = self.time_range.lower
+        assert start is not None
+        return start
+
+    @property
+    def ends_at(self) -> datetime:
+        end = self.time_range.upper
+        assert end is not None
+        return end

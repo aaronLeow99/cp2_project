@@ -1,6 +1,8 @@
 import os
 
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -23,7 +25,7 @@ def test_health_and_migrated_database() -> None:
     assert response.json() == {"status": "ok", "db": "ok", "redis": "ok"}
     with get_engine().connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
-            "0001_baseline"
+            ScriptDirectory.from_config(Config("backend/alembic.ini")).get_current_head()
         )
         extensions = conn.execute(text(
             "SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'btree_gist')"

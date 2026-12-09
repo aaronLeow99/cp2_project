@@ -5,6 +5,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 
+class ApiError(Exception):
+    status: int
+    code: str
+    message: str
+
+
 class ErrorBody(BaseModel):
     code: str
     message: str

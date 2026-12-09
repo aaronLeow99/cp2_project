@@ -1,0 +1,116 @@
+from typing import Annotated, cast
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request, Response
+from sqlalchemy.orm import Session
+
+from gatherx.core.database import get_session
+from gatherx.core.errors import ErrorEnvelope
+from gatherx.core.security import require_user_id
+from gatherx.modules.activities import service
+from gatherx.modules.activities.schemas import (
+    ActivityCreate,
+    ActivityPage,
+    ActivityPatch,
+    ActivitySearch,
+    ActivityStatus,
+    ActivityView,
+    VersionRequest,
+)
+
+router = APIRouter(
+    prefix="/api/v1/activities",
+    tags=["activities"],
+    responses={code: {"model": ErrorEnvelope} for code in (401, 403, 422, 503)},
+)
+SessionDep = Annotated[Session, Depends(get_session)]
+CurrentUserId = Annotated[UUID, Depends(require_user_id)]
+missing: dict[int | str, dict[str, object]] = {404: {"model": ErrorEnvelope}}
+change_errors: dict[int | str, dict[str, object]] = {**missing, 409: {"model": ErrorEnvelope}}
+
+
+def rsvp_hooks(request: Request) -> service.ActivityRsvpHooks:
+    return cast(service.ActivityRsvpHooks, request.app.state.activity_rsvp_hooks)
+
+
+RsvpHooks = Annotated[service.ActivityRsvpHooks, Depends(rsvp_hooks)]
+
+
+@router.post("", status_code=201)
+def create_activity(
+    data: ActivityCreate, session: SessionDep, user_id: CurrentUserId
+) -> ActivityView:
+    return service.create_activity(session, user_id, data)
+
+
+@router.get("")
+def list_activities(
+    filters: Annotated[ActivitySearch, Query()],
+    response: Response,
+    session: SessionDep,
+    user_id: CurrentUserId,
+) -> ActivityPage:
+    response.headers["Cache-Control"] = "no-store"
+    return service.list_activities(session, user_id, filters)
+
+
+@router.get("/{activity_id}", responses=missing)
+def get_activity(
+    activity_id: UUID, response: Response, session: SessionDep, user_id: CurrentUserId
+) -> ActivityView:
+    response.headers["Cache-Control"] = "no-store"
+    return service.get_activity(session, user_id, activity_id)
+
+
+@router.patch("/{activity_id}", responses=change_errors)
+def update_activity(
+    activity_id: UUID,
+    data: ActivityPatch,
+    request: Request,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+) -> ActivityView:
+    return service.update_activity(
+        session, user_id, activity_id, data, hooks, request.state.request_id
+    )
+
+
+@router.post("/{activity_id}/publish", responses=change_errors)
+def publish_activity(
+    activity_id: UUID,
+    data: VersionRequest,
+    request: Request,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+) -> ActivityView:
+    return service.transition_activity(
+        session,
+        user_id,
+        activity_id,
+        data.version,
+        ActivityStatus.PUBLISHED,
+        hooks,
+        request.state.request_id,
+    )
+
+
+@router.post("/{activity_id}/cancel", responses=change_errors)
+def cancel_activity(
+    activity_id: UUID,
+    data: VersionRequest,
+    request: Request,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+) -> ActivityView:
+    return service.transition_activity(
+        session,
+        user_id,
+        activity_id,
+        data.version,
+        ActivityStatus.CANCELLED,
+        hooks,
+        request.state.request_id,
+    )

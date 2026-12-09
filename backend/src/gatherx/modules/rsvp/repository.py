@@ -1,0 +1,219 @@
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import and_, func, or_, select, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS
+from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt
+from gatherx.modules.rsvp.state_machine import ACTIVE, OCCUPIED, RsvpStatus
+
+
+def get_by_activity_user(session: Session, activity_id: UUID, user_id: UUID) -> Rsvp | None:
+    return session.scalar(
+        select(Rsvp).where(Rsvp.activity_id == activity_id, Rsvp.user_id == user_id)
+    )
+
+
+def owned_activity_id(session: Session, rsvp_id: UUID, user_id: UUID) -> UUID | None:
+    return session.scalar(
+        select(Rsvp.activity_id).where(Rsvp.id == rsvp_id, Rsvp.user_id == user_id)
+    )
+
+
+def counts(session: Session, activity_id: UUID) -> tuple[int, int]:
+    occupied, waiting = session.execute(
+        select(
+            func.count().filter(Rsvp.status.in_(OCCUPIED)),
+            func.count().filter(Rsvp.status == RsvpStatus.WAITLISTED),
+        )
+        .select_from(Rsvp)
+        .where(Rsvp.activity_id == activity_id)
+    ).one()
+    return int(occupied), int(waiting)
+
+
+def active_rsvps(session: Session, activity_id: UUID) -> list[Rsvp]:
+    return list(
+        session.scalars(
+            select(Rsvp)
+            .where(
+                Rsvp.activity_id == activity_id,
+                Rsvp.status.in_(ACTIVE),
+            )
+            .order_by(Rsvp.queued_at, Rsvp.id)
+        )
+    )
+
+
+def all_rsvps(session: Session, activity_id: UUID) -> list[Rsvp]:
+    return list(session.scalars(select(Rsvp).where(Rsvp.activity_id == activity_id)))
+
+
+def find_by_ids(session: Session, ids: set[UUID]) -> list[Rsvp]:
+    return list(session.scalars(select(Rsvp).where(Rsvp.id.in_(ids)))) if ids else []
+
+
+def page(
+    session: Session,
+    *,
+    activity_id: UUID | None = None,
+    user_id: UUID | None = None,
+    cursor: UUID | None = None,
+    limit: int,
+) -> list[Rsvp]:
+    query = select(Rsvp).order_by(Rsvp.id).limit(limit + 1)
+    if activity_id is not None:
+        query = query.where(Rsvp.activity_id == activity_id)
+    if user_id is not None:
+        query = query.where(Rsvp.user_id == user_id)
+    if cursor is not None:
+        query = query.where(Rsvp.id > cursor)
+    return list(session.scalars(query))
+
+
+def attendance_bookings(
+    session: Session,
+    activity_id: UUID,
+    cutoff: datetime | None,
+    cursor: UUID | None,
+    limit: int | None,
+) -> list[tuple[UUID, UUID]]:
+    query = select(Rsvp.id, Rsvp.user_id).where(Rsvp.activity_id == activity_id).order_by(Rsvp.id)
+    if cutoff is not None:
+        query = query.where(
+            or_(
+                and_(
+                    Rsvp.status == RsvpStatus.CONFIRMED,
+                    or_(Rsvp.confirmed_at.is_(None), Rsvp.confirmed_at <= cutoff),
+                ),
+                and_(
+                    Rsvp.status.in_((RsvpStatus.CANCELLED, RsvpStatus.WITHDRAWN)),
+                    Rsvp.confirmed_at <= cutoff,
+                    Rsvp.cancelled_at > cutoff,
+                ),
+            )
+        )
+    if cursor is not None:
+        query = query.where(Rsvp.id > cursor)
+    if limit is not None:
+        query = query.limit(limit + 1)
+    return [(rsvp_id, user_id) for rsvp_id, user_id in session.execute(query)]
+
+
+def claim_receipt(
+    session: Session,
+    user_id: UUID,
+    operation: str,
+    key: str,
+    target: UUID,
+    version: int,
+) -> RsvpRequestReceipt:
+    receipt = session.scalar(
+        insert(RsvpRequestReceipt)
+        .values(
+            user_id=user_id,
+            operation=operation,
+            key=key,
+            target_id=target,
+            target_version=version,
+        )
+        .on_conflict_do_nothing(index_elements=["user_id", "operation", "key"])
+        .returning(RsvpRequestReceipt)
+    )
+    return (
+        receipt
+        if receipt is not None
+        else session.get_one(RsvpRequestReceipt, (user_id, operation, key))
+    )
+
+
+def schedule_expiry(session: Session, rsvp: Rsvp, deadline: datetime) -> None:
+    session.execute(
+        text("""
+        INSERT INTO scheduled_tasks (id, kind, activity_id, rsvp_id, due_at, idempotency_key)
+        VALUES (:id, 'offer_expiry', :activity_id, :rsvp_id, :due_at, :key)
+    """),
+        {
+            "id": uuid4(),
+            "activity_id": rsvp.activity_id,
+            "rsvp_id": rsvp.id,
+            "due_at": deadline,
+            "key": f"{rsvp.id}:offer_expiry:{rsvp.version}",
+        },
+    )
+
+
+def cancel_expiry(session: Session, rsvp: Rsvp) -> None:
+    session.execute(
+        text("""
+        UPDATE scheduled_tasks SET status = 'cancelled'
+        WHERE idempotency_key = :key AND status IN ('pending', 'retry_pending')
+    """),
+        {"key": f"{rsvp.id}:offer_expiry:{rsvp.version}"},
+    )
+
+
+def schedule_reminders(session: Session, rsvp: Rsvp, now: datetime) -> None:
+    starts = rsvp.time_range.lower
+    assert starts is not None
+    jobs = [
+        {
+            "id": uuid4(),
+            "kind": kind,
+            "activity_id": rsvp.activity_id,
+            "rsvp_id": rsvp.id,
+            "due_at": starts - offset,
+            "key": f"{rsvp.id}:{kind}:{rsvp.version}",
+        }
+        for kind, offset in STANDARD_REMINDER_OFFSETS.items()
+        if starts - offset >= now
+    ]
+    if jobs:
+        session.execute(
+            text("""
+            INSERT INTO scheduled_tasks (id, kind, activity_id, rsvp_id, due_at, idempotency_key)
+            VALUES (:id, :kind, :activity_id, :rsvp_id, :due_at, :key)
+            ON CONFLICT (idempotency_key) DO NOTHING
+        """),
+            jobs,
+        )
+
+
+def cancel_reminders(session: Session, rsvp: Rsvp) -> None:
+    session.execute(
+        text("""
+        UPDATE scheduled_tasks SET status = 'cancelled'
+        WHERE idempotency_key = ANY(:keys)
+            AND status IN ('pending', 'retry_pending')
+    """),
+        {"keys": [f"{rsvp.id}:{kind}:{rsvp.version}" for kind in STANDARD_REMINDER_OFFSETS]},
+    )
+
+
+def enqueue_update(session: Session, rsvp: Rsvp, correlation_id: str, reason: str) -> None:
+    session.execute(
+        text("""
+        INSERT INTO outbox_events
+            (id, event_type, event_version, aggregate_type, aggregate_id, payload, correlation_id,
+             idempotency_key)
+        VALUES (:id, 'rsvp.updated', 1, 'rsvp', :rsvp_id,
+            jsonb_build_object('activity_id', CAST(:activity_id AS uuid),
+                'rsvp_id', CAST(:rsvp_id AS uuid), 'user_id', CAST(:user_id AS uuid),
+                'status', CAST(:status AS text), 'version', CAST(:version AS integer),
+                'reason', CAST(:reason AS text)),
+            :correlation_id, :key)
+    """),
+        {
+            "id": uuid4(),
+            "activity_id": rsvp.activity_id,
+            "rsvp_id": rsvp.id,
+            "user_id": rsvp.user_id,
+            "status": rsvp.status,
+            "version": rsvp.version,
+            "reason": reason,
+            "correlation_id": correlation_id,
+            "key": f"{rsvp.id}:rsvp.updated:{rsvp.version}",
+        },
+    )

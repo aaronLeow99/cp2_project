@@ -1,0 +1,185 @@
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from uuid import UUID
+
+from psycopg.errors import ForeignKeyViolation
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from gatherx.core.errors import ApiError
+from gatherx.core.security import InvalidCredentials
+from gatherx.modules.users import repository
+from gatherx.modules.users.models import User
+from gatherx.modules.users.schemas import (
+    Consent,
+    ConsentGrant,
+    DeviceRegistration,
+    DeviceRegistrationView,
+    Interest,
+    Profile,
+    ProfilePatch,
+    Role,
+)
+
+
+class InvalidInterests(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Provide distinct, valid interest categories"
+
+
+class ConsentNotFound(ApiError):
+    status = 404
+    code = "PERMISSION_DENIED"
+    message = "Consent record not found"
+
+
+class DeviceRegistrationConflict(ApiError):
+    status = 409
+    code = "DEVICE_REGISTRATION_CONFLICT"
+    message = "This device could not be registered for this account"
+
+
+class DeviceNotFound(ApiError):
+    status = 404
+    code = "DEVICE_NOT_FOUND"
+    message = "Device registration not found"
+
+
+def register_device(
+    session: Session, user_id: UUID, data: DeviceRegistration
+) -> DeviceRegistrationView:
+    with session.begin():
+        _active_user(session, user_id)
+        id_ = repository.register_device(
+            session, user_id, data.expo_token.get_secret_value(), datetime.now(UTC)
+        )
+        if id_ is None:
+            raise DeviceRegistrationConflict
+        return DeviceRegistrationView(id=id_)
+
+
+def revoke_device(session: Session, user_id: UUID, device_id: UUID) -> None:
+    with session.begin():
+        _active_user(session, user_id)
+        if not repository.revoke_device(session, user_id, device_id, datetime.now(UTC)):
+            raise DeviceNotFound
+
+
+def delivery_registrations(session: Session, user_id: UUID) -> list[tuple[UUID, int]]:
+    return [(row.id, row.generation) for row in repository.push_registrations(session, user_id)]
+
+
+def delivery_token(session: Session, user_id: UUID, device_id: UUID, generation: int) -> str | None:
+    return repository.push_token(session, user_id, device_id, generation)
+
+
+def revoke_delivery_token(
+    session: Session, user_id: UUID, device_id: UUID, generation: int
+) -> None:
+    repository.revoke_device(session, user_id, device_id, datetime.now(UTC), generation)
+
+
+@dataclass(frozen=True)
+class AccountCredentials:
+    id: UUID
+    password_hash: str
+    active: bool
+
+
+def create_account(session: Session, email: str, password_hash: str, display_name: str) -> None:
+    repository.create_user(session, email, password_hash, display_name)
+
+
+def read_credentials(session: Session, email: str) -> AccountCredentials | None:
+    user = repository.get_user_by_email(session, email)
+    if user is None:
+        return None
+    return AccountCredentials(user.id, user.password_hash, user.account_status == "active")
+
+
+def lock_account(session: Session, user_id: UUID) -> bool | None:
+    user = repository.get_user(session, user_id, lock=True)
+    return user.account_status == "active" if user is not None else None
+
+
+def _active_user(session: Session, user_id: UUID, *, lock: bool = False) -> User:
+    user = repository.get_user(session, user_id, lock=lock)
+    if user is None or user.account_status != "active":
+        raise InvalidCredentials
+    return user
+
+
+def get_account_roles(session: Session, user_id: UUID) -> frozenset[Role]:
+    _active_user(session, user_id)
+    return frozenset(Role(role) for role in repository.read_roles(session, user_id))
+
+
+def get_category_skill(session: Session, user_id: UUID, category_id: UUID) -> int | None:
+    return repository.read_category_skill(session, user_id, category_id)
+
+
+def get_display_names(session: Session, ids: set[UUID]) -> dict[UUID, str]:
+    return repository.display_names(session, ids)
+
+
+def _profile(session: Session, user: User) -> Profile:
+    return Profile(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        roles=[Role(role) for role in repository.read_roles(session, user.id)],
+        interests=[
+            Interest.model_validate(row) for row in repository.read_interests(session, user.id)
+        ],
+        home_point=repository.read_location(session, user.id),
+        consents=[
+            Consent.model_validate(row) for row in repository.read_active_consents(session, user.id)
+        ],
+    )
+
+
+def get_profile(session: Session, user_id: UUID) -> Profile:
+    with session.begin():
+        return _profile(session, _active_user(session, user_id))
+
+
+def patch_profile(session: Session, user_id: UUID, patch: ProfilePatch) -> Profile:
+    with session.begin():
+        user = _active_user(session, user_id, lock=True)
+        if patch.display_name is not None:
+            user.display_name = patch.display_name
+        if "home_point" in patch.model_fields_set:
+            repository.write_location(session, user_id, patch.home_point)
+        if patch.model_fields_set:
+            user.updated_at = datetime.now(UTC)
+        return _profile(session, user)
+
+
+def set_interests(session: Session, user_id: UUID, interests: list[Interest]) -> list[Interest]:
+    if len({interest.category_id for interest in interests}) != len(interests):
+        raise InvalidInterests
+    try:
+        with session.begin():
+            _active_user(session, user_id, lock=True)
+            repository.replace_interests(session, user_id, interests)
+    except IntegrityError as exc:
+        if isinstance(exc.orig, ForeignKeyViolation) and (
+            exc.orig.diag.constraint_name == "fk_user_interests_category"
+        ):
+            raise InvalidInterests from exc
+        raise
+    return interests
+
+
+def grant_consent(session: Session, user_id: UUID, data: ConsentGrant) -> Consent:
+    with session.begin():
+        _active_user(session, user_id, lock=True)
+        return Consent.model_validate(repository.grant_consent(session, user_id, data))
+
+
+def withdraw_consent(session: Session, user_id: UUID, consent_id: UUID) -> None:
+    with session.begin():
+        _active_user(session, user_id, lock=True)
+        if not repository.withdraw_consent(session, user_id, consent_id):
+            raise ConsentNotFound

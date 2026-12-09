@@ -1,0 +1,149 @@
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Annotated, Self
+from uuid import UUID
+
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+
+NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Latitude = Annotated[float, Field(ge=-90, le=90)]
+Longitude = Annotated[float, Field(ge=-180, le=180)]
+Count = Annotated[int, Field(ge=0, le=2_147_483_647, strict=True)]
+Positive = Annotated[int, Field(ge=1, le=2_147_483_647, strict=True)]
+Skill = Annotated[int, Field(ge=-2_147_483_648, le=2_147_483_647, strict=True)]
+Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+
+
+class ActivityStatus(StrEnum):
+    DRAFT = "draft"
+    PUBLISHED = "published"
+    CANCELLED = "cancelled"
+    COMPLETED = "completed"
+
+
+class VenueInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: NonBlank
+    address: NonBlank
+    latitude: Latitude
+    longitude: Longitude
+
+
+class VenueView(VenueInput):
+    id: UUID
+
+
+class ActivityFields(BaseModel):
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+    category_id: UUID
+    title: NonBlank
+    description: str = ""
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+    min_players: Positive
+    max_players: Positive
+    waitlist_capacity: Count = 0
+    fee_minor_units: Count = 0
+    currency: Currency = "MYR"
+    skill_min: Skill = 1
+    skill_max: Skill = 5
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def to_utc(cls, value: datetime) -> datetime:
+        return value.astimezone(UTC)
+
+    @model_validator(mode="after")
+    def validate_activity(self) -> Self:
+        if self.starts_at >= self.ends_at:
+            raise ValueError("Activity end time must be after its start time")
+        if self.max_players < self.min_players:
+            raise ValueError("Maximum players must be at least minimum players")
+        if self.skill_max < self.skill_min:
+            raise ValueError("Maximum skill must be at least minimum skill")
+        return self
+
+
+class ActivityCreate(ActivityFields):
+    venue_id: UUID | None = None
+    venue: VenueInput | None = None
+
+    @model_validator(mode="after")
+    def validate_venue(self) -> Self:
+        if (self.venue_id is None) == (self.venue is None):
+            raise ValueError("Supply a venue_id or a new venue")
+        return self
+
+
+class VersionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: Positive
+
+
+class ActivityPatch(VersionRequest):
+    category_id: UUID | None = None
+    venue_id: UUID | None = None
+    title: NonBlank | None = None
+    description: str | None = None
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    min_players: Positive | None = None
+    max_players: Positive | None = None
+    waitlist_capacity: Count | None = None
+    fee_minor_units: Count | None = None
+    currency: Currency | None = None
+    skill_min: Skill | None = None
+    skill_max: Skill | None = None
+
+    @model_validator(mode="after")
+    def validate_patch(self) -> Self:
+        fields = self.model_fields_set - {"version"}
+        if not fields or any(getattr(self, field) is None for field in fields):
+            raise ValueError("Supply at least one update with a non-null value")
+        return self
+
+
+class ActivityView(ActivityFields):
+    id: UUID
+    organiser_id: UUID
+    venue: VenueView
+    status: ActivityStatus
+    version: int
+    cancelled_at: datetime | None
+
+
+class ActivityPage(BaseModel):
+    items: list[ActivityView]
+    next_cursor: str | None
+
+
+class ActivitySearch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    category_id: UUID | None = None
+    from_at: AwareDatetime | None = None
+    until_at: AwareDatetime | None = None
+    latitude: Latitude | None = None
+    longitude: Longitude | None = None
+    radius_m: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    mine: bool = False
+    limit: int = Field(default=20, ge=1, le=100)
+    cursor: str | None = Field(default=None, min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def validate_filters(self) -> Self:
+        location = (self.latitude, self.longitude, self.radius_m)
+        if any(value is None for value in location) and any(
+            value is not None for value in location
+        ):
+            raise ValueError("Provide latitude, longitude and radius_m together")
+        if self.from_at is not None and self.until_at is not None and self.from_at >= self.until_at:
+            raise ValueError("Search end time must be after its start time")
+        return self
