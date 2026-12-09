@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_engine
-from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.activities.models import Activity, Category, Region, Venue
 from gatherx.modules.users.models import User
 
 pytestmark = [
@@ -35,8 +35,13 @@ def scheduled_activity() -> Iterator[tuple[Session, Activity]]:
             password_hash="fixture",
             display_name="Test organiser",
         )
+        area = session.scalars(select(Region.id).where(Region.code == "my-kl-city-centre")).one()
         venue = Venue(
-            id=uuid4(), name="Test venue", address="Test address", location="SRID=4326;POINT(0 0)"
+            id=uuid4(),
+            name="Test venue",
+            address="Test address",
+            area_id=area,
+            location="SRID=4326;POINT(0 0)",
         )
         session.add_all([organiser, venue])
         session.flush()

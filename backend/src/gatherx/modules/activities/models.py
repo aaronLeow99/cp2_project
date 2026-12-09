@@ -28,6 +28,18 @@ class GeographyPoint(UserDefinedType[str]):
         return "geography(Point,4326)"
 
 
+class Region(Base):
+    __tablename__ = "regions"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("regions.id"))
+    level: Mapped[str] = mapped_column(String(16))
+    code: Mapped[str] = mapped_column(String(64), unique=True)
+    name: Mapped[str] = mapped_column(Text)
+    centroid: Mapped[str | None] = mapped_column(GeographyPoint())
+    sort_order: Mapped[int] = mapped_column(server_default="0")
+
+
 class Category(Base):
     __tablename__ = "categories"
 
@@ -36,6 +48,11 @@ class Category(Base):
     name: Mapped[str] = mapped_column(String(100))
     is_team_based: Mapped[bool] = mapped_column(Boolean)
     is_outdoor: Mapped[bool] = mapped_column(Boolean)
+    is_pilot: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    icon: Mapped[str] = mapped_column(String(32), server_default="circle")
+    cover_color_key: Mapped[str] = mapped_column(String(16), server_default="slate")
+    sort_order: Mapped[int] = mapped_column(server_default="0")
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
 
 
 class Venue(Base):
@@ -45,7 +62,9 @@ class Venue(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(Text)
     address: Mapped[str] = mapped_column(Text)
-    location: Mapped[str] = mapped_column(GeographyPoint())
+    area_id: Mapped[UUID] = mapped_column(ForeignKey("regions.id", name="fk_venues_area"))
+    # Optional since 0010; until T-W3.01 every API-created venue still has a point.
+    location: Mapped[str | None] = mapped_column(GeographyPoint())
 
 
 class Activity(Base):

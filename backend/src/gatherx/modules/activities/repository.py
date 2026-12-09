@@ -3,25 +3,66 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, Float, Select, func, literal, select, tuple_
 from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.activities.models import Activity, Category, Region, Venue
 from gatherx.modules.activities.schemas import ActivitySearch, VenueInput
 
 type ActivityRecord = tuple[Activity, Venue, float, float]
 type ActivityCursor = tuple[datetime, UUID]
 
+_VENUE_NAME_INDEX = "uq_venues_area_name"
+
+
+def nearest_area(session: Session, point: str) -> UUID:
+    """Return the seeded area whose centroid is closest to a WGS84 point (EWKT)."""
+    return session.scalars(
+        select(Region.id)
+        .where(Region.level == "area")
+        .order_by(func.ST_Distance(Region.centroid, func.ST_GeogFromText(point)), Region.code)
+        .limit(1)
+    ).one()
+
 
 def add_venue(session: Session, data: VenueInput) -> UUID:
-    venue = Venue(
-        id=uuid4(),
-        name=data.name,
-        address=data.address,
-        location=f"SRID=4326;POINT({data.longitude} {data.latitude})",
-    )
-    session.add(venue)
-    session.flush()
+    """Insert a venue in the nearest area, or reuse the area's venue with the same name.
+
+    Reuse keeps `POST /activities` with an inline venue (Android) working after 0010 added
+    `UNIQUE(area_id, lower(name))`; the given address and point are ignored in that case.
+    """
+    point = f"SRID=4326;POINT({data.longitude} {data.latitude})"
+    area_id = nearest_area(session, point)
+    venue = Venue(id=uuid4(), name=data.name, address=data.address, area_id=area_id, location=point)
+    try:
+        with session.begin_nested():
+            session.add(venue)
+            session.flush()
+    except IntegrityError as error:
+        if _VENUE_NAME_INDEX not in str(error.orig):
+            raise
+        return session.scalars(
+            select(Venue.id).where(
+                Venue.area_id == area_id, func.lower(Venue.name) == data.name.lower()
+            )
+        ).one()
     return venue.id
+
+
+def list_regions(session: Session) -> list[Region]:
+    return list(
+        session.scalars(select(Region).order_by(Region.level, Region.sort_order, Region.code))
+    )
+
+
+def list_categories(session: Session) -> list[Category]:
+    return list(
+        session.scalars(
+            select(Category)
+            .where(Category.is_active.is_(True))
+            .order_by(Category.sort_order, Category.code)
+        )
+    )
 
 
 def references_exist(session: Session, category_id: UUID, venue_id: UUID) -> bool:

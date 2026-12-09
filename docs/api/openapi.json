@@ -584,6 +584,77 @@
         "title": "AttendanceResult",
         "type": "object"
       },
+      "CategoryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CategoryList",
+        "type": "object"
+      },
+      "CategoryView": {
+        "description": "`name` is the English fallback; clients show the i18n name for `code`.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "cover_color_key": {
+            "title": "Cover Color Key",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_outdoor": {
+            "title": "Is Outdoor",
+            "type": "boolean"
+          },
+          "is_pilot": {
+            "title": "Is Pilot",
+            "type": "boolean"
+          },
+          "is_team_based": {
+            "title": "Is Team Based",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "is_team_based",
+          "is_outdoor",
+          "is_pilot",
+          "icon",
+          "cover_color_key",
+          "sort_order"
+        ],
+        "title": "CategoryView",
+        "type": "object"
+      },
       "Consent": {
         "properties": {
           "consent_type": {
@@ -1054,6 +1125,78 @@
           "refresh_token"
         ],
         "title": "RefreshRequest",
+        "type": "object"
+      },
+      "RegionLevel": {
+        "enum": [
+          "country",
+          "state",
+          "area"
+        ],
+        "title": "RegionLevel",
+        "type": "string"
+      },
+      "RegionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RegionView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RegionList",
+        "type": "object"
+      },
+      "RegionView": {
+        "description": "A seeded region; centroids stay server-side (RQ1 distance only).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/RegionLevel"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "level",
+          "code",
+          "name",
+          "sort_order"
+        ],
+        "title": "RegionView",
         "type": "object"
       },
       "Registration": {
@@ -3080,6 +3223,27 @@
         ]
       }
     },
+    "/api/v1/categories": {
+      "get": {
+        "operationId": "list_categories_api_v1_categories_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Categories",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
     "/api/v1/consents": {
       "post": {
         "operationId": "grant_consent_api_v1_consents_post",
@@ -3401,6 +3565,27 @@
         "summary": "Revoke Device",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/regions": {
+      "get": {
+        "operationId": "list_regions_api_v1_regions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Regions",
+        "tags": [
+          "activities"
         ]
       }
     },

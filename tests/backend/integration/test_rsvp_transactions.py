@@ -22,7 +22,7 @@ from gatherx.core.web_session import ACCESS_COOKIE, CSRF_COOKIE, CSRF_HEADER, se
 from gatherx.integrations import expo_push, realtime
 from gatherx.main import app
 from gatherx.modules.activities import service as activity_service
-from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.activities.models import Activity, Category, Region, Venue
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
 from gatherx.modules.notifications import service as notifications_service
@@ -105,6 +105,9 @@ def schedule(monkeypatch: pytest.MonkeyPatch) -> Iterator[Schedule]:
                 id=uuid4(),
                 name="Test venue",
                 address="Test address",
+                area_id=session.scalars(
+                    select(Region.id).where(Region.code == "my-kl-city-centre")
+                ).one(),
                 location="SRID=4326;POINT(0 0)",
             )
             category = session.scalars(select(Category).where(Category.code == "futsal")).one()

@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException
 from gatherx.core.errors import ApiError, error_response
 from gatherx.core.health import router as health_router
 from gatherx.core.logging import OmitAccessQuery
+from gatherx.modules.activities.router import catalog_router
 from gatherx.modules.activities.router import router as activities_router
 from gatherx.modules.activities.service import ActivityRsvpHooks
 from gatherx.modules.auth.router import router as auth_router
@@ -41,6 +42,7 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(catalog_router)
 app.include_router(activities_router)
 app.include_router(rsvp_router)
 app.include_router(attendance_router)

@@ -15,7 +15,7 @@ from gatherx.core.database import get_engine, get_session
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.integrations import expo_push
 from gatherx.main import app
-from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.activities.models import Activity, Category, Region, Venue
 from gatherx.modules.notifications import service
 from gatherx.modules.notifications.models import Notification
 from gatherx.modules.rsvp import repository as rsvp_repository
@@ -95,8 +95,17 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> Iterator[Fixture]:
                 ]
             )
             category = session.scalars(select(Category.id).where(Category.code == "futsal")).one()
+            area = session.scalars(
+                select(Region.id).where(Region.code == "my-kl-city-centre")
+            ).one()
             session.add(
-                Venue(id=venue, name="Fixture", address="Fixture", location="SRID=4326;POINT(0 0)")
+                Venue(
+                    id=venue,
+                    name="Fixture",
+                    address="Fixture",
+                    area_id=area,
+                    location="SRID=4326;POINT(0 0)",
+                )
             )
             session.flush()
             session.add(

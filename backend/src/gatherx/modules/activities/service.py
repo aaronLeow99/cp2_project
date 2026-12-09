@@ -28,6 +28,10 @@ from gatherx.modules.activities.schemas import (
     ActivitySearch,
     ActivityStatus,
     ActivityView,
+    CategoryList,
+    CategoryView,
+    RegionList,
+    RegionView,
     VenueView,
 )
 from gatherx.modules.users.service import get_account_roles
@@ -135,6 +139,18 @@ def _view_by_id(session: Session, activity_id: UUID) -> ActivityView:
 def _check_references(session: Session, category_id: UUID, venue_id: UUID) -> None:
     if not repository.references_exist(session, category_id, venue_id):
         raise InvalidActivity
+
+
+def list_regions(session: Session) -> RegionList:
+    return RegionList(
+        items=[RegionView.model_validate(row) for row in repository.list_regions(session)]
+    )
+
+
+def list_categories(session: Session) -> CategoryList:
+    return CategoryList(
+        items=[CategoryView.model_validate(row) for row in repository.list_categories(session)]
+    )
 
 
 def create_activity(session: Session, user_id: UUID, data: ActivityCreate) -> ActivityView:
