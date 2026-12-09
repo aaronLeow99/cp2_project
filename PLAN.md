@@ -51,15 +51,23 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
 - Device checks deferred: Android install, SecureStore, push delivery (frozen with the app).
 - T-3.03 web organiser uses a map venue picker: replaced in T-W3.01 (no map, ADR 0010).
-- Open review items: R04 grouping/skill cycle (fixed in §5.3 v3.0), R05 outbox terminal status
-  name per table (check against T-4.04 code), R06 research protocol details (T-0.05).
+- Web hard-codes the 3 category UUIDs (`organiser/ActivityEditor.tsx`): read `GET /categories`
+  instead in T-W2.04.
+- Open review items: R04 grouping/skill cycle (fixed in §5.3 v3.0), R06 research protocol
+  details (T-0.05). R05 closed in T-W0.02: code matches §6 (`published` / `succeeded`); only §7.5
+  wording open (Q7).
+- T-W0.02 audit open questions Q1 to Q7 (`docs/plans/t-w0.02.md` §9): email_tokens owner task,
+  venues endpoints and columns unscheduled, `schedule_version` and two §10.2 keys differ from
+  code, `/status` route, `shared/schemas` package, 10 error codes outside §9.2, §7.5 wording.
+- Roadmap gaps found in T-W0.02: `pg_trgm` and `pg_stat_statements` extensions missing;
+  `notifications.device_id` NOT NULL and channel CHECK block email/in-app (T-W5.01).
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 todo | T-W0.04 todo
+W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 todo | T-W0.04 todo | T-W0.05 todo
 W1 foundation   T-W1.01 todo | T-W1.02 todo | T-W1.03 todo | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
@@ -130,7 +138,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-08 | T-4.05  | Scheduled expiry, capacity policy, rescheduling on PostgreSQL   | T-4.06
 2026-12-08 | T-4.06  | Mobile RSVP and Edge roster passed; 90 backend tests            | T-5.01
 2026-12-08 | T-5.01  | Device API, simulated push/receipts; 98 backend tests           | T-5.02
 2026-12-08 | T-5.02  | Standard reminders, backfill, stale suppression; 108 tests      | T-5.03
@@ -140,4 +147,5 @@ date       | task    | result                                                   
 2026-12-08 | T-6.02  | Offline validator, 7 fixture tests, 128 backend tests           | dataset approval
 2026-12-10 | docs    | ADR 0010 web-first; docs v3.0; web track W0 to W8               | T-W0.01
 2026-12-10 | T-W0.01 | Snapshot af2b032 pushed (wip/phases-2-6); docs on web/t-w0      | T-W0.02
+2026-12-10 | T-W0.02 | Baseline audit; R05 consistent; 7 open questions; no drift       | T-W0.03
 ```

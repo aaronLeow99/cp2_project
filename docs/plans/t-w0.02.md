@@ -91,7 +91,7 @@ cookie; cookie writes require CSRF + Origin (`core/security.py:63`).
 | `/auth/verify-email`, `/auth/resend-verification`, `/auth/forgot-password`, `/auth/reset-password` | T-W1.05 |
 | `GET/PATCH /users/me/settings` | T-W1.07 (table in T-W1.06) |
 | `GET /regions`, `GET /categories` | T-W0.03 |
-| `GET /venues?area_id=`, `POST /venues` | **not named in roadmap** (Q2) |
+| `GET /venues?area_id=`, `POST /venues` | T-W3.01 (Q2 decided) |
 | `GET /recommendations`, `POST /recommendations/events` | T-W2.02 |
 | `PUT /users/me/category-prefs` | T-W2.04 |
 | `{id}` accepts `public_slug` | T-W2.01 |
@@ -151,7 +151,7 @@ Extensions (`database/init/01_extensions.sql`): `postgis`, `btree_gist`. Missing
 
 | §6 table | State | Missing columns or notes | Task |
 |---|---|---|---|
-| users | partial | `email_verified_at` | T-W1.05 needs it; roadmap puts it in T-W1.06 (Q1) |
+| users | partial | `email_verified_at` | T-W1.05 (Q1 decided) |
 | | | `username`, `username_changed_at`, `bio`, `home_area_id` | T-W1.06 |
 | | | `avatar_media_id`, `banner_media_id` | T-W6.02 |
 | | | `password_hash` nullable (Google, P2) | unscheduled |
@@ -162,18 +162,18 @@ Extensions (`database/init/01_extensions.sql`): `postgis`, `btree_gist`. Missing
 | username_history | missing | | T-W1.06 |
 | consent_records | done | | |
 | refresh_tokens | partial | `user_agent`, `last_used_at` (sessions list) | T-W7.02 (not named in acceptance) |
-| email_tokens | missing | | T-W1.05 (not named in acceptance, Q1) |
+| email_tokens | missing | | T-W1.05 (Q1 decided) |
 | device_tokens | done | extra `generation` | |
 | user_mfa, mfa_recovery_codes | missing | | T-W7.01 |
 | auth_identities | missing | P2 | unscheduled |
 | media_files | missing | | T-W6.02 |
 | regions | missing | | T-W0.03 |
 | categories | partial | `is_pilot`, `icon`, `cover_color_key`, `sort_order`, `is_active`; 3 of 10 seeded | T-W0.03 |
-| venues | partial | `area_id`, `location` nullable | T-W0.03 |
-| | | `created_by`, `maps_url`, `UNIQUE(area_id, lower(name))` | not named (Q2) |
+| venues | partial | `area_id`, `location` nullable, `UNIQUE(area_id, lower(name))` | T-W0.03 (Q2 decided) |
+| | | `maps_url` (server-built), `created_by` | T-W3.01 (Q2 decided; `created_by` to confirm in its plan) |
 | activities | partial | `public_slug`, trigram INDEX(title) | T-W2.01 |
 | | | `visibility`, `payment_note` | T-W3.01 |
-| | | `schedule_version` | not named; T-W5.03 depends on it (Q3) |
+| | | `schedule_version` | T-W0.05 (Q3 decided) |
 | | | `INDEX(category_id, status)` | not named; fits T-W2.01 |
 | activity_invites | missing | | T-W3.04 |
 | announcements | missing | P1 | unscheduled |
@@ -204,6 +204,29 @@ Extensions (`database/init/01_extensions.sql`): `postgis`, `btree_gist`. Missing
 |---|---|---|---|
 | Standard reminder | `rsvp_id:kind:schedule_version` | `rsvp_id:kind:rsvp.version` (0008, `core/reminders.py`) | differs (Q3) |
 | Attendance finalisation | `activity_id:label_finalise:v{label_version}` | `activity_id:label_finalise:v{activity.version}` (0009) | differs (Q3) |
+
+Current state in detail (input to T-W0.05):
+
+- **No `schedule_version` exists.** `activities.version` (+1 on every edit, publish, cancel) and
+  `rsvps.version` (+1 on every RSVP transition and on a time change) are the only counters.
+  Neither is equivalent: the first moves on any edit, the second is per RSVP.
+- **Standard reminders** (`rsvp/repository.py:158-192`): key
+  `{rsvp_id}:{t24_standard|t2_standard}:{rsvp.version}`; created when an RSVP becomes confirmed;
+  `ON CONFLICT DO NOTHING`. Cancelled by recomputing the same keys from the current
+  `rsvp.version`. On a time change `_reschedule` (`rsvp/service.py:317-367`) cancels the old keys,
+  bumps `rsvp.version`, then schedules new keys. Holds `rsvp_id` and kind; **missing
+  `schedule_version`**. A venue change does not reschedule.
+- **Send-time stale check** (T-5.02): `notifications.rsvp_version` must be set for queued
+  standard reminders (0008 CHECK).
+- **Re-join reuses the RSVP row**: `join_status` allows `cancelled -> join`
+  (`rsvp/state_machine.py:43`), and `UNIQUE(activity_id, user_id)` keeps the same `rsvp_id`.
+  Today the key stays unique on re-join only because `rsvp.version` moved.
+- **Attendance finalisation** (`checkin/repository.py:22-48`, `checkin/service.py:175-196`):
+  key `{activity_id}:label_finalise:v{activity.version}`; scheduled on publish; on a time change
+  all pending tasks for the activity are cancelled by `activity_id` + kind (not by key) and a new
+  one is created with the new `activity.version`. Activity level, so it has no `rsvp_id`.
+- Other keys, unchanged by T-W0.05: offer expiry `{rsvp_id}:offer_expiry:{rsvp.version}`,
+  receipt check `{notification_id}:receipt_check`, notification send `notification-send:{id}`.
 
 ## 5. R05 outbox terminal status
 
@@ -272,6 +295,17 @@ Checked against T-4.04 code. Result: **consistent with §6, no code change**.
 | T-W8.03 | checkin module, attendance labels (T-5.04) |
 
 ## 9. Open questions (owner decision; none blocks T-W0.03)
+
+Decided 2026-12-10 (owner), applied to `web-roadmap.md`:
+
+- Q1: `email_tokens` and `users.email_verified_at` belong to T-W1.05 (backfill existing users to
+  `created_at`); removed from T-W1.06.
+- Q2: T-W0.03 adds `venues.area_id` (nearest-centroid backfill, then `NOT NULL`), nullable
+  `location`, `UNIQUE(area_id, lower(name))`. T-W3.01 adds `GET /venues?area_id=`, `POST /venues`
+  and server-built `maps_url` for members and host only (INV-20).
+- Q3: new task T-W0.05 Backend alignment before W1 (`schedule_version`, keys, tests).
+
+Q4 to Q7 stay open.
 
 1. **Q1 email verification schema.** T-W1.05 needs `email_tokens` and `users.email_verified_at`,
    but the roadmap lists `email_verified_at` under T-W1.06 and `email_tokens` nowhere. Proposal:

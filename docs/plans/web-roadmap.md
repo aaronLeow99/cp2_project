@@ -19,8 +19,9 @@ Scope and acceptance of web tasks. Status lives in PLAN.md. Design: `system_desi
 |---|---|---|
 | T-W0.01 | Install docs | Overwrite set committed (`AGENTS.md`, `PLAN.md`, `README.md`, `system_design.md`, `web_architecture.md`, `web-roadmap.md`, `docs/adr/0010-*.md`, `frontend/web/AGENTS.md`). Owner pushes current local work to a branch first |
 | T-W0.02 | Baseline audit | `docs/plans/t-w0.02.md`: existing web routes/components with their new route (web_architecture §4), existing endpoints and migrations, gaps vs §6 and §9. R05 checked |
-| T-W0.03 | Regions and categories | Migration: `regions`; categories `is_pilot`, `icon`, `cover_color_key`, `sort_order`, `is_active`; `venues.area_id`, `venues.location` nullable. Seeds (KL, Selangor areas with centroids; 10 categories, pilot = futsal, badminton, board games). `GET /regions`, `GET /categories` |
+| T-W0.03 | Regions and categories | Migration: `regions`; categories `is_pilot`, `icon`, `cover_color_key`, `sort_order`, `is_active`; `venues.area_id` (added nullable, existing venues backfilled to the nearest area centroid with PostGIS, then `NOT NULL`), `venues.location` nullable, `UNIQUE(area_id, lower(name))`. Seeds (KL, Selangor areas with centroids; 13 categories, pilot = futsal, badminton, board games; codes lowercase-hyphen, display names in i18n). Seed data fixed forever in 0010 (`database/seeds/0010_*.sql`); later changes = new seed file + new migration. `GET /regions`, `GET /categories` |
 | T-W0.04 | Web toolchain | Pre-approved deps installed; Vitest, Testing Library, MSW, Playwright, axe, ESLint, Prettier; `pnpm --filter web test|lint|e2e`; web job in CI |
+| T-W0.05 | Backend alignment (before W1) | `activities.schedule_version` (default 1, +1 only when `time_range` or venue changes; reuse an equivalent existing field if T-5.02 has one). Reminder and `label_finalise` idempotency keys hold `rsvp_id`, kind, `schedule_version` (user reminders add the offset): if the code already holds them in another format, the code wins and §10.2 plus one line in ADR 0010 Consequences change; if `schedule_version` is missing, the code changes. Re-join (same `rsvp_id`): on key conflict a `cancelled` task returns to `pending` with `attempts`, `last_error`, `locked_until`, `next_attempt_at`, `processed_at` cleared; `pending`/`retry_pending` only update `due_at`; `processing`, `succeeded`, `failed` untouched. §6.2 (bump on `time_range` or venue change, as §7.2) and §10.2 (`label_finalise` key `v{schedule_version}`) updated, one line each in ADR 0010 Consequences. Tests: after a time change the old task is cancelled, a new one is created, nothing is sent twice; T-24h sent, cancel, re-join: T-24h not sent again, T-2h sent. Current key state recorded in `t-w0.02.md` |
 
 Exit: Codex can name the next task and every reused module from the repo alone.
 
@@ -32,8 +33,8 @@ Exit: Codex can name the next task and every reused module from the repo alone.
 | T-W1.02 | Design system | | `tokens.css` light and dark, Tailwind mapped, shadcn base components, `/dev/ui` (dev only) |
 | T-W1.03 | i18n and time | | i18next with `frontend/shared/i18n` (en, zh-CN, ms); `lib/time.ts`; test fails on hard-coded UI strings |
 | T-W1.04 | App shell | route guards from T-2.03 | Sidebar, rail, bottom bar per web_architecture §8; existing organiser pages reachable |
-| T-W1.05 | Email verification | T-2.01 auth, T-2.03 cookies/CSRF | `integrations/smtp` (Mailpit in dev) via outbox; verify, resend, forgot, reset; `EMAIL_NOT_VERIFIED` gate on create and join |
-| T-W1.06 | Onboarding | T-2.02 users, interests | Migration: `username`, `email_verified_at`, `bio`, `home_area_id`, `user_settings`, `username_history`; `/onboarding` (username, area, interests 1 to 5) |
+| T-W1.05 | Email verification | T-2.01 auth, T-2.03 cookies/CSRF | Migration: `email_tokens`, `users.email_verified_at` (existing users backfilled to `created_at` so they are not blocked); `integrations/smtp` (Mailpit in dev) via outbox; verify, resend, forgot, reset; `EMAIL_NOT_VERIFIED` gate on create and join |
+| T-W1.06 | Onboarding | T-2.02 users, interests | Migration: `username`, `bio`, `home_area_id`, `user_settings`, `username_history`; `/onboarding` (username, area, interests 1 to 5) |
 | T-W1.07 | Login QR, settings shell | | Login page QR to `/download/`; `/settings/:section` modal; Appearance and Language saved to `user_settings` |
 
 Exit (Playwright): sign up, verify in Mailpit, onboard, switch theme and language, reload `/settings/appearance`.
@@ -55,7 +56,7 @@ Exit: filter Badminton in Petaling Jaya this weekend, open an activity, reload k
 
 | ID | Task | Reuse | Acceptance |
 |---|---|---|---|
-| T-W3.01 | Create dialog | T-3.02 create + publish, T-3.03 form | One UI action = create then publish; migration `visibility`, `payment_note`, `rsvps.is_organiser`; `host_plays`; organiser role auto-grant; area + venue fields replace the map picker; local draft; zod rules in `shared/schemas` |
+| T-W3.01 | Create dialog | T-3.02 create + publish, T-3.03 form | One UI action = create then publish; migration `visibility`, `payment_note`, `rsvps.is_organiser`; `host_plays`; organiser role auto-grant; area + venue fields replace the map picker; `GET /venues?area_id=`, `POST /venues`; `maps_url` built by the server from name + address, returned only to joined members and the host (INV-20); local draft; zod rules in `shared/schemas` |
 | T-W3.02 | RSVP on activity page | T-4.02 to T-4.05 | Join, waitlist, cancel (confirm), offer banner with countdown, accept; never optimistic; error codes mapped |
 | T-W3.03 | Host manage | T-4.06 roster, T-3.03 edit, T-5.04 verification | `/a/:slug/manage`: edit with version, cancel, roster, remove participant (`RSVP_BLOCKED_BY_ORGANISER`), `HOST_CANNOT_LEAVE`; old console pages retired. execplan: yes |
 | T-W3.04 | Visibility and invites | | `activity_invites` (hashed), create, list, revoke; `invite_only` join needs token; `unlisted` hidden from lists |
