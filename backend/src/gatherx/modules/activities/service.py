@@ -50,6 +50,7 @@ class RsvpActivity:
     waitlist_capacity: int
     skill_min: int
     skill_max: int
+    schedule_version: int
 
     @property
     def ends_at(self) -> datetime:
@@ -84,6 +85,7 @@ def _rsvp_activity(activity: Activity) -> RsvpActivity:
         activity.waitlist_capacity,
         activity.skill_min,
         activity.skill_max,
+        activity.schedule_version,
     )
 
 
@@ -210,10 +212,14 @@ def update_activity(
             and revised.starts_at <= now
         ):
             raise InvalidActivityTransition
-        if (proposed_range, revised.max_players, revised.waitlist_capacity) != (
+        schedule_version = activity.schedule_version + int(
+            proposed_range != activity.time_range or venue_id != activity.venue_id
+        )
+        if (proposed_range, revised.max_players, revised.waitlist_capacity, schedule_version) != (
             activity.time_range,
             activity.max_players,
             activity.waitlist_capacity,
+            activity.schedule_version,
         ):
             proposed = replace(
                 previous,
@@ -224,12 +230,14 @@ def update_activity(
                 waitlist_capacity=revised.waitlist_capacity,
                 skill_min=revised.skill_min,
                 skill_max=revised.skill_max,
+                schedule_version=schedule_version,
             )
             rsvp_hooks.change(session, previous, proposed, user_id, request_id, now)
         for key, value in revised.model_dump(exclude={"starts_at", "ends_at"}).items():
             setattr(activity, key, value)
         activity.time_range = proposed_range
         activity.venue_id = venue_id
+        activity.schedule_version = schedule_version
         activity.updated_at = now
         activity.version += 1
         rsvp_hooks.attendance(session, previous, _rsvp_activity(activity), now)

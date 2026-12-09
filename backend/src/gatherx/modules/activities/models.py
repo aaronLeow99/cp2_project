@@ -86,6 +86,7 @@ class Activity(Base):
             name="ck_activities_status",
         ),
         CheckConstraint("version >= 1", name="ck_activities_version"),
+        CheckConstraint("schedule_version >= 1", name="ck_activities_schedule_version"),
         Index("ix_activities_time_range", "time_range", postgresql_using="gist"),
         Index("ix_activities_status_organiser_id", "status", "organiser_id"),
     )
@@ -110,6 +111,8 @@ class Activity(Base):
     skill_max: Mapped[int]
     status: Mapped[str] = mapped_column(String(16), server_default="draft")
     version: Mapped[int] = mapped_column(server_default="1")
+    # Bumped only when time_range or venue changes; keys reminder and finalisation tasks.
+    schedule_version: Mapped[int] = mapped_column(server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

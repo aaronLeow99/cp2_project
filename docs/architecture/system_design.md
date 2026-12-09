@@ -262,7 +262,7 @@ activities         id, public_slug char(10) UNIQUE NOT NULL (random base62, neve
                    fee_minor_units int, currency char(3) DEFAULT 'MYR', payment_note NULL,
                    skill_min, skill_max, status (draft|published|cancelled|completed),
                    version int,           -- optimistic concurrency, bumped on every edit
-                   schedule_version int DEFAULT 1,   -- bumped only when time_range changes
+                   schedule_version int DEFAULT 1,   -- bumped when time_range or venue changes
                    created_at, updated_at, cancelled_at NULL
                    CHECK min_players > 0; CHECK max_players >= min_players;
                    CHECK fee_minor_units >= 0; CHECK waitlist_capacity >= 0;
@@ -319,6 +319,7 @@ rsvp_reminders     rsvp_id, offset_minutes (30|60|180)   PK(rsvp_id, offset_minu
 scheduled_tasks    id, kind (t24_standard|t2_standard|t24_risk_assessment|t2_targeted|
                    user_reminder|offer_expiry|label_finalise|receipt_check),
                    activity_id, rsvp_id NULL, due_at,
+                   rsvp_version NULL,      -- RSVP version when scheduled; NOT NULL for reminders
                    status (pending|processing|succeeded|retry_pending|failed|cancelled),
                    idempotency_key UNIQUE, attempts, next_attempt_at NULL,
                    locked_until NULL, last_error NULL, processed_at NULL
@@ -685,7 +686,7 @@ events stay in PostgreSQL and are retried later (INV-17).
 | Reminder (standard and user) | `rsvp_id:kind:schedule_version` (user reminders use kind `user_reminder:{offset}`) |
 | Invite redemption | `invite_id:user_id` |
 | Risk assessment | `activity_id:t24:config_version` |
-| Attendance finalisation | `activity_id:label_finalise:v{label_version}` |
+| Attendance finalisation | `activity_id:label_finalise:v{schedule_version}` |
 | Skill update | `formation_id:result_version:user_id` |
 | Grouping | `grouping_run_id` |
 | Recommendation event | `impression_id:event_type` |

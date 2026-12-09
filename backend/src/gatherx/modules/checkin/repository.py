@@ -31,7 +31,7 @@ def cancel_finalisation(session: Session, activity_id: UUID) -> None:
 
 
 def schedule_finalisation(
-    session: Session, activity_id: UUID, version: int, due_at: datetime
+    session: Session, activity_id: UUID, schedule_version: int, due_at: datetime
 ) -> None:
     session.execute(
         text("""
@@ -43,6 +43,6 @@ def schedule_finalisation(
             "id": uuid4(),
             "activity": activity_id,
             "due": due_at,
-            "key": f"{activity_id}:label_finalise:v{version}",
+            "key": f"{activity_id}:label_finalise:v{schedule_version}",
         },
     )

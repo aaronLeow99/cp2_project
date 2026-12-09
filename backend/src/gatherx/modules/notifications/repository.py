@@ -22,6 +22,9 @@ def enqueue(
     rsvp_version: int | None = None,
 ) -> None:
     key = f"rsvp-notification:{event_id}:{device_id}:{generation}"
+    if rsvp_version is not None:
+        # A revived reminder task keeps its id; the RSVP version keeps its push distinct.
+        key += f":v{rsvp_version}"
     id_ = session.scalar(
         insert(Notification)
         .values(

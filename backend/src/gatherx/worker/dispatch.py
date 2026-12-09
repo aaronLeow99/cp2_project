@@ -18,11 +18,12 @@ def _scheduled_rsvp_job(claim: Claim) -> None:
     if UUID(key_rsvp) != rsvp_id or kind != claim.kind:
         raise ValueError("Unexpected scheduled task key")
     if kind != "offer_expiry":
+        # Reminder keys carry schedule_version; the RSVP version lives in its own column.
         notifications_service.enqueue_standard_reminder(
             claim.id,
             activity_id,
             rsvp_id,
-            int(version),
+            int(str(claim.payload["rsvp_version"])),
             kind,
             claim.correlation_id,
         )

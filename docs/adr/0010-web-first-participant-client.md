@@ -40,3 +40,8 @@ Parallel web and Android (doubles work); embedded maps (keys, cost); chat member
 One client to finish before the pilot; free reach through share links. Push, camera and GPS are
 delayed; distance precision falls to area level for venues without a point. Larger public surface,
 covered by INV-19 to INV-25 and the W7 audit.
+
+- T-W0.05: `activities.schedule_version` is bumped when `time_range` or venue changes (§6.2,
+  as §7.2); reminder tasks store the RSVP version in `scheduled_tasks.rsvp_version` (§6.4).
+- T-W0.05: the attendance finalisation key is `activity_id:label_finalise:v{schedule_version}`
+  (§10.2); `label_version` stays the per-label counter in `attendance_labels`.

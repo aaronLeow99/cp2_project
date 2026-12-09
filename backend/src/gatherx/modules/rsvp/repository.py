@@ -155,7 +155,13 @@ def cancel_expiry(session: Session, rsvp: Rsvp) -> None:
     )
 
 
-def schedule_reminders(session: Session, rsvp: Rsvp, now: datetime) -> None:
+def schedule_reminders(session: Session, rsvp: Rsvp, schedule_version: int, now: datetime) -> None:
+    """Upsert the standard reminders for a confirmed RSVP (keys: system_design §10.2).
+
+    A key hit revives a cancelled task (same id, counters cleared) and moves a pending or
+    retry_pending one; processing, succeeded and failed tasks are left alone, so a reminder
+    that was already sent for this schedule is never sent twice.
+    """
     starts = rsvp.time_range.lower
     assert starts is not None
     jobs = [
@@ -164,8 +170,9 @@ def schedule_reminders(session: Session, rsvp: Rsvp, now: datetime) -> None:
             "kind": kind,
             "activity_id": rsvp.activity_id,
             "rsvp_id": rsvp.id,
+            "rsvp_version": rsvp.version,
             "due_at": starts - offset,
-            "key": f"{rsvp.id}:{kind}:{rsvp.version}",
+            "key": f"{rsvp.id}:{kind}:{schedule_version}",
         }
         for kind, offset in STANDARD_REMINDER_OFFSETS.items()
         if starts - offset >= now
@@ -173,9 +180,25 @@ def schedule_reminders(session: Session, rsvp: Rsvp, now: datetime) -> None:
     if jobs:
         session.execute(
             text("""
-            INSERT INTO scheduled_tasks (id, kind, activity_id, rsvp_id, due_at, idempotency_key)
-            VALUES (:id, :kind, :activity_id, :rsvp_id, :due_at, :key)
-            ON CONFLICT (idempotency_key) DO NOTHING
+            INSERT INTO scheduled_tasks
+                (id, kind, activity_id, rsvp_id, rsvp_version, due_at, idempotency_key)
+            VALUES (:id, :kind, :activity_id, :rsvp_id, :rsvp_version, :due_at, :key)
+            ON CONFLICT (idempotency_key) DO UPDATE SET
+                status = CASE WHEN scheduled_tasks.status = 'cancelled'
+                    THEN 'pending' ELSE scheduled_tasks.status END,
+                attempts = CASE WHEN scheduled_tasks.status = 'cancelled'
+                    THEN 0 ELSE scheduled_tasks.attempts END,
+                last_error = CASE WHEN scheduled_tasks.status = 'cancelled'
+                    THEN NULL ELSE scheduled_tasks.last_error END,
+                locked_until = CASE WHEN scheduled_tasks.status = 'cancelled'
+                    THEN NULL ELSE scheduled_tasks.locked_until END,
+                next_attempt_at = CASE WHEN scheduled_tasks.status = 'cancelled'
+                    THEN NULL ELSE scheduled_tasks.next_attempt_at END,
+                processed_at = CASE WHEN scheduled_tasks.status = 'cancelled'
+                    THEN NULL ELSE scheduled_tasks.processed_at END,
+                due_at = EXCLUDED.due_at,
+                rsvp_version = EXCLUDED.rsvp_version
+            WHERE scheduled_tasks.status IN ('cancelled', 'pending', 'retry_pending')
         """),
             jobs,
         )
@@ -185,10 +208,10 @@ def cancel_reminders(session: Session, rsvp: Rsvp) -> None:
     session.execute(
         text("""
         UPDATE scheduled_tasks SET status = 'cancelled'
-        WHERE idempotency_key = ANY(:keys)
+        WHERE rsvp_id = :rsvp_id AND kind = ANY(:kinds)
             AND status IN ('pending', 'retry_pending')
     """),
-        {"keys": [f"{rsvp.id}:{kind}:{rsvp.version}" for kind in STANDARD_REMINDER_OFFSETS]},
+        {"rsvp_id": rsvp.id, "kinds": list(STANDARD_REMINDER_OFFSETS)},
     )
 
 

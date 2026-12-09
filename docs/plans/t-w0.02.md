@@ -228,6 +228,11 @@ Current state in detail (input to T-W0.05):
 - Other keys, unchanged by T-W0.05: offer expiry `{rsvp_id}:offer_expiry:{rsvp.version}`,
   receipt check `{notification_id}:receipt_check`, notification send `notification-send:{id}`.
 
+Resolved in T-W0.05 (`docs/plans/t-w0.05.md`, migration 0011): `schedule_version` was missing, so
+the code changed. Reminder keys are now `{rsvp_id}:{kind}:{schedule_version}` and
+`label_finalise` keys `{activity_id}:label_finalise:v{schedule_version}`, both matching §10.2.
+The RSVP version for the send-time check moved to `scheduled_tasks.rsvp_version`.
+
 ## 5. R05 outbox terminal status
 
 Checked against T-4.04 code. Result: **consistent with §6, no code change**.

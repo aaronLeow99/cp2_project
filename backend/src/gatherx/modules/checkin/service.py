@@ -193,7 +193,9 @@ def schedule_activity(
         if repository.latest_labels(session, ids):
             raise AttendanceAlreadyRecorded
         repository.cancel_finalisation(session, current.id)
-    repository.schedule_finalisation(session, current.id, current.version, _deadline(current))
+    repository.schedule_finalisation(
+        session, current.id, current.schedule_version, _deadline(current)
+    )
 
 
 def finalise(session: Session, activity_id: UUID, scheduled_for: datetime, request_id: str) -> None:

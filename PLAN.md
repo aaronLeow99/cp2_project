@@ -14,8 +14,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). Next: **T-W0.05**, then T-W0.04 (Q4 to Q7 in `docs/plans/t-w0.02.md` §9
-  before the tasks they touch).
+- Track: Web (ADR 0010). Next: **T-W0.04** (Q4 to Q7 in `docs/plans/t-w0.02.md` §9 before the
+  tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -37,8 +37,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Known issues
 
-- Branches: `wip/phases-2-6` (af2b032, pushed) holds Phase 2 to 6 work; `web/t-w0` adds the
-  web-first docs on top (local). `main` is still empty; `foundation/stage-1` is PR #1. Local
+- Branches: `wip/phases-2-6` (af2b032, pushed) holds Phase 2 to 6 work; `web/t-w0` (pushed) adds the
+  W0 work on top. `main` is still empty; `foundation/stage-1` is PR #1. Local
   branch `auth/t-2.01` is stale at ecff0a3 (owner may delete). Old `PLANS.md` retired in T-W0.01;
   its content is in af2b032.
 - Main-branch CI not verified (PR #1 CI passed).
@@ -49,7 +49,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `type[T]`, so it reports `arg-type`. Works at runtime (pydantic accepts it); needs a typed
   cast or `# type: ignore[arg-type]` with a reason. `make lint` is red until fixed.
 - `make` is not on PATH (Windows): run the Makefile commands directly. Integration tests skip
-  unless `GATHERX_RUN_INTEGRATION=1` with migrated PostgreSQL and Redis (128 pass with it).
+  unless `GATHERX_RUN_INTEGRATION=1` with migrated PostgreSQL and Redis (144 pass with it).
 - uv warns that `VIRTUAL_ENV=C:\Users\User\sklearn-env` is ignored (harmless; project uses
   `backend/.venv`). No `.gitattributes`; `core.autocrlf=true` gives LF/CRLF warnings.
 - Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
@@ -60,9 +60,12 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Open review items: R04 grouping/skill cycle (fixed in §5.3 v3.0), R06 research protocol
   details (T-0.05). R05 closed in T-W0.02: code matches §6 (`published` / `succeeded`); only §7.5
   wording open (Q7).
-- T-W0.02 audit open questions Q1 to Q7 (`docs/plans/t-w0.02.md` §9): email_tokens owner task,
-  venues endpoints and columns unscheduled, `schedule_version` and two §10.2 keys differ from
-  code, `/status` route, `shared/schemas` package, 10 error codes outside §9.2, §7.5 wording.
+- T-W0.02 audit questions (`docs/plans/t-w0.02.md` §9): Q1 to Q3 decided (roadmap; Q3 done in
+  T-W0.05). Open: Q4 `/status` route, Q5 `shared/schemas` package, Q6 10 error codes outside
+  §9.2, Q7 §7.5 wording.
+- Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
+  duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
+  in flight across the deploy can be pushed twice (accepted, §10.2).
 - Roadmap gaps found in T-W0.02: `pg_trgm` and `pg_stat_statements` extensions missing;
   `notifications.device_id` NOT NULL and channel CHECK block email/in-app (T-W5.01).
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
@@ -71,7 +74,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 todo | T-W0.05 todo
+W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 todo | T-W0.05 done
 W1 foundation   T-W1.01 todo | T-W1.02 todo | T-W1.03 todo | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
@@ -142,7 +145,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-08 | T-5.01  | Device API, simulated push/receipts; 98 backend tests           | T-5.02
 2026-12-08 | T-5.02  | Standard reminders, backfill, stale suppression; 108 tests      | T-5.03
 2026-12-08 | T-5.04  | T-5.03 deferred. Attendance API, worker, 0009; 113 tests        | T-5.05
 2026-12-08 | T-5.05  | Cookie handshake, outbox, Redis delivery, access controls       | owner review
@@ -152,4 +154,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W0.01 | Snapshot af2b032 pushed (wip/phases-2-6); docs on web/t-w0      | T-W0.02
 2026-12-10 | T-W0.02 | Baseline audit; R05 consistent; 7 open questions; no drift       | T-W0.03
 2026-12-10 | T-W0.03 | 0010 regions, 12 categories, venue areas; /regions /categories   | T-W0.05
+2026-12-10 | T-W0.05 | 0011 schedule_version, task rsvp_version, re-keyed tasks; 144 tests | T-W0.04
 ```

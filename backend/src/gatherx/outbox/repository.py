@@ -100,7 +100,8 @@ def claim_next(
             work.created_at AS occurred_at"""
     else:
         projection = """work.kind AS event_type, 1 AS event_version,
-            jsonb_build_object('activity_id', work.activity_id, 'rsvp_id', work.rsvp_id) AS payload,
+            jsonb_build_object('activity_id', work.activity_id, 'rsvp_id', work.rsvp_id,
+                'rsvp_version', work.rsvp_version) AS payload,
             CAST(work.id AS text) AS correlation_id, work.due_at AS occurred_at"""
     row = (
         session.execute(

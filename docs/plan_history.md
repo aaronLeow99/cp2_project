@@ -23,3 +23,4 @@
 | 2026-12-08 | T-4.04 | Durable leases, retries, Celery task through local Redis | T-4.05 |
 | 2026-12-08 | T-4.05 | Scheduled expiry, capacity policy, rescheduling on PostgreSQL | T-4.06 |
 | 2026-12-08 | T-4.06 | Mobile RSVP and Edge roster passed; 90 backend tests | T-5.01 |
+| 2026-12-08 | T-5.01 | Device API, simulated push/receipts; 98 backend tests | T-5.02 |

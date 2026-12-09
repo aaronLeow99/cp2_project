@@ -23,6 +23,7 @@ from gatherx.integrations import expo_push, realtime
 from gatherx.main import app
 from gatherx.modules.activities import service as activity_service
 from gatherx.modules.activities.models import Activity, Category, Region, Venue
+from gatherx.modules.checkin import repository as attendance_repository
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
 from gatherx.modules.notifications import service as notifications_service
@@ -535,7 +536,13 @@ def test_inv04_fifo_offer_accept_history_and_idempotent_replay(
         ("waitlisted", "offered"),
         ("offered", "confirmed"),
     }
-    assert _reminder_states(schedule, next_up.id) == {f"{next_up.id}:t2_standard:3": "pending"}
+    # Reminder keys carry the activity schedule_version; the RSVP version has its own column.
+    assert _reminder_states(schedule, next_up.id) == {f"{next_up.id}:t2_standard:1": "pending"}
+    reminder_version = schedule.conn.execute(
+        text("SELECT rsvp_version FROM scheduled_tasks WHERE rsvp_id = :id AND kind = :kind"),
+        {"id": next_up.id, "kind": "t2_standard"},
+    ).scalar_one()
+    assert reminder_version == 3
     assert (
         schedule.conn.execute(
             text("""
@@ -964,11 +971,13 @@ def test_standard_reminders_use_future_thresholds(
     """),
         {"id": booked.id},
     ).all()
+    # The fixture already starts at NOW + 4h; moving it there again keeps schedule_version 1.
+    schedule_version = 1 if hours == 4 else 2
     assert {(row.kind, row.due_at, row.idempotency_key) for row in rows} == {
         (
             f"t{offset}_standard",
             starts - timedelta(hours=offset),
-            f"{booked.id}:t{offset}_standard:1",
+            f"{booked.id}:t{offset}_standard:{schedule_version}",
         )
         for offset in offsets
     }
@@ -985,7 +994,7 @@ def test_inv07_reschedule_replaces_jobs_and_cancellation_revokes_them(
     expected = {
         f"{booking.id}:t{hours}_standard:{version}": status
         for hours in (24, 2)
-        for version, status in ((1, "cancelled"), (2, "pending"))
+        for version, status in ((2, "cancelled"), (3, "pending"))
     }
     assert _reminder_states(schedule, booking.id) == expected
     if organiser_cancels:
@@ -1118,3 +1127,279 @@ def test_cookie_rsvp_requires_csrf(schedule: Schedule, monkeypatch: pytest.Monke
     finally:
         monkeypatch.delenv("WEB_ORIGIN")
         get_settings.cache_clear()
+
+
+def _second_venue(schedule: Schedule) -> UUID:
+    venue_id = uuid4()
+    with (
+        Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session,
+        session.begin(),
+    ):
+        session.add(
+            Venue(
+                id=venue_id,
+                name="Second venue",
+                address="Second address",
+                area_id=session.scalars(
+                    select(Region.id).where(Region.code == "my-kl-city-centre")
+                ).one(),
+                location="SRID=4326;POINT(0 0)",
+            )
+        )
+    return venue_id
+
+
+def _patch(schedule: Schedule, body: dict[str, object]) -> None:
+    response = schedule.client.patch(
+        f"/api/v1/activities/{schedule.activities[0]}", headers=schedule.headers(0), json=body
+    )
+    assert response.status_code == 200, response.text
+
+
+def _schedule_version(schedule: Schedule) -> int:
+    return schedule.conn.execute(
+        select(Activity.schedule_version).where(Activity.id == schedule.activities[0])
+    ).scalar_one()
+
+
+def _reminder_rows(schedule: Schedule, rsvp_id: UUID) -> dict[str, tuple[str, int]]:
+    rows = schedule.conn.execute(
+        text("""
+        SELECT idempotency_key, status, rsvp_version FROM scheduled_tasks
+        WHERE rsvp_id = :id AND kind IN ('t24_standard', 't2_standard')
+    """),
+        {"id": rsvp_id},
+    )
+    return {row.idempotency_key: (row.status, row.rsvp_version) for row in rows}
+
+
+def _push_worker(schedule: Schedule, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Route the scheduled and push workers to the test connection; return the sent kinds."""
+    for table in ("outbox_events", "scheduled_tasks"):
+        schedule.conn.execute(
+            text(f"CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL)")
+        )
+    assert (
+        schedule.client.post(
+            "/api/v1/devices",
+            headers=schedule.headers(1),
+            json={"expo_token": f"ExpoPushToken[{uuid4().hex}]"},
+        ).status_code
+        == 200
+    )
+    monkeypatch.setattr(outbox_service, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(notifications_service, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(
+        worker,
+        "dispatch",
+        lambda queue, consume, **options: outbox_service.dispatch(
+            queue, consume, now=lambda: Clock.current, **options
+        ),
+    )
+    calls: list[str] = []
+
+    def send(_token: str, *, kind: str) -> str:
+        calls.append(kind)
+        return "reminder-fixture-ticket"
+
+    monkeypatch.setattr(expo_push, "send", send)
+    return calls
+
+
+def _run_workers(at: datetime) -> tuple[int, int]:
+    Clock.current = at
+    scheduled = worker.drain_scheduled()
+    return scheduled, worker.drain_push()
+
+
+def test_schedule_version_bumps_only_on_time_or_venue_change(schedule: Schedule) -> None:
+    starts = NOW + timedelta(hours=48)
+    _move(schedule, 1, starts)
+    assert _schedule_version(schedule) == 2
+    booking = schedule.join(1, "join", version=2)
+    _patch(schedule, {"version": 2, "title": "Renamed session"})
+    assert _schedule_version(schedule) == 2
+    _patch(schedule, {"version": 3, "max_players": 2})
+    assert _schedule_version(schedule) == 2
+    assert _reminder_rows(schedule, booking.id) == {
+        f"{booking.id}:t24_standard:2": ("pending", 1),
+        f"{booking.id}:t2_standard:2": ("pending", 1),
+    }
+    _patch(schedule, {"version": 4, "venue_id": str(_second_venue(schedule))})
+    assert _schedule_version(schedule) == 3
+    # A venue change moves reminders to the new key without touching the RSVP version.
+    assert _reminder_rows(schedule, booking.id) == {
+        f"{booking.id}:t24_standard:2": ("cancelled", 1),
+        f"{booking.id}:t2_standard:2": ("cancelled", 1),
+        f"{booking.id}:t24_standard:3": ("pending", 1),
+        f"{booking.id}:t2_standard:3": ("pending", 1),
+    }
+    assert schedule.conn.scalar(select(Rsvp.version).where(Rsvp.id == booking.id)) == 1
+    _move(schedule, 5, starts + timedelta(hours=1))
+    assert _schedule_version(schedule) == 4
+
+
+def test_reschedule_cancels_old_reminders_and_sends_each_once(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _push_worker(schedule, monkeypatch)
+    _move(schedule, 1, NOW + timedelta(hours=30))
+    booking = schedule.join(1, "join", version=2)
+    _move(schedule, 2, NOW + timedelta(hours=31))
+    assert _reminder_rows(schedule, booking.id) == {
+        f"{booking.id}:t24_standard:2": ("cancelled", 1),
+        f"{booking.id}:t2_standard:2": ("cancelled", 1),
+        f"{booking.id}:t24_standard:3": ("pending", 2),
+        f"{booking.id}:t2_standard:3": ("pending", 2),
+    }
+    assert _run_workers(NOW + timedelta(hours=6)) == (0, 0)  # old T-24h due time
+    assert _run_workers(NOW + timedelta(hours=7)) == (1, 1)
+    assert _run_workers(NOW + timedelta(hours=28)) == (0, 0)  # old T-2h due time
+    assert _run_workers(NOW + timedelta(hours=29)) == (1, 1)
+    assert _run_workers(NOW + timedelta(hours=30, minutes=59)) == (0, 0)
+    assert calls == ["t24_standard", "t2_standard"]
+    assert {key: status for key, (status, _) in _reminder_rows(schedule, booking.id).items()} == {
+        f"{booking.id}:t24_standard:2": "cancelled",
+        f"{booking.id}:t2_standard:2": "cancelled",
+        f"{booking.id}:t24_standard:3": "succeeded",
+        f"{booking.id}:t2_standard:3": "succeeded",
+    }
+
+
+def test_rejoin_revives_cancelled_reminder_and_never_resends_sent_one(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _push_worker(schedule, monkeypatch)
+    _move(schedule, 1, NOW + timedelta(hours=30))
+    booking = schedule.join(1, "join", version=2)
+    t2_key = f"{booking.id}:t2_standard:2"
+    t2_id = schedule.conn.scalar(
+        text("SELECT id FROM scheduled_tasks WHERE idempotency_key = :key"), {"key": t2_key}
+    )
+    assert _run_workers(NOW + timedelta(hours=6)) == (1, 1)
+    assert calls == ["t24_standard"]
+    cancelled = schedule.client.post(
+        f"/api/v1/rsvps/{booking.id}/cancel", headers=schedule.headers(1), json={"version": 1}
+    )
+    assert cancelled.status_code == 200
+    assert _reminder_rows(schedule, booking.id) == {
+        f"{booking.id}:t24_standard:2": ("succeeded", 1),
+        t2_key: ("cancelled", 1),
+    }
+    rejoined = schedule.join(1, "rejoin", version=2)
+    assert (rejoined.id, rejoined.status, rejoined.version) == (booking.id, "confirmed", 3)
+    # T-24h (due exactly now) hits a succeeded task and stays as it was; T-2h is revived in place.
+    assert _reminder_rows(schedule, booking.id) == {
+        f"{booking.id}:t24_standard:2": ("succeeded", 1),
+        t2_key: ("pending", 3),
+    }
+    revived = schedule.conn.execute(
+        text("""
+        SELECT id, attempts, last_error, locked_until, next_attempt_at, processed_at
+        FROM scheduled_tasks WHERE idempotency_key = :key
+    """),
+        {"key": t2_key},
+    ).one()
+    assert tuple(revived) == (t2_id, 0, None, None, None, None)
+    assert _run_workers(NOW + timedelta(hours=28)) == (1, 1)
+    assert _run_workers(NOW + timedelta(hours=29, minutes=59)) == (0, 0)
+    assert calls == ["t24_standard", "t2_standard"]
+    sent = schedule.conn.execute(
+        select(Notification.kind, Notification.rsvp_version, Notification.status).where(
+            Notification.rsvp_id == booking.id
+        )
+    ).all()
+    assert sorted(tuple(row) for row in sent) == [
+        ("t24_standard", 1, "submitted"),
+        ("t2_standard", 3, "submitted"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("status", "updated"),
+    [
+        ("cancelled", True),
+        ("pending", True),
+        ("retry_pending", True),
+        ("processing", False),
+        ("succeeded", False),
+        ("failed", False),
+    ],
+)
+def test_reminder_key_conflict_rules(schedule: Schedule, status: str, updated: bool) -> None:
+    booking = schedule.join(1, "join")
+    key = f"{booking.id}:t2_standard:1"
+    marker = NOW - timedelta(minutes=5)
+    schedule.conn.execute(
+        text("""
+        UPDATE scheduled_tasks SET status = :status, attempts = 2, last_error = 'boom',
+            locked_until = :marker, next_attempt_at = :marker, processed_at = :marker,
+            due_at = :marker
+        WHERE idempotency_key = :key
+    """),
+        {"status": status, "marker": marker, "key": key},
+    )
+    with (
+        Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session,
+        session.begin(),
+    ):
+        rsvp = session.get_one(Rsvp, booking.id)
+        rsvp.version = 7
+        repository.schedule_reminders(session, rsvp, 1, NOW)
+    row = schedule.conn.execute(
+        text("""
+        SELECT status, attempts, last_error, locked_until, next_attempt_at, processed_at,
+            due_at, rsvp_version
+        FROM scheduled_tasks WHERE idempotency_key = :key
+    """),
+        {"key": key},
+    ).one()
+    due = NOW + timedelta(hours=2)
+    expected: tuple[object, ...]
+    if status == "cancelled":
+        expected = ("pending", 0, None, None, None, None, due, 7)
+    elif updated:
+        expected = (status, 2, "boom", marker, marker, marker, due, 7)
+    else:
+        expected = (status, 2, "boom", marker, marker, marker, marker, 1)
+    assert tuple(row) == expected
+
+
+def test_label_finalise_follows_schedule_version(schedule: Schedule) -> None:
+    schedule.conn.execute(
+        text("CREATE TEMP TABLE scheduled_tasks (LIKE public.scheduled_tasks INCLUDING ALL)")
+    )
+    activity_id = schedule.activities[0]
+    with (
+        Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session,
+        session.begin(),
+    ):
+        attendance_repository.schedule_finalisation(
+            session, activity_id, 1, NOW + timedelta(hours=29)
+        )
+
+    def tasks() -> list[tuple[str, str]]:
+        rows = schedule.conn.execute(
+            text("""
+            SELECT idempotency_key, status FROM scheduled_tasks
+            WHERE kind = 'label_finalise' ORDER BY idempotency_key
+        """)
+        )
+        return [(row.idempotency_key, row.status) for row in rows]
+
+    _patch(schedule, {"version": 1, "venue_id": str(_second_venue(schedule))})
+    assert _schedule_version(schedule) == 2
+    assert tasks() == [(f"{activity_id}:label_finalise:v1", "pending")]
+    _move(schedule, 2, NOW + timedelta(hours=6))
+    assert _schedule_version(schedule) == 3
+    assert tasks() == [
+        (f"{activity_id}:label_finalise:v1", "cancelled"),
+        (f"{activity_id}:label_finalise:v3", "pending"),
+    ]
+    unfinished = schedule.conn.execute(
+        text("""
+        SELECT count(*) FROM scheduled_tasks WHERE kind = 'label_finalise'
+            AND status IN ('pending', 'retry_pending', 'processing')
+    """)
+    ).scalar_one()
+    assert unfinished == 1

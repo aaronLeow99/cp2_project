@@ -140,6 +140,7 @@ def _change(
     actor: UUID | None = None,
     offer_until: datetime | None = None,
     reason: str | None = None,
+    schedule_version: int | None = None,
 ) -> RsvpStatus:
     previous = RsvpStatus(rsvp.status)
     deadline = offer_until if event == RsvpEvent.OFFER else rsvp.offer_expires_at
@@ -160,7 +161,8 @@ def _change(
         )
     _record(session, rsvp, previous, reason or event.value, actor, request_id)
     if target == RsvpStatus.CONFIRMED:
-        repository.schedule_reminders(session, rsvp, now)
+        assert schedule_version is not None, "confirming needs the activity schedule_version"
+        repository.schedule_reminders(session, rsvp, schedule_version, now)
     if offer_until is not None:
         repository.schedule_expiry(session, rsvp, offer_until)
     return previous
@@ -241,7 +243,7 @@ def join(
         rsvp.cancellation_reason = None
         _record(session, rsvp, previous, "join", user_id, request_id)
         if status == RsvpStatus.CONFIRMED:
-            repository.schedule_reminders(session, rsvp, now)
+            repository.schedule_reminders(session, rsvp, activity.schedule_version, now)
         result = RsvpView.model_validate(rsvp)
         receipt.response = result.model_dump(mode="json")
         return result
@@ -267,7 +269,15 @@ def accept(
         _eligible_skill(session, activity, user_id)
         if rsvp.version != version and rsvp.status != RsvpStatus.EXPIRED:
             raise InvalidRsvpTransition
-        _change(session, rsvp, RsvpEvent.ACCEPT, now, request_id, actor=user_id)
+        _change(
+            session,
+            rsvp,
+            RsvpEvent.ACCEPT,
+            now,
+            request_id,
+            actor=user_id,
+            schedule_version=activity.schedule_version,
+        )
         result = RsvpView.model_validate(rsvp)
         receipt.response = result.model_dump(mode="json")
         return result
@@ -362,7 +372,7 @@ def _reschedule(
     session.flush()
     repository.enqueue_update(session, row, request_id, "time_changed")
     if status == RsvpStatus.CONFIRMED:
-        repository.schedule_reminders(session, row, now)
+        repository.schedule_reminders(session, row, activity.schedule_version, now)
     if status == RsvpStatus.OFFERED and deadline is not None:
         repository.schedule_expiry(session, row, deadline)
 
@@ -389,6 +399,12 @@ def change_activity(
     if time_changed:
         for row in rows:
             _reschedule(session, row, proposed, actor, request_id, now)
+    elif proposed.schedule_version != previous.schedule_version:
+        # Venue change: same time and RSVP versions, reminders move to the new schedule key.
+        for row in rows:
+            if row.status == RsvpStatus.CONFIRMED:
+                repository.cancel_reminders(session, row)
+                repository.schedule_reminders(session, row, proposed.schedule_version, now)
     if proposed.status == ActivityStatus.PUBLISHED and (
         time_changed or proposed.max_players > previous.max_players
     ):
