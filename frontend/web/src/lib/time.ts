@@ -1,0 +1,71 @@
+import { TZDate, tz } from "@date-fns/tz";
+import type { Locale } from "@gatherx/i18n";
+import { format, parseISO, type Locale as DateLocale } from "date-fns";
+import { enGB, ms, zhCN } from "date-fns/locale";
+
+/**
+ * Date and time display. The API sends and receives UTC instants (ISO 8601); every screen shows
+ * them in APP_TIME_ZONE (web_architecture section 2; the pilot runs in Malaysia, UTC+8, no DST).
+ * Each helper takes the zone as a parameter so a per-user zone can replace the default later.
+ * No browser APIs here: the Android rebuild reuses this file.
+ */
+
+export const APP_TIME_ZONE = "Asia/Kuala_Lumpur";
+
+/** An instant from the API (ISO 8601 string) or a Date. */
+export type Instant = string | Date;
+
+// en uses the British order (10 Dec 2026, 20:00), as written in Malaysia.
+const DATE_LOCALES: Record<Locale, DateLocale> = { en: enGB, "zh-CN": zhCN, ms };
+
+function show(value: Instant, pattern: string, locale: Locale, zone: string): string {
+  const date = typeof value === "string" ? parseISO(value) : value;
+  return format(date, pattern, { in: tz(zone), locale: DATE_LOCALES[locale] });
+}
+
+/** "10 Dec 2026" · "2026-12-10" · "10 Dis 2026". */
+export function formatDate(value: Instant, locale: Locale, zone = APP_TIME_ZONE): string {
+  return show(value, "PP", locale, zone);
+}
+
+/** "20:00" · "下午 8:00" · "20.00". */
+export function formatTime(value: Instant, locale: Locale, zone = APP_TIME_ZONE): string {
+  return show(value, "p", locale, zone);
+}
+
+/** Date and time together, for example "10 Dec 2026, 20:00". */
+export function formatDateTime(value: Instant, locale: Locale, zone = APP_TIME_ZONE): string {
+  return show(value, "PPp", locale, zone);
+}
+
+/** A half-open range [start, end): the date appears once when both ends fall on the same day. */
+export function formatTimeRange(
+  start: Instant,
+  end: Instant,
+  locale: Locale,
+  zone = APP_TIME_ZONE,
+): string {
+  const sameDay = show(start, "yyyy-MM-dd", locale, zone) === show(end, "yyyy-MM-dd", locale, zone);
+  const last = sameDay ? formatTime(end, locale, zone) : formatDateTime(end, locale, zone);
+  return `${formatDateTime(start, locale, zone)} – ${last}`;
+}
+
+/** The value for an <input type="datetime-local"> showing `value` in `zone`. */
+export function toLocalInput(value: Instant, zone = APP_TIME_ZONE): string {
+  return show(value, "yyyy-MM-dd'T'HH:mm", "en", zone);
+}
+
+const LOCAL_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+
+/**
+ * The UTC ISO instant for a datetime-local value entered in `zone`, or null when the value is not
+ * a real wall-clock time (wrong shape, 30 February, 24:00).
+ */
+export function fromLocalInput(value: string, zone = APP_TIME_ZONE): string | null {
+  const match = LOCAL_INPUT.exec(value);
+  if (!match) return null;
+  const [year, month, day, hour, minute] = match.slice(1).map(Number);
+  const date = new TZDate(year, month - 1, day, hour, minute, zone);
+  if (Number.isNaN(date.getTime()) || toLocalInput(date, zone) !== value) return null;
+  return new Date(date.getTime()).toISOString();
+}
