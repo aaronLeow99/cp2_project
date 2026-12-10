@@ -1,7 +1,9 @@
 // @vitest-environment node
 // Proves every web guardrail in eslint.config.js fires on bad code and stays quiet on good code.
+import { existsSync } from "node:fs";
 import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
+import { UI_TEXT_EXEMPT } from "./eslint.config.js";
 
 const eslint = new ESLint({ cwd: import.meta.dirname });
 
@@ -118,6 +120,50 @@ describe("web guardrails fire", () => {
     );
   });
 
+  it.each([
+    ["JSX text", "export const A = () => <p>Sign in</p>;"],
+    ["Chinese JSX text", "export const A = () => <p>登录</p>;"],
+    ["string child", 'export const A = () => <p>{"Sign in"}</p>;'],
+    ["conditional child", 'export const A = (b: boolean) => <p>{b ? "Please wait" : "Go"}</p>;'],
+    ["logical child", 'export const A = (b: boolean) => <p>{b && "Saved"}</p>;'],
+    ["template child", "export const A = (n: string) => <h1>{`Welcome, ${n}`}</h1>;"],
+    ["fragment child", 'export const A = () => <>{"Retry"}</>;'],
+    ["aria-label", 'export const A = () => <button aria-label="Close" />;'],
+    ["placeholder", 'export const A = () => <input placeholder={"Friday futsal"} />;'],
+    ["title", "export const A = (n: string) => <abbr title={`Area ${n}`} />;"],
+    ["alt", 'export const A = () => <img alt="Cover" src="x.png" />;'],
+    [
+      "*Label prop",
+      'export const A = () => <Dialog closeLabel="Close" />;\ndeclare const Dialog: any;',
+    ],
+  ])("bans hard-coded UI text (%s)", async (_name, code) => {
+    await expectBanned(COMPONENT, code, "no-restricted-syntax", "Hard-coded UI text is banned");
+  });
+
+  it("keeps every other rule on files exempt from the UI text rule", async () => {
+    const editor = "src/features/activities/components/ActivityEditor.tsx";
+    await expectBanned(editor, 'export const c = "#fff";', "no-restricted-syntax", "Hex colour");
+    await expectBanned(
+      editor,
+      'import { x } from "../../../app/providers";\nvoid x;',
+      "no-restricted-imports",
+      "layer boundary",
+    );
+    await expectBanned(
+      "src/features/auth/components/AuthPage.test.tsx",
+      'import { x } from "../../../app/providers";\nvoid x;',
+      "no-restricted-imports",
+      "layer boundary",
+    );
+  });
+
+  it("lists only existing files as UI text exemptions, each with a reason", () => {
+    for (const [glob, reason] of Object.entries(UI_TEXT_EXEMPT)) {
+      expect(reason, glob).toMatch(/^(permanent: |T-W\d\.\d{2} )/);
+      if (!glob.includes("*")) expect(existsSync(glob), glob).toBe(true);
+    }
+  });
+
   it("ignores inline disable comments", async () => {
     const code = '// eslint-disable-next-line no-restricted-syntax\nexport const c = "#fff";';
     await expectBanned(COMPONENT, code, "no-restricted-syntax", "Hex colour literals");
@@ -169,5 +215,31 @@ describe("web guardrails allow", () => {
       "}",
     ].join("\n");
     expect(await problems(COMPONENT, code)).toEqual([]);
+  });
+
+  it("translated text, single letters, numbers and non-text attributes", async () => {
+    const code = [
+      'import { useAppTranslation } from "../../../lib/i18n";',
+      "export function Card({ count }: { count: number }) {",
+      "  const { t } = useAppTranslation();",
+      "  return (",
+      '    <a className="bg-primary px-4" href="/status" aria-hidden="true" lang="zh-CN">',
+      '      <span aria-hidden="true">G</span> {t("common:systemStatus")} · {count}/8 {" "}',
+      '      <input type="email" autoComplete="username" aria-label={t("auth:field.email")} />',
+      "    </a>",
+      "  );",
+      "}",
+    ].join("\n");
+    expect(await problems(COMPONENT, code)).toEqual([]);
+  });
+
+  it.each([
+    ["a test", "src/features/auth/components/AuthPage.test.tsx"],
+    ["a test helper", "src/test/render.tsx"],
+    ["the dev gallery", "src/features/devtools/components/UiGallery.tsx"],
+    ["the old console (until T-W3.03)", "src/features/activities/components/OrganiserPage.tsx"],
+  ])("hard-coded text in %s", async (_name, file) => {
+    const code = 'export const A = () => <p title="Hello">Sign in</p>;';
+    expect(await problems(file, code)).toEqual([]);
   });
 });

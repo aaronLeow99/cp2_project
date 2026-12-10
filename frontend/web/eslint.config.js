@@ -1,7 +1,8 @@
 // @ts-check
 // ESLint guardrails for the web app. Messages are written for coding agents:
 // "<what is banned>. Root cause: <why>. Fix: <what to do instead>."
-// Exceptions are file-scoped below (LEGACY); inline eslint-disable comments are ignored.
+// Exceptions are file-scoped below (LEGACY, UI_TEXT_EXEMPT); inline eslint-disable comments are
+// ignored.
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
 import prettier from "eslint-config-prettier";
@@ -95,6 +96,42 @@ const SYNTAX = {
   }),
 };
 
+/** Letters in a word (two or more Latin letters, or any CJK character): text a user would read. */
+const WORDS = "/[A-Za-z]{2,}|[\\u3400-\\u9fff]/";
+const UI_TEXT_MESSAGE =
+  'Hard-coded UI text is banned. Root cause: every screen ships in en, zh-CN and ms (frontend/web/AGENTS.md rule 7), so a literal stays English for everyone. Fix: add the key to frontend/shared/i18n/{en,zh-CN,ms}/<namespace>.json (the ms key also to review.json) and render t("namespace:key") from useAppTranslation() in src/lib/i18n.ts.';
+/** Attributes whose value is read out or shown: aria text, placeholder, title, alt, *Label props. */
+const TEXT_ATTRIBUTES =
+  "/^(aria-(label|description|placeholder|roledescription|valuetext)|placeholder|title|alt|label|\\w+Label)$/";
+
+/** no-restricted-syntax entries for hard-coded UI text (T-W1.03). */
+const UI_TEXT = /** @type {Syntax[]} */ (
+  [
+    `JSXText[value=${WORDS}]`,
+    `:matches(JSXElement, JSXFragment) > JSXExpressionContainer > Literal[value=${WORDS}]`,
+    `:matches(JSXElement, JSXFragment) > JSXExpressionContainer > :matches(ConditionalExpression, LogicalExpression) > Literal[value=${WORDS}]`,
+    `:matches(JSXElement, JSXFragment) > JSXExpressionContainer > TemplateLiteral > TemplateElement[value.raw=${WORDS}]`,
+    `JSXAttribute[name.name=${TEXT_ATTRIBUTES}] > Literal[value=${WORDS}]`,
+    `JSXAttribute[name.name=${TEXT_ATTRIBUTES}] > JSXExpressionContainer > Literal[value=${WORDS}]`,
+    `JSXAttribute[name.name=${TEXT_ATTRIBUTES}] > JSXExpressionContainer > TemplateLiteral > TemplateElement[value.raw=${WORDS}]`,
+  ].map((selector) => ({ selector, message: UI_TEXT_MESSAGE }))
+);
+
+/**
+ * Files allowed to hard-code UI text: glob -> why, and when the exemption ends. Adding an entry
+ * needs the owner's approval; a dated entry is removed by the task it names.
+ * @type {Record<string, string>}
+ */
+export const UI_TEXT_EXEMPT = {
+  "src/**/*.test.tsx": "permanent: tests render and assert on text",
+  "src/test/**": "permanent: test helpers",
+  "src/features/devtools/**": "permanent: /dev/ui is dev-only and English only",
+  "src/features/activities/components/OrganiserPage.tsx": "T-W3.03 removes the old console",
+  "src/features/activities/components/ActivityEditor.tsx": "T-W3.03 removes the old console",
+  "src/features/activities/components/ActivityRoster.tsx": "T-W3.03 removes the old console",
+  "src/features/activities/components/ActivityAttendance.tsx": "T-W3.03 removes the old console",
+};
+
 /** Browser globals banned in modules that the Android rebuild reuses (web AGENTS rule 15). */
 const BROWSER_GLOBALS = [
   "window",
@@ -123,10 +160,10 @@ const LAYERS = {
 const LEGACY = {};
 
 /**
- * @param {{ skip?: string[], layer?: string[], allowApiClient?: boolean }} options
+ * @param {{ skip?: string[], layer?: string[], allowApiClient?: boolean, uiText?: boolean }} options
  * @returns {import("eslint").Linter.RulesRecord}
  */
-function restrictions({ skip = [], layer = [], allowApiClient = false } = {}) {
+function restrictions({ skip = [], layer = [], allowApiClient = false, uiText = true } = {}) {
   const imports = Object.entries(IMPORTS)
     .filter(([key]) => !skip.includes(key) && !(allowApiClient && key === "apiClient"))
     .map(([, pattern]) => pattern);
@@ -140,10 +177,30 @@ function restrictions({ skip = [], layer = [], allowApiClient = false } = {}) {
   const syntax = Object.entries(SYNTAX)
     .filter(([key]) => !skip.includes(key))
     .map(([, entry]) => entry);
+  if (uiText) syntax.push(...UI_TEXT);
   return {
     "no-restricted-imports": ["error", { patterns: imports }],
     "no-restricted-syntax": ["error", ...syntax],
   };
+}
+
+/**
+ * A restrictions block plus its UI-text exemption: the same rules without UI_TEXT for exempt files
+ * inside `files` (a nested array means "matches both"). no-restricted-syntax is replaced wholesale
+ * by the last matching block, so every block carries its own exemption right after it.
+ * @param {string[]} files
+ * @param {Parameters<typeof restrictions>[0]} [options]
+ * @returns {import("eslint").Linter.Config[]}
+ */
+function checked(files, options = {}) {
+  const exempt = Object.keys(UI_TEXT_EXEMPT);
+  return [
+    { files, rules: restrictions(options) },
+    {
+      files: files.flatMap((glob) => exempt.map((file) => [glob, file])),
+      rules: restrictions({ ...options, uiText: false }),
+    },
+  ];
 }
 
 export default defineConfig(
@@ -157,28 +214,19 @@ export default defineConfig(
     files: ["src/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat.recommended, jsxA11y.flatConfigs.recommended],
     languageOptions: { globals: globals.browser },
-    rules: restrictions(),
   },
-  ...Object.entries(LAYERS).map(([files, layer]) => ({
-    files: [files],
-    rules: restrictions({ layer }),
-  })),
-  {
-    files: ["src/features/*/api.ts", "src/lib/api.ts"],
-    rules: restrictions({ layer: LAYERS["src/features/**"], allowApiClient: true }),
-  },
-  {
-    files: ["src/app/providers.tsx"],
-    rules: restrictions({ skip: ["queryClient"] }),
-  },
+  ...checked(["src/**/*.{ts,tsx}"]),
+  ...Object.entries(LAYERS).flatMap(([files, layer]) => checked([files], { layer })),
+  ...checked(["src/features/*/api.ts", "src/lib/api.ts"], {
+    layer: LAYERS["src/features/**"],
+    allowApiClient: true,
+  }),
+  ...checked(["src/app/providers.tsx"], { skip: ["queryClient"] }),
   {
     files: ["src/features/*/api.ts", "src/lib/time.ts", "src/lib/format*.ts", "src/**/schemas*.ts"],
     rules: { "no-restricted-globals": ["error", ...BROWSER_GLOBALS] },
   },
-  ...Object.entries(LEGACY).map(([file, skip]) => ({
-    files: [file],
-    rules: restrictions({ skip }),
-  })),
+  ...Object.entries(LEGACY).flatMap(([file, skip]) => checked([file], { skip })),
   {
     files: ["*.{js,ts}", "e2e/**/*.ts"],
     languageOptions: { globals: globals.node },
