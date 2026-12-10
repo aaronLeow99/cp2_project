@@ -127,7 +127,8 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 
 - Layout and information structure follow `docs/design/refs/sample/LAYOUT.md` (approved sample);
   colours and materials follow `docs/design/ui-spec.md` and the tokens below.
-- Shell, >= 1280: floating glass sidebar about 260 px: logo; 8 items (For You, Explore,
+- Shell, >= 1280: floating glass sidebar about 260 px: the text wordmark "GatherX" (no icon,
+  never translated, D-14); 8 items (For You, Explore,
   Notifications, Chat, History, Calendar, Profile, Settings); a Create button; an account card at
   the bottom (avatar, name, @username). Content max 1200 px; right rail at >= 1280.
 - 768 to 1279: icon rail 80 px with the same 8 items and Create.
@@ -138,16 +139,18 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 
 | Group | Values |
 |---|---|
-| Light | bg #FFFFFF, surface #FFFFFF, surface-muted #F2F4F6, border #E4E6EB, text #111417, text-muted #5F6870, primary #C2410C, primary-fg #FFFFFF, primary-soft #FFF1E8, success #166534, warning #92400E, danger #B91C1C |
-| Dark | bg #0B0D10, surface #12171D, surface-muted #1A2027, border #2A323B, text #E8EAED, text-muted #9AA3AB, primary #F97316, primary-fg #0B0F14 |
-| Glass (ui-spec §4) | light rgba(235,235,235,0.83), dark rgba(30,32,36,0.78); blur 20 px, saturate 145%; thin edge and inset highlight; solid fallback without `backdrop-filter` or with reduced transparency. Text on glass: `text`, never `primary` (contrast) |
+| Palette (D-14) | Monochrome: black, white, off-white. No accent colour; `primary` is near-black in light and near-white in dark. Only success, warning, danger and the covers carry hue (a test keeps every other colour token at HSL saturation <= 6%) |
+| Light | bg #F5F5F5, surface #FFFFFF, surface-muted #ECECEC, border #D4D4D4, text #111111, text-muted #595959, primary #111111, primary-fg #FFFFFF, primary-soft #E8E8E8, success #166534, warning #92400E, danger #B91C1C |
+| Dark | bg #0A0A0A, surface #171717, surface-muted #222222, border #383838, text #F2F2F2, text-muted #A3A3A3, primary #F2F2F2, primary-fg #111111, primary-soft #2A2A2A, success #4ADE80, warning #FBBF24, danger #F87171 |
+| Glass (ui-spec §4) | light rgba(255,255,255,0.72), dark rgba(23,23,23,0.72); blur 20 px, saturate 145%; thin edge and inset highlight; solid fallback without `backdrop-filter` or with reduced transparency |
+| Edges | Cards and pages are close in tone (white on off-white), so cards keep a 1 px `border` (tested at >= 1.3:1 against bg and surface). Links are underlined (colour alone does not mark them) |
 | Shadow | control: one light shadow; float: inset highlight + 0 2px 6px + 0 12px 28px (ui-spec §4) |
-| Category covers | 8 bg/fg pairs per theme, 4.5:1, keyed by `cover_color_key` + lucide icon |
+| Category covers | 8 low-saturation bg/fg pairs per theme, 4.5:1, keyed by `cover_color_key` + lucide icon. A cover colour never identifies a category alone: cards always show the category icon and name |
 | Radius | 8, 12, 16, 24, 28 (large phone sheets), full (pills) |
 | Spacing | 4 px grid: 4 8 12 16 20 24 32 48 64 |
 | Type | Inter UI, Space Grotesk display, Noto Sans SC fallback; sizes 12 13 14 15 17 20 24 30 36; weights 400 to 700 |
 | Motion | hover 120, press 80, release 160, menu enter 220, exit 140 ms; enter cubic-bezier(0.2,0.8,0.2,1), exit cubic-bezier(0.4,0,1,1); none with reduced motion (ui-spec §5) |
-| Values | set in T-W1.08; final once the owner confirms them on `/dev/ui` |
+| Values | monochrome set in T-W1.09 (D-14); final once the owner confirms them on `/dev/ui` |
 
 ## 9. Polish checklist (every screen)
 
@@ -160,7 +163,12 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 ## 10. Key components
 
 - **ActivityCard**: 16:10 cover (category color + icon), PriceBadge (FREE or RM 12), slots `6/8`,
-  start time; name (2 lines) and date below. Whole card links to `/a/:slug`.
+  start time; name (2 lines) and date below. Whole card links to `/a/:slug`. The category icon and
+  name are always shown with the cover (covers are low-saturation tints, D-14).
+- **ListGroup / ListRow** (`components/ui/list-group.tsx`, T-W1.09; look of
+  `docs/design/refs/sample/glass-list.png`): a glass group with a large radius; each row has a
+  leading icon, label, optional trailing secondary value and chevron; separators start at the
+  label, not under the icon; link, button and disabled rows. Used for menus and settings lists.
 - **CreateActivityDialog** (fields of `POST /activities`): 880 px (form 560 + live preview 280),
   sheet on mobile. Sections: Basics (name 3 to 80, category, description <= 1000); When and where
   (date, start, end <= 12 h, start >= 1 h ahead, area, venue name, address); Players (slots 2 to 100,

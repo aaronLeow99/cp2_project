@@ -14,8 +14,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04 and T-W1.08 done. Next: **T-W1.05** email
-  verification (paused, plan kept), then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9 before
+- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04 and T-W1.08 done. Now: **T-W1.09**
+  monochrome palette and wordmark (D-14). Then **T-W1.05** email verification (paused, plan
+  kept), then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9 before
   the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
@@ -37,6 +38,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-11 | Python 3.14 + uv (resolves review R01) | accepted |
 | D-12 | No organiser account role or organiser UI. Every signed-in user can create and join activities; the host is a per-activity identity (the activity's creator), not an account role | accepted 2026-12-10; docs aligned, code in T-W3.01 |
 | D-13 | Mobile `react` aligned to 19.2.9 (from 19.2.3) so web and mobile share one lockfile. The mobile freeze stays: no source changes; dependencies change only with owner approval. Lockfile checks now use react 19.2.9, react-native 0.86.3 as the baseline; `expo.install.exclude: ["react"]` keeps expo-doctor green. Principle: web first, mobile second. Mobile only has to pass typecheck, its tests and `expo export --platform android`; mobile never blocks the web; mobile dependency changes still need owner approval | accepted 2026-12-10 |
+| D-14 | Monochrome palette and text wordmark: black, white and off-white. Light: off-white page, white cards and glass, black primary buttons with white text; dark mode reverses it. No accent colour; success, warning and danger stay; covers are low-saturation tints and never identify a category alone (cards show the category icon and name). The brand mark is the wordmark "GatherX", never translated; the GX mark is removed | accepted 2026-12-10; colour values await owner review on `/dev/ui` (T-W1.09) |
 
 ## Known issues
 
@@ -88,8 +90,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `participant` and the backend still requires the `organiser` role (D-12). Fixed in T-W3.01.
 - **Colour values await owner confirmation** on `/dev/ui` (`pnpm --filter web dev`, then
   http://localhost:5173/dev/ui). Until then every colour in `src/styles/tokens.css` is a proposal
-  (T-W1.02 and T-W1.08): the dark set, glass, `brand-panel`, all 8 cover pairs, and tokens not in
-  web_architecture §8: `input` (3:1 control border), `overlay`, `primary-hover`, `danger-hover`,
+  (the monochrome set of T-W1.09, D-14, replaces the T-W1.02 and T-W1.08 colours): glass,
+  `brand-panel`, all 8 cover pairs, and tokens not in web_architecture §8: `input` (3:1 control border), `overlay`, `primary-hover`, `danger-hover`,
   `qr-bg`, `qr-fg` (a QR stays dark on white in both themes). `src/styles/tokens.test.ts`
   enforces 4.5:1 text (3:1 borders) in both themes, including text on glass and the brand panel.
 - CSS hex colours are allowed only in `tokens.css`; the exemption list is empty since T-W1.08.
@@ -129,7 +131,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.05 paused | T-W1.06 todo | T-W1.07 todo
+W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 in_progress | T-W1.05 paused | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo

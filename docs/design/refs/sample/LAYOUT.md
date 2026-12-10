@@ -20,7 +20,7 @@ Settings). Open it directly in a browser; read it for structure, spacing and con
 ## Shell (Sidebar artboard), desktop >= 1280 px
 
 X-style left sidebar, ~260 px:
-1. Logo + "GatherX" at top.
+1. The text wordmark "GatherX" at top (no icon, never translated; D-14).
 2. Nav, 8 items, pill-shaped rows, active row bold with a light fill, unread badges:
    For You, Explore, Notifications, Chat, History, Calendar, Profile, Settings.
 3. "Create" primary pill button under the nav.
@@ -34,7 +34,7 @@ Tablet and phone are not drawn in the sample. Proposed mapping (owner to confirm
 
 | Artboard | Route | Layout |
 |---|---|---|
-| Login | `/login` | Two columns: left dark brand panel (logo, headline, one-line pitch, category chips, location line); right sign-in form (email or username, password, forgot password, Sign in pill, create account link). Floating "Get the app" card with QR code, bottom right. Phone: single column, form first, QR replaced by a download link. |
+| Login | `/login` | Two columns: left dark brand panel (wordmark, headline, one-line pitch, category chips, location line); right sign-in form (email or username, password, forgot password, Sign in pill, create account link). Floating "Get the app" card with QR code, bottom right. Phone: single column, form first, QR replaced by a download link. |
 | Home | `/` For You | Main column: search pill + region chip on one row; tabs under it; sections of activity cards in a grid (cover with category, price tag, slots and time; title; date) with "See all". Right rail (~300-340 px): "Your next games" card, "Short a player?" create prompt. |
 | Explore | `/explore` | Categories with pinned three + "+"; list of activities for the chosen category and area. |
 | Create | `/create` | Form as a dialog over the page, with a side panel (preview or summary). Location = area, venue name, address only. |

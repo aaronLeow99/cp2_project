@@ -1,7 +1,7 @@
 # GatherX UI specification
 
 Visual language for every GatherX screen. Owner's specification (2026-12-10), stored in English
-with four owner changes (marked *owner change*). Read this before any UI work
+with the owner's changes marked *owner change*. Read this before any UI work
 (`frontend/web/AGENTS.md`). Stack, structure and rules: `docs/architecture/web_architecture.md`.
 Layout and information structure follow `docs/design/refs/sample/LAYOUT.md` (approved sample).
 
@@ -64,9 +64,14 @@ allowed with a stated reason.
 
 Colour:
 
-- Page background `#FFFFFF`; primary text `#111417`; secondary text `#667078`.
-- Accent: the existing brand colour.
-- Web menu glass background, starting value: `rgba(235, 235, 235, 0.83)`.
+- *Owner change (D-14, replaces the starting values below):* monochrome, black, white and
+  off-white. Light: off-white page, white cards and glass, black primary buttons with white text;
+  dark mode reverses it. No accent colour; the status colours (success, warning, danger) stay.
+  Category covers are low-saturation tints. The brand mark is the text wordmark "GatherX" only
+  (no icon, never translated). Values live in `frontend/web/src/styles/tokens.css`.
+- Starting values (superseded by D-14): page background `#FFFFFF`; primary text `#111417`;
+  secondary text `#667078`; accent: the existing brand colour; web menu glass background
+  `rgba(235, 235, 235, 0.83)`.
 
 Geometry:
 
