@@ -89,7 +89,7 @@ from its named restrictions, and that clean code passes.
   headless and verify the title of a local data URL.
 - [x] Configure the Web toolchain. `pnpm --filter web test` (24 passed), `lint` (clean),
   `typecheck`, `build`, `e2e` (2 passed); `pnpm install --frozen-lockfile`; mobile typecheck.
-- [ ] Verify the Web CI job on the task branch after push.
+- [x] Verify the Web CI job on the task branch after push: `web` and `foundation` green on 0520bd4 (owner checked).
 
 ## Decision log
 

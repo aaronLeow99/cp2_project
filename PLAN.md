@@ -42,12 +42,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   branch `auth/t-2.01` is stale at ecff0a3 (owner may delete). Old `PLANS.md` retired in T-W0.01;
   its content is in af2b032.
 - Main-branch CI not verified (PR #1 CI passed).
-- mypy: 1 error in `backend/src/gatherx/realtime/schemas.py:49` (pre-existing in af2b032, not
-  fixed yet). `_event: TypeAdapter[ActivityEvent] = TypeAdapter(_DiscriminatedEvent)` passes an
-  `Annotated[ActivityUpdated | ActivityCancelled | RsvpUpdated, Field(discriminator=...)]` type
-  expression; mypy infers it as a `UnionType` value, while the `TypeAdapter` signature expects
-  `type[T]`, so it reports `arg-type`. Works at runtime (pydantic accepts it); needs a typed
-  cast or `# type: ignore[arg-type]` with a reason. `make lint` is red until fixed.
+- Local mypy can disagree with CI because of a stale `.mypy_cache`: the old `realtime/schemas.py:49`
+  error appeared only with the local cache; `mypy --no-incremental --cache-dir=nul` and CI (fresh
+  runner) report no issues. CI fails on any mypy error (`make lint-backend`, plain `run:` step).
 - `make` is not on PATH (Windows): run the Makefile commands directly. Integration tests skip
   unless `GATHERX_RUN_INTEGRATION=1` with migrated PostgreSQL and Redis (144 pass with it).
 - uv warns that `VIRTUAL_ENV=C:\Users\User\sklearn-env` is ignored (harmless; project uses
@@ -81,7 +78,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 review | T-W0.05 done | T-W0.06 todo
+W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 todo
 W1 foundation   T-W1.01 todo | T-W1.02 todo | T-W1.03 todo | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
@@ -161,5 +158,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W0.02 | Baseline audit; R05 consistent; 7 open questions; no drift       | T-W0.03
 2026-12-10 | T-W0.03 | 0010 regions, 12 categories, venue areas; /regions /categories   | T-W0.05
 2026-12-10 | T-W0.05 | 0011 schedule_version, task rsvp_version, re-keyed tasks; 144 tests | T-W0.04
-2026-12-10 | T-W0.04 | Web lint guardrails, Vitest/MSW, Playwright+axe, web CI job; 24+2 | CI run, T-W0.06
+2026-12-10 | T-W0.04 | Web lint guardrails, Vitest/MSW, Playwright+axe; CI web+foundation green | T-W0.06
 ```
