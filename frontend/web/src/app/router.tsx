@@ -4,6 +4,7 @@ import { ForYouRoute } from "../routes/ForYouRoute";
 import { LoginRoute } from "../routes/LoginRoute";
 import { StatusRoute } from "../routes/StatusRoute";
 import { RequireAuth } from "./guards";
+import { AppShell } from "./layouts/AppShell";
 
 function Loading() {
   const { t } = useAppTranslation();
@@ -23,7 +24,10 @@ export const routes: RouteObject[] = [
       { path: "/login", element: <LoginRoute /> },
       { path: "/status", element: <StatusRoute /> },
       // Signed-in pages.
-      { element: <RequireAuth />, children: [{ path: "/", element: <ForYouRoute /> }] },
+      {
+        element: <RequireAuth />,
+        children: [{ element: <AppShell />, children: [{ path: "/", element: <ForYouRoute /> }] }],
+      },
       // Dev-only gallery; the condition is false in production builds, so the chunk is dropped.
       ...(import.meta.env.DEV
         ? [

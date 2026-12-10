@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 for (const width of [375, 1440]) {
   test(`login page renders and has no axe violations at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/login");
     await expect(page.getByRole("heading", { name: "Sign in to GatherX" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
     const results = await new AxeBuilder({ page })
@@ -26,6 +26,12 @@ for (const width of [375, 1440]) {
     );
   });
 }
+
+test("signed-out visitors to / land on /login?next=/", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login\?next=%2F$/);
+  await expect(page.getByRole("heading", { name: "Sign in to GatherX" })).toBeVisible();
+});
 
 test("status route loads in the browser", async ({ page }) => {
   await page.route("**/health/ready", (route) =>

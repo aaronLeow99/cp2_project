@@ -1,3 +1,10 @@
 {
-  "forYou": "为你推荐"
+  "forYou": "为你推荐",
+  "explore": "探索",
+  "create": "创建",
+  "chat": "聊天",
+  "profile": "个人主页",
+  "account": "账户",
+  "main": "主导航",
+  "skipToContent": "跳到主要内容"
 }

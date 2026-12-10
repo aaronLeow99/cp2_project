@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
@@ -45,7 +45,7 @@ describe("app routes", () => {
     );
     renderAt("/");
     expect(await screen.findByRole("heading", { name: "For You" })).toBeInTheDocument();
-    expect(screen.getByText("Coming soon")).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).getByText("Coming soon")).toBeInTheDocument();
   });
 
   it("sends unknown paths to /", async () => {

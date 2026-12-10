@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
   browserMutation,
@@ -20,6 +20,19 @@ export function useSession() {
     queryKey: sessionKeys.session,
     queryFn: () => restoreSession(),
     staleTime: 60_000,
+  });
+}
+
+/** Signs out, marks the session signed out (guards then redirect) and drops all other data. */
+export function useSignOut() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: signOut,
+    onSuccess: () => {
+      // Update the session in place: clear() would detach the guards still watching it.
+      client.setQueryData(sessionKeys.session, null);
+      client.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionKeys.session[0] });
+    },
   });
 }
 
