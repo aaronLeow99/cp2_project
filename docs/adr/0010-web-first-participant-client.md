@@ -45,3 +45,7 @@ covered by INV-19 to INV-25 and the W7 audit.
   as §7.2); reminder tasks store the RSVP version in `scheduled_tasks.rsvp_version` (§6.4).
 - T-W0.05: the attendance finalisation key is `activity_id:label_finalise:v{schedule_version}`
   (§10.2); `label_version` stays the per-label counter in `attendance_labels`.
+- D-12: there is no organiser account role and no organiser UI. Every signed-in user can create
+  and join activities; the host is per activity (the creator, `organiser_id`). The `organiser`
+  value stays in `user_roles` only for old rows, never granted or checked (§1, §6.1, §7, §15.2);
+  the backend role checks are replaced by creator checks in T-W3.01.
