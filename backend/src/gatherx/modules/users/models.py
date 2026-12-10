@@ -17,6 +17,11 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(100))
     account_status: Mapped[str] = mapped_column(String(32), server_default="active")
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # NULL until the user onboards (T-W1.06); lowercase, ^[a-z0-9_]{3,20}$ (CHECK in 0013).
+    username: Mapped[str | None] = mapped_column(String(20), unique=True)
+    username_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bio: Mapped[str | None] = mapped_column(String(160))
+    home_area_id: Mapped[UUID | None] = mapped_column(ForeignKey("regions.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -65,3 +70,13 @@ class DeviceToken(Base):
     generation: Mapped[int] = mapped_column(server_default="1")
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UsernameHistory(Base):
+    """Old usernames stay reserved (and redirect, T-W6.05) after a change."""
+
+    __tablename__ = "username_history"
+
+    old_username: Mapped[str] = mapped_column(String(20), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
