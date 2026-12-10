@@ -30,5 +30,10 @@
     "area": "请选择你的地区。",
     "interests": "请选择 1 到 5 项活动。",
     "skill": "请选择你的水平。"
+  },
+  "onboarding": {
+    "usernameTaken": "这个用户名不可用，请换一个。",
+    "saveFailed": "无法保存你的资料，请重试。",
+    "regionsFailed": "无法加载地区列表。"
   }
 }

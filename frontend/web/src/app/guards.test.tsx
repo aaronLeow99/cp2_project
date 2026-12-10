@@ -6,7 +6,7 @@ import { RouterProvider } from "react-router/dom";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { renderWithProviders } from "../test/render";
 import { server } from "../test/server";
-import { RequireAuth, RequireRole, type GuardedRole } from "./guards";
+import { RequireAuth, RequireOnboarded, RequireRole, type GuardedRole } from "./guards";
 
 const profile = (roles: string[]) => ({
   id: crypto.randomUUID(),
@@ -108,5 +108,43 @@ describe("RequireRole", () => {
 
   it("accepts only admin and researcher (no organiser role, D-12)", () => {
     expectTypeOf<GuardedRole>().toEqualTypeOf<"admin" | "researcher">();
+  });
+});
+
+describe("RequireOnboarded", () => {
+  function renderOnboarding(path: string) {
+    const router = createMemoryRouter(
+      [
+        { path: "/onboarding", element: <LoginStandIn /> },
+        {
+          element: <RequireOnboarded />,
+          children: [{ path: "/explore", element: <p>Explore page</p> }],
+        },
+      ],
+      { initialEntries: [path] },
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+  }
+
+  it("sends an account without a username to /onboarding with the full path as next", async () => {
+    server.use(
+      http.get("*/api/v1/users/me", () =>
+        HttpResponse.json({ ...profile(["admin"]), username: null }),
+      ),
+    );
+    renderOnboarding("/explore?cat=futsal");
+    expect(
+      await screen.findByText("Login at /onboarding?next=%2Fexplore%3Fcat%3Dfutsal"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the page once the account has a username", async () => {
+    server.use(
+      http.get("*/api/v1/users/me", () =>
+        HttpResponse.json({ ...profile(["participant"]), username: "ada" }),
+      ),
+    );
+    renderOnboarding("/explore");
+    expect(await screen.findByText("Explore page")).toBeInTheDocument();
   });
 });

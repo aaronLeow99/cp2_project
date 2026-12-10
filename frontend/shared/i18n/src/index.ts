@@ -7,6 +7,7 @@ import enCommon from "../en/common.json";
 import enErrors from "../en/errors.json";
 import enHome from "../en/home.json";
 import enNav from "../en/nav.json";
+import enOnboarding from "../en/onboarding.json";
 import enStatus from "../en/status.json";
 import msAuth from "../ms/auth.json";
 import msCategories from "../ms/categories.json";
@@ -14,6 +15,7 @@ import msCommon from "../ms/common.json";
 import msErrors from "../ms/errors.json";
 import msHome from "../ms/home.json";
 import msNav from "../ms/nav.json";
+import msOnboarding from "../ms/onboarding.json";
 import msStatus from "../ms/status.json";
 import reviewList from "../review.json";
 import zhAuth from "../zh-CN/auth.json";
@@ -22,6 +24,7 @@ import zhCommon from "../zh-CN/common.json";
 import zhErrors from "../zh-CN/errors.json";
 import zhHome from "../zh-CN/home.json";
 import zhNav from "../zh-CN/nav.json";
+import zhOnboarding from "../zh-CN/onboarding.json";
 import zhStatus from "../zh-CN/status.json";
 
 export const supportedLocales = ["en", "zh-CN", "ms"] as const;
@@ -44,6 +47,7 @@ const en = {
   errors: enErrors,
   home: enHome,
   categories: enCategories,
+  onboarding: enOnboarding,
 };
 export type Resources = typeof en;
 /** Every namespace, as a tuple so typed `t` accepts `namespace:key` for each of them. */
@@ -55,6 +59,7 @@ export const namespaces = [
   "errors",
   "home",
   "categories",
+  "onboarding",
 ] as const satisfies readonly (keyof Resources)[];
 
 export const resources: Record<Locale, Resources> = {
@@ -67,6 +72,7 @@ export const resources: Record<Locale, Resources> = {
     errors: zhErrors,
     home: zhHome,
     categories: zhCategories,
+    onboarding: zhOnboarding,
   },
   ms: {
     common: msCommon,
@@ -76,6 +82,7 @@ export const resources: Record<Locale, Resources> = {
     errors: msErrors,
     home: msHome,
     categories: msCategories,
+    onboarding: msOnboarding,
   },
 };
 

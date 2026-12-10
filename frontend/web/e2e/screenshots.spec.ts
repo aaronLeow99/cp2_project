@@ -150,3 +150,84 @@ for (const scheme of SCHEMES) {
     await page.screenshot({ path: path.join(dir, `drawer-375-${scheme}.png`) });
   });
 }
+
+const regions = [
+  ["10000000-0000-4000-8000-000000000000", null, "country", "Malaysia"],
+  [
+    "10000000-0000-4000-8000-000000000001",
+    "10000000-0000-4000-8000-000000000000",
+    "state",
+    "Selangor",
+  ],
+  [
+    "10000000-0000-4000-8000-000000000002",
+    "10000000-0000-4000-8000-000000000001",
+    "area",
+    "Petaling Jaya",
+  ],
+].map(([id, parent_id, level, name], index) => ({
+  id,
+  parent_id,
+  level,
+  code: String(name).toLowerCase(),
+  name,
+  sort_order: index,
+}));
+
+/** /onboarding (T-W1.06): empty, filled in, and with the username taken. */
+for (const scheme of SCHEMES) {
+  for (const width of WIDTHS) {
+    for (const state of ["empty", "filled", "taken"] as const) {
+      test(`onboarding ${state} ${width} ${scheme}`, async ({ page }) => {
+        await setUp(page, true, width, scheme, { ...profile, username: null } as typeof profile);
+        await page.route("**/api/v1/regions", (route) =>
+          route.fulfill({ status: 200, json: { items: regions } }),
+        );
+        await page.route("**/api/v1/auth/csrf", (route) =>
+          route.fulfill({
+            status: 204,
+            headers: { "Set-Cookie": "__Host-gatherx-csrf=e2e; Path=/; Secure; SameSite=Lax" },
+          }),
+        );
+        await page.route("**/api/v1/users/me/interests", (route) =>
+          route.fulfill({ status: 200, json: route.request().postDataJSON() }),
+        );
+        await page.goto("/");
+        await expect(page.getByRole("heading", { name: "Set up your profile" })).toBeVisible();
+        if (state !== "empty") {
+          await page.getByLabel("Username").fill("ada_lovelace");
+          await page.getByLabel("State").selectOption("Selangor");
+          await page.getByLabel("Area").selectOption("Petaling Jaya");
+          for (const [name, level] of [
+            ["Futsal", "Intermediate"],
+            ["Board games", "Beginner"],
+          ]) {
+            await page.getByRole("checkbox", { name }).check();
+            await page
+              .getByRole("group", { name: `Your level in ${name}` })
+              .getByText(level)
+              .click();
+          }
+        }
+        if (state === "taken") {
+          await page.route("**/api/v1/users/me", (route) =>
+            route.request().method() === "PATCH"
+              ? route.fulfill({
+                  status: 409,
+                  json: { error: { code: "USERNAME_TAKEN", message: "x" } },
+                })
+              : route.fallback(),
+          );
+          await page.getByRole("button", { name: "Continue" }).click();
+          await expect(
+            page.getByText("This username is not available. Try another."),
+          ).toBeVisible();
+        }
+        await page.screenshot({
+          path: path.join(dir, `onboarding-${state}-${width}-${scheme}.png`),
+          fullPage: true,
+        });
+      });
+    }
+  }
+}

@@ -30,5 +30,10 @@
     "area": "Choose your area.",
     "interests": "Choose 1 to 5 activities.",
     "skill": "Choose your level."
+  },
+  "onboarding": {
+    "usernameTaken": "This username is not available. Try another.",
+    "saveFailed": "Could not save your profile. Try again.",
+    "regionsFailed": "Could not load the areas."
   }
 }

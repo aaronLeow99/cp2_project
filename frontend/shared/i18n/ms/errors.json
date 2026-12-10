@@ -30,5 +30,10 @@
     "area": "Pilih kawasan anda.",
     "interests": "Pilih 1 hingga 5 aktiviti.",
     "skill": "Pilih tahap anda."
+  },
+  "onboarding": {
+    "usernameTaken": "Nama pengguna ini tidak tersedia. Cuba yang lain.",
+    "saveFailed": "Profil anda tidak dapat disimpan. Cuba lagi.",
+    "regionsFailed": "Senarai kawasan tidak dapat dimuatkan."
   }
 }

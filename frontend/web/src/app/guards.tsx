@@ -44,6 +44,21 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   return children ?? <Outlet />;
 }
 
+/**
+ * Inside RequireAuth: sends an account without a username (not onboarded yet, including
+ * existing accounts and admins) to /onboarding?next=, then back here (T-W1.06).
+ */
+export function RequireOnboarded({ children }: { children?: ReactNode }) {
+  const session = useSession();
+  const location = useLocation();
+  if (session.isPending || session.isError) return <SessionState />;
+  if (session.data && session.data.username === null) {
+    const next = encodeURIComponent(location.pathname + location.search);
+    return <Navigate replace to={`/onboarding?next=${next}`} />;
+  }
+  return children ?? <Outlet />;
+}
+
 /** Inside RequireAuth: renders only for an account holding one of `roles`; else a no-access notice. */
 export function RequireRole({ roles, children }: { roles: GuardedRole[]; children?: ReactNode }) {
   const { t } = useAppTranslation();

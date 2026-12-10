@@ -8,8 +8,9 @@ import {
 } from "../routes/AuthRoutes";
 import { ForYouRoute } from "../routes/ForYouRoute";
 import { LoginRoute } from "../routes/LoginRoute";
+import { OnboardingRoute } from "../routes/OnboardingRoute";
 import { StatusRoute } from "../routes/StatusRoute";
-import { RequireAuth } from "./guards";
+import { RequireAuth, RequireOnboarded } from "./guards";
 import { AppShell } from "./layouts/AppShell";
 
 function Loading() {
@@ -34,10 +35,18 @@ export const routes: RouteObject[] = [
       { path: "/forgot-password", element: <ForgotPasswordRoute /> },
       { path: "/reset-password", element: <ResetPasswordRoute /> },
       { path: "/status", element: <StatusRoute /> },
-      // Signed-in pages.
+      // Signed-in pages; the app itself only after onboarding (T-W1.06).
       {
         element: <RequireAuth />,
-        children: [{ element: <AppShell />, children: [{ path: "/", element: <ForYouRoute /> }] }],
+        children: [
+          { path: "/onboarding", element: <OnboardingRoute /> },
+          {
+            element: <RequireOnboarded />,
+            children: [
+              { element: <AppShell />, children: [{ path: "/", element: <ForYouRoute /> }] },
+            ],
+          },
+        ],
       },
       // Dev-only gallery; the condition is false in production builds, so the chunk is dropped.
       ...(import.meta.env.DEV
