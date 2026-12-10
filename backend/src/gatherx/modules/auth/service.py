@@ -193,13 +193,19 @@ def logout(session: Session, raw_token: str) -> None:
             repository.revoke_family(session, token.family_id, datetime.now(UTC))
 
 
-def _email_link_token(secret: str, token_id: UUID, purpose: str) -> str:
-    """The secret in an email link, rebuilt from the token id at send time (never stored).
+# Context label for the email-link key: domain separation from the JWT signing use of the secret.
+EMAIL_LINK_KEY_LABEL = b"gatherx:email-link-key:v1"
 
-    The key is derived from the signing key with a fixed label, so it is used for nothing else.
-    """
-    key = hmac_digest(secret.encode("utf-8"), b"gatherx:email-link-key:v1", "sha256")
-    mac = hmac_digest(key, f"{purpose}:{token_id}".encode(), "sha256")
+
+def _email_link_key(secret: str) -> bytes:
+    """A key only for email links, derived as HMAC-SHA256(secret, label); the secret is never
+    used directly to sign a link."""
+    return hmac_digest(secret.encode("utf-8"), EMAIL_LINK_KEY_LABEL, "sha256")
+
+
+def _email_link_token(secret: str, token_id: UUID, purpose: str) -> str:
+    """The secret in an email link, rebuilt from the token id at send time (never stored)."""
+    mac = hmac_digest(_email_link_key(secret), f"{purpose}:{token_id}".encode(), "sha256")
     return urlsafe_b64encode(mac).rstrip(b"=").decode("ascii")
 
 
