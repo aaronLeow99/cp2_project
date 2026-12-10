@@ -57,12 +57,28 @@ Exit: filter Badminton in Petaling Jaya this weekend, open an activity, reload k
 
 | ID | Task | Reuse | Acceptance |
 |---|---|---|---|
-| T-W3.01 | Create dialog | T-3.02 create + publish, T-3.03 form | One UI action = create then publish; migration `visibility`, `payment_note`, `rsvps.is_organiser`; `host_plays`; organiser role auto-grant; area + venue fields replace the map picker; `GET /venues?area_id=`, `POST /venues` (same name in the area, case-insensitive: `422` with `details.existing_venue_id`; inline venues on `POST /activities` keep reusing the existing venue); `maps_url` built by the server from name + address, returned only to joined members and the host (INV-20); local draft; zod rules in `shared/schemas` |
+| T-W3.01 | Create dialog | T-3.02 create + publish, T-3.03 form | One UI action = create then publish; migration `visibility`, `payment_note`, `rsvps.is_organiser`; `host_plays`; organiser role auto-grant; area + venue fields replace the map picker; `GET /venues?area_id=`, `POST /venues` (same name in the area, case-insensitive: `422` with `details.existing_venue_id`; inline venues on `POST /activities` keep reusing the existing venue); `maps_url` built by the server from name + address, returned only to joined members and the host (INV-20); local draft; zod rules in `shared/schemas`; the create page has exactly three location fields: area (dropdown from `GET /regions`), venue name, address, and never shows coordinates; when done, delete the `/organiser` route and the sign-in page's "Manage activities" button; venue decisions below |
 | T-W3.02 | RSVP on activity page | T-4.02 to T-4.05 | Join, waitlist, cancel (confirm), offer banner with countdown, accept; never optimistic; error codes mapped |
-| T-W3.03 | Host manage | T-4.06 roster, T-3.03 edit, T-5.04 verification | `/a/:slug/manage`: edit with version, cancel, roster, remove participant (`RSVP_BLOCKED_BY_ORGANISER`), `HOST_CANNOT_LEAVE`; old console pages retired. execplan: yes |
+| T-W3.03 | Host manage | T-4.06 roster, T-3.03 edit, T-5.04 verification | `/a/:slug/manage`: edit with version, cancel, roster, remove participant (`RSVP_BLOCKED_BY_ORGANISER`), `HOST_CANNOT_LEAVE`; old console pages retired; roster and check-in verification move to a "My hosted activities" management page that reuses the old console code (`features/activities`); edit venue = `POST /venues` then `PATCH` with the new `venue_id`, which bumps `schedule_version`. execplan: yes |
 | T-W3.04 | Visibility and invites | | `activity_invites` (hashed), create, list, revoke; `invite_only` join needs token; `unlisted` hidden from lists |
 | T-W3.05 | Share | | ShareDialog (copy, native share, WhatsApp, Telegram, QR); `/share/activity/{slug}`; Nginx `/a/` to OG renderer; `share_clicks` with `ref`; logged-out join-after-signup flow |
 | T-W3.06 | Core loop tests | T-4.03 | Authz matrix for every new endpoint and role; Playwright exit below |
+
+T-W3.01 venue decisions (owner, 2026-12-10; replaces the cancelled "remove coordinates from the
+console editor" change, because `/organiser` is replaced in this task, D-12):
+
+1. A venue without coordinates: `VenueView` returns its area centroid as `latitude`/`longitude`,
+   so the Android app needs no change. The web never uses coordinates for directions: it links a
+   maps search built from the address text. Update the `RegionView` description ("centroids stay
+   server-side") in the same change so it no longer contradicts `VenueView`.
+2. The web creates a venue with `POST /venues`, then sends its `venue_id` to `POST /activities`.
+3. Editing the venue of an activity: `POST /venues`, then `PATCH` with the new `venue_id`; this
+   is T-W3.03 and bumps `schedule_version`.
+4. Same name in the same area (case-insensitive): `POST /venues` returns `422` with
+   `details.existing_venue_id`; the UI shows the existing venue's address and lets the user pick
+   "Use this venue" or change the name.
+5. Venues already in the chosen area are suggested, as in system_design §6.2.
+6. No new task id: all of this is T-W3.01 (and T-W3.03 for editing).
 
 Exit: host creates paid activity with 2 slots; A joins; B waitlists; A cancels; B accepts offer;
 logged-out browser opens share link, sees no address, signs up, lands back and joins.

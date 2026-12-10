@@ -27,3 +27,4 @@
 | 2026-12-08 | T-5.02 | Standard reminders, backfill, stale suppression; 108 tests | T-5.03 |
 | 2026-12-08 | T-5.04 | T-5.03 deferred. Attendance API, worker, 0009; 113 tests | T-5.05 |
 | 2026-12-08 | T-5.05 | Cookie handshake, outbox, Redis delivery, access controls | owner review |
+| 2026-12-08 | T-6.01 | Seed 42 reproducible synthetic dataset; 121 backend tests | T-6.02 |

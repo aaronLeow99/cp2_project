@@ -34,6 +34,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-09 | Show-up rate visible only to the user | default, confirm with supervisor |
 | D-10 | Fees are information only; no payment processing | default, confirm with supervisor |
 | D-11 | Python 3.14 + uv (resolves review R01) | accepted |
+| D-12 | No organiser account role or organiser UI. Every signed-in user can create and join activities; the host is a per-activity identity (the activity's creator), not an account role | accepted 2026-12-10; docs and code not yet aligned (see session log) |
 
 ## Known issues
 
@@ -94,6 +95,11 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `notifications.device_id` NOT NULL and channel CHECK block email/in-app (T-W5.01).
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
+
+## Later (after the web and the app are done)
+
+- Sentry (error tracking), Prometheus and Grafana (CPU, memory, API metrics). Use their built-in
+  dashboards; do not build a custom dashboard.
 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
@@ -169,7 +175,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-08 | T-6.01  | Seed 42 reproducible synthetic dataset; 121 backend tests       | T-6.02
 2026-12-08 | T-6.02  | Offline validator, 7 fixture tests, 128 backend tests           | dataset approval
 2026-12-10 | docs    | ADR 0010 web-first; docs v3.0; web track W0 to W8               | T-W0.01
 2026-12-10 | T-W0.01 | Snapshot af2b032 pushed (wip/phases-2-6); docs on web/t-w0      | T-W0.02
@@ -179,4 +184,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W0.04 | Web lint guardrails, Vitest/MSW, Playwright+axe; CI web+foundation green | T-W0.06
 2026-12-10 | T-W0.06 | Reduced: integration on by default, CI fails on skipped ones; 147 | T-W1.01
 2026-12-10 | T-W1.01 | Router, features/, categories from API, map removed, LEGACY empty | T-W1.02
+2026-12-10 | docs    | D-12 unified users; T-W3.01 venue decisions; editor change cancelled | D-12 review
 ```
