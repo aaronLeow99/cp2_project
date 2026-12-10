@@ -14,7 +14,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). W0 done; T-W1.01, T-W1.02 done. Next: **T-W1.03** (Q5 to Q7 in
+- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.03 done. Next: **T-W1.04** (Q5 to Q7 in
   `docs/plans/t-w0.02.md` §9 before the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
@@ -93,9 +93,14 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `src/styles/tokens.test.ts` enforces 4.5:1 text and 3:1 border contrast in both themes.
 - T-W1.02: CSS hex colours are allowed only in `tokens.css`; exempt until their tasks:
   `features/auth/components/auth.css` (T-W1.07), `features/activities/components/organiser.css`
-  (T-W3.03). Only Noto Sans SC 400 is bundled (about 100 kB CSS per weight). The dev-only
-  `/dev/ui` gallery (`features/devtools`) is English only; T-W1.03's hard-coded-string check
-  should exclude it.
+  (T-W3.03). Only Noto Sans SC 400 is bundled (about 100 kB CSS per weight).
+- T-W1.03 i18n: **zh-CN text awaits the owner's check** on `/dev/ui` (language switch and
+  Translations table). ms is machine-drafted; every ms key is in `frontend/shared/i18n/review.json`
+  until T-W7.04's human review. Hard-coded UI text is a lint error except in `UI_TEXT_EXEMPT`
+  (`frontend/web/eslint.config.js`): tests, `/dev/ui` (permanent) and the four old console files
+  `OrganiserPage`, `ActivityEditor`, `ActivityRoster`, `ActivityAttendance` (T-W3.03; their dates
+  still use the browser zone). `lib/time.ts` shows Asia/Kuala_Lumpur; en uses en-GB patterns
+  (10 Dec 2026, 20:00, 24-hour). Initial JS is now 129 kB gzip (budget 250 kB, WA §14).
 - No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
   fallback) or `/organiser` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
 - Local Vite prebundle cache (`frontend/web/node_modules/.vite`) kept React 19.2.3 after the bump
@@ -114,7 +119,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 todo | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
+W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo
@@ -184,7 +189,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-08 | T-6.02  | Offline validator, 7 fixture tests, 128 backend tests           | dataset approval
 2026-12-10 | T-W0.01 | Snapshot af2b032 pushed (wip/phases-2-6); docs on web/t-w0      | T-W0.02
 2026-12-10 | T-W0.02 | Baseline audit; R05 consistent; 7 open questions; no drift       | T-W0.03
 2026-12-10 | T-W0.03 | 0010 regions, 12 categories, venue areas; /regions /categories   | T-W0.05
@@ -194,4 +198,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W1.01 | Router, features/, categories from API, map removed, LEGACY empty | T-W1.02
 2026-12-10 | docs    | D-12 unified users; T-W3.01 venue decisions; editor change cancelled | D-12 review
 2026-12-10 | T-W1.02 | Tokens, Tailwind mapping, ui primitives, /dev/ui; D-13 mobile react | colour review
+2026-12-10 | T-W1.03 | @gatherx/i18n en/zh-CN/ms, i18next, lib/time.ts, UI text lint; 168 web | T-W1.04
 ```
