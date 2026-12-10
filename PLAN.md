@@ -14,8 +14,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04 done. Next: **T-W1.08** visual language, then T-W1.05 (paused) (Q5 to Q7 in
-  `docs/plans/t-w0.02.md` §9 before the tasks they touch).
+- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04 and T-W1.08 done. Next: **T-W1.05** email
+  verification (paused, plan kept), then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9 before
+  the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -85,21 +86,31 @@ Status board for GatherX. Agents read it at session start and update it at task 
   in flight across the deploy can be pushed twice (accepted, §10.2).
 - A newly registered user gets `403` from `POST /activities`: registration grants only
   `participant` and the backend still requires the `organiser` role (D-12). Fixed in T-W3.01.
-- **T-W1.02 colour values await owner confirmation** on `/dev/ui` (`pnpm --filter web dev`, then
-  http://localhost:5173/dev/ui). Until then every colour in `src/styles/tokens.css` is a proposal:
-  the dark `primary-soft`, `success`, `warning`, `danger`, all 8 cover pairs, and four tokens not in
-  web_architecture §8: `input` (3:1 control border), `overlay`, `primary-hover`, `danger-hover`.
-  `src/styles/tokens.test.ts` enforces 4.5:1 text and 3:1 border contrast in both themes.
-- T-W1.02: CSS hex colours are allowed only in `tokens.css`; exempt until their tasks:
-  `features/auth/components/auth.css` (T-W1.07). Only Noto Sans SC 400 is bundled (about 100 kB CSS per weight).
+- **Colour values await owner confirmation** on `/dev/ui` (`pnpm --filter web dev`, then
+  http://localhost:5173/dev/ui). Until then every colour in `src/styles/tokens.css` is a proposal
+  (T-W1.02 and T-W1.08): the dark set, glass, `brand-panel`, all 8 cover pairs, and tokens not in
+  web_architecture §8: `input` (3:1 control border), `overlay`, `primary-hover`, `danger-hover`,
+  `qr-bg`, `qr-fg` (a QR stays dark on white in both themes). `src/styles/tokens.test.ts`
+  enforces 4.5:1 text (3:1 borders) in both themes, including text on glass and the brand panel.
+- CSS hex colours are allowed only in `tokens.css`; the exemption list is empty since T-W1.08.
+  Only Noto Sans SC 400 is bundled (about 100 kB CSS per weight).
+- T-W1.08 limits: menus use CSS keyframes, so closing and reopening mid-animation restarts the
+  animation instead of reversing (smooth reversal needs a spring library, excluded by the spec).
+  Contrast is tested for glass over the page background only, not over content scrolled under it.
+  The sign-in QR points to `<origin>/download/`, which 404s until Nginx serves it (T-W8.06).
+  Unread badges, the avatar photo, `@username` (the card shows the email) and "Forgot password?"
+  wait for T-W5, T-W6, T-W1.06 and T-W1.05. `GET /regions` is not used yet (T-W1.06). Screenshots:
+  `SCREENSHOTS=1 pnpm --filter web exec playwright test e2e/screenshots.spec.ts` writes
+  `frontend/web/screenshots/<hash>/` (git-ignored).
 - T-W1.03 i18n: **zh-CN text awaits the owner's check** on `/dev/ui` (language switch and
   Translations table). ms is machine-drafted; every ms key is in `frontend/shared/i18n/review.json`
   until T-W7.04's human review. Hard-coded UI text is a lint error except in `UI_TEXT_EXEMPT`
   (`frontend/web/eslint.config.js`): tests and `/dev/ui` (permanent). `lib/time.ts` shows Asia/Kuala_Lumpur; en uses en-GB patterns
   (10 Dec 2026, 20:00, 24-hour).
-- Initial JS is 177 kB gzip after T-W1.04 (budget 250 kB, WA §14): the shell pulls Radix
-  dropdown and tooltip into the first load. Vite warns above 500 kB raw (545 kB); split the
-  signed-in routes lazily if a later task pushes it toward the budget.
+- Initial JS is 193 kB gzip after T-W1.08 (budget 250 kB, WA §14; 177 kB after T-W1.04): the
+  shell pulls Radix dropdown, sheet and tooltip, and the sign-in page `qrcode.react`, into the
+  first load. Vite warns above 500 kB raw (592 kB); split the signed-in routes and the sign-in
+  QR lazily if a later task pushes it toward the budget.
 - No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
   fallback) or routes such as `/login` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
 - Local Vite prebundle cache (`frontend/web/node_modules/.vite`) kept React 19.2.3 after the bump
@@ -118,7 +129,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 todo | T-W1.05 paused | T-W1.06 todo | T-W1.07 todo
+W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.05 paused | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo
@@ -188,7 +199,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-10 | T-W0.02 | Baseline audit; R05 consistent; 7 open questions; no drift       | T-W0.03
 2026-12-10 | T-W0.03 | 0010 regions, 12 categories, venue areas; /regions /categories   | T-W0.05
 2026-12-10 | T-W0.05 | 0011 schedule_version, task rsvp_version, re-keyed tasks; 144 tests | T-W0.04
 2026-12-10 | T-W0.04 | Web lint guardrails, Vitest/MSW, Playwright+axe; CI web+foundation green | T-W0.06
@@ -197,5 +207,6 @@ date       | task    | result                                                   
 2026-12-10 | docs    | D-12 unified users; T-W3.01 venue decisions; editor change cancelled | D-12 review
 2026-12-10 | T-W1.02 | Tokens, Tailwind mapping, ui primitives, /dev/ui; D-13 mobile react | colour review
 2026-12-10 | T-W1.03 | @gatherx/i18n en/zh-CN/ms, i18next, lib/time.ts, UI text lint; 168 web | T-W1.04
-2026-12-10 | T-W1.04 | Old console removed (D-12); guards, /login, shell; 196 web, 14 e2e | T-W1.05
+2026-12-10 | T-W1.04 | Old console removed (D-12); guards, /login, shell; 196 web, 14 e2e | T-W1.08
+2026-12-10 | T-W1.08 | Glass tokens and primitives, sidebar shell, For You, sign-in; 252 web, 20 e2e | T-W1.05
 ```

@@ -100,13 +100,24 @@ Process
 
 ## Checklist
 
-- [ ] 1 tokens
-- [ ] 2 primitives
-- [ ] 3 shell
-- [ ] 4 For You
-- [ ] 5 sign-in
-- [ ] 6 close
+- [x] 1 tokens (5fba6d4)
+- [x] 2 primitives (cefed8e)
+- [x] 3 shell (4ef8725)
+- [x] 4 For You (9364a53)
+- [x] 5 sign-in (d103ccb)
+- [x] 6 close
 
 ## Decision log
 
 - 2026-12-10: plan approved with the owner's changes to Q9 (brand panel tokens) and Q12 (chips).
+- Found while building, each fixed in the commit that hit it: the shell's NavLink got its function
+  `className` through the tooltip trigger's Slot as literal text (For You had no styling since
+  T-W1.04); tailwind-merge did not know the shadow tokens (`lib/cn.ts`); a modal dropdown hid the
+  page with `aria-hidden` while its controls stayed focusable, so menus are non-modal by default;
+  tab sr-only text widened the phone page, so the e2e asserts no horizontal scroll; axe measured
+  half-faded controls, so e2e waits for finite animations first.
+- Added beyond the plan, for the owner to confirm: `qr-bg` and `qr-fg` tokens, a `home` and a
+  `categories` i18n namespace, `common:appMark` and `common:close` keys, `features/activities/api.ts`
+  (`useCategories`), and `renderWithProviders` returning its query client.
+- Result: 252 web tests, 20 e2e (axe in light and dark at 375, 768, 1440 px), 147 backend tests;
+  initial JS 193 kB gzip; lockfile mobile block unchanged (react 19.2.9, react-native 0.86.3).
