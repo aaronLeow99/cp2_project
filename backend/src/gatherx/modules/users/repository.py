@@ -5,7 +5,14 @@ from sqlalchemy import case, delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from gatherx.modules.users.models import ConsentRecord, DeviceToken, User, UserInterest, UserRole
+from gatherx.modules.users.models import (
+    ConsentRecord,
+    DeviceToken,
+    User,
+    UserInterest,
+    UsernameHistory,
+    UserRole,
+)
 from gatherx.modules.users.schemas import ConsentGrant, HomePoint, Interest
 
 
@@ -100,6 +107,19 @@ def create_user(session: Session, email: str, password_hash: str, display_name: 
 
 def get_user_by_email(session: Session, email: str) -> User | None:
     return session.scalar(select(User).where(User.email == email))
+
+
+def username_in_history(session: Session, username: str) -> bool:
+    return session.get(UsernameHistory, username) is not None
+
+
+def is_area(session: Session, region_id: UUID) -> bool:
+    # regions is the seeded catalogue (0010); users sits below activities, so it reads the
+    # level here instead of importing activities.
+    level = session.execute(
+        text("SELECT level FROM regions WHERE id = :id"), {"id": region_id}
+    ).scalar_one_or_none()
+    return level == "area"
 
 
 def get_user(session: Session, user_id: UUID, *, lock: bool = False) -> User | None:

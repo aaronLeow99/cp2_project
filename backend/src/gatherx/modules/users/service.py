@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
-from psycopg.errors import ForeignKeyViolation
+from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,7 @@ from gatherx.core.errors import ApiError
 from gatherx.core.security import InvalidCredentials
 from gatherx.modules.users import repository
 from gatherx.modules.users.models import User
+from gatherx.modules.users.reserved import RESERVED_USERNAMES
 from gatherx.modules.users.schemas import (
     Consent,
     ConsentGrant,
@@ -44,6 +45,26 @@ class EmailNotVerified(ApiError):
     status = 403
     code = "EMAIL_NOT_VERIFIED"
     message = "Verify your email address first"
+
+
+class UsernameTaken(ApiError):
+    """Also for reserved and former usernames, so neither list is exposed."""
+
+    status = 409
+    code = "USERNAME_TAKEN"
+    message = "This username is not available"
+
+
+class UsernameAlreadySet(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "The username is already set"
+
+
+class InvalidHomeArea(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Choose an area from the region list"
 
 
 class DeviceNotFound(ApiError):
@@ -180,7 +201,10 @@ def _profile(session: Session, user: User) -> Profile:
         id=user.id,
         email=user.email,
         email_verified=user.email_verified_at is not None,
+        username=user.username,
         display_name=user.display_name,
+        bio=user.bio,
+        home_area_id=user.home_area_id,
         roles=[Role(role) for role in repository.read_roles(session, user.id)],
         interests=[
             Interest.model_validate(row) for row in repository.read_interests(session, user.id)
@@ -198,15 +222,41 @@ def get_profile(session: Session, user_id: UUID) -> Profile:
 
 
 def patch_profile(session: Session, user_id: UUID, patch: ProfilePatch) -> Profile:
-    with session.begin():
-        user = _active_user(session, user_id, lock=True)
-        if patch.display_name is not None:
-            user.display_name = patch.display_name
-        if "home_point" in patch.model_fields_set:
-            repository.write_location(session, user_id, patch.home_point)
-        if patch.model_fields_set:
-            user.updated_at = datetime.now(UTC)
-        return _profile(session, user)
+    fields = patch.model_fields_set
+    if patch.username in RESERVED_USERNAMES:
+        raise UsernameTaken
+    try:
+        with session.begin():
+            user = _active_user(session, user_id, lock=True)
+            if patch.display_name is not None:
+                user.display_name = patch.display_name
+            if patch.username is not None and patch.username != user.username:
+                if user.username is not None:
+                    raise UsernameAlreadySet
+                if repository.username_in_history(session, patch.username):
+                    raise UsernameTaken
+                user.username = patch.username
+            if "bio" in fields:
+                user.bio = patch.bio or None
+            if "home_area_id" in fields:
+                if patch.home_area_id is not None and not repository.is_area(
+                    session, patch.home_area_id
+                ):
+                    raise InvalidHomeArea
+                user.home_area_id = patch.home_area_id
+            if "home_point" in fields:
+                repository.write_location(session, user_id, patch.home_point)
+            if fields:
+                user.updated_at = datetime.now(UTC)
+            session.flush()
+            return _profile(session, user)
+    except IntegrityError as exc:
+        # Two users onboarding with the same name: the unique key decides.
+        if isinstance(exc.orig, UniqueViolation) and (
+            exc.orig.diag.constraint_name == "users_username_key"
+        ):
+            raise UsernameTaken from exc
+        raise
 
 
 def set_interests(session: Session, user_id: UUID, interests: list[Interest]) -> list[Interest]:

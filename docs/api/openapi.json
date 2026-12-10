@@ -1057,6 +1057,17 @@
       },
       "Profile": {
         "properties": {
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
           "consents": {
             "items": {
               "$ref": "#/components/schemas/Consent"
@@ -1075,6 +1086,18 @@
           "email_verified": {
             "title": "Email Verified",
             "type": "boolean"
+          },
+          "home_area_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Area Id"
           },
           "home_point": {
             "anyOf": [
@@ -1104,13 +1127,27 @@
             },
             "title": "Roles",
             "type": "array"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
           }
         },
         "required": [
           "id",
           "email",
           "email_verified",
+          "username",
           "display_name",
+          "bio",
+          "home_area_id",
           "roles",
           "interests",
           "home_point",
@@ -1122,6 +1159,18 @@
       "ProfilePatch": {
         "additionalProperties": false,
         "properties": {
+          "bio": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
           "display_name": {
             "anyOf": [
               {
@@ -1135,6 +1184,18 @@
             ],
             "title": "Display Name"
           },
+          "home_area_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Area Id"
+          },
           "home_point": {
             "anyOf": [
               {
@@ -1144,6 +1205,18 @@
                 "type": "null"
               }
             ]
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
           }
         },
         "title": "ProfilePatch",
@@ -4315,6 +4388,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {

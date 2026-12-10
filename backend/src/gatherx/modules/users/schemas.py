@@ -5,6 +5,7 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -13,6 +14,19 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+USERNAME_PATTERN = re.compile(r"[a-z0-9_]{3,20}")
+
+
+def _username(value: str) -> str:
+    value = value.strip().lower()
+    if not USERNAME_PATTERN.fullmatch(value):
+        raise ValueError("Use 3 to 20 letters, digits or underscores")
+    return value
+
+
+# Stored lowercase (system_design 6.1); what the user types is trimmed and lowercased first.
+Username = Annotated[str, StringConstraints(max_length=64), AfterValidator(_username)]
 
 
 class Role(StrEnum):
@@ -58,11 +72,18 @@ class ProfilePatch(BaseModel):
         | None
     ) = None
     home_point: HomePoint | None = None
+    # Set once at onboarding; changing it is T-W6.05.
+    username: Username | None = None
+    # An empty bio clears it.
+    bio: Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)] | None = None
+    # A regions row with level = area (GET /regions).
+    home_area_id: UUID | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:
-        if "display_name" in self.model_fields_set and self.display_name is None:
-            raise ValueError("display_name cannot be null")
+        for field in ("display_name", "username"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
         return self
 
 
@@ -93,7 +114,11 @@ class Profile(BaseModel):
     id: UUID
     email: str
     email_verified: bool
+    # None until the user onboards on the web.
+    username: str | None
     display_name: str
+    bio: str | None
+    home_area_id: UUID | None
     roles: list[Role]
     interests: list[Interest]
     home_point: HomePoint | None

@@ -50,7 +50,7 @@ def get_profile(response: Response, session: SessionDep, user_id: CurrentUserId)
     return service.get_profile(session, user_id)
 
 
-@router.patch("/users/me")
+@router.patch("/users/me", responses={409: {"model": ErrorEnvelope}})
 def patch_profile(patch: ProfilePatch, session: SessionDep, user_id: CurrentUserId) -> Profile:
     return service.patch_profile(session, user_id, patch)
 

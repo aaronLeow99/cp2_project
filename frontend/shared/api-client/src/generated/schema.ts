@@ -929,6 +929,8 @@ export interface components {
         };
         /** Profile */
         Profile: {
+            /** Bio */
+            bio: string | null;
             /** Consents */
             consents: components["schemas"]["Consent"][];
             /** Display Name */
@@ -937,6 +939,8 @@ export interface components {
             email: string;
             /** Email Verified */
             email_verified: boolean;
+            /** Home Area Id */
+            home_area_id: string | null;
             home_point: components["schemas"]["HomePoint"] | null;
             /**
              * Id
@@ -947,12 +951,20 @@ export interface components {
             interests: components["schemas"]["Interest"][];
             /** Roles */
             roles: components["schemas"]["Role"][];
+            /** Username */
+            username: string | null;
         };
         /** ProfilePatch */
         ProfilePatch: {
+            /** Bio */
+            bio?: string | null;
             /** Display Name */
             display_name?: string | null;
+            /** Home Area Id */
+            home_area_id?: string | null;
             home_point?: components["schemas"]["HomePoint"] | null;
+            /** Username */
+            username?: string | null;
         };
         /** Readiness */
         Readiness: {
@@ -3024,6 +3036,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
