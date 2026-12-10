@@ -43,16 +43,6 @@ describe("app routes", () => {
     expect(calls).toBe(2);
   });
 
-  it("shows the signed-out gate at /organiser", async () => {
-    server.use(
-      http.get("*/api/v1/users/me", () => HttpResponse.json(unauthenticated, { status: 401 })),
-    );
-    renderAt("/organiser");
-    expect(
-      await screen.findByRole("heading", { name: "Sign in to manage activities" }),
-    ).toBeInTheDocument();
-  });
-
   it("renders the dev ui gallery at /dev/ui in development", async () => {
     renderAt("/dev/ui");
     expect(await screen.findByRole("heading", { name: "GatherX UI" })).toBeInTheDocument();

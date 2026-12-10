@@ -2,7 +2,6 @@
   "_comment": "Keys awaiting human review, as namespace:key. ms is all machine-drafted; remove a key once a reviewer approves it (T-W7.04). zh-CN is checked by the owner on /dev/ui.",
   "ms": [
     "auth:action.createAccount",
-    "auth:action.manageActivities",
     "auth:action.signIn",
     "auth:action.signOut",
     "auth:action.switchToRegister",

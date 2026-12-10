@@ -57,9 +57,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `backend/.venv`). No `.gitattributes`; `core.autocrlf=true` gives LF/CRLF warnings.
 - Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
 - Device checks deferred: Android install, SecureStore, push delivery (frozen with the app).
-- Web category UUIDs: resolved in T-W1.01 (the organiser editor reads `GET /categories`, pilot
-  only); the full category picker is T-W2.04. The map venue picker is gone (T-W1.01): new venues
-  take latitude and longitude until T-W3.01 adds area and venue search.
+- The web has no create or edit UI between T-W1.04 (old console removed, D-12) and T-W3.01
+  (create dialog with area and venue fields; the category picker reads `GET /categories`).
 - Open review items: R04 grouping/skill cycle (fixed in §5.3 v3.0), R06 research protocol
   details (T-0.05). R05 closed in T-W0.02: code matches §6 (`published` / `succeeded`); only §7.5
   wording open (Q7).
@@ -92,20 +91,14 @@ Status board for GatherX. Agents read it at session start and update it at task 
   web_architecture §8: `input` (3:1 control border), `overlay`, `primary-hover`, `danger-hover`.
   `src/styles/tokens.test.ts` enforces 4.5:1 text and 3:1 border contrast in both themes.
 - T-W1.02: CSS hex colours are allowed only in `tokens.css`; exempt until their tasks:
-  `features/auth/components/auth.css` (T-W1.07), `features/activities/components/organiser.css`
-  (T-W3.03). Only Noto Sans SC 400 is bundled (about 100 kB CSS per weight).
+  `features/auth/components/auth.css` (T-W1.07). Only Noto Sans SC 400 is bundled (about 100 kB CSS per weight).
 - T-W1.03 i18n: **zh-CN text awaits the owner's check** on `/dev/ui` (language switch and
   Translations table). ms is machine-drafted; every ms key is in `frontend/shared/i18n/review.json`
   until T-W7.04's human review. Hard-coded UI text is a lint error except in `UI_TEXT_EXEMPT`
-  (`frontend/web/eslint.config.js`): tests, `/dev/ui` (permanent) and the four old console files
-  `OrganiserPage`, `ActivityEditor`, `ActivityRoster`, `ActivityAttendance` (T-W3.03; their dates
-  still use the browser zone). `lib/time.ts` shows Asia/Kuala_Lumpur; en uses en-GB patterns
+  (`frontend/web/eslint.config.js`): tests and `/dev/ui` (permanent). `lib/time.ts` shows Asia/Kuala_Lumpur; en uses en-GB patterns
   (10 Dec 2026, 20:00, 24-hour). Initial JS is now 129 kB gzip (budget 250 kB, WA §14).
-- `AppError` (`frontend/web/src/lib/errors.ts`) translates its text when thrown, only so the old
-  console, which shows `error.message`, stays readable. After T-W3.03 removes the old console,
-  change it back to carrying only the key and let components translate it.
 - No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
-  fallback) or `/organiser` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
+  fallback) or routes such as `/login` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
 - Local Vite prebundle cache (`frontend/web/node_modules/.vite`) kept React 19.2.3 after the bump
   to 19.2.9 ("Invalid hook call" in e2e). `pnpm exec vite --force` once rebuilt it; CI is fresh.
 - Roadmap gaps found in T-W0.02: `pg_trgm` and `pg_stat_statements` extensions missing;
@@ -155,7 +148,7 @@ Phase 2 Auth and users
 Phase 3 Activities
 - T-3.01 venues and activities model (migration 0004): done
 - T-3.02 activity API ([plan](docs/plans/t-3.02.md)): review
-- T-3.03 web organiser ([plan](docs/plans/t-3.03.md)): review; refactored in T-W3.01, T-W3.03
+- T-3.03 web organiser ([plan](docs/plans/t-3.03.md)): removed in T-W1.04 (D-12); see git history
 - T-3.04 mobile discovery: frozen
 
 Phase 4 RSVP and waitlist ([plan](docs/plans/phase-4-rsvp.md), [T-4.02](docs/plans/t-4.02.md))

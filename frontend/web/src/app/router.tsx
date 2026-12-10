@@ -20,12 +20,6 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/", element: <HomeRoute /> },
       { path: "/status", element: <StatusRoute /> },
-      {
-        path: "/organiser",
-        lazy: async () => ({
-          Component: (await import("../routes/OrganiserRoute")).OrganiserRoute,
-        }),
-      },
       // Dev-only gallery; the condition is false in production builds, so the chunk is dropped.
       ...(import.meta.env.DEV
         ? [

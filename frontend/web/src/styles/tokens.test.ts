@@ -14,7 +14,6 @@ const cssFiles = import.meta.glob<string>("../**/*.css", {
  * Adding an entry needs the owner's approval.
  */
 const HEX_EXEMPT: Record<string, string> = {
-  "../features/activities/components/organiser.css": "T-W3.03 replaces the old console",
   "../features/auth/components/auth.css": "T-W1.07 restyles the sign-in page",
 };
 

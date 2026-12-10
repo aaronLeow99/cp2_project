@@ -141,7 +141,7 @@ describe("web guardrails fire", () => {
   });
 
   it("keeps every other rule on files exempt from the UI text rule", async () => {
-    const editor = "src/features/activities/components/ActivityEditor.tsx";
+    const editor = "src/features/devtools/components/UiGallery.tsx";
     await expectBanned(editor, 'export const c = "#fff";', "no-restricted-syntax", "Hex colour");
     await expectBanned(
       editor,
@@ -154,6 +154,15 @@ describe("web guardrails fire", () => {
       'import { x } from "../../../app/providers";\nvoid x;',
       "no-restricted-imports",
       "layer boundary",
+    );
+  });
+
+  it("checks the paths of the old console removed in T-W1.04", async () => {
+    await expectBanned(
+      "src/features/activities/components/OrganiserPage.tsx",
+      "export const A = () => <p>Sign in</p>;",
+      "no-restricted-syntax",
+      "Hard-coded UI text is banned",
     );
   });
 
@@ -237,7 +246,6 @@ describe("web guardrails allow", () => {
     ["a test", "src/features/auth/components/AuthPage.test.tsx"],
     ["a test helper", "src/test/render.tsx"],
     ["the dev gallery", "src/features/devtools/components/UiGallery.tsx"],
-    ["the old console (until T-W3.03)", "src/features/activities/components/OrganiserPage.tsx"],
   ])("hard-coded text in %s", async (_name, file) => {
     const code = 'export const A = () => <p title="Hello">Sign in</p>;';
     expect(await problems(file, code)).toEqual([]);

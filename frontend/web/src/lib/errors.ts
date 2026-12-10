@@ -1,12 +1,12 @@
-import { translate, type TranslationKey } from "./i18n";
+import type { TranslationKey } from "./i18n";
 
 /**
- * An error the user can read. `key` names its text in frontend/shared/i18n; `message` is that text
- * in the language active when it was thrown, so code that only shows `message` stays readable.
+ * An error the user can read. It carries only `key`, the name of its text in frontend/shared/i18n;
+ * components show it with t(errorKey(cause, fallback)) so it follows the active language.
  */
 export class AppError extends Error {
   constructor(readonly key: TranslationKey) {
-    super(translate(key));
+    super(key);
     this.name = "AppError";
   }
 }

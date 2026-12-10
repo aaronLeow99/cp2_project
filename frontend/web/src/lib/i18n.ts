@@ -62,8 +62,3 @@ export function initI18n(locale: Locale): void {
 export function browserLocale(): Locale {
   return matchLocale(navigator.languages.length > 0 ? navigator.languages : [navigator.language]);
 }
-
-/** Translates outside React, for example when an API helper throws. */
-export function translate(key: TranslationKey): string {
-  return i18next.t(key);
-}

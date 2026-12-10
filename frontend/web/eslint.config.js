@@ -126,10 +126,6 @@ export const UI_TEXT_EXEMPT = {
   "src/**/*.test.tsx": "permanent: tests render and assert on text",
   "src/test/**": "permanent: test helpers",
   "src/features/devtools/**": "permanent: /dev/ui is dev-only and English only",
-  "src/features/activities/components/OrganiserPage.tsx": "T-W3.03 removes the old console",
-  "src/features/activities/components/ActivityEditor.tsx": "T-W3.03 removes the old console",
-  "src/features/activities/components/ActivityRoster.tsx": "T-W3.03 removes the old console",
-  "src/features/activities/components/ActivityAttendance.tsx": "T-W3.03 removes the old console",
 };
 
 /** Browser globals banned in modules that the Android rebuild reuses (web AGENTS rule 15). */

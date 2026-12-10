@@ -94,11 +94,6 @@ export function AuthPage() {
         {profile ? (
           <>
             <p className="account-email">{profile.email}</p>
-            {profile.roles.includes("organiser") && (
-              <a className="primary-action text-center" href="/organiser">
-                {t("auth:action.manageActivities")}
-              </a>
-            )}
             <button className="primary-action" type="button" onClick={leave} disabled={busy}>
               {t("auth:action.signOut")}
             </button>
