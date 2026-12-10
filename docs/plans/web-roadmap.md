@@ -30,7 +30,7 @@ Exit: Codex can name the next task and every reused module from the repo alone.
 
 | ID | Task | Reuse | Acceptance |
 |---|---|---|---|
-| T-W1.01 | Restructure web | all existing web code | Folder structure of `frontend/web/AGENTS.md`; existing pages still work after the move; no behaviour change |
+| T-W1.01 | Restructure web | all existing web code | Folder structure of `frontend/web/AGENTS.md`; existing pages still work after the move; no behaviour change; the `LEGACY` exemption list (`frontend/web/eslint.config.js`, documented in `t-w0.04.md`) is empty and all 6 files pass the lint rules |
 | T-W1.02 | Design system | | `tokens.css` light and dark, Tailwind mapped, shadcn base components, `/dev/ui` (dev only) |
 | T-W1.03 | i18n and time | | i18next with `frontend/shared/i18n` (en, zh-CN, ms); `lib/time.ts`; test fails on hard-coded UI strings |
 | T-W1.04 | App shell | route guards from T-2.03 | Sidebar, rail, bottom bar per web_architecture §8; existing organiser pages reachable |

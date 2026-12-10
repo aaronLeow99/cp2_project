@@ -15,9 +15,13 @@ function Selection({ point, onPick }: { point: Point | null; onPick?: (point: Po
       onPick?.({ latitude: Number(lat.toFixed(6)), longitude: Number(lng.toFixed(6)) });
     },
   });
+  const latitude = point?.latitude;
+  const longitude = point?.longitude;
   useEffect(() => {
-    if (point) map.panInside([point.latitude, point.longitude], { padding: [26, 26] });
-  }, [map, point?.latitude, point?.longitude]);
+    if (latitude !== undefined && longitude !== undefined) {
+      map.panInside([latitude, longitude], { padding: [26, 26] });
+    }
+  }, [map, latitude, longitude]);
   return (
     point && (
       <CircleMarker

@@ -46,12 +46,35 @@ jobs:
       - name: Initialise database extensions
         run: docker exec -i ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U gatherx -d gatherx < database/init/01_extensions.sql
       - run: make migrate
-      - run: make test
+      - run: make test-backend
       - run: make gen-client
       - name: Verify checked-in OpenAPI and client
         run: |
           git diff --exit-code -- docs/api/openapi.json frontend/shared/api-client/src/generated
           test -z "$(git status --porcelain -- docs/api/openapi.json frontend/shared/api-client/src/generated)"
-      - run: make lint
-      - run: pnpm --filter web build
+      - run: make lint-backend
       - run: pnpm --filter mobile exec expo config --type public
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web typecheck
+      - run: pnpm --filter web lint
+      - run: pnpm --filter web test
+      - run: pnpm --filter web build
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: pnpm --filter web e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/web/playwright-report
+          retention-days: 7

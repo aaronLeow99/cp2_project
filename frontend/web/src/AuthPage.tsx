@@ -69,7 +69,7 @@ export function AuthPage() {
   return (
     <main className="auth-shell">
       <header className="auth-header">
-        <a className="wordmark" href="/" aria-label="GatherX home">
+        <a className="wordmark" href="/">
           <span className="brand-mark" aria-hidden="true">
             G
           </span>{" "}

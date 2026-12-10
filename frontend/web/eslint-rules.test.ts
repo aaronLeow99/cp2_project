@@ -1,0 +1,145 @@
+// @vitest-environment node
+// Proves every web guardrail in eslint.config.js fires on bad code and stays quiet on good code.
+import { ESLint } from "eslint";
+import { describe, expect, it } from "vitest";
+
+const eslint = new ESLint({ cwd: import.meta.dirname });
+
+async function problems(filePath: string, code: string) {
+  const [result] = await eslint.lintText(code, { filePath });
+  return result.messages.map((message) => ({
+    rule: message.ruleId,
+    message: message.message,
+    severity: message.severity,
+  }));
+}
+
+async function expectBanned(filePath: string, code: string, rule: string, text: string) {
+  const found = await problems(filePath, code);
+  expect(found).toContainEqual(
+    expect.objectContaining({ rule, severity: 2, message: expect.stringContaining(text) }),
+  );
+  return found;
+}
+
+const COMPONENT = "src/features/activities/components/Card.tsx";
+
+describe("web guardrails fire", () => {
+  it.each([
+    ["leaflet", 'import "leaflet";'],
+    ["react-leaflet", 'import { MapContainer } from "react-leaflet";\nvoid MapContainer;'],
+    ["leaflet css", 'import "leaflet/dist/leaflet.css";'],
+    ["maplibre", 'import maplibre from "maplibre-gl";\nvoid maplibre;'],
+  ])("bans map library %s", async (_name, code) => {
+    await expectBanned(COMPONENT, code, "no-restricted-imports", "Map libraries are banned");
+  });
+
+  it("bans packages outside the stack", async () => {
+    const code = 'import moment from "moment";\nvoid moment;';
+    await expectBanned(COMPONENT, code, "no-restricted-imports", "outside the fixed web stack");
+  });
+
+  it("bans importing frontend/mobile", async () => {
+    const code = 'import { x } from "../../../../mobile/src/x";\nvoid x;';
+    await expectBanned(COMPONENT, code, "no-restricted-imports", "frontend/mobile is banned");
+  });
+
+  it("bans the API client outside features/*/api.ts and lib/api.ts", async () => {
+    const code = 'import { createApiClient } from "@gatherx/api-client";\nvoid createApiClient;';
+    await expectBanned("src/routes/Home.tsx", code, "no-restricted-imports", "Only src/features");
+    expect(await problems("src/features/activities/api.ts", code)).toEqual([]);
+    expect(await problems("src/lib/api.ts", code)).toEqual([]);
+  });
+
+  it("bans imports that cross a layer boundary", async () => {
+    const code = 'import { x } from "../features/activities/api";\nvoid x;';
+    await expectBanned("src/lib/time.ts", code, "no-restricted-imports", "layer boundary");
+    const component = 'import { y } from "../../features/chat/api";\nvoid y;';
+    await expectBanned(
+      "src/components/common/Chip.tsx",
+      component,
+      "no-restricted-imports",
+      "layer",
+    );
+  });
+
+  it("bans dangerouslySetInnerHTML", async () => {
+    const code = "export const A = () => <p dangerouslySetInnerHTML={{ __html: 'x' }} />;";
+    await expectBanned(COMPONENT, code, "no-restricted-syntax", "INV-22");
+  });
+
+  it("bans the individual attendance probability", async () => {
+    const code = "export const show = (row: { p_attend: number }) => row.p_attend;";
+    await expectBanned(COMPONENT, code, "no-restricted-syntax", "INV-13");
+  });
+
+  it("bans hard-coded UUIDs", async () => {
+    const code = 'export const futsal = "498d10d3-df01-4dec-a2bc-2c181696f57c";';
+    await expectBanned(COMPONENT, code, "no-restricted-syntax", "Hard-coded UUIDs");
+  });
+
+  it("bans new QueryClient outside app/providers.tsx", async () => {
+    const code =
+      'import { QueryClient } from "@tanstack/react-query";\nexport const c = new QueryClient();';
+    await expectBanned(
+      "src/routes/Home.tsx",
+      code,
+      "no-restricted-syntax",
+      "src/app/providers.tsx",
+    );
+    expect(await problems("src/app/providers.tsx", code)).toEqual([]);
+  });
+
+  it.each([
+    ["string", 'export const colour = "#20503b";'],
+    ["short", 'export const style = { color: "#fff" };'],
+    ["template", "export const shadow = `0 0 4px #20503bcc`;"],
+    ["ts file", 'export const brand = "#FFAA00";', "src/lib/colours.ts"],
+  ])("bans a hex colour literal (%s)", async (_name, code, file = COMPONENT) => {
+    await expectBanned(file, code, "no-restricted-syntax", "Hex colour literals are banned");
+  });
+
+  it.each([
+    ["className", 'export const A = () => <div className="bg-[#20503b] p-4" />;'],
+    ["template", "export const cls = (on: boolean) => `text-[#fff] ${on ? 'a' : 'b'}`;"],
+  ])("bans Tailwind arbitrary hex colours (%s) with one message", async (_name, code) => {
+    const found = await expectBanned(COMPONENT, code, "no-restricted-syntax", "bg-[#20503b]");
+    expect(found.filter((problem) => problem.rule === "no-restricted-syntax")).toHaveLength(1);
+  });
+
+  it("bans browser globals in modules reused by the Android rebuild", async () => {
+    const code = "export const origin = () => window.location.origin;";
+    await expectBanned("src/features/chat/api.ts", code, "no-restricted-globals", "rule 15");
+    await expectBanned(
+      "src/lib/time.ts",
+      "export const z = () => navigator.language;",
+      "no-restricted-globals",
+      "rule 15",
+    );
+  });
+
+  it("ignores inline disable comments", async () => {
+    const code = '// eslint-disable-next-line no-restricted-syntax\nexport const c = "#fff";';
+    await expectBanned(COMPONENT, code, "no-restricted-syntax", "Hex colour literals");
+  });
+
+  it("exempts a legacy file only from its named restrictions", async () => {
+    const code = "export const A = () => <p dangerouslySetInnerHTML={{ __html: 'x' }} />;";
+    await expectBanned("src/organiser/VenueMap.tsx", code, "no-restricted-syntax", "INV-22");
+    expect(await problems("src/organiser/VenueMap.tsx", 'import "leaflet";')).toEqual([]);
+  });
+});
+
+describe("web guardrails allow", () => {
+  it("token-based code without banned patterns", async () => {
+    const code = [
+      'import { useQuery } from "@tanstack/react-query";',
+      'import { activityQuery } from "../api";',
+      "export function Card({ id }: { id: string }) {",
+      "  const activity = useQuery(activityQuery(id));",
+      '  return <a className="bg-primary text-foreground" href="#details">{activity.data?.title}</a>;',
+      "}",
+    ].join("\n");
+    expect(await problems(COMPONENT, code)).toEqual([]);
+  });
+});

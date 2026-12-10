@@ -66,6 +66,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - WebSocket `/ws/activities/{id}` polls the database once per connection to re-check access
   (`realtime/router.py:72-90`, `docs/agent-audit.md` #8): fixed in T-W4.02 (`/ws/me`). Do not
   copy the pattern before then.
+- Web: ESLint pinned to 9.39.5 (deprecated upstream) until `eslint-plugin-jsx-a11y` supports
+  ESLint 10. `LEGACY` in `frontend/web/eslint.config.js` exempts 6 files from named rules: T-W1.01
+  must empty it. `make test`/`make lint` = backend + web; CI uses `make test-backend` and
+  `make lint-backend` in `foundation`, web checks only in the `web` job.
 - Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
   duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
   in flight across the deploy can be pushed twice (accepted, §10.2).
@@ -77,7 +81,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 todo | T-W0.05 done | T-W0.06 todo
+W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 review | T-W0.05 done | T-W0.06 todo
 W1 foundation   T-W1.01 todo | T-W1.02 todo | T-W1.03 todo | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
@@ -148,7 +152,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-08 | T-5.02  | Standard reminders, backfill, stale suppression; 108 tests      | T-5.03
 2026-12-08 | T-5.04  | T-5.03 deferred. Attendance API, worker, 0009; 113 tests        | T-5.05
 2026-12-08 | T-5.05  | Cookie handshake, outbox, Redis delivery, access controls       | owner review
 2026-12-08 | T-6.01  | Seed 42 reproducible synthetic dataset; 121 backend tests       | T-6.02
@@ -158,4 +161,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W0.02 | Baseline audit; R05 consistent; 7 open questions; no drift       | T-W0.03
 2026-12-10 | T-W0.03 | 0010 regions, 12 categories, venue areas; /regions /categories   | T-W0.05
 2026-12-10 | T-W0.05 | 0011 schedule_version, task rsvp_version, re-keyed tasks; 144 tests | T-W0.04
+2026-12-10 | T-W0.04 | Web lint guardrails, Vitest/MSW, Playwright+axe, web CI job; 24+2 | CI run, T-W0.06
 ```
