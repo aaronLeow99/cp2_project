@@ -1,0 +1,23 @@
+{
+  "search": {
+    "label": "Cari",
+    "placeholder": "Cari aktiviti, kumpulan, orang"
+  },
+  "region": "Malaysia",
+  "tabs": {
+    "label": "Suapan aktiviti",
+    "nearby": "Berdekatan",
+    "thisWeekend": "Hujung minggu ini",
+    "free": "Percuma sahaja"
+  },
+  "empty": "Cadangan akan tersedia dalam kemas kini akan datang.",
+  "next": {
+    "title": "Permainan anda seterusnya",
+    "empty": "Belum ada permainan akan datang."
+  },
+  "short": {
+    "title": "Kurang pemain?",
+    "body": "Buka bilik, tetapkan slot, dan sembang kumpulan dicipta untuk anda.",
+    "action": "Cipta aktiviti"
+  }
+}

@@ -76,7 +76,7 @@ const DRAWER = [byKey("profile"), byKey("history"), byKey("calendar"), byKey("se
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 // Rail: icon only, label in a tooltip. Sidebar: icon and label in a pill row.
 const SIDE_ITEM = cn(
-  "pressable flex min-h-12 items-center justify-center gap-3.5 rounded-full p-3 text-text xl:justify-start xl:px-3.5 xl:text-lg [&_svg]:size-6 [&_svg]:shrink-0",
+  "pressable flex min-h-12 items-center justify-center gap-3 rounded-full p-3 text-text xl:justify-start xl:px-4 xl:text-lg [&_svg]:size-6 [&_svg]:shrink-0",
   FOCUS,
 );
 const BAR_ITEM = cn(
@@ -180,7 +180,7 @@ function AccountMenu({ name, email, onSignOut, signingOut }: AccountProps) {
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          "group pressable flex items-center justify-center gap-3 rounded-full p-1.5 text-left hover:bg-glass-fill data-[state=open]:bg-glass-fill xl:justify-start xl:p-2",
+          "group pressable flex items-center justify-center gap-3 rounded-full p-1 text-left hover:bg-glass-fill data-[state=open]:bg-glass-fill xl:justify-start xl:p-2",
           FOCUS,
         )}
       >
@@ -226,7 +226,7 @@ function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
   const { t } = useAppTranslation();
   return (
     <Sheet>
-      <SheetTrigger className={cn("pressable rounded-full p-1.5 hover:bg-glass-fill", FOCUS)}>
+      <SheetTrigger className={cn("pressable rounded-full p-1 hover:bg-glass-fill", FOCUS)}>
         <Avatar name={name} size="sm" />
         {/* Text, not aria-label: the visible initials must not contradict the name. */}
         <span className="sr-only">{t("nav:account")}</span>
@@ -248,7 +248,7 @@ function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
                   type="button"
                   aria-disabled="true"
                   className={cn(
-                    "flex min-h-12 w-full cursor-not-allowed items-center gap-3.5 rounded-full px-3.5 text-lg text-text-muted [&_svg]:size-6",
+                    "flex min-h-12 w-full cursor-not-allowed items-center gap-3 rounded-full px-4 text-lg text-text-muted [&_svg]:size-6",
                     FOCUS,
                   )}
                 >
@@ -275,7 +275,7 @@ function Logo({ wordmark }: { wordmark: "side" | "hidden" }) {
     <NavLink
       to="/"
       className={cn(
-        "flex items-center gap-2.5 rounded-full font-display text-xl font-bold tracking-tight",
+        "flex items-center gap-3 rounded-full font-display text-xl font-bold tracking-tight",
         FOCUS,
       )}
     >
@@ -330,7 +330,7 @@ export function AppShell() {
         <GlassSurface asChild>
           <nav
             aria-label={t("nav:main")}
-            className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-full p-1.5 md:hidden"
+            className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-full p-1 md:hidden"
           >
             <ul className="flex items-center gap-1">
               {BAR_START.map((item) => (
@@ -352,7 +352,7 @@ export function AppShell() {
 
         {/* Tablet rail and desktop sidebar: one floating glass panel. */}
         <GlassSurface className="fixed top-3 bottom-3 left-3 z-40 hidden w-20 flex-col gap-1 overflow-y-auto rounded-2xl p-3 md:flex xl:w-66 xl:p-4">
-          <div className="flex justify-center px-1.5 pt-1 pb-4 xl:justify-start">
+          <div className="flex justify-center px-2 pt-1 pb-4 xl:justify-start">
             <Logo wordmark="side" />
           </div>
           <nav aria-label={t("nav:main")}>

@@ -1,0 +1,23 @@
+{
+  "search": {
+    "label": "Search",
+    "placeholder": "Search activities, groups, people"
+  },
+  "region": "Malaysia",
+  "tabs": {
+    "label": "Activity feeds",
+    "nearby": "Nearby",
+    "thisWeekend": "This weekend",
+    "free": "Free only"
+  },
+  "empty": "Recommendations arrive in a later update.",
+  "next": {
+    "title": "Your next games",
+    "empty": "No upcoming games yet."
+  },
+  "short": {
+    "title": "Short a player?",
+    "body": "Open a room, set the slots, and the group chat is created for you.",
+    "action": "Create activity"
+  }
+}

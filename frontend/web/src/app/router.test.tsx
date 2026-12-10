@@ -45,7 +45,9 @@ describe("app routes", () => {
     );
     renderAt("/");
     expect(await screen.findByRole("heading", { name: "For You" })).toBeInTheDocument();
-    expect(within(screen.getByRole("main")).getByText("Coming soon")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("main")).getByText("Recommendations arrive in a later update."),
+    ).toBeInTheDocument();
   });
 
   it("sends unknown paths to /", async () => {

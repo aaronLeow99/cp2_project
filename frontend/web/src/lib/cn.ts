@@ -1,5 +1,14 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/*
+ * tailwind-merge only knows Tailwind's default scales. Our shadow tokens (src/styles/globals.css)
+ * are named, so without this it treats shadow-control and shadow-float as colours and keeps both
+ * when a caller overrides a component's shadow.
+ */
+const twMerge = extendTailwindMerge({
+  extend: { theme: { shadow: ["control", "float"] } },
+});
 
 /** Joins class names; later Tailwind classes win over earlier conflicting ones. */
 export function cn(...inputs: ClassValue[]): string {

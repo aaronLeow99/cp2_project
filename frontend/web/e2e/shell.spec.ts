@@ -35,6 +35,9 @@ for (const { width, shape, navWidth } of SHAPES) {
       await expect(page.getByRole("heading", { name: "For You" })).toBeVisible();
       await expect(page.locator("html")).toHaveClass(scheme === "dark" ? /dark/ : /^(?!.*dark)/);
 
+      // No horizontal scrolling at any width.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
       const nav = page.getByRole("navigation", { name: "Main" });
       const panel = shape === "bottom bar" ? nav : nav.locator("xpath=..");
       const box = await panel.boundingBox();
