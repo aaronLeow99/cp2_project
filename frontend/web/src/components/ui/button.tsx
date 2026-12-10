@@ -9,12 +9,12 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-fg hover:bg-primary/90 active:bg-primary/80",
+        primary: "bg-primary text-primary-fg hover:bg-primary-hover active:bg-primary-hover",
         secondary:
           "bg-surface-muted text-text hover:bg-surface-muted/70 active:bg-surface-muted/60",
         outline: "border border-input bg-surface text-text hover:bg-surface-muted",
         ghost: "text-text hover:bg-surface-muted active:bg-surface-muted/70",
-        danger: "bg-danger text-primary-fg hover:bg-danger/90 active:bg-danger/80",
+        danger: "bg-danger text-primary-fg hover:bg-danger-hover active:bg-danger-hover",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

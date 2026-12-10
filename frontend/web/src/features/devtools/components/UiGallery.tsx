@@ -1,0 +1,363 @@
+// Dev-only gallery of tokens and ui primitives (/dev/ui, registered only when import.meta.env.DEV).
+// English only: it is never shipped, so it is not translated.
+import { Bell, MoreHorizontal, Plus } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Badge } from "../../../components/ui/badge";
+import { Button } from "../../../components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../../../components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "../../../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../../components/ui/dropdown-menu";
+import { Input, Textarea } from "../../../components/ui/input";
+import { Label } from "../../../components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "../../../components/ui/popover";
+import { Separator } from "../../../components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "../../../components/ui/sheet";
+import { Skeleton } from "../../../components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "../../../components/ui/tooltip";
+import { applyTheme, currentTheme, type ThemePreference } from "../../../lib/theme";
+
+const COLORS = [
+  "bg",
+  "surface",
+  "surface-muted",
+  "border",
+  "input",
+  "text",
+  "text-muted",
+  "primary",
+  "primary-fg",
+  "primary-soft",
+  "primary-hover",
+  "success",
+  "warning",
+  "danger",
+  "danger-hover",
+];
+const COVERS = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"];
+const SIZES = ["2xs", "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl"] as const;
+const SIZE_CLASS: Record<(typeof SIZES)[number], string> = {
+  "2xs": "text-2xs",
+  xs: "text-xs",
+  sm: "text-sm",
+  base: "text-base",
+  lg: "text-lg",
+  xl: "text-xl",
+  "2xl": "text-2xl",
+  "3xl": "text-3xl",
+  "4xl": "text-4xl",
+};
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = `ui-${title.toLowerCase().replace(/\W+/g, "-")}`;
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-4">
+      <h2 id={id} className="font-display text-xl font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** Reads each token's computed value inside its own theme container. */
+function useTokenValues(names: string[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [values, setValues] = useState<Record<string, string>>({});
+  useLayoutEffect(() => {
+    if (!ref.current) return;
+    const style = getComputedStyle(ref.current);
+    setValues(
+      Object.fromEntries(names.map((name) => [name, style.getPropertyValue(`--${name}`).trim()])),
+    );
+  }, [names]);
+  return { ref, values };
+}
+
+const ALL_TOKENS = [...COLORS, ...COVERS.flatMap((key) => [`cover-${key}-bg`, `cover-${key}-fg`])];
+
+function Palette({ theme }: { theme: "light" | "dark" }) {
+  const { ref, values } = useTokenValues(ALL_TOKENS);
+  return (
+    <div
+      ref={ref}
+      className={`${theme} flex flex-col gap-4 rounded-lg border border-border bg-bg p-4 text-text`}
+    >
+      <h3 className="font-display text-lg font-semibold">{theme}</h3>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
+        {COLORS.map((name) => (
+          <li key={name} className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="size-10 shrink-0 rounded-sm border border-border"
+              style={{ background: `var(--${name})` }}
+            />
+            <span className="flex flex-col">
+              <code className="text-xs">--{name}</code>
+              <code className="text-2xs text-text-muted">{values[name]}</code>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
+        {COVERS.map((key) => (
+          <li
+            key={key}
+            className="flex flex-col gap-1 rounded-md p-3"
+            style={{ background: `var(--cover-${key}-bg)`, color: `var(--cover-${key}-fg)` }}
+          >
+            <span className="font-semibold">cover-{key}</span>
+            <code className="text-2xs">
+              bg {values[`cover-${key}-bg`]} / fg {values[`cover-${key}-fg`]}
+            </code>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function UiGallery() {
+  const [theme, setTheme] = useState<ThemePreference>("system");
+  const [shown, setShown] = useState(currentTheme);
+  function choose(next: ThemePreference) {
+    applyTheme(next);
+    setTheme(next);
+    setShown(currentTheme());
+  }
+
+  return (
+    <TooltipProvider>
+      <main className="mx-auto flex max-w-[1200px] flex-col gap-10 bg-bg p-6 text-text">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="font-display text-3xl font-bold">GatherX UI</h1>
+            <p className="text-sm text-text-muted">
+              Dev only. Tokens: src/styles/tokens.css. Colour values are proposals until confirmed.
+            </p>
+          </div>
+          <div role="group" aria-label="Theme" className="flex gap-2">
+            {(["system", "light", "dark"] as const).map((option) => (
+              <Button
+                key={option}
+                variant={theme === option ? "primary" : "outline"}
+                size="sm"
+                aria-pressed={theme === option}
+                onClick={() => choose(option)}
+              >
+                {option}
+              </Button>
+            ))}
+          </div>
+        </header>
+        <p className="text-sm text-text-muted" aria-live="polite">
+          Showing the {shown} theme.
+        </p>
+
+        <Section title="Palette">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Palette theme="light" />
+            <Palette theme="dark" />
+          </div>
+        </Section>
+
+        <Section title="Type and radius">
+          <ul className="flex flex-col gap-1">
+            {SIZES.map((size) => (
+              <li key={size} className={SIZE_CLASS[size]}>
+                text-{size}: GatherX 一起玩 Main bersama
+              </li>
+            ))}
+          </ul>
+          <p className="font-display text-2xl font-bold">Space Grotesk display</p>
+          <div className="flex flex-wrap gap-3">
+            {(
+              ["rounded-sm", "rounded-md", "rounded-lg", "rounded-xl", "rounded-full"] as const
+            ).map((radius) => (
+              <div
+                key={radius}
+                className={`${radius} flex size-20 items-center justify-center border border-border bg-surface text-2xs`}
+              >
+                {radius}
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section title="Buttons">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button>Primary</Button>
+            <Button variant="secondary">Secondary</Button>
+            <Button variant="outline">Outline</Button>
+            <Button variant="ghost">Ghost</Button>
+            <Button variant="danger">Danger</Button>
+            <Button variant="link">Link</Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm">Small</Button>
+            <Button size="lg">Large</Button>
+            <Button size="icon" variant="outline" aria-label="Add">
+              <Plus />
+            </Button>
+            <Button disabled>Disabled</Button>
+            <Button loading>Saving</Button>
+          </div>
+        </Section>
+
+        <Section title="Fields">
+          <div className="grid max-w-md gap-3">
+            <Label htmlFor="ui-name">Activity name</Label>
+            <Input id="ui-name" placeholder="Friday futsal" />
+            <Label htmlFor="ui-invalid">Invalid field</Label>
+            <Input id="ui-invalid" aria-invalid="true" defaultValue="x" aria-describedby="ui-err" />
+            <p id="ui-err" className="text-sm text-danger">
+              Name must be 3 to 80 characters.
+            </p>
+            <Label htmlFor="ui-disabled">Disabled field</Label>
+            <Input id="ui-disabled" disabled defaultValue="Read only" />
+            <Label htmlFor="ui-text">Description</Label>
+            <Textarea id="ui-text" placeholder="What to bring" />
+          </div>
+        </Section>
+
+        <Section title="Badges, card, skeleton">
+          <div className="flex flex-wrap gap-2">
+            <Badge>Neutral</Badge>
+            <Badge variant="primary">FREE</Badge>
+            <Badge variant="success">Confirmed</Badge>
+            <Badge variant="warning">Waitlist</Badge>
+            <Badge variant="danger">Cancelled</Badge>
+          </div>
+          <Card className="max-w-sm">
+            <CardHeader>
+              <CardTitle>Friday futsal</CardTitle>
+              <CardDescription>Bangsar · 8:00 pm</CardDescription>
+            </CardHeader>
+            <CardContent>6/8 players</CardContent>
+            <CardFooter>
+              <Button size="sm">Join</Button>
+            </CardFooter>
+          </Card>
+          <div className="flex max-w-sm flex-col gap-2">
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-5 w-1/2" />
+          </div>
+          <Separator />
+        </Section>
+
+        <Section title="Overlays">
+          <div className="flex flex-wrap gap-3">
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline">Open dialog</Button>
+              </DialogTrigger>
+              <DialogContent closeLabel="Close">
+                <DialogHeader>
+                  <DialogTitle>Leave activity?</DialogTitle>
+                  <DialogDescription>Your seat goes to the waitlist.</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button variant="outline">Stay</Button>
+                  <Button variant="danger">Leave</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="outline">Open sheet</Button>
+              </SheetTrigger>
+              <SheetContent closeLabel="Close">
+                <SheetTitle>Filters</SheetTitle>
+                <SheetDescription>Side sheet from the right.</SheetDescription>
+              </SheetContent>
+            </Sheet>
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="outline">Bottom sheet</Button>
+              </SheetTrigger>
+              <SheetContent side="bottom" closeLabel="Close">
+                <SheetTitle>Share</SheetTitle>
+                <SheetDescription>Bottom sheet used on mobile.</SheetDescription>
+              </SheetContent>
+            </Sheet>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline">Popover</Button>
+              </PopoverTrigger>
+              <PopoverContent>Popover content</PopoverContent>
+            </Popover>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Notifications">
+                  <Bell />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Notifications</TooltipContent>
+            </Tooltip>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="More actions">
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuLabel>Activity</DropdownMenuLabel>
+                <DropdownMenuItem>Edit</DropdownMenuItem>
+                <DropdownMenuItem disabled>Duplicate</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem destructive>Cancel activity</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </Section>
+
+        <Section title="Tabs">
+          <Tabs defaultValue="upcoming">
+            <TabsList aria-label="Activities">
+              <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
+              <TabsTrigger value="past">Past</TabsTrigger>
+              <TabsTrigger value="hosting" disabled>
+                Hosting
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="upcoming">Upcoming activities</TabsContent>
+            <TabsContent value="past">Past activities</TabsContent>
+          </Tabs>
+        </Section>
+      </main>
+    </TooltipProvider>
+  );
+}

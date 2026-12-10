@@ -21,9 +21,11 @@
   --color-primary: var(--primary);
   --color-primary-fg: var(--primary-fg);
   --color-primary-soft: var(--primary-soft);
+  --color-primary-hover: var(--primary-hover);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
   --color-overlay: var(--overlay);
   --color-cover-orange: var(--cover-orange-bg);
   --color-cover-orange-fg: var(--cover-orange-fg);

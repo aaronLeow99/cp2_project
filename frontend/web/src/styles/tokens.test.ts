@@ -21,8 +21,10 @@ const HEX_EXEMPT: Record<string, string> = {
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 const COVERS = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"];
 
-function block(selector: string): Record<string, string> {
-  const start = tokensCss.indexOf(`${selector} {`);
+/** Hex custom properties of the first rule whose selector matches (CRLF-safe). */
+function block(selector: RegExp): Record<string, string> {
+  const start = tokensCss.search(selector);
+  expect(start, `${selector} block in tokens.css`).toBeGreaterThanOrEqual(0);
   const body = tokensCss.slice(start, tokensCss.indexOf("}", start));
   const values: Record<string, string> = {};
   for (const [, name, value] of body.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6});/g)) {
@@ -31,8 +33,8 @@ function block(selector: string): Record<string, string> {
   return values;
 }
 
-const light = block(":root");
-const themes = { light, dark: { ...light, ...block(".dark") } };
+const light = block(/:root,\s*\.light\s*\{/);
+const themes = { light, dark: { ...light, ...block(/\n\.dark\s*\{/) } };
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -56,6 +58,9 @@ const PAIRS: [string, string, number][] = [
     ["input", background, 3],
   ]),
   ["primary-fg", "primary", 4.5],
+  ["primary-fg", "primary-hover", 4.5],
+  ["primary-fg", "danger", 4.5],
+  ["primary-fg", "danger-hover", 4.5],
   ["primary", "primary-soft", 4.5],
   ["text", "primary-soft", 4.5],
   ...COVERS.map((key): [string, string, number] => [`cover-${key}-fg`, `cover-${key}-bg`, 4.5]),

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { server } from "../test/server";
 import { AppProviders, createQueryClient } from "./providers";
 import { routes } from "./router";
@@ -51,5 +51,27 @@ describe("app routes", () => {
     expect(
       await screen.findByRole("heading", { name: "Sign in to manage activities" }),
     ).toBeInTheDocument();
+  });
+
+  it("renders the dev ui gallery at /dev/ui in development", async () => {
+    renderAt("/dev/ui");
+    expect(await screen.findByRole("heading", { name: "GatherX UI" })).toBeInTheDocument();
+    expect(screen.getAllByText("--primary")).toHaveLength(2);
+  });
+});
+
+describe("production routes", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("does not register /dev/ui when DEV is false", async () => {
+    vi.stubEnv("DEV", false);
+    vi.resetModules();
+    const { routes: production } = await import("./router");
+    const paths = production.flatMap((route) => route.children?.map((child) => child.path) ?? []);
+    expect(paths).toContain("/status");
+    expect(paths).not.toContain("/dev/ui");
   });
 });
