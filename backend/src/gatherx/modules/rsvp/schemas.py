@@ -4,7 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from gatherx.modules.rsvp.state_machine import RsvpStatus
+# Re-exported: other packages read RsvpStatus from this public file, not from state_machine.
+from gatherx.modules.rsvp.state_machine import RsvpStatus as RsvpStatus
 
 
 class RsvpVersion(BaseModel):

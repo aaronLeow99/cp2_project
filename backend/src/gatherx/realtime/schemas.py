@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
 
 from gatherx.modules.activities.schemas import ActivityStatus
-from gatherx.modules.rsvp.state_machine import RsvpStatus
+from gatherx.modules.rsvp.schemas import RsvpStatus
 
 
 class _Envelope(BaseModel):
