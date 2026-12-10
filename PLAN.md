@@ -34,7 +34,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-09 | Show-up rate visible only to the user | default, confirm with supervisor |
 | D-10 | Fees are information only; no payment processing | default, confirm with supervisor |
 | D-11 | Python 3.14 + uv (resolves review R01) | accepted |
-| D-12 | No organiser account role or organiser UI. Every signed-in user can create and join activities; the host is a per-activity identity (the activity's creator), not an account role | accepted 2026-12-10; docs and code not yet aligned (see session log) |
+| D-12 | No organiser account role or organiser UI. Every signed-in user can create and join activities; the host is a per-activity identity (the activity's creator), not an account role | accepted 2026-12-10; docs aligned, code in T-W3.01 |
 
 ## Known issues
 
@@ -83,6 +83,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
   duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
   in flight across the deploy can be pushed twice (accepted, §10.2).
+- A newly registered user gets `403` from `POST /activities`: registration grants only
+  `participant` and the backend still requires the `organiser` role (D-12). Fixed in T-W3.01.
 - No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
   fallback) or `/organiser` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
 - pnpm can re-resolve the frozen `frontend/mobile` importer when web dependencies change

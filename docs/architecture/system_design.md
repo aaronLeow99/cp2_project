@@ -19,8 +19,8 @@
 | Web `/admin` (same app, role-gated) | Researchers, admins | Research dashboard, experiments, attendance audit, moderation, exports |
 | Android app (Expo, frozen) | Participants | Existing code untouched. Rebuilt from the finished web after the web track, same API |
 
-Any user with a verified email can create an activity and is its host (`organiser_id`);
-the `organiser` role is granted automatically on first create.
+Any user with a verified email can create an activity and becomes that activity's host
+(`organiser_id`). Host is per activity, not an account role (D-12).
 
 Categories: a seeded list (badminton, futsal, board games, mahjong, basketball, pickleball,
 LAN party, hiking, running, karaoke, more later). Any recreational activity that needs a minimum
@@ -221,6 +221,8 @@ users              id, email (stored lowercase, UNIQUE), email_verified_at NULL,
                    home_point geography(Point,4326) NULL  -- Android only, rounded to ~1 km
                    account_status, created_at, updated_at
 user_roles         user_id, role (participant|organiser|researcher|admin)   PK(user_id, role)
+                   -- account roles are participant, admin, researcher; `organiser` is deprecated,
+                   -- kept only for old rows: never granted and never checked (D-12)
 user_interests     user_id, category_id, self_skill CHECK 1..5             PK(user_id, category_id)
 user_category_prefs user_id, category_id, position   PK(user_id, category_id)  -- pinned Explore tabs
 user_settings      user_id PK, locale (en|zh-CN|ms), theme (system|light|dark),
@@ -441,7 +443,7 @@ draft | published -> cancelled       (all RSVPs -> withdrawn, labels -> not_appl
 
 "Full" is computed, never stored as a status.
 
-Any verified user may create; `organiser` is granted on first create. Web create = existing
+Any verified user may create. Web create = existing
 `POST /activities` (draft) then `POST /activities/{id}/publish` as one UI action. Experiment
 assignment (§14.2) and the host RSVP (`host_plays`) happen in the publish transaction.
 
@@ -983,7 +985,7 @@ Username: `^[a-z0-9_]{3,20}$`, reserved list, change once per 30 days, old name 
 
 ### 15.2 Authorisation
 
-| Permission | Anonymous | Participant | Organiser | Researcher | Admin |
+| Permission | Anonymous | Participant | Host (activity creator) | Researcher | Admin |
 |---|---|---|---|---|---|
 | Open share links (limited preview, §6.2 and INV-20) | yes | yes | yes | yes | yes |
 | Discover, RSVP, check-in, chat | | yes | yes | if also participant | if also participant |
