@@ -258,6 +258,12 @@ importers:
 
   frontend/shared/i18n: {}
 
+  frontend/shared/schemas:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   frontend/web:
     dependencies:
       '@date-fns/tz':
@@ -278,6 +284,9 @@ importers:
       '@gatherx/i18n':
         specifier: workspace:*
         version: link:../shared/i18n
+      '@gatherx/schemas':
+        specifier: workspace:*
+        version: link:../shared/schemas
       '@hookform/resolvers':
         specifier: 7.0.12
         version: 7.0.12(react-hook-form@7.93.0(@types/react@19.2.18)(react@19.2.9))(zod@4.6.7)

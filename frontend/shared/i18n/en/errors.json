@@ -20,5 +20,15 @@
   },
   "categories": {
     "loadFailed": "Could not load activity types."
+  },
+  "validation": {
+    "required": "Fill in this field.",
+    "tooLong": "This is too long.",
+    "email": "Enter a valid email address.",
+    "newPassword": "Use at least 12 characters.",
+    "username": "Use 3 to 20 lowercase letters, digits or underscores.",
+    "area": "Choose your area.",
+    "interests": "Choose 1 to 5 activities.",
+    "skill": "Choose your level."
   }
 }

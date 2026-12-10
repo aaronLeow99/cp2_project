@@ -20,5 +20,15 @@
   },
   "categories": {
     "loadFailed": "Tidak dapat memuatkan jenis aktiviti."
+  },
+  "validation": {
+    "required": "Isi ruangan ini.",
+    "tooLong": "Ini terlalu panjang.",
+    "email": "Masukkan alamat e-mel yang sah.",
+    "newPassword": "Gunakan sekurang-kurangnya 12 aksara.",
+    "username": "Gunakan 3 hingga 20 huruf kecil, digit atau garis bawah.",
+    "area": "Pilih kawasan anda.",
+    "interests": "Pilih 1 hingga 5 aktiviti.",
+    "skill": "Pilih tahap anda."
   }
 }

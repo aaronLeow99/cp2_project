@@ -18,6 +18,7 @@
     "@fontsource/space-grotesk": "5.3.1",
     "@gatherx/api-client": "workspace:*",
     "@gatherx/i18n": "workspace:*",
+    "@gatherx/schemas": "workspace:*",
     "@hookform/resolvers": "7.0.12",
     "@radix-ui/react-dialog": "1.3.4",
     "@radix-ui/react-dropdown-menu": "2.2.4",

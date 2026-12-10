@@ -20,5 +20,15 @@
   },
   "categories": {
     "loadFailed": "无法加载活动类型。"
+  },
+  "validation": {
+    "required": "请填写此项。",
+    "tooLong": "内容太长。",
+    "email": "请输入有效的电子邮件地址。",
+    "newPassword": "至少使用 12 个字符。",
+    "username": "请使用 3 到 20 个小写字母、数字或下划线。",
+    "area": "请选择你的地区。",
+    "interests": "请选择 1 到 5 项活动。",
+    "skill": "请选择你的水平。"
   }
 }
