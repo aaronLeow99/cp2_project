@@ -14,8 +14,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). W0 done. Next: **W1, T-W1.01** (Q4 to Q7 in `docs/plans/t-w0.02.md` §9
-  before the tasks they touch).
+- Track: Web (ADR 0010). W0 done; T-W1.01 done. Next: **T-W1.02** (Q5 to Q7 in
+  `docs/plans/t-w0.02.md` §9 before the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -45,7 +45,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Local mypy can disagree with CI because of a stale `.mypy_cache`: the old `realtime/schemas.py:49`
   error appeared only with the local cache; `mypy --no-incremental --cache-dir=nul` and CI (fresh
   runner) report no issues. CI fails on any mypy error (`make lint-backend`, plain `run:` step).
-- `make` is not on PATH (Windows): run the Makefile commands directly. `make test` and
+- `make` is not on PATH (Windows): use the root scripts (`pnpm check`, `pnpm lint`, `pnpm test`,
+  `pnpm gen-client`; copies of the Makefile, keep both in sync) or the commands. `make test` and
   `make test-backend` set `GATHERX_RUN_INTEGRATION=1` by default (needs migrated PostgreSQL and
   Redis; `GATHERX_RUN_INTEGRATION=0` for unit tests only). Running pytest directly without it skips
   103 integration tests. CI sets `GATHERX_REQUIRE_INTEGRATION=1`: a skipped integration test fails
@@ -54,14 +55,15 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `backend/.venv`). No `.gitattributes`; `core.autocrlf=true` gives LF/CRLF warnings.
 - Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
 - Device checks deferred: Android install, SecureStore, push delivery (frozen with the app).
-- T-3.03 web organiser uses a map venue picker: replaced in T-W3.01 (no map, ADR 0010).
-- Web hard-codes the 3 category UUIDs (`organiser/ActivityEditor.tsx`): read `GET /categories`
-  instead in T-W2.04.
+- Web category UUIDs: resolved in T-W1.01 (the organiser editor reads `GET /categories`, pilot
+  only); the full category picker is T-W2.04. The map venue picker is gone (T-W1.01): new venues
+  take latitude and longitude until T-W3.01 adds area and venue search.
 - Open review items: R04 grouping/skill cycle (fixed in §5.3 v3.0), R06 research protocol
   details (T-0.05). R05 closed in T-W0.02: code matches §6 (`published` / `succeeded`); only §7.5
   wording open (Q7).
 - T-W0.02 audit questions (`docs/plans/t-w0.02.md` §9): Q1 to Q3 decided (roadmap; Q3 done in
-  T-W0.05). Open: Q4 `/status` route, Q5 `shared/schemas` package, Q6 10 error codes outside
+  T-W0.05). Q4 decided in T-W1.01 (`/status` kept, web_architecture §4).
+  Open: Q5 `shared/schemas` package, Q6 10 error codes outside
   §9.2, Q7 §7.5 wording.
 - Deferred from T-W0.06 (owner, 2026-12-10), each with its owning task:
   - WebSocket `/ws/activities/{id}` polls the database once per connection to re-check access
@@ -72,17 +74,22 @@ Status board for GatherX. Agents read it at session start and update it at task 
     backend modules, before more modules are added.
   - Review every SQL string built with an f-string; move any outside input to bind parameters:
     **T-W7.05** hardening audit.
-  - Root `package.json` scripts `check`, `test`, `lint` (cross-platform, no `make` install):
-    **T-W1.01**.
-  - The `frontend/web/AGENTS.md` "bad examples" list is dropped: ESLint `LEGACY` already names
-    them and T-W1.01 must empty it.
+  - Root `package.json` scripts: done in T-W1.01.
 - Web: ESLint pinned to 9.39.5 (deprecated upstream) until `eslint-plugin-jsx-a11y` supports
-  ESLint 10. `LEGACY` in `frontend/web/eslint.config.js` exempts 6 files from named rules: T-W1.01
-  must empty it. `make test`/`make lint` = backend + web; CI uses `make test-backend` and
+  ESLint 10. `LEGACY` in `frontend/web/eslint.config.js` is empty since T-W1.01; a new entry
+  needs owner approval. `make test`/`make lint` = backend + web; CI uses `make test-backend` and
   `make lint-backend` in `foundation`, web checks only in the `web` job.
 - Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
   duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
   in flight across the deploy can be pushed twice (accepted, §10.2).
+- No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
+  fallback) or `/organiser` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
+- pnpm can re-resolve the frozen `frontend/mobile` importer when web dependencies change
+  (`pnpm remove leaflet` moved expo's `react-dom` peer 19.2.3 -> 19.2.9). After any web dependency
+  change, compare the mobile importer block in `pnpm-lock.yaml`; in T-W1.01 the lockfile was edited
+  by hand to drop only leaflet and `pnpm install --frozen-lockfile` accepted it.
+- Local Vite prebundle cache (`frontend/web/node_modules/.vite`) kept React 19.2.3 after the bump
+  to 19.2.9 ("Invalid hook call" in e2e). `pnpm exec vite --force` once rebuilt it; CI is fresh.
 - Roadmap gaps found in T-W0.02: `pg_trgm` and `pg_stat_statements` extensions missing;
   `notifications.device_id` NOT NULL and channel CHECK block email/in-app (T-W5.01).
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
@@ -92,7 +99,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 in_progress | T-W1.02 todo | T-W1.03 todo | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
+W1 foundation   T-W1.01 done | T-W1.02 todo | T-W1.03 todo | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo
@@ -162,7 +169,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-08 | T-5.05  | Cookie handshake, outbox, Redis delivery, access controls       | owner review
 2026-12-08 | T-6.01  | Seed 42 reproducible synthetic dataset; 121 backend tests       | T-6.02
 2026-12-08 | T-6.02  | Offline validator, 7 fixture tests, 128 backend tests           | dataset approval
 2026-12-10 | docs    | ADR 0010 web-first; docs v3.0; web track W0 to W8               | T-W0.01
@@ -172,4 +178,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W0.05 | 0011 schedule_version, task rsvp_version, re-keyed tasks; 144 tests | T-W0.04
 2026-12-10 | T-W0.04 | Web lint guardrails, Vitest/MSW, Playwright+axe; CI web+foundation green | T-W0.06
 2026-12-10 | T-W0.06 | Reduced: integration on by default, CI fails on skipped ones; 147 | T-W1.01
+2026-12-10 | T-W1.01 | Router, features/, categories from API, map removed, LEGACY empty | T-W1.02
 ```
