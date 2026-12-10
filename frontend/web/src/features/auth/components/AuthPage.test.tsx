@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AuthPage } from "./AuthPage";
+import { initI18n } from "../../../lib/i18n";
 import { server } from "../../../test/server";
 
 const CSRF = "test-csrf-token";
@@ -65,5 +66,21 @@ describe("AuthPage", () => {
       "Check your email and password and try again.",
     );
     expect(screen.getByRole("heading", { name: "Sign in to GatherX" })).toBeInTheDocument();
+  });
+
+  it("shows the page and the server error in Chinese", async () => {
+    initI18n("zh-CN");
+    try {
+      backend(() => HttpResponse.json(unauthenticated, { status: 401 }));
+      const user = userEvent.setup();
+      render(<AuthPage />);
+      await user.type(await screen.findByLabelText("电子邮箱"), profile.email);
+      await user.type(screen.getByLabelText("密码"), "correct horse battery");
+      await user.click(screen.getByRole("button", { name: "登录" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("请检查邮箱和密码后重试。");
+      expect(screen.getByRole("heading", { name: "登录 GatherX" })).toBeInTheDocument();
+    } finally {
+      initI18n("en");
+    }
   });
 });

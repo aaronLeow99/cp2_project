@@ -2,40 +2,20 @@
 // same {{placeholders}}, and the review list names only keys that exist.
 import {
   defaultLocale,
+  localeEntries,
   localeNames,
   matchLocale,
   namespaces,
   resources,
   review,
   supportedLocales,
+  type Locale,
 } from "@gatherx/i18n";
 import { describe, expect, it } from "vitest";
 
-type Tree = { [key: string]: string | Tree };
-
-function flatten(tree: Tree, prefix = ""): Record<string, string> {
-  return Object.entries(tree).reduce<Record<string, string>>((flat, [key, value]) => {
-    const path = prefix ? `${prefix}.${key}` : key;
-    return typeof value === "string"
-      ? { ...flat, [path]: value }
-      : { ...flat, ...flatten(value, path) };
-  }, {});
-}
-
-function entries(locale: (typeof supportedLocales)[number]): Record<string, string> {
-  return Object.fromEntries(
-    namespaces.flatMap((ns) =>
-      Object.entries(flatten(resources[locale][ns] as Tree)).map(([key, text]) => [
-        `${ns}:${key}`,
-        text,
-      ]),
-    ),
-  );
-}
-
-const english = entries(defaultLocale);
+const english = localeEntries(defaultLocale);
 const placeholders = (text: string) =>
-  [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort();
+  [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((match) => match[1]).sort();
 
 describe("locales", () => {
   it("supports en, zh-CN and ms with names in their own language", () => {
@@ -43,15 +23,19 @@ describe("locales", () => {
     expect(localeNames).toEqual({ en: "English", "zh-CN": "简体中文", ms: "Bahasa Melayu" });
   });
 
+  it("lists every namespace of the resources", () => {
+    expect([...namespaces].sort()).toEqual(Object.keys(resources.en).sort());
+  });
+
   it.each(supportedLocales.filter((locale) => locale !== defaultLocale))(
     "%s has exactly the English keys",
     (locale) => {
-      expect(Object.keys(entries(locale)).sort()).toEqual(Object.keys(english).sort());
+      expect(Object.keys(localeEntries(locale)).sort()).toEqual(Object.keys(english).sort());
     },
   );
 
   it.each(supportedLocales)("%s has no empty text and keeps every placeholder", (locale) => {
-    for (const [key, text] of Object.entries(entries(locale))) {
+    for (const [key, text] of Object.entries(localeEntries(locale))) {
       expect(text.trim(), key).not.toBe("");
       expect(placeholders(text), key).toEqual(placeholders(english[key]));
     }
@@ -60,7 +44,7 @@ describe("locales", () => {
   it("lists only existing keys for review, without duplicates", () => {
     for (const [locale, keys = []] of Object.entries(review)) {
       expect(new Set(keys).size, `${locale} review duplicates`).toBe(keys.length);
-      const known = Object.keys(entries(locale as (typeof supportedLocales)[number]));
+      const known = Object.keys(localeEntries(locale as Locale));
       expect(
         keys.filter((key) => !known.includes(key)),
         `${locale} unknown review keys`,

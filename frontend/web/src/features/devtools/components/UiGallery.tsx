@@ -1,5 +1,7 @@
 // Dev-only gallery of tokens and ui primitives (/dev/ui, registered only when import.meta.env.DEV).
-// English only: it is never shipped, so it is not translated.
+// English only: it is never shipped, so it is not translated. The language switch and the
+// Translations table let the owner check zh-CN and ms text (frontend/shared/i18n).
+import { localeEntries, localeNames, review, supportedLocales, type Locale } from "@gatherx/i18n";
 import { Bell, MoreHorizontal, Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Badge } from "../../../components/ui/badge";
@@ -48,6 +50,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "../../../components/ui/tooltip";
+import { initI18n, useAppTranslation } from "../../../lib/i18n";
 import { applyTheme, currentTheme, type ThemePreference } from "../../../lib/theme";
 
 const COLORS = [
@@ -150,7 +153,49 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
   );
 }
 
+/** Every key with its text in the active language; keys awaiting review are marked. */
+function Translations() {
+  const { i18n } = useAppTranslation();
+  const locale = i18n.language as Locale;
+  const pending = new Set(review[locale] ?? []);
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-surface-muted">
+          <tr>
+            <th scope="col" className="p-2">
+              Key
+            </th>
+            <th scope="col" className="p-2">
+              Text ({localeNames[locale]})
+            </th>
+            <th scope="col" className="p-2">
+              Review
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(localeEntries(locale)).map(([key, text]) => (
+            <tr key={key} className="border-t border-border">
+              <td className="p-2">
+                <code className="text-xs">{key}</code>
+              </td>
+              <td className="p-2" lang={locale}>
+                {text}
+              </td>
+              <td className="p-2">
+                {pending.has(key) && <Badge variant="warning">pending</Badge>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function UiGallery() {
+  const { i18n } = useAppTranslation();
   const [theme, setTheme] = useState<ThemePreference>("system");
   const [shown, setShown] = useState(currentTheme);
   function choose(next: ThemePreference) {
@@ -168,6 +213,20 @@ export function UiGallery() {
             <p className="text-sm text-text-muted">
               Dev only. Tokens: src/styles/tokens.css. Colour values are proposals until confirmed.
             </p>
+          </div>
+          <div role="group" aria-label="Language" className="flex gap-2">
+            {supportedLocales.map((option) => (
+              <Button
+                key={option}
+                variant={i18n.language === option ? "primary" : "outline"}
+                size="sm"
+                lang={option}
+                aria-pressed={i18n.language === option}
+                onClick={() => initI18n(option)}
+              >
+                {localeNames[option]}
+              </Button>
+            ))}
           </div>
           <div role="group" aria-label="Theme" className="flex gap-2">
             {(["system", "light", "dark"] as const).map((option) => (
@@ -192,6 +251,10 @@ export function UiGallery() {
             <Palette theme="light" />
             <Palette theme="dark" />
           </div>
+        </Section>
+
+        <Section title="Translations">
+          <Translations />
         </Section>
 
         <Section title="Type and radius">

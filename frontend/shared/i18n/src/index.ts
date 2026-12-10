@@ -1,5 +1,5 @@
 // UI text for the web app and the future Android rebuild. No browser or React APIs here.
-// Every key exists in en, zh-CN and ms (checked by frontend/web/src/lib/i18n.test.ts); keys still
+// Every key exists in en, zh-CN and ms (checked by frontend/web/src/lib/locales.test.ts); keys still
 // awaiting human review are listed in ../review.json.
 import enAuth from "../en/auth.json";
 import enCommon from "../en/common.json";
@@ -29,7 +29,13 @@ export const localeNames: Record<Locale, string> = {
 
 const en = { common: enCommon, auth: enAuth, status: enStatus, errors: enErrors };
 export type Resources = typeof en;
-export const namespaces = Object.keys(en) as (keyof Resources)[];
+/** Every namespace, as a tuple so typed `t` accepts `namespace:key` for each of them. */
+export const namespaces = [
+  "common",
+  "auth",
+  "status",
+  "errors",
+] as const satisfies readonly (keyof Resources)[];
 
 export const resources: Record<Locale, Resources> = {
   en,
@@ -39,6 +45,23 @@ export const resources: Record<Locale, Resources> = {
 
 /** Keys awaiting human review, as `namespace:dotted.key`, per locale. */
 export const review: Partial<Record<Locale, string[]>> = { ms: reviewList.ms };
+
+type Tree = { [key: string]: string | Tree };
+
+function flatten(tree: Tree, prefix: string): [string, string][] {
+  return Object.entries(tree).flatMap(([key, value]) =>
+    typeof value === "string"
+      ? [[`${prefix}${key}`, value] as [string, string]]
+      : flatten(value, `${prefix}${key}.`),
+  );
+}
+
+/** Every text of a locale as `namespace:dotted.key` -> text, in namespace order. */
+export function localeEntries(locale: Locale): Record<string, string> {
+  return Object.fromEntries(
+    namespaces.flatMap((ns) => flatten(resources[locale][ns] as Tree, `${ns}:`)),
+  );
+}
 
 /**
  * Picks the UI language from preferred languages (for example navigator.languages): the first

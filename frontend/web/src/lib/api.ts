@@ -1,4 +1,5 @@
 import { createApiClient, type components } from "@gatherx/api-client";
+import { AppError } from "./errors";
 
 /**
  * The browser's single API client and session plumbing: CSRF header, cross-tab session lock and
@@ -30,10 +31,10 @@ function withSessionLock<T>(work: () => Promise<T>): Promise<T> {
 async function mutationHeaders() {
   if (!readCsrf()) {
     const { response } = await api.GET("/api/v1/auth/csrf", { headers: browserHeaders });
-    if (!response.ok) throw new Error("Could not prepare a secure browser session.");
+    if (!response.ok) throw new AppError("errors:session.prepareFailed");
   }
   const csrf = readCsrf();
-  if (!csrf) throw new Error("Open GatherX on localhost or HTTPS and enable cookies.");
+  if (!csrf) throw new AppError("errors:session.insecureContext");
   return { ...browserHeaders, "X-CSRF-Token": csrf };
 }
 
@@ -48,7 +49,7 @@ export function browserMutation<T>(
 export async function getProfile(): Promise<Profile | null> {
   const { data, response } = await api.GET("/api/v1/users/me");
   if (response.status === 401) return null;
-  if (!data) throw new Error("Could not load your account. Try again.");
+  if (!data) throw new AppError("errors:session.profileFailed");
   return data;
 }
 
@@ -64,7 +65,7 @@ export function restoreSession(): Promise<Profile | null> {
         headers: await mutationHeaders(),
       });
       if (response.status === 401) return null;
-      if (response.status !== 204) throw new Error("Could not refresh your session. Try again.");
+      if (response.status !== 204) throw new AppError("errors:session.refreshFailed");
       return getProfile();
     }).finally(() => {
       refreshInFlight = undefined;

@@ -16,3 +16,15 @@ for (const theme of ["light", "dark"] as const) {
     );
   });
 }
+
+test("dev ui language switch shows zh-CN and ms text", async ({ page }) => {
+  await page.goto("/dev/ui");
+  const language = page.getByRole("group", { name: "Language" });
+  await language.getByRole("button", { name: "简体中文" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+  await expect(page.getByRole("cell", { name: "登录 GatherX" })).toBeVisible();
+  await language.getByRole("button", { name: "Bahasa Melayu" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ms");
+  await expect(page.getByRole("cell", { name: "Log masuk ke GatherX" })).toBeVisible();
+  await expect(page.getByText("pending").first()).toBeVisible();
+});

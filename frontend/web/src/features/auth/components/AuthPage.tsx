@@ -1,14 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { errorKey } from "../../../lib/errors";
+import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
 import { register, restoreSession, signIn, signOut, type Profile } from "../api";
 import "./auth.css";
 
 export function AuthPage() {
+  const { t } = useAppTranslation();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(true);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [notice, setNotice] = useState<TranslationKey | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -17,7 +20,7 @@ export function AuthPage() {
         if (active) setProfile(session);
       })
       .catch(() => {
-        if (active) setError("Could not check your session. You can try signing in.");
+        if (active) setError("auth:error.sessionCheck");
       })
       .finally(() => {
         if (active) setBusy(false);
@@ -33,20 +36,20 @@ export function AuthPage() {
     const data = new FormData(form);
     const password = String(data.get("password") ?? "");
     setBusy(true);
-    setError("");
-    setNotice("");
+    setError(null);
+    setNotice(null);
     try {
       if (mode === "register") {
         await register({ email, password, display_name: String(data.get("name") ?? "") });
         form.reset();
         setMode("login");
-        setNotice("Registration submitted. Sign in with your email and password.");
+        setNotice("auth:notice.registered");
       } else {
         setProfile(await signIn({ email, password }));
         form.reset();
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Something went wrong. Try again.");
+      setError(errorKey(cause, "auth:error.generic"));
     } finally {
       setBusy(false);
     }
@@ -54,13 +57,13 @@ export function AuthPage() {
 
   async function leave() {
     setBusy(true);
-    setError("");
+    setError(null);
     try {
       await signOut();
       setProfile(null);
       setEmail("");
-    } catch {
-      setError("Could not sign you out. Try again.");
+    } catch (cause) {
+      setError(errorKey(cause, "errors:auth.signOutFailed"));
     } finally {
       setBusy(false);
     }
@@ -74,42 +77,42 @@ export function AuthPage() {
           <span className="brand-mark" aria-hidden="true">
             G
           </span>{" "}
-          GatherX
+          {t("common:appName")}
         </a>
         <a className="status-link" href="/status">
-          System status
+          {t("common:systemStatus")}
         </a>
       </header>
       <section className="auth-card" aria-labelledby="auth-title">
         <h1 id="auth-title">
           {profile
-            ? `Welcome, ${profile.display_name}`
+            ? t("auth:title.welcome", { name: profile.display_name })
             : isRegistering
-              ? "Create your account"
-              : "Sign in to GatherX"}
+              ? t("auth:title.register")
+              : t("auth:title.signIn")}
         </h1>
         {profile ? (
           <>
             <p className="account-email">{profile.email}</p>
             {profile.roles.includes("organiser") && (
               <a className="primary-action text-center" href="/organiser">
-                Manage activities
+                {t("auth:action.manageActivities")}
               </a>
             )}
             <button className="primary-action" type="button" onClick={leave} disabled={busy}>
-              Sign out
+              {t("auth:action.signOut")}
             </button>
           </>
         ) : (
           <form onSubmit={submit} aria-busy={busy}>
             {isRegistering && (
               <label>
-                Display name
+                {t("auth:field.displayName")}
                 <input name="name" autoComplete="nickname" maxLength={100} required />
               </label>
             )}
             <label>
-              Email address
+              {t("auth:field.email")}
               <input
                 name="email"
                 type="email"
@@ -121,7 +124,7 @@ export function AuthPage() {
               />
             </label>
             <label>
-              Password
+              {t("auth:field.password")}
               <input
                 key={mode}
                 name="password"
@@ -135,36 +138,40 @@ export function AuthPage() {
             </label>
             {isRegistering && (
               <p className="password-note" id="password-note">
-                Use at least 12 characters.
+                {t("auth:passwordNote")}
               </p>
             )}
             <button className="primary-action" type="submit" disabled={busy}>
-              {busy ? "Please wait…" : isRegistering ? "Create account" : "Sign in"}
+              {busy
+                ? t("common:pleaseWait")
+                : isRegistering
+                  ? t("auth:action.createAccount")
+                  : t("auth:action.signIn")}
             </button>
             <p className="form-switch">
-              {isRegistering ? "Already have an account?" : "New to GatherX?"}{" "}
+              {isRegistering ? t("auth:switch.haveAccount") : t("auth:switch.newHere")}{" "}
               <button
                 type="button"
                 onClick={() => {
                   setMode(isRegistering ? "login" : "register");
-                  setError("");
-                  setNotice("");
+                  setError(null);
+                  setNotice(null);
                 }}
                 disabled={busy}
               >
-                {isRegistering ? "Sign in" : "Create an account"}
+                {isRegistering ? t("auth:action.signIn") : t("auth:action.switchToRegister")}
               </button>
             </p>
           </form>
         )}
         {error && (
           <p className="form-error" role="alert">
-            {error}
+            {t(error)}
           </p>
         )}
         {notice && (
           <p className="form-notice" role="status">
-            {notice}
+            {t(notice)}
           </p>
         )}
       </section>

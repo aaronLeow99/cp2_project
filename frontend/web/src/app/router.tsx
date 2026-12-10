@@ -1,18 +1,22 @@
 import { createBrowserRouter, type RouteObject } from "react-router";
+import { useAppTranslation } from "../lib/i18n";
 import { HomeRoute } from "../routes/HomeRoute";
 import { StatusRoute } from "../routes/StatusRoute";
 
-const loading = (
-  <p role="status" className="p-6">
-    Loading GatherX…
-  </p>
-);
+function Loading() {
+  const { t } = useAppTranslation();
+  return (
+    <p role="status" className="p-6">
+      {t("common:loading")}
+    </p>
+  );
+}
 
 /** Route table (web_architecture section 4). Exported for tests with createMemoryRouter. */
 export const routes: RouteObject[] = [
   {
     // Pathless root: shows the loading text while a lazy route loads on first visit.
-    hydrateFallbackElement: loading,
+    hydrateFallbackElement: <Loading />,
     children: [
       { path: "/", element: <HomeRoute /> },
       { path: "/status", element: <StatusRoute /> },
