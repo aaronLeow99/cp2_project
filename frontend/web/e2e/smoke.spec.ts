@@ -26,3 +26,13 @@ for (const width of [375, 1440]) {
     );
   });
 }
+
+test("organiser and status routes load in the browser", async ({ page }) => {
+  await page.route("**/health/ready", (route) =>
+    route.fulfill({ status: 200, json: { status: "ok", db: "ok", redis: "ok" } }),
+  );
+  await page.goto("/organiser");
+  await expect(page.getByRole("heading", { name: "Sign in to manage activities" })).toBeVisible();
+  await page.goto("/status");
+  await expect(page.getByText("db ok, redis ok")).toBeVisible();
+});

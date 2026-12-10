@@ -1,11 +1,4 @@
-import {
-  QueryClient,
-  QueryClientProvider,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { restoreSession, signOut, type Profile } from "../session";
 import { ActivityAttendance } from "./ActivityAttendance";
@@ -20,21 +13,8 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 });
 
+/** Organiser console; uses the app-wide QueryClient from src/app/providers.tsx. */
 export function OrganiserPage() {
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      }),
-  );
-  return (
-    <QueryClientProvider client={client}>
-      <OrganiserGate />
-    </QueryClientProvider>
-  );
-}
-
-function OrganiserGate() {
   const client = useQueryClient();
   const session = useQuery({ queryKey: profileKey, queryFn: restoreSession, staleTime: 60_000 });
   const logout = useMutation({

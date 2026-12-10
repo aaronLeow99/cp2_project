@@ -121,11 +121,9 @@ const LAYERS = {
  * @type {Record<string, string[]>}
  */
 const LEGACY = {
-  "src/main.tsx": ["apiClient"],
   "src/session.ts": ["apiClient"],
   "src/organiser/activities.ts": ["apiClient"],
   "src/organiser/ActivityEditor.tsx": ["uuid"],
-  "src/organiser/OrganiserPage.tsx": ["queryClient"],
   "src/organiser/VenueMap.tsx": ["mapLibraries", "hexColor"],
 };
 
