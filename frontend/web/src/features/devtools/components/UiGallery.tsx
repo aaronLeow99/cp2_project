@@ -2,8 +2,9 @@
 // English only: it is never shipped, so it is not translated. The language switch and the
 // Translations table let the owner check zh-CN and ms text (frontend/shared/i18n).
 import { localeEntries, localeNames, review, supportedLocales, type Locale } from "@gatherx/i18n";
-import { Bell, MoreHorizontal, Plus } from "lucide-react";
+import { Bell, Download, Layers, LogOut, MoreHorizontal, Play, Plus, Sparkles } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -33,6 +34,7 @@ import {
 } from "../../../components/ui/dropdown-menu";
 import { Input, Textarea } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { ListGroup, ListRow } from "../../../components/ui/list-group";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../components/ui/popover";
 import { Separator } from "../../../components/ui/separator";
 import {
@@ -213,6 +215,36 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
   );
 }
 
+/** ListGroup and ListRow (docs/design/refs/sample/glass-list.png): link, button and disabled rows. */
+function ListDemo() {
+  const [presses, setPresses] = useState(0);
+  return (
+    <div className="grid max-w-md gap-4">
+      <ListGroup aria-label="List group example">
+        <ListRow asChild icon={Download} label="Link row (to /)" value="2.4 GB" chevron>
+          <Link to="/" />
+        </ListRow>
+        <ListRow
+          icon={Sparkles}
+          label="Button row"
+          value={`${presses} pressed`}
+          onClick={() => setPresses((count) => count + 1)}
+        />
+        <ListRow icon={Layers} label="Disabled row" value="Coming soon" chevron disabled />
+        <ListRow
+          icon={Play}
+          label="A long label wraps onto a second line instead of being cut off at the edge"
+          value="English"
+          chevron
+        />
+      </ListGroup>
+      <ListGroup aria-label="Action example">
+        <ListRow icon={LogOut} label="Action row without chevron" />
+      </ListGroup>
+    </div>
+  );
+}
+
 /** Every key with its text in the active language; keys awaiting review are marked. */
 function Translations() {
   const { i18n } = useAppTranslation();
@@ -378,6 +410,10 @@ export function UiGallery() {
             <Label htmlFor="ui-text">Description</Label>
             <Textarea id="ui-text" placeholder="What to bring" />
           </div>
+        </Section>
+
+        <Section title="List group">
+          <ListDemo />
         </Section>
 
         <Section title="Badges, card, skeleton">

@@ -14,16 +14,16 @@ import {
 import { useState } from "react";
 import { NavLink, Outlet, useMatch } from "react-router";
 import { Avatar } from "../../components/ui/avatar";
-import { Button } from "../../components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRowItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { GlassSurface } from "../../components/ui/glass";
+import { ListGroup, ListRow } from "../../components/ui/list-group";
 import {
   Sheet,
   SheetContent,
@@ -195,21 +195,34 @@ function AccountMenu({ name, email, onSignOut, signingOut }: AccountProps) {
           </span>
         </span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-60">
-        <DropdownMenuLabel className="flex flex-col">
+      {/* The menu is the glass list group (glass-list reference): full-width rows. */}
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        className="w-72 overflow-hidden rounded-2xl p-0"
+      >
+        <DropdownMenuLabel className="flex flex-col px-4 py-3">
           <span className="truncate text-text">{name}</span>
           <span className="truncate font-normal">{email}</span>
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem disabled>
-          <User aria-hidden="true" />
-          {t("nav:profile")}
-          <span className="ml-auto text-xs">{t("common:comingSoon")}</span>
-        </DropdownMenuItem>
-        <DropdownMenuItem disabled={signingOut} onSelect={onSignOut}>
-          <LogOut aria-hidden="true" />
-          {t("auth:action.signOut")}
-        </DropdownMenuItem>
+        <DropdownMenuSeparator className="mx-0 my-0" />
+        <ListRow
+          asChild
+          icon={User}
+          label={t("nav:profile")}
+          value={t("common:comingSoon")}
+          chevron
+        >
+          <DropdownMenuRowItem disabled />
+        </ListRow>
+        <ListRow
+          asChild
+          icon={LogOut}
+          label={t("auth:action.signOut")}
+          value={signingOut ? t("common:pleaseWait") : undefined}
+        >
+          <DropdownMenuRowItem disabled={signingOut} onSelect={onSignOut} />
+        </ListRow>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -240,31 +253,29 @@ function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
             <SheetDescription className="truncate">{email}</SheetDescription>
           </div>
         </div>
-        <ul className="flex flex-col gap-1">
-          {DRAWER.map((item) => {
-            const Icon = item.icon;
-            return (
-              <li key={item.key}>
-                <button
-                  type="button"
-                  aria-disabled="true"
-                  className={cn(
-                    "flex min-h-12 w-full cursor-not-allowed items-center gap-3 rounded-full px-4 text-lg text-text-muted [&_svg]:size-6",
-                    FOCUS,
-                  )}
-                >
-                  <Icon aria-hidden="true" strokeWidth={1.8} />
-                  {t(`nav:${item.key}`)}{" "}
-                  <span className="ml-auto text-xs">{t("common:comingSoon")}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <Button variant="secondary" className="mt-auto" loading={signingOut} onClick={onSignOut}>
-          <LogOut aria-hidden="true" />
-          {t("auth:action.signOut")}
-        </Button>
+        {/* Destinations without a page yet: disabled rows that still read "Coming soon". */}
+        <ListGroup>
+          {DRAWER.map((item) => (
+            <ListRow
+              key={item.key}
+              icon={item.icon}
+              label={t(`nav:${item.key}`)}
+              value={t("common:comingSoon")}
+              chevron
+              disabled
+            />
+          ))}
+        </ListGroup>
+        <ListGroup className="mt-auto">
+          <ListRow
+            icon={LogOut}
+            label={t("auth:action.signOut")}
+            value={signingOut ? t("common:pleaseWait") : undefined}
+            disabled={signingOut}
+            aria-busy={signingOut || undefined}
+            onClick={onSignOut}
+          />
+        </ListGroup>
       </SheetContent>
     </Sheet>
   );

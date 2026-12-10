@@ -242,6 +242,18 @@
   }
 }
 
+/*
+ * ListRow separators (components/ui/list-group.tsx, docs/design/refs/sample/glass-list.png): a row
+ * that follows another row draws a hairline above its label, not under its icon. Rows sit in
+ * ListGroup items, or directly in a menu.
+ */
+@layer components {
+  :where(li + li) > [data-slot="list-row"] > [data-slot="list-row-body"],
+  [data-slot="list-row"] + [data-slot="list-row"] > [data-slot="list-row-body"] {
+    border-top: 1px solid var(--glass-edge);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

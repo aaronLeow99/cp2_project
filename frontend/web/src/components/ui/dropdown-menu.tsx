@@ -52,6 +52,9 @@ export function DropdownMenuItem({
   );
 }
 
+/** Unstyled menu item for a glass list menu: `<ListRow asChild ...><DropdownMenuRowItem /></ListRow>`. */
+export const DropdownMenuRowItem = MenuPrimitive.Item;
+
 export function DropdownMenuLabel({
   className,
   ...props
