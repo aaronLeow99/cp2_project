@@ -15,7 +15,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04, T-W1.08 and T-W1.09 done. Next:
-  T-W1.05 done (join gate question open, see Known issues). Next: **T-W1.10** import-linter,
+  T-W1.05 done. Next: **T-W1.10** import-linter,
   then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9 before the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
@@ -127,13 +127,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   new events and endpoints in T-W4.05, T-W3.07 and T-W6.06, not in the design commit.
 - Roadmap gaps found in T-W0.02: `pg_trgm` and `pg_stat_statements` extensions missing;
   `notifications.device_id` NOT NULL and channel CHECK block email/in-app (T-W5.01).
-- **Join gate (T-W1.05, owner question).** The owner decided on 2026-12-11 to gate only
-  activity creation on a verified email; joining stays open (Android sign-ups have no verify
-  screen). The docs still ask for a join gate: `docs/architecture/system_design.md` line 1068
-  (§15.1 "Verified email required to create or join") and line 1193 (§17 security tests
-  "unverified email cannot create or join"), and `docs/plans/web-roadmap.md` line 39 (T-W1.05
-  "gate on create and join"). Keep create-only (then an ADR amends §15.1 and §17) or add the join
-  gate in a later task.
+- Android (frozen) has no verify screen: since 2026-12-11 an unverified account gets 403
+  `EMAIL_NOT_VERIFIED` on join and create, which the app shows as a generic error (accepted by
+  the owner, web first). The web shows the join prompt with the W3 RSVP button.
 - T-W1.05 notes: verification and reset emails are English plain text (no stored locale until
   T-W1.06/T-W1.07). Mail leaves only through the delivery drain (`gatherx.push.dispatch`,
   notifications queue); compose has no worker service yet, so locally the Mailpit smoke test

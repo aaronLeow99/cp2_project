@@ -50,7 +50,12 @@ from gatherx.modules.rsvp.state_machine import (
     offer_deadline,
     transition,
 )
-from gatherx.modules.users.service import get_account_roles, get_category_skill, get_display_names
+from gatherx.modules.users.service import (
+    get_account_roles,
+    get_category_skill,
+    get_display_names,
+    require_verified_email,
+)
 
 
 def _overlap(error: IntegrityError) -> bool:
@@ -210,6 +215,8 @@ def join(
     with _transaction(session):
         activity = lock_for_rsvp(session, activity_id)
         _participant(session, user_id)
+        # system_design §15.1: joining needs a verified email (EMAIL_NOT_VERIFIED, 403).
+        require_verified_email(session, user_id)
         receipt = repository.claim_receipt(session, user_id, "join", key, activity_id, version)
         replay = _replay(receipt, activity_id, version)
         if replay is not None:

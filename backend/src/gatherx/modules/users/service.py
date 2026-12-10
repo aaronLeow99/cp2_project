@@ -157,7 +157,7 @@ def _active_user(session: Session, user_id: UUID, *, lock: bool = False) -> User
 
 
 def require_verified_email(session: Session, user_id: UUID) -> None:
-    """Gate for creating an activity (system_design §15.1). Raises EmailNotVerified."""
+    """Gate for creating or joining an activity (system_design §15.1). Raises EmailNotVerified."""
     if _active_user(session, user_id).email_verified_at is None:
         raise EmailNotVerified
 

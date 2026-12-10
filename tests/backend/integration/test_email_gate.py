@@ -1,7 +1,4 @@
-"""Verified email gates activity creation only (T-W1.05, owner decision 2026-12-11).
-
-Joining stays open to unverified accounts, so the frozen Android app keeps working for new users.
-"""
+"""A verified email gates creating and joining activities (system_design §15.1, T-W1.05)."""
 
 import os
 from collections.abc import Iterator
@@ -45,7 +42,7 @@ class Accounts:
     key: str
     verified: UUID  # organiser, verified (an account backfilled by migration 0012)
     unverified: UUID  # organiser who registered after T-W1.05 and has not verified yet
-    participant: UUID  # unverified participant
+    participant: UUID  # unverified participant (registered after T-W1.05)
     venue_name: str
 
     def bearer(self, user_id: UUID) -> dict[str, str]:
@@ -155,17 +152,7 @@ def test_unverified_email_cannot_create_an_activity_with_bearer_or_cookies(
 
 
 def test_verifying_the_email_unlocks_create(accounts: Accounts) -> None:
-    raw = token_urlsafe(32)
-    with Session(get_engine()) as session, session.begin():
-        session.add(
-            EmailToken(
-                id=uuid4(),
-                user_id=accounts.unverified,
-                purpose="verify_email",
-                token_hash=sha256(raw.encode()).hexdigest(),
-                expires_at=datetime.now(UTC) + timedelta(hours=24),
-            )
-        )
+    raw = _verify(accounts.unverified)
     headers = accounts.bearer(accounts.unverified)
     client = accounts.client
     assert client.get(PROFILE, headers=headers).json()["email_verified"] is False
@@ -175,7 +162,23 @@ def test_verifying_the_email_unlocks_create(accounts: Accounts) -> None:
     assert created.status_code == 201, created.text
 
 
-def test_unverified_participant_can_still_join(accounts: Accounts) -> None:
+def _verify(user_id: UUID) -> str:
+    """Store a usable verification token for the account and return its secret."""
+    raw = token_urlsafe(32)
+    with Session(get_engine()) as session, session.begin():
+        session.add(
+            EmailToken(
+                id=uuid4(),
+                user_id=user_id,
+                purpose="verify_email",
+                token_hash=sha256(raw.encode()).hexdigest(),
+                expires_at=datetime.now(UTC) + timedelta(hours=24),
+            )
+        )
+    return raw
+
+
+def test_unverified_email_cannot_join_until_verified(accounts: Accounts) -> None:
     client = accounts.client
     owner = accounts.bearer(accounts.verified)
     created = client.post(ACTIVITIES, headers=owner, json=accounts.draft())
@@ -187,11 +190,43 @@ def test_unverified_participant_can_still_join(accounts: Accounts) -> None:
         json={"version": activity["version"]},
     )
     assert published.status_code == 200, published.text
-    joiner = {**accounts.bearer(accounts.participant), "Idempotency-Key": f"gate-{uuid4()}"}
-    joined = client.post(
-        f"{ACTIVITIES}/{activity['id']}/rsvps",
-        headers=joiner,
-        json={"version": published.json()["version"]},
+    path = f"{ACTIVITIES}/{activity['id']}/rsvps"
+    body = {"version": published.json()["version"]}
+    key = f"gate-{uuid4()}"
+    joiner = {**accounts.bearer(accounts.participant), "Idempotency-Key": key}
+
+    denied = client.post(path, headers=joiner, json=body)
+    assert denied.status_code == 403
+    error = denied.json()["error"]
+    assert error["code"] == "EMAIL_NOT_VERIFIED"
+    assert error["request_id"] == denied.headers["X-Request-ID"]
+
+    # Browser client: access cookie plus CSRF header and Origin.
+    assert client.get("/api/v1/auth/csrf", headers={CLIENT_HEADER: "web"}).status_code == 204
+    client.cookies.set(
+        ACCESS_COOKIE, issue_access_token(accounts.participant, accounts.key, datetime.now(UTC))
     )
+    browser = {
+        "Origin": ORIGIN,
+        CSRF_HEADER: client.cookies[CSRF_COOKIE],
+        "Idempotency-Key": f"gate-{uuid4()}",
+    }
+    denied = client.post(path, headers=browser, json=body)
+    assert (denied.status_code, denied.json()["error"]["code"]) == (403, "EMAIL_NOT_VERIFIED")
+    client.cookies.clear()
+
+    # Nothing was written: no RSVP, no idempotency receipt, no outbox event.
+    with Session(get_engine()) as session:
+        for sql in (
+            "SELECT count(*) FROM rsvps WHERE user_id = :u",
+            "SELECT count(*) FROM rsvp_request_receipts WHERE user_id = :u",
+            "SELECT count(*) FROM outbox_events WHERE payload->>'user_id' = CAST(:u AS text)",
+        ):
+            assert session.scalar(text(sql), {"u": accounts.participant}) == 0, sql
+
+    # After verifying, the same request (same idempotency key) joins.
+    raw = _verify(accounts.participant)
+    assert client.post("/api/v1/auth/verify-email", json={"token": raw}).status_code == 204
+    joined = client.post(path, headers=joiner, json=body)
     assert joined.status_code == 201, joined.text
-    assert client.get(PROFILE, headers=joiner).json()["email_verified"] is False
+    assert joined.json()["status"] == "confirmed"

@@ -120,6 +120,10 @@ diffs focused. Use the repository commit format without a `Co-Authored-By` trail
 
 ## Decision log
 
+- 2026-12-11 (after close): the owner added the join gate as §15.1 and the roadmap ask:
+  `POST /activities/{id}/rsvps` answers 403 `EMAIL_NOT_VERIFIED` for an unverified account
+  (decision 1 above is superseded). No web UI until the W3 RSVP button.
+
 - 2026-12-11: the email-link key is derived from `JWT_SECRET` by HMAC with a fixed label
   (domain separation), so no new secret is needed. Rotating `JWT_SECRET` invalidates unsent and
   unused links, which only means requesting a new one.

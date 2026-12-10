@@ -120,6 +120,7 @@ def schedule(monkeypatch: pytest.MonkeyPatch) -> Iterator[Schedule]:
                         email=f"{user.hex}@example.com",
                         password_hash="fixture",
                         display_name="RSVP fixture",
+                        email_verified_at=datetime.now(UTC),  # as backfilled by migration 0012
                     )
                 )
             session.flush()

@@ -75,6 +75,7 @@ def activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
                     email=f"{id_.hex}@example.com",
                     password_hash="fixture",
                     display_name="Race participant",
+                    email_verified_at=datetime.now(UTC),  # as backfilled by migration 0012
                 )
                 for id_ in users
             ]
