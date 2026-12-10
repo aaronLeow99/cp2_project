@@ -15,8 +15,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
-  Now: **T-W1.06** onboarding (plan approved 2026-12-11), then W2. T-W1.07 settings shell
-  moved after W2 (owner, 2026-12-11).
+  W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11).
+  Next: **W2** discovery, starting with T-W2.01 (plan first).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -145,6 +145,14 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - system_design §5.3 does not list `auth -> users` or `notifications -> rsvp, users`; the
   `module-layers` contract allows them as they are (owner, 2026-12-11). Add them to §5.3 when
   system_design is next revised.
+- T-W1.06 notes: initial JS is 241.30 kB gzip of the 250 kB budget (zod, React Hook Form and
+  the resolver arrived with the forms): W2 should lazy-load routes it adds, or the onboarding and
+  recovery pages, before the budget is hit. `users.repository.is_area` reads `regions` (owned by
+  activities) with SQL, because users sits below activities in the import layers.
+  `username_changed_at` stays NULL on the first set (T-W6.05 decides the 30-day rule).
+  `user_settings` defaults `locale` to `en`: T-W1.07 must write the current UI language when it
+  creates a row. Shared schema tests live in `frontend/web/src/lib/schemas.test.ts`, like the
+  i18n guards. Sign-up, verification in Mailpit and onboarding on the real stack: T-W8.07.
 - T-W1.10 notes: contracts live in `backend/pyproject.toml` `[tool.importlinter]`; a new module
   or top-level package fails `lint-imports` until it is placed in a layer. The network contract
   does not list `urllib` or `http` (import-linter accepts only top-level external names and
@@ -163,7 +171,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 doing
+W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
@@ -235,7 +243,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-10 | T-W1.02 | Tokens, Tailwind mapping, ui primitives, /dev/ui; D-13 mobile react | colour review
 2026-12-10 | T-W1.03 | @gatherx/i18n en/zh-CN/ms, i18next, lib/time.ts, UI text lint; 168 web | T-W1.04
 2026-12-10 | T-W1.04 | Old console removed (D-12); guards, /login, shell; 196 web, 14 e2e | T-W1.08
 2026-12-10 | T-W1.08 | Glass tokens and primitives, sidebar shell, For You, sign-in; 252 web, 20 e2e | T-W1.05
@@ -245,4 +252,5 @@ date       | task    | result                                                   
 2026-12-11 | T-W1.05 | Email verify/reset, create gate, banner, Mailpit; 174 backend, 312 web, 46 e2e | T-W1.10
 2026-12-11 | T-W1.05 | Join gate, link-key tests, compose worker+Beat, CI on Node 24, D-16; 177 backend | T-W1.10
 2026-12-11 | T-W1.10 | import-linter: 6 contracts, each shown to fail; D-17; T-W1.07 after W2 | T-W1.06
+2026-12-11 | T-W1.06 | Username/area/interests, username sign-in, @gatherx/schemas, RHF forms; 198 backend, 338 web, 60 e2e | W2
 ```

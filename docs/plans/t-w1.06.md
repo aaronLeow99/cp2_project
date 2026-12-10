@@ -1,6 +1,6 @@
 # T-W1.06 Onboarding ExecPlan
 
-Status: approved 2026-12-11 with answers to Q1 to Q9 (decision log). In progress.
+Status: done 2026-12-11. Approved the same day with answers to Q1 to Q9 (decision log).
 
 ## Goal
 
@@ -174,4 +174,24 @@ reset, onboarding (empty, filled, username taken) at 375, 768, 1440, light and d
 - [x] Read §6.1, §9.2, §9.3, roadmap W1, D-16, users and auth modules, web auth forms, guards,
   regions and categories APIs.
 - [x] Owner answered Q1 to Q9 and approved the plan.
-- [ ] Milestones 1 to 8.
+- [x] 281d11c docs(plan): approve T-W1.06
+- [x] 41c61af feat(users): add onboarding columns and tables
+- [x] 44b4879 feat(users): username, bio and home area on the profile
+- [x] 0e44317 feat(auth): sign in with username
+- [x] 951e660 feat(schemas): add the shared form schemas package
+- [x] 4a1f9d6 refactor(auth): move auth forms to React Hook Form and zod
+- [x] edb2611 feat(onboarding): onboarding page and guard
+- [x] docs(plan): close T-W1.06
+
+## Differences from the plan
+
+- Schema tests are in `frontend/web/src/lib/schemas.test.ts` (as the i18n package's guards are),
+  not in the package with a Vitest include: a test file outside `web` cannot resolve `vitest`.
+- The concurrent-username test is in `tests/backend/concurrency/test_username.py` (threads on
+  real PostgreSQL through the service), not an API test.
+- The sign-in field's label and the wrong-credentials text now mention the username; the
+  existing tests changed only those strings. The short-password message reads "This password is
+  too short." because the note under the field already says "Use at least 12 characters."
+- `FieldError` (in `features/auth/components/AuthLayout.tsx`) renders a field's message; the
+  onboarding page reuses it and the auth layout. No new `components/ui` primitive; the area
+  selects are native `<select>` styled like the input.
