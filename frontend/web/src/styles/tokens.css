@@ -1,0 +1,93 @@
+/*
+ * Design tokens (web_architecture section 8). The only file in src/ that may hold hex colours
+ * (src/styles/tokens.test.ts). Light is the default; `.dark` on <html> switches to dark
+ * (src/lib/theme.ts). Colour values are proposals until the owner confirms them on /dev/ui.
+ * Contrast pairs are checked in src/styles/tokens.test.ts (text 4.5:1, input border 3:1).
+ */
+:root {
+  color-scheme: light;
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-muted: #f2f4f6;
+  --border: #e4e6eb;
+  --input: #7c8691;
+  --text: #0f1419;
+  --text-muted: #536471;
+  --primary: #c2410c;
+  --primary-fg: #ffffff;
+  --primary-soft: #fff1e8;
+  --success: #166534;
+  --warning: #92400e;
+  --danger: #b91c1c;
+
+  /* Category covers, keyed by categories.cover_color_key. */
+  --cover-orange-bg: #ffedd5;
+  --cover-orange-fg: #9a3412;
+  --cover-green-bg: #dcfce7;
+  --cover-green-fg: #166534;
+  --cover-violet-bg: #ede9fe;
+  --cover-violet-fg: #5b21b6;
+  --cover-teal-bg: #ccfbf1;
+  --cover-teal-fg: #115e59;
+  --cover-slate-bg: #e2e8f0;
+  --cover-slate-fg: #334155;
+  --cover-rose-bg: #ffe4e6;
+  --cover-rose-fg: #9f1239;
+  --cover-blue-bg: #dbeafe;
+  --cover-blue-fg: #1e40af;
+  --cover-amber-bg: #fef3c7;
+  --cover-amber-fg: #92400e;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --font-sans: "Inter", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0b0f14;
+  --surface: #12171d;
+  --surface-muted: #1a2027;
+  --border: #2a323b;
+  --input: #64707d;
+  --text: #e7e9ea;
+  --text-muted: #8b98a5;
+  --primary: #f97316;
+  --primary-fg: #0b0f14;
+  --primary-soft: #2b1608;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+
+  --cover-orange-bg: #431407;
+  --cover-orange-fg: #fdba74;
+  --cover-green-bg: #052e16;
+  --cover-green-fg: #86efac;
+  --cover-violet-bg: #2e1065;
+  --cover-violet-fg: #c4b5fd;
+  --cover-teal-bg: #042f2e;
+  --cover-teal-fg: #5eead4;
+  --cover-slate-bg: #1e293b;
+  --cover-slate-fg: #cbd5e1;
+  --cover-rose-bg: #4c0519;
+  --cover-rose-fg: #fda4af;
+  --cover-blue-bg: #172554;
+  --cover-blue-fg: #93c5fd;
+  --cover-amber-bg: #451a03;
+  --cover-amber-fg: #fcd34d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+}

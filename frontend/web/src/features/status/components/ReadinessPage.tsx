@@ -15,18 +15,18 @@ export function ReadinessPage({ baseUrl }: { baseUrl: string }) {
       : (readiness.data ?? "Checking services…");
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-slate-100 p-6 text-slate-900">
-      <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8">
-        <a className="text-sm underline" href="/">
+    <main className="grid min-h-dvh place-items-center bg-bg p-6 text-text">
+      <section className="w-full max-w-md rounded-lg border border-border bg-surface p-8">
+        <a className="text-sm text-primary underline" href="/">
           GatherX home
         </a>
-        <h1 className="mt-3 text-2xl font-semibold">GatherX service status</h1>
-        <p className="mt-4 text-slate-700" role="status">
+        <h1 className="mt-3 font-display text-2xl font-semibold">GatherX service status</h1>
+        <p className="mt-4 text-text-muted" role="status">
           {status}
         </p>
         <button
           type="button"
-          className="mt-6 rounded-md bg-slate-900 px-4 py-2 text-white"
+          className="mt-6 rounded-sm bg-primary px-4 py-2 text-primary-fg"
           onClick={() => void readiness.refetch()}
         >
           Retry

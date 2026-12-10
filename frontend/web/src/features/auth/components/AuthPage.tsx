@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { register, restoreSession, signIn, signOut, type Profile } from "../api";
+import "./auth.css";
 
 export function AuthPage() {
   const [mode, setMode] = useState<"login" | "register">("login");

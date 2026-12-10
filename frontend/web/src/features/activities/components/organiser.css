@@ -1,4 +1,5 @@
 .organiser-shell {
+  color-scheme: light; /* light-only until T-W3.03 replaces this console */
   min-height: 100dvh;
   background: #f5f5ef;
   color: #192e24;

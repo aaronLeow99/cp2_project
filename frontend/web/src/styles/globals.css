@@ -1,136 +1,127 @@
 @import "tailwindcss";
+@import "./tokens.css";
 
-.auth-shell {
-  min-height: 100dvh;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 1rem;
-  padding: 5.5rem 1.25rem 2rem;
-  position: relative;
-  background: radial-gradient(ellipse at 15% 15%, #e0ebe0, transparent 55%), #f5f5ef;
-  color: #192e24;
+/* Dark mode follows the `.dark` class on <html> (src/lib/theme.ts), not the media query. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Tailwind reads only the tokens: the default palette, radii and type scale are removed, so
+ * classes like bg-slate-100 do not exist. Use bg-surface, text-text-muted, rounded-md, text-sm.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--primary);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-soft: var(--primary-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-cover-orange: var(--cover-orange-bg);
+  --color-cover-orange-fg: var(--cover-orange-fg);
+  --color-cover-green: var(--cover-green-bg);
+  --color-cover-green-fg: var(--cover-green-fg);
+  --color-cover-violet: var(--cover-violet-bg);
+  --color-cover-violet-fg: var(--cover-violet-fg);
+  --color-cover-teal: var(--cover-teal-bg);
+  --color-cover-teal-fg: var(--cover-teal-fg);
+  --color-cover-slate: var(--cover-slate-bg);
+  --color-cover-slate-fg: var(--cover-slate-fg);
+  --color-cover-rose: var(--cover-rose-bg);
+  --color-cover-rose-fg: var(--cover-rose-fg);
+  --color-cover-blue: var(--cover-blue-bg);
+  --color-cover-blue-fg: var(--cover-blue-fg);
+  --color-cover-amber: var(--cover-amber-bg);
+  --color-cover-amber-fg: var(--cover-amber-fg);
+
+  --radius-*: initial;
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  --font-*: initial;
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+
+  --text-*: initial;
+  --text-2xs: 12px;
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-base: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+
+  --ease-out: var(--ease-out);
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: var(--ease-out);
+
+  --animate-fade-in: fade-in var(--duration-base) var(--ease-out);
+  --animate-fade-out: fade-out var(--duration-fast) var(--ease-out);
+  --animate-zoom-in: zoom-in var(--duration-base) var(--ease-out);
+  --animate-slide-in-right: slide-in-right var(--duration-base) var(--ease-out);
+  --animate-slide-in-bottom: slide-in-bottom var(--duration-base) var(--ease-out);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes zoom-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-in-bottom {
+    from {
+      transform: translateY(100%);
+    }
+  }
 }
 
-.auth-header {
-  position: absolute;
-  inset: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1.2rem clamp(1.25rem, 5vw, 3.25rem);
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+  }
+  /* 15 px body text; the root stays 16 px so rem spacing keeps the 4 px grid. */
+  body {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
 }
 
-.wordmark {
-  display: inline-flex;
-  gap: 0.6rem;
-  align-items: center;
-  font-size: 1.25rem;
-  font-weight: 750;
-  letter-spacing: -0.04em;
-}
-
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.55rem;
-  background: #20503b;
-  color: white;
-}
-
-.status-link,
-.form-switch button {
-  color: #20503b;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.auth-card {
-  width: min(100%, 28rem);
-  padding: clamp(1.5rem, 5vw, 2.5rem);
-  border: 1px solid #dbe4da;
-  border-radius: 1.3rem;
-  background: #fff;
-  box-shadow: 0 18px 45px rgb(24 46 36 / 8%);
-}
-
-.auth-card h1 {
-  font-size: clamp(1.5rem, 5vw, 2rem);
-  font-weight: 750;
-  letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
-  margin-bottom: 1.5rem;
-}
-
-.auth-card label {
-  display: grid;
-  gap: 0.35rem;
-  margin-bottom: 1rem;
-  font-size: 0.925rem;
-  font-weight: 650;
-}
-
-.auth-card input {
-  width: 100%;
-  padding: 0.7rem 0.75rem;
-  background: #fafbf9;
-  border: 1px solid #bfcfc0;
-  border-radius: 0.55rem;
-  font-weight: 400;
-}
-
-.auth-shell :focus-visible {
-  outline: 2px solid #347357;
-  outline-offset: 3px;
-}
-
-.primary-action {
-  display: block;
-  width: 100%;
-  margin-top: 1.25rem;
-  padding: 0.72rem 1rem;
-  border-radius: 0.55rem;
-  background: #20503b;
-  color: #fff;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.primary-action:hover:not(:disabled) {
-  background: #173e2d;
-}
-.auth-card button:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
-.form-switch {
-  text-align: center;
-  margin-top: 1.25rem;
-}
-.form-switch,
-.status-link,
-.password-note {
-  font-size: 0.875rem;
-}
-.password-note {
-  margin-top: -0.5rem;
-  color: #45584c;
-}
-.account-email {
-  overflow-wrap: anywhere;
-  color: #45584c;
-}
-.form-error,
-.form-notice {
-  margin-top: 1rem;
-  font-size: 0.9rem;
-}
-.form-error {
-  color: #a32323;
-}
-.form-notice {
-  color: #20503b;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
 }

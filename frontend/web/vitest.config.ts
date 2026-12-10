@@ -10,6 +10,8 @@ export default mergeConfig(
       environmentOptions: { jsdom: { url: "https://localhost/" } },
       setupFiles: ["./src/test/setup.ts"],
       include: ["src/**/*.test.{ts,tsx}", "eslint-rules.test.ts"],
+      // Load CSS so src/styles/tokens.test.ts can read files with ?raw (otherwise empty strings).
+      css: true,
     },
   }),
 );
