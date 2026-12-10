@@ -37,6 +37,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-11 | Python 3.14 + uv (resolves review R01) | accepted |
 | D-12 | No organiser account role or organiser UI. Every signed-in user can create and join activities; the host is a per-activity identity (the activity's creator), not an account role | accepted 2026-12-10; docs aligned, code in T-W3.01 |
 | D-13 | Mobile `react` aligned to 19.2.9 (from 19.2.3) so web and mobile share one lockfile. The mobile freeze stays: no source changes; dependencies change only with owner approval. Lockfile checks now use react 19.2.9, react-native 0.86.3 as the baseline; `expo.install.exclude: ["react"]` keeps expo-doctor green. Principle: web first, mobile second. Mobile only has to pass typecheck, its tests and `expo export --platform android`; mobile never blocks the web; mobile dependency changes still need owner approval | accepted 2026-12-10 |
+| D-15 | Attendance badges, gear checklist and group polls (ADR 0011, system_design 3.1). Badges count only host-verified attendance (total 1, 5, 10, 25, 50; per category 5, 20), awarded once by a database key through an outbox event, with an in-app notice; never read the experiment arm; on for everyone from the first pilot day, same in both arms. Hosts get in-app reminders to verify (at the end, and 4 h before the deadline if anyone is pending), same in both arms. Gear checklist: personal and shared items, members only. Polls: single choice chat messages, changeable vote until the deadline. INV-19 and INV-22 amended, INV-26 to INV-28 | accepted 2026-12-10 (owner); research conditions to confirm with the supervisor with D-01 to D-03 |
 | D-14 | Monochrome palette and text wordmark: black, white and off-white. Light: off-white page, white cards and glass, black primary buttons with white text; dark mode reverses it. No accent colour; success, warning and danger stay; covers are low-saturation tints and never identify a category alone (cards show the category icon and name). The brand mark is the wordmark "GatherX", never translated; the GX mark is removed | accepted 2026-12-10; colour values await owner review on `/dev/ui` (T-W1.09) |
 
 ## Known issues
@@ -120,6 +121,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
   fallback) or routes such as `/login` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
 - Local Vite prebundle cache (`frontend/web/node_modules/.vite`) kept React 19.2.3 after the bump
   to 19.2.9 ("Invalid hook call" in e2e). `pnpm exec vite --force` once rebuilt it; CI is fresh.
+- ADR 0011 order: T-W3.03's verification reminders need T-W5.01's `in_app` channel; if T-W3.03
+  comes first they wait for T-W5.01 (track it then). Badges (T-W6.06) need T-W3.03, T-W5.01,
+  T-W5.02 and must be done before T-W8.06. `docs/api/websocket.md` and `openapi.json` gain the
+  new events and endpoints in T-W4.05, T-W3.07 and T-W6.06, not in the design commit.
 - Roadmap gaps found in T-W0.02: `pg_trgm` and `pg_stat_statements` extensions missing;
   `notifications.device_id` NOT NULL and channel CHECK block email/in-app (T-W5.01).
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
@@ -136,10 +141,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 paused | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
-W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
-W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo
+W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
+W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
-W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo
+W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 todo
 A1 Android      frozen until W8 done (rebuild from finished web)
@@ -152,7 +157,8 @@ Phase 0 Design freeze
 - T-0.02 ERD `docs/architecture/erd.md` (§6, §8): todo
 - T-0.03 state machines `docs/architecture/state_machines.md` (§7): todo
 - T-0.04 API contract `docs/api/endpoints.md`, `websocket.md` (§9): todo
-- T-0.05 research protocols `research/protocols/` (§11 to §14): todo (human-led)
+- T-0.05 research protocols `research/protocols/` (§11 to §14): todo (human-led); must state the
+  common conditions of §14.3 (badges, verification reminders, ADR 0011)
 - T-0.06 ADRs 0001 to 0009 (§2.3): todo
 
 Phase 1 Foundation: done 2026-12-05 (T-1.01 to T-1.07). T-1.08 mobile skeleton: frozen (device install deferred).
@@ -204,7 +210,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-10 | T-W0.05 | 0011 schedule_version, task rsvp_version, re-keyed tasks; 144 tests | T-W0.04
 2026-12-10 | T-W0.04 | Web lint guardrails, Vitest/MSW, Playwright+axe; CI web+foundation green | T-W0.06
 2026-12-10 | T-W0.06 | Reduced: integration on by default, CI fails on skipped ones; 147 | T-W1.01
 2026-12-10 | T-W1.01 | Router, features/, categories from API, map removed, LEGACY empty | T-W1.02
@@ -214,4 +219,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W1.04 | Old console removed (D-12); guards, /login, shell; 196 web, 14 e2e | T-W1.08
 2026-12-10 | T-W1.08 | Glass tokens and primitives, sidebar shell, For You, sign-in; 252 web, 20 e2e | T-W1.05
 2026-12-10 | T-W1.09 | D-14 monochrome tokens, GatherX wordmark, ListGroup/ListRow; 296 web, 20 e2e | T-W1.05
+2026-12-10 | docs    | ADR 0011, system_design 3.1, D-15; T-W3.07, T-W4.05, T-W6.06 added | T-W1.05
 ```

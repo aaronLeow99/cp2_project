@@ -1,7 +1,7 @@
 # Web roadmap (W0 to W8, then A1)
 
-Scope and acceptance of web tasks. Status lives in PLAN.md. Design: `system_design.md` v3.0,
-`web_architecture.md`. Why: ADR 0010.
+Scope and acceptance of web tasks. Status lives in PLAN.md. Design: `system_design.md` v3.1,
+`web_architecture.md`. Why: ADR 0010, ADR 0011 (badges, gear checklist, polls).
 
 ## Rules
 
@@ -61,10 +61,11 @@ Exit: filter Badminton in Petaling Jaya this weekend, open an activity, reload k
 |---|---|---|---|
 | T-W3.01 | Create dialog | T-3.02 create + publish, T-3.03 form | One UI action = create then publish; migration `visibility`, `payment_note`, `rsvps.is_organiser`; `host_plays`; first commit removes the backend account-role checks and checks "is the activity's creator" instead (D-12), in: create, `PATCH`/publish/cancel, `require_roster_access`, draft visibility, `mine=true`, WebSocket host access; the create gate is a verified email, or "signed in" if T-W1.05 email verification is not done yet (then a PLAN.md todo); checkin `source = "organiser"` stays; additive, Android requests keep working; each place gets integration tests proving non-creator 403, creator allowed, a new user without the `organiser` role can create; area + venue fields replace the map picker; `GET /venues?area_id=`, `POST /venues` (same name in the area, case-insensitive: `422` with `details.existing_venue_id`; inline venues on `POST /activities` keep reusing the existing venue); `maps_url` built by the server from name + address, returned only to joined members and the host (INV-20); local draft; zod rules in `shared/schemas`; the create page has exactly three location fields: area (dropdown from `GET /regions`), venue name, address, and never shows coordinates; the `/organiser` route and the sign-in page's "Manage activities" button were already removed in T-W1.04; venue decisions below |
 | T-W3.02 | RSVP on activity page | T-4.02 to T-4.05 | Join, waitlist, cancel (confirm), offer banner with countdown, accept; never optimistic; error codes mapped |
-| T-W3.03 | Host manage | T-4.06 roster, T-3.03 edit, T-5.04 verification | `/a/:slug/manage`: edit with version, cancel, roster, remove participant (`RSVP_BLOCKED_BY_ORGANISER`), `HOST_CANNOT_LEAVE`; roster and check-in verification move to a "My hosted activities" management page; the old console removed in T-W1.04 can be consulted in git history (the version before commit `618f4d5`); edit venue = `POST /venues` then `PATCH` with the new `venue_id`, which bumps `schedule_version`. execplan: yes |
+| T-W3.03 | Host manage | T-4.06 roster, T-3.03 edit, T-5.04 verification | `/a/:slug/manage`: edit with version, cancel, roster, remove participant (`RSVP_BLOCKED_BY_ORGANISER`), `HOST_CANNOT_LEAVE`; roster and check-in verification move to a "My hosted activities" management page; the old console removed in T-W1.04 can be consulted in git history (the version before commit `618f4d5`); edit venue = `POST /venues` then `PATCH` with the new `venue_id`, which bumps `schedule_version`. Attendance verification (§7.3): open from the end until 24 h after, the deadline shown; checked-in participants locked as present; everyone else marked present or absent; "mark remaining present"; corrections need a reason; stale-version errors handled; an integration test runs the whole flow on an ended activity. Verification reminders (ADR 0011): at the end the host gets an in-app notification to verify before the deadline, and one more 4 h before the deadline if anyone is still pending; same in both arms; keys `activity_id:verify_reminder:v{schedule_version}` and `activity_id:verify_last_call:v{schedule_version}`; needs T-W5.01's `in_app` channel: if T-W3.03 runs first, the reminders wait for T-W5.01 and a PLAN.md todo tracks them. execplan: yes |
 | T-W3.04 | Visibility and invites | | `activity_invites` (hashed), create, list, revoke; `invite_only` join needs token; `unlisted` hidden from lists |
 | T-W3.05 | Share | | ShareDialog (copy, native share, WhatsApp, Telegram, QR); `/share/activity/{slug}`; Nginx `/a/` to OG renderer; `share_clicks` with `ref`; logged-out join-after-signup flow |
 | T-W3.06 | Core loop tests | T-4.03 | Authz matrix for every new endpoint and role; Playwright exit below |
+| T-W3.07 | Gear checklist (ADR 0011) | T-W3.01 dialog, T-W3.03 manage | Migration `gear_items`, `gear_checks`, `gear_claims` (§6.11); `gear` module; `GET/POST /activities/{id}/gear`, `PATCH/DELETE .../gear/{item_id}`, `PUT/DELETE .../check` and `.../claim`; host edits in an optional section of the create dialog and on the manage page; members see personal items with their own tick and shared items with Claim or the claimant; label <= 80 plain text, 30 items, kind fixed; `GEAR_ALREADY_CLAIMED`; claims and ticks released when a member loses access (outbox consumer of the RSVP change); INV-19 and INV-28 tests (concurrent claims leave one claimant, non-members 403); en, zh-CN, ms; runs after T-W3.06, which keeps its number |
 
 T-W3.01 venue decisions (owner, 2026-12-10; replaces the cancelled "remove coordinates from the
 console editor" change, because `/organiser` is replaced in this task, D-12):
@@ -83,7 +84,9 @@ console editor" change, because `/organiser` is replaced in this task, D-12):
 6. No new task id: all of this is T-W3.01 (and T-W3.03 for editing).
 
 Exit: host creates paid activity with 2 slots; A joins; B waitlists; A cancels; B accepts offer;
-logged-out browser opens share link, sees no address, signs up, lands back and joins.
+logged-out browser opens share link, sees no address, signs up, lands back and joins. After the
+activity ends the host verifies attendance (one checked in, one marked absent). The host adds a
+personal and a shared gear item; a member ticks one and claims the other.
 
 ## W4 Group chat (2 weeks)
 
@@ -93,9 +96,11 @@ logged-out browser opens share link, sees no address, signs up, lands back and j
 | T-W4.02 | `/ws/me` | T-5.05 hub | `POST /ws-tickets`; multiplex accessible activities; drop on RSVP cancel; `/ws/activities/{id}` unchanged; test through Nginx. execplan: yes |
 | T-W4.03 | System messages, lifecycle | T-4.04 outbox | joined, left, time or venue changed, cancelled; read-only on cancel and 7 days after end; daily purge at 30 days |
 | T-W4.04 | Chat UI | | List (unread, search), room (virtuoso, pending bubbles, day separators), info panel (Add = share, Mute, Remind, Leave = RSVP cancel) |
+| T-W4.05 | Group polls (ADR 0011) | T-W4.01, T-W4.02, T-W4.04 | Migration `chat_messages.kind` adds `poll`, `chat_polls`, `chat_poll_options`, `chat_poll_votes` (§6.4); `POST /activities/{id}/polls` (idempotent by `client_message_id`, counted in the 20/min chat limit, at most 5 open), `PUT /activities/{id}/polls/{message_id}/vote` (create or change; `POLL_CLOSED` after the deadline; `CHAT_READ_ONLY`); single choice, 2 to 6 options <= 80 chars, question <= 200, optional deadline no later than the chat turning read-only, no early close; `chat.poll_updated` with counts only (`docs/api/websocket.md`); composer "Poll" entry and PollCard (web_architecture §10); INV-22 and INV-27 tests (concurrent votes by one user leave one vote); en, zh-CN, ms |
 
 Exit: two browsers exchange messages under 1 s; 30 s offline then reconnect shows gaps filled;
-Leave frees the seat and the waitlisted user gets the offer.
+Leave frees the seat and the waitlisted user gets the offer. One member starts a poll, the other
+votes and changes the vote, counts update live in both browsers.
 
 ## W5 Calendar and notifications (1.5 weeks)
 
@@ -117,8 +122,10 @@ Exit: join, get confirmation email with `.ics`; host changes time; reminder resc
 | T-W6.03 | Profile page and edit | Banner, avatar, member since, current groups, tabs Groups, History, Stats (ECharts heatmap, radar); edit modal with crop |
 | T-W6.04 | History and dashboard | `/history` filters; Join again or Host again (prefills create); Settings > Dashboard |
 | T-W6.05 | Share profile | `/u/:username` OG; username change once per 30 days; 90-day redirect |
+| T-W6.06 | Attendance badges (ADR 0011) | Needs T-W3.03 (verification UI), T-W5.01 and T-W5.02 (in-app notifications), T-W6.01, T-W6.03. Migration `badge_attendance`, `user_badges` (§6.12, `UNIQUE NULLS NOT DISTINCT`); `badges` module with the catalogue in code (`badges_v1`: total 1, 5, 10, 25, 50; per category 5, 20); `checkin` emits `attendance.verified` when verification leaves no one pending; consumer reconciles the ledger and awards once; `badge.awarded` -> one in-app notification (no email, no push); never revoked; `GET /users/{username}/badges` (earned by `profile_visibility`, progress for self only); BadgeWall on the profile; import-linter contract: `badges` imports no `experiment`, `prediction`, `recommend`, `grouping`; INV-26 tests (duplicate events award once; RSVP or `unknown` alone awards nothing; host's own RSVP excluded; same verified attendance gives the same badges in control and treatment activities); en, zh-CN, ms; done before T-W8.06. execplan: yes |
 
-Exit: crop a new avatar; logged-out browser sees exactly what visibility allows.
+Exit: crop a new avatar; logged-out browser sees exactly what visibility allows. After a verified
+first attendance the user gets the in-app badge notice and sees the badge on the profile.
 
 ## W7 Security and preferences (1.5 weeks)
 
@@ -141,8 +148,8 @@ Exit: W1 to W7 E2E green in CI; no open high findings.
 | T-W8.02 | RQ2 risk | T-6.03 to T-6.05, T-7.04, T-7.05 | Scheduled predictions, risk, interventions as research notifications; reconfirm button; INV-13; the risk endpoint authorises "is the activity's creator", not `require_roster_access` (D-12) |
 | T-W8.03 | Web check-in | T-5.04 | Host screen shows rotating QR; participant scans, opens `/checkin/:token`; verification reuses T-5.04 |
 | T-W8.04 | RQ3 teams | T-6.06, T-6.07, T-7.06, T-7.07 | Host generates teams; result on activity page and as system message; match results |
-| T-W8.05 | `/admin` | T-8.02, T-8.03 | Experiments, freeze, attendance audit, moderation, pseudonymised exports |
-| T-W8.06 | Pilot readiness | T-9.01 to T-9.04 | Research consent step; prod compose, Nginx, TLS; backup and restore drill; monitoring; runbook; configs frozen |
+| T-W8.05 | `/admin` | T-8.02, T-8.03 | Experiments, freeze, attendance audit, moderation, pseudonymised exports (including `user_badges` and verification-reminder delivery, ADR 0011) |
+| T-W8.06 | Pilot readiness | T-9.01 to T-9.04, T-W6.06 | Research consent step; prod compose, Nginx, TLS; backup and restore drill; monitoring; runbook; configs frozen, badge catalogue frozen (`badge_catalog_version` in the manifest); the dry run checks badges and verification reminders behave the same in both arms |
 
 Exit: dry-run week with 5 to 10 friends; export contains every label the analysis needs.
 
