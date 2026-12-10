@@ -135,3 +135,24 @@ source_modules = ["gatherx.realtime", "gatherx.worker"]
 # models, repository, state_machine, tasks and router are covered by the two contracts above.
 forbidden_modules = ["gatherx.modules.*.exceptions"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "network-in-integrations"
+name = "Network libraries are imported only in integrations"
+type = "forbidden"
+# system_design 5.3: integrations/ is the only place that performs external network I/O.
+# Calling integrations from a module is allowed (indirect). import-linter accepts only top-level
+# external names, so urllib.request cannot be listed without also forbidding urllib.parse
+# (auth/service.py uses it for URL parsing): urllib is not listed yet, see PLAN.md Known issues.
+source_modules = [
+    "gatherx.openapi",
+    "gatherx.main",
+    "gatherx.worker",
+    "gatherx.realtime",
+    "gatherx.modules",
+    "gatherx.outbox",
+    "gatherx.core",
+    "gatherx.ml",
+]
+forbidden_modules = ["aiohttp", "ftplib", "httpx", "requests", "smtplib", "socket", "urllib3"]
+allow_indirect_imports = true
