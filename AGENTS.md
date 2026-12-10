@@ -89,6 +89,7 @@ make lint         ruff, mypy, web and mobile tsc
 make migrate      alembic upgrade head
 make gen-client   OpenAPI snapshot + frontend/shared/api-client
 pnpm --filter web dev | test | lint | typecheck | e2e | build
+pnpm check | lint | test | gen-client   root copies of the make targets (no make on Windows)
 ```
 
 Passing = `make lint test` green, web checks green, `make gen-client` leaves no diff.

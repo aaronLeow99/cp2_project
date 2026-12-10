@@ -1,3 +1,5 @@
+# CI entry point. Root package.json has cross-platform copies of test, lint and gen-client
+# (pnpm test, pnpm lint, ...): keep both in sync; a change to one must be made in the other.
 UV_RUN = uv run --project backend --locked
 # Integration tests run by default (PostgreSQL and Redis from `make dev`); override with
 # GATHERX_RUN_INTEGRATION=0 to run only unit tests.

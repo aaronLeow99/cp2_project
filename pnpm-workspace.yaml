@@ -3,5 +3,7 @@ packages:
   - frontend/web
   - frontend/shared/*
 strictPeerDependencies: true
+# Run root package.json scripts with pnpm's cross-platform shell (env assignments on Windows).
+shellEmulator: true
 allowBuilds:
   esbuild@0.28.2: true
