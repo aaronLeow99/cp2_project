@@ -1,0 +1,17 @@
+{
+  "auth": {
+    "badCredentials": "请检查邮箱和密码后重试。",
+    "tooManyAttempts": "尝试次数过多，请等一分钟再试。",
+    "signInFailed": "登录失败，请重试。",
+    "cookieNotKept": "浏览器没有保存登录 Cookie。",
+    "registerInvalid": "请输入有效的邮箱，密码至少 12 个字符。",
+    "registerFailed": "无法创建账号，请重试。",
+    "signOutFailed": "退出登录失败，请重试。"
+  },
+  "session": {
+    "prepareFailed": "无法建立安全的浏览器会话。",
+    "insecureContext": "请通过 localhost 或 HTTPS 打开 GatherX，并启用 Cookie。",
+    "profileFailed": "无法加载你的账号，请重试。",
+    "refreshFailed": "无法刷新登录状态，请重试。"
+  }
+}

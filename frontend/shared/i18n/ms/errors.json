@@ -1,0 +1,17 @@
+{
+  "auth": {
+    "badCredentials": "Semak e-mel dan kata laluan anda, kemudian cuba lagi.",
+    "tooManyAttempts": "Terlalu banyak cubaan. Tunggu seminit dan cuba lagi.",
+    "signInFailed": "Tidak dapat log masuk. Cuba lagi.",
+    "cookieNotKept": "Pelayar tidak menyimpan kuki sesi.",
+    "registerInvalid": "Masukkan e-mel yang sah dan kata laluan sekurang-kurangnya 12 aksara.",
+    "registerFailed": "Tidak dapat mencipta akaun anda. Cuba lagi.",
+    "signOutFailed": "Tidak dapat log keluar. Cuba lagi."
+  },
+  "session": {
+    "prepareFailed": "Tidak dapat menyediakan sesi pelayar yang selamat.",
+    "insecureContext": "Buka GatherX melalui localhost atau HTTPS dan dayakan kuki.",
+    "profileFailed": "Tidak dapat memuatkan akaun anda. Cuba lagi.",
+    "refreshFailed": "Tidak dapat memuat semula sesi anda. Cuba lagi."
+  }
+}

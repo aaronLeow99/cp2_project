@@ -125,7 +125,7 @@ Exit: crop a new avatar; logged-out browser sees exactly what visibility allows.
 | T-W7.01 | MFA | TOTP setup QR, verify, disable (password + code), 10 recovery codes, login challenge |
 | T-W7.02 | Sessions and account | Sessions list and revoke; email change with verification; password change; deactivate; delete with 30-day grace |
 | T-W7.03 | Privacy | `profile_visibility`, `invite_policy` enforced server-side with tests |
-| T-W7.04 | Translation | All strings zh-CN and ms; long-string layout check |
+| T-W7.04 | Translation | Human review of zh-CN and ms text; `review.json` emptied; long-string layout check |
 | T-W7.05 | Hardening audit | Authz matrix review, CSP and headers, rate limits, `docs/security/asvs-l1.md`, `pnpm audit`, `pip-audit`, axe and Lighthouse on all routes |
 | T-W7.06 | Google sign-in (P2, optional) | OAuth 2.0 + OIDC using `auth_identities` (§6); signing in with the same verified email as an existing account links it automatically |
 
