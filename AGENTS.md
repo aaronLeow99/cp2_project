@@ -31,6 +31,11 @@ Code, PLAN and design disagree: stop and ask. Read only the sections the task re
 6. Update PLAN.md: status, one Session log line, open items under Known issues.
 7. Stop.
 
+Stop and ask for approval before adding anything outside the approved scope, including features,
+fields, UI elements, dependencies, or behavior changes. Wait for approval before making the
+change. Reporting it afterward does not replace approval. If meeting the acceptance criteria
+requires deviating from the plan, ask before making that change too.
+
 ExecPlan: for `execplan: yes`, multi-module, or > 1 hour tasks, first write `docs/plans/<task-id>.md`
 (goal, context, milestones, validation per milestone, decision log, checklist). Keep it current.
 
