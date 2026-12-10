@@ -38,6 +38,7 @@ import {
   TooltipTrigger,
 } from "../../components/ui/tooltip";
 import { useSession, useSignOut } from "../../features/auth/api";
+import { VerifyEmailBanner } from "../../features/auth/components/VerifyEmailBanner";
 import { BRAND_NAME } from "../../lib/brand";
 import { cn } from "../../lib/cn";
 import { errorKey } from "../../lib/errors";
@@ -383,6 +384,7 @@ export function AppShell() {
               {t(errorKey(signOut.error, "errors:auth.signOutFailed"))}
             </p>
           )}
+          {session.data?.email_verified === false && <VerifyEmailBanner email={email} />}
           <Outlet />
         </main>
       </div>

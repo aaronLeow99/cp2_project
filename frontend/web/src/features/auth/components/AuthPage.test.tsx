@@ -14,6 +14,7 @@ const CSRF = "test-csrf-token";
 const profile = {
   id: crypto.randomUUID(),
   email: "ada@example.com",
+  email_verified: true,
   display_name: "Ada",
   roles: ["participant"],
   interests: [],
@@ -72,6 +73,8 @@ function renderLogin(path: string, catalogue: "ok" | "error" = "ok") {
   const router = createMemoryRouter(
     [
       { path: "/login", element: <AuthPage /> },
+      { path: "/signup", element: <AuthPage initialMode="register" /> },
+      { path: "/forgot-password", element: <p>Forgot page</p> },
       { path: "/", element: <p>Home page</p> },
       { path: "/a/friday-futsal", element: <p>Activity page</p> },
     ],
@@ -194,5 +197,36 @@ describe("AuthPage", () => {
     } finally {
       initI18n("en");
     }
+  });
+
+  it("links to password recovery from the sign-in form only", async () => {
+    backend(() => new HttpResponse(null, { status: 204 }));
+    const user = userEvent.setup();
+    renderLogin("/login");
+    const recovery = await screen.findByRole("link", { name: "Forgot password?" });
+    await user.click(screen.getByRole("button", { name: "Create an account" }));
+    expect(recovery).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.click(screen.getByRole("link", { name: "Forgot password?" }));
+    expect(await screen.findByText("Forgot page")).toBeInTheDocument();
+  });
+
+  it("opens /signup in register mode and mentions the verification email", async () => {
+    backend(() => new HttpResponse(null, { status: 204 }));
+    server.use(
+      http.post("*/api/v1/auth/register", () =>
+        HttpResponse.json({ status: "accepted" }, { status: 202 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderLogin("/signup");
+    expect(await screen.findByRole("heading", { name: "Create your account" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Display name"), "Ada");
+    await user.type(screen.getByLabelText("Email address"), profile.email);
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Registration submitted. Check your email for a verification link, then sign in.",
+    );
   });
 });

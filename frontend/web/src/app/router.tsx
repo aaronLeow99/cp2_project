@@ -1,5 +1,11 @@
 import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import { useAppTranslation } from "../lib/i18n";
+import {
+  ForgotPasswordRoute,
+  ResetPasswordRoute,
+  SignupRoute,
+  VerifyEmailRoute,
+} from "../routes/AuthRoutes";
 import { ForYouRoute } from "../routes/ForYouRoute";
 import { LoginRoute } from "../routes/LoginRoute";
 import { StatusRoute } from "../routes/StatusRoute";
@@ -22,6 +28,11 @@ export const routes: RouteObject[] = [
     hydrateFallbackElement: <Loading />,
     children: [
       { path: "/login", element: <LoginRoute /> },
+      { path: "/signup", element: <SignupRoute /> },
+      // Public: links from email work signed in or out.
+      { path: "/verify-email", element: <VerifyEmailRoute /> },
+      { path: "/forgot-password", element: <ForgotPasswordRoute /> },
+      { path: "/reset-password", element: <ResetPasswordRoute /> },
       { path: "/status", element: <StatusRoute /> },
       // Signed-in pages.
       {

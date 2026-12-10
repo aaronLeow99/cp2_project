@@ -6,7 +6,11 @@
     "cookieNotKept": "Pelayar tidak menyimpan kuki sesi.",
     "registerInvalid": "Masukkan e-mel yang sah dan kata laluan sekurang-kurangnya 12 aksara.",
     "registerFailed": "Tidak dapat mencipta akaun anda. Cuba lagi.",
-    "signOutFailed": "Tidak dapat log keluar. Cuba lagi."
+    "signOutFailed": "Tidak dapat log keluar. Cuba lagi.",
+    "linkUnusable": "Pautan ini tidak sah, telah tamat tempoh atau sudah digunakan. Minta pautan baharu.",
+    "emailInvalid": "Masukkan alamat e-mel yang sah.",
+    "tooManyEmails": "Terlalu banyak permintaan e-mel. Cuba lagi dalam 15 minit.",
+    "requestFailed": "Permintaan anda tidak dapat dihantar. Cuba lagi."
   },
   "session": {
     "prepareFailed": "Tidak dapat menyediakan sesi pelayar yang selamat.",

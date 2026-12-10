@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 const profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
+  email_verified: true,
   display_name: "Ada Lovelace",
   roles: ["participant"],
   interests: [],

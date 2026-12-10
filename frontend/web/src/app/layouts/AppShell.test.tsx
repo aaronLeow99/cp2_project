@@ -14,6 +14,7 @@ const CSRF = "test-csrf-token";
 const profile = {
   id: crypto.randomUUID(),
   email: "ada@example.com",
+  email_verified: true,
   display_name: "Ada Lovelace",
   roles: ["participant"],
   interests: [],
@@ -187,5 +188,47 @@ describe("AppShell", () => {
     } finally {
       initI18n("en");
     }
+  });
+
+  it("shows no verification banner for a verified email", async () => {
+    renderShell();
+    expect(await screen.findByRole("heading", { name: "Feed" })).toBeInTheDocument();
+    expect(screen.queryByText(/Verify your email/)).not.toBeInTheDocument();
+  });
+
+  it("asks an unverified user to verify and resends the link", async () => {
+    const resends: { csrf: string | null; body: unknown }[] = [];
+    server.use(
+      http.post("*/api/v1/auth/resend-verification", async ({ request }) => {
+        resends.push({ csrf: request.headers.get("X-CSRF-Token"), body: await request.json() });
+        return HttpResponse.json({ status: "accepted" }, { status: 202 });
+      }),
+    );
+    renderShell({ ...profile, email_verified: false });
+    const banner = await screen.findByRole("region", {
+      name: "Verify your email to create activities. We sent a link to ada@example.com.",
+    });
+    // Above the page content, inside main.
+    expect(within(screen.getByRole("main")).getByRole("region")).toBe(banner);
+    const user = userEvent.setup();
+    await user.click(within(banner).getByRole("button", { name: "Resend verification email" }));
+    expect(await within(banner).findByRole("status")).toHaveTextContent(
+      "We sent a new link to ada@example.com.",
+    );
+    expect(resends).toEqual([{ csrf: CSRF, body: { email: "ada@example.com" } }]);
+  });
+
+  it("shows the resend rate limit in the banner", async () => {
+    server.use(
+      http.post("*/api/v1/auth/resend-verification", () =>
+        HttpResponse.json({ error: { code: "RATE_LIMITED", message: "x" } }, { status: 429 }),
+      ),
+    );
+    renderShell({ ...profile, email_verified: false });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Resend verification email" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many emails requested. Try again in 15 minutes.",
+    );
   });
 });

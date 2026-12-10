@@ -6,7 +6,11 @@
     "cookieNotKept": "The browser did not keep the session cookie.",
     "registerInvalid": "Enter a valid email and a password of at least 12 characters.",
     "registerFailed": "Could not create your account. Try again.",
-    "signOutFailed": "Could not sign you out. Try again."
+    "signOutFailed": "Could not sign you out. Try again.",
+    "linkUnusable": "This link is invalid, expired, or already used. Request a new one.",
+    "emailInvalid": "Enter a valid email address.",
+    "tooManyEmails": "Too many emails requested. Try again in 15 minutes.",
+    "requestFailed": "Could not send your request. Try again."
   },
   "session": {
     "prepareFailed": "Could not prepare a secure browser session.",

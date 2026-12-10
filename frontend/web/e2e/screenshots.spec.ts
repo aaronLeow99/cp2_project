@@ -18,6 +18,7 @@ const SCHEMES = ["light", "dark"] as const;
 const profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
+  email_verified: true,
   display_name: "Ada Lovelace",
   roles: ["participant"],
   interests: [],
@@ -39,7 +40,13 @@ const categories = ["futsal", "badminton", "board-games", "mahjong", "basketball
   }),
 );
 
-async function setUp(page: Page, signedIn: boolean, width: number, scheme: string) {
+async function setUp(
+  page: Page,
+  signedIn: boolean,
+  width: number,
+  scheme: string,
+  me: typeof profile = profile,
+) {
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 401, json: { error: { code: "AUTH_REQUIRED", message: "x" } } }),
   );
@@ -47,9 +54,7 @@ async function setUp(page: Page, signedIn: boolean, width: number, scheme: strin
     route.fulfill({ status: 200, json: { items: categories } }),
   );
   if (signedIn) {
-    await page.route("**/api/v1/users/me", (route) =>
-      route.fulfill({ status: 200, json: profile }),
-    );
+    await page.route("**/api/v1/users/me", (route) => route.fulfill({ status: 200, json: me }));
   }
   await page.emulateMedia({ colorScheme: scheme as "light" | "dark", reducedMotion: "reduce" });
   await page.setViewportSize({ width, height: width < 768 ? 812 : 900 });
@@ -76,6 +81,34 @@ for (const scheme of SCHEMES) {
         fullPage: true,
       });
     });
+  }
+
+  for (const width of WIDTHS) {
+    test(`verification banner ${width} ${scheme}`, async ({ page }) => {
+      await setUp(page, true, width, scheme, { ...profile, email_verified: false });
+      await page.goto("/");
+      await expect(page.getByText(/Verify your email to create activities/)).toBeVisible();
+      await page.screenshot({
+        path: path.join(dir, `verify-banner-${width}-${scheme}.png`),
+        fullPage: true,
+      });
+    });
+
+    for (const [name, url, heading] of [
+      ["forgot-password", "/forgot-password", "Forgot password?"],
+      ["reset-password", "/reset-password#token=t", "Reset your password"],
+      ["verify-email", "/verify-email#token=t", "Verify your email"],
+    ] as const) {
+      test(`${name} ${width} ${scheme}`, async ({ page }) => {
+        await setUp(page, false, width, scheme);
+        await page.goto(url);
+        await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+        await page.screenshot({
+          path: path.join(dir, `${name}-${width}-${scheme}.png`),
+          fullPage: true,
+        });
+      });
+    }
   }
 
   for (const width of [768, 1440]) {

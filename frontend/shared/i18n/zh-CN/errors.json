@@ -6,7 +6,11 @@
     "cookieNotKept": "浏览器没有保存登录 Cookie。",
     "registerInvalid": "请输入有效的邮箱，密码至少 12 个字符。",
     "registerFailed": "无法创建账号，请重试。",
-    "signOutFailed": "退出登录失败，请重试。"
+    "signOutFailed": "退出登录失败，请重试。",
+    "linkUnusable": "此链接无效、已过期或已使用。请重新申请。",
+    "emailInvalid": "请输入有效的邮箱地址。",
+    "tooManyEmails": "邮件请求过多。请 15 分钟后再试。",
+    "requestFailed": "请求发送失败，请重试。"
   },
   "session": {
     "prepareFailed": "无法建立安全的浏览器会话。",
