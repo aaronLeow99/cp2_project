@@ -116,13 +116,11 @@ const LAYERS = {
 };
 
 /**
- * Existing violations, exempt only from the named restrictions until the task that removes
- * them. T-W1.01 must empty this list (T-W3.01 for the map, T-W2.04 for category ids).
+ * File-scoped exemptions from named restrictions: file path -> restriction keys. Emptied in
+ * T-W1.01; adding an entry needs the owner's approval and a removal task in PLAN.md.
  * @type {Record<string, string[]>}
  */
-const LEGACY = {
-  "src/features/activities/components/VenueMap.tsx": ["mapLibraries", "hexColor"],
-};
+const LEGACY = {};
 
 /**
  * @param {{ skip?: string[], layer?: string[], allowApiClient?: boolean }} options

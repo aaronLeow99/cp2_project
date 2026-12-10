@@ -241,19 +241,6 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.55rem;
 }
-.venue-map-area {
-  margin-top: 0.45rem;
-}
-.venue-map {
-  height: 15rem;
-  border-radius: 0.6rem;
-  background: #e6eee4;
-  isolation: isolate;
-  overflow: hidden;
-}
-.venue-map-area .organiser-hint {
-  margin-top: 0.35rem;
-}
 .activity-actions {
   display: flex;
   flex-wrap: wrap;

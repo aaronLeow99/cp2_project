@@ -10,7 +10,6 @@ import {
   type Activity,
   type Venue,
 } from "../api";
-import { VenueMap, type Point } from "./VenueMap";
 
 const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -54,7 +53,6 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
   const error = mutation.error;
   const stale = error instanceof ActivityRequestError && error.code === "STALE_ACTIVITY_VERSION";
   const creatingVenue = venueChoice === "new";
-  const existing = venues.find((venue) => venue.id === venueChoice);
   const enteredPoint =
     latitude.trim() &&
     longitude.trim() &&
@@ -62,14 +60,6 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
     Math.abs(Number(longitude)) <= 180
       ? { latitude: Number(latitude), longitude: Number(longitude) }
       : null;
-  const point = creatingVenue ? enteredPoint : (existing ?? null);
-
-  function pickVenue(coordinates: Point) {
-    if (busy || stale) return;
-    setLatitude(String(coordinates.latitude));
-    setLongitude(String(coordinates.longitude));
-    setDirty(true);
-  }
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -114,7 +104,7 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
           notice: "Changes saved.",
         });
       } else {
-        if (creatingVenue && !enteredPoint) throw new Error("Choose or enter a venue location.");
+        if (creatingVenue && !enteredPoint) throw new Error("Enter the venue location.");
         const venue =
           creatingVenue && enteredPoint
             ? { venue: { ...enteredPoint, name: value("venueName"), address: value("address") } }
@@ -333,7 +323,7 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
               ))}
             </select>
           </label>
-          {creatingVenue ? (
+          {creatingVenue && (
             <>
               <label>
                 Venue name
@@ -343,12 +333,7 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
                 Venue address
                 <input name="address" required />
               </label>
-              <div className="span-two">
-                <p className="organiser-hint">
-                  Choose a point on the map or enter its coordinates.
-                </p>
-                <VenueMap point={point} onPick={disabled ? undefined : pickVenue} />
-              </div>
+              <p className="span-two organiser-hint">Enter the venue's coordinates.</p>
               <label>
                 Latitude
                 <input
@@ -374,10 +359,6 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
                 />
               </label>
             </>
-          ) : (
-            <div className="span-two">
-              <VenueMap point={point} />
-            </div>
           )}
         </fieldset>
         {editable && (

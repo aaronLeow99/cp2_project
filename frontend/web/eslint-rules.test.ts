@@ -123,17 +123,38 @@ describe("web guardrails fire", () => {
     await expectBanned(COMPONENT, code, "no-restricted-syntax", "Hex colour literals");
   });
 
-  it("exempts a legacy file only from its named restrictions", async () => {
-    const code = "export const A = () => <p dangerouslySetInnerHTML={{ __html: 'x' }} />;";
+  it("has no legacy exemptions: files emptied from LEGACY in T-W1.01 are fully checked", async () => {
+    const features = "src/features/activities/components";
     await expectBanned(
-      "src/features/activities/components/VenueMap.tsx",
-      code,
-      "no-restricted-syntax",
-      "INV-22",
+      `${features}/VenueMap.tsx`,
+      'import "leaflet";',
+      "no-restricted-imports",
+      "Map libraries",
     );
-    expect(
-      await problems("src/features/activities/components/VenueMap.tsx", 'import "leaflet";'),
-    ).toEqual([]);
+    await expectBanned(
+      `${features}/VenueMap.tsx`,
+      'export const c = "#e6eee4";',
+      "no-restricted-syntax",
+      "Hex colour",
+    );
+    await expectBanned(
+      `${features}/ActivityEditor.tsx`,
+      'export const id = "498d10d3-df01-4dec-a2bc-2c181696f57c";',
+      "no-restricted-syntax",
+      "Hard-coded UUIDs",
+    );
+    await expectBanned(
+      "src/main.tsx",
+      'import { createApiClient } from "@gatherx/api-client";\nvoid createApiClient;',
+      "no-restricted-imports",
+      "@gatherx/api-client",
+    );
+    await expectBanned(
+      `${features}/OrganiserPage.tsx`,
+      'import { QueryClient } from "@tanstack/react-query";\nexport const c = new QueryClient();',
+      "no-restricted-syntax",
+      "new QueryClient",
+    );
   });
 });
 
