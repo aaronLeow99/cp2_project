@@ -23,7 +23,13 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["httpx>=0.28,<1", "mypy>=1.19,<2", "pytest>=9,<10", "ruff>=0.14,<1"]
+dev = [
+    "httpx>=0.28,<1",
+    "import-linter>=2.17",
+    "mypy>=1.19,<2",
+    "pytest>=9,<10",
+    "ruff>=0.14,<1",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -47,3 +53,44 @@ python_version = "3.14"
 strict = true
 mypy_path = '$MYPY_CONFIG_FILE_DIR/src'
 explicit_package_bases = true
+
+# Module boundaries (system_design §5.3, T-W1.10). `lint-imports backend/pyproject.toml` runs in
+# `make lint-backend`. Layers allow a package to import anything below it, directly or through
+# a lower layer; an upward import or a cycle breaks the contract. A new module or top-level
+# package must be placed in a layer (exhaustive). Contract names are asserted by
+# tests/backend/unit/test_import_contracts.py.
+[tool.importlinter]
+root_package = "gatherx"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "top-level-layers"
+name = "Top-level packages import only downwards; core, outbox and ml import no app code above them"
+type = "layers"
+containers = ["gatherx"]
+layers = [
+    "openapi",
+    "main",
+    "worker | realtime",
+    "modules",
+    "integrations",
+    "outbox",
+    # ml depends on nothing in the app (§5.3); core is infrastructure every package may use.
+    "core | ml",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "module-layers"
+name = "Modules follow the system_design 5.3 directions; no cycles"
+type = "layers"
+containers = ["gatherx.modules"]
+# auth -> users and notifications -> rsvp, users are not listed in §5.3; allowed as they are
+# (PLAN.md Known issues: add them when system_design is next revised).
+layers = [
+    "checkin | notifications",
+    "rsvp",
+    "activities | auth",
+    "users",
+]
+exhaustive = true

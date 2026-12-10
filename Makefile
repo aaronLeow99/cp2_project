@@ -26,6 +26,7 @@ lint: lint-backend
 lint-backend:
 	$(UV_RUN) ruff check --config backend/pyproject.toml backend database tests
 	$(UV_RUN) mypy --config-file backend/pyproject.toml backend/src database tests
+	$(UV_RUN) lint-imports backend/pyproject.toml
 	pnpm --filter mobile typecheck
 
 migrate:
