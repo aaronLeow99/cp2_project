@@ -35,7 +35,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-10 | Fees are information only; no payment processing | default, confirm with supervisor |
 | D-11 | Python 3.14 + uv (resolves review R01) | accepted |
 | D-12 | No organiser account role or organiser UI. Every signed-in user can create and join activities; the host is a per-activity identity (the activity's creator), not an account role | accepted 2026-12-10; docs aligned, code in T-W3.01 |
-| D-13 | Mobile `react` aligned to 19.2.9 (from 19.2.3) so web and mobile share one lockfile. The mobile freeze stays: no source changes; dependencies change only with owner approval. Lockfile checks now use react 19.2.9, react-native 0.86.3 as the baseline. expo-doctor reports react expected 19.2.3 (SDK recommendation) | accepted 2026-12-10 |
+| D-13 | Mobile `react` aligned to 19.2.9 (from 19.2.3) so web and mobile share one lockfile. The mobile freeze stays: no source changes; dependencies change only with owner approval. Lockfile checks now use react 19.2.9, react-native 0.86.3 as the baseline; `expo.install.exclude: ["react"]` keeps expo-doctor green. Principle: web first, mobile second. Mobile only has to pass typecheck, its tests and `expo export --platform android`; mobile never blocks the web; mobile dependency changes still need owner approval | accepted 2026-12-10 |
 
 ## Known issues
 
