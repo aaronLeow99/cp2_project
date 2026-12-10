@@ -16,7 +16,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04, T-W1.08 and T-W1.09 done. Next:
   T-W1.05 done. Next: **T-W1.10** import-linter,
-  then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9 before the tasks they touch).
+  then T-W1.06 (Q6 and Q7 in `docs/plans/t-w0.02.md` §9 before the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -39,6 +39,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-13 | Mobile `react` aligned to 19.2.9 (from 19.2.3) so web and mobile share one lockfile. The mobile freeze stays: no source changes; dependencies change only with owner approval. Lockfile checks now use react 19.2.9, react-native 0.86.3 as the baseline; `expo.install.exclude: ["react"]` keeps expo-doctor green. Principle: web first, mobile second. Mobile only has to pass typecheck, its tests and `expo export --platform android`; mobile never blocks the web; mobile dependency changes still need owner approval | accepted 2026-12-10 |
 | D-15 | Attendance badges, gear checklist and group polls (ADR 0011, system_design 3.1). Badges count only host-verified attendance (total 1, 5, 10, 25, 50; per category 5, 20), awarded once by a database key through an outbox event, with an in-app notice; never read the experiment arm; on for everyone from the first pilot day, same in both arms. Hosts get in-app reminders to verify (at the end, and 4 h before the deadline if anyone is pending), same in both arms. Gear checklist: personal and shared items, members only. Polls: single choice chat messages, changeable vote until the deadline. INV-19 and INV-22 amended, INV-26 to INV-28 | accepted 2026-12-10 (owner); research conditions to confirm with the supervisor with D-01 to D-03 |
 | D-14 | Monochrome palette and text wordmark: black, white and off-white. Light: off-white page, white cards and glass, black primary buttons with white text; dark mode reverses it. No accent colour; success, warning and danger stay; covers are low-saturation tints and never identify a category alone (cards show the category icon and name). The brand mark is the wordmark "GatherX", never translated; the GX mark is removed | accepted 2026-12-10; colour values await owner review on `/dev/ui` (T-W1.09) |
+| D-16 | Form schemas (Q5): web forms use React Hook Form with zod schemas from `frontend/shared/schemas` (zod only, no browser APIs, reused by the Android rebuild). T-W1.06 makes it a workspace package with its first form and moves the sign-in, register, forgot-password and reset-password forms to it | accepted 2026-12-11 (owner) |
 
 ## Known issues
 
@@ -67,8 +68,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   wording open (Q7).
 - T-W0.02 audit questions (`docs/plans/t-w0.02.md` §9): Q1 to Q3 decided (roadmap; Q3 done in
   T-W0.05). Q4 decided in T-W1.01 (`/status` kept, web_architecture §4).
-  Open: Q5 `shared/schemas` package, Q6 10 error codes outside
-  §9.2, Q7 §7.5 wording.
+  Q5 decided 2026-12-11 (D-16, built in T-W1.06). Open: Q6 10 error codes outside §9.2, Q7 §7.5
+  wording.
 - Deferred from T-W0.06 (owner, 2026-12-10), each with its owning task:
   - WebSocket `/ws/activities/{id}` polls the database once per connection to re-check access
     (`realtime/router.py:72-90`, `docs/agent-audit.md` #8): fixed in **T-W4.02** (`/ws/me`). Do
@@ -140,7 +141,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   small timing difference; no password hashing on either path). A reset revokes refresh sessions;
   access tokens already issued live up to 15 min (T-W7.02). The daily cleanup of expired
   `email_tokens` (§10) is not built, as for `refresh_tokens`. The recovery forms follow the
-  existing sign-in form (FormData, no React Hook Form + zod) while Q5 is open. `EMAIL_NOT_VERIFIED`
+  existing sign-in form (FormData, no React Hook Form + zod) until T-W1.06 moves them (D-16). `EMAIL_NOT_VERIFIED`
   -> `/verify-email` routing waits for the create UI (T-W3.01).
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
@@ -236,4 +237,5 @@ date       | task    | result                                                   
 2026-12-10 | docs    | ADR 0011, system_design 3.1, D-15; T-W3.07, T-W4.05, T-W6.06 added | T-W1.05
 2026-12-10 | T-W1.05 | ExecPlan drafted; checked five-item phone nav and cleared scratchpad | Owner review
 2026-12-11 | T-W1.05 | Email verify/reset, create gate, banner, Mailpit; 174 backend, 312 web, 46 e2e | T-W1.10
+2026-12-11 | T-W1.05 | Join gate, link-key tests, compose worker+Beat, CI on Node 24, D-16; 177 backend | T-W1.10
 ```
