@@ -13,7 +13,7 @@ Solo developer, zero budget, no iOS, no map UI.
 
 ## 2. Sources of truth (in order)
 
-1. `docs/architecture/system_design.md` (v3.0): WHAT. Frozen. Invariants `INV-xx`.
+1. `docs/architecture/system_design.md` (v3.1): WHAT. Frozen. Invariants `INV-xx`.
 2. `docs/adr/`: WHY. A design change needs a new ADR first.
 3. `PLAN.md`: status of every task, decisions, session log.
 4. `docs/plans/web-roadmap.md`: scope and acceptance of web tasks `T-Wx.yy`.
@@ -76,7 +76,7 @@ cp2_project/
 │                            results/ data/ (git-ignored)
 ├── docs/
 │   ├── architecture/        system_design.md  web_architecture.md
-│   ├── adr/                 0001 to 0010
+│   ├── adr/                 0001 to 0011
 │   ├── api/                 openapi.json  websocket.md
 │   └── plans/               web-roadmap.md, ExecPlans (<task-id>.md)
 └── infra/                   nginx/, deploy, backup, restore scripts

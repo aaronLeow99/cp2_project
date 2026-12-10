@@ -1,7 +1,8 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.0 (ADR 0010: web-first client, share links, map-free locations)
+- Version: 3.1 (ADR 0011: attendance badges, gear checklist, group polls; 3.0 = ADR 0010:
+  web-first client, share links, map-free locations)
 - Status: **Frozen**, except items marked `PENDING D-xx` (see PLAN.md Decisions)
 - Change policy: no edits without a new ADR in `docs/adr/`. Bump the version on every change.
 - Agents: read only the sections your task references. Invariants (`INV-xx`) are in §8.
@@ -15,7 +16,7 @@
 
 | Client | Users | Purpose |
 |---|---|---|
-| Web app (built first) | Participants, hosts | Discover, create activities, RSVP, waitlist, group chat, calendar, notifications, profile, share links, settings |
+| Web app (built first) | Participants, hosts | Discover, create activities, RSVP, waitlist, group chat with polls, gear checklist, calendar, notifications, profile with attendance badges, share links, settings |
 | Web `/admin` (same app, role-gated) | Researchers, admins | Research dashboard, experiments, attendance audit, moderation, exports |
 | Android app (Expo, frozen) | Participants | Existing code untouched. Rebuilt from the finished web after the web track, same API |
 
@@ -70,6 +71,7 @@ Correctness-critical logic is test-driven (concurrency, state machines, algorith
 0003-postgresql-source-of-truth 0008-model-version-freeze
 0004-synchronous-sqlalchemy     0009-single-server-deployment
 0005-transactional-outbox       0010-web-first-participant-client
+                                0011-badges-gear-polls
 ```
 
 ---
@@ -159,8 +161,10 @@ Simple modules omit unused files.
 | users | profile, usernames, roles, interests, category pins, settings, consent, devices |
 | activities | regions, categories, venues, activities, invites, announcements |
 | rsvp | registrations, capacity, waitlist, offers, user reminders |
-| checkin | check-in evidence, attendance labels, verification |
-| chat | messages, read state, mute, access derivation from RSVP |
+| checkin | check-in evidence, attendance labels, verification, verification reminders |
+| chat | messages, polls and votes, read state, mute, access derivation from RSVP |
+| gear | gear checklist items, personal ticks, shared-item claims |
+| badges | verified-attendance ledger, badge awards, badge catalogue (ADR 0011) |
 | notifications | scheduling, delivery (in-app, email, push), receipts |
 | share | public preview payloads, Open Graph rendering, click counts |
 | media | uploads, image processing, storage paths |
@@ -179,6 +183,9 @@ activities -> users
 rsvp       -> activities
 checkin    -> rsvp
 chat       -> activities, rsvp
+gear       -> activities, rsvp
+badges     -> users (consumes `attendance.verified`; never imports experiment, prediction,
+              recommend or grouping: import-linter contract, INV-26)
 share      -> activities, users, rsvp (read-only)
 media      -> users
 recommend  -> users, activities, rsvp, experiment
@@ -310,16 +317,23 @@ attendance_labels  id, rsvp_id, label (attended|no_show|unknown|excused|not_appl
 
 ```
 chat_messages      id, activity_id, user_id NULL (NULL for system messages),
-                   kind (text|system) DEFAULT 'text', client_message_id uuid NULL,
-                   body (<= 1000 chars, plain text), system_code NULL
+                   kind (text|system|poll) DEFAULT 'text', client_message_id uuid NULL,
+                   body (<= 1000 chars, plain text; for a poll the question, <= 200), system_code NULL
                    (joined|left|time_changed|venue_changed|cancelled|teams_ready),
                    system_params jsonb NULL, created_at, deleted_at NULL
                    UNIQUE(user_id, client_message_id); INDEX(activity_id, created_at, id)
 chat_user_state    activity_id, user_id, last_read_message_id NULL, muted_until NULL, archived_at NULL
                    PK(activity_id, user_id)    -- created lazily; carries no access rights
+chat_polls         message_id PK (chat_messages, kind poll), activity_id, closes_at NULL
+                   -- closes_at <= the time the chat turns read-only; single choice (ADR 0011)
+chat_poll_options  id, message_id, position, label (<= 80 chars, plain text)
+                   UNIQUE(message_id, position)    -- 2 to 6 options
+chat_poll_votes    message_id, user_id, option_id, voted_at, updated_at
+                   PK(message_id, user_id)          -- one vote per person (INV-27)
 rsvp_reminders     rsvp_id, offset_minutes (30|60|180)   PK(rsvp_id, offset_minutes)
 scheduled_tasks    id, kind (t24_standard|t2_standard|t24_risk_assessment|t2_targeted|
-                   user_reminder|offer_expiry|label_finalise|receipt_check),
+                   user_reminder|offer_expiry|label_finalise|receipt_check|
+                   verify_reminder|verify_last_call),
                    activity_id, rsvp_id NULL, due_at,
                    rsvp_version NULL,      -- RSVP version when scheduled; NOT NULL for reminders
                    status (pending|processing|succeeded|retry_pending|failed|cancelled),
@@ -335,8 +349,13 @@ notifications      id, user_id, activity_id, rsvp_id NULL, kind,
                    -- for channel in_app, opened_at is the read time
 ```
 
-Chat access (INV-19): confirmed or offered RSVP, or organiser; no membership table.
+Chat access (INV-19): confirmed or offered RSVP, or organiser; no membership table. Polls and the
+gear list (§6.11) use the same rule.
 Read-only when the activity is cancelled or 7 days after it ends; deleted 30 days after (§15.4).
+Polls: any member creates one (`POST /activities/{id}/polls`, idempotent by `client_message_id`,
+counted in the chat rate limit, at most 5 open per activity); a vote is created or changed until
+`closes_at` or the chat turning read-only; results are per-option counts and the viewer's own
+vote, never voter identities.
 
 ### 6.5 Recommendation (P0)
 
@@ -429,6 +448,38 @@ Materialized views refreshed hourly by a worker: `mv_noshow_by_arm`,
 `mv_calibration_bins`, `mv_recommendation_metrics`, `mv_grouping_metrics`.
 The research dashboard reads only these views.
 
+### 6.11 Gear checklist (P1, ADR 0011)
+
+```
+gear_items         id, activity_id, kind (personal|shared), label (<= 80 chars, plain text),
+                   position, created_by, created_at, updated_at
+                   -- host-only edits; at most 30 per activity; kind fixed once created
+gear_checks        item_id, user_id, checked_at   PK(item_id, user_id)   -- personal items only
+gear_claims        item_id PK, user_id, claimed_at                       -- shared items only (INV-28)
+```
+
+Members only (INV-19 rule). A member who loses access (RSVP cancelled, withdrawn, expired, removed)
+loses their checks and claims through an outbox consumer of the RSVP change. Deleted with the chat
+30 days after the activity (§15.4).
+
+### 6.12 Attendance badges (P1, ADR 0011)
+
+```
+badge_attendance   rsvp_id PK, user_id, activity_id, category_id, verified_at
+                   -- ledger of host-verified attended RSVPs; host's own RSVP never included
+user_badges        id, user_id, badge_code (attended_1|attended_5|attended_10|attended_25|
+                   attended_50|category_5|category_20), category_id NULL (set for category_*),
+                   catalog_version, source_activity_id, awarded_at
+                   UNIQUE NULLS NOT DISTINCT (user_id, badge_code, category_id)   (INV-26)
+```
+
+The catalogue (codes, thresholds, `badges_v1`) lives in code. The `badges` consumer of
+`attendance.verified` (§7.3) reconciles the activity's ledger rows with the event's attended list,
+then inserts every threshold the user has reached (`ON CONFLICT DO NOTHING`); each inserted badge
+emits `badge.awarded`, which `notifications` turns into one in-app notification (no email, no
+push). Badges are never revoked; a later correction changes only the ledger. Earned badges follow
+`profile_visibility`; progress to the next badge is shown to the user only (D-09).
+
 ---
 
 ## 7. State machines
@@ -516,6 +567,16 @@ participant without check-in must be resolved explicitly (present or absent). A 
 "mark remaining present" action is allowed and recorded in `attendance_events`.
 Corrections create a new label version with `supersedes_id`; nothing is overwritten.
 
+Verified attendance (ADR 0011): when a verification call leaves no participant pending, `checkin`
+emits `attendance.verified` (activity, category, attended RSVPs with user ids; checked-in
+participants included, the host's own RSVP excluded). Each later correction emits it again.
+`finalise` (timeout) emits nothing, so `unknown` never counts towards badges.
+
+Verification reminders: at the activity's end the host gets an in-app notification to verify
+before the 24 h deadline (`verify_reminder`), and one more 4 h before the deadline if anyone is
+still pending (`verify_last_call`). Same in both arms (§12.7); rescheduled with
+`schedule_version` and cancelled with the activity, like `label_finalise`.
+
 ### 7.4 Grouping run
 
 ```
@@ -560,13 +621,16 @@ Each invariant has a test named `test_invXX_*`.
 | INV-16 | Logs, Sentry and exports never contain tokens, passwords or precise coordinates |
 | INV-17 | Losing Redis loses no business data |
 | INV-18 | Money is stored as integer minor units |
-| INV-19 | Chat access is derived from RSVP state on every request: confirmed or offered RSVP, or organiser. No separate membership table exists; revoked access ends live subscriptions |
+| INV-19 | Chat access is derived from RSVP state on every request: confirmed or offered RSVP, or organiser. No separate membership table exists; revoked access ends live subscriptions. Polls and the gear list follow the same rule |
 | INV-20 | Public preview endpoints never return the exact address, `payment_note`, participant identities or chat for a viewer who has not joined, nor profile fields hidden by `profile_visibility`. Invite tokens are stored only as SHA-256 hashes |
 | INV-21 | Public URLs use `public_slug` or `username`, never internal ids |
-| INV-22 | Chat bodies are plain text on every client; no HTML or markdown rendering |
+| INV-22 | Chat bodies, poll questions and poll options are plain text on every client; no HTML or markdown rendering. A poll is a message of kind `poll`; its options and counts render from structured fields, never parsed from text |
 | INV-23 | Every uploaded image is decoded and re-encoded server-side (WebP), EXIF removed, size and dimensions capped; original bytes are never served |
 | INV-24 | Activity-critical notifications (offers, cancellation, time or venue change, reconfirmation requests, standard T-24h and T-2h reminders) are never suppressed by mute or notification settings; email opt-out covers non-critical email only; every attempt is logged so delivery rates can be reported |
 | INV-25 | Muting a chat suppresses only chat-message notifications |
+| INV-26 | Badges count only host-verified attendance (never RSVPs or `unknown`); each (user, badge, category) is awarded at most once by a database unique key; badge logic never reads an experiment assignment or arm |
+| INV-27 | One vote per (poll, user), changeable only before `closes_at` and while the chat is writable |
+| INV-28 | A shared gear item has at most one claimant |
 
 ---
 
@@ -598,7 +662,8 @@ Codes: `AUTH_REQUIRED`, `PERMISSION_DENIED`, `VALIDATION_FAILED`, `RATE_LIMITED`
 `STALE_ACTIVITY_VERSION`, `EXPERIMENT_CONFIG_FROZEN`,
 `EMAIL_NOT_VERIFIED`, `USERNAME_TAKEN`, `USERNAME_CHANGE_TOO_SOON`, `MFA_REQUIRED`, `MFA_INVALID`,
 `HOST_CANNOT_LEAVE`, `RSVP_BLOCKED_BY_ORGANISER`, `INVITE_INVALID`, `INVITE_EXPIRED`,
-`CHAT_NOT_ALLOWED`, `CHAT_READ_ONLY`, `MEDIA_INVALID`, `MEDIA_TOO_LARGE`.
+`CHAT_NOT_ALLOWED`, `CHAT_READ_ONLY`, `MEDIA_INVALID`, `MEDIA_TOO_LARGE`, `POLL_CLOSED`,
+`GEAR_ALREADY_CLAIMED`.
 
 ### 9.3 Endpoints
 
@@ -616,6 +681,7 @@ POST   /users/me/avatar | /users/me/banner      DELETE /users/me/avatar | /users
 POST   /users/me/deactivate             DELETE /users/me     (deletion, 30-day grace)
 GET    /users/{username}                (profile; fields depend on profile_visibility)
 GET    /users/{username}/history        GET /users/{username}/stats
+GET    /users/{username}/badges         (earned by profile_visibility; progress for self only)
 POST   /consents                        DELETE /consents/{id}
 POST   /devices                         DELETE /devices/{id}                (Android)
 GET    /regions                         GET /categories          GET /venues?area_id=
@@ -637,6 +703,10 @@ GET    /activities/{id}/attendance      PUT   /activities/{id}/attendance    (or
 GET    /chats                           (my chats with unread count, last message, mute state)
 GET    /activities/{id}/messages        POST  /activities/{id}/messages
 POST   /activities/{id}/chat/read       PUT   /activities/{id}/chat/mute
+POST   /activities/{id}/polls           PUT   /activities/{id}/polls/{message_id}/vote   (members)
+GET    /activities/{id}/gear            POST  /activities/{id}/gear        (members; POST host)
+PATCH  /activities/{id}/gear/{item_id}  DELETE /activities/{id}/gear/{item_id}   (host)
+PUT    /activities/{id}/gear/{item_id}/check | /claim   DELETE .../check | .../claim (members)
 GET    /notifications                   POST  /notifications/{id}/opened   POST /notifications/read-all
 POST   /ws-tickets                      (short-lived WebSocket ticket)
 GET    /share/activity/{slug}           GET /share/profile/{username}      (public, no auth)
@@ -665,8 +735,11 @@ All web-track endpoints are additive; existing endpoints and the Android contrac
   "activity_id": "act_...", "occurred_at": "2026-12-02T12:00:00Z", "payload": {} }
 ```
 
-- Events: `chat.message_created`, `rsvp.updated`, `activity.updated`, `activity.cancelled`,
-  `grouping.completed`, `grouping.failed`, `announcement.created`, `notification.created`.
+- Events: `chat.message_created` (also for a new poll, `kind: poll` with its options),
+  `chat.poll_updated` (per-option counts and voter total only, ADR 0011), `rsvp.updated`,
+  `activity.updated`, `activity.cancelled`, `grouping.completed`, `grouping.failed`,
+  `announcement.created`, `notification.created`. The gear list has no event in v1: clients
+  refetch on focus and after a conflict.
 - Delivery: persisted in PostgreSQL, broadcast via Redis pub/sub (no replay); clients refetch
   via REST after reconnect. Schemas versioned in `docs/api/websocket.md`.
 
@@ -678,7 +751,8 @@ All web-track endpoints are additive; existing endpoints and the Android contrac
 
 Business transactions insert `outbox_events` in the same transaction. A Beat-triggered
 dispatcher claims due events (lease standard, §7.5) and calls the consumer
-(notification send, WebSocket broadcast, skill update, grouping job). If Redis is down,
+(notification send, WebSocket broadcast, skill update, grouping job, badge award from
+`attendance.verified`, gear claim release on an RSVP change). If Redis is down,
 events stay in PostgreSQL and are retried later (INV-17).
 
 ### 10.2 Idempotency keys
@@ -689,6 +763,8 @@ events stay in PostgreSQL and are retried later (INV-17).
 | Invite redemption | `invite_id:user_id` |
 | Risk assessment | `activity_id:t24:config_version` |
 | Attendance finalisation | `activity_id:label_finalise:v{schedule_version}` |
+| Verification reminders | `activity_id:verify_reminder:v{schedule_version}`, `activity_id:verify_last_call:v{schedule_version}` |
+| Badge ledger and award | ledger row `rsvp_id`; award `user_id:badge_code:category_id` (unique key, §6.12) |
 | Skill update | `formation_id:result_version:user_id` |
 | Grouping | `grouping_run_id` |
 | Recommendation event | `impression_id:event_type` |
@@ -827,7 +903,7 @@ Assumes conditional independence of attendance; this limitation is reported.
 | High risk (Risk > 0.25) | nothing extra | reconfirmation request to participants with p < 0.70; aggregate alert to organiser; optional standby notice to waitlist (not a seat offer) |
 | Seat released | normal waitlist promotion | normal waitlist promotion |
 | T-2h | standard reminder | standard reminder + targeted message to p < 0.70 |
-| End | attendance verification | same |
+| End | attendance verification; host verification reminders (in-app) | same |
 
 ```yaml
 risk_policy:
@@ -847,6 +923,10 @@ experiment: they are sent identically in both arms, are excluded from `max_extra
 and are logged separately so outcome analysis can adjust for them. The host's own RSVP
 (`is_organiser`) enters the risk engine with p = 1 and is excluded from model training rows and
 from targeted messages, because hosts are not prediction targets.
+
+Badges and their in-app notices (§6.12) are the same in both arms and read no assignment
+(INV-26). Reminder, reconfirmation and targeted texts never mention badges, so the treatment
+contrast stays the risk intervention alone.
 
 ---
 
@@ -941,11 +1021,18 @@ missing-data rule, analysis method, stopping rule. Analysis is intention-to-trea
 rates reported. Uncertainty is reported as effect sizes with 95% CIs, using cluster-aware methods
 (GEE or cluster bootstrap) chosen by the actual cluster structure. A first-exposure robustness check is included.
 
+Common conditions (both arms, from the first pilot day, ADR 0011): attendance badges and their
+in-app notices, host verification reminders, participant-chosen reminders, gear checklist and
+polls. They are identical in both arms, never read the assignment, and the badge catalogue is
+frozen for the pilot. The protocol states them as conditions of the whole pilot.
+
 ### 14.4 Sample size and framing
 
 Rough planning: control no-show 25% to treatment 15%, α = 0.05, power 0.8, 10 participants per
 activity, ICC 0.05 gives about 74 activities (37 per arm). If the pilot cannot reach this, it is
 reported as a **feasibility study**: feasibility, effect sizes and uncertainty, no significance claims.
+Badges apply to both arms and may lower the control no-show rate below 25%; the analysis reports
+the observed control rate and a sample-size sensitivity check.
 
 ### 14.5 Reproducibility manifest
 
@@ -957,6 +1044,7 @@ experiment_manifest:
   code_commit: "<git-sha>"
   config_hash: "<sha256>"
   algorithm_version: ga_v1
+  badge_catalog_version: badges_v1
   seeds: [11, 23, 42, 71, 101]
   environment: { python: "3.14", dependency_lock: uv.lock }
   metrics: [objective_value, runtime_ms, balance, repeat_penalty]
@@ -989,6 +1077,9 @@ Username: `^[a-z0-9_]{3,20}$`, reserved list, change once per 30 days, old name 
 |---|---|---|---|---|---|
 | Open share links (limited preview, §6.2 and INV-20) | yes | yes | yes | yes | yes |
 | Discover, RSVP, check-in, chat | | yes | yes | if also participant | if also participant |
+| Start and vote in polls, read the gear list, tick or claim gear (members, INV-19) | | yes | yes | if also participant | if also participant |
+| Edit the gear list | | | own activities only | | |
+| See earned badges (`profile_visibility`) | yes | yes | yes | yes | yes |
 | Create / manage own activity, invites, remove participants, verify attendance, run grouping | | | own activities only | | |
 | View research metrics | | | | yes | |
 | Export research data | | | | yes, audited, pseudonymised | |
@@ -1025,7 +1116,8 @@ denied, so the organiser verifies manually.
 
 ### 15.4 Data handling
 
-Home location rounded to ~1 km; no raw check-in coordinates; chat deleted 30 days after the activity;
+Home location rounded to ~1 km; no raw check-in coordinates; chat (with polls and votes) and the gear
+list deleted 30 days after the activity; badges kept with the account and anonymised with it;
 uploaded images re-encoded and stripped of EXIF (INV-23) and served from `/media/` with a
 content-security policy that blocks script execution; share pages expose only the fields allowed by
 INV-20; share click counts are daily aggregates with no IP or user agent; deactivation hides the
@@ -1099,7 +1191,8 @@ external free uptime monitor; local Android builds. Verify each before relying o
 | RSVP and DB | INV-01 with 100 concurrent requests; INV-02 duplicate RSVP; INV-03 overlap rejected; offer accept vs expiry race; time and capacity change |
 | Workers | duplicate execution does not double-update skills (INV-09); expired lease recovered; outbox survives Redis outage (INV-17); bounded retries |
 | Security | IDOR across users; non-members cannot read chat; expired QR rejected; refresh replay revokes family; CSRF rejected without token; unverified email cannot create or join; share endpoints leak no address, payment note, member list or hidden profile fields (INV-20); uploaded non-image or oversized file rejected, EXIF removed (INV-23) |
-| Chat and realtime | access follows RSVP changes (INV-19): cancelled user stops receiving events; removed user cannot read history; duplicate `client_message_id` ignored; reconnect refetch fills gaps; mute suppresses only chat notifications (INV-25) |
+| Chat and realtime | access follows RSVP changes (INV-19): cancelled user stops receiving events; removed user cannot read history; duplicate `client_message_id` ignored; reconnect refetch fills gaps; mute suppresses only chat notifications (INV-25); concurrent votes by one user leave one vote, no vote after `closes_at` (INV-27); poll events carry counts only |
+| Engagement | badges: duplicate `attendance.verified` awards once, RSVP or `unknown` alone awards nothing, host's own RSVP excluded, same verified attendance gives the same badges in control and treatment activities, `badges` imports no experiment module (INV-26); gear: concurrent claims leave one claimant (INV-28), non-members get 403, leaving releases claims; verification reminders sent once per `schedule_version` and skipped when nobody is pending |
 | Share links | slug and username resolve, old username redirects, revoked or expired invite rejected, `invite_only` join needs token, click counter aggregates only |
 | Web | Playwright: register -> verify -> create -> share -> second user joins via link -> chat -> calendar; axe checks on main pages; keyboard-only create flow; en, zh-CN, ms render without missing keys |
 | Algorithms | INV-14 property tests; Poisson-binomial equals brute force for N <= 12; features have no future data (INV-10); assignments stable and configs frozen (INV-12); runs reproducible from seed and version |
@@ -1125,3 +1218,6 @@ Designing a test is not passing it. A requirement is met only when its test is g
 | Invite token | random secret for `invite_only` activities, stored only as a SHA-256 hash |
 | Area | a `regions` row of level `area` (for example Bangsar); the smallest location unit users pick |
 | Pilot category | category with `is_pilot = true`; only these enter experiments |
+| Badge | a milestone of host-verified attendance (total or per category), awarded once (ADR 0011) |
+| Gear checklist | an activity's list of things to bring: personal items each member ticks, shared items one member claims |
+| Poll | a chat message of kind `poll`: one question, 2 to 6 options, one changeable vote per member |
