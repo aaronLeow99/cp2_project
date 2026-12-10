@@ -37,11 +37,14 @@ Exit: Codex can name the next task and every reused module from the repo alone.
 | T-W1.08 | Visual language (before T-W1.05) | T-W1.02 tokens and ui primitives, T-W1.04 shell | Apply `docs/design/ui-spec.md` on the layout of `docs/design/refs/sample/LAYOUT.md`: tokens for colour, material (blur, saturation, glass background, thin edge and highlight, three-layer shadow) and motion, light and dark, contrast tests pass; base components with hover, pressed, focus, disabled, loading; `GlassSurface`; dropdown menu, popover, tooltip, dialog, sheet in glass that scale in from the trigger; AppShell as the sample Sidebar (logo, 8 items, pages not built yet disabled with "coming soon", no unread badges yet; Create disabled until T-W3.01; account card) in floating glass; icon rail with the same 8 items; phone bottom bar with 5 items and the avatar menu, `safe-area-inset-bottom`; `/` For You placeholder on the sample Home skeleton (search, region, tabs, empty state; right rail empty state; no fake data); sign-in page as the sample Login (brand panel, form, floating "Get the app" card with QR; phone: form first, download link), no Google button, `auth.css` exemption cleared; Playwright screenshots per commit to `frontend/web/screenshots/<hash>/` (git-ignored): sign-in, shell and `/` at 375, 768, 1440 px, an open menu; light and dark. execplan: yes |
 | T-W1.09 | Monochrome palette and wordmark (D-14, before T-W1.05) | T-W1.08 tokens, primitives, shell, sign-in | Tokens black, white, off-white in light and dark (light: off-white page, white cards and glass, black primary with white text; dark reversed); no accent colour; success, warning, danger kept; 8 low-saturation cover pairs (keys unchanged); `--brand-panel` monochrome (dark in both themes, 1 px edge); contrast tests pass, plus a neutrality test (every colour token except status and covers at HSL saturation <= 6%) and a border visibility test (>= 1.3:1 against bg and surface); links underlined. GX mark removed: the text wordmark "GatherX" (`BRAND_NAME`, never translated) in the sidebar, icon rail (14 px), phone top bar and sign-in brand panel; `common:appMark` and `common:appName` deleted. `ListGroup`/`ListRow` as `docs/design/refs/sample/glass-list.png` (glass group, large radius; leading icon, label, trailing secondary value and chevron; separators start at the label; link, button and disabled rows) in the desktop account menu and the phone drawer, shown on `/dev/ui`, component tests and axe. Screenshots per commit as T-W1.08 |
 | T-W1.05 | Email verification | T-2.01 auth, T-2.03 cookies/CSRF | Migration: `email_tokens`, `users.email_verified_at` (existing users backfilled to `created_at` so they are not blocked); `integrations/smtp` (Mailpit in dev) via outbox; verify, resend, forgot, reset; `EMAIL_NOT_VERIFIED` gate on create and join |
-| T-W1.10 | Backend module boundaries (after T-W1.05) | T-W0.06 deferred item | import-linter as a backend dev dependency, run by `make lint-backend`, the root `lint:backend` script and CI; contracts: the system_design §5.3 dependency directions (no cycles; a module reaches another only through its `service`, `schemas` or `exceptions`) and ADR 0011 "`badges` imports no `experiment`, `prediction`, `recommend`" (T-W6.06 adds `grouping`); existing violations fixed or listed in PLAN.md with an owner |
+| T-W1.10 | Backend module boundaries (after T-W1.05) | T-W0.06 deferred item | import-linter as a backend dev dependency, run by `make lint-backend`, the root `lint:backend` script and CI; contracts: the system_design §5.3 dependency directions as layers (indirect arrows allowed, no cycles, no upward imports; a module reaches another only through its `service`, `schemas` or `exceptions`; `realtime` and `worker` only through `service` and `schemas`; routers only from `main`), network libraries only in `integrations`; the ADR 0011 `badges` contract is switched on by T-W6.06 when the module exists (D-17); existing violations fixed or listed in PLAN.md with an owner |
 | T-W1.06 | Onboarding | T-2.02 users, interests | Migration: `username`, `bio`, `home_area_id`, `user_settings`, `username_history`; `/onboarding` (username, area, interests 1 to 5); sign-in with username or email (moved from T-W1.05); `frontend/shared/schemas` becomes a workspace package (zod only, no browser APIs; D-16) with the onboarding form as its first schema, and the sign-in, register, forgot-password and reset-password forms move to React Hook Form + zod from it with the same behaviour and tests |
-| T-W1.07 | Settings shell | | (login QR moved to T-W1.08) `/settings/:section` modal; Appearance and Language saved to `user_settings` |
 
-Exit (Playwright): sign up, verify in Mailpit, onboard, switch theme and language, reload `/settings/appearance`.
+Order (owner, 2026-12-11): T-W1.10, T-W1.06, then W2; T-W1.07 (settings shell) moved after W2,
+see the end of W2.
+
+Exit (Playwright): sign up, verify in Mailpit, onboard. (Switching theme and language and
+reloading `/settings/appearance` moved to the T-W1.07 exit.)
 
 ## W2 Discovery (1.5 weeks)
 
@@ -55,6 +58,17 @@ Exit (Playwright): sign up, verify in Mailpit, onboard, switch theme and languag
 | T-W2.06 | Activity page | T-3.02 detail | `/a/:slug` view: time, area, venue (address and Maps link for members only), price, slots, waitlist, host |
 
 Exit: filter Badminton in Petaling Jaya this weekend, open an activity, reload keeps filters.
+
+### After W2: T-W1.07 (moved from W1 by the owner, 2026-12-11; ID kept)
+
+No W2 task needs it: W2 uses the home area and `user_settings` table from T-W1.06; theme and
+language follow the OS and browser until T-W1.07 stores them.
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W1.07 | Settings shell | | (login QR moved to T-W1.08) `/settings/:section` modal; Appearance and Language saved to `user_settings` |
+
+Exit (Playwright): switch theme and language, reload `/settings/appearance`.
 
 ## W3 Create, RSVP, share (2.5 weeks)
 
@@ -123,7 +137,7 @@ Exit: join, get confirmation email with `.ics`; host changes time; reminder resc
 | T-W6.03 | Profile page and edit | Banner, avatar, member since, current groups, tabs Groups, History, Stats (ECharts heatmap, radar); edit modal with crop |
 | T-W6.04 | History and dashboard | `/history` filters; Join again or Host again (prefills create); Settings > Dashboard |
 | T-W6.05 | Share profile | `/u/:username` OG; username change once per 30 days; 90-day redirect |
-| T-W6.06 | Attendance badges (ADR 0011) | Needs T-W3.03 (verification UI), T-W5.01 and T-W5.02 (in-app notifications), T-W6.01, T-W6.03. Migration `badge_attendance`, `user_badges` (§6.12, `UNIQUE NULLS NOT DISTINCT`); `badges` module with the catalogue in code (`badges_v1`: total 1, 5, 10, 25, 50; per category 5, 20); `checkin` emits `attendance.verified` when verification leaves no one pending; consumer reconciles the ledger and awards once; `badge.awarded` -> one in-app notification (no email, no push); never revoked; `GET /users/{username}/badges` (earned by `profile_visibility`, progress for self only); BadgeWall on the profile; import-linter contract: `badges` imports no `experiment`, `prediction`, `recommend`, `grouping`; INV-26 tests (duplicate events award once; RSVP or `unknown` alone awards nothing; host's own RSVP excluded; same verified attendance gives the same badges in control and treatment activities); en, zh-CN, ms; done before T-W8.06. execplan: yes |
+| T-W6.06 | Attendance badges (ADR 0011) | Needs T-W3.03 (verification UI), T-W5.01 and T-W5.02 (in-app notifications), T-W6.01, T-W6.03. Migration `badge_attendance`, `user_badges` (§6.12, `UNIQUE NULLS NOT DISTINCT`); `badges` module with the catalogue in code (`badges_v1`: total 1, 5, 10, 25, 50; per category 5, 20); `checkin` emits `attendance.verified` when verification leaves no one pending; consumer reconciles the ledger and awards once; `badge.awarded` -> one in-app notification (no email, no push); never revoked; `GET /users/{username}/badges` (earned by `profile_visibility`, progress for self only); BadgeWall on the profile; import-linter contract: `badges` imports no `experiment`, `prediction`, `recommend`, `grouping` (a `forbidden` contract in `backend/pyproject.toml`, direct and indirect, switched on in the commit that creates the module, with its assertion in `tests/backend/unit/test_import_contracts.py` and a deliberate violation shown to fail; `badges` placed in the `module-layers` contract; D-17); INV-26 tests (duplicate events award once; RSVP or `unknown` alone awards nothing; host's own RSVP excluded; same verified attendance gives the same badges in control and treatment activities); en, zh-CN, ms; done before T-W8.06. execplan: yes |
 
 Exit: crop a new avatar; logged-out browser sees exactly what visibility allows. After a verified
 first attendance the user gets the in-app badge notice and sees the badge on the profile.

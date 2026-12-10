@@ -14,9 +14,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04, T-W1.08 and T-W1.09 done. Next:
-  T-W1.05 done. Next: **T-W1.10** import-linter,
-  then T-W1.06 (Q6 and Q7 in `docs/plans/t-w0.02.md` §9 before the tasks they touch).
+- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
+  Next: **T-W1.06** onboarding (plan first; Q6 and Q7 in `docs/plans/t-w0.02.md` §9 before
+  the tasks they touch), then W2. T-W1.07 settings shell moved after W2 (owner, 2026-12-11).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -40,6 +40,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-15 | Attendance badges, gear checklist and group polls (ADR 0011, system_design 3.1). Badges count only host-verified attendance (total 1, 5, 10, 25, 50; per category 5, 20), awarded once by a database key through an outbox event, with an in-app notice; never read the experiment arm; on for everyone from the first pilot day, same in both arms. Hosts get in-app reminders to verify (at the end, and 4 h before the deadline if anyone is pending), same in both arms. Gear checklist: personal and shared items, members only. Polls: single choice chat messages, changeable vote until the deadline. INV-19 and INV-22 amended, INV-26 to INV-28 | accepted 2026-12-10 (owner); research conditions to confirm with the supervisor with D-01 to D-03 |
 | D-14 | Monochrome palette and text wordmark: black, white and off-white. Light: off-white page, white cards and glass, black primary buttons with white text; dark mode reverses it. No accent colour; success, warning and danger stay; covers are low-saturation tints and never identify a category alone (cards show the category icon and name). The brand mark is the wordmark "GatherX", never translated; the GX mark is removed | accepted 2026-12-10; colour values await owner review on `/dev/ui` (T-W1.09) |
 | D-16 | Form schemas (Q5): web forms use React Hook Form with zod schemas from `frontend/shared/schemas` (zod only, no browser APIs, reused by the Android rebuild). T-W1.06 makes it a workspace package with its first form and moves the sign-in, register, forgot-password and reset-password forms to it | accepted 2026-12-11 (owner) |
+| D-17 | Module boundaries (T-W1.10): §5.3 read as layers (a module may import what its arrows reach, directly or through a lower module; no cycles, no upward imports); `core` and `outbox` are infrastructure for every package; from outside a module only `service`, `schemas`, `exceptions` (`realtime` and `worker`: `service`, `schemas`; `main`: routers too); network libraries only in `integrations`; no placeholder packages: the `badges` contract is switched on by T-W6.06 | accepted 2026-12-11 (owner) |
 
 ## Known issues
 
@@ -74,9 +75,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   - WebSocket `/ws/activities/{id}` polls the database once per connection to re-check access
     (`realtime/router.py:72-90`, `docs/agent-audit.md` #8): fixed in **T-W4.02** (`/ws/me`). Do
     not copy the pattern before then.
-  - Backend module boundaries with import-linter (a module exposes only `service`, `schemas`,
-    `exceptions`; §5.3 directions as contracts): **T-W1.10** (owner moved it out of T-W1.05 on
-    2026-12-11), before more modules are added.
+  - Backend module boundaries with import-linter: done in T-W1.10 (D-17).
   - Review every SQL string built with an f-string; move any outside input to bind parameters:
     **T-W7.05** hardening audit.
   - Root `package.json` scripts: done in T-W1.01.
@@ -143,6 +142,15 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `email_tokens` (§10) is not built, as for `refresh_tokens`. The recovery forms follow the
   existing sign-in form (FormData, no React Hook Form + zod) until T-W1.06 moves them (D-16). `EMAIL_NOT_VERIFIED`
   -> `/verify-email` routing waits for the create UI (T-W3.01).
+- system_design §5.3 does not list `auth -> users` or `notifications -> rsvp, users`; the
+  `module-layers` contract allows them as they are (owner, 2026-12-11). Add them to §5.3 when
+  system_design is next revised.
+- T-W1.10 notes: contracts live in `backend/pyproject.toml` `[tool.importlinter]`; a new module
+  or top-level package fails `lint-imports` until it is placed in a layer. The network contract
+  does not list `urllib`: import-linter accepts only top-level external names, so
+  `urllib.request` cannot be forbidden without also forbidding `urllib.parse`, which
+  `modules/auth/service.py:9` uses for URL parsing (no network I/O). Open for the owner.
+  `http` is not listed for the same reason (`http.HTTPStatus`).
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
 
@@ -155,8 +163,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 todo | T-W1.06 todo | T-W1.07 todo
+W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
+then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
@@ -226,9 +235,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-10 | T-W0.06 | Reduced: integration on by default, CI fails on skipped ones; 147 | T-W1.01
-2026-12-10 | T-W1.01 | Router, features/, categories from API, map removed, LEGACY empty | T-W1.02
-2026-12-10 | docs    | D-12 unified users; T-W3.01 venue decisions; editor change cancelled | D-12 review
 2026-12-10 | T-W1.02 | Tokens, Tailwind mapping, ui primitives, /dev/ui; D-13 mobile react | colour review
 2026-12-10 | T-W1.03 | @gatherx/i18n en/zh-CN/ms, i18next, lib/time.ts, UI text lint; 168 web | T-W1.04
 2026-12-10 | T-W1.04 | Old console removed (D-12); guards, /login, shell; 196 web, 14 e2e | T-W1.08
@@ -238,4 +244,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W1.05 | ExecPlan drafted; checked five-item phone nav and cleared scratchpad | Owner review
 2026-12-11 | T-W1.05 | Email verify/reset, create gate, banner, Mailpit; 174 backend, 312 web, 46 e2e | T-W1.10
 2026-12-11 | T-W1.05 | Join gate, link-key tests, compose worker+Beat, CI on Node 24, D-16; 177 backend | T-W1.10
+2026-12-11 | T-W1.10 | import-linter: 6 contracts, each shown to fail; D-17; T-W1.07 after W2 | T-W1.06
 ```
