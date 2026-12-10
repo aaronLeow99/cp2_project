@@ -15,8 +15,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
-  Next: **T-W1.06** onboarding (plan first; Q6 and Q7 in `docs/plans/t-w0.02.md` §9 before
-  the tasks they touch), then W2. T-W1.07 settings shell moved after W2 (owner, 2026-12-11).
+  Now: **T-W1.06** onboarding (plan approved 2026-12-11), then W2. T-W1.07 settings shell
+  moved after W2 (owner, 2026-12-11).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -147,10 +147,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
   system_design is next revised.
 - T-W1.10 notes: contracts live in `backend/pyproject.toml` `[tool.importlinter]`; a new module
   or top-level package fails `lint-imports` until it is placed in a layer. The network contract
-  does not list `urllib`: import-linter accepts only top-level external names, so
-  `urllib.request` cannot be forbidden without also forbidding `urllib.parse`, which
-  `modules/auth/service.py:9` uses for URL parsing (no network I/O). Open for the owner.
-  `http` is not listed for the same reason (`http.HTTPStatus`).
+  does not list `urllib` or `http` (import-linter accepts only top-level external names and
+  `auth/service.py` uses `urllib.parse`); the owner kept it so on 2026-12-11.
+  `tests/backend/unit/test_network_submodules.py` scans `backend/src` instead: `urllib.request`,
+  `http.client` and `http.server` only in `integrations`.
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
 
@@ -163,7 +163,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 todo
+W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 doing
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
@@ -171,7 +171,7 @@ W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
-W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 todo
+W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 todo | T-W8.07 todo (before T-W8.06)
 A1 Android      frozen until W8 done (rebuild from finished web)
 ```
 
