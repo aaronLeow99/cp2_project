@@ -35,6 +35,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-10 | Fees are information only; no payment processing | default, confirm with supervisor |
 | D-11 | Python 3.14 + uv (resolves review R01) | accepted |
 | D-12 | No organiser account role or organiser UI. Every signed-in user can create and join activities; the host is a per-activity identity (the activity's creator), not an account role | accepted 2026-12-10; docs aligned, code in T-W3.01 |
+| D-13 | Mobile `react` aligned to 19.2.9 (from 19.2.3) so web and mobile share one lockfile. The mobile freeze stays: no source changes; dependencies change only with owner approval. Lockfile checks now use react 19.2.9, react-native 0.86.3 as the baseline. expo-doctor reports react expected 19.2.3 (SDK recommendation) | accepted 2026-12-10 |
 
 ## Known issues
 
@@ -87,10 +88,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `participant` and the backend still requires the `organiser` role (D-12). Fixed in T-W3.01.
 - No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
   fallback) or `/organiser` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
-- pnpm can re-resolve the frozen `frontend/mobile` importer when web dependencies change
-  (`pnpm remove leaflet` moved expo's `react-dom` peer 19.2.3 -> 19.2.9). After any web dependency
-  change, compare the mobile importer block in `pnpm-lock.yaml`; in T-W1.01 the lockfile was edited
-  by hand to drop only leaflet and `pnpm install --frozen-lockfile` accepted it.
 - Local Vite prebundle cache (`frontend/web/node_modules/.vite`) kept React 19.2.3 after the bump
   to 19.2.9 ("Invalid hook call" in e2e). `pnpm exec vite --force` once rebuilt it; CI is fresh.
 - Roadmap gaps found in T-W0.02: `pg_trgm` and `pg_stat_statements` extensions missing;
