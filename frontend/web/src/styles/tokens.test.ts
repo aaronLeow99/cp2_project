@@ -1,5 +1,5 @@
-// Guards for the design tokens: WCAG contrast of every token pair in light and dark, and no raw
-// hex colours in CSS outside src/styles/tokens.css.
+// Guards for the design tokens: WCAG contrast of every token pair in light and dark, the
+// monochrome palette (D-14), and no raw hex colours in CSS outside src/styles/tokens.css.
 import { describe, expect, it } from "vitest";
 import tokensCss from "./tokens.css?raw";
 
@@ -19,9 +19,16 @@ const HEX_EXEMPT: Record<string, string> = {};
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 const COVERS = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"];
 
+/** Status colours and category covers: the only tokens allowed a hue (D-14). */
+const HUED = /^(success|warning|danger|danger-hover|cover-.+)$/;
+/** Glass layers and the row fills drawn on them (hover, pressed, current). */
+const GLASSES = ["glass-bg", "glass-bg-strong", "glass-solid"];
+const FILLS = ["glass-fill", "glass-fill-strong"];
+
 /**
  * Colour custom properties of the first rule whose selector matches (CRLF-safe): hex values as
- * they are, translucent `rgb(r g b / a)` values composited over that rule's --bg.
+ * they are, translucent `rgb(r g b / a)` values composited over that rule's --bg, and each glass
+ * with each row fill on top as `<glass>+<fill>`.
  */
 function block(selector: RegExp, base: Record<string, string> = {}): Record<string, string> {
   const start = tokensCss.search(selector);
@@ -31,10 +38,16 @@ function block(selector: RegExp, base: Record<string, string> = {}): Record<stri
   for (const [, name, value] of body.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6});/g)) {
     values[name] = value;
   }
-  for (const [, name, r, g, b, a] of body.matchAll(
-    /--([\w-]+):\s*rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\);/g,
-  )) {
-    values[name] = over([Number(r), Number(g), Number(b)], Number(a), values.bg);
+  const translucent = [
+    ...body.matchAll(/--([\w-]+):\s*rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\);/g),
+  ].map(([, name, r, g, b, a]) => ({ name, rgb: [r, g, b].map(Number), alpha: Number(a) }));
+  for (const { name, rgb, alpha } of translucent) {
+    values[name] = over(rgb, alpha, values.bg);
+  }
+  for (const fill of translucent.filter(({ name }) => FILLS.includes(name))) {
+    for (const glass of GLASSES) {
+      values[`${glass}+${fill.name}`] = over(fill.rgb, fill.alpha, values[glass]);
+    }
   }
   return values;
 }
@@ -67,7 +80,10 @@ function contrast(a: string, b: string): number {
   return (high + 0.05) / (low + 0.05);
 }
 
-/** [foreground, background, minimum ratio]: text 4.5:1, input borders 3:1 (WCAG 1.4.11). */
+/**
+ * [foreground, background, minimum ratio]: text 4.5:1, input borders 3:1 (WCAG 1.4.11),
+ * decorative edges 1.3:1.
+ */
 const PAIRS: [string, string, number][] = [
   ...["bg", "surface", "surface-muted"].flatMap((background): [string, string, number][] => [
     ...["text", "text-muted", "primary", "success", "warning", "danger"].map(
@@ -81,17 +97,28 @@ const PAIRS: [string, string, number][] = [
   ["primary-fg", "danger-hover", 4.5],
   ["primary", "primary-soft", 4.5],
   ["text", "primary-soft", 4.5],
-  // Glass over the page background, its denser variant and the solid fallback. Text on glass is
-  // text or text-muted, never primary (web_architecture section 8).
-  ...["glass-bg", "glass-bg-strong", "glass-solid"].flatMap((glass): [string, string, number][] => [
+  ["text-muted", "primary-soft", 4.5],
+  // Glass over the page background, its denser variant and the solid fallback, alone and with a
+  // row fill (hover, pressed, current item) on top.
+  ...GLASSES.flatMap((glass): [string, string, number][] => [
     ["text", glass, 4.5],
     ["text-muted", glass, 4.5],
     ["input", glass, 3],
     // Destructive menu rows (Sign out is not one, but the variant exists).
     ["danger", glass, 4.5],
+    ...FILLS.flatMap((fill): [string, string, number][] => [
+      ["text", `${glass}+${fill}`, 4.5],
+      ["text-muted", `${glass}+${fill}`, 4.5],
+    ]),
   ]),
   ["brand-panel-fg", "brand-panel", 4.5],
   ["brand-panel-muted", "brand-panel", 4.5],
+  // Edges that separate near-equal tones: white cards on the off-white page (D-14), and the dark
+  // brand panel on the dark page. Not text, so 1.3:1 keeps them visible.
+  ["border", "bg", 1.3],
+  ["border", "surface", 1.3],
+  ["brand-panel-edge", "bg", 1.3],
+  ["brand-panel-edge", "brand-panel", 1.3],
   ["qr-fg", "qr-bg", 7],
   ...COVERS.map((key): [string, string, number] => [`cover-${key}-fg`, `cover-${key}-bg`, 4.5]),
 ];
@@ -111,6 +138,31 @@ describe("design tokens", () => {
   )("$theme: $fg on $bg is at least $minimum:1", ({ fg, bg, minimum, values }) => {
     expect(contrast(values[fg], values[bg])).toBeGreaterThanOrEqual(minimum);
   });
+});
+
+/** HSL saturation (0 to 1) of a hex colour. */
+function saturation(hex: string): number {
+  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(...channels);
+  const min = Math.min(...channels);
+  const lightness = (max + min) / 2;
+  return max === min ? 0 : (max - min) / (1 - Math.abs(2 * lightness - 1));
+}
+
+describe("monochrome palette (D-14)", () => {
+  it.each(Object.entries(themes))(
+    "%s: only status and cover tokens carry hue",
+    (_theme, values) => {
+      const hued = Object.entries(values)
+        .filter(([name]) => !HUED.test(name))
+        .filter(([, hex]) => saturation(hex) > 0.06)
+        .map(([name, hex]) => `--${name}: ${hex} (saturation ${saturation(hex).toFixed(2)})`);
+      expect(
+        hued,
+        "Colour token with a hue. Root cause: the palette is black, white and off-white (D-14); only success, warning, danger and the category covers carry hue. Fix: use a neutral grey in src/styles/tokens.css; an accent colour needs the owner's approval and a change to this test.",
+      ).toEqual([]);
+    },
+  );
 });
 
 describe("raw colours in CSS", () => {

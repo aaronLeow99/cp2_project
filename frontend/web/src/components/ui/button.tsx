@@ -17,7 +17,7 @@ export const buttonVariants = cva(
         ghost: "text-text hover:bg-glass-fill active:bg-glass-fill-strong",
         danger:
           "bg-danger text-primary-fg shadow-control hover:bg-danger-hover active:bg-danger-hover",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-primary underline underline-offset-4 hover:decoration-2",
       },
       size: {
         sm: "h-9 px-4 text-sm",

@@ -33,7 +33,7 @@ function BrandPanel() {
   return (
     <section
       aria-labelledby="brand-headline"
-      className="flex flex-col justify-between gap-12 bg-brand-panel px-6 py-12 text-brand-panel-fg md:px-16 lg:basis-130 lg:py-16"
+      className="flex flex-col justify-between gap-12 border-brand-panel-edge bg-brand-panel px-6 py-12 text-brand-panel-fg md:px-16 lg:basis-130 lg:py-16 dark:border-b lg:dark:border-r lg:dark:border-b-0"
     >
       <div className="flex items-center gap-3">
         <span
@@ -229,7 +229,7 @@ export function AuthPage() {
                     setNotice(null);
                   }}
                   disabled={busy}
-                  className="rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                  className="rounded-sm font-semibold text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                 >
                   {isRegistering ? t("auth:action.signIn") : t("auth:action.switchToRegister")}
                 </button>
@@ -248,7 +248,7 @@ export function AuthPage() {
             {/* Phones and tablets get a link; the QR card is for wide screens. */}
             <a
               href={DOWNLOAD_PATH}
-              className="mt-4 inline-flex items-center gap-2 self-center rounded-sm text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden [&_svg]:size-4"
+              className="mt-4 inline-flex items-center gap-2 self-center rounded-sm text-sm font-semibold text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden [&_svg]:size-4"
             >
               <Download aria-hidden="true" />
               {t("auth:app.download")}

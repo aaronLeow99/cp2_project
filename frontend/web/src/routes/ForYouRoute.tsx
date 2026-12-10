@@ -109,12 +109,12 @@ export function ForYouRoute() {
             <h2 className="font-display text-lg font-semibold">{t("home:next.title")}</h2>
             <p className="text-sm text-text-muted">{t("home:next.empty")}</p>
           </section>
-          <section className="flex flex-col gap-2 rounded-xl bg-brand-panel p-5 text-brand-panel-fg">
+          <section className="flex flex-col gap-2 rounded-xl border-brand-panel-edge bg-brand-panel p-5 text-brand-panel-fg dark:border">
             <h2 className="font-display text-lg font-semibold">{t("home:short.title")}</h2>
             <p className="text-sm text-brand-panel-muted">{t("home:short.body")}</p>
             <Soon
               side="top"
-              className="mt-1 flex h-10 items-center gap-2 self-start rounded-full bg-primary px-5 text-sm font-semibold text-primary-fg opacity-50 [&_svg]:size-4"
+              className="mt-1 flex h-10 items-center gap-2 self-start rounded-full bg-brand-panel-fg px-5 text-sm font-semibold text-brand-panel opacity-50 [&_svg]:size-4"
             >
               <Plus aria-hidden="true" />
               {t("home:short.action")}
