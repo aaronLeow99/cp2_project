@@ -3,10 +3,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, SecretStr, StringConstraints, field_validator
 
+NewPassword = Annotated[SecretStr, Field(min_length=12, max_length=128)]
 
-class Credentials(BaseModel):
+
+class EmailAddress(BaseModel):
     email: Annotated[str, StringConstraints(strip_whitespace=True, max_length=254)]
-    password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
 
     @field_validator("email")
     @classmethod
@@ -24,8 +25,12 @@ class Credentials(BaseModel):
         return value.lower()
 
 
+class Credentials(EmailAddress):
+    password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
+
+
 class Registration(Credentials):
-    password: Annotated[SecretStr, Field(min_length=12, max_length=128)]
+    password: NewPassword
     display_name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
     ]
@@ -33,6 +38,16 @@ class Registration(Credentials):
 
 class RegistrationAccepted(BaseModel):
     status: Literal["accepted"] = "accepted"
+
+
+class EmailLinkToken(BaseModel):
+    """The secret from a verification or reset link (sent in the body, never in a URL)."""
+
+    token: Annotated[SecretStr, Field(min_length=1, max_length=128)]
+
+
+class PasswordReset(EmailLinkToken):
+    password: NewPassword
 
 
 class RefreshRequest(BaseModel):

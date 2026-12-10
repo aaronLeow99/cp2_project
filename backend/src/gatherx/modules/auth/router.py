@@ -21,6 +21,9 @@ from gatherx.core.web_session import (
 from gatherx.modules.auth import service
 from gatherx.modules.auth.schemas import (
     Credentials,
+    EmailAddress,
+    EmailLinkToken,
+    PasswordReset,
     RefreshRequest,
     Registration,
     RegistrationAccepted,
@@ -89,13 +92,95 @@ def register(
     request: Request,
     session: SessionDep,
     redis: RedisDep,
+    secret: SigningKey,
     client: WebClient = None,
 ) -> RegistrationAccepted:
     if client == "web":
-        require_csrf(request, get_signing_key())
+        require_csrf(request, secret)
     service.limit_attempt(redis, "register", data.email)
-    service.register(session, data)
+    service.register(session, data, secret, request.state.request_id)
     return RegistrationAccepted()
+
+
+_MAIL_RESPONSES: dict[int | str, dict[str, object]] = {
+    403: {"model": ErrorEnvelope},
+    429: {"model": ErrorEnvelope},
+    503: {"model": ErrorEnvelope},
+}
+_TOKEN_RESPONSES: dict[int | str, dict[str, object]] = {
+    403: {"model": ErrorEnvelope},
+    503: {"model": ErrorEnvelope},
+}
+
+
+@router.post("/resend-verification", status_code=202, responses=_MAIL_RESPONSES)
+def resend_verification(
+    data: EmailAddress,
+    request: Request,
+    session: SessionDep,
+    redis: RedisDep,
+    secret: SigningKey,
+    client: WebClient = None,
+) -> RegistrationAccepted:
+    """Accepted for every address; mail goes only to an active, unverified account."""
+    if client == "web":
+        require_csrf(request, secret)
+    service.limit_attempt(redis, "resend", data.email)
+    service.resend_verification(session, data.email, secret, request.state.request_id)
+    return RegistrationAccepted()
+
+
+@router.post("/forgot-password", status_code=202, responses=_MAIL_RESPONSES)
+def forgot_password(
+    data: EmailAddress,
+    request: Request,
+    session: SessionDep,
+    redis: RedisDep,
+    secret: SigningKey,
+    client: WebClient = None,
+) -> RegistrationAccepted:
+    """Accepted for every address, so the answer never tells whether an account exists."""
+    if client == "web":
+        require_csrf(request, secret)
+    service.limit_attempt(redis, "forgot", data.email)
+    service.forgot_password(session, data.email, secret, request.state.request_id)
+    return RegistrationAccepted()
+
+
+@router.post("/verify-email", status_code=204, responses=_TOKEN_RESPONSES)
+def verify_email(
+    data: EmailLinkToken,
+    request: Request,
+    session: SessionDep,
+    secret: SigningKey,
+    client: WebClient = None,
+) -> Response:
+    """Use a verification link once. 422 when it is invalid, expired or already used."""
+    if client == "web":
+        require_csrf(request, secret)
+    service.verify_email(session, data.token.get_secret_value())
+    return _browser_response()
+
+
+@router.post("/reset-password", status_code=204, responses=_TOKEN_RESPONSES)
+def reset_password(
+    data: PasswordReset,
+    request: Request,
+    session: SessionDep,
+    secret: SigningKey,
+    client: WebClient = None,
+) -> Response:
+    """Use a reset link once; every refresh session of the account is revoked.
+
+    422 when the link is invalid, expired or already used.
+    """
+    if client == "web":
+        require_csrf(request, secret)
+    service.reset_password(session, data)
+    response = _browser_response()
+    if client == "web":
+        clear_session(response)
+    return response
 
 
 @router.post(

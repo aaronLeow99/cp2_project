@@ -86,7 +86,7 @@ def push_token(session: Session, user_id: UUID, device_id: UUID, generation: int
     )
 
 
-def create_user(session: Session, email: str, password_hash: str, display_name: str) -> None:
+def create_user(session: Session, email: str, password_hash: str, display_name: str) -> UUID | None:
     user_id = session.scalar(
         insert(User)
         .values(id=uuid4(), email=email, password_hash=password_hash, display_name=display_name)
@@ -95,6 +95,7 @@ def create_user(session: Session, email: str, password_hash: str, display_name: 
     )
     if user_id is not None:
         session.add(UserRole(user_id=user_id, role="participant"))
+    return user_id
 
 
 def get_user_by_email(session: Session, email: str) -> User | None:

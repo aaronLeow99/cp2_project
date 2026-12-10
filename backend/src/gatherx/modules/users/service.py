@@ -85,17 +85,47 @@ class AccountCredentials:
     id: UUID
     password_hash: str
     active: bool
+    email_verified: bool
 
 
-def create_account(session: Session, email: str, password_hash: str, display_name: str) -> None:
-    repository.create_user(session, email, password_hash, display_name)
+def create_account(
+    session: Session, email: str, password_hash: str, display_name: str
+) -> UUID | None:
+    """Create an unverified account; None if the email is taken (the caller must not reveal it)."""
+    return repository.create_user(session, email, password_hash, display_name)
 
 
 def read_credentials(session: Session, email: str) -> AccountCredentials | None:
     user = repository.get_user_by_email(session, email)
     if user is None:
         return None
-    return AccountCredentials(user.id, user.password_hash, user.account_status == "active")
+    return AccountCredentials(
+        user.id,
+        user.password_hash,
+        user.account_status == "active",
+        user.email_verified_at is not None,
+    )
+
+
+def mark_email_verified(session: Session, user_id: UUID, now: datetime) -> bool:
+    """Record the first verification of an active account; False if it is not active."""
+    user = repository.get_user(session, user_id, lock=True)
+    if user is None or user.account_status != "active":
+        return False
+    if user.email_verified_at is None:
+        user.email_verified_at = now
+        user.updated_at = now
+    return True
+
+
+def set_password_hash(session: Session, user_id: UUID, password_hash: str, now: datetime) -> bool:
+    """Replace the password of an active account; False if it is not active."""
+    user = repository.get_user(session, user_id, lock=True)
+    if user is None or user.account_status != "active":
+        return False
+    user.password_hash = password_hash
+    user.updated_at = now
+    return True
 
 
 def mail_recipient(session: Session, user_id: UUID, *, unverified_only: bool) -> str | None:

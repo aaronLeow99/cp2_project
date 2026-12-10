@@ -49,3 +49,31 @@ def expire_email_tokens(session: Session, user_id: UUID, purpose: str, now: date
         )
         .values(expires_at=now)
     )
+
+
+def consume_email_token(
+    session: Session, token_hash: str, purpose: str, now: datetime
+) -> UUID | None:
+    """Mark a usable token used and return its user; None if unknown, used or expired.
+
+    One UPDATE: a concurrent second use waits for the row lock and then matches nothing.
+    """
+    return session.scalar(
+        update(EmailToken)
+        .where(
+            EmailToken.token_hash == token_hash,
+            EmailToken.purpose == purpose,
+            EmailToken.used_at.is_(None),
+            EmailToken.expires_at > now,
+        )
+        .values(used_at=now)
+        .returning(EmailToken.user_id)
+    )
+
+
+def revoke_user_sessions(session: Session, user_id: UUID, now: datetime) -> None:
+    session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )

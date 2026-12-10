@@ -19,9 +19,9 @@ from gatherx.core.database import get_engine
 from gatherx.core.security import AuthUnavailable, InvalidCredentials, issue_access_token
 from gatherx.integrations import smtp
 from gatherx.modules.auth import repository
-from gatherx.modules.auth.exceptions import RateLimited
+from gatherx.modules.auth.exceptions import InvalidEmailToken, RateLimited
 from gatherx.modules.auth.models import EmailToken, RefreshToken
-from gatherx.modules.auth.schemas import Credentials, Registration, TokenPair
+from gatherx.modules.auth.schemas import Credentials, PasswordReset, Registration, TokenPair
 from gatherx.modules.users import service as users
 from gatherx.outbox.repository import enqueue_email
 
@@ -54,20 +54,73 @@ def _dummy_password_hash() -> str:
     return _PASSWORDS.hash(token_urlsafe(32))
 
 
-def limit_attempt(redis: Redis, action: Literal["login", "register"], email: str) -> None:
-    limit = 10 if action == "login" else 5
+# (attempts, window in seconds) per email address. Mail-sending actions are the strictest.
+_LIMITS = {"login": (10, 60), "register": (5, 60), "resend": (3, 900), "forgot": (3, 900)}
+
+
+def limit_attempt(
+    redis: Redis, action: Literal["login", "register", "resend", "forgot"], email: str
+) -> None:
+    limit, window = _LIMITS[action]
+    key = f"gatherx:auth:{action}:{_digest(email)}"
     try:
-        count = cast(int, redis.eval(_RATE_LIMIT, 1, f"gatherx:auth:{action}:{_digest(email)}", 60))
+        count = cast(int, redis.eval(_RATE_LIMIT, 1, key, window))
     except RedisError as exc:
         raise AuthUnavailable from exc
     if count > limit:
         raise RateLimited
 
 
-def register(session: Session, data: Registration) -> None:
+def register(session: Session, data: Registration, secret: str, request_id: str) -> None:
     password_hash = _PASSWORDS.hash(data.password.get_secret_value())
     with session.begin():
-        users.create_account(session, data.email, password_hash, data.display_name)
+        user_id = users.create_account(session, data.email, password_hash, data.display_name)
+        if user_id is not None:
+            issue_email_token(
+                session, user_id, "verify_email", secret, datetime.now(UTC), request_id
+            )
+
+
+def resend_verification(session: Session, email: str, secret: str, request_id: str) -> None:
+    """Same outcome for every address: mail goes only to an active, unverified account."""
+    with session.begin():
+        account = users.read_credentials(session, email)
+        if account is not None and account.active and not account.email_verified:
+            issue_email_token(
+                session, account.id, "verify_email", secret, datetime.now(UTC), request_id
+            )
+
+
+def forgot_password(session: Session, email: str, secret: str, request_id: str) -> None:
+    """Same outcome for every address: a reset link goes only to an active account."""
+    with session.begin():
+        account = users.read_credentials(session, email)
+        if account is not None and account.active:
+            issue_email_token(
+                session, account.id, "reset_password", secret, datetime.now(UTC), request_id
+            )
+
+
+def verify_email(session: Session, raw_token: str) -> None:
+    now = datetime.now(UTC)
+    with session.begin():
+        user_id = repository.consume_email_token(session, _digest(raw_token), "verify_email", now)
+        if user_id is None or not users.mark_email_verified(session, user_id, now):
+            raise InvalidEmailToken
+        repository.expire_email_tokens(session, user_id, "verify_email", now)
+
+
+def reset_password(session: Session, data: PasswordReset) -> None:
+    """Set the password and revoke every refresh session of the account in one transaction."""
+    password_hash = _PASSWORDS.hash(data.password.get_secret_value())
+    now = datetime.now(UTC)
+    with session.begin():
+        token_hash = _digest(data.token.get_secret_value())
+        user_id = repository.consume_email_token(session, token_hash, "reset_password", now)
+        if user_id is None or not users.set_password_hash(session, user_id, password_hash, now):
+            raise InvalidEmailToken
+        repository.expire_email_tokens(session, user_id, "reset_password", now)
+        repository.revoke_user_sessions(session, user_id, now)
 
 
 def _issue_pair(
