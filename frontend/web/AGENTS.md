@@ -2,6 +2,7 @@
 
 Local rules for the web app. Root `AGENTS.md` still applies; here this file wins.
 Design: `docs/architecture/web_architecture.md`. Tasks: `docs/plans/web-roadmap.md`.
+Before any UI work, read `docs/design/ui-spec.md` (visual language, materials, motion).
 
 ## Rules
 

@@ -34,9 +34,10 @@ Exit: Codex can name the next task and every reused module from the repo alone.
 | T-W1.02 | Design system | | `tokens.css` light and dark, Tailwind mapped, shadcn base components, `/dev/ui` (dev only) |
 | T-W1.03 | i18n and time | | i18next with `frontend/shared/i18n` (en, zh-CN, ms); `lib/time.ts`; test fails on hard-coded UI strings |
 | T-W1.04 | App shell | route guards from T-2.03 | Sidebar, rail, bottom bar per web_architecture §8; `RequireAuth`, `RequireRole` (admin, researcher); sign-in at `/login` with a safe `next`; `/` guarded with a For You placeholder; the old organiser console is removed (D-12, owner 2026-12-10) |
+| T-W1.08 | Visual language (before T-W1.05) | T-W1.02 tokens and ui primitives, T-W1.04 shell | Apply `docs/design/ui-spec.md`: tokens for colour, material (blur, saturation, glass background, thin edge and highlight, three-layer shadow) and motion (durations, easing), light and dark, contrast tests pass; base components with hover, pressed, focus, disabled, loading; `GlassSurface`; dropdown menu, popover, tooltip, dialog, sheet in glass that scale in from the trigger; floating glass sidebar, rail and bottom bar with `safe-area-inset-bottom`; sign-in page redesigned (moved from T-W1.07, with the app download QR), `auth.css` exemption cleared; Playwright screenshots per commit (sign-in, shell at 375 and 1440 px, an open menu; light and dark). execplan: plan approved first |
 | T-W1.05 | Email verification | T-2.01 auth, T-2.03 cookies/CSRF | Migration: `email_tokens`, `users.email_verified_at` (existing users backfilled to `created_at` so they are not blocked); `integrations/smtp` (Mailpit in dev) via outbox; verify, resend, forgot, reset; `EMAIL_NOT_VERIFIED` gate on create and join |
 | T-W1.06 | Onboarding | T-2.02 users, interests | Migration: `username`, `bio`, `home_area_id`, `user_settings`, `username_history`; `/onboarding` (username, area, interests 1 to 5) |
-| T-W1.07 | Login QR, settings shell | | Login page QR to `/download/`; `/settings/:section` modal; Appearance and Language saved to `user_settings` |
+| T-W1.07 | Settings shell | | (login QR moved to T-W1.08) `/settings/:section` modal; Appearance and Language saved to `user_settings` |
 
 Exit (Playwright): sign up, verify in Mailpit, onboard, switch theme and language, reload `/settings/appearance`.
 
