@@ -1,8 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import {
-  ActivityRequestError, changeStatus, createActivity, editActivity, getActivity,
-  type Activity, type Venue,
+  ActivityRequestError,
+  changeStatus,
+  createActivity,
+  editActivity,
+  getActivity,
+  type Activity,
+  type Venue,
 } from "./activities";
 import { VenueMap, type Point } from "./VenueMap";
 
@@ -54,11 +59,13 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
   const creatingVenue = venueChoice === "new";
   const existing = venues.find((venue) => venue.id === venueChoice);
   const enteredPoint =
-    latitude.trim() && longitude.trim()
-    && Math.abs(Number(latitude)) <= 90 && Math.abs(Number(longitude)) <= 180
+    latitude.trim() &&
+    longitude.trim() &&
+    Math.abs(Number(latitude)) <= 90 &&
+    Math.abs(Number(longitude)) <= 180
       ? { latitude: Number(latitude), longitude: Number(longitude) }
       : null;
-  const point = creatingVenue ? enteredPoint : existing ?? null;
+  const point = creatingVenue ? enteredPoint : (existing ?? null);
 
   function pickVenue(coordinates: Point) {
     if (busy || stale) return;
@@ -88,20 +95,33 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
         skill_min: Number(value("minSkill")),
         skill_max: Number(value("maxSkill")),
       };
-      if (Date.parse(body.ends_at) <= Date.parse(body.starts_at) || body.min_players > body.max_players || body.skill_min > body.skill_max) {
+      if (
+        Date.parse(body.ends_at) <= Date.parse(body.starts_at) ||
+        body.min_players > body.max_players ||
+        body.skill_min > body.skill_max
+      ) {
         throw new Error("Check the end time, player limits and skill range.");
       }
       if (activity) {
         mutation.mutate({
-          run: () => editActivity(activity.id, { ...body, version: activity.version, venue_id: venueChoice }),
+          run: () =>
+            editActivity(activity.id, {
+              ...body,
+              version: activity.version,
+              venue_id: venueChoice,
+            }),
           notice: "Changes saved.",
         });
       } else {
         if (creatingVenue && !enteredPoint) throw new Error("Choose or enter a venue location.");
-        const venue = creatingVenue && enteredPoint
-          ? { venue: { ...enteredPoint, name: value("venueName"), address: value("address") } }
-          : { venue_id: venueChoice };
-        mutation.mutate({ run: () => createActivity({ ...body, ...venue }), notice: "Draft created." });
+        const venue =
+          creatingVenue && enteredPoint
+            ? { venue: { ...enteredPoint, name: value("venueName"), address: value("address") } }
+            : { venue_id: venueChoice };
+        mutation.mutate({
+          run: () => createActivity({ ...body, ...venue }),
+          notice: "Draft created.",
+        });
       }
     } catch (failure) {
       setFormError(failure instanceof Error ? failure.message : "Could not read the form.");
@@ -114,9 +134,16 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
       <div className="organiser-section-heading">
         <div>
           <h2 id="editor-title">{activity ? "Activity details" : "New activity"}</h2>
-          {activity && <span className={`activity-status status-${activity.status}`}>{activity.status}</span>}
+          {activity && (
+            <span className={`activity-status status-${activity.status}`}>{activity.status}</span>
+          )}
         </div>
-        <button type="button" className="organiser-button secondary-button" onClick={onClose} disabled={busy}>
+        <button
+          type="button"
+          className="organiser-button secondary-button"
+          onClick={onClose}
+          disabled={busy}
+        >
           Close
         </button>
       </div>
@@ -127,70 +154,212 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
             type="button"
             className="organiser-button secondary-button"
             disabled={busy}
-            onClick={() => mutation.mutate({ run: () => getActivity(activity.id), notice: "Latest version loaded." })}
+            onClick={() =>
+              mutation.mutate({
+                run: () => getActivity(activity.id),
+                notice: "Latest version loaded.",
+              })
+            }
           >
             Load latest version
           </button>
         </div>
-      ) : error && <p className="organiser-alert" role="alert">{error.message}</p>}
-      {formError && <p className="organiser-alert" role="alert">{formError}</p>}
+      ) : (
+        error && (
+          <p className="organiser-alert" role="alert">
+            {error.message}
+          </p>
+        )
+      )}
+      {formError && (
+        <p className="organiser-alert" role="alert">
+          {formError}
+        </p>
+      )}
       <form onSubmit={save} onChange={() => setDirty(true)} aria-busy={busy}>
         <fieldset disabled={disabled} className="activity-fields">
           <legend className="organiser-fieldset-title">Activity</legend>
-          <label>Title<input name="title" defaultValue={activity?.title} required /></label>
-          <label>Category
+          <label>
+            Title
+            <input name="title" defaultValue={activity?.title} required />
+          </label>
+          <label>
+            Category
             <select name="category" defaultValue={activity?.category_id ?? ""} required>
-              <option value="" disabled>Choose a category</option>
+              <option value="" disabled>
+                Choose a category
+              </option>
               {activity && !categories.some(({ id }) => id === activity.category_id) && (
                 <option value={activity.category_id}>Current category</option>
               )}
-              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
             </select>
           </label>
-          <label className="span-two">Description<textarea name="description" defaultValue={activity?.description} rows={3} /></label>
-          <label>Starts<input type="datetime-local" name="starts" defaultValue={activity && localInput(activity.starts_at) || ""} required /></label>
-          <label>Ends<input type="datetime-local" name="ends" defaultValue={activity && localInput(activity.ends_at) || ""} required /></label>
+          <label className="span-two">
+            Description
+            <textarea name="description" defaultValue={activity?.description} rows={3} />
+          </label>
+          <label>
+            Starts
+            <input
+              type="datetime-local"
+              name="starts"
+              defaultValue={(activity && localInput(activity.starts_at)) || ""}
+              required
+            />
+          </label>
+          <label>
+            Ends
+            <input
+              type="datetime-local"
+              name="ends"
+              defaultValue={(activity && localInput(activity.ends_at)) || ""}
+              required
+            />
+          </label>
           <p className="organiser-hint span-two">Times are shown in {localTimeZone}.</p>
-          <label>Minimum players<input type="number" name="minPlayers" min={1} defaultValue={activity?.min_players ?? 2} required /></label>
-          <label>Maximum players<input type="number" name="maxPlayers" min={1} defaultValue={activity?.max_players ?? 8} required /></label>
-          <label>Waitlist capacity<input type="number" name="waitlist" min={0} defaultValue={activity?.waitlist_capacity ?? 0} required /></label>
-          <label>Fee in minor units<input type="number" name="fee" min={0} defaultValue={activity?.fee_minor_units ?? 0} required /></label>
-          <label>Currency<input name="currency" pattern="[A-Za-z]{3}" maxLength={3} defaultValue={activity?.currency ?? "MYR"} required /></label>
+          <label>
+            Minimum players
+            <input
+              type="number"
+              name="minPlayers"
+              min={1}
+              defaultValue={activity?.min_players ?? 2}
+              required
+            />
+          </label>
+          <label>
+            Maximum players
+            <input
+              type="number"
+              name="maxPlayers"
+              min={1}
+              defaultValue={activity?.max_players ?? 8}
+              required
+            />
+          </label>
+          <label>
+            Waitlist capacity
+            <input
+              type="number"
+              name="waitlist"
+              min={0}
+              defaultValue={activity?.waitlist_capacity ?? 0}
+              required
+            />
+          </label>
+          <label>
+            Fee in minor units
+            <input
+              type="number"
+              name="fee"
+              min={0}
+              defaultValue={activity?.fee_minor_units ?? 0}
+              required
+            />
+          </label>
+          <label>
+            Currency
+            <input
+              name="currency"
+              pattern="[A-Za-z]{3}"
+              maxLength={3}
+              defaultValue={activity?.currency ?? "MYR"}
+              required
+            />
+          </label>
           <div className="skill-fields">
-            <label>Min skill<input type="number" name="minSkill" defaultValue={activity?.skill_min ?? 1} required /></label>
-            <label>Max skill<input type="number" name="maxSkill" defaultValue={activity?.skill_max ?? 5} required /></label>
+            <label>
+              Min skill
+              <input
+                type="number"
+                name="minSkill"
+                defaultValue={activity?.skill_min ?? 1}
+                required
+              />
+            </label>
+            <label>
+              Max skill
+              <input
+                type="number"
+                name="maxSkill"
+                defaultValue={activity?.skill_max ?? 5}
+                required
+              />
+            </label>
           </div>
         </fieldset>
         <fieldset disabled={disabled} className="activity-fields">
           <legend className="organiser-fieldset-title">Venue</legend>
-          <label className="span-two">Venue selection
+          <label className="span-two">
+            Venue selection
             <select value={venueChoice} onChange={(event) => setVenueChoice(event.target.value)}>
               {!activity && <option value="new">New venue</option>}
-              {venues.map((venue) => <option value={venue.id} key={venue.id}>{venue.name} · {venue.address}</option>)}
+              {venues.map((venue) => (
+                <option value={venue.id} key={venue.id}>
+                  {venue.name} · {venue.address}
+                </option>
+              ))}
             </select>
           </label>
           {creatingVenue ? (
             <>
-              <label>Venue name<input name="venueName" required /></label>
-              <label>Venue address<input name="address" required /></label>
+              <label>
+                Venue name
+                <input name="venueName" required />
+              </label>
+              <label>
+                Venue address
+                <input name="address" required />
+              </label>
               <div className="span-two">
-                <p className="organiser-hint">Choose a point on the map or enter its coordinates.</p>
+                <p className="organiser-hint">
+                  Choose a point on the map or enter its coordinates.
+                </p>
                 <VenueMap point={point} onPick={disabled ? undefined : pickVenue} />
               </div>
-              <label>Latitude
-                <input type="number" step="any" min={-90} max={90} value={latitude}
-                  onChange={(event) => setLatitude(event.target.value)} required />
+              <label>
+                Latitude
+                <input
+                  type="number"
+                  step="any"
+                  min={-90}
+                  max={90}
+                  value={latitude}
+                  onChange={(event) => setLatitude(event.target.value)}
+                  required
+                />
               </label>
-              <label>Longitude
-                <input type="number" step="any" min={-180} max={180} value={longitude}
-                  onChange={(event) => setLongitude(event.target.value)} required />
+              <label>
+                Longitude
+                <input
+                  type="number"
+                  step="any"
+                  min={-180}
+                  max={180}
+                  value={longitude}
+                  onChange={(event) => setLongitude(event.target.value)}
+                  required
+                />
               </label>
             </>
-          ) : <div className="span-two"><VenueMap point={point} /></div>}
+          ) : (
+            <div className="span-two">
+              <VenueMap point={point} />
+            </div>
+          )}
         </fieldset>
         {editable && (
           <div className="activity-actions">
-            <button type="submit" className="organiser-button main-button" disabled={disabled || !dirty}>
+            <button
+              type="submit"
+              className="organiser-button main-button"
+              disabled={disabled || !dirty}
+            >
               {busy ? "Working…" : activity ? "Save changes" : "Save draft"}
             </button>
             {activity?.status === "draft" && (
@@ -198,14 +367,23 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
                 type="button"
                 className="organiser-button secondary-button"
                 disabled={disabled || dirty}
-                onClick={() => mutation.mutate({ run: () => changeStatus(activity, "publish"), notice: "Activity published." })}
+                onClick={() =>
+                  mutation.mutate({
+                    run: () => changeStatus(activity, "publish"),
+                    notice: "Activity published.",
+                  })
+                }
               >
                 Publish
               </button>
             )}
             {activity && (
-              <button type="button" className="organiser-button danger-button"
-                disabled={disabled || dirty} onClick={() => setConfirmingCancel(true)}>
+              <button
+                type="button"
+                className="organiser-button danger-button"
+                disabled={disabled || dirty}
+                onClick={() => setConfirmingCancel(true)}
+              >
                 Cancel activity
               </button>
             )}
@@ -215,12 +393,25 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
           <div className="organiser-alert">
             <p>Cancel this activity? Participants will no longer see it in discovery.</p>
             <div className="activity-actions">
-              <button type="button" className="organiser-button danger-button" disabled={disabled}
-                onClick={() => mutation.mutate({ run: () => changeStatus(activity, "cancel"), notice: "Activity cancelled." })}>
+              <button
+                type="button"
+                className="organiser-button danger-button"
+                disabled={disabled}
+                onClick={() =>
+                  mutation.mutate({
+                    run: () => changeStatus(activity, "cancel"),
+                    notice: "Activity cancelled.",
+                  })
+                }
+              >
                 Confirm cancellation
               </button>
-              <button type="button" className="organiser-button secondary-button" disabled={busy}
-                onClick={() => setConfirmingCancel(false)}>
+              <button
+                type="button"
+                className="organiser-button secondary-button"
+                disabled={busy}
+                onClick={() => setConfirmingCancel(false)}
+              >
                 Keep activity
               </button>
             </div>

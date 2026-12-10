@@ -31,7 +31,9 @@ async function mutationHeaders() {
   return { ...browserHeaders, "X-CSRF-Token": csrf };
 }
 
-export function browserMutation<T>(send: (headers: Record<string, string>) => Promise<T>): Promise<T> {
+export function browserMutation<T>(
+  send: (headers: Record<string, string>) => Promise<T>,
+): Promise<T> {
   return withSessionLock(async () => send(await mutationHeaders()));
 }
 
@@ -55,7 +57,9 @@ export function restoreSession(): Promise<Profile | null> {
       if (response.status === 401) return null;
       if (response.status !== 204) throw new Error("Could not refresh your session. Try again.");
       return getProfile();
-    }).finally(() => { refreshInFlight = undefined; });
+    }).finally(() => {
+      refreshInFlight = undefined;
+    });
   }
   return refreshInFlight;
 }
@@ -81,7 +85,8 @@ export function register(data: Registration): Promise<void> {
       body: data,
       headers: await mutationHeaders(),
     });
-    if (response.status === 422) throw new Error("Enter a valid email and a password of at least 12 characters.");
+    if (response.status === 422)
+      throw new Error("Enter a valid email and a password of at least 12 characters.");
     if (response.status === 429) throw new Error("Too many attempts. Wait a minute and try again.");
     if (response.status !== 202) throw new Error("Could not create your account. Try again.");
   });

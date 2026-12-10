@@ -12,10 +12,18 @@ export function AuthPage() {
   useEffect(() => {
     let active = true;
     void restoreSession()
-      .then((session) => { if (active) setProfile(session); })
-      .catch(() => { if (active) setError("Could not check your session. You can try signing in."); })
-      .finally(() => { if (active) setBusy(false); });
-    return () => { active = false; };
+      .then((session) => {
+        if (active) setProfile(session);
+      })
+      .catch(() => {
+        if (active) setError("Could not check your session. You can try signing in.");
+      })
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -62,19 +70,34 @@ export function AuthPage() {
     <main className="auth-shell">
       <header className="auth-header">
         <a className="wordmark" href="/" aria-label="GatherX home">
-          <span className="brand-mark" aria-hidden="true">G</span> GatherX
+          <span className="brand-mark" aria-hidden="true">
+            G
+          </span>{" "}
+          GatherX
         </a>
-        <a className="status-link" href="/status">System status</a>
+        <a className="status-link" href="/status">
+          System status
+        </a>
       </header>
       <section className="auth-card" aria-labelledby="auth-title">
         <h1 id="auth-title">
-          {profile ? `Welcome, ${profile.display_name}` : isRegistering ? "Create your account" : "Sign in to GatherX"}
+          {profile
+            ? `Welcome, ${profile.display_name}`
+            : isRegistering
+              ? "Create your account"
+              : "Sign in to GatherX"}
         </h1>
         {profile ? (
           <>
             <p className="account-email">{profile.email}</p>
-            {profile.roles.includes("organiser") && <a className="primary-action text-center" href="/organiser">Manage activities</a>}
-            <button className="primary-action" type="button" onClick={leave} disabled={busy}>Sign out</button>
+            {profile.roles.includes("organiser") && (
+              <a className="primary-action text-center" href="/organiser">
+                Manage activities
+              </a>
+            )}
+            <button className="primary-action" type="button" onClick={leave} disabled={busy}>
+              Sign out
+            </button>
           </>
         ) : (
           <form onSubmit={submit} aria-busy={busy}>
@@ -109,24 +132,40 @@ export function AuthPage() {
                 required
               />
             </label>
-            {isRegistering && <p className="password-note" id="password-note">Use at least 12 characters.</p>}
+            {isRegistering && (
+              <p className="password-note" id="password-note">
+                Use at least 12 characters.
+              </p>
+            )}
             <button className="primary-action" type="submit" disabled={busy}>
               {busy ? "Please wait…" : isRegistering ? "Create account" : "Sign in"}
             </button>
             <p className="form-switch">
               {isRegistering ? "Already have an account?" : "New to GatherX?"}{" "}
-              <button type="button" onClick={() => {
-                setMode(isRegistering ? "login" : "register");
-                setError("");
-                setNotice("");
-              }} disabled={busy}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(isRegistering ? "login" : "register");
+                  setError("");
+                  setNotice("");
+                }}
+                disabled={busy}
+              >
                 {isRegistering ? "Sign in" : "Create an account"}
               </button>
             </p>
           </form>
         )}
-        {error && <p className="form-error" role="alert">{error}</p>}
-        {notice && <p className="form-notice" role="status">{notice}</p>}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="form-notice" role="status">
+            {notice}
+          </p>
+        )}
       </section>
     </main>
   );

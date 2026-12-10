@@ -18,17 +18,25 @@ function Selection({ point, onPick }: { point: Point | null; onPick?: (point: Po
   useEffect(() => {
     if (point) map.panInside([point.latitude, point.longitude], { padding: [26, 26] });
   }, [map, point?.latitude, point?.longitude]);
-  return point && (
-    <CircleMarker
-      center={[point.latitude, point.longitude]}
-      radius={8}
-      interactive={false}
-      pathOptions={{ color: "#fff", fillColor: "#20503b", fillOpacity: 1, weight: 2 }}
-    />
+  return (
+    point && (
+      <CircleMarker
+        center={[point.latitude, point.longitude]}
+        radius={8}
+        interactive={false}
+        pathOptions={{ color: "#fff", fillColor: "#20503b", fillOpacity: 1, weight: 2 }}
+      />
+    )
   );
 }
 
-export function VenueMap({ point, onPick }: { point: Point | null; onPick?: (point: Point) => void }) {
+export function VenueMap({
+  point,
+  onPick,
+}: {
+  point: Point | null;
+  onPick?: (point: Point) => void;
+}) {
   const [tileError, setTileError] = useState(false);
   const initial = point ?? startingPoint;
   return (
@@ -38,7 +46,10 @@ export function VenueMap({ point, onPick }: { point: Point | null; onPick?: (poi
         zoom={point ? 15 : 12}
         minZoom={2}
         maxZoom={19}
-        maxBounds={[[-85, -180], [85, 180]]}
+        maxBounds={[
+          [-85, -180],
+          [85, 180],
+        ]}
         maxBoundsViscosity={1}
         scrollWheelZoom={false}
         className="venue-map"
@@ -50,7 +61,11 @@ export function VenueMap({ point, onPick }: { point: Point | null; onPick?: (poi
         />
         <Selection point={point} onPick={onPick} />
       </MapContainer>
-      {tileError && <p className="organiser-hint">Map imagery unavailable.{onPick && " You can use the coordinate fields."}</p>}
+      {tileError && (
+        <p className="organiser-hint">
+          Map imagery unavailable.{onPick && " You can use the coordinate fields."}
+        </p>
+      )}
     </div>
   );
 }
