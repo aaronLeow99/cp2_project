@@ -94,3 +94,44 @@ layers = [
     "users",
 ]
 exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "module-internals"
+name = "Module internals (models, repository, state_machine, tasks) are imported only inside their module"
+type = "forbidden"
+# A module may import its own internals: overlapping source and forbidden pairs are skipped.
+# Indirect imports through another module's service are allowed.
+source_modules = [
+    "gatherx.modules.*",
+    "gatherx.main",
+    "gatherx.openapi",
+    "gatherx.realtime",
+    "gatherx.worker",
+    "gatherx.integrations",
+    "gatherx.outbox",
+    "gatherx.core",
+    "gatherx.ml",
+]
+forbidden_modules = [
+    "gatherx.modules.*.models",
+    "gatherx.modules.*.repository",
+    "gatherx.modules.*.state_machine",
+    "gatherx.modules.*.tasks",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "routers-in-main"
+name = "Module routers are mounted only by main"
+type = "protected"
+protected_modules = ["gatherx.modules.*.router"]
+allowed_importers = ["gatherx.main"]
+
+[[tool.importlinter.contracts]]
+id = "adapters-public-surface"
+name = "realtime and worker import only module service and schemas"
+type = "forbidden"
+source_modules = ["gatherx.realtime", "gatherx.worker"]
+# models, repository, state_machine, tasks and router are covered by the two contracts above.
+forbidden_modules = ["gatherx.modules.*.exceptions"]
+allow_indirect_imports = true
