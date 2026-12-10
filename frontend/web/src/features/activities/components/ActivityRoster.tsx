@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { listRoster } from "./activities";
+import { activityKeys, listRoster } from "../api";
 
 export function ActivityRoster({
   activityId,
@@ -12,7 +12,7 @@ export function ActivityRoster({
 }) {
   const [open, setOpen] = useState(false);
   const roster = useInfiniteQuery({
-    queryKey: ["organiser-roster", organiserId, activityId],
+    queryKey: activityKeys.roster(organiserId, activityId),
     queryFn: ({ pageParam, signal }) => listRoster(activityId, pageParam, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor ?? undefined,

@@ -8,7 +8,7 @@ import {
   getActivity,
   type Activity,
   type Venue,
-} from "./activities";
+} from "../api";
 import { VenueMap, type Point } from "./VenueMap";
 
 export const categories = [

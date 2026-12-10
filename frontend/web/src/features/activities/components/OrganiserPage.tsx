@@ -1,13 +1,12 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { restoreSession, signOut, type Profile } from "../features/auth/api";
+import { restoreSession, signOut, type Profile } from "../../auth/api";
 import { ActivityAttendance } from "./ActivityAttendance";
 import { ActivityEditor, categories } from "./ActivityEditor";
 import { ActivityRoster } from "./ActivityRoster";
-import { listActivities, type Activity, type Venue } from "./activities";
+import { activityKeys, listActivities, type Activity, type Venue } from "../api";
 import "./organiser.css";
 
-const profileKey = ["organiser-profile"] as const;
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
@@ -16,14 +15,18 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
 /** Organiser console; uses the app-wide QueryClient from src/app/providers.tsx. */
 export function OrganiserPage() {
   const client = useQueryClient();
-  const session = useQuery({ queryKey: profileKey, queryFn: restoreSession, staleTime: 60_000 });
+  const session = useQuery({
+    queryKey: activityKeys.profile,
+    queryFn: restoreSession,
+    staleTime: 60_000,
+  });
   const logout = useMutation({
     mutationFn: signOut,
     onSuccess: () => {
-      client.setQueryData(profileKey, null);
-      client.removeQueries({ queryKey: ["organiser-activities"] });
-      client.removeQueries({ queryKey: ["organiser-roster"] });
-      client.removeQueries({ queryKey: ["organiser-attendance"] });
+      client.setQueryData(activityKeys.profile, null);
+      client.removeQueries({ queryKey: activityKeys.allActivities });
+      client.removeQueries({ queryKey: activityKeys.allRosters });
+      client.removeQueries({ queryKey: activityKeys.allAttendance });
     },
   });
   const profile = session.data;
@@ -97,7 +100,7 @@ export function OrganiserPage() {
 
 function Workspace({ profile }: { profile: Profile }) {
   const cache = useQueryClient();
-  const key = ["organiser-activities", profile.id] as const;
+  const key = activityKeys.activities(profile.id);
   const [editor, setEditor] = useState<Activity | null | undefined>();
   const [notice, setNotice] = useState("");
   const activities = useInfiniteQuery({
@@ -207,10 +210,10 @@ function Workspace({ profile }: { profile: Profile }) {
                 setNotice(message);
                 void cache.invalidateQueries({ queryKey: key });
                 void cache.invalidateQueries({
-                  queryKey: ["organiser-roster", profile.id, activity.id],
+                  queryKey: activityKeys.roster(profile.id, activity.id),
                 });
                 void cache.invalidateQueries({
-                  queryKey: ["organiser-attendance", profile.id, activity.id],
+                  queryKey: activityKeys.attendance(profile.id, activity.id),
                 });
               }}
             />

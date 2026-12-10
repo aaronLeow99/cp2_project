@@ -125,8 +125,15 @@ describe("web guardrails fire", () => {
 
   it("exempts a legacy file only from its named restrictions", async () => {
     const code = "export const A = () => <p dangerouslySetInnerHTML={{ __html: 'x' }} />;";
-    await expectBanned("src/organiser/VenueMap.tsx", code, "no-restricted-syntax", "INV-22");
-    expect(await problems("src/organiser/VenueMap.tsx", 'import "leaflet";')).toEqual([]);
+    await expectBanned(
+      "src/features/activities/components/VenueMap.tsx",
+      code,
+      "no-restricted-syntax",
+      "INV-22",
+    );
+    expect(
+      await problems("src/features/activities/components/VenueMap.tsx", 'import "leaflet";'),
+    ).toEqual([]);
   });
 });
 

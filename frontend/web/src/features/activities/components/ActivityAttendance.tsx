@@ -1,11 +1,12 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
+  activityKeys,
   listAttendance,
   verifyAttendance,
   type AttendanceEntry,
   type AttendanceUpdate,
-} from "./activities";
+} from "../api";
 
 const labels: Record<AttendanceEntry["label"], string> = {
   pending: "Pending",
@@ -25,7 +26,7 @@ export function ActivityAttendance({
 }) {
   const [open, setOpen] = useState(false);
   const cache = useQueryClient();
-  const key = ["organiser-attendance", organiserId, activityId] as const;
+  const key = activityKeys.attendance(organiserId, activityId);
   const attendance = useInfiniteQuery({
     queryKey: key,
     queryFn: ({ pageParam, signal }) => listAttendance(activityId, pageParam, signal),

@@ -1,4 +1,4 @@
-import { api, browserMutation, restoreSession, type Schemas } from "../lib/api";
+import { api, browserMutation, restoreSession, type Schemas } from "../../lib/api";
 
 export type Activity = Schemas["ActivityView"];
 export type CreateActivity = Schemas["ActivityCreate"];
@@ -8,6 +8,19 @@ export type AttendanceEntry = Schemas["AttendanceEntry"];
 export type AttendanceUpdate = Schemas["VerifyAttendance"] | Schemas["MarkRemainingPresent"];
 
 type Result<T> = { data?: T; error?: Schemas["ErrorEnvelope"]; response: Response };
+
+/** Query keys for the organiser console. Each list key is a prefix of its per-item keys. */
+export const activityKeys = {
+  profile: ["organiser-profile"] as const,
+  allActivities: ["organiser-activities"] as const,
+  activities: (organiserId: string) => ["organiser-activities", organiserId] as const,
+  allRosters: ["organiser-roster"] as const,
+  roster: (organiserId: string, activityId: string) =>
+    ["organiser-roster", organiserId, activityId] as const,
+  allAttendance: ["organiser-attendance"] as const,
+  attendance: (organiserId: string, activityId: string) =>
+    ["organiser-attendance", organiserId, activityId] as const,
+};
 
 export class ActivityRequestError extends Error {
   constructor(
