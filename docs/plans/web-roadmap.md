@@ -48,7 +48,7 @@ Exit (Playwright): sign up, verify in Mailpit, onboard, switch theme and languag
 | T-W2.02 | For You ranking | | `GET /recommendations` behind `Ranker`; v0 = soonest public in pinned categories and home area; impressions and `POST /recommendations/events` (§11.2) |
 | T-W2.03 | Cards and For You page | | ActivityCard (§10 of web_architecture), search bar, area picker, tabs, category rows, skeleton, empty, error |
 | T-W2.04 | Explore | T-2.02 interests | `user_category_prefs`; 3 pinned tabs, `+` dialog, dnd-kit reorder (keyboard); filters in URL |
-| T-W2.05 | Search and area filter | | `/search?q=`; state then area picker from `/regions`; default home area |
+| T-W2.05 | Search and area filter | | `/search?q=`; state then area picker from `/regions`; default home area. Optional "Use my location" button: browser geolocation, coordinates rounded to about 1 km before they are sent to `GET /recommendations`, raw coordinates never stored (INV-16); if the user denies location, fall back to the area centroid |
 | T-W2.06 | Activity page | T-3.02 detail | `/a/:slug` view: time, area, venue (address and Maps link for members only), price, slots, waitlist, host |
 
 Exit: filter Badminton in Petaling Jaya this weekend, open an activity, reload keeps filters.
@@ -95,7 +95,7 @@ Exit: join, get confirmation email with `.ics`; host changes time; reminder resc
 | ID | Task | Acceptance |
 |---|---|---|
 | T-W6.01 | Profile API | `GET /users/{username}` by `profile_visibility`; `/stats` (heatmap counts, category mix); `/history` cursor; show-up rate self only (D-09) |
-| T-W6.02 | Media upload | `media_files`; avatar and banner endpoints; Pillow re-encode WebP, EXIF stripped (INV-23 tests) |
+| T-W6.02 | Media upload | `media_files`; avatar and banner endpoints; Pillow re-encode WebP, EXIF stripped (INV-23 tests). The media module reads and writes through a `Storage` interface: local disk first; swapping to S3-compatible object storage changes configuration only |
 | T-W6.03 | Profile page and edit | Banner, avatar, member since, current groups, tabs Groups, History, Stats (ECharts heatmap, radar); edit modal with crop |
 | T-W6.04 | History and dashboard | `/history` filters; Join again or Host again (prefills create); Settings > Dashboard |
 | T-W6.05 | Share profile | `/u/:username` OG; username change once per 30 days; 90-day redirect |
@@ -111,6 +111,7 @@ Exit: crop a new avatar; logged-out browser sees exactly what visibility allows.
 | T-W7.03 | Privacy | `profile_visibility`, `invite_policy` enforced server-side with tests |
 | T-W7.04 | Translation | All strings zh-CN and ms; long-string layout check |
 | T-W7.05 | Hardening audit | Authz matrix review, CSP and headers, rate limits, `docs/security/asvs-l1.md`, `pnpm audit`, `pip-audit`, axe and Lighthouse on all routes |
+| T-W7.06 | Google sign-in (P2, optional) | OAuth 2.0 + OIDC using `auth_identities` (§6); signing in with the same verified email as an existing account links it automatically |
 
 Exit: W1 to W7 E2E green in CI; no open high findings.
 
