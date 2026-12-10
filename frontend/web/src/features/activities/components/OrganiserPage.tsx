@@ -2,9 +2,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useState } from "react";
 import { restoreSession, signOut, type Profile } from "../../auth/api";
 import { ActivityAttendance } from "./ActivityAttendance";
-import { ActivityEditor, categories } from "./ActivityEditor";
+import { ActivityEditor } from "./ActivityEditor";
 import { ActivityRoster } from "./ActivityRoster";
-import { activityKeys, listActivities, type Activity, type Venue } from "../api";
+import { activityKeys, listActivities, useCategories, type Activity, type Venue } from "../api";
 import "./organiser.css";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -103,6 +103,7 @@ function Workspace({ profile }: { profile: Profile }) {
   const key = activityKeys.activities(profile.id);
   const [editor, setEditor] = useState<Activity | null | undefined>();
   const [notice, setNotice] = useState("");
+  const categories = useCategories().data ?? [];
   const activities = useInfiniteQuery({
     queryKey: key,
     initialPageParam: null as string | null,

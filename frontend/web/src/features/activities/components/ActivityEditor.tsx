@@ -6,16 +6,11 @@ import {
   createActivity,
   editActivity,
   getActivity,
+  useCategories,
   type Activity,
   type Venue,
 } from "../api";
 import { VenueMap, type Point } from "./VenueMap";
-
-export const categories = [
-  { id: "498d10d3-df01-4dec-a2bc-2c181696f57c", name: "Futsal" },
-  { id: "c619b919-e3e0-4168-b1d6-a2361830a622", name: "Badminton" },
-  { id: "780a5b6b-4ec2-43e2-bd2c-ccd937ca8cb0", name: "Board games" },
-] as const;
 
 const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -47,6 +42,8 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
   const [dirty, setDirty] = useState(!activity);
   const [formError, setFormError] = useState("");
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const categoryQuery = useCategories();
+  const categories = categoryQuery.data?.filter((category) => category.is_pilot);
 
   const mutation = useMutation({
     mutationFn: ({ run }: { run: () => Promise<Activity>; notice: string }) => run(),
@@ -78,6 +75,10 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
     event.preventDefault();
     if (busy || !editable || stale) return;
     setFormError("");
+    if (!categories) {
+      setFormError("Categories have not loaded yet. Retry loading them, then save.");
+      return;
+    }
     const data = new FormData(event.currentTarget);
     const value = (key: string) => String(data.get(key) ?? "");
     try {
@@ -185,20 +186,46 @@ export function ActivityEditor({ activity, venues, onSaved, onClose }: EditorPro
           </label>
           <label>
             Category
-            <select name="category" defaultValue={activity?.category_id ?? ""} required>
+            {/* Remount when the options arrive so defaultValue selects the current category. */}
+            <select
+              key={categories ? "loaded" : "pending"}
+              name="category"
+              defaultValue={activity?.category_id ?? ""}
+              disabled={!categories}
+              required
+            >
               <option value="" disabled>
-                Choose a category
+                {categories
+                  ? "Choose a category"
+                  : categoryQuery.isError
+                    ? "Categories unavailable"
+                    : "Loading categories…"}
               </option>
-              {activity && !categories.some(({ id }) => id === activity.category_id) && (
-                <option value={activity.category_id}>Current category</option>
-              )}
-              {categories.map((category) => (
+              {categories &&
+                activity &&
+                !categories.some(({ id }) => id === activity.category_id) && (
+                  <option value={activity.category_id}>Current category</option>
+                )}
+              {categories?.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
                 </option>
               ))}
             </select>
           </label>
+          {categoryQuery.isError && (
+            <p className="span-two organiser-alert" role="alert">
+              Could not load categories.{" "}
+              <button
+                type="button"
+                className="organiser-button secondary-button"
+                disabled={categoryQuery.isFetching}
+                onClick={() => void categoryQuery.refetch()}
+              >
+                Retry
+              </button>
+            </p>
+          )}
           <label className="span-two">
             Description
             <textarea name="description" defaultValue={activity?.description} rows={3} />

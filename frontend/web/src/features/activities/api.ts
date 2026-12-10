@@ -1,9 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { api, browserMutation, restoreSession, type Schemas } from "../../lib/api";
 
 export type Activity = Schemas["ActivityView"];
 export type CreateActivity = Schemas["ActivityCreate"];
 export type ActivityPatch = Schemas["ActivityPatch"];
 export type Venue = Schemas["VenueView"];
+export type Category = Schemas["CategoryView"];
 export type AttendanceEntry = Schemas["AttendanceEntry"];
 export type AttendanceUpdate = Schemas["VerifyAttendance"] | Schemas["MarkRemainingPresent"];
 
@@ -20,6 +22,7 @@ export const activityKeys = {
   allAttendance: ["organiser-attendance"] as const,
   attendance: (organiserId: string, activityId: string) =>
     ["organiser-attendance", organiserId, activityId] as const,
+  categories: ["categories"] as const,
 };
 
 export class ActivityRequestError extends Error {
@@ -128,4 +131,18 @@ export function changeStatus(activity: Activity, action: "publish" | "cancel"): 
       }),
     ),
   );
+}
+
+/** All active categories in display order (GET /api/v1/categories, public and cacheable). */
+export async function listCategories(signal: AbortSignal): Promise<Category[]> {
+  return (await request(() => api.GET("/api/v1/categories", { signal }))).items;
+}
+
+/** Categories from the API; the server caches them for an hour, so the client does too. */
+export function useCategories() {
+  return useQuery({
+    queryKey: activityKeys.categories,
+    queryFn: ({ signal }) => listCategories(signal),
+    staleTime: 60 * 60_000,
+  });
 }
