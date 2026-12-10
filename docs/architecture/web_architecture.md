@@ -88,8 +88,10 @@ frontend/shared/
 | Settings (modal) | `/settings/account|dashboard|appearance|security|language` | W1 to W7 |
 | Check-in | `/checkin/:token` | W8 |
 | Admin | `/admin/*` (admin or researcher) | W8 |
+| Service status (operations page) | `/status` | existing (kept in T-W1.01) |
 
-Public: auth pages, `/a/:slug`, `/u/:username`, `/checkin/:token` (redirects to login).
+Public: auth pages, `/a/:slug`, `/u/:username`, `/checkin/:token` (redirects to login), `/status`
+(operations page, no sign-in).
 
 Existing console mapping: activity draft form -> CreateActivityDialog; organiser list ->
 Profile/History "Hosting"; roster, edit, attendance verification -> `/a/:slug/manage`;
