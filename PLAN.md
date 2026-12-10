@@ -15,8 +15,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04, T-W1.08 and T-W1.09 done. Next:
-  **T-W1.05** email verification (paused, plan kept), then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9 before
-  the tasks they touch).
+  **T-W1.05** email verification ([ExecPlan](docs/plans/t-w1.05.md) approved 2026-12-11, in
+  progress), then T-W1.10 import-linter, then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9
+  before the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -74,8 +75,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
     (`realtime/router.py:72-90`, `docs/agent-audit.md` #8): fixed in **T-W4.02** (`/ws/me`). Do
     not copy the pattern before then.
   - Backend module boundaries with import-linter (a module exposes only `service`, `schemas`,
-    `exceptions`; §5.3 directions as contracts): **T-W1.05**, the first W1 task that changes
-    backend modules, before more modules are added.
+    `exceptions`; §5.3 directions as contracts): **T-W1.10** (owner moved it out of T-W1.05 on
+    2026-12-11), before more modules are added.
   - Review every SQL string built with an f-string; move any outside input to bind parameters:
     **T-W7.05** hardening audit.
   - Root `package.json` scripts: done in T-W1.01.
@@ -139,7 +140,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 paused | T-W1.06 todo | T-W1.07 todo
+W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 doing | T-W1.10 todo | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
@@ -210,7 +211,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-10 | T-W0.04 | Web lint guardrails, Vitest/MSW, Playwright+axe; CI web+foundation green | T-W0.06
 2026-12-10 | T-W0.06 | Reduced: integration on by default, CI fails on skipped ones; 147 | T-W1.01
 2026-12-10 | T-W1.01 | Router, features/, categories from API, map removed, LEGACY empty | T-W1.02
 2026-12-10 | docs    | D-12 unified users; T-W3.01 venue decisions; editor change cancelled | D-12 review
@@ -220,4 +220,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W1.08 | Glass tokens and primitives, sidebar shell, For You, sign-in; 252 web, 20 e2e | T-W1.05
 2026-12-10 | T-W1.09 | D-14 monochrome tokens, GatherX wordmark, ListGroup/ListRow; 296 web, 20 e2e | T-W1.05
 2026-12-10 | docs    | ADR 0011, system_design 3.1, D-15; T-W3.07, T-W4.05, T-W6.06 added | T-W1.05
+2026-12-10 | T-W1.05 | ExecPlan drafted; checked five-item phone nav and cleared scratchpad | Owner review
 ```
