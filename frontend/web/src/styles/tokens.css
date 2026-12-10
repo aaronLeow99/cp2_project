@@ -19,6 +19,7 @@
   --success: #166534;
   --warning: #92400e;
   --danger: #b91c1c;
+  --overlay: rgb(15 20 25 / 0.5);
 
   /* Category covers, keyed by categories.cover_color_key. */
   --cover-orange-bg: #ffedd5;
@@ -66,6 +67,7 @@
   --success: #4ade80;
   --warning: #fbbf24;
   --danger: #f87171;
+  --overlay: rgb(0 0 0 / 0.65);
 
   --cover-orange-bg: #431407;
   --cover-orange-fg: #fdba74;

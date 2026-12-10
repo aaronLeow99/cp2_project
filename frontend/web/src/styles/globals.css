@@ -24,6 +24,7 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-overlay: var(--overlay);
   --color-cover-orange: var(--cover-orange-bg);
   --color-cover-orange-fg: var(--cover-orange-fg);
   --color-cover-green: var(--cover-green-bg);
