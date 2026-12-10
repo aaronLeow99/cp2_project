@@ -53,6 +53,7 @@ def actors() -> Iterator[Actors]:
                     email=f"{user_id}@example.com",
                     password_hash="fixture",
                     display_name="Activity test account",
+                    email_verified_at=datetime.now(UTC),  # as backfilled by migration 0012
                 )
             )
             session.flush()

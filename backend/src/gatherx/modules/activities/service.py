@@ -34,7 +34,7 @@ from gatherx.modules.activities.schemas import (
     RegionView,
     VenueView,
 )
-from gatherx.modules.users.service import get_account_roles
+from gatherx.modules.users.service import get_account_roles, require_verified_email
 from gatherx.outbox.repository import enqueue_activity_update
 
 
@@ -158,6 +158,7 @@ def list_categories(session: Session) -> CategoryList:
 def create_activity(session: Session, user_id: UUID, data: ActivityCreate) -> ActivityView:
     with session.begin():
         _require_organiser(session, user_id)
+        require_verified_email(session, user_id)
         venue_id = repository.add_venue(session, data.venue) if data.venue else data.venue_id
         assert venue_id is not None
         _check_references(session, data.category_id, venue_id)

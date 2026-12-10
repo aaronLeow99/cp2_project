@@ -99,6 +99,7 @@ def organiser() -> Iterator[tuple[TestClient, dict[str, str], UUID]]:
                 email=f"{user_id}@example.com",
                 password_hash="fixture",
                 display_name="Region test organiser",
+                email_verified_at=datetime.now(UTC),  # as backfilled by migration 0012
             )
         )
         session.flush()

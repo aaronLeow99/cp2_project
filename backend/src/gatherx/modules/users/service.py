@@ -40,6 +40,12 @@ class DeviceRegistrationConflict(ApiError):
     message = "This device could not be registered for this account"
 
 
+class EmailNotVerified(ApiError):
+    status = 403
+    code = "EMAIL_NOT_VERIFIED"
+    message = "Verify your email address first"
+
+
 class DeviceNotFound(ApiError):
     status = 404
     code = "DEVICE_NOT_FOUND"
@@ -150,6 +156,12 @@ def _active_user(session: Session, user_id: UUID, *, lock: bool = False) -> User
     return user
 
 
+def require_verified_email(session: Session, user_id: UUID) -> None:
+    """Gate for creating an activity (system_design §15.1). Raises EmailNotVerified."""
+    if _active_user(session, user_id).email_verified_at is None:
+        raise EmailNotVerified
+
+
 def get_account_roles(session: Session, user_id: UUID) -> frozenset[Role]:
     _active_user(session, user_id)
     return frozenset(Role(role) for role in repository.read_roles(session, user_id))
@@ -167,6 +179,7 @@ def _profile(session: Session, user: User) -> Profile:
     return Profile(
         id=user.id,
         email=user.email,
+        email_verified=user.email_verified_at is not None,
         display_name=user.display_name,
         roles=[Role(role) for role in repository.read_roles(session, user.id)],
         interests=[

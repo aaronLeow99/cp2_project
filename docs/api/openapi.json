@@ -1072,6 +1072,10 @@
             "title": "Email",
             "type": "string"
           },
+          "email_verified": {
+            "title": "Email Verified",
+            "type": "boolean"
+          },
           "home_point": {
             "anyOf": [
               {
@@ -1105,6 +1109,7 @@
         "required": [
           "id",
           "email",
+          "email_verified",
           "display_name",
           "roles",
           "interests",

@@ -935,6 +935,8 @@ export interface components {
             display_name: string;
             /** Email */
             email: string;
+            /** Email Verified */
+            email_verified: boolean;
             home_point: components["schemas"]["HomePoint"] | null;
             /**
              * Id

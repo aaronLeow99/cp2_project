@@ -92,6 +92,7 @@ class Consent(BaseModel):
 class Profile(BaseModel):
     id: UUID
     email: str
+    email_verified: bool
     display_name: str
     roles: list[Role]
     interests: list[Interest]
