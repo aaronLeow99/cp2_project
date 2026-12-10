@@ -1,15 +1,11 @@
-import { createApiClient, type components } from "@gatherx/api-client";
-import { browserMutation, restoreSession } from "../session";
+import { api, browserMutation, restoreSession, type Schemas } from "../lib/api";
 
-type Schemas = components["schemas"];
 export type Activity = Schemas["ActivityView"];
 export type CreateActivity = Schemas["ActivityCreate"];
 export type ActivityPatch = Schemas["ActivityPatch"];
 export type Venue = Schemas["VenueView"];
 export type AttendanceEntry = Schemas["AttendanceEntry"];
 export type AttendanceUpdate = Schemas["VerifyAttendance"] | Schemas["MarkRemainingPresent"];
-
-const api = createApiClient(window.location.origin);
 
 type Result<T> = { data?: T; error?: Schemas["ErrorEnvelope"]; response: Response };
 

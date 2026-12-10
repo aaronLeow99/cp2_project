@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AuthPage } from "./AuthPage";
-import { server } from "./test/server";
+import { server } from "../../../test/server";
 
 const CSRF = "test-csrf-token";
 const profile = {

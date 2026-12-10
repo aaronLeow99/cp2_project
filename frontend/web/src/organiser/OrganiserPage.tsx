@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { restoreSession, signOut, type Profile } from "../session";
+import { restoreSession, signOut, type Profile } from "../features/auth/api";
 import { ActivityAttendance } from "./ActivityAttendance";
 import { ActivityEditor, categories } from "./ActivityEditor";
 import { ActivityRoster } from "./ActivityRoster";

@@ -1,10 +1,16 @@
 import { createApiClient, type components } from "@gatherx/api-client";
 
-type Profile = components["schemas"]["Profile"];
-type Credentials = components["schemas"]["Credentials"];
-type Registration = components["schemas"]["Registration"];
+/**
+ * The browser's single API client and session plumbing: CSRF header, cross-tab session lock and
+ * the single-flight refresh. Tokens live in httpOnly cookies; this module never reads them.
+ * Feature code calls the backend through src/features/<feature>/api.ts, which uses these helpers.
+ */
 
-const api = createApiClient(window.location.origin);
+export type Schemas = components["schemas"];
+export type Profile = Schemas["Profile"];
+
+export const api = createApiClient(window.location.origin);
+
 const browserHeaders = { "X-GatherX-Client": "web" } as const;
 const csrfCookiePrefix = "__Host-gatherx-csrf=";
 const sessionLock = "gatherx:web-session";
@@ -31,19 +37,22 @@ async function mutationHeaders() {
   return { ...browserHeaders, "X-CSRF-Token": csrf };
 }
 
+/** Runs a state-changing request under the session lock with the CSRF headers. */
 export function browserMutation<T>(
   send: (headers: Record<string, string>) => Promise<T>,
 ): Promise<T> {
   return withSessionLock(async () => send(await mutationHeaders()));
 }
 
-async function getProfile(): Promise<Profile | null> {
+/** The signed-in profile, or null when the access cookie is missing or expired. */
+export async function getProfile(): Promise<Profile | null> {
   const { data, response } = await api.GET("/api/v1/users/me");
   if (response.status === 401) return null;
   if (!data) throw new Error("Could not load your account. Try again.");
   return data;
 }
 
+/** Loads the profile, refreshing the session once if needed. Concurrent callers share one run. */
 export function restoreSession(): Promise<Profile | null> {
   if (!refreshInFlight) {
     refreshInFlight = withSessionLock(async () => {
@@ -63,42 +72,3 @@ export function restoreSession(): Promise<Profile | null> {
   }
   return refreshInFlight;
 }
-
-export function signIn(data: Credentials): Promise<Profile> {
-  return withSessionLock(async () => {
-    const { response } = await api.POST("/api/v1/auth/login", {
-      body: data,
-      headers: await mutationHeaders(),
-    });
-    if (response.status === 401) throw new Error("Check your email and password and try again.");
-    if (response.status === 429) throw new Error("Too many attempts. Wait a minute and try again.");
-    if (response.status !== 204) throw new Error("Could not sign you in. Try again.");
-    const profile = await getProfile();
-    if (!profile) throw new Error("The browser did not keep the session cookie.");
-    return profile;
-  });
-}
-
-export function register(data: Registration): Promise<void> {
-  return withSessionLock(async () => {
-    const { response } = await api.POST("/api/v1/auth/register", {
-      body: data,
-      headers: await mutationHeaders(),
-    });
-    if (response.status === 422)
-      throw new Error("Enter a valid email and a password of at least 12 characters.");
-    if (response.status === 429) throw new Error("Too many attempts. Wait a minute and try again.");
-    if (response.status !== 202) throw new Error("Could not create your account. Try again.");
-  });
-}
-
-export function signOut(): Promise<void> {
-  return withSessionLock(async () => {
-    const { response } = await api.POST("/api/v1/auth/logout", {
-      headers: await mutationHeaders(),
-    });
-    if (response.status !== 204) throw new Error("Could not sign you out. Try again.");
-  });
-}
-
-export type { Profile };
