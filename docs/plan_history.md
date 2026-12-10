@@ -32,3 +32,4 @@
 | 2026-12-10 | docs | ADR 0010 web-first; docs v3.0; web track W0 to W8 | T-W0.01 |
 | 2026-12-10 | T-W0.01 | Snapshot af2b032 pushed (wip/phases-2-6); docs on web/t-w0 | T-W0.02 |
 | 2026-12-10 | T-W0.02 | Baseline audit; R05 consistent; 7 open questions; no drift | T-W0.03 |
+| 2026-12-10 | T-W0.03 | 0010 regions, 12 categories, venue areas; /regions /categories | T-W0.05 |

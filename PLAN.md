@@ -14,9 +14,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04 and T-W1.08 done. Now: **T-W1.09**
-  monochrome palette and wordmark (D-14). Then **T-W1.05** email verification (paused, plan
-  kept), then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9 before
+- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04, T-W1.08 and T-W1.09 done. Next:
+  **T-W1.05** email verification (paused, plan kept), then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9 before
   the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
@@ -94,6 +93,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `brand-panel`, all 8 cover pairs, and tokens not in web_architecture §8: `input` (3:1 control border), `overlay`, `primary-hover`, `danger-hover`,
   `qr-bg`, `qr-fg` (a QR stays dark on white in both themes). `src/styles/tokens.test.ts`
   enforces 4.5:1 text (3:1 borders) in both themes, including text on glass and the brand panel.
+- T-W1.09 (D-14): the rail wordmark is 14 px in the 80 px rail (4 px spare; widen the rail to
+  96 px if it reads too small). Disabled list rows stay focusable (`aria-disabled`); menu rows use
+  the unstyled `DropdownMenuRowItem` inside `ListRow asChild`. `docs/design/refs/sample/proto-1.png`
+  and `proto-2.png` stay untracked (not asked to commit; proto-2 holds third-party photos).
 - CSS hex colours are allowed only in `tokens.css`; the exemption list is empty since T-W1.08.
   Only Noto Sans SC 400 is bundled (about 100 kB CSS per weight).
 - T-W1.08 limits: menus use CSS keyframes, so closing and reopening mid-animation restarts the
@@ -131,7 +134,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 in_progress | T-W1.05 paused | T-W1.06 todo | T-W1.07 todo
+W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 paused | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo
@@ -201,7 +204,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-10 | T-W0.03 | 0010 regions, 12 categories, venue areas; /regions /categories   | T-W0.05
 2026-12-10 | T-W0.05 | 0011 schedule_version, task rsvp_version, re-keyed tasks; 144 tests | T-W0.04
 2026-12-10 | T-W0.04 | Web lint guardrails, Vitest/MSW, Playwright+axe; CI web+foundation green | T-W0.06
 2026-12-10 | T-W0.06 | Reduced: integration on by default, CI fails on skipped ones; 147 | T-W1.01
@@ -211,4 +213,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W1.03 | @gatherx/i18n en/zh-CN/ms, i18next, lib/time.ts, UI text lint; 168 web | T-W1.04
 2026-12-10 | T-W1.04 | Old console removed (D-12); guards, /login, shell; 196 web, 14 e2e | T-W1.08
 2026-12-10 | T-W1.08 | Glass tokens and primitives, sidebar shell, For You, sign-in; 252 web, 20 e2e | T-W1.05
+2026-12-10 | T-W1.09 | D-14 monochrome tokens, GatherX wordmark, ListGroup/ListRow; 296 web, 20 e2e | T-W1.05
 ```
