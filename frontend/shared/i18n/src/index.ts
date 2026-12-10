@@ -4,15 +4,18 @@
 import enAuth from "../en/auth.json";
 import enCommon from "../en/common.json";
 import enErrors from "../en/errors.json";
+import enNav from "../en/nav.json";
 import enStatus from "../en/status.json";
 import msAuth from "../ms/auth.json";
 import msCommon from "../ms/common.json";
 import msErrors from "../ms/errors.json";
+import msNav from "../ms/nav.json";
 import msStatus from "../ms/status.json";
 import reviewList from "../review.json";
 import zhAuth from "../zh-CN/auth.json";
 import zhCommon from "../zh-CN/common.json";
 import zhErrors from "../zh-CN/errors.json";
+import zhNav from "../zh-CN/nav.json";
 import zhStatus from "../zh-CN/status.json";
 
 export const supportedLocales = ["en", "zh-CN", "ms"] as const;
@@ -27,11 +30,12 @@ export const localeNames: Record<Locale, string> = {
   ms: "Bahasa Melayu",
 };
 
-const en = { common: enCommon, auth: enAuth, status: enStatus, errors: enErrors };
+const en = { common: enCommon, nav: enNav, auth: enAuth, status: enStatus, errors: enErrors };
 export type Resources = typeof en;
 /** Every namespace, as a tuple so typed `t` accepts `namespace:key` for each of them. */
 export const namespaces = [
   "common",
+  "nav",
   "auth",
   "status",
   "errors",
@@ -39,8 +43,8 @@ export const namespaces = [
 
 export const resources: Record<Locale, Resources> = {
   en,
-  "zh-CN": { common: zhCommon, auth: zhAuth, status: zhStatus, errors: zhErrors },
-  ms: { common: msCommon, auth: msAuth, status: msStatus, errors: msErrors },
+  "zh-CN": { common: zhCommon, nav: zhNav, auth: zhAuth, status: zhStatus, errors: zhErrors },
+  ms: { common: msCommon, nav: msNav, auth: msAuth, status: msStatus, errors: msErrors },
 };
 
 /** Keys awaiting human review, as `namespace:dotted.key`, per locale. */

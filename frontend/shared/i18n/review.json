@@ -18,6 +18,9 @@
     "auth:title.signIn",
     "auth:title.welcome",
     "common:appName",
+    "common:comingSoon",
+    "common:forbidden.home",
+    "common:forbidden.title",
     "common:home",
     "common:loading",
     "common:pleaseWait",
@@ -34,6 +37,7 @@
     "errors:session.prepareFailed",
     "errors:session.profileFailed",
     "errors:session.refreshFailed",
+    "nav:forYou",
     "status:checking",
     "status:title",
     "status:unavailable"

@@ -1,7 +1,9 @@
-import { createBrowserRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import { useAppTranslation } from "../lib/i18n";
-import { HomeRoute } from "../routes/HomeRoute";
+import { ForYouRoute } from "../routes/ForYouRoute";
+import { LoginRoute } from "../routes/LoginRoute";
 import { StatusRoute } from "../routes/StatusRoute";
+import { RequireAuth } from "./guards";
 
 function Loading() {
   const { t } = useAppTranslation();
@@ -18,8 +20,10 @@ export const routes: RouteObject[] = [
     // Pathless root: shows the loading text while a lazy route loads on first visit.
     hydrateFallbackElement: <Loading />,
     children: [
-      { path: "/", element: <HomeRoute /> },
+      { path: "/login", element: <LoginRoute /> },
       { path: "/status", element: <StatusRoute /> },
+      // Signed-in pages.
+      { element: <RequireAuth />, children: [{ path: "/", element: <ForYouRoute /> }] },
       // Dev-only gallery; the condition is false in production builds, so the chunk is dropped.
       ...(import.meta.env.DEV
         ? [
@@ -29,7 +33,7 @@ export const routes: RouteObject[] = [
             },
           ]
         : []),
-      { path: "*", element: <HomeRoute /> },
+      { path: "*", element: <Navigate replace to="/" /> },
     ],
   },
 ];

@@ -20,12 +20,40 @@ function renderAt(path: string) {
 }
 
 describe("app routes", () => {
-  it("renders the sign-in form at /", async () => {
+  it("sends a signed-out visitor from / to the sign-in form", async () => {
     server.use(
       http.get("*/api/v1/users/me", () => HttpResponse.json(unauthenticated, { status: 401 })),
     );
     renderAt("/");
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sign in to GatherX" })).toBeInTheDocument();
+  });
+
+  it("shows For You at / when signed in", async () => {
+    server.use(
+      http.get("*/api/v1/users/me", () =>
+        HttpResponse.json({
+          id: crypto.randomUUID(),
+          email: "ada@example.com",
+          display_name: "Ada",
+          roles: ["participant"],
+          interests: [],
+          home_point: null,
+          consents: [],
+        }),
+      ),
+    );
+    renderAt("/");
+    expect(await screen.findByRole("heading", { name: "For You" })).toBeInTheDocument();
+    expect(screen.getByText("Coming soon")).toBeInTheDocument();
+  });
+
+  it("sends unknown paths to /", async () => {
+    server.use(
+      http.get("*/api/v1/users/me", () => HttpResponse.json(unauthenticated, { status: 401 })),
+    );
+    renderAt("/no-such-page");
+    expect(await screen.findByRole("heading", { name: "Sign in to GatherX" })).toBeInTheDocument();
   });
 
   it("renders service readiness at /status and retries", async () => {

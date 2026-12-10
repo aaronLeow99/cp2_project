@@ -1,9 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AuthPage } from "./AuthPage";
 import { initI18n } from "../../../lib/i18n";
+import { renderWithProviders } from "../../../test/render";
 import { server } from "../../../test/server";
 
 const CSRF = "test-csrf-token";
@@ -32,9 +35,22 @@ function backend(login: (request: Request) => Response) {
   );
 }
 
-async function signIn() {
+/** The sign-in page at `path`, with stand-in pages to land on afterwards. */
+function renderLogin(path: string) {
+  const router = createMemoryRouter(
+    [
+      { path: "/login", element: <AuthPage /> },
+      { path: "/", element: <p>Home page</p> },
+      { path: "/a/friday-futsal", element: <p>Activity page</p> },
+    ],
+    { initialEntries: [path] },
+  );
+  renderWithProviders(<RouterProvider router={router} />);
+}
+
+async function signIn(path = "/login") {
   const user = userEvent.setup();
-  render(<AuthPage />);
+  renderLogin(path);
   await user.type(await screen.findByLabelText("Email address"), profile.email);
   await user.type(screen.getByLabelText("Password"), "correct horse battery");
   await user.click(await screen.findByRole("button", { name: "Sign in" }));
@@ -48,15 +64,26 @@ describe("AuthPage", () => {
     document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
   });
 
-  it("signs in with the CSRF header and shows the account", async () => {
+  it("signs in with the CSRF header and goes to ?next=", async () => {
     backend((request) =>
       request.headers.get("X-CSRF-Token") === CSRF
         ? new HttpResponse(null, { status: 204 })
         : HttpResponse.json({ error: { code: "CSRF_FAILED", message: "No." } }, { status: 403 }),
     );
-    await signIn();
-    expect(await screen.findByRole("heading", { name: "Welcome, Ada" })).toBeInTheDocument();
-    expect(screen.getByText(profile.email)).toBeInTheDocument();
+    await signIn("/login?next=%2Fa%2Ffriday-futsal");
+    expect(await screen.findByText("Activity page")).toBeInTheDocument();
+  });
+
+  it("ignores a ?next= that leaves the site", async () => {
+    backend(() => new HttpResponse(null, { status: 204 }));
+    await signIn("/login?next=https%3A%2F%2Fevil.example");
+    expect(await screen.findByText("Home page")).toBeInTheDocument();
+  });
+
+  it("sends a signed-in visitor straight on", async () => {
+    server.use(http.get("*/api/v1/users/me", () => HttpResponse.json(profile)));
+    renderLogin("/login?next=%2Fa%2Ffriday-futsal");
+    expect(await screen.findByText("Activity page")).toBeInTheDocument();
   });
 
   it("shows the server error when the credentials are rejected", async () => {
@@ -73,7 +100,7 @@ describe("AuthPage", () => {
     try {
       backend(() => HttpResponse.json(unauthenticated, { status: 401 }));
       const user = userEvent.setup();
-      render(<AuthPage />);
+      renderLogin("/login");
       await user.type(await screen.findByLabelText("电子邮箱"), profile.email);
       await user.type(screen.getByLabelText("密码"), "correct horse battery");
       await user.click(screen.getByRole("button", { name: "登录" }));

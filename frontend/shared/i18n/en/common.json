@@ -4,5 +4,10 @@
   "home": "GatherX home",
   "retry": "Retry",
   "systemStatus": "System status",
-  "pleaseWait": "Please wait…"
+  "pleaseWait": "Please wait…",
+  "comingSoon": "Coming soon",
+  "forbidden": {
+    "title": "You don't have access to this page",
+    "home": "Back to home"
+  }
 }

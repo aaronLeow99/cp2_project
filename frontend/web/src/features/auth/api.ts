@@ -1,7 +1,27 @@
-import { api, browserMutation, getProfile, type Profile, type Schemas } from "../../lib/api";
+import { useQuery } from "@tanstack/react-query";
+import {
+  api,
+  browserMutation,
+  getProfile,
+  restoreSession,
+  type Profile,
+  type Schemas,
+} from "../../lib/api";
 import { AppError } from "../../lib/errors";
 
 export { restoreSession, type Profile } from "../../lib/api";
+
+/** The signed-in profile, shared by the guards, the shell and the sign-in page. */
+export const sessionKeys = { session: ["auth", "session"] as const };
+
+/** The signed-in profile, or null when signed out (refreshes the session once if needed). */
+export function useSession() {
+  return useQuery({
+    queryKey: sessionKeys.session,
+    queryFn: () => restoreSession(),
+    staleTime: 60_000,
+  });
+}
 
 type Credentials = Schemas["Credentials"];
 type Registration = Schemas["Registration"];
