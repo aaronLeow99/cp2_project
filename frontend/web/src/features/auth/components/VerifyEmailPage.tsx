@@ -1,5 +1,7 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { emailOnlySchema, type EmailOnlyValues } from "@gatherx/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { FormEvent } from "react";
+import { useForm } from "react-hook-form";
 import { Link } from "react-router";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -8,33 +10,43 @@ import { AppError, errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { resendVerification, sessionKeys, useSession, verifyEmail } from "../api";
 import { useLinkToken } from "../hooks/useLinkToken";
-import { AUTH_TITLE, AuthLayout, TEXT_LINK } from "./AuthLayout";
+import { AUTH_TITLE, AuthLayout, FieldError, TEXT_LINK } from "./AuthLayout";
 
 /** Asks for a new verification link; prefilled with the signed-in address. */
 function ResendForm({ email }: { email: string }) {
   const { t } = useAppTranslation();
   const resend = useMutation({ mutationFn: resendVerification });
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    resend.mutate(String(new FormData(event.currentTarget).get("email") ?? "").trim());
-  }
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<EmailOnlyValues>({
+    resolver: zodResolver(emailOnlySchema),
+    defaultValues: { email },
+  });
 
   return (
     <>
       <p className="text-text-muted">{t("auth:verify.resendIntro")}</p>
-      <form onSubmit={submit} aria-busy={resend.isPending} className="flex flex-col gap-4">
+      <form
+        onSubmit={handleSubmit((values) => resend.mutate(values.email))}
+        noValidate
+        aria-busy={resend.isPending}
+        className="flex flex-col gap-4"
+      >
         <div className="flex flex-col gap-2">
           <Label htmlFor="verify-email">{t("auth:field.email")}</Label>
           <Input
             id="verify-email"
-            name="email"
             type="email"
             autoComplete="email"
-            defaultValue={email}
             maxLength={254}
             required
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? "verify-email-error" : undefined}
+            {...register("email")}
           />
+          <FieldError id="verify-email-error" message={errors.email?.message} />
         </div>
         <Button type="submit" loading={resend.isPending} className="mt-2 w-full">
           {resend.isPending ? t("common:pleaseWait") : t("auth:verify.resend")}

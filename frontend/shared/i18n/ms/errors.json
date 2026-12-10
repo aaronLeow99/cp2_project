@@ -1,6 +1,6 @@
 {
   "auth": {
-    "badCredentials": "Semak e-mel dan kata laluan anda, kemudian cuba lagi.",
+    "badCredentials": "Semak e-mel atau nama pengguna dan kata laluan anda, kemudian cuba lagi.",
     "tooManyAttempts": "Terlalu banyak cubaan. Tunggu seminit dan cuba lagi.",
     "signInFailed": "Tidak dapat log masuk. Cuba lagi.",
     "cookieNotKept": "Pelayar tidak menyimpan kuki sesi.",
@@ -25,7 +25,7 @@
     "required": "Isi ruangan ini.",
     "tooLong": "Ini terlalu panjang.",
     "email": "Masukkan alamat e-mel yang sah.",
-    "newPassword": "Gunakan sekurang-kurangnya 12 aksara.",
+    "newPassword": "Kata laluan ini terlalu pendek.",
     "username": "Gunakan 3 hingga 20 huruf kecil, digit atau garis bawah.",
     "area": "Pilih kawasan anda.",
     "interests": "Pilih 1 hingga 5 aktiviti.",

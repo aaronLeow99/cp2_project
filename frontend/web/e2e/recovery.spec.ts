@@ -67,6 +67,18 @@ for (const width of [375, 768, 1440]) {
       });
     }
 
+    test(`sign-in field errors at ${width}px in ${scheme} have no axe violations`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/login");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(page.getByLabel("Email or username")).toBeFocused();
+      await expect(page.getByText("Fill in this field.")).toHaveCount(2);
+      await expectNoAxeViolations(page, width);
+    });
+
     test(`verification banner at ${width}px in ${scheme} has no axe violations`, async ({
       page,
     }) => {
@@ -84,7 +96,7 @@ for (const width of [375, 768, 1440]) {
 
 test("recovery is reachable by keyboard from the sign-in form", async ({ page }) => {
   await page.goto("/login");
-  await page.getByLabel("Email address").focus();
+  await page.getByLabel("Email or username").focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Forgot password?" })).toBeFocused();
   await page.keyboard.press("Enter");

@@ -20,6 +20,7 @@
     "auth:error.sessionCheck",
     "auth:field.displayName",
     "auth:field.email",
+    "auth:field.identifier",
     "auth:field.password",
     "auth:link.backToSignIn",
     "auth:link.forgotPassword",

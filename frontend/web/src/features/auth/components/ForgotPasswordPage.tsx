@@ -1,5 +1,7 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { emailOnlySchema, type EmailOnlyValues } from "@gatherx/schemas";
 import { useMutation } from "@tanstack/react-query";
-import type { FormEvent } from "react";
+import { useForm } from "react-hook-form";
 import { Link } from "react-router";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -7,17 +9,20 @@ import { Label } from "../../../components/ui/label";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { forgotPassword } from "../api";
-import { AUTH_TITLE, AuthLayout, TEXT_LINK } from "./AuthLayout";
+import { AUTH_TITLE, AuthLayout, FieldError, TEXT_LINK } from "./AuthLayout";
 
 /** /forgot-password: asks for a reset link. The answer is the same for every address. */
 export function ForgotPasswordPage() {
   const { t } = useAppTranslation();
   const request = useMutation({ mutationFn: forgotPassword });
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    request.mutate(String(new FormData(event.currentTarget).get("email") ?? "").trim());
-  }
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<EmailOnlyValues>({
+    resolver: zodResolver(emailOnlySchema),
+    defaultValues: { email: "" },
+  });
 
   return (
     <AuthLayout>
@@ -26,7 +31,8 @@ export function ForgotPasswordPage() {
       </h1>
       <p className="text-text-muted">{t("auth:recovery.intro")}</p>
       <form
-        onSubmit={submit}
+        onSubmit={handleSubmit(({ email }) => request.mutate(email))}
+        noValidate
         aria-labelledby="forgot-title"
         aria-busy={request.isPending}
         className="flex flex-col gap-4"
@@ -35,12 +41,15 @@ export function ForgotPasswordPage() {
           <Label htmlFor="forgot-email">{t("auth:field.email")}</Label>
           <Input
             id="forgot-email"
-            name="email"
             type="email"
             autoComplete="email"
             maxLength={254}
             required
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? "forgot-email-error" : undefined}
+            {...register("email")}
           />
+          <FieldError id="forgot-email-error" message={errors.email?.message} />
         </div>
         <Button type="submit" loading={request.isPending} className="mt-2 w-full">
           {request.isPending ? t("common:pleaseWait") : t("auth:recovery.action")}

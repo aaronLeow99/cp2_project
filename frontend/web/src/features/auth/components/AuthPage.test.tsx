@@ -86,7 +86,7 @@ function renderLogin(path: string, catalogue: "ok" | "error" = "ok") {
 async function signIn(path = "/login") {
   const user = userEvent.setup();
   renderLogin(path);
-  await user.type(await screen.findByLabelText("Email address"), profile.email);
+  await user.type(await screen.findByLabelText("Email or username"), profile.email);
   await user.type(screen.getByLabelText("Password"), "correct horse battery");
   await user.click(await screen.findByRole("button", { name: "Sign in" }));
 }
@@ -125,7 +125,7 @@ describe("AuthPage", () => {
     backend(() => HttpResponse.json(unauthenticated, { status: 401 }));
     await signIn();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Check your email and password and try again.",
+      "Check your email or username and password and try again.",
     );
     expect(screen.getByRole("heading", { name: "Sign in to GatherX" })).toBeInTheDocument();
   });
@@ -187,10 +187,12 @@ describe("AuthPage", () => {
       backend(() => HttpResponse.json(unauthenticated, { status: 401 }));
       const user = userEvent.setup();
       renderLogin("/login");
-      await user.type(await screen.findByLabelText("电子邮箱"), profile.email);
+      await user.type(await screen.findByLabelText("电子邮箱或用户名"), profile.email);
       await user.type(screen.getByLabelText("密码"), "correct horse battery");
       await user.click(screen.getByRole("button", { name: "登录" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("请检查邮箱和密码后重试。");
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "请检查邮箱或用户名以及密码后重试。",
+      );
       expect(screen.getByRole("heading", { name: "登录 GatherX" })).toBeInTheDocument();
       // The brand panel's wordmark is never translated (D-14).
       expect(screen.getByText("GatherX")).toBeInTheDocument();
@@ -228,5 +230,79 @@ describe("AuthPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Registration submitted. Check your email for a verification link, then sign in.",
     );
+  });
+
+  it.each([
+    ["an email address", "ada@example.com", { email: "ada@example.com" }],
+    ["a username", "Ada_1", { username: "Ada_1" }],
+  ])("sends %s from the one sign-in field as that identifier", async (_, typed, identifier) => {
+    let body: unknown;
+    backend(() => new HttpResponse(null, { status: 204 }));
+    server.use(
+      http.post("*/api/v1/auth/login", async ({ request }) => {
+        body = await request.json();
+        return new HttpResponse(null, { status: 401 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderLogin("/login");
+    await user.type(await screen.findByLabelText("Email or username"), typed);
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("alert");
+    expect(body).toEqual({ ...identifier, password: "correct horse battery" });
+  });
+
+  it("shows translated errors under empty fields, focuses the first and sends nothing", async () => {
+    let sent = false;
+    backend(() => {
+      sent = true;
+      return new HttpResponse(null, { status: 204 });
+    });
+    const user = userEvent.setup();
+    renderLogin("/login");
+    await user.click(await screen.findByRole("button", { name: "Sign in" }));
+    const identifier = screen.getByLabelText("Email or username");
+    await waitFor(() => expect(identifier).toHaveFocus());
+    expect(identifier).toHaveAttribute("aria-invalid", "true");
+    expect(identifier).toHaveAccessibleDescription("Fill in this field.");
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Fill in this field.");
+    expect(sent).toBe(false);
+  });
+
+  it("checks the register fields like the backend before sending", async () => {
+    let sent = false;
+    server.use(
+      http.post("*/api/v1/auth/register", () => {
+        sent = true;
+        return HttpResponse.json({ status: "accepted" }, { status: 202 });
+      }),
+    );
+    backend(() => new HttpResponse(null, { status: 204 }));
+    const user = userEvent.setup();
+    renderLogin("/signup");
+    await user.type(await screen.findByLabelText("Display name"), "Ada");
+    await user.type(screen.getByLabelText("Email address"), "not-an-address");
+    await user.type(screen.getByLabelText("Password"), "short");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByLabelText("Email address")).toHaveAccessibleDescription(
+      "Enter a valid email address.",
+    );
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+      "Use at least 12 characters. This password is too short.",
+    );
+    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+    expect(sent).toBe(false);
+  });
+
+  it("carries an email address between the sign-in and register forms", async () => {
+    backend(() => new HttpResponse(null, { status: 204 }));
+    const user = userEvent.setup();
+    renderLogin("/login");
+    await user.type(await screen.findByLabelText("Email or username"), profile.email);
+    await user.click(screen.getByRole("button", { name: "Create an account" }));
+    expect(screen.getByLabelText("Email address")).toHaveValue(profile.email);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(screen.getByLabelText("Email or username")).toHaveValue(profile.email);
   });
 });

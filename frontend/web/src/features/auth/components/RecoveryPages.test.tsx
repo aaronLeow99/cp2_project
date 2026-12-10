@@ -78,6 +78,19 @@ afterEach(() => {
 });
 
 describe("ForgotPasswordPage", () => {
+  it("shows an invalid address under the field and sends nothing", async () => {
+    const calls = backend();
+    const user = userEvent.setup();
+    renderAt("/forgot-password");
+    await user.type(screen.getByLabelText("Email address"), "ada.example.com");
+    await user.click(screen.getByRole("button", { name: "Send reset link" }));
+    const field = screen.getByLabelText("Email address");
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("Enter a valid email address.");
+    expect(calls).toEqual([]);
+  });
+
   it("asks for a reset link with the CSRF header and shows the same notice for any address", async () => {
     const calls = backend();
     const user = userEvent.setup();
@@ -119,6 +132,19 @@ describe("ForgotPasswordPage", () => {
 });
 
 describe("ResetPasswordPage", () => {
+  it("asks for a long enough password before sending", async () => {
+    const calls = backend();
+    const user = userEvent.setup();
+    renderAt(`/reset-password#token=${TOKEN}`);
+    await user.type(screen.getByLabelText("New password"), "short");
+    await user.type(screen.getByLabelText("Confirm new password"), "short");
+    await user.click(screen.getByRole("button", { name: "Reset password" }));
+    expect(screen.getByLabelText("New password")).toHaveAccessibleDescription(
+      "Use at least 12 characters. This password is too short.",
+    );
+    expect(calls).toEqual([]);
+  });
+
   it("takes the token from the fragment, removes it, and resets the password", async () => {
     const calls = backend();
     const user = userEvent.setup();
@@ -225,6 +251,17 @@ describe("VerifyEmailPage", () => {
       csrf: CSRF,
       body: { email: "ada@example.com" },
     });
+  });
+
+  it("checks the resend address before sending", async () => {
+    const calls = backend();
+    const user = userEvent.setup();
+    renderAt("/verify-email");
+    await user.click(screen.getByRole("button", { name: "Resend verification email" }));
+    expect(screen.getByLabelText("Email address")).toHaveAccessibleDescription(
+      "Fill in this field.",
+    );
+    expect(calls).toEqual([]);
   });
 
   it("prefills the resend form for a signed-in user without a link", async () => {

@@ -1,6 +1,6 @@
 {
   "auth": {
-    "badCredentials": "Check your email and password and try again.",
+    "badCredentials": "Check your email or username and password and try again.",
     "tooManyAttempts": "Too many attempts. Wait a minute and try again.",
     "signInFailed": "Could not sign you in. Try again.",
     "cookieNotKept": "The browser did not keep the session cookie.",
@@ -25,7 +25,7 @@
     "required": "Fill in this field.",
     "tooLong": "This is too long.",
     "email": "Enter a valid email address.",
-    "newPassword": "Use at least 12 characters.",
+    "newPassword": "This password is too short.",
     "username": "Use 3 to 20 lowercase letters, digits or underscores.",
     "area": "Choose your area.",
     "interests": "Choose 1 to 5 activities.",

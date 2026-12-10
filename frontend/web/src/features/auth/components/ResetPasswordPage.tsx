@@ -1,5 +1,7 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { resetPasswordSchema, type ResetPasswordValues } from "@gatherx/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useForm } from "react-hook-form";
 import { Link } from "react-router";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -8,7 +10,7 @@ import { AppError, errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { resetPassword, sessionKeys } from "../api";
 import { useLinkToken } from "../hooks/useLinkToken";
-import { AUTH_TITLE, AuthLayout, TEXT_LINK } from "./AuthLayout";
+import { AUTH_TITLE, AuthLayout, FieldError, TEXT_LINK } from "./AuthLayout";
 
 /** Shown when the link has no token or the backend rejects it: ask for a new one. */
 function UnusableLink() {
@@ -30,7 +32,6 @@ export function ResetPasswordPage() {
   const { t } = useAppTranslation();
   const client = useQueryClient();
   const token = useLinkToken();
-  const [mismatch, setMismatch] = useState(false);
   const reset = useMutation({
     mutationFn: (password: string) => resetPassword(token ?? "", password),
     // The backend revoked every session and cleared this browser's cookies.
@@ -39,14 +40,14 @@ export function ResetPasswordPage() {
   const unusable =
     !token || (reset.error instanceof AppError && reset.error.key === "errors:auth.linkUnusable");
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const password = String(data.get("password") ?? "");
-    const same = password === String(data.get("confirm") ?? "");
-    setMismatch(!same);
-    if (same) reset.mutate(password);
-  }
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ResetPasswordValues>({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: { password: "", confirm: "" },
+  });
 
   return (
     <AuthLayout>
@@ -67,7 +68,8 @@ export function ResetPasswordPage() {
       ) : (
         <>
           <form
-            onSubmit={submit}
+            onSubmit={handleSubmit(({ password }) => reset.mutate(password))}
+            noValidate
             aria-labelledby="reset-title"
             aria-busy={reset.isPending}
             className="flex flex-col gap-4"
@@ -76,36 +78,36 @@ export function ResetPasswordPage() {
               <Label htmlFor="reset-password">{t("auth:reset.newPassword")}</Label>
               <Input
                 id="reset-password"
-                name="password"
                 type="password"
                 autoComplete="new-password"
-                aria-describedby="reset-password-note"
-                minLength={12}
                 maxLength={128}
                 required
+                aria-invalid={errors.password ? true : undefined}
+                aria-describedby={
+                  errors.password
+                    ? "reset-password-note reset-password-error"
+                    : "reset-password-note"
+                }
+                {...register("password")}
               />
               <p id="reset-password-note" className="text-sm text-text-muted">
                 {t("auth:passwordNote")}
               </p>
+              <FieldError id="reset-password-error" message={errors.password?.message} />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="reset-confirm">{t("auth:reset.confirm")}</Label>
               <Input
                 id="reset-confirm"
-                name="confirm"
                 type="password"
                 autoComplete="new-password"
-                aria-invalid={mismatch || undefined}
-                aria-describedby={mismatch ? "reset-mismatch" : undefined}
-                minLength={12}
                 maxLength={128}
                 required
+                aria-invalid={errors.confirm ? true : undefined}
+                aria-describedby={errors.confirm ? "reset-mismatch" : undefined}
+                {...register("confirm")}
               />
-              {mismatch && (
-                <p id="reset-mismatch" className="text-sm text-danger">
-                  {t("auth:reset.mismatch")}
-                </p>
-              )}
+              <FieldError id="reset-mismatch" message={errors.confirm?.message} />
             </div>
             <Button type="submit" loading={reset.isPending} className="mt-2 w-full">
               {reset.isPending ? t("common:pleaseWait") : t("auth:reset.action")}

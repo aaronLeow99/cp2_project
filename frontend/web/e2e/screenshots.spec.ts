@@ -72,6 +72,27 @@ for (const scheme of SCHEMES) {
       });
     });
 
+    test(`sign-in errors ${width} ${scheme}`, async ({ page }) => {
+      await setUp(page, false, width, scheme);
+      await page.goto("/login");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(page.getByLabel("Email or username")).toHaveAttribute("aria-invalid", "true");
+      await page.screenshot({
+        path: path.join(dir, `login-errors-${width}-${scheme}.png`),
+        fullPage: true,
+      });
+    });
+
+    test(`register ${width} ${scheme}`, async ({ page }) => {
+      await setUp(page, false, width, scheme);
+      await page.goto("/signup");
+      await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+      await page.screenshot({
+        path: path.join(dir, `register-${width}-${scheme}.png`),
+        fullPage: true,
+      });
+    });
+
     test(`shell ${width} ${scheme}`, async ({ page }) => {
       await setUp(page, true, width, scheme);
       await page.goto("/");

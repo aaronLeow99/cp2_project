@@ -1,6 +1,6 @@
 {
   "auth": {
-    "badCredentials": "请检查邮箱和密码后重试。",
+    "badCredentials": "请检查邮箱或用户名以及密码后重试。",
     "tooManyAttempts": "尝试次数过多，请等一分钟再试。",
     "signInFailed": "登录失败，请重试。",
     "cookieNotKept": "浏览器没有保存登录 Cookie。",
@@ -25,7 +25,7 @@
     "required": "请填写此项。",
     "tooLong": "内容太长。",
     "email": "请输入有效的电子邮件地址。",
-    "newPassword": "至少使用 12 个字符。",
+    "newPassword": "密码太短。",
     "username": "请使用 3 到 20 个小写字母、数字或下划线。",
     "area": "请选择你的地区。",
     "interests": "请选择 1 到 5 项活动。",
