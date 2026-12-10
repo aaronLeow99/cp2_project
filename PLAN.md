@@ -132,8 +132,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   the owner, web first). The web shows the join prompt with the W3 RSVP button.
 - T-W1.05 notes: verification and reset emails are English plain text (no stored locale until
   T-W1.06/T-W1.07). Mail leaves only through the delivery drain (`gatherx.push.dispatch`,
-  notifications queue); compose has no worker service yet, so locally the Mailpit smoke test
-  (`tests/backend/integration/test_mailpit_smoke.py`) drives the drain in-process.
+  notifications queue). `make dev` builds `backend/Dockerfile` and starts the Celery worker and
+  Beat (compose), which send through Mailpit; Beat runs each drain every 60 s with 25 jobs per
+  run, so a backlog delays new mail by a minute per 25 queued events.
   `/auth/register` now needs `JWT_SECRET` (the link key is derived from it), as login already
   did. Forgot and resend answer identically, but an existing account does two more inserts (a
   small timing difference; no password hashing on either path). A reset revokes refresh sessions;

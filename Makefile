@@ -8,7 +8,7 @@ export GATHERX_RUN_INTEGRATION
 
 .PHONY: dev test test-backend lint lint-backend migrate gen-client
 dev:
-	docker compose up -d --wait
+	docker compose up -d --wait --build
 	$(UV_RUN) uvicorn gatherx.main:app --reload
 
 # test and lint cover backend and web; CI runs the backend targets in the foundation job and the

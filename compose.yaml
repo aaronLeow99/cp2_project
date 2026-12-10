@@ -39,6 +39,34 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+  # Celery worker and Beat from the backend image (Celery does not run on native Windows). They
+  # drain the outbox and scheduled tasks, so verification and reset email reach Mailpit.
+  worker:
+    build: ./backend
+    image: gatherx-backend:dev
+    command: ["celery", "-A", "gatherx.worker.celery_app", "worker",
+              "-Q", "default,notifications,compute", "--loglevel=INFO"]
+    environment: &backend-env
+      DATABASE_URL: postgresql+psycopg://gatherx:${POSTGRES_PASSWORD}@postgres:5432/gatherx
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    depends_on: &backend-deps
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+  beat:
+    build: ./backend
+    image: gatherx-backend:dev
+    command: ["celery", "-A", "gatherx.worker.celery_app", "beat", "--loglevel=INFO",
+              "--schedule", "/tmp/celerybeat-schedule"]
+    environment: *backend-env
+    depends_on: *backend-deps
 
 volumes:
   postgres-data:
