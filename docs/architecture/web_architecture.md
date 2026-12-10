@@ -125,20 +125,29 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 
 ## 8. Layout and tokens
 
-- Shell: sidebar 264 px at >= 1280; icon rail 80 px at 768 to 1279; bottom bar < 768
-  (For You, Explore, Create, Chat, Profile). Content max 1200 px; right rail at >= 1280.
+- Layout and information structure follow `docs/design/refs/sample/LAYOUT.md` (approved sample);
+  colours and materials follow `docs/design/ui-spec.md` and the tokens below.
+- Shell, >= 1280: floating glass sidebar about 260 px: logo; 8 items (For You, Explore,
+  Notifications, Chat, History, Calendar, Profile, Settings); a Create button; an account card at
+  the bottom (avatar, name, @username). Content max 1200 px; right rail at >= 1280.
+- 768 to 1279: icon rail 80 px with the same 8 items and Create.
+- < 768: bottom bar with 5 items (For You, Explore, Create, Chat, Notifications); Profile, History,
+  Calendar, Settings and Sign out open from the avatar at the top left (as X does).
 - Grid: `repeat(auto-fill, minmax(220px, 1fr))`, gap 20.
 - Tokens (`styles/tokens.css`):
 
 | Group | Values |
 |---|---|
-| Light | bg #F5F6F8, surface #FFFFFF, surface-muted #F2F4F6, border #E4E6EB, text #0F1419, text-muted #536471, primary #C2410C, primary-fg #FFFFFF, primary-soft #FFF1E8, success #166534, warning #92400E, danger #B91C1C |
-| Dark | bg #0B0F14, surface #12171D, surface-muted #1A2027, border #2A323B, text #E7E9EA, text-muted #8B98A5, primary #F97316, primary-fg #0B0F14 |
+| Light | bg #FFFFFF, surface #FFFFFF, surface-muted #F2F4F6, border #E4E6EB, text #111417, text-muted #5F6870, primary #C2410C, primary-fg #FFFFFF, primary-soft #FFF1E8, success #166534, warning #92400E, danger #B91C1C |
+| Dark | bg #0B0D10, surface #12171D, surface-muted #1A2027, border #2A323B, text #E8EAED, text-muted #9AA3AB, primary #F97316, primary-fg #0B0F14 |
+| Glass (ui-spec §4) | light rgba(235,235,235,0.83), dark rgba(30,32,36,0.78); blur 20 px, saturate 145%; thin edge and inset highlight; solid fallback without `backdrop-filter` or with reduced transparency. Text on glass: `text`, never `primary` (contrast) |
+| Shadow | control: one light shadow; float: inset highlight + 0 2px 6px + 0 12px 28px (ui-spec §4) |
 | Category covers | 8 bg/fg pairs per theme, 4.5:1, keyed by `cover_color_key` + lucide icon |
-| Radius | 8, 12, 16, 24, full |
+| Radius | 8, 12, 16, 24, 28 (large phone sheets), full (pills) |
 | Spacing | 4 px grid: 4 8 12 16 20 24 32 48 64 |
 | Type | Inter UI, Space Grotesk display, Noto Sans SC fallback; sizes 12 13 14 15 17 20 24 30 36; weights 400 to 700 |
-| Motion | 150 to 200 ms ease-out; none with reduced motion |
+| Motion | hover 120, press 80, release 160, menu enter 220, exit 140 ms; enter cubic-bezier(0.2,0.8,0.2,1), exit cubic-bezier(0.4,0,1,1); none with reduced motion (ui-spec §5) |
+| Values | set in T-W1.08; final once the owner confirms them on `/dev/ui` |
 
 ## 9. Polish checklist (every screen)
 

@@ -3,6 +3,7 @@
 Visual language for every GatherX screen. Owner's specification (2026-12-10), stored in English
 with four owner changes (marked *owner change*). Read this before any UI work
 (`frontend/web/AGENTS.md`). Stack, structure and rules: `docs/architecture/web_architecture.md`.
+Layout and information structure follow `docs/design/refs/sample/LAYOUT.md` (approved sample).
 
 References in `docs/design/refs/`:
 
