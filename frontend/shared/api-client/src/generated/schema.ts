@@ -782,15 +782,23 @@ export interface components {
          * @enum {string}
          */
         ConsentType: "terms" | "research";
-        /** Credentials */
+        /**
+         * Credentials
+         * @description Sign in with exactly one of `email` or `username` (T-W1.06); Android sends `email`.
+         *
+         *     A username is only looked up (trimmed, lowercased), never format-checked, so a malformed one
+         *     answers the same 401 as a wrong one.
+         */
         Credentials: {
             /** Email */
-            email: string;
+            email?: string | null;
             /**
              * Password
              * Format: password
              */
             password: string;
+            /** Username */
+            username?: string | null;
         };
         /** DeviceRegistration */
         DeviceRegistration: {

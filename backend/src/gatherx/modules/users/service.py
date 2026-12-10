@@ -122,8 +122,16 @@ def create_account(
     return repository.create_user(session, email, password_hash, display_name)
 
 
-def read_credentials(session: Session, email: str) -> AccountCredentials | None:
-    user = repository.get_user_by_email(session, email)
+def read_credentials(
+    session: Session, email: str | None = None, *, username: str | None = None
+) -> AccountCredentials | None:
+    """Look an account up by email, or by username for sign-in (T-W1.06)."""
+    if email is not None:
+        user = repository.get_user_by_email(session, email)
+    elif username is not None:
+        user = repository.get_user_by_username(session, username)
+    else:
+        return None
     if user is None:
         return None
     return AccountCredentials(

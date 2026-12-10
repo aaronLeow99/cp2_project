@@ -59,10 +59,10 @@ _LIMITS = {"login": (10, 60), "register": (5, 60), "resend": (3, 900), "forgot":
 
 
 def limit_attempt(
-    redis: Redis, action: Literal["login", "register", "resend", "forgot"], email: str
+    redis: Redis, action: Literal["login", "register", "resend", "forgot"], subject: str
 ) -> None:
     limit, window = _LIMITS[action]
-    key = f"gatherx:auth:{action}:{_digest(email)}"
+    key = f"gatherx:auth:{action}:{_digest(subject)}"
     try:
         count = cast(int, redis.eval(_RATE_LIMIT, 1, key, window))
     except RedisError as exc:
@@ -139,9 +139,19 @@ def _issue_pair(
     return token, TokenPair(access_token=access_token, refresh_token=raw_token)
 
 
+def login_limit_key(session: Session, data: Credentials) -> str:
+    """Rate-limit key: the account when the identifier resolves, so alternating email and
+    username shares one budget; otherwise what was typed."""
+    with session.begin():
+        account = users.read_credentials(session, data.email, username=data.username)
+    if account is not None:
+        return f"account:{account.id}"
+    return f"email:{data.email}" if data.email is not None else f"username:{data.username}"
+
+
 def login(session: Session, data: Credentials, secret: str) -> TokenPair:
     with session.begin():
-        user = users.read_credentials(session, data.email)
+        user = users.read_credentials(session, data.email, username=data.username)
         dummy_hash = _dummy_password_hash()
         digest = user.password_hash if user is not None else dummy_hash
         valid = _PASSWORDS.verify(data.password.get_secret_value(), digest)

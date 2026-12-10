@@ -726,11 +726,19 @@
         "type": "string"
       },
       "Credentials": {
+        "description": "Sign in with exactly one of `email` or `username` (T-W1.06); Android sends `email`.\n\nA username is only looked up (trimmed, lowercased), never format-checked, so a malformed one\nanswers the same 401 as a wrong one.",
         "properties": {
           "email": {
-            "maxLength": 254,
-            "title": "Email",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           },
           "password": {
             "format": "password",
@@ -739,10 +747,22 @@
             "title": "Password",
             "type": "string",
             "writeOnly": true
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
           }
         },
         "required": [
-          "email",
           "password"
         ],
         "title": "Credentials",

@@ -205,7 +205,7 @@ def login(
 ) -> TokenPair | Response:
     if client == "web":
         require_csrf(request, secret)
-    service.limit_attempt(redis, "login", data.email)
+    service.limit_attempt(redis, "login", service.login_limit_key(session, data))
     pair = service.login(session, data, secret)
     if client == "web":
         return _browser_session(pair, secret)
