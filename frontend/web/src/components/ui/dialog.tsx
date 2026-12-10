@@ -27,14 +27,17 @@ type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> & {
   closeLabel: string;
 };
 
-/** Centred dialog; Esc and the close button close it and focus returns to the trigger. */
+/**
+ * Centred dialog in dense glass; it scales from the centre (there is no trigger origin to use).
+ * Esc and the close button close it and focus returns to the trigger.
+ */
 export function DialogContent({ className, children, closeLabel, ...props }: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border border-border bg-surface p-6 text-text shadow-float data-[state=open]:animate-zoom-in data-[state=closed]:animate-fade-out",
+          "glass-strong fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl p-6 text-text shadow-float data-[state=closed]:animate-zoom-out data-[state=open]:animate-zoom-in",
           className,
         )}
         {...props}
@@ -42,7 +45,7 @@ export function DialogContent({ className, children, closeLabel, ...props }: Dia
         {children}
         <DialogPrimitive.Close
           aria-label={closeLabel}
-          className="absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-sm text-text-muted hover:bg-surface-muted hover:text-text focus-visible:outline-2 focus-visible:outline-ring"
+          className="pressable absolute top-3 right-3 inline-flex size-11 items-center justify-center rounded-full text-text-muted hover:bg-glass-fill hover:text-text focus-visible:outline-2 focus-visible:outline-ring"
         >
           <X className="size-5" aria-hidden="true" />
         </DialogPrimitive.Close>

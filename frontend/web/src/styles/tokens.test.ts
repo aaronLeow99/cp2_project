@@ -88,6 +88,8 @@ const PAIRS: [string, string, number][] = [
     ["text", glass, 4.5],
     ["text-muted", glass, 4.5],
     ["input", glass, 3],
+    // Destructive menu rows (Sign out is not one, but the variant exists).
+    ["danger", glass, 4.5],
   ]),
   ["brand-panel-fg", "brand-panel", 4.5],
   ["brand-panel-muted", "brand-panel", 4.5],

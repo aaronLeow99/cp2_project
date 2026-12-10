@@ -6,9 +6,10 @@ export const DropdownMenu = MenuPrimitive.Root;
 export const DropdownMenuTrigger = MenuPrimitive.Trigger;
 export const DropdownMenuGroup = MenuPrimitive.Group;
 
+/** Glass menu that scales out of its trigger; rows use a light fill for hover and press. */
 export function DropdownMenuContent({
   className,
-  sideOffset = 6,
+  sideOffset = 8,
   ...props
 }: ComponentProps<typeof MenuPrimitive.Content>) {
   return (
@@ -16,7 +17,7 @@ export function DropdownMenuContent({
       <MenuPrimitive.Content
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-48 rounded-md border border-border bg-surface p-1 text-text shadow-float data-[state=open]:animate-fade-in data-[state=closed]:animate-fade-out",
+          "glass z-50 min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) rounded-xl p-1.5 text-text shadow-float data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in data-[side=bottom]:[--pop-y:-8px] data-[side=left]:[--pop-x:8px] data-[side=right]:[--pop-x:-8px] data-[side=top]:[--pop-y:8px]",
           className,
         )}
         {...props}
@@ -33,7 +34,7 @@ export function DropdownMenuItem({
   return (
     <MenuPrimitive.Item
       className={cn(
-        "flex min-h-11 cursor-default items-center gap-2 rounded-sm px-3 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-surface-muted [&_svg]:size-4",
+        "flex min-h-11 cursor-default items-center gap-3 rounded-lg px-3 text-sm transition-colors outline-none select-none active:bg-glass-fill-strong data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-glass-fill [&_svg]:size-4",
         destructive && "text-danger",
         className,
       )}
@@ -58,5 +59,7 @@ export function DropdownMenuSeparator({
   className,
   ...props
 }: ComponentProps<typeof MenuPrimitive.Separator>) {
-  return <MenuPrimitive.Separator className={cn("my-1 h-px bg-border", className)} {...props} />;
+  return (
+    <MenuPrimitive.Separator className={cn("mx-2 my-1 h-px bg-glass-edge", className)} {...props} />
+  );
 }

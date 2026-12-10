@@ -29,6 +29,7 @@
   --color-overlay: var(--overlay);
   --color-glass-fill: var(--glass-fill);
   --color-glass-fill-strong: var(--glass-fill-strong);
+  --color-glass-edge: var(--glass-edge);
   --color-brand-panel: var(--brand-panel);
   --color-brand-panel-fg: var(--brand-panel-fg);
   --color-brand-panel-muted: var(--brand-panel-muted);
@@ -88,6 +89,15 @@
   --animate-zoom-in: zoom-in var(--duration-enter) var(--ease-enter);
   --animate-slide-in-right: slide-in-right var(--duration-enter) var(--ease-enter);
   --animate-slide-in-bottom: slide-in-bottom var(--duration-enter) var(--ease-enter);
+  --animate-slide-in-left: slide-in-left var(--duration-enter) var(--ease-enter);
+  --animate-slide-out-left: slide-out-left var(--duration-exit) var(--ease-exit);
+  --animate-slide-out-right: slide-out-right var(--duration-exit) var(--ease-exit);
+  --animate-slide-out-bottom: slide-out-bottom var(--duration-exit) var(--ease-exit);
+  --animate-zoom-out: zoom-out var(--duration-exit) var(--ease-exit);
+  /* Menus, popovers, tooltips: scale from the trigger (transform-origin set by the component)
+     with an 8 px shift towards it, set per side through --pop-x and --pop-y. */
+  --animate-pop-in: pop-in var(--duration-enter) var(--ease-enter);
+  --animate-pop-out: pop-out var(--duration-exit) var(--ease-exit);
 
   @keyframes fade-in {
     from {
@@ -115,6 +125,44 @@
       transform: translateY(100%);
     }
   }
+  @keyframes slide-in-left {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes slide-out-left {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes slide-out-right {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-out-bottom {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes zoom-out {
+    to {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.94);
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.94);
+    }
+  }
 }
 
 /*
@@ -133,6 +181,29 @@
     background-color: var(--glass-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+}
+
+/*
+ * Control state timing (ui-spec section 5): colours change in 120 ms, a press scales down in 80 ms
+ * and releases in 160 ms. Disabled controls do not move; reduced motion keeps them still.
+ */
+@utility pressable {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration:
+    var(--duration-hover), var(--duration-hover), var(--duration-hover), var(--duration-hover),
+    var(--duration-hover), var(--duration-release);
+  transition-timing-function: var(--ease-enter);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
+    transition-duration:
+      var(--duration-hover), var(--duration-hover), var(--duration-hover), var(--duration-hover),
+      var(--duration-hover), var(--duration-press);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled, [aria-disabled="true"]) {
+      transform: none;
+    }
   }
 }
 

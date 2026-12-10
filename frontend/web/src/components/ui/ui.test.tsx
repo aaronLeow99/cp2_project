@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { Avatar, initials } from "./avatar";
 import { Button } from "./button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "./dialog";
 import {
@@ -9,8 +10,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
+import { GlassSurface } from "./glass";
+import { Input } from "./input";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "./sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 
 describe("Button", () => {
   it("applies variant and size classes", () => {
@@ -35,6 +40,16 @@ describe("Button", () => {
     expect(button).toHaveAttribute("aria-busy", "true");
     await userEvent.setup().click(button);
     expect(clicks).toBe(0);
+  });
+
+  it("is a pill with press feedback and the spec heights", () => {
+    render(<Button>Join</Button>);
+    expect(screen.getByRole("button", { name: "Join" })).toHaveClass(
+      "rounded-full",
+      "pressable",
+      "h-12",
+      "md:h-11",
+    );
   });
 
   it("renders its child with button styles when asChild is set", () => {
@@ -105,6 +120,23 @@ describe("Sheet", () => {
   });
 });
 
+describe("Sheet from the left", () => {
+  it("opens as the account drawer and closes with its button", async () => {
+    const user = userEvent.setup();
+    render(
+      <Sheet defaultOpen>
+        <SheetContent side="left" closeLabel="Close menu">
+          <SheetTitle>Account</SheetTitle>
+          <SheetDescription>Profile and sign out</SheetDescription>
+        </SheetContent>
+      </Sheet>,
+    );
+    expect(screen.getByRole("dialog", { name: "Account" })).toHaveClass("glass-strong", "left-0");
+    await user.click(screen.getByRole("button", { name: "Close menu" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
 describe("Tabs", () => {
   it("moves between tabs with the arrow keys", async () => {
     const user = userEvent.setup();
@@ -147,5 +179,93 @@ describe("DropdownMenu", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
     expect(chosen).toBe("delete");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+});
+
+describe("Input", () => {
+  it("is a pill at the spec heights and marks invalid input", () => {
+    render(<Input aria-label="Email" aria-invalid="true" />);
+    expect(screen.getByRole("textbox", { name: "Email" })).toHaveClass(
+      "rounded-full",
+      "h-12",
+      "md:h-11",
+      "aria-invalid:border-danger",
+    );
+  });
+});
+
+describe("GlassSurface", () => {
+  it("applies the glass material and floating shadow", () => {
+    render(<GlassSurface data-testid="bar" />);
+    expect(screen.getByTestId("bar")).toHaveClass("glass", "shadow-float");
+  });
+
+  it("uses dense glass and renders its child when asked", () => {
+    render(
+      <GlassSurface asChild density="strong" elevation="none">
+        <nav aria-label="Main" />
+      </GlassSurface>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(nav).toHaveClass("glass-strong");
+    expect(nav).not.toHaveClass("shadow-float");
+  });
+});
+
+describe("Avatar", () => {
+  it.each([
+    ["Ada Lovelace", "AL"],
+    ["ada", "A"],
+    ["ada.lovelace@example.com", "AL"],
+    ["李雷", "李"],
+    ["  ", "?"],
+  ])("shows initials for %j", (name, expected) => {
+    expect(initials(name)).toBe(expected);
+  });
+
+  it("is hidden from assistive technology", () => {
+    render(<Avatar name="Ada Lovelace" data-testid="avatar" />);
+    const avatar = screen.getByTestId("avatar");
+    expect(avatar).toHaveTextContent("AL");
+    expect(avatar).toHaveAttribute("aria-hidden", "true");
+  });
+});
+
+describe("Popover", () => {
+  it("opens in glass, closes on Escape and returns focus", async () => {
+    const user = userEvent.setup();
+    render(
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button>Filters</Button>
+        </PopoverTrigger>
+        <PopoverContent aria-label="Filter options">Options</PopoverContent>
+      </Popover>,
+    );
+    const trigger = screen.getByRole("button", { name: "Filters" });
+    await user.click(trigger);
+    const popover = await screen.findByRole("dialog", { name: "Filter options" });
+    expect(popover).toHaveClass("glass", "rounded-xl");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+});
+
+describe("Tooltip", () => {
+  it("shows supplementary text on keyboard focus", async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider delayDuration={0}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button>Explore</Button>
+          </TooltipTrigger>
+          <TooltipContent>Coming soon</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>,
+    );
+    await user.tab();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Coming soon");
   });
 });
