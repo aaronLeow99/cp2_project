@@ -98,6 +98,16 @@ def read_credentials(session: Session, email: str) -> AccountCredentials | None:
     return AccountCredentials(user.id, user.password_hash, user.account_status == "active")
 
 
+def mail_recipient(session: Session, user_id: UUID, *, unverified_only: bool) -> str | None:
+    """The address to email an active account, or None (inactive, or already verified)."""
+    user = repository.get_user(session, user_id)
+    if user is None or user.account_status != "active":
+        return None
+    if unverified_only and user.email_verified_at is not None:
+        return None
+    return user.email
+
+
 def lock_account(session: Session, user_id: UUID) -> bool | None:
     user = repository.get_user(session, user_id, lock=True)
     return user.account_status == "active" if user is not None else None

@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 
 LEASE = timedelta(minutes=2)
 MAX_ATTEMPTS = 5
+# Outbox events sent to an outside provider by the delivery drain (notifications queue).
+DELIVERY_EVENTS = "('notification.send', 'email.send')"
 
 
 class Queue(StrEnum):
@@ -56,15 +58,37 @@ def enqueue_activity_update(
     )
 
 
+def enqueue_email(
+    session: Session, user_id: UUID, token_id: UUID, purpose: str, request_id: str
+) -> None:
+    """Queue one email for an email token. The payload never holds the token or the link."""
+    session.execute(
+        text("""
+        INSERT INTO outbox_events (id, event_type, event_version, aggregate_type, aggregate_id,
+            payload, correlation_id, idempotency_key)
+        VALUES (:id, 'email.send', 1, 'user', :user,
+            jsonb_build_object('token_id', CAST(:token AS uuid), 'purpose', CAST(:purpose AS text)),
+            :request, :key)
+        ON CONFLICT (idempotency_key) DO NOTHING
+        """),
+        {
+            "id": uuid4(),
+            "user": user_id,
+            "token": token_id,
+            "purpose": purpose,
+            "request": request_id,
+            "key": f"{token_id}:email.send",
+        },
+    )
+
+
 def _due(queue: Queue) -> str:
     return "available_at" if queue == Queue.OUTBOX else "coalesce(next_attempt_at, due_at)"
 
 
 def _implemented(queue: Queue, delivery: bool) -> str:
     if queue == Queue.OUTBOX:
-        return (
-            "event_type = 'notification.send'" if delivery else "event_type <> 'notification.send'"
-        )
+        return f"event_type {'IN' if delivery else 'NOT IN'} {DELIVERY_EVENTS}"
     return (
         "kind = 'receipt_check'"
         if delivery

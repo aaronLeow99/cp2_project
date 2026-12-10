@@ -3,7 +3,9 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_engine
+from gatherx.core.security import get_signing_key
 from gatherx.integrations.realtime import publish_activity_event
+from gatherx.modules.auth import service as auth_service
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.rsvp import service as rsvp_service
@@ -57,8 +59,11 @@ def _activity_event(claim: Claim) -> None:
     publish_activity_event(claim)
 
 
-def _send_push(claim: Claim) -> None:
-    notifications_service.send(UUID(str(claim.payload["notification_id"])), claim.attempts)
+def _deliver(claim: Claim) -> None:
+    if claim.kind == "email.send":
+        auth_service.deliver_email(UUID(str(claim.payload["token_id"])), get_signing_key())
+    else:
+        notifications_service.send(UUID(str(claim.payload["notification_id"])), claim.attempts)
 
 
 def _poll_receipt(claim: Claim) -> None:
@@ -69,7 +74,7 @@ def _poll_receipt(claim: Claim) -> None:
 
 
 def drain_push() -> int:
-    return dispatch(Queue.OUTBOX, _send_push, delivery=True)
+    return dispatch(Queue.OUTBOX, _deliver, delivery=True)
 
 
 def drain_receipts() -> int:
