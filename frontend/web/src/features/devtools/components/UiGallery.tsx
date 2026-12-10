@@ -69,6 +69,23 @@ const COLORS = [
   "warning",
   "danger",
   "danger-hover",
+  "glass-bg",
+  "glass-bg-strong",
+  "glass-solid",
+  "glass-fill",
+  "brand-panel",
+  "brand-panel-fg",
+  "brand-panel-muted",
+  "brand-panel-edge",
+];
+const MOTION = [
+  "duration-hover",
+  "duration-press",
+  "duration-release",
+  "duration-enter",
+  "duration-exit",
+  "ease-enter",
+  "ease-exit",
 ];
 const COVERS = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"];
 const SIZES = ["2xs", "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl"] as const;
@@ -110,7 +127,50 @@ function useTokenValues(names: string[]) {
   return { ref, values };
 }
 
-const ALL_TOKENS = [...COLORS, ...COVERS.flatMap((key) => [`cover-${key}-bg`, `cover-${key}-fg`])];
+const ALL_TOKENS = [
+  ...COLORS,
+  ...COVERS.flatMap((key) => [`cover-${key}-bg`, `cover-${key}-fg`]),
+  ...MOTION,
+];
+
+/** Glass over busy content, its dense variant and the shadows (ui-spec section 4). */
+function Materials() {
+  const { ref, values } = useTokenValues(MOTION);
+  return (
+    <div ref={ref} className="flex flex-col gap-4">
+      <div className="relative grid min-h-56 grid-cols-4 overflow-hidden rounded-xl">
+        {COVERS.slice(0, 4).map((key) => (
+          <div key={key} style={{ background: `var(--cover-${key}-bg)` }} />
+        ))}
+        <div className="absolute inset-0 flex flex-wrap items-center justify-center gap-4 p-6">
+          <div className="glass flex w-56 flex-col gap-1 rounded-xl p-4 shadow-float">
+            <strong>glass</strong>
+            <span className="text-sm text-text-muted">Menus, popovers, navigation</span>
+          </div>
+          <div className="glass-strong flex w-56 flex-col gap-1 rounded-xl p-4 shadow-float">
+            <strong>glass-strong</strong>
+            <span className="text-sm text-text-muted">Dialogs and sheets</span>
+          </div>
+          <div className="flex w-56 flex-col gap-1 rounded-xl bg-brand-panel p-4 text-brand-panel-fg">
+            <strong>brand-panel</strong>
+            <span className="text-sm text-brand-panel-muted">Sign-in brand area</span>
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-4">
+        <div className="rounded-full bg-surface px-4 py-2 shadow-control">shadow-control</div>
+        <div className="rounded-xl bg-surface px-4 py-2 shadow-float">shadow-float</div>
+      </div>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 text-sm">
+        {MOTION.map((name) => (
+          <li key={name}>
+            <code>--{name}</code> <code className="text-text-muted">{values[name]}</code>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function Palette({ theme }: { theme: "light" | "dark" }) {
   const { ref, values } = useTokenValues(ALL_TOKENS);
@@ -251,6 +311,10 @@ export function UiGallery() {
             <Palette theme="light" />
             <Palette theme="dark" />
           </div>
+        </Section>
+
+        <Section title="Materials and motion">
+          <Materials />
         </Section>
 
         <Section title="Translations">

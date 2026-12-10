@@ -26,3 +26,5 @@ exports/
 *.pth
 *.cbm
 *.ubj
+# Review screenshots from frontend/web/e2e/screenshots.spec.ts
+/frontend/web/screenshots/

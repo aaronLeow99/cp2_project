@@ -34,7 +34,7 @@ export function DialogContent({ className, children, closeLabel, ...props }: Dia
       <DialogOverlay />
       <DialogPrimitive.Content
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border border-border bg-surface p-6 text-text shadow-lg data-[state=open]:animate-zoom-in data-[state=closed]:animate-fade-out",
+          "fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border border-border bg-surface p-6 text-text shadow-float data-[state=open]:animate-zoom-in data-[state=closed]:animate-fade-out",
           className,
         )}
         {...props}

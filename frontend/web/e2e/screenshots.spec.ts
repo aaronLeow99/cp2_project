@@ -1,0 +1,71 @@
+import { execSync } from "node:child_process";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+/*
+ * Review screenshots, not assertions on pixels. Skipped unless SCREENSHOTS=1:
+ *   SCREENSHOTS=1 pnpm --filter web exec playwright test e2e/screenshots.spec.ts
+ * Files go to frontend/web/screenshots/<short commit hash>/ (git-ignored). The backend is mocked
+ * with page.route, as in smoke.spec.ts.
+ */
+test.skip(process.env.SCREENSHOTS !== "1", "Set SCREENSHOTS=1 to capture review screenshots");
+
+const commit = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+const dir = path.join(import.meta.dirname, "..", "screenshots", commit);
+const WIDTHS = [375, 768, 1440];
+const SCHEMES = ["light", "dark"] as const;
+
+const profile = {
+  id: "00000000-0000-4000-8000-000000000001",
+  email: "ada@example.com",
+  display_name: "Ada Lovelace",
+  roles: ["participant"],
+  interests: [],
+  home_point: null,
+  consents: [],
+};
+
+async function setUp(page: Page, signedIn: boolean, width: number, scheme: string) {
+  await page.route("**/api/v1/**", (route) =>
+    route.fulfill({ status: 401, json: { error: { code: "AUTH_REQUIRED", message: "x" } } }),
+  );
+  if (signedIn) {
+    await page.route("**/api/v1/users/me", (route) =>
+      route.fulfill({ status: 200, json: profile }),
+    );
+  }
+  await page.emulateMedia({ colorScheme: scheme as "light" | "dark", reducedMotion: "reduce" });
+  await page.setViewportSize({ width, height: width < 768 ? 812 : 900 });
+}
+
+for (const scheme of SCHEMES) {
+  for (const width of WIDTHS) {
+    test(`sign-in ${width} ${scheme}`, async ({ page }) => {
+      await setUp(page, false, width, scheme);
+      await page.goto("/login");
+      await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+      await page.screenshot({
+        path: path.join(dir, `login-${width}-${scheme}.png`),
+        fullPage: true,
+      });
+    });
+
+    test(`shell ${width} ${scheme}`, async ({ page }) => {
+      await setUp(page, true, width, scheme);
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "For You" })).toBeVisible();
+      await page.screenshot({
+        path: path.join(dir, `shell-${width}-${scheme}.png`),
+        fullPage: true,
+      });
+    });
+  }
+
+  test(`account menu ${scheme}`, async ({ page }) => {
+    await setUp(page, true, 768, scheme);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Account" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.screenshot({ path: path.join(dir, `menu-768-${scheme}.png`) });
+  });
+}

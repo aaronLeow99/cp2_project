@@ -1,8 +1,9 @@
 # GatherX web layout reference (approved sample)
 
 Source: the owner's approved design canvas "GatherX Web 界面 Sample" (Dec 2026).
-The `.dc.html` files here are that canvas's artboards. They do not run standalone
-(they need the canvas runtime); read them for structure, spacing and content order.
+The sample is one exported file, `GatherX Web 界面 Sample.html`, holding all the artboards
+(Login, For You, Explore, Sidebar, Create, Chat, Calendar, Profile, Notifications, History,
+Settings). Open it directly in a browser; read it for structure, spacing and content order.
 
 ## What is binding
 
@@ -16,7 +17,7 @@ The `.dc.html` files here are that canvas's artboards. They do not run standalon
 - **Not yet built backend features stay hidden** (for example "Continue with Google"
   until T-W7.06). Do not draw controls that do nothing.
 
-## Shell (Sidebar.dc.html), desktop >= 1280 px
+## Shell (Sidebar artboard), desktop >= 1280 px
 
 X-style left sidebar, ~260 px:
 1. Logo + "GatherX" at top.

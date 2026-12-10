@@ -200,7 +200,7 @@ function checked(files, options = {}) {
 }
 
 export default defineConfig(
-  { ignores: ["dist/", "node_modules/", "playwright-report/", "test-results/"] },
+  { ignores: ["dist/", "node_modules/", "playwright-report/", "test-results/", "screenshots/"] },
   {
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
   },

@@ -20,20 +20,40 @@ const HEX_EXEMPT: Record<string, string> = {
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 const COVERS = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"];
 
-/** Hex custom properties of the first rule whose selector matches (CRLF-safe). */
-function block(selector: RegExp): Record<string, string> {
+/**
+ * Colour custom properties of the first rule whose selector matches (CRLF-safe): hex values as
+ * they are, translucent `rgb(r g b / a)` values composited over that rule's --bg.
+ */
+function block(selector: RegExp, base: Record<string, string> = {}): Record<string, string> {
   const start = tokensCss.search(selector);
   expect(start, `${selector} block in tokens.css`).toBeGreaterThanOrEqual(0);
   const body = tokensCss.slice(start, tokensCss.indexOf("}", start));
-  const values: Record<string, string> = {};
+  const values: Record<string, string> = { ...base };
   for (const [, name, value] of body.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6});/g)) {
     values[name] = value;
+  }
+  for (const [, name, r, g, b, a] of body.matchAll(
+    /--([\w-]+):\s*rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\);/g,
+  )) {
+    values[name] = over([Number(r), Number(g), Number(b)], Number(a), values.bg);
   }
   return values;
 }
 
+/** The opaque colour of `rgb` at `alpha` over the hex `background`. */
+function over(rgb: number[], alpha: number, background: string): string {
+  return `#${rgb
+    .map((channel, i) => {
+      const under = parseInt(background.slice(1 + i * 2, 3 + i * 2), 16);
+      return Math.round(channel * alpha + under * (1 - alpha))
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("")}`;
+}
+
 const light = block(/:root,\s*\.light\s*\{/);
-const themes = { light, dark: { ...light, ...block(/\n\.dark\s*\{/) } };
+const themes = { light, dark: block(/\n\.dark\s*\{/, light) };
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -62,6 +82,15 @@ const PAIRS: [string, string, number][] = [
   ["primary-fg", "danger-hover", 4.5],
   ["primary", "primary-soft", 4.5],
   ["text", "primary-soft", 4.5],
+  // Glass over the page background, its denser variant and the solid fallback. Text on glass is
+  // text or text-muted, never primary (web_architecture section 8).
+  ...["glass-bg", "glass-bg-strong", "glass-solid"].flatMap((glass): [string, string, number][] => [
+    ["text", glass, 4.5],
+    ["text-muted", glass, 4.5],
+    ["input", glass, 3],
+  ]),
+  ["brand-panel-fg", "brand-panel", 4.5],
+  ["brand-panel-muted", "brand-panel", 4.5],
   ...COVERS.map((key): [string, string, number] => [`cover-${key}-fg`, `cover-${key}-bg`, 4.5]),
 ];
 
