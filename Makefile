@@ -1,4 +1,8 @@
 UV_RUN = uv run --project backend --locked
+# Integration tests run by default (PostgreSQL and Redis from `make dev`); override with
+# GATHERX_RUN_INTEGRATION=0 to run only unit tests.
+GATHERX_RUN_INTEGRATION ?= 1
+export GATHERX_RUN_INTEGRATION
 
 .PHONY: dev test test-backend lint lint-backend migrate gen-client
 dev:

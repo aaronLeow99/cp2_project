@@ -14,8 +14,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). Next: **T-W0.04** (with web lint), then T-W0.06 agent guardrails,
-  both before W1 (Q4 to Q7 in `docs/plans/t-w0.02.md` §9 before the tasks they touch).
+- Track: Web (ADR 0010). W0 done. Next: **W1, T-W1.01** (Q4 to Q7 in `docs/plans/t-w0.02.md` §9
+  before the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -45,8 +45,11 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Local mypy can disagree with CI because of a stale `.mypy_cache`: the old `realtime/schemas.py:49`
   error appeared only with the local cache; `mypy --no-incremental --cache-dir=nul` and CI (fresh
   runner) report no issues. CI fails on any mypy error (`make lint-backend`, plain `run:` step).
-- `make` is not on PATH (Windows): run the Makefile commands directly. Integration tests skip
-  unless `GATHERX_RUN_INTEGRATION=1` with migrated PostgreSQL and Redis (144 pass with it).
+- `make` is not on PATH (Windows): run the Makefile commands directly. `make test` and
+  `make test-backend` set `GATHERX_RUN_INTEGRATION=1` by default (needs migrated PostgreSQL and
+  Redis; `GATHERX_RUN_INTEGRATION=0` for unit tests only). Running pytest directly without it skips
+  103 integration tests. CI sets `GATHERX_REQUIRE_INTEGRATION=1`: a skipped integration test fails
+  the job (`tests/backend/conftest.py`). 147 backend tests pass with integration on.
 - uv warns that `VIRTUAL_ENV=C:\Users\User\sklearn-env` is ignored (harmless; project uses
   `backend/.venv`). No `.gitattributes`; `core.autocrlf=true` gives LF/CRLF warnings.
 - Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
@@ -60,9 +63,19 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - T-W0.02 audit questions (`docs/plans/t-w0.02.md` §9): Q1 to Q3 decided (roadmap; Q3 done in
   T-W0.05). Open: Q4 `/status` route, Q5 `shared/schemas` package, Q6 10 error codes outside
   §9.2, Q7 §7.5 wording.
-- WebSocket `/ws/activities/{id}` polls the database once per connection to re-check access
-  (`realtime/router.py:72-90`, `docs/agent-audit.md` #8): fixed in T-W4.02 (`/ws/me`). Do not
-  copy the pattern before then.
+- Deferred from T-W0.06 (owner, 2026-12-10), each with its owning task:
+  - WebSocket `/ws/activities/{id}` polls the database once per connection to re-check access
+    (`realtime/router.py:72-90`, `docs/agent-audit.md` #8): fixed in **T-W4.02** (`/ws/me`). Do
+    not copy the pattern before then.
+  - Backend module boundaries with import-linter (a module exposes only `service`, `schemas`,
+    `exceptions`; §5.3 directions as contracts): **T-W1.05**, the first W1 task that changes
+    backend modules, before more modules are added.
+  - Review every SQL string built with an f-string; move any outside input to bind parameters:
+    **T-W7.05** hardening audit.
+  - Root `package.json` scripts `check`, `test`, `lint` (cross-platform, no `make` install):
+    **T-W1.01**.
+  - The `frontend/web/AGENTS.md` "bad examples" list is dropped: ESLint `LEGACY` already names
+    them and T-W1.01 must empty it.
 - Web: ESLint pinned to 9.39.5 (deprecated upstream) until `eslint-plugin-jsx-a11y` supports
   ESLint 10. `LEGACY` in `frontend/web/eslint.config.js` exempts 6 files from named rules: T-W1.01
   must empty it. `make test`/`make lint` = backend + web; CI uses `make test-backend` and
@@ -78,7 +91,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 todo
+W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 todo | T-W1.02 todo | T-W1.03 todo | T-W1.04 todo | T-W1.05 todo | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo
@@ -149,7 +162,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-08 | T-5.04  | T-5.03 deferred. Attendance API, worker, 0009; 113 tests        | T-5.05
 2026-12-08 | T-5.05  | Cookie handshake, outbox, Redis delivery, access controls       | owner review
 2026-12-08 | T-6.01  | Seed 42 reproducible synthetic dataset; 121 backend tests       | T-6.02
 2026-12-08 | T-6.02  | Offline validator, 7 fixture tests, 128 backend tests           | dataset approval
@@ -159,4 +171,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W0.03 | 0010 regions, 12 categories, venue areas; /regions /categories   | T-W0.05
 2026-12-10 | T-W0.05 | 0011 schedule_version, task rsvp_version, re-keyed tasks; 144 tests | T-W0.04
 2026-12-10 | T-W0.04 | Web lint guardrails, Vitest/MSW, Playwright+axe; CI web+foundation green | T-W0.06
+2026-12-10 | T-W0.06 | Reduced: integration on by default, CI fails on skipped ones; 147 | T-W1.01
 ```

@@ -25,3 +25,4 @@
 | 2026-12-08 | T-4.06 | Mobile RSVP and Edge roster passed; 90 backend tests | T-5.01 |
 | 2026-12-08 | T-5.01 | Device API, simulated push/receipts; 98 backend tests | T-5.02 |
 | 2026-12-08 | T-5.02 | Standard reminders, backfill, stale suppression; 108 tests | T-5.03 |
+| 2026-12-08 | T-5.04 | T-5.03 deferred. Attendance API, worker, 0009; 113 tests | T-5.05 |
