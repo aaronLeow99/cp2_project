@@ -101,6 +101,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `OrganiserPage`, `ActivityEditor`, `ActivityRoster`, `ActivityAttendance` (T-W3.03; their dates
   still use the browser zone). `lib/time.ts` shows Asia/Kuala_Lumpur; en uses en-GB patterns
   (10 Dec 2026, 20:00, 24-hour). Initial JS is now 129 kB gzip (budget 250 kB, WA §14).
+- `AppError` (`frontend/web/src/lib/errors.ts`) translates its text when thrown, only so the old
+  console, which shows `error.message`, stays readable. After T-W3.03 removes the old console,
+  change it back to carrying only the key and let components translate it.
 - No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
   fallback) or `/organiser` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
 - Local Vite prebundle cache (`frontend/web/node_modules/.vite`) kept React 19.2.3 after the bump
