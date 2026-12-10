@@ -16,9 +16,10 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/users/me", (route) => route.fulfill({ status: 200, json: profile }));
 });
 
-// Width -> expected navigation shape (web_architecture section 8).
+// Width -> expected floating navigation (web_architecture section 8, layout sample "Sidebar"):
+// a phone bar inset 12 px from the sides and the bottom, or a rail or sidebar 12 px from the left.
 const SHAPES = [
-  { width: 375, shape: "bottom bar", navWidth: 375 },
+  { width: 375, shape: "bottom bar", navWidth: 351 },
   { width: 768, shape: "icon rail", navWidth: 80 },
   { width: 1440, shape: "sidebar", navWidth: 264 },
 ];
@@ -34,21 +35,27 @@ for (const { width, shape, navWidth } of SHAPES) {
       await expect(page.getByRole("heading", { name: "For You" })).toBeVisible();
       await expect(page.locator("html")).toHaveClass(scheme === "dark" ? /dark/ : /^(?!.*dark)/);
 
-      const bar = page.getByRole("navigation", { name: "Main" }).locator("xpath=..");
-      const box = await bar.boundingBox();
+      const nav = page.getByRole("navigation", { name: "Main" });
+      const panel = shape === "bottom bar" ? nav : nav.locator("xpath=..");
+      const box = await panel.boundingBox();
       expect(box?.width).toBe(navWidth);
-      if (shape === "bottom bar") expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(900);
-      else expect(box?.x).toBe(0);
+      expect(box?.x).toBe(12);
+      if (shape === "bottom bar") expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(888);
+      else expect(box?.y).toBe(12);
 
-      const forYou = page.getByRole("link", { name: "For You" });
-      await expect(forYou).toHaveAttribute("aria-current", "page");
-      await expect(page.getByRole("button", { name: "Explore Coming soon" })).toBeVisible();
-      if (shape === "sidebar") {
-        await expect(page.getByText("Ada Lovelace")).toBeVisible();
-        await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
-      } else {
+      await expect(nav.getByRole("link", { name: "For You" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      await expect(nav.getByRole("button", { name: "Explore Coming soon" })).toBeVisible();
+      if (shape === "bottom bar") {
+        await expect(nav.getByRole("listitem")).toHaveCount(5);
         await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+      } else {
+        await expect(nav.getByRole("listitem")).toHaveCount(8);
+        await expect(page.getByRole("button", { name: /Ada Lovelace/ })).toBeVisible();
       }
+      if (shape === "sidebar") await expect(page.getByText("ada@example.com")).toBeVisible();
 
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -58,6 +65,33 @@ for (const { width, shape, navWidth } of SHAPES) {
       );
     });
   }
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`account menu and drawer have no axe violations in ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await page.getByRole("button", { name: /Ada Lovelace/ }).click();
+    await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+    // Violation ids with the failing elements, so a failure names what to fix.
+    const axe = async () =>
+      (
+        await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze()
+      ).violations.map(
+        (violation) =>
+          `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`,
+      );
+    expect(await axe()).toEqual([]);
+    await page.keyboard.press("Escape");
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole("button", { name: "Account" }).click();
+    await expect(page.getByRole("dialog", { name: "Ada Lovelace" })).toBeVisible();
+    expect(await axe()).toEqual([]);
+  });
 }
 
 test("skip link moves focus to the main content", async ({ page }) => {

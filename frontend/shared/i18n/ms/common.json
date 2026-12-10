@@ -1,5 +1,6 @@
 {
   "appName": "GatherX",
+  "appMark": "GX",
   "loading": "Memuatkan GatherX…",
   "home": "Laman utama GatherX",
   "retry": "Cuba lagi",
@@ -9,5 +10,6 @@
   "forbidden": {
     "title": "Anda tiada akses ke halaman ini",
     "home": "Kembali ke laman utama"
-  }
+  },
+  "close": "Tutup"
 }

@@ -1,15 +1,19 @@
 import {
-  CircleUser,
+  Bell,
+  CalendarDays,
   Compass,
+  History,
+  House,
   LogOut,
   MessageCircle,
   Plus,
-  Sparkles,
+  Settings,
   User,
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useMatch } from "react-router";
+import { Avatar } from "../../components/ui/avatar";
 import { Button } from "../../components/ui/button";
 import {
   DropdownMenu,
@@ -19,6 +23,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { GlassSurface } from "../../components/ui/glass";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "../../components/ui/sheet";
 import {
   Tooltip,
   TooltipContent,
@@ -31,32 +43,58 @@ import { errorKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
 
 /**
- * Signed-in layout (web_architecture section 8). One navigation that CSS reshapes: bottom bar
- * below 768 px, 80 px icon rail from 768 px, 264 px sidebar from 1280 px. Content max 1200 px.
+ * Signed-in layout (web_architecture section 8, layout sample "Sidebar"). Floating glass
+ * navigation: below 768 px a top bar (account drawer) and a five-item bottom bar; from 768 px an
+ * 80 px icon rail; from 1280 px a 264 px sidebar with labels, Create and the account card.
+ * Content max 1200 px.
  */
 
-type NavKey = "forYou" | "explore" | "create" | "chat" | "profile";
+type NavKey =
+  "forYou" | "explore" | "notifications" | "chat" | "history" | "calendar" | "profile" | "settings";
 
-/** Destinations in order; one without `to` has no page yet and shows "Coming soon". */
-const NAV: { key: NavKey; icon: LucideIcon; to?: string }[] = [
-  { key: "forYou", icon: Sparkles, to: "/" },
+type NavItem = { key: NavKey; icon: LucideIcon; to?: string };
+
+/** Sidebar and rail order; an item without `to` has no page yet and shows "Coming soon". */
+const NAV: NavItem[] = [
+  { key: "forYou", icon: House, to: "/" },
   { key: "explore", icon: Compass },
-  { key: "create", icon: Plus },
+  { key: "notifications", icon: Bell },
   { key: "chat", icon: MessageCircle },
+  { key: "history", icon: History },
+  { key: "calendar", icon: CalendarDays },
   { key: "profile", icon: User },
+  { key: "settings", icon: Settings },
 ];
 
-const ITEM =
-  "flex min-h-11 flex-1 flex-col items-center justify-center gap-1 rounded-md px-2 py-1 text-text-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:flex-none md:py-3 xl:flex-row xl:justify-start xl:gap-3 xl:px-3 [&_svg]:size-6 [&_svg]:shrink-0";
-// Labels: small under the icon in the bottom bar, screen-reader only in the rail, beside the icon
-// in the sidebar.
-const LABEL = "text-2xs md:sr-only xl:not-sr-only xl:text-base";
+const byKey = (key: NavKey) => NAV.find((item) => item.key === key) as NavItem;
+/** Phone bottom bar: For You, Explore, Create (in the middle), Chat, Notifications. */
+const BAR_START = [byKey("forYou"), byKey("explore")];
+const BAR_END = [byKey("chat"), byKey("notifications")];
+/** Phone account drawer: the destinations the bottom bar leaves out. */
+const DRAWER = [byKey("profile"), byKey("history"), byKey("calendar"), byKey("settings")];
 
-function NavItem({ item }: { item: (typeof NAV)[number] }) {
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+// Rail: icon only, label in a tooltip. Sidebar: icon and label in a pill row.
+const SIDE_ITEM = cn(
+  "pressable flex min-h-12 items-center justify-center gap-3.5 rounded-full p-3 text-text xl:justify-start xl:px-3.5 xl:text-lg [&_svg]:size-6 [&_svg]:shrink-0",
+  FOCUS,
+);
+const BAR_ITEM = cn(
+  "pressable flex min-h-12 flex-1 items-center justify-center rounded-full text-text [&_svg]:size-6 [&_svg]:shrink-0",
+  FOCUS,
+);
+const SIDE_LABEL = "sr-only xl:not-sr-only";
+
+/** One destination: a link when its page exists, otherwise a focusable "Coming soon" button. */
+function Destination({ item, place }: { item: NavItem; place: "side" | "bar" }) {
   const { t } = useAppTranslation();
   const [hint, setHint] = useState(false);
+  // The tooltip trigger (Radix Slot) turns function props into strings, so NavLink gets plain
+  // className and children; the active state comes from the router here instead.
+  const active = useMatch({ path: item.to ?? "", end: true }) !== null && item.to !== undefined;
   const label = t(`nav:${item.key}`);
   const Icon = item.icon;
+  const side = place === "side";
   if (item.to) {
     return (
       <Tooltip>
@@ -64,22 +102,22 @@ function NavItem({ item }: { item: (typeof NAV)[number] }) {
           <NavLink
             to={item.to}
             end
-            className={({ isActive }) =>
-              cn(
-                ITEM,
-                "hover:bg-surface-muted hover:text-text",
-                isActive && "font-semibold text-primary hover:text-primary",
-              )
-            }
+            className={cn(
+              side ? SIDE_ITEM : BAR_ITEM,
+              "hover:bg-glass-fill",
+              active && "bg-glass-fill font-semibold",
+            )}
           >
-            <Icon aria-hidden="true" />
-            <span className={LABEL}>{label}</span>
+            <Icon aria-hidden="true" strokeWidth={active ? 2.4 : 1.8} />
+            <span className={side ? SIDE_LABEL : "sr-only"}>{label}</span>
           </NavLink>
         </TooltipTrigger>
-        {/* Only the rail hides the label, so only the rail needs it as a tooltip. */}
-        <TooltipContent side="right" className="hidden md:block xl:hidden">
-          {label}
-        </TooltipContent>
+        {/* Only the rail hides a visible label, so only the rail shows it as a tooltip. */}
+        {side && (
+          <TooltipContent side="right" className="hidden md:block xl:hidden">
+            {label}
+          </TooltipContent>
+        )}
       </Tooltip>
     );
   }
@@ -90,16 +128,166 @@ function NavItem({ item }: { item: (typeof NAV)[number] }) {
         <button
           type="button"
           aria-disabled="true"
-          className={cn(ITEM, "cursor-not-allowed opacity-60")}
+          className={cn(side ? SIDE_ITEM : BAR_ITEM, "cursor-not-allowed text-text-muted")}
           onClick={() => setHint(true)}
         >
-          <Icon aria-hidden="true" />
-          <span className={LABEL}>{label}</span>{" "}
+          <Icon aria-hidden="true" strokeWidth={1.8} />
+          <span className={side ? SIDE_LABEL : "sr-only"}>{label}</span>{" "}
           <span className="sr-only">{t("common:comingSoon")}</span>
         </button>
       </TooltipTrigger>
-      <TooltipContent side="top">{t("common:comingSoon")}</TooltipContent>
+      <TooltipContent side={side ? "right" : "top"} className="flex flex-col">
+        <span className={side ? "xl:hidden" : undefined}>{label}</span>
+        <span>{t("common:comingSoon")}</span>
+      </TooltipContent>
     </Tooltip>
+  );
+}
+
+/** Create has no page until T-W3.01: disabled with "Coming soon". */
+function CreateButton({ place }: { place: "side" | "bar" }) {
+  const { t } = useAppTranslation();
+  const [hint, setHint] = useState(false);
+  return (
+    <Tooltip open={hint} onOpenChange={setHint}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-disabled="true"
+          onClick={() => setHint(true)}
+          className={cn(
+            "flex shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-fg opacity-50 [&_svg]:size-5",
+            FOCUS,
+            place === "side" ? "mt-4 size-12 self-center xl:h-12 xl:w-full" : "size-11",
+          )}
+        >
+          <Plus aria-hidden="true" strokeWidth={2.4} />
+          <span className={place === "side" ? SIDE_LABEL : "sr-only"}>{t("nav:create")}</span>{" "}
+          <span className="sr-only">{t("common:comingSoon")}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side={place === "side" ? "right" : "top"}>
+        {t("common:comingSoon")}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Profile (no page yet) and Sign out, under the account card or the rail avatar. */
+function AccountMenu({ name, email, onSignOut, signingOut }: AccountProps) {
+  const { t } = useAppTranslation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn(
+          "group pressable flex items-center justify-center gap-3 rounded-full p-1.5 text-left hover:bg-glass-fill data-[state=open]:bg-glass-fill xl:justify-start xl:p-2",
+          FOCUS,
+        )}
+      >
+        <Avatar name={name} />
+        {/* The button's name is the person: hidden visually in the rail, shown in the sidebar. */}
+        <span className="sr-only flex-col xl:not-sr-only xl:flex xl:min-w-0">
+          <span className="truncate text-sm font-semibold">{name}</span>{" "}
+          {/* Muted text on a fill is under 4.5:1, so the email turns full strength when filled. */}
+          <span className="truncate text-xs text-text-muted group-hover:text-text group-active:text-text group-data-[state=open]:text-text">
+            {email}
+          </span>
+        </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="w-60">
+        <DropdownMenuLabel className="flex flex-col">
+          <span className="truncate text-text">{name}</span>
+          <span className="truncate font-normal">{email}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled>
+          <User aria-hidden="true" />
+          {t("nav:profile")}
+          <span className="ml-auto text-xs">{t("common:comingSoon")}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={signingOut} onSelect={onSignOut}>
+          <LogOut aria-hidden="true" />
+          {t("auth:action.signOut")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+type AccountProps = {
+  name: string;
+  email: string;
+  onSignOut: () => void;
+  signingOut: boolean;
+};
+
+/** Phone account drawer from the top-left avatar (X style). */
+function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
+  const { t } = useAppTranslation();
+  return (
+    <Sheet>
+      <SheetTrigger className={cn("pressable rounded-full p-1.5 hover:bg-glass-fill", FOCUS)}>
+        <Avatar name={name} size="sm" />
+        {/* Text, not aria-label: the visible initials must not contradict the name. */}
+        <span className="sr-only">{t("nav:account")}</span>
+      </SheetTrigger>
+      <SheetContent side="left" closeLabel={t("common:close")} className="gap-6">
+        <div className="flex flex-col gap-3 pr-10">
+          <Avatar name={name} size="lg" />
+          <div className="flex min-w-0 flex-col">
+            <SheetTitle className="truncate text-lg">{name}</SheetTitle>
+            <SheetDescription className="truncate">{email}</SheetDescription>
+          </div>
+        </div>
+        <ul className="flex flex-col gap-1">
+          {DRAWER.map((item) => {
+            const Icon = item.icon;
+            return (
+              <li key={item.key}>
+                <button
+                  type="button"
+                  aria-disabled="true"
+                  className={cn(
+                    "flex min-h-12 w-full cursor-not-allowed items-center gap-3.5 rounded-full px-3.5 text-lg text-text-muted [&_svg]:size-6",
+                    FOCUS,
+                  )}
+                >
+                  <Icon aria-hidden="true" strokeWidth={1.8} />
+                  {t(`nav:${item.key}`)}{" "}
+                  <span className="ml-auto text-xs">{t("common:comingSoon")}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <Button variant="secondary" className="mt-auto" loading={signingOut} onClick={onSignOut}>
+          <LogOut aria-hidden="true" />
+          {t("auth:action.signOut")}
+        </Button>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Logo({ wordmark }: { wordmark: "side" | "hidden" }) {
+  const { t } = useAppTranslation();
+  return (
+    <NavLink
+      to="/"
+      className={cn(
+        "flex items-center gap-2.5 rounded-full font-display text-xl font-bold tracking-tight",
+        FOCUS,
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="grid size-9 place-items-center rounded-md bg-primary text-base text-primary-fg"
+      >
+        {t("common:appMark")}
+      </span>
+      {/* The link's name is the wordmark; it is visible only in the sidebar. */}
+      <span className={wordmark === "side" ? SIDE_LABEL : "sr-only"}>{t("common:appName")}</span>
+    </NavLink>
   );
 }
 
@@ -107,75 +295,81 @@ export function AppShell() {
   const { t } = useAppTranslation();
   const session = useSession();
   const signOut = useSignOut();
-  const name = session.data?.display_name ?? "";
+  const email = session.data?.email ?? "";
+  const account: AccountProps = {
+    // Usernames arrive in T-W1.06; until then the card shows the email.
+    name: session.data?.display_name || email,
+    email,
+    onSignOut: () => signOut.mutate(),
+    signingOut: signOut.isPending,
+  };
 
   return (
     <TooltipProvider>
-      <div className="min-h-dvh bg-bg pb-16 text-text md:pb-0 md:pl-20 xl:pl-66">
+      <div className="min-h-dvh bg-bg pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] text-text md:pt-0 md:pb-0 md:pl-26 xl:pl-72">
         <a
           href="#main"
-          className="sr-only z-50 rounded-sm bg-surface px-4 py-2 text-text focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+          className="sr-only z-50 rounded-full bg-surface px-4 py-2 text-text focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
         >
           {t("nav:skipToContent")}
         </a>
-        <div className="fixed inset-x-0 bottom-0 z-40 flex h-16 border-t border-border bg-surface md:inset-y-0 md:right-auto md:h-auto md:w-20 md:flex-col md:gap-6 md:border-t-0 md:border-r md:p-3 xl:w-66">
-          <NavLink
-            to="/"
-            className="hidden items-center gap-3 rounded-md p-2 font-display text-xl font-bold focus-visible:outline-2 focus-visible:outline-ring md:flex md:justify-center xl:justify-start"
+
+        {/* Phone: top bar with the account drawer and the logo. */}
+        <GlassSurface asChild elevation="control">
+          <header className="fixed inset-x-0 top-0 z-40 grid grid-cols-3 items-center px-3 pt-[env(safe-area-inset-top)] md:hidden">
+            <div className="flex h-14 items-center">
+              <AccountDrawer {...account} />
+            </div>
+            <div className="flex justify-center">
+              <Logo wordmark="hidden" />
+            </div>
+          </header>
+        </GlassSurface>
+
+        {/* Phone: floating bottom bar, clear of the home indicator. */}
+        <GlassSurface asChild>
+          <nav
+            aria-label={t("nav:main")}
+            className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-full p-1.5 md:hidden"
           >
-            <span
-              aria-hidden="true"
-              className="grid size-9 place-items-center rounded-md bg-primary text-primary-fg"
-            >
-              G
-            </span>
-            {/* The link's name is the wordmark: hidden visually in the rail, shown in the sidebar. */}
-            <span className="sr-only xl:not-sr-only">{t("common:appName")}</span>
-          </NavLink>
-          <nav aria-label={t("nav:main")} className="flex flex-1 md:flex-none">
-            <ul className="flex flex-1 md:flex-col md:gap-1">
-              {NAV.map((item) => (
-                <li key={item.key} className="flex flex-1 md:flex-none">
-                  <NavItem item={item} />
+            <ul className="flex items-center gap-1">
+              {BAR_START.map((item) => (
+                <li key={item.key} className="flex flex-1">
+                  <Destination item={item} place="bar" />
                 </li>
               ))}
-              {/* Account menu in the bottom bar and the rail; the sidebar shows it inline. */}
-              <li className="flex flex-1 md:flex-none xl:hidden">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button type="button" className={cn(ITEM, "hover:bg-surface-muted")}>
-                      <CircleUser aria-hidden="true" />
-                      <span className={LABEL}>{t("nav:account")}</span>
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent side="top" align="end">
-                    <DropdownMenuLabel>{name}</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      disabled={signOut.isPending}
-                      onSelect={() => signOut.mutate()}
-                    >
-                      <LogOut aria-hidden="true" />
-                      {t("auth:action.signOut")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+              <li className="flex flex-1 justify-center">
+                <CreateButton place="bar" />
               </li>
+              {BAR_END.map((item) => (
+                <li key={item.key} className="flex flex-1">
+                  <Destination item={item} place="bar" />
+                </li>
+              ))}
             </ul>
           </nav>
-          <div className="mt-auto hidden flex-col gap-2 border-t border-border pt-4 xl:flex">
-            <p className="truncate px-3 font-semibold">{name}</p>
-            <Button
-              variant="ghost"
-              className="justify-start"
-              loading={signOut.isPending}
-              onClick={() => signOut.mutate()}
-            >
-              <LogOut aria-hidden="true" />
-              {t("auth:action.signOut")}
-            </Button>
+        </GlassSurface>
+
+        {/* Tablet rail and desktop sidebar: one floating glass panel. */}
+        <GlassSurface className="fixed top-3 bottom-3 left-3 z-40 hidden w-20 flex-col gap-1 overflow-y-auto rounded-2xl p-3 md:flex xl:w-66 xl:p-4">
+          <div className="flex justify-center px-1.5 pt-1 pb-4 xl:justify-start">
+            <Logo wordmark="side" />
           </div>
-        </div>
+          <nav aria-label={t("nav:main")}>
+            <ul className="flex flex-col gap-1">
+              {NAV.map((item) => (
+                <li key={item.key} className="flex flex-col">
+                  <Destination item={item} place="side" />
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <CreateButton place="side" />
+          <div className="mt-auto flex flex-col pt-4">
+            <AccountMenu {...account} />
+          </div>
+        </GlassSurface>
+
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-300 p-6 focus:outline-none">
           {signOut.isError && (
             <p role="alert" className="mb-4 text-danger">

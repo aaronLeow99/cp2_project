@@ -21,13 +21,13 @@ const profile = {
   consents: [],
 };
 
-function renderShell() {
+function renderShell(me = profile) {
   let signedIn = true;
   let signOuts = 0;
   server.use(
     http.get("*/api/v1/users/me", () =>
       signedIn
-        ? HttpResponse.json(profile)
+        ? HttpResponse.json(me)
         : HttpResponse.json({ error: { code: "AUTH_REQUIRED", message: "x" } }, { status: 401 }),
     ),
     http.post("*/api/v1/auth/logout", ({ request }) => {
@@ -70,51 +70,101 @@ describe("AppShell", () => {
     );
   });
 
-  it("lists the five destinations; only For You is a link, marked current", async () => {
+  // jsdom applies no CSS, so the phone bar and the rail or sidebar are both in the tree: the phone
+  // bar comes first, the sidebar second.
+  async function navigations(name = "Main") {
+    const [bar, side] = await screen.findAllByRole("navigation", { name });
+    if (!bar || !side) throw new Error("expected the phone bar and the sidebar");
+    return { bar, side };
+  }
+
+  it("lists the eight sidebar destinations; only For You is a link, marked current", async () => {
     renderShell();
-    const nav = await screen.findByRole("navigation", { name: "Main" });
-    const forYou = within(nav).getByRole("link", { name: "For You" });
+    const { side } = await navigations();
+    const forYou = within(side).getByRole("link", { name: "For You" });
     expect(forYou).toHaveAttribute("href", "/");
     expect(forYou).toHaveAttribute("aria-current", "page");
-    for (const name of ["Explore", "Create", "Chat", "Profile"]) {
-      expect(within(nav).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
-      const item = within(nav).getByRole("button", { name: `${name} Coming soon` });
+    // Regression: function className through the tooltip's Slot rendered as literal text.
+    expect(forYou).toHaveClass("bg-glass-fill", "font-semibold", "rounded-full");
+    const soon = ["Explore", "Notifications", "Chat", "History", "Calendar", "Profile", "Settings"];
+    for (const name of soon) {
+      expect(within(side).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
+      const item = within(side).getByRole("button", { name: `${name} Coming soon` });
       expect(item).toHaveAttribute("aria-disabled", "true");
     }
+  });
+
+  it("puts five items in the phone bar with Create disabled in the middle", async () => {
+    renderShell();
+    const { bar } = await navigations();
+    const items = within(bar).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "For You",
+      "Explore Coming soon",
+      "Create Coming soon",
+      "Chat Coming soon",
+      "Notifications Coming soon",
+    ]);
+    expect(within(bar).getByRole("button", { name: "Create Coming soon" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("shows Coming soon when a destination without a page is pressed", async () => {
     renderShell();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Explore Coming soon" }));
+    const { side } = await navigations();
+    await user.click(within(side).getByRole("button", { name: "Explore Coming soon" }));
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Coming soon");
   });
 
-  it("signs out from the sidebar and returns to the sign-in page", async () => {
+  it("signs out from the account card menu", async () => {
     const backend = renderShell();
-    expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Sign out" }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Ada Lovelace ada@example.com" }));
+    const menu = await screen.findByRole("menu");
+    expect(menu).toHaveTextContent("Ada Lovelace");
+    expect(within(menu).getByRole("menuitem", { name: /Profile/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await user.click(within(menu).getByRole("menuitem", { name: "Sign out" }));
     expect(await screen.findByText("Login page")).toBeInTheDocument();
     expect(backend.signOuts()).toBe(1);
   });
 
-  it("signs out from the account menu", async () => {
+  it("signs out from the phone account drawer", async () => {
     const backend = renderShell();
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Account" }));
-    expect(await screen.findByRole("menu")).toHaveTextContent("Ada Lovelace");
-    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    const drawer = await screen.findByRole("dialog", { name: "Ada Lovelace" });
+    for (const name of ["Profile", "History", "Calendar", "Settings"]) {
+      expect(within(drawer).getByRole("button", { name: `${name} Coming soon` })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    }
+    await user.click(within(drawer).getByRole("button", { name: "Sign out" }));
     expect(await screen.findByText("Login page")).toBeInTheDocument();
     expect(backend.signOuts()).toBe(1);
+  });
+
+  it("shows the email when there is no display name", async () => {
+    renderShell({ ...profile, display_name: "" });
+    expect(
+      await screen.findByRole("button", { name: "ada@example.com ada@example.com" }),
+    ).toBeInTheDocument();
   });
 
   it("shows the navigation in Chinese", async () => {
     initI18n("zh-CN");
     try {
       renderShell();
-      const nav = await screen.findByRole("navigation", { name: "主导航" });
-      expect(within(nav).getByRole("link", { name: "为你推荐" })).toBeInTheDocument();
-      expect(within(nav).getByRole("button", { name: "探索 即将推出" })).toBeInTheDocument();
+      const { side } = await navigations("主导航");
+      expect(within(side).getByRole("link", { name: "为你推荐" })).toBeInTheDocument();
+      expect(within(side).getByRole("button", { name: "探索 即将推出" })).toBeInTheDocument();
+      expect(within(side).getByRole("button", { name: "通知 即将推出" })).toBeInTheDocument();
     } finally {
       initI18n("en");
     }

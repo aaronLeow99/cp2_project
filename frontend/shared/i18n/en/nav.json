@@ -6,5 +6,9 @@
   "profile": "Profile",
   "account": "Account",
   "main": "Main",
-  "skipToContent": "Skip to main content"
+  "skipToContent": "Skip to main content",
+  "notifications": "Notifications",
+  "history": "History",
+  "calendar": "Calendar",
+  "settings": "Settings"
 }

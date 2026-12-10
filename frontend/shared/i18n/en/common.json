@@ -1,5 +1,6 @@
 {
   "appName": "GatherX",
+  "appMark": "GX",
   "loading": "Loading GatherX…",
   "home": "GatherX home",
   "retry": "Retry",
@@ -9,5 +10,6 @@
   "forbidden": {
     "title": "You don't have access to this page",
     "home": "Back to home"
-  }
+  },
+  "close": "Close"
 }

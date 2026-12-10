@@ -61,11 +61,21 @@ for (const scheme of SCHEMES) {
     });
   }
 
-  test(`account menu ${scheme}`, async ({ page }) => {
-    await setUp(page, true, 768, scheme);
+  for (const width of [768, 1440]) {
+    test(`account menu ${width} ${scheme}`, async ({ page }) => {
+      await setUp(page, true, width, scheme);
+      await page.goto("/");
+      await page.getByRole("button", { name: /Ada Lovelace/ }).click();
+      await expect(page.getByRole("menu")).toBeVisible();
+      await page.screenshot({ path: path.join(dir, `menu-${width}-${scheme}.png`) });
+    });
+  }
+
+  test(`account drawer 375 ${scheme}`, async ({ page }) => {
+    await setUp(page, true, 375, scheme);
     await page.goto("/");
     await page.getByRole("button", { name: "Account" }).click();
-    await expect(page.getByRole("menu")).toBeVisible();
-    await page.screenshot({ path: path.join(dir, `menu-768-${scheme}.png`) });
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.screenshot({ path: path.join(dir, `drawer-375-${scheme}.png`) });
   });
 }
