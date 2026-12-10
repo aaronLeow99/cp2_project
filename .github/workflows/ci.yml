@@ -32,6 +32,17 @@ jobs:
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 12
+      # Email capture for the delivery smoke test (T-W1.05); no relay, mail stays in the job.
+      mailpit:
+        image: axllent/mailpit:v1.34.1
+        env:
+          MP_DISABLE_VERSION_CHECK: "true"
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "/mailpit readyz"
+          --health-interval 5s --health-timeout 3s --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
