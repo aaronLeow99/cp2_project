@@ -13,9 +13,8 @@ const cssFiles = import.meta.glob<string>("../**/*.css", {
  * CSS files still allowed raw colours, each with the task that removes the exemption.
  * Adding an entry needs the owner's approval.
  */
-const HEX_EXEMPT: Record<string, string> = {
-  "../features/auth/components/auth.css": "T-W1.07 restyles the sign-in page",
-};
+// Files allowed raw hex colours, with the task that removes them. Empty since T-W1.08.
+const HEX_EXEMPT: Record<string, string> = {};
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 const COVERS = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"];
@@ -93,6 +92,7 @@ const PAIRS: [string, string, number][] = [
   ]),
   ["brand-panel-fg", "brand-panel", 4.5],
   ["brand-panel-muted", "brand-panel", 4.5],
+  ["qr-fg", "qr-bg", 7],
   ...COVERS.map((key): [string, string, number] => [`cover-${key}-fg`, `cover-${key}-bg`, 4.5]),
 ];
 

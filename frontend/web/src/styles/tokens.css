@@ -42,6 +42,9 @@
   --brand-panel-fg: #ffffff;
   --brand-panel-muted: #c9d1d9;
   --brand-panel-edge: #4a5560;
+  /* QR codes stay dark on white in both themes so every phone camera can read them. */
+  --qr-bg: #ffffff;
+  --qr-fg: #111417;
 
   /* Category covers, keyed by categories.cover_color_key. */
   --cover-orange-bg: #ffedd5;

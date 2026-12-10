@@ -13,5 +13,8 @@
     "insecureContext": "Open GatherX on localhost or HTTPS and enable cookies.",
     "profileFailed": "Could not load your account. Try again.",
     "refreshFailed": "Could not refresh your session. Try again."
+  },
+  "categories": {
+    "loadFailed": "Could not load activity types."
   }
 }

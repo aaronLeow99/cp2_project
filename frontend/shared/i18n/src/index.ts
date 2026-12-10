@@ -2,12 +2,14 @@
 // Every key exists in en, zh-CN and ms (checked by frontend/web/src/lib/locales.test.ts); keys still
 // awaiting human review are listed in ../review.json.
 import enAuth from "../en/auth.json";
+import enCategories from "../en/categories.json";
 import enCommon from "../en/common.json";
 import enErrors from "../en/errors.json";
 import enHome from "../en/home.json";
 import enNav from "../en/nav.json";
 import enStatus from "../en/status.json";
 import msAuth from "../ms/auth.json";
+import msCategories from "../ms/categories.json";
 import msCommon from "../ms/common.json";
 import msErrors from "../ms/errors.json";
 import msHome from "../ms/home.json";
@@ -15,6 +17,7 @@ import msNav from "../ms/nav.json";
 import msStatus from "../ms/status.json";
 import reviewList from "../review.json";
 import zhAuth from "../zh-CN/auth.json";
+import zhCategories from "../zh-CN/categories.json";
 import zhCommon from "../zh-CN/common.json";
 import zhErrors from "../zh-CN/errors.json";
 import zhHome from "../zh-CN/home.json";
@@ -40,6 +43,7 @@ const en = {
   status: enStatus,
   errors: enErrors,
   home: enHome,
+  categories: enCategories,
 };
 export type Resources = typeof en;
 /** Every namespace, as a tuple so typed `t` accepts `namespace:key` for each of them. */
@@ -50,6 +54,7 @@ export const namespaces = [
   "status",
   "errors",
   "home",
+  "categories",
 ] as const satisfies readonly (keyof Resources)[];
 
 export const resources: Record<Locale, Resources> = {
@@ -61,6 +66,7 @@ export const resources: Record<Locale, Resources> = {
     status: zhStatus,
     errors: zhErrors,
     home: zhHome,
+    categories: zhCategories,
   },
   ms: {
     common: msCommon,
@@ -69,6 +75,7 @@ export const resources: Record<Locale, Resources> = {
     status: msStatus,
     errors: msErrors,
     home: msHome,
+    categories: msCategories,
   },
 };
 

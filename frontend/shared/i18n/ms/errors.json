@@ -13,5 +13,8 @@
     "insecureContext": "Buka GatherX melalui localhost atau HTTPS dan dayakan kuki.",
     "profileFailed": "Tidak dapat memuatkan akaun anda. Cuba lagi.",
     "refreshFailed": "Tidak dapat memuat semula sesi anda. Cuba lagi."
+  },
+  "categories": {
+    "loadFailed": "Tidak dapat memuatkan jenis aktiviti."
   }
 }

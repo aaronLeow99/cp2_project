@@ -1,9 +1,10 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { categoryKeys } from "../../activities/api";
 import { AuthPage } from "./AuthPage";
 import { initI18n } from "../../../lib/i18n";
 import { renderWithProviders } from "../../../test/render";
@@ -21,6 +22,30 @@ const profile = {
 };
 const unauthenticated = { error: { code: "AUTH_REQUIRED", message: "Sign in." } };
 
+/** Catalogue order with pilots spread out, as GET /categories might return them. */
+const CATALOGUE = [
+  ["mahjong", false],
+  ["futsal", true],
+  ["basketball", false],
+  ["badminton", true],
+  ["volleyball", false],
+  ["board-games", true],
+  ["hiking", false],
+  ["running", false],
+  ["new-sport", false],
+] as const;
+const categories = CATALOGUE.map(([code, isPilot], index) => ({
+  id: crypto.randomUUID(),
+  code,
+  name: code === "new-sport" ? "New sport" : code,
+  icon: "circle",
+  cover_color_key: "slate",
+  is_pilot: isPilot,
+  is_outdoor: false,
+  is_team_based: false,
+  sort_order: index,
+}));
+
 function backend(login: (request: Request) => Response) {
   let signedIn = false;
   server.use(
@@ -36,7 +61,14 @@ function backend(login: (request: Request) => Response) {
 }
 
 /** The sign-in page at `path`, with stand-in pages to land on afterwards. */
-function renderLogin(path: string) {
+function renderLogin(path: string, catalogue: "ok" | "error" = "ok") {
+  server.use(
+    http.get("*/api/v1/categories", () =>
+      catalogue === "ok"
+        ? HttpResponse.json({ items: categories })
+        : HttpResponse.json({ error: { code: "INTERNAL", message: "x" } }, { status: 500 }),
+    ),
+  );
   const router = createMemoryRouter(
     [
       { path: "/login", element: <AuthPage /> },
@@ -45,7 +77,7 @@ function renderLogin(path: string) {
     ],
     { initialEntries: [path] },
   );
-  renderWithProviders(<RouterProvider router={router} />);
+  return renderWithProviders(<RouterProvider router={router} />).client;
 }
 
 async function signIn(path = "/login") {
@@ -93,6 +125,57 @@ describe("AuthPage", () => {
       "Check your email and password and try again.",
     );
     expect(screen.getByRole("heading", { name: "Sign in to GatherX" })).toBeInTheDocument();
+  });
+
+  it("shows at most six category chips, pilots first, with translated names", async () => {
+    backend(() => new HttpResponse(null, { status: 204 }));
+    renderLogin("/login");
+    const list = await screen.findByRole("list", { name: "Activity types" });
+    const chips = within(list).getAllByRole("listitem");
+    expect(chips.map((chip) => chip.textContent)).toEqual([
+      "Futsal",
+      "Badminton",
+      "Board games",
+      "Mahjong",
+      "Basketball",
+      "Volleyball",
+    ]);
+  });
+
+  it("falls back to the API name for a category without a translation", async () => {
+    backend(() => new HttpResponse(null, { status: 204 }));
+    categories.forEach((category) => (category.is_pilot = category.code === "new-sport"));
+    try {
+      renderLogin("/login");
+      const list = await screen.findByRole("list", { name: "Activity types" });
+      expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("New sport");
+    } finally {
+      categories.forEach((category, index) => (category.is_pilot = CATALOGUE[index]?.[1] ?? false));
+    }
+  });
+
+  it("leaves the chips out without an error when categories fail to load", async () => {
+    backend(() => new HttpResponse(null, { status: 204 }));
+    const client = renderLogin("/login", "error");
+    await waitFor(() => expect(client.getQueryState(categoryKeys.all)?.status).toBe("error"));
+    expect(screen.getByRole("heading", { name: "Sign in to GatherX" })).toBeInTheDocument();
+    expect(screen.getByText("Find your people.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Activity types" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("offers the Android app as a QR code and a download link", async () => {
+    backend(() => new HttpResponse(null, { status: 204 }));
+    renderLogin("/login");
+    expect(
+      await screen.findByRole("img", { name: "QR code to download the GatherX Android app" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Download GatherX for Android" })).toHaveAttribute(
+      "href",
+      "/download/",
+    );
+    // Not on the sign-in page any more; /status still works by address.
+    expect(screen.queryByRole("link", { name: "System status" })).not.toBeInTheDocument();
   });
 
   it("shows the page and the server error in Chinese", async () => {

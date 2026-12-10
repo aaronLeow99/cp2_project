@@ -25,9 +25,26 @@ const profile = {
   consents: [],
 };
 
+const categories = ["futsal", "badminton", "board-games", "mahjong", "basketball", "hiking"].map(
+  (code, index) => ({
+    id: `00000000-0000-4000-8000-00000000001${index}`,
+    code,
+    name: code,
+    icon: "circle",
+    cover_color_key: "slate",
+    is_pilot: index < 3,
+    is_outdoor: false,
+    is_team_based: false,
+    sort_order: index,
+  }),
+);
+
 async function setUp(page: Page, signedIn: boolean, width: number, scheme: string) {
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 401, json: { error: { code: "AUTH_REQUIRED", message: "x" } } }),
+  );
+  await page.route("**/api/v1/categories", (route) =>
+    route.fulfill({ status: 200, json: { items: categories } }),
   );
   if (signedIn) {
     await page.route("**/api/v1/users/me", (route) =>

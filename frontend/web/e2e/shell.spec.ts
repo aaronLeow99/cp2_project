@@ -60,6 +60,15 @@ for (const { width, shape, navWidth } of SHAPES) {
       }
       if (shape === "sidebar") await expect(page.getByText("ada@example.com")).toBeVisible();
 
+      // Let colour and opacity transitions finish, or axe measures a half-faded control.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((item) => item.effect?.getComputedTiming().endTime !== Infinity)
+            .map((item) => item.finished),
+        ),
+      );
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
@@ -77,9 +86,18 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto("/");
     await page.getByRole("button", { name: /Ada Lovelace/ }).click();
     await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
-    // Violation ids with the failing elements, so a failure names what to fix.
-    const axe = async () =>
-      (
+    // Violation ids with the failing elements, so a failure names what to fix. Transitions and
+    // menu animations finish first, or axe measures a half-faded control.
+    const axe = async () => {
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((item) => item.effect?.getComputedTiming().endTime !== Infinity)
+            .map((item) => item.finished),
+        ),
+      );
+      return (
         await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .analyze()
@@ -87,6 +105,7 @@ for (const scheme of ["light", "dark"] as const) {
         (violation) =>
           `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`,
       );
+    };
     expect(await axe()).toEqual([]);
     await page.keyboard.press("Escape");
 

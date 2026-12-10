@@ -13,5 +13,8 @@
     "insecureContext": "请通过 localhost 或 HTTPS 打开 GatherX，并启用 Cookie。",
     "profileFailed": "无法加载你的账号，请重试。",
     "refreshFailed": "无法刷新登录状态，请重试。"
+  },
+  "categories": {
+    "loadFailed": "无法加载活动类型。"
   }
 }

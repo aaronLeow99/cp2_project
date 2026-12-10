@@ -34,6 +34,8 @@
   --color-brand-panel-fg: var(--brand-panel-fg);
   --color-brand-panel-muted: var(--brand-panel-muted);
   --color-brand-panel-edge: var(--brand-panel-edge);
+  --color-qr-bg: var(--qr-bg);
+  --color-qr-fg: var(--qr-fg);
   --color-cover-orange: var(--cover-orange-bg);
   --color-cover-orange-fg: var(--cover-orange-fg);
   --color-cover-green: var(--cover-green-bg);
