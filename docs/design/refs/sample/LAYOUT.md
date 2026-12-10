@@ -44,3 +44,11 @@ Tablet and phone are not drawn in the sample. Proposed mapping (owner to confirm
 | History | `/history` | Grouped by month. |
 | Profile | `/u/:username` | Header (avatar, name), current groups, history, 20-week activity heatmap, "what they play" radar; edit profile dialog on own profile. |
 | Settings | `/settings` | Section nav on the left: Account, Dashboard, Appearance, Security and privacy, Language. |
+
+## Other references in this folder
+
+Same rules: structure is binding, colours and content are not.
+
+| File | Shows | Used by |
+|---|---|---|
+| `glass-list.png` | Grouped list in glass: leading icon, label, trailing value and chevron; separators start at the label | `ListGroup` / `ListRow` (T-W1.09) |
