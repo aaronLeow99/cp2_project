@@ -135,4 +135,18 @@ diffs focused. Use the repository commit format without a `Co-Authored-By` trail
 - [x] Reviewed design, current auth, mail infrastructure, and Login sample.
 - [x] Drafted implementation, checks, and approval questions.
 - [x] Owner approved the plan and resolved scope questions (2026-12-11).
-- [ ] Implemented and verified the approved milestones.
+- [x] Implemented and verified the approved milestones (2026-12-11).
+
+## Validation (2026-12-11)
+
+| Commit | Checks |
+|---|---|
+| 8cbb53e storage | Migration 0012 on an empty DB and from 0011 with a user (backfill, NULL for new users, constraints, round trip); 149 backend tests |
+| a940fe6 queue email | Hash-only storage, 24 h and 1 h lifetimes, rollback sends nothing, retry with backoff, superseded/used/expired/verified tokens send nothing; SMTP adapter unit test; 159 tests |
+| ee8f7aa endpoints | Verify once, unverified sign-in still works, identical forgot/resend answers (unknown, disabled, case), reset revokes every refresh session, wrong purpose, newest link only, rate limits, CSRF and Origin, concurrent reset succeeds once; client regenerated twice with no diff; 170 tests |
+| b1b9afc create gate | `EMAIL_NOT_VERIFIED` for bearer and cookie clients with no activity, venue or outbox write; verified organisers unaffected; verifying unlocks create; unverified participant joins; `email_verified` on `GET /users/me`; 173 tests |
+| 87f74c3 web | Banner and recovery pages: 312 Vitest, Playwright axe at 375/768/1440 light and dark, keyboard paths; build 196 kB gzip initial JS |
+| 960f983 Mailpit | Smoke test through the real SMTP adapter into Mailpit (relay disabled, version check off); 174 tests with `GATHERX_REQUIRE_INTEGRATION=1` |
+
+Screenshots per commit in `frontend/web/screenshots/<hash>/` (git-ignored).
+

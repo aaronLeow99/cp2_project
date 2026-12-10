@@ -15,9 +15,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.04, T-W1.08 and T-W1.09 done. Next:
-  **T-W1.05** email verification ([ExecPlan](docs/plans/t-w1.05.md) approved 2026-12-11, in
-  progress), then T-W1.10 import-linter, then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9
-  before the tasks they touch).
+  T-W1.05 done (join gate question open, see Known issues). Next: **T-W1.10** import-linter,
+  then T-W1.06 (Q5 to Q7 in `docs/plans/t-w0.02.md` §9 before the tasks they touch).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -105,8 +104,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   animation instead of reversing (smooth reversal needs a spring library, excluded by the spec).
   Contrast is tested for glass over the page background only, not over content scrolled under it.
   The sign-in QR points to `<origin>/download/`, which 404s until Nginx serves it (T-W8.06).
-  Unread badges, the avatar photo, `@username` (the card shows the email) and "Forgot password?"
-  wait for T-W5, T-W6, T-W1.06 and T-W1.05. `GET /regions` is not used yet (T-W1.06). Screenshots:
+  Unread badges, the avatar photo and `@username` (the card shows the email) wait for T-W5, T-W6
+  and T-W1.06 ("Forgot password?" done in T-W1.05). `GET /regions` is not used yet (T-W1.06). Screenshots:
   `SCREENSHOTS=1 pnpm --filter web exec playwright test e2e/screenshots.spec.ts` writes
   `frontend/web/screenshots/<hash>/` (git-ignored).
 - T-W1.03 i18n: **zh-CN text awaits the owner's check** on `/dev/ui` (language switch and
@@ -128,6 +127,24 @@ Status board for GatherX. Agents read it at session start and update it at task 
   new events and endpoints in T-W4.05, T-W3.07 and T-W6.06, not in the design commit.
 - Roadmap gaps found in T-W0.02: `pg_trgm` and `pg_stat_statements` extensions missing;
   `notifications.device_id` NOT NULL and channel CHECK block email/in-app (T-W5.01).
+- **Join gate (T-W1.05, owner question).** The owner decided on 2026-12-11 to gate only
+  activity creation on a verified email; joining stays open (Android sign-ups have no verify
+  screen). The docs still ask for a join gate: `docs/architecture/system_design.md` line 1068
+  (§15.1 "Verified email required to create or join") and line 1193 (§17 security tests
+  "unverified email cannot create or join"), and `docs/plans/web-roadmap.md` line 39 (T-W1.05
+  "gate on create and join"). Keep create-only (then an ADR amends §15.1 and §17) or add the join
+  gate in a later task.
+- T-W1.05 notes: verification and reset emails are English plain text (no stored locale until
+  T-W1.06/T-W1.07). Mail leaves only through the delivery drain (`gatherx.push.dispatch`,
+  notifications queue); compose has no worker service yet, so locally the Mailpit smoke test
+  (`tests/backend/integration/test_mailpit_smoke.py`) drives the drain in-process.
+  `/auth/register` now needs `JWT_SECRET` (the link key is derived from it), as login already
+  did. Forgot and resend answer identically, but an existing account does two more inserts (a
+  small timing difference; no password hashing on either path). A reset revokes refresh sessions;
+  access tokens already issued live up to 15 min (T-W7.02). The daily cleanup of expired
+  `email_tokens` (§10) is not built, as for `refresh_tokens`. The recovery forms follow the
+  existing sign-in form (FormData, no React Hook Form + zod) while Q5 is open. `EMAIL_NOT_VERIFIED`
+  -> `/verify-email` routing waits for the create UI (T-W3.01).
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
 
@@ -140,7 +157,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 doing | T-W1.10 todo | T-W1.06 todo | T-W1.07 todo
+W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 todo | T-W1.06 todo | T-W1.07 todo
 W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
@@ -221,4 +238,5 @@ date       | task    | result                                                   
 2026-12-10 | T-W1.09 | D-14 monochrome tokens, GatherX wordmark, ListGroup/ListRow; 296 web, 20 e2e | T-W1.05
 2026-12-10 | docs    | ADR 0011, system_design 3.1, D-15; T-W3.07, T-W4.05, T-W6.06 added | T-W1.05
 2026-12-10 | T-W1.05 | ExecPlan drafted; checked five-item phone nav and cleared scratchpad | Owner review
+2026-12-11 | T-W1.05 | Email verify/reset, create gate, banner, Mailpit; 174 backend, 312 web, 46 e2e | T-W1.10
 ```
