@@ -60,6 +60,15 @@ for (const { width, shape, navWidth } of SHAPES) {
       }
       if (shape === "sidebar") await expect(page.getByText("ada@example.com")).toBeVisible();
 
+      // The text wordmark (D-14) shows at every width and fits inside the rail's 12 px padding.
+      const mark = page.getByRole("link", { name: "GatherX", exact: true }).locator("visible=true");
+      await expect(mark).toHaveCount(1);
+      const markBox = await mark.boundingBox();
+      const [left, right] =
+        shape === "bottom bar" ? [0, width] : [(box?.x ?? 0) + 12, (box?.x ?? 0) + navWidth - 12];
+      expect(markBox?.x ?? -1).toBeGreaterThanOrEqual(left);
+      expect((markBox?.x ?? 0) + (markBox?.width ?? Infinity)).toBeLessThanOrEqual(right);
+
       // Let colour and opacity transitions finish, or axe measures a half-faded control.
       await page.evaluate(() =>
         Promise.all(

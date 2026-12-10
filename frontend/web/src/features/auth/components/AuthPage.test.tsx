@@ -189,6 +189,8 @@ describe("AuthPage", () => {
       await user.click(screen.getByRole("button", { name: "登录" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("请检查邮箱和密码后重试。");
       expect(screen.getByRole("heading", { name: "登录 GatherX" })).toBeInTheDocument();
+      // The brand panel's wordmark is never translated (D-14).
+      expect(screen.getByText("GatherX")).toBeInTheDocument();
     } finally {
       initI18n("en");
     }

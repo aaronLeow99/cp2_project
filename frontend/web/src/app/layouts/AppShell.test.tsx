@@ -70,6 +70,25 @@ describe("AppShell", () => {
     );
   });
 
+  it.each(["en", "zh-CN", "ms"] as const)(
+    "shows the GatherX wordmark untranslated in %s",
+    async (language) => {
+      initI18n(language);
+      try {
+        renderShell();
+        // Phone top bar and the rail or sidebar; text only, no GX mark (D-14).
+        const marks = await screen.findAllByRole("link", { name: "GatherX" });
+        expect(marks).toHaveLength(2);
+        for (const mark of marks) {
+          expect(mark).toHaveAttribute("href", "/");
+          expect(mark).toHaveTextContent(/^GatherX$/);
+        }
+      } finally {
+        initI18n("en");
+      }
+    },
+  );
+
   // jsdom applies no CSS, so the phone bar and the rail or sidebar are both in the tree: the phone
   // bar comes first, the sidebar second.
   async function navigations(name = "Main") {

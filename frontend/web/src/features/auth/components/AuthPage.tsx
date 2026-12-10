@@ -7,6 +7,7 @@ import { Button } from "../../../components/ui/button";
 import { GlassSurface } from "../../../components/ui/glass";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { BRAND_NAME } from "../../../lib/brand";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
 import { isCategoryCode, useCategories, type Category } from "../../activities/api";
@@ -35,17 +36,7 @@ function BrandPanel() {
       aria-labelledby="brand-headline"
       className="flex flex-col justify-between gap-12 border-brand-panel-edge bg-brand-panel px-6 py-12 text-brand-panel-fg md:px-16 lg:basis-130 lg:py-16 dark:border-b lg:dark:border-r lg:dark:border-b-0"
     >
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="grid size-10 place-items-center rounded-md bg-primary font-display text-xl font-bold text-primary-fg"
-        >
-          {t("common:appMark")}
-        </span>
-        <span className="font-display text-2xl font-bold tracking-tight">
-          {t("common:appName")}
-        </span>
-      </div>
+      <p className="font-display text-2xl font-bold tracking-tight">{BRAND_NAME}</p>
       <div className="flex max-w-140 flex-col gap-5">
         <h2
           id="brand-headline"

@@ -38,6 +38,7 @@ import {
   TooltipTrigger,
 } from "../../components/ui/tooltip";
 import { useSession, useSignOut } from "../../features/auth/api";
+import { BRAND_NAME } from "../../lib/brand";
 import { cn } from "../../lib/cn";
 import { errorKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
@@ -269,24 +270,19 @@ function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
   );
 }
 
-function Logo({ wordmark }: { wordmark: "side" | "hidden" }) {
-  const { t } = useAppTranslation();
+/** The text wordmark (D-14), visible in every layout: 14 px in the 80 px rail, 20 px in the
+ * sidebar, 18 px in the phone top bar. Never translated (`lib/brand.ts`). */
+function Logo({ place }: { place: "panel" | "bar" }) {
   return (
     <NavLink
       to="/"
       className={cn(
-        "flex items-center gap-3 rounded-full font-display text-xl font-bold tracking-tight",
+        "rounded-full font-display font-bold tracking-tight whitespace-nowrap",
+        place === "panel" ? "text-sm xl:text-xl" : "text-lg",
         FOCUS,
       )}
     >
-      <span
-        aria-hidden="true"
-        className="grid size-9 place-items-center rounded-md bg-primary text-base text-primary-fg"
-      >
-        {t("common:appMark")}
-      </span>
-      {/* The link's name is the wordmark; it is visible only in the sidebar. */}
-      <span className={wordmark === "side" ? SIDE_LABEL : "sr-only"}>{t("common:appName")}</span>
+      {BRAND_NAME}
     </NavLink>
   );
 }
@@ -314,14 +310,14 @@ export function AppShell() {
           {t("nav:skipToContent")}
         </a>
 
-        {/* Phone: top bar with the account drawer and the logo. */}
+        {/* Phone: top bar with the account drawer and the wordmark. */}
         <GlassSurface asChild elevation="control">
           <header className="fixed inset-x-0 top-0 z-40 grid grid-cols-3 items-center px-3 pt-[env(safe-area-inset-top)] md:hidden">
             <div className="flex h-14 items-center">
               <AccountDrawer {...account} />
             </div>
             <div className="flex justify-center">
-              <Logo wordmark="hidden" />
+              <Logo place="bar" />
             </div>
           </header>
         </GlassSurface>
@@ -352,8 +348,8 @@ export function AppShell() {
 
         {/* Tablet rail and desktop sidebar: one floating glass panel. */}
         <GlassSurface className="fixed top-3 bottom-3 left-3 z-40 hidden w-20 flex-col gap-1 overflow-y-auto rounded-2xl p-3 md:flex xl:w-66 xl:p-4">
-          <div className="flex justify-center px-2 pt-1 pb-4 xl:justify-start">
-            <Logo wordmark="side" />
+          <div className="flex justify-center pt-1 pb-4 xl:justify-start xl:px-2">
+            <Logo place="panel" />
           </div>
           <nav aria-label={t("nav:main")}>
             <ul className="flex flex-col gap-1">
