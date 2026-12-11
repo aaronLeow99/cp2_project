@@ -6,7 +6,7 @@ UV_RUN = uv run --project backend --locked
 GATHERX_RUN_INTEGRATION ?= 1
 export GATHERX_RUN_INTEGRATION
 
-.PHONY: dev test test-backend lint lint-backend migrate gen-client
+.PHONY: dev test test-backend lint lint-backend migrate gen-client seed-demo
 dev:
 	docker compose up -d --wait --build
 	$(UV_RUN) uvicorn gatherx.main:app --reload
@@ -25,12 +25,18 @@ lint: lint-backend
 
 lint-backend:
 	$(UV_RUN) ruff check --config backend/pyproject.toml backend database tests
-	$(UV_RUN) mypy --config-file backend/pyproject.toml backend/src database tests
+	$(UV_RUN) mypy --config-file backend/pyproject.toml backend/src backend/scripts database tests
 	$(UV_RUN) lint-imports backend/pyproject.toml
 	pnpm --filter mobile typecheck
 
 migrate:
 	$(UV_RUN) alembic -c backend/alembic.ini upgrade head
+
+# Local development only: demo users, venues and activities (backend/scripts/seed_demo.py).
+# Refuses a database that is not local. `make seed-demo JOIN_AS=<username>` books that account
+# into two activities; `make seed-demo RESET=1` only removes the demo rows.
+seed-demo:
+	$(UV_RUN) python backend/scripts/seed_demo.py --i-am-on-dev $(if $(JOIN_AS),--join-as $(JOIN_AS)) $(if $(RESET),--reset)
 
 gen-client:
 	$(UV_RUN) python -m gatherx.openapi

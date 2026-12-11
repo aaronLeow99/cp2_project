@@ -7,12 +7,13 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "lint:backend": "uv run --project backend --locked ruff check --config backend/pyproject.toml backend database tests && uv run --project backend --locked mypy --config-file backend/pyproject.toml backend/src database tests && uv run --project backend --locked lint-imports backend/pyproject.toml && pnpm --filter mobile typecheck",
+    "lint:backend": "uv run --project backend --locked ruff check --config backend/pyproject.toml backend database tests && uv run --project backend --locked mypy --config-file backend/pyproject.toml backend/src backend/scripts database tests && uv run --project backend --locked lint-imports backend/pyproject.toml && pnpm --filter mobile typecheck",
     "lint:web": "pnpm --filter web typecheck && pnpm --filter web lint",
     "lint": "pnpm run lint:backend && pnpm run lint:web",
     "test:backend": "GATHERX_RUN_INTEGRATION=${GATHERX_RUN_INTEGRATION:-1} uv run --project backend --locked pytest -c backend/pyproject.toml tests/backend",
     "test:web": "pnpm --filter web test",
     "test": "pnpm run test:backend && pnpm run test:web",
+    "seed:demo": "uv run --project backend --locked python backend/scripts/seed_demo.py --i-am-on-dev",
     "gen-client": "uv run --project backend --locked python -m gatherx.openapi && pnpm --filter @gatherx/api-client generate",
     "check": "pnpm run lint && pnpm run test && pnpm run gen-client && git diff --exit-code -- docs/api/openapi.json frontend/shared/api-client"
   }
