@@ -44,6 +44,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-17 | Module boundaries (T-W1.10): §5.3 read as layers (a module may import what its arrows reach, directly or through a lower module; no cycles, no upward imports); `core` and `outbox` are infrastructure for every package; from outside a module only `service`, `schemas`, `exceptions` (`realtime` and `worker`: `service`, `schemas`; `main`: routers too); network libraries only in `integrations`; no placeholder packages: the `badges` contract is switched on by T-W6.06 | accepted 2026-12-11 (owner) |
 | D-18 | Regions module (ADR 0012, system_design 3.2): `regions` owns the regions table as read-only reference data (no maps) and imports no module; `users` and `activities` use it only through `regions.service`; bottom of `module-layers`. §5.3 now also lists `auth -> users` and `notifications -> rsvp, users` | accepted 2026-12-11 (owner) |
 | D-19 | For You v0 and RQ1 logging (ADR 0014, system_design 3.4): default pins = the first 3 onboarding interests, pilot categories first, then catalogue order; 1 to 3 explicit pins. Each request stores its candidates (up to 200, total kept), point-in-time features, v0 score and rank, `ranker_version` and config hash. No runtime join attribution: `recommend` never observes RSVPs; W8 attributes joins offline from timestamps and the T-W3.02 RSVP `source`. Research consent withdrawal deletes the user's recommendation data; exports pseudonymised. No randomised exposure until decided with the supervisor | accepted 2026-12-11 (owner); randomisation pending supervisor |
+| D-20 | Limited venue coordinates (ADR 0013, system_design 3.3): non-members, waitlisted and cancelled users included, get a null venue address and the venue area's centroid as numeric latitude and longitude; the host and confirmed or offered participants get the address and the venue point. Replaces the earlier "non-member coordinates are null" answer, which would break the frozen Android app | accepted 2026-12-11 (owner, option (a)) |
 
 ## Known issues
 
@@ -65,6 +66,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `backend/.venv`). No `.gitattributes`; `core.autocrlf=true` gives LF/CRLF warnings.
 - Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
 - Device checks deferred: Android install, SecureStore, push delivery (frozen with the app).
+- Android non-members (D-20, ADR 0013): the venue address is empty and directions point to the
+  area centre, not the venue. Handled in the Android rebuild (A1).
 - The web has no create or edit UI between T-W1.04 (old console removed, D-12) and T-W3.01
   (create dialog with area and venue fields; the category picker reads `GET /categories`).
 - Open review items: R04 grouping/skill cycle (fixed in §5.3 v3.0), R06 research protocol
