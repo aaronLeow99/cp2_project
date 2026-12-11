@@ -10,7 +10,7 @@ import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { forgotPassword } from "../api";
 import { FieldError } from "../../../components/ui/field-error";
-import { AUTH_TITLE, AuthLayout, TEXT_LINK } from "./AuthLayout";
+import { AUTH_TITLE, TEXT_LINK } from "../../../components/ui/auth-typography";
 
 /** /forgot-password: asks for a reset link. The answer is the same for every address. */
 export function ForgotPasswordPage() {
@@ -26,7 +26,7 @@ export function ForgotPasswordPage() {
   });
 
   return (
-    <AuthLayout>
+    <>
       <h1 id="forgot-title" className={AUTH_TITLE}>
         {t("auth:link.forgotPassword")}
       </h1>
@@ -69,6 +69,6 @@ export function ForgotPasswordPage() {
       <Link to="/login" className={`self-center text-sm ${TEXT_LINK}`}>
         {t("auth:link.backToSignIn")}
       </Link>
-    </AuthLayout>
+    </>
   );
 }

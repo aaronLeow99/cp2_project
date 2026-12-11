@@ -11,7 +11,7 @@ import { useAppTranslation } from "../../../lib/i18n";
 import { resetPassword, sessionKeys } from "../api";
 import { useLinkToken } from "../hooks/useLinkToken";
 import { FieldError } from "../../../components/ui/field-error";
-import { AUTH_TITLE, AuthLayout, TEXT_LINK } from "./AuthLayout";
+import { AUTH_TITLE, TEXT_LINK } from "../../../components/ui/auth-typography";
 
 /** Shown when the link has no token or the backend rejects it: ask for a new one. */
 function UnusableLink() {
@@ -51,7 +51,7 @@ export function ResetPasswordPage() {
   });
 
   return (
-    <AuthLayout>
+    <>
       <h1 id="reset-title" className={AUTH_TITLE}>
         {t("auth:reset.title")}
       </h1>
@@ -126,6 +126,6 @@ export function ResetPasswordPage() {
           {t("auth:link.backToSignIn")}
         </Link>
       )}
-    </AuthLayout>
+    </>
   );
 }

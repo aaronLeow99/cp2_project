@@ -11,7 +11,7 @@ import { useAppTranslation } from "../../../lib/i18n";
 import { resendVerification, sessionKeys, useSession, verifyEmail } from "../api";
 import { useLinkToken } from "../hooks/useLinkToken";
 import { FieldError } from "../../../components/ui/field-error";
-import { AUTH_TITLE, AuthLayout, TEXT_LINK } from "./AuthLayout";
+import { AUTH_TITLE, TEXT_LINK } from "../../../components/ui/auth-typography";
 
 /** Asks for a new verification link; prefilled with the signed-in address. */
 function ResendForm({ email }: { email: string }) {
@@ -86,7 +86,7 @@ export function VerifyEmailPage() {
     verify.error instanceof AppError && verify.error.key === "errors:auth.linkUnusable";
 
   return (
-    <AuthLayout>
+    <>
       <h1 className={AUTH_TITLE}>{t("auth:verify.title")}</h1>
       {verify.isSuccess ? (
         <>
@@ -132,6 +132,6 @@ export function VerifyEmailPage() {
           {t("auth:link.backToSignIn")}
         </Link>
       )}
-    </AuthLayout>
+    </>
   );
 }

@@ -1,16 +1,10 @@
 import { Download } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import type { ReactNode } from "react";
-import { GlassSurface } from "../../../components/ui/glass";
-import { BRAND_NAME } from "../../../lib/brand";
-import { useAppTranslation } from "../../../lib/i18n";
-import { isCategoryCode, useCategories, type Category } from "../../activities/api";
-
-/** Underlined text link or link-styled button on the auth pages. */
-export const TEXT_LINK =
-  "rounded-sm font-semibold text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50";
-/** The one h1 of an auth page. */
-export const AUTH_TITLE = "mb-2 font-display text-3xl font-bold tracking-tight";
+import { Outlet } from "react-router";
+import { GlassSurface } from "../../components/ui/glass";
+import { BRAND_NAME } from "../../lib/brand";
+import { useAppTranslation } from "../../lib/i18n";
+import { isCategoryCode, useCategories, type Category } from "../../features/activities/api";
 
 /** The Android download page, served by Nginx (T-W8.06). */
 const DOWNLOAD_PATH = "/download/";
@@ -102,14 +96,14 @@ function AppCard() {
  * form column first in the DOM and on phones; from 1024 px the brand panel sits on the left and
  * the "Get the app" card floats bottom right.
  */
-export function AuthLayout({ children }: { children: ReactNode }) {
+export function AuthLayout() {
   const { t } = useAppTranslation();
   return (
     <div className="flex min-h-dvh flex-col bg-bg text-text lg:flex-row-reverse">
       <div className="flex flex-1 flex-col">
         <main className="flex flex-1 items-center justify-center px-6 py-12">
           <div className="flex w-full max-w-100 flex-col gap-4">
-            {children}
+            <Outlet />
             {/* Phones and tablets get a link; the QR card is for wide screens. */}
             <a
               href={DOWNLOAD_PATH}

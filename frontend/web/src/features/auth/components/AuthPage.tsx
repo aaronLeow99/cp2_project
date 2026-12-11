@@ -18,7 +18,7 @@ import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
 import { register, sessionKeys, signIn, useSession } from "../api";
 import { safeNext } from "../next";
 import { FieldError } from "../../../components/ui/field-error";
-import { AUTH_TITLE, AuthLayout, TEXT_LINK } from "./AuthLayout";
+import { AUTH_TITLE, TEXT_LINK } from "../../../components/ui/auth-typography";
 
 type Mode = "login" | "register";
 
@@ -255,7 +255,7 @@ export function AuthPage({ initialMode = "login" }: { initialMode?: Mode }) {
     },
   };
   return (
-    <AuthLayout>
+    <>
       <h1 id="auth-title" className={AUTH_TITLE}>
         {mode === "register" ? t("auth:title.register") : t("auth:title.signIn")}
       </h1>
@@ -279,6 +279,6 @@ export function AuthPage({ initialMode = "login" }: { initialMode?: Mode }) {
           {t(notice)}
         </p>
       )}
-    </AuthLayout>
+    </>
   );
 }

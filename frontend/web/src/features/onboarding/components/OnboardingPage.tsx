@@ -11,7 +11,7 @@ import { useAppTranslation } from "../../../lib/i18n";
 import { isCategoryCode, useCategories } from "../../activities/api";
 import { sessionKeys, useSession } from "../../auth/api";
 import { FieldError } from "../../../components/ui/field-error";
-import { AUTH_TITLE, AuthLayout } from "../../auth/components/AuthLayout";
+import { AUTH_TITLE } from "../../../components/ui/auth-typography";
 import { safeNext } from "../../auth/next";
 import { saveOnboarding, useRegions } from "../api";
 
@@ -92,7 +92,7 @@ export function OnboardingPage() {
   }
 
   return (
-    <AuthLayout>
+    <>
       <h1 id="onboarding-title" className={AUTH_TITLE}>
         {t("onboarding:title")}
       </h1>
@@ -267,6 +267,6 @@ export function OnboardingPage() {
           {t(errorKey(save.error, "errors:onboarding.saveFailed"))}
         </p>
       )}
-    </AuthLayout>
+    </>
   );
 }

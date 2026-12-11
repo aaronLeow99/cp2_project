@@ -72,8 +72,15 @@ function renderLogin(path: string, catalogue: "ok" | "error" = "ok") {
   );
   const router = createMemoryRouter(
     [
-      { path: "/login", element: <AuthPage /> },
-      { path: "/signup", element: <AuthPage initialMode="register" /> },
+      {
+        lazy: async () => ({
+          Component: (await import("../../../app/layouts/AuthLayout")).AuthLayout,
+        }),
+        children: [
+          { path: "/login", element: <AuthPage /> },
+          { path: "/signup", element: <AuthPage initialMode="register" /> },
+        ],
+      },
       { path: "/forgot-password", element: <p>Forgot page</p> },
       { path: "/", element: <p>Home page</p> },
       { path: "/a/friday-futsal", element: <p>Activity page</p> },

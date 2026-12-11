@@ -22,25 +22,39 @@ export const routes: RouteObject[] = [
     // Pathless root: shows the loading text while a lazy route loads on first visit.
     hydrateFallbackElement: <Loading />,
     children: [
-      // Lazy: the forms bring zod, React Hook Form and the QR code, which the signed-in app
-      // does not need on its first screen (initial JS budget, WA §14).
       {
-        path: "/login",
-        lazy: async () => ({ Component: (await import("../routes/LoginRoute")).LoginRoute }),
-      },
-      { path: "/signup", lazy: async () => ({ Component: (await auth()).SignupRoute }) },
-      // Public: links from email work signed in or out.
-      {
-        path: "/verify-email",
-        lazy: async () => ({ Component: (await auth()).VerifyEmailRoute }),
-      },
-      {
-        path: "/forgot-password",
-        lazy: async () => ({ Component: (await auth()).ForgotPasswordRoute }),
-      },
-      {
-        path: "/reset-password",
-        lazy: async () => ({ Component: (await auth()).ResetPasswordRoute }),
+        lazy: async () => ({ Component: (await import("./layouts/AuthLayout")).AuthLayout }),
+        children: [
+          {
+            path: "/login",
+            lazy: async () => ({ Component: (await import("../routes/LoginRoute")).LoginRoute }),
+          },
+          { path: "/signup", lazy: async () => ({ Component: (await auth()).SignupRoute }) },
+          // Public: links from email work signed in or out.
+          {
+            path: "/verify-email",
+            lazy: async () => ({ Component: (await auth()).VerifyEmailRoute }),
+          },
+          {
+            path: "/forgot-password",
+            lazy: async () => ({ Component: (await auth()).ForgotPasswordRoute }),
+          },
+          {
+            path: "/reset-password",
+            lazy: async () => ({ Component: (await auth()).ResetPasswordRoute }),
+          },
+          {
+            element: <RequireAuth />,
+            children: [
+              {
+                path: "/onboarding",
+                lazy: async () => ({
+                  Component: (await import("../routes/OnboardingRoute")).OnboardingRoute,
+                }),
+              },
+            ],
+          },
+        ],
       },
       {
         path: "/status",
@@ -50,12 +64,6 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth />,
         children: [
-          {
-            path: "/onboarding",
-            lazy: async () => ({
-              Component: (await import("../routes/OnboardingRoute")).OnboardingRoute,
-            }),
-          },
           {
             element: <RequireOnboarded />,
             children: [
