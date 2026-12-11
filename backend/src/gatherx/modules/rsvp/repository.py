@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -32,6 +33,25 @@ def counts(session: Session, activity_id: UUID) -> tuple[int, int]:
         .where(Rsvp.activity_id == activity_id)
     ).one()
     return int(occupied), int(waiting)
+
+
+def counts_for(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tuple[int, int]]:
+    """(occupied, waitlisted) for each id given, zero when an activity has no RSVPs."""
+    found: dict[UUID, tuple[int, int]] = {activity_id: (0, 0) for activity_id in activity_ids}
+    if not activity_ids:
+        return found
+    rows = session.execute(
+        select(
+            Rsvp.activity_id,
+            func.count().filter(Rsvp.status.in_(OCCUPIED)),
+            func.count().filter(Rsvp.status == RsvpStatus.WAITLISTED),
+        )
+        .where(Rsvp.activity_id.in_(activity_ids))
+        .group_by(Rsvp.activity_id)
+    ).tuples()
+    for activity_id, occupied, waiting in rows:
+        found[activity_id] = (int(occupied), int(waiting))
+    return found
 
 
 def active_rsvps(session: Session, activity_id: UUID) -> list[Rsvp]:

@@ -1,6 +1,6 @@
 import re
 from base64 import b64decode, urlsafe_b64encode
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal
@@ -35,6 +35,7 @@ from gatherx.modules.activities.schemas import (
     VenueView,
 )
 from gatherx.modules.regions import service as regions
+from gatherx.modules.regions.exceptions import RegionNotFound
 from gatherx.modules.users.service import get_account_roles, require_verified_email
 from gatherx.outbox.repository import enqueue_activity_update
 
@@ -65,6 +66,8 @@ class ActivityRsvpHooks:
     change: Callable[[Session, RsvpActivity, RsvpActivity, UUID, str, datetime], None]
     withdraw: Callable[[Session, UUID, UUID, str, datetime], None]
     attendance: Callable[[Session, RsvpActivity, RsvpActivity, datetime], None]
+    # (seats taken, waitlisted) per activity id, for the ids given; one query.
+    seat_counts: Callable[[Session, Sequence[UUID]], Mapping[UUID, tuple[int, int]]]
 
 
 def lock_for_rsvp(session: Session, activity_id: UUID) -> RsvpActivity:
@@ -113,7 +116,7 @@ def _fields(activity: Activity) -> ActivityFields:
     return ActivityFields.model_validate(activity)
 
 
-def _view(record: ActivityRecord) -> ActivityView:
+def _view(record: ActivityRecord, seats: tuple[int, int]) -> ActivityView:
     activity, venue, latitude, longitude = record
     return ActivityView(
         **_fields(activity).model_dump(),
@@ -125,19 +128,27 @@ def _view(record: ActivityRecord) -> ActivityView:
             address=venue.address,
             latitude=latitude,
             longitude=longitude,
+            area_id=venue.area_id,
         ),
         status=ActivityStatus(activity.status),
         version=activity.version,
         cancelled_at=activity.cancelled_at,
         public_slug=activity.public_slug,
+        confirmed_count=seats[0],
+        waitlist_count=seats[1],
     )
 
 
-def _view_by_id(session: Session, activity_id: UUID) -> ActivityView:
+def _view_by_id(
+    session: Session, activity_id: UUID, rsvp_hooks: ActivityRsvpHooks | None
+) -> ActivityView:
+    """A view after a write. `None` hooks: a just-created activity, which has no RSVPs."""
     record = repository.read_activity(session, activity_id)
     if record is None:
         raise ActivityNotFound
-    return _view(record)
+    if rsvp_hooks is None:
+        return _view(record, (0, 0))
+    return _view(record, rsvp_hooks.seat_counts(session, [activity_id])[activity_id])
 
 
 def _check_references(session: Session, category_id: UUID, venue_id: UUID) -> None:
@@ -175,7 +186,7 @@ def create_activity(session: Session, user_id: UUID, data: ActivityCreate) -> Ac
             **data.model_dump(exclude={"venue_id", "venue", "starts_at", "ends_at"}),
         )
         repository.add_with_new_slug(session, activity, new_public_slug)
-        return _view_by_id(session, activity.id)
+        return _view_by_id(session, activity.id, None)
 
 
 def _lock_current(session: Session, user_id: UUID, activity_id: UUID, version: int) -> Activity:
@@ -248,7 +259,7 @@ def update_activity(
         activity.version += 1
         rsvp_hooks.attendance(session, previous, _rsvp_activity(activity), now)
         enqueue_activity_update(session, activity.id, activity.status, activity.version, request_id)
-        return _view_by_id(session, activity.id)
+        return _view_by_id(session, activity.id, rsvp_hooks)
 
 
 def transition_activity(
@@ -276,7 +287,7 @@ def transition_activity(
         activity.version += 1
         rsvp_hooks.attendance(session, previous, _rsvp_activity(activity), now)
         enqueue_activity_update(session, activity.id, target, activity.version, request_id)
-        return _view_by_id(session, activity.id)
+        return _view_by_id(session, activity.id, rsvp_hooks)
 
 
 def complete_attendance(
@@ -302,7 +313,9 @@ def _read_by_reference(session: Session, reference: str) -> ActivityRecord | Non
     return repository.read_activity(session, activity_id)
 
 
-def get_activity(session: Session, user_id: UUID, reference: str) -> ActivityView:
+def get_activity(
+    session: Session, user_id: UUID, reference: str, rsvp_hooks: ActivityRsvpHooks
+) -> ActivityView:
     with session.begin():
         roles = get_account_roles(session, user_id)
         if "participant" not in roles and "organiser" not in roles:
@@ -314,7 +327,7 @@ def get_activity(session: Session, user_id: UUID, reference: str) -> ActivityVie
         owner = activity.organiser_id == user_id and "organiser" in roles
         if activity.status != ActivityStatus.PUBLISHED and not owner:
             raise ActivityNotFound
-        return _view(record)
+        return _view(record, rsvp_hooks.seat_counts(session, [activity.id])[activity.id])
 
 
 def _decode_cursor(encoded: str) -> ActivityCursor:
@@ -329,16 +342,26 @@ def _decode_cursor(encoded: str) -> ActivityCursor:
         raise InvalidActivity from exc
 
 
-def list_activities(session: Session, user_id: UUID, filters: ActivitySearch) -> ActivityPage:
+def list_activities(
+    session: Session, user_id: UUID, filters: ActivitySearch, rsvp_hooks: ActivityRsvpHooks
+) -> ActivityPage:
     after = _decode_cursor(filters.cursor) if filters.cursor else None
     with session.begin():
         roles = get_account_roles(session, user_id)
         if "organiser" not in roles and (filters.mine or "participant" not in roles):
             raise ActivityPermissionDenied
+        area_ids = None
+        if filters.area_id is not None:
+            try:
+                area_ids = regions.areas_within(session, filters.area_id)
+            except RegionNotFound as error:
+                raise InvalidActivity from error
         records = repository.search_activities(
-            session, filters, user_id if filters.mine else None, after
+            session, filters, user_id if filters.mine else None, after, area_ids
         )
-        items = [_view(record) for record in records[: filters.limit]]
+        page = records[: filters.limit]
+        seats = rsvp_hooks.seat_counts(session, [record[0].id for record in page])
+        items = [_view(record, seats[record[0].id]) for record in page]
         cursor = None
         if len(records) > filters.limit:
             last = items[-1]

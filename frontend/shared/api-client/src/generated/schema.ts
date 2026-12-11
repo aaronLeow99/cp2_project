@@ -612,6 +612,8 @@ export interface components {
              * Format: uuid
              */
             category_id: string;
+            /** Confirmed Count */
+            confirmed_count: number;
             /**
              * Currency
              * @default MYR
@@ -674,6 +676,8 @@ export interface components {
              * @default 0
              */
             waitlist_capacity: number;
+            /** Waitlist Count */
+            waitlist_count: number;
         };
         /** AttendanceEntry */
         AttendanceEntry: {
@@ -937,6 +941,11 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * PriceFilter
+         * @enum {string}
+         */
+        PriceFilter: "free" | "paid";
         /** Profile */
         Profile: {
             /** Bio */
@@ -1161,6 +1170,11 @@ export interface components {
             /** Address */
             address: string;
             /**
+             * Area Id
+             * Format: uuid
+             */
+            area_id: string;
+            /**
              * Id
              * Format: uuid
              */
@@ -1214,6 +1228,9 @@ export interface operations {
         parameters: {
             query?: {
                 category_id?: string | null;
+                area_id?: string | null;
+                price?: components["schemas"]["PriceFilter"] | null;
+                q?: string | null;
                 from_at?: string | null;
                 until_at?: string | null;
                 latitude?: number | null;

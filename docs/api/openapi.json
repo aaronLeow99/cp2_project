@@ -344,6 +344,10 @@
             "title": "Category Id",
             "type": "string"
           },
+          "confirmed_count": {
+            "title": "Confirmed Count",
+            "type": "integer"
+          },
           "currency": {
             "default": "MYR",
             "pattern": "^[A-Z]{3}$",
@@ -433,6 +437,10 @@
             "minimum": 0.0,
             "title": "Waitlist Capacity",
             "type": "integer"
+          },
+          "waitlist_count": {
+            "title": "Waitlist Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -444,6 +452,8 @@
           "max_players",
           "id",
           "public_slug",
+          "confirmed_count",
+          "waitlist_count",
           "organiser_id",
           "venue",
           "status",
@@ -1080,6 +1090,14 @@
         "title": "PersonalRsvpPage",
         "type": "object"
       },
+      "PriceFilter": {
+        "enum": [
+          "free",
+          "paid"
+        ],
+        "title": "PriceFilter",
+        "type": "string"
+      },
       "Profile": {
         "properties": {
           "bio": {
@@ -1643,6 +1661,11 @@
             "title": "Address",
             "type": "string"
           },
+          "area_id": {
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1671,7 +1694,8 @@
           "address",
           "latitude",
           "longitude",
-          "id"
+          "id",
+          "area_id"
         ],
         "title": "VenueView",
         "type": "object"
@@ -1780,6 +1804,57 @@
                 }
               ],
               "title": "Category Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "area_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Area Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "price",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PriceFilter"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Price"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "minLength": 2,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
             }
           },
           {

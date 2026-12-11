@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -456,6 +456,11 @@ def reminder_recipient(
     ):
         return None
     return rsvp.user_id
+
+
+def seat_counts(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tuple[int, int]]:
+    """Seats taken (confirmed and offered) and waitlisted, per activity, in one query."""
+    return repository.counts_for(session, activity_ids)
 
 
 def has_activity_seat(session: Session, activity_id: UUID, user_id: UUID) -> bool:

@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from gatherx.modules.activities.models import Activity, Category, Venue
-from gatherx.modules.activities.schemas import ActivitySearch, VenueInput
+from gatherx.modules.activities.schemas import ActivitySearch, PriceFilter, VenueInput
 
 type ActivityRecord = tuple[Activity, Venue, float, float]
 type ActivityCursor = tuple[datetime, UUID]
@@ -124,8 +124,17 @@ def read_activity_by_slug(session: Session, slug: str) -> ActivityRecord | None:
     )
 
 
+def _escape_like(text: str) -> str:
+    """Make %, _ and the escape character itself match literally in a LIKE pattern."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def search_activities(
-    session: Session, filters: ActivitySearch, owner_id: UUID | None, after: ActivityCursor | None
+    session: Session,
+    filters: ActivitySearch,
+    owner_id: UUID | None,
+    after: ActivityCursor | None,
+    area_ids: list[UUID] | None = None,
 ) -> list[ActivityRecord]:
     start = func.lower(Activity.time_range)
     query = _activity_view()
@@ -135,6 +144,14 @@ def search_activities(
         query = query.where(Activity.organiser_id == owner_id)
     if filters.category_id is not None:
         query = query.where(Activity.category_id == filters.category_id)
+    if area_ids is not None:
+        query = query.where(Venue.area_id.in_(area_ids))
+    if filters.price == PriceFilter.FREE:
+        query = query.where(Activity.fee_minor_units == 0)
+    elif filters.price == PriceFilter.PAID:
+        query = query.where(Activity.fee_minor_units > 0)
+    if filters.q is not None:
+        query = query.where(Activity.title.ilike(f"%{_escape_like(filters.q)}%", escape="\\"))
     if filters.from_at is not None or filters.until_at is not None:
         query = query.where(Activity.time_range.overlaps(Range(filters.from_at, filters.until_at)))
     if filters.radius_m is not None:

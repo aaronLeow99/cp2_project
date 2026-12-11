@@ -63,9 +63,10 @@ def list_activities(
     response: Response,
     session: SessionDep,
     user_id: CurrentUserId,
+    hooks: RsvpHooks,
 ) -> ActivityPage:
     response.headers["Cache-Control"] = "no-store"
-    return service.list_activities(session, user_id, filters)
+    return service.list_activities(session, user_id, filters, hooks)
 
 
 @router.get("/{activity_id}", responses=missing)
@@ -74,9 +75,10 @@ def get_activity(
     response: Response,
     session: SessionDep,
     user_id: CurrentUserId,
+    hooks: RsvpHooks,
 ) -> ActivityView:
     response.headers["Cache-Control"] = "no-store"
-    return service.get_activity(session, user_id, activity_id)
+    return service.get_activity(session, user_id, activity_id, hooks)
 
 
 @router.patch("/{activity_id}", responses=change_errors)

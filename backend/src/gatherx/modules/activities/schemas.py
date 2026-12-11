@@ -58,6 +58,7 @@ class VenueInput(BaseModel):
 
 class VenueView(VenueInput):
     id: UUID
+    area_id: UUID
 
 
 class ActivityFields(BaseModel):
@@ -134,6 +135,9 @@ class ActivityView(ActivityFields):
     id: UUID
     # Public URL id (INV-21); web links use /a/{public_slug}.
     public_slug: str
+    # Seats taken (confirmed and offered RSVPs) and people on the waitlist.
+    confirmed_count: int
+    waitlist_count: int
     organiser_id: UUID
     venue: VenueView
     status: ActivityStatus
@@ -146,9 +150,21 @@ class ActivityPage(BaseModel):
     next_cursor: str | None
 
 
+class PriceFilter(StrEnum):
+    FREE = "free"
+    PAID = "paid"
+
+
 class ActivitySearch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     category_id: UUID | None = None
+    # Any region level: a state or the country includes its areas (GET /regions).
+    area_id: UUID | None = None
+    price: PriceFilter | None = None
+    # Case-insensitive substring of the title (pg_trgm index); % and _ match literally.
+    q: Annotated[
+        str | None, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)
+    ] = None
     from_at: AwareDatetime | None = None
     until_at: AwareDatetime | None = None
     latitude: Latitude | None = None
