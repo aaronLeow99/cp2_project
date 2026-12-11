@@ -20,6 +20,7 @@ import {
 import { useSession } from "../features/auth/api";
 import { useRegions } from "../features/onboarding/api";
 import { useRecommendations } from "../features/recommend/api";
+import { useImpressions } from "../features/recommend/hooks/useImpressions";
 import { useUpcomingRsvps, type MyRsvp } from "../features/rsvp/api";
 import { useAppTranslation } from "../lib/i18n";
 import { formatBadge, formatTime, weekendRange } from "../lib/time";
@@ -135,6 +136,7 @@ function CardGrid({ activities }: { activities: Activity[] }) {
 function PickedSection({ area, onSeeNearby }: { area: string; onSeeNearby: () => void }) {
   const { t } = useAppTranslation();
   const picks = useRecommendations();
+  const impressions = useImpressions();
   const { byId } = useCategoryLookup();
   let body: ReactNode;
   if (picks.isPending) body = <CardSkeletons count={SECTION_SIZE} />;
@@ -158,11 +160,13 @@ function PickedSection({ area, onSeeNearby }: { area: string; onSeeNearby: () =>
     body = (
       <div className={GRID}>
         {picks.data.items.map((item) => (
-          <ActivityCard
-            key={item.impression_id}
-            activity={item.activity}
-            category={byId.get(item.activity.category_id)}
-          />
+          <div key={item.impression_id} ref={impressions.track(item.impression_id)}>
+            <ActivityCard
+              activity={item.activity}
+              category={byId.get(item.activity.category_id)}
+              onOpen={() => impressions.click(item.impression_id)}
+            />
+          </div>
         ))}
       </div>
     );

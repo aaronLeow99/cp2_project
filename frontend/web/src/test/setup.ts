@@ -2,7 +2,12 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach } from "vitest";
 import { initI18n } from "../lib/i18n";
+import { FakeIntersectionObserver } from "./intersection";
 import { server } from "./server";
+
+// jsdom has no IntersectionObserver (For You view events).
+globalThis.IntersectionObserver ??=
+  FakeIntersectionObserver as unknown as typeof IntersectionObserver;
 
 // Tests assert English text.
 initI18n("en");

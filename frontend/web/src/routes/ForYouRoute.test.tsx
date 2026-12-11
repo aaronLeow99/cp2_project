@@ -96,7 +96,14 @@ interface Backend {
 }
 
 function backend({ picks = [], feed, rsvps = [] }: Backend = {}) {
-  const calls = { recommendations: 0, activities: [] as URL[] };
+  const calls = {
+    recommendations: 0,
+    activities: [] as URL[],
+    events: [] as {
+      csrf: string | null;
+      body: { events: { impression_id: string; type: string }[] };
+    }[],
+  };
   server.use(
     http.get("*/api/v1/users/me", () => HttpResponse.json(profile)),
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
@@ -117,6 +124,13 @@ function backend({ picks = [], feed, rsvps = [] }: Backend = {}) {
           activity: item,
         })),
       });
+    }),
+    http.post("*/api/v1/recommendations/events", async ({ request }) => {
+      calls.events.push({
+        csrf: request.headers.get("X-CSRF-Token"),
+        body: (await request.json()) as { events: { impression_id: string; type: string }[] },
+      });
+      return new HttpResponse(null, { status: 204 });
     }),
     http.get("*/api/v1/activities", ({ request }) => {
       const url = new URL(request.url);
@@ -178,6 +192,24 @@ describe("ForYouRoute", () => {
     expect(next).toHaveAttribute("href", "/a/fixture-joined");
     expect(next).toHaveTextContent("Waitlist");
     expect(screen.queryByRole("heading", { name: "Short a player?" })).not.toBeInTheDocument();
+  });
+
+  it("records a click on a picked card, with the CSRF header", async () => {
+    document.cookie = "__Host-gatherx-csrf=test-csrf; Path=/; Secure";
+    const calls = backend({ picks: [activity("Friday night futsal")] });
+    renderPage();
+    const card = await screen.findByRole("link", { name: /Friday night futsal/ });
+    // Stay on /: this test router has no /a/:slug route.
+    card.addEventListener("click", (event) => event.preventDefault());
+    await userEvent.setup().click(card);
+    await waitFor(() => expect(calls.events).toHaveLength(1));
+    expect(calls.events[0]).toEqual({
+      csrf: "test-csrf",
+      body: {
+        events: [expect.objectContaining({ impression_id: "fixture-impression-0", type: "click" })],
+      },
+    });
+    document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
   });
 
   it("sends the section and feed filters with the home area", async () => {
