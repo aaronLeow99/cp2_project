@@ -248,6 +248,8 @@ def test_inv11_attendance_verification_versions_and_bulk_evidence(
             AttendanceEvent.event_type,
             AttendanceEvent.correction_reason,
         )
+        .join(Rsvp, Rsvp.id == AttendanceEvent.rsvp_id)
+        .where(Rsvp.activity_id == schedule.activities[0])
     ).all()
     assert set(evidence) == {
         (first.id, "verified_absent", None),

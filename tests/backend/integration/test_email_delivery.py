@@ -86,7 +86,11 @@ def mailbox(monkeypatch: pytest.MonkeyPatch) -> Iterator[Mailbox]:
 def test_token_is_stored_only_as_a_hash_and_the_email_carries_the_link(mailbox: Mailbox) -> None:
     mailbox.issue("verify_email")
     row = mailbox.db.execute(
-        text("SELECT id, token_hash, expires_at - clock_timestamp() AS life FROM email_tokens")
+        text(
+            "SELECT id, token_hash, expires_at - clock_timestamp() AS life"
+            " FROM email_tokens WHERE user_id = :user"
+        ),
+        {"user": mailbox.user},
     ).one()
     assert re.fullmatch(r"[0-9a-f]{64}", row.token_hash)
     assert timedelta(hours=23, minutes=59) < row.life <= timedelta(hours=24)
@@ -105,9 +109,10 @@ def test_token_is_stored_only_as_a_hash_and_the_email_carries_the_link(mailbox: 
     assert raw != row.token_hash
     dumped = mailbox.db.execute(
         text(
-            "SELECT (SELECT json_agg(e) FROM email_tokens e)::text"
+            "SELECT (SELECT json_agg(e) FROM email_tokens e WHERE e.user_id = :user)::text"
             " || (SELECT json_agg(o) FROM outbox_events o)::text"
-        )
+        ),
+        {"user": mailbox.user},
     ).scalar_one()
     assert raw not in dumped
     assert mailbox.outbox()[0][0] == "published"
@@ -118,7 +123,8 @@ def test_token_is_stored_only_as_a_hash_and_the_email_carries_the_link(mailbox: 
 def test_reset_token_lasts_one_hour(mailbox: Mailbox) -> None:
     mailbox.issue("reset_password")
     life = mailbox.db.execute(
-        text("SELECT expires_at - clock_timestamp() FROM email_tokens")
+        text("SELECT expires_at - clock_timestamp() FROM email_tokens WHERE user_id = :user"),
+        {"user": mailbox.user},
     ).scalar_one()
     assert timedelta(minutes=59) < life <= timedelta(hours=1)
     assert dispatch.drain_push() == 1
@@ -135,7 +141,12 @@ def test_rolled_back_transaction_queues_no_email(mailbox: Mailbox) -> None:
                     session, mailbox.user, "verify_email", mailbox.secret, datetime.now(UTC), "x"
                 )
                 raise RuntimeError("rollback")
-    assert mailbox.db.execute(text("SELECT count(*) FROM email_tokens")).scalar_one() == 0
+    assert (
+        mailbox.db.execute(
+            text("SELECT count(*) FROM email_tokens WHERE user_id = :user"), {"user": mailbox.user}
+        ).scalar_one()
+        == 0
+    )
     assert mailbox.outbox() == []
     assert dispatch.drain_push() == 0
     assert mailbox.sent == []
@@ -165,7 +176,11 @@ def test_superseded_used_expired_or_verified_tokens_send_nothing(mailbox: Mailbo
     assert dispatch.drain_push() == 2
     assert len(mailbox.sent) == 1
     current = mailbox.db.execute(
-        text("SELECT token_hash FROM email_tokens WHERE expires_at > clock_timestamp()")
+        text(
+            "SELECT token_hash FROM email_tokens"
+            " WHERE user_id = :user AND expires_at > clock_timestamp()"
+        ),
+        {"user": mailbox.user},
     ).scalar_one()
     assert sha256(mailbox.links()[0][1].encode()).hexdigest() == current
 
@@ -173,15 +188,17 @@ def test_superseded_used_expired_or_verified_tokens_send_nothing(mailbox: Mailbo
     mailbox.db.execute(
         text(
             "UPDATE email_tokens SET used_at = clock_timestamp()"
-            " WHERE expires_at > clock_timestamp()"
-        )
+            " WHERE user_id = :user AND expires_at > clock_timestamp()"
+        ),
+        {"user": mailbox.user},
     )
     mailbox.issue("reset_password")
     mailbox.db.execute(
         text(
             "UPDATE email_tokens SET expires_at = clock_timestamp()"
-            " WHERE purpose = 'reset_password'"
-        )
+            " WHERE user_id = :user AND purpose = 'reset_password'"
+        ),
+        {"user": mailbox.user},
     )
     mailbox.issue()
     mailbox.db.execute(

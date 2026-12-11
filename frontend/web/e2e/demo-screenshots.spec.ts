@@ -83,9 +83,7 @@ test.beforeAll(async ({ browser }) => {
       "-d",
       "gatherx",
       "-c",
-      // The unused verification token goes too: backend tests expect no stray email_tokens.
-      `update users set email_verified_at = now() where email = '${email}';` +
-        ` delete from email_tokens where user_id = (select id from users where email = '${email}')`,
+      `update users set email_verified_at = now() where email = '${email}'`,
     ],
     { cwd: repo, stdio: "ignore" },
   );

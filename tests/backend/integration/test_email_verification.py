@@ -143,9 +143,23 @@ def test_email_tokens_are_stored_only_as_hashes(flow: Flow) -> None:
     flow.client.post(f"{AUTH}/forgot-password", json={"email": email})
     links = flow.deliver()
     assert {page for _, page, _ in links} == {"verify-email", "reset-password"}
-    stored = set(flow.db.execute(text("SELECT token_hash FROM email_tokens")).scalars())
+    stored = set(
+        flow.db.execute(
+            text(
+                "SELECT token_hash FROM email_tokens"
+                " WHERE user_id = (SELECT id FROM users WHERE email = :email)"
+            ),
+            {"email": email},
+        ).scalars()
+    )
     assert stored == {sha256(token.encode()).hexdigest() for _, _, token in links}
-    rows = str(flow.scalar("SELECT json_agg(t)::text FROM email_tokens t"))
+    rows = str(
+        flow.scalar(
+            "SELECT json_agg(t)::text FROM email_tokens t"
+            " WHERE t.user_id = (SELECT id FROM users WHERE email = :email)",
+            email=email,
+        )
+    )
     rows += str(flow.scalar("SELECT json_agg(o)::text FROM outbox_events o"))
     for _, _, token in links:
         assert token not in rows
@@ -157,13 +171,23 @@ def test_verification_and_reset_links_expire(flow: Flow) -> None:
     flow.client.post(f"{AUTH}/forgot-password", json={"email": email})
     links = {page: token for _, page, token in flow.deliver()}
     rows = flow.db.execute(
-        text("SELECT purpose, expires_at - clock_timestamp() AS life FROM email_tokens")
+        text(
+            "SELECT purpose, expires_at - clock_timestamp() AS life FROM email_tokens"
+            " WHERE user_id = (SELECT id FROM users WHERE email = :email)"
+        ),
+        {"email": email},
     )
     lifetimes = {row.purpose: row.life for row in rows}
     assert timedelta(hours=23, minutes=59) < lifetimes["verify_email"] <= timedelta(hours=24)
     assert timedelta(minutes=59) < lifetimes["reset_password"] <= timedelta(hours=1)
 
-    flow.db.execute(text("UPDATE email_tokens SET expires_at = clock_timestamp()"))
+    flow.db.execute(
+        text(
+            "UPDATE email_tokens SET expires_at = clock_timestamp()"
+            " WHERE user_id = (SELECT id FROM users WHERE email = :email)"
+        ),
+        {"email": email},
+    )
     expired_verify = flow.client.post(f"{AUTH}/verify-email", json={"token": links["verify-email"]})
     expired_reset = flow.client.post(
         f"{AUTH}/reset-password",
