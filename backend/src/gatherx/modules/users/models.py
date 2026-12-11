@@ -45,6 +45,18 @@ class UserInterest(Base):
     self_skill: Mapped[int] = mapped_column(SmallInteger)
 
 
+class UserCategoryPref(Base):
+    """An explicit pin; users without rows get default pins from their interests (D-19)."""
+
+    __tablename__ = "user_category_prefs"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    category_id: Mapped[UUID] = mapped_column(primary_key=True)
+    position: Mapped[int] = mapped_column(SmallInteger)
+
+
 class ConsentRecord(Base):
     __tablename__ = "consent_records"
 

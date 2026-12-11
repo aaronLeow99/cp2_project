@@ -93,6 +93,13 @@ class Interest(BaseModel):
     self_skill: int = Field(ge=1, le=5, strict=True)
 
 
+class CategoryPrefs(BaseModel):
+    """Pinned categories in display order (T-W2.02, D-19)."""
+
+    model_config = ConfigDict(extra="forbid")
+    category_ids: list[UUID] = Field(min_length=1, max_length=3)
+
+
 class ConsentGrant(BaseModel):
     model_config = ConfigDict(extra="forbid")
     consent_type: ConsentType

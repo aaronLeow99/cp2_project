@@ -9,6 +9,7 @@ from gatherx.modules.users.models import (
     ConsentRecord,
     DeviceToken,
     User,
+    UserCategoryPref,
     UserInterest,
     UsernameHistory,
     UserRole,
@@ -197,6 +198,26 @@ def replace_interests(session: Session, user_id: UUID, interests: list[Interest]
             user_id=user_id, category_id=interest.category_id, self_skill=interest.self_skill
         )
         for interest in interests
+    )
+    session.flush()
+
+
+def read_category_prefs(session: Session, user_id: UUID) -> list[UUID]:
+    return list(
+        session.scalars(
+            select(UserCategoryPref.category_id)
+            .where(UserCategoryPref.user_id == user_id)
+            .order_by(UserCategoryPref.position)
+        )
+    )
+
+
+def replace_category_prefs(session: Session, user_id: UUID, category_ids: list[UUID]) -> None:
+    session.execute(delete(UserCategoryPref).where(UserCategoryPref.user_id == user_id))
+    session.flush()
+    session.add_all(
+        UserCategoryPref(user_id=user_id, category_id=category_id, position=position)
+        for position, category_id in enumerate(category_ids, start=1)
     )
     session.flush()
 

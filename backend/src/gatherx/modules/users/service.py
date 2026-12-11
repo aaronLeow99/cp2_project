@@ -13,6 +13,7 @@ from gatherx.modules.users import repository
 from gatherx.modules.users.models import User
 from gatherx.modules.users.reserved import RESERVED_USERNAMES
 from gatherx.modules.users.schemas import (
+    CategoryPrefs,
     Consent,
     ConsentGrant,
     DeviceRegistration,
@@ -28,6 +29,12 @@ class InvalidInterests(ApiError):
     status = 422
     code = "VALIDATION_FAILED"
     message = "Provide distinct, valid interest categories"
+
+
+class InvalidCategoryPrefs(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Pin one to three distinct, valid categories"
 
 
 class ConsentNotFound(ApiError):
@@ -282,6 +289,23 @@ def set_interests(session: Session, user_id: UUID, interests: list[Interest]) ->
             raise InvalidInterests from exc
         raise
     return interests
+
+
+def set_category_prefs(session: Session, user_id: UUID, prefs: CategoryPrefs) -> CategoryPrefs:
+    """Replace the explicit pins, in order. Concurrent calls serialise on the user row."""
+    if len(set(prefs.category_ids)) != len(prefs.category_ids):
+        raise InvalidCategoryPrefs
+    try:
+        with session.begin():
+            _active_user(session, user_id, lock=True)
+            repository.replace_category_prefs(session, user_id, prefs.category_ids)
+            return CategoryPrefs(category_ids=repository.read_category_prefs(session, user_id))
+    except IntegrityError as exc:
+        if isinstance(exc.orig, ForeignKeyViolation) and (
+            exc.orig.diag.constraint_name == "fk_user_category_prefs_category"
+        ):
+            raise InvalidCategoryPrefs from exc
+        raise
 
 
 def grant_consent(session: Session, user_id: UUID, data: ConsentGrant) -> Consent:

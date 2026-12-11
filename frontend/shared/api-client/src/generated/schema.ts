@@ -431,6 +431,26 @@ export interface paths {
         patch: operations["patch_profile_api_v1_users_me_patch"];
         trace?: never;
     };
+    "/api/v1/users/me/category-prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Category Prefs
+         * @description Pin one to three categories, in display order (T-W2.02).
+         */
+        put: operations["replace_category_prefs_api_v1_users_me_category_prefs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me/interests": {
         parameters: {
             query?: never;
@@ -731,6 +751,14 @@ export interface components {
         CategoryList: {
             /** Items */
             items: components["schemas"]["CategoryView"][];
+        };
+        /**
+         * CategoryPrefs
+         * @description Pinned categories in display order (T-W2.02, D-19).
+         */
+        CategoryPrefs: {
+            /** Category Ids */
+            category_ids: string[];
         };
         /**
          * CategoryView
@@ -3076,6 +3104,66 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    replace_category_prefs_api_v1_users_me_category_prefs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryPrefs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryPrefs"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
