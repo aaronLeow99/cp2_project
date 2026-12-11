@@ -82,4 +82,9 @@ NDCG@K, diversity, coverage, join-through rate and the interleaving win rate.
 - [x] Owner moved category preferences and their PUT endpoint into T-W2.02 and approved v0 ranking without experiment access.
 - [x] Inspected existing users/activities services and the §6.5/§11.2 contracts; drafted this plan.
 - [x] Owner approved the plan with the answers above; ADR 0014, system_design 3.4, D-19.
-- [ ] Implement and validate the approved commits.
+- [x] Implemented: 0015 category prefs and `PUT /users/me/category-prefs`; `ml/recommend` Ranker
+  and chronological v0; 0016 requests, candidates (up to 200, point-in-time features) and
+  impressions; `GET /recommendations`; `POST /recommendations/events`; research consent
+  withdrawal hook; RQ1 replay and metric fixtures. Errors for bad event batches reuse
+  `VALIDATION_FAILED` (no new code). Backend 266 tests, 6 import contracts (a deliberate
+  rsvp -> recommend import broke `module-layers`), web 340, e2e 60, initial JS 189.67 kB.

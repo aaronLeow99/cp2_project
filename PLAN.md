@@ -16,8 +16,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
   W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11).
-  T-W2.01 is complete. Now: **T-W2.02** For You ranking (plan approved 2026-12-11,
-  `docs/plans/t-w2.02.md`).
+  T-W2.01 and T-W2.02 (For You backend, `docs/plans/t-w2.02.md`) are complete.
+  Next: **T-W2.03** cards and For You page.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -148,6 +148,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - RQ1 exposure (D-19, owner and supervisor): v0 is deterministic, so offline replay sees labels
   only for served items and cannot reweight (no display probabilities). Options and trade-offs are
   in `docs/plans/t-w2.02.md`; decide before the pilot freeze (§14.5). Nothing is randomised now.
+- T-W2.02 limits: `PUT /users/me/category-prefs` checks categories by FK only, like interests
+  (`users` cannot read `is_active` from activities; inactive pins match nothing). v0 still lists
+  activities the user hosts or has joined; the §11.1 exclusions arrive with T-W8.01.
+  `recommendation_requests.experiment_assignment_id` gets its FK when T-W8.01 builds experiments.
 - For T-W2.03: every `GET /recommendations` stores a request with up to 200 candidate rows, so the
   For You query should not refetch on window focus or on a short interval (ADR 0014).
 - Demo data: `make seed-demo` / `pnpm seed:demo` (local only; `--join-as`, `--reset`). The worker
@@ -178,7 +182,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
-W2 discovery    T-W2.01 done | T-W2.02 doing | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
+W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
@@ -249,7 +253,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-10 | T-W1.08 | Glass tokens and primitives, sidebar shell, For You, sign-in; 252 web, 20 e2e | T-W1.05
 2026-12-10 | T-W1.09 | D-14 monochrome tokens, GatherX wordmark, ListGroup/ListRow; 296 web, 20 e2e | T-W1.05
 2026-12-10 | docs    | ADR 0011, system_design 3.1, D-15; T-W3.07, T-W4.05, T-W6.06 added | T-W1.05
 2026-12-10 | T-W1.05 | ExecPlan drafted; checked five-item phone nav and cleared scratchpad | Owner review
@@ -259,4 +262,5 @@ date       | task    | result                                                   
 2026-12-11 | T-W1.06 | Username/area/interests, username sign-in, @gatherx/schemas, RHF forms; 198 backend, 338 web, 60 e2e | W2
 2026-12-11 | T-W2.01 | ADR 0012 regions, slug, filters, seat counts, demo seed, lazy routes (189.57 kB); 233 backend, 340 web, 60 e2e | Owner: INV-20, AuthLayout
 2026-12-11 | T-W2.01 | INV-20 and lazy auth layout pushed; 189.67 kB gzip | T-W2.02 plan review
+2026-12-11 | T-W2.02 | ADR 0014, pins, v0 ranker, candidate snapshots, events; 266 backend, 340 web, 60 e2e; 189.67 kB | T-W2.03
 ```
