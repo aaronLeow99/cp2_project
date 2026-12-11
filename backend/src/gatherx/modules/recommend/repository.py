@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from gatherx.ml.recommend.ranker import Ranked
@@ -79,6 +79,29 @@ def add_impressions(
     session.add_all(impressions)
     session.flush()
     return [impression.id for impression in impressions]
+
+
+def served_times(session: Session, user_id: UUID, ids: set[UUID]) -> dict[UUID, datetime]:
+    """`served_at` of those impressions, of the given ids, that were served to this user."""
+    rows = session.execute(
+        select(RecommendationImpression.id, RecommendationImpression.served_at)
+        .join(
+            RecommendationRequest,
+            RecommendationRequest.id == RecommendationImpression.recommendation_request_id,
+        )
+        .where(RecommendationImpression.id.in_(ids), RecommendationRequest.user_id == user_id)
+    ).tuples()
+    return dict(rows.all())
+
+
+def record_event(session: Session, impression_id: UUID, column: str, at: datetime) -> None:
+    """Keep the earliest observation: retries and reordered batches cannot move it later."""
+    target = getattr(RecommendationImpression, column)
+    session.execute(
+        update(RecommendationImpression)
+        .where(RecommendationImpression.id == impression_id)
+        .values({column: func.least(func.coalesce(target, at), at)})
+    )
 
 
 def delete_for_user(session: Session, user_id: UUID) -> None:

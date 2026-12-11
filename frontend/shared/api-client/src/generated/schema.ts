@@ -382,6 +382,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recommendations/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recommendation Events
+         * @description Views and clicks of served cards, batched by the web client (§11.2).
+         */
+        post: operations["recommendation_events_api_v1_recommendations_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/regions": {
         parameters: {
             query?: never;
@@ -1053,6 +1073,30 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** RecommendationEvent */
+        RecommendationEvent: {
+            /**
+             * Impression Id
+             * Format: uuid
+             */
+            impression_id: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            type: components["schemas"]["RecommendationEventType"];
+        };
+        /**
+         * RecommendationEventType
+         * @enum {string}
+         */
+        RecommendationEventType: "view" | "click";
+        /** RecommendationEvents */
+        RecommendationEvents: {
+            /** Events */
+            events: components["schemas"]["RecommendationEvent"][];
         };
         /**
          * RecommendationItem
@@ -2885,6 +2929,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RecommendationList"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    recommendation_events_api_v1_recommendations_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecommendationEvents"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

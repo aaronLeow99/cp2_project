@@ -1310,6 +1310,58 @@
         "title": "Readiness",
         "type": "object"
       },
+      "RecommendationEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "impression_id": {
+            "format": "uuid",
+            "title": "Impression Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/RecommendationEventType"
+          }
+        },
+        "required": [
+          "impression_id",
+          "type",
+          "occurred_at"
+        ],
+        "title": "RecommendationEvent",
+        "type": "object"
+      },
+      "RecommendationEventType": {
+        "enum": [
+          "view",
+          "click"
+        ],
+        "title": "RecommendationEventType",
+        "type": "string"
+      },
+      "RecommendationEvents": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendationEvent"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "RecommendationEvents",
+        "type": "object"
+      },
       "RecommendationItem": {
         "description": "One served card. Send `impression_id` back with view and click events (\u00a711.2).",
         "properties": {
@@ -4272,6 +4324,76 @@
           }
         ],
         "summary": "Recommendations",
+        "tags": [
+          "recommendations"
+        ]
+      }
+    },
+    "/api/v1/recommendations/events": {
+      "post": {
+        "description": "Views and clicks of served cards, batched by the web client (\u00a711.2).",
+        "operationId": "recommendation_events_api_v1_recommendations_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecommendationEvents"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Recommendation Events",
         "tags": [
           "recommendations"
         ]

@@ -9,7 +9,7 @@ from gatherx.core.errors import ErrorEnvelope
 from gatherx.core.security import require_user_id
 from gatherx.modules.activities.service import ActivityRsvpHooks
 from gatherx.modules.recommend import service
-from gatherx.modules.recommend.schemas import RecommendationList
+from gatherx.modules.recommend.schemas import RecommendationEvents, RecommendationList
 
 router = APIRouter(
     prefix="/api/v1",
@@ -28,3 +28,12 @@ def recommendations(
     response.headers["Cache-Control"] = "no-store"
     hooks = cast(ActivityRsvpHooks, request.app.state.activity_rsvp_hooks)
     return service.recommend(session, user_id, request.state.request_id, hooks)
+
+
+@router.post("/recommendations/events", status_code=204)
+def recommendation_events(
+    batch: RecommendationEvents, session: SessionDep, user_id: CurrentUserId
+) -> Response:
+    """Views and clicks of served cards, batched by the web client (§11.2)."""
+    service.record_events(session, user_id, batch)
+    return Response(status_code=204)

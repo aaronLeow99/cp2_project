@@ -2,9 +2,11 @@
 
 import os
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
+from threading import Barrier
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -441,6 +443,102 @@ def test_research_withdrawal_deletes_only_that_users_recommendation_data(world: 
     assert _request_count(viewer) == 0
     assert _candidates(recommendation) == [] and _impressions(recommendation) == []
     assert _request_count(other) == 1
+
+
+EVENTS = f"{PATH}/events"
+
+
+def _served(world: World) -> tuple[UUID, dict[str, Any], list[str]]:
+    """Two cards served an hour ago, so client times after serving are in the past."""
+    viewer = world.user()
+    world.activities([soon(50), soon(51)])
+    body = world.get(viewer)
+    with Session(get_engine()) as session, session.begin():
+        for table, column in (("requests", "generated_at"), ("impressions", "served_at")):
+            key = "id" if table == "requests" else "recommendation_request_id"
+            session.execute(
+                text(
+                    f"UPDATE recommendation_{table} SET {column} = {column} - interval '1 hour' "
+                    f"WHERE {key} = :id"
+                ),
+                {"id": body["recommendation_id"]},
+            )
+    return viewer, body, [item["impression_id"] for item in body["items"]][:2]
+
+
+def _post(world: World, user: UUID, events: list[dict[str, str]]) -> int:
+    response = world.client.post(EVENTS, headers=world.headers(user), json={"events": events})
+    if response.status_code != 204:
+        assert response.json()["error"]["code"] == "VALIDATION_FAILED", response.text
+    status: int = response.status_code
+    return status
+
+
+def _event(impression: str, kind: str, at: datetime) -> dict[str, str]:
+    return {"impression_id": impression, "type": kind, "occurred_at": at.isoformat()}
+
+
+def _times(body: dict[str, Any]) -> list[tuple[datetime | None, datetime | None]]:
+    rows = _impressions(body["recommendation_id"])
+    return [(row["viewed_at"], row["clicked_at"]) for row in rows]
+
+
+def test_views_and_clicks_keep_the_earliest_observation(world: World) -> None:
+    viewer, body, (first, second) = _served(world)
+    served = _request(body["recommendation_id"])["generated_at"]
+    t1, t2, t3 = (served + timedelta(seconds=s) for s in (5, 9, 20))
+
+    assert _post(world, viewer, [_event(first, "view", t2), _event(second, "click", t3)]) == 204
+    assert _post(world, viewer, [_event(first, "view", t3), _event(first, "view", t1)]) == 204
+    assert _post(world, viewer, [_event(first, "click", t3), _event(first, "click", t3)]) == 204
+
+    assert _times(body) == [(t1, t3), (None, t3)]  # a click never creates a view
+
+
+def test_small_clock_skew_is_clamped_to_the_serving_time(world: World) -> None:
+    viewer, body, (first, _) = _served(world)
+    served = _request(body["recommendation_id"])["generated_at"]
+
+    assert _post(world, viewer, [_event(first, "view", served - timedelta(minutes=2))]) == 204
+
+    assert _times(body)[0] == (served, None)
+
+
+def test_bad_batches_store_nothing(world: World) -> None:
+    viewer, body, (first, second) = _served(world)
+    foreign = _served(world)[2][0]
+    served = _request(body["recommendation_id"])["generated_at"]
+    ok = _event(first, "view", served + timedelta(seconds=3))
+
+    for bad in (
+        _event(foreign, "view", served + timedelta(seconds=3)),
+        _event(str(uuid4()), "view", served + timedelta(seconds=3)),
+        _event(second, "view", served - timedelta(minutes=10)),
+        _event(second, "click", datetime.now(UTC) + timedelta(minutes=10)),
+    ):
+        assert _post(world, viewer, [ok, bad]) == 422
+    naive = {**ok, "occurred_at": "2030-01-01T00:00:00"}
+    for events in ([], [ok] * 51, [{**ok, "type": "join"}], [naive]):
+        assert _post(world, viewer, events) == 422
+
+    assert _times(body) == [(None, None), (None, None)]
+    assert world.client.post(EVENTS, json={"events": [ok]}).status_code == 401
+
+
+def test_concurrent_reports_keep_the_earliest_view(world: World) -> None:
+    viewer, body, (first, _) = _served(world)
+    served = _request(body["recommendation_id"])["generated_at"]
+    times = [served + timedelta(seconds=30 - index) for index in range(8)]
+    barrier = Barrier(len(times))
+
+    def report(at: datetime) -> int:
+        barrier.wait()
+        return _post(world, viewer, [_event(first, "view", at)])
+
+    with ThreadPoolExecutor(len(times)) as pool:
+        assert set(pool.map(report, times)) == {204}
+
+    assert _times(body)[0] == (min(times), None)
 
 
 def test_0016_upgrades_from_empty_and_downgrades(scratch: tuple[Connection, Config]) -> None:

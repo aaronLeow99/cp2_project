@@ -1,6 +1,6 @@
 """For You (system_design §11, T-W2.02). Never observes RSVP writes (ADR 0014)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -19,7 +19,12 @@ from gatherx.ml.recommend.ranker import (
 from gatherx.modules.activities import service as activities
 from gatherx.modules.activities.service import ActivityRsvpHooks
 from gatherx.modules.recommend import repository
-from gatherx.modules.recommend.schemas import RecommendationItem, RecommendationList
+from gatherx.modules.recommend.schemas import (
+    RecommendationEvents,
+    RecommendationEventType,
+    RecommendationItem,
+    RecommendationList,
+)
 from gatherx.modules.regions import service as regions
 from gatherx.modules.rsvp import service as rsvp
 from gatherx.modules.users import service as users
@@ -27,12 +32,23 @@ from gatherx.modules.users.schemas import RankingProfile
 
 RANKER: Ranker = ChronologicalRanker()
 DEFAULT_PINS = 3
+# Client clocks drift: accept this much before served_at or after now, then clamp.
+CLOCK_SKEW = timedelta(minutes=5)
+_COLUMNS = {RecommendationEventType.VIEW: "viewed_at", RecommendationEventType.CLICK: "clicked_at"}
 
 
 class RecommendationPermissionDenied(ApiError):
     status = 403
     code = "PERMISSION_DENIED"
     message = "Your account does not have permission to see recommendations"
+
+
+class InvalidRecommendationEvents(ApiError):
+    """Unknown, foreign or impossible events: one answer, so other users' ids are not exposed."""
+
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Send events only for impressions served to you, timed after they were served"
 
 
 def _pins(session: Session, profile: RankingProfile) -> tuple[list[UUID], str]:
@@ -134,6 +150,27 @@ def _context(profile: RankingProfile, pins: list[UUID], pins_source: str) -> dic
             key=lambda interest: str(interest["category_id"]),
         ),
     }
+
+
+def record_events(session: Session, user_id: UUID, batch: RecommendationEvents) -> None:
+    """Store views and clicks of the user's own impressions; all or nothing (§11.2).
+
+    Each column keeps its earliest valid observation. A click never implies a view.
+    """
+    now = datetime.now(UTC)
+    with session.begin():
+        served = repository.served_times(
+            session, user_id, {event.impression_id for event in batch.events}
+        )
+        for event in batch.events:
+            served_at = served.get(event.impression_id)
+            if served_at is None or not (
+                served_at - CLOCK_SKEW <= event.occurred_at <= now + CLOCK_SKEW
+            ):
+                raise InvalidRecommendationEvents
+        for event in batch.events:
+            at = min(max(event.occurred_at, served[event.impression_id]), now)
+            repository.record_event(session, event.impression_id, _COLUMNS[event.type], at)
 
 
 def forget_user(session: Session, user_id: UUID) -> None:
