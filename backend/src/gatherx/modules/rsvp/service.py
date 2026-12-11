@@ -463,6 +463,11 @@ def seat_counts(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tu
     return repository.counts_for(session, activity_ids)
 
 
+def seated_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
+    """The activities, of those given, where the user holds a confirmed or offered seat."""
+    return repository.occupied_activity_ids(session, user_id, activity_ids)
+
+
 def has_activity_seat(session: Session, activity_id: UUID, user_id: UUID) -> bool:
     rsvp = repository.get_by_activity_user(session, activity_id, user_id)
     return rsvp is not None and rsvp.status in OCCUPIED

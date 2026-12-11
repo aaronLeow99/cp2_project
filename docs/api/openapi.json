@@ -1655,11 +1655,19 @@
       },
       "VenueView": {
         "additionalProperties": false,
+        "description": "Non-members receive the area centroid and a null address (INV-20).",
         "properties": {
           "address": {
-            "minLength": 1,
-            "title": "Address",
-            "type": "string"
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
           },
           "area_id": {
             "format": "uuid",
@@ -1690,12 +1698,12 @@
           }
         },
         "required": [
+          "id",
           "name",
+          "area_id",
           "address",
           "latitude",
-          "longitude",
-          "id",
-          "area_id"
+          "longitude"
         ],
         "title": "VenueView",
         "type": "object"

@@ -40,6 +40,7 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     withdraw=rsvp_service.withdraw_active,
     attendance=attendance_service.schedule_activity,
     seat_counts=rsvp_service.seat_counts,
+    seated_in=rsvp_service.seated_in,
 )
 app.include_router(health_router)
 app.include_router(auth_router)

@@ -1,7 +1,7 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.2 (ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
+- Version: 3.3 (ADR 0013: limited venue coordinates). Previous: 3.2 (ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
   attendance badges, gear checklist, group polls; 3.0 = ADR 0010: web-first client, share
   links, map-free locations)
 - Status: **Frozen**, except items marked `PENDING D-xx` (see PLAN.md Decisions)
@@ -628,7 +628,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-17 | Losing Redis loses no business data |
 | INV-18 | Money is stored as integer minor units |
 | INV-19 | Chat access is derived from RSVP state on every request: confirmed or offered RSVP, or organiser. No separate membership table exists; revoked access ends live subscriptions. Polls and the gear list follow the same rule |
-| INV-20 | Public preview endpoints never return the exact address, `payment_note`, participant identities or chat for a viewer who has not joined, nor profile fields hidden by `profile_visibility`. Invite tokens are stored only as SHA-256 hashes |
+| INV-20 | Activity list and detail return a null venue address and the venue area's centroid (numeric latitude and longitude) to non-members, including waitlisted users. Hosts and confirmed or offered participants receive the venue address and coordinates. Public preview endpoints never return the exact address, `payment_note`, participant identities or chat for a viewer who has not joined, nor profile fields hidden by `profile_visibility`. Invite tokens are stored only as SHA-256 hashes |
 | INV-21 | Public URLs use `public_slug` or `username`, never internal ids |
 | INV-22 | Chat bodies, poll questions and poll options are plain text on every client; no HTML or markdown rendering. A poll is a message of kind `poll`; its options and counts render from structured fields, never parsed from text |
 | INV-23 | Every uploaded image is decoded and re-encoded server-side (WebP), EXIF removed, size and dimensions capped; original bytes are never served |

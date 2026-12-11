@@ -54,6 +54,22 @@ def counts_for(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tup
     return found
 
 
+def occupied_activity_ids(
+    session: Session, user_id: UUID, activity_ids: Sequence[UUID]
+) -> set[UUID]:
+    if not activity_ids:
+        return set()
+    return set(
+        session.scalars(
+            select(Rsvp.activity_id).where(
+                Rsvp.user_id == user_id,
+                Rsvp.activity_id.in_(activity_ids),
+                Rsvp.status.in_(OCCUPIED),
+            )
+        )
+    )
+
+
 def active_rsvps(session: Session, activity_id: UUID) -> list[Rsvp]:
     return list(
         session.scalars(

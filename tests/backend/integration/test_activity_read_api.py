@@ -369,3 +369,60 @@ def test_list_runs_the_same_number_of_queries_for_any_page_size(world: World) ->
         event.remove(engine, "before_cursor_execute", count)
 
     assert one == six
+
+
+# Limited view (INV-20)
+
+def _venue(item: dict[str, object]) -> dict[str, object]:
+    venue = item["venue"]
+    assert isinstance(venue, dict)
+    return venue
+
+
+@pytest.mark.parametrize(
+    ("status", "member"),
+    [
+        (None, False),
+        ("waitlisted", False),
+        ("cancelled", False),
+        ("confirmed", True),
+        ("offered", True),
+    ],
+)
+def test_inv20_non_member_sees_no_address(
+    world: World, status: str | None, member: bool
+) -> None:
+    activity = world.activity(day=1)
+    if status is not None:
+        world.rsvp(activity, world.viewer_id, status)
+
+    listed = next(item for item in world.search() if item["id"] == str(activity.id))
+    detail = _get(world, activity.public_slug)
+
+    for view in (listed, detail):
+        venue = _venue(view)
+        assert venue["name"] and venue["area_id"]
+        if member:
+            assert venue["address"] == "Jalan SS 2/24, Petaling Jaya"
+            assert venue["latitude"] == pytest.approx(3.11)
+            assert venue["longitude"] == pytest.approx(101.62)
+        else:
+            assert venue["address"] is None
+            assert venue["latitude"] == pytest.approx(3.1073)
+            assert venue["longitude"] == pytest.approx(101.6067)
+
+
+def test_inv20_host_sees_the_address(world: World) -> None:
+    activity = world.activity(day=1)
+    response = world.client.get(
+        PATH,
+        headers=world.host,
+        params={
+            "from_at": WINDOW.isoformat(),
+            "until_at": (WINDOW + timedelta(days=60)).isoformat(),
+        },
+    )
+
+    listed = next(item for item in response.json()["items"] if item["id"] == str(activity.id))
+    for view in (listed, _get(world, str(activity.id), world.host)):
+        assert _venue(view)["address"] == "Jalan SS 2/24, Petaling Jaya"

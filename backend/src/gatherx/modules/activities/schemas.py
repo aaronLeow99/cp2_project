@@ -56,9 +56,16 @@ class VenueInput(BaseModel):
     longitude: Longitude
 
 
-class VenueView(VenueInput):
+class VenueView(BaseModel):
+    """Non-members receive the area centroid and a null address (INV-20)."""
+
+    model_config = ConfigDict(extra="forbid")
     id: UUID
+    name: NonBlank
     area_id: UUID
+    address: NonBlank | None
+    latitude: Latitude
+    longitude: Longitude
 
 
 class ActivityFields(BaseModel):

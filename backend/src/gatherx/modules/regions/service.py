@@ -30,3 +30,7 @@ def areas_within(session: Session, region_id: UUID) -> list[UUID]:
 def nearest_area(session: Session, latitude: float, longitude: float) -> UUID:
     """The area whose centroid is closest to a WGS84 point."""
     return repository.nearest_area(session, f"SRID=4326;POINT({longitude} {latitude})")
+
+
+def area_centroids(session: Session, ids: set[UUID]) -> dict[UUID, tuple[float, float]]:
+    return repository.area_centroids(session, ids) if ids else {}

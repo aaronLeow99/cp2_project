@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import Float, func, select
 from sqlalchemy.orm import Session
 
 from gatherx.modules.regions.models import Region
@@ -31,3 +31,13 @@ def nearest_area(session: Session, point: str) -> UUID:
         .order_by(func.ST_Distance(Region.centroid, func.ST_GeogFromText(point)), Region.code)
         .limit(1)
     ).one()
+
+
+def area_centroids(session: Session, ids: set[UUID]) -> dict[UUID, tuple[float, float]]:
+    point = func.geometry(Region.centroid)
+    rows = session.execute(
+        select(Region.id, func.ST_Y(point, type_=Float), func.ST_X(point, type_=Float)).where(
+            Region.id.in_(ids), Region.level == "area"
+        )
+    )
+    return {area_id: (lat, lon) for area_id, lat, lon in rows}

@@ -1165,10 +1165,13 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** VenueView */
+        /**
+         * VenueView
+         * @description Non-members receive the area centroid and a null address (INV-20).
+         */
         VenueView: {
             /** Address */
-            address: string;
+            address: string | null;
             /**
              * Area Id
              * Format: uuid
