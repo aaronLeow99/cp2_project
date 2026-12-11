@@ -16,7 +16,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
   W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11).
-  Now: **T-W2.01** activity read API (plan approved 2026-12-11, `docs/plans/t-w2.01.md`).
+  Now: **T-W2.01** activity read API (plan approved 2026-12-11, `docs/plans/t-w2.01.md`):
+  done except the INV-20 limited view and the AuthLayout move, which wait for the owner (Known
+  issues).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -143,6 +145,15 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `email_tokens` (§10) is not built, as for `refresh_tokens`. The recovery forms follow the
   existing sign-in form (FormData, no React Hook Form + zod) until T-W1.06 moves them (D-16). `EMAIL_NOT_VERIFIED`
   -> `/verify-email` routing waits for the create UI (T-W3.01).
+- T-W2.01 open (owner decision needed): (1) INV-20 limited view: the frozen Android app builds
+  Google Maps and Waze links from `venue.latitude` and `venue.longitude`
+  (`frontend/mobile/src/app/activities/[id].tsx:56`, `venueDirections`), so making them nullable
+  breaks `pnpm --filter mobile typecheck` and would give it "null" links at run time. The change
+  is ready but not committed. (2) Moving `AuthLayout` and `AUTH_TITLE` to `app/layouts/`: the
+  ESLint layer rule (web_architecture §3) forbids `features/` importing `app/`, and the auth and
+  onboarding pages import both. Not moved.
+- Demo data: `make seed-demo` / `pnpm seed:demo` (local only; `--join-as`, `--reset`). The worker
+  and Beat containers run the image built before 0014: rebuild them with `make dev` after pulling.
 - Initial JS is 189.57 kB gzip after T-W2.01 lazy-loaded the auth, onboarding and status routes
   (241.30 kB before). CI's web job runs `pnpm --filter web size` (fails above 250 kB, WA §14);
   every new page is a lazy route.
@@ -169,7 +180,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
-W2 discovery    T-W2.01 todo | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
+W2 discovery    T-W2.01 doing | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
@@ -250,4 +261,5 @@ date       | task    | result                                                   
 2026-12-11 | T-W1.05 | Join gate, link-key tests, compose worker+Beat, CI on Node 24, D-16; 177 backend | T-W1.10
 2026-12-11 | T-W1.10 | import-linter: 6 contracts, each shown to fail; D-17; T-W1.07 after W2 | T-W1.06
 2026-12-11 | T-W1.06 | Username/area/interests, username sign-in, @gatherx/schemas, RHF forms; 198 backend, 338 web, 60 e2e | W2
+2026-12-11 | T-W2.01 | ADR 0012 regions, slug, filters, seat counts, demo seed, lazy routes (189.57 kB); 233 backend, 340 web, 60 e2e | Owner: INV-20, AuthLayout
 ```

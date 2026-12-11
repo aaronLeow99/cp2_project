@@ -1,6 +1,7 @@
 # T-W2.01 Activity read API ExecPlan (with the W2 overview)
 
-Status: approved 2026-12-11 with answers to Q1 to Q12 (decision log). In progress.
+Status: approved 2026-12-11 with answers to Q1 to Q12 (decision log). Commits 1 to 6 and 8 done;
+commit 7 (limited view) and the AuthLayout move wait for the owner (section 8).
 
 ## 1. W2 overview (roadmap order)
 
@@ -338,3 +339,42 @@ Owner answers, 2026-12-11:
 
 Screenshots for UI commits use the demo data at 375, 768, 1440, light and dark; the sign-in
 page in light only.
+
+## 8. Progress and differences from the plan (2026-12-11)
+
+Done and pushed, in this order (the backend commits came first so the seed could use the slug
+column):
+
+- `docs(adr): 0012 regions module`
+- `refactor(regions): extract the regions module`
+- `feat(activities): public slug and title trigram index`
+- `feat(activities): area, price and text filters with seat counts`
+- `chore(dev): demo data seed`
+- `refactor(web): move FieldError to components/ui`
+- `perf(web): lazy-load auth, onboarding and status routes`
+
+Differences:
+
+- **Slug format test.** No Hypothesis in the backend dependencies, so the slug property test
+  is a 5000-draw loop instead (no new dependency).
+- **pg_trgm in tests.** The test `scratch` fixture still creates only postgis and btree_gist,
+  so the from-empty migration test proves 0014 creates pg_trgm itself. The compose init script
+  creates it too, for fresh volumes.
+- **Slugs in tests.** `Activity.public_slug` has a model default (`new_public_slug`), so test
+  fixtures that insert activities through the ORM keep working. The service still sets the slug
+  explicitly and draws again on a collision.
+- **Write responses.** `confirmed_count` and `waitlist_count` on create, update, publish and
+  cancel use the same hook. A just-created activity reports 0 and 0, which holds until T-W3.01
+  adds `host_plays`.
+- **mypy.** `make lint-backend` and `pnpm lint:backend` now also run mypy on `backend/scripts`.
+- **Sign-in screenshots.** The screenshot spec skips dark for sign-in (owner: light only). The
+  auth and onboarding screens show no activity data, so their screenshots still use the mocked
+  API; demo-data screenshots start with the first activity page (T-W2.03).
+
+Waiting for the owner:
+
+1. **Commit 7, the INV-20 limited view.** Making `venue.latitude` and `venue.longitude`
+   nullable breaks the frozen Android typecheck. `venueDirections(activity.venue)` builds the
+   Maps and Waze links from them. The change and its tests are kept as a patch.
+2. **`AuthLayout` and `AUTH_TITLE` to `app/layouts/`.** This conflicts with the ESLint layer rule
+   that features never import `app/`.
