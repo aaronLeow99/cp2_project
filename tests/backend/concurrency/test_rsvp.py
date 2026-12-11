@@ -1,6 +1,6 @@
 import asyncio
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
@@ -17,7 +17,7 @@ from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Category, Venue
 from gatherx.modules.regions.models import Region
-from gatherx.modules.rsvp import service
+from gatherx.modules.rsvp import repository, service
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
 from gatherx.modules.users.models import User, UserRole
 
@@ -48,8 +48,7 @@ class Activities:
         )
 
 
-@pytest.fixture
-def activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
+def _seed(monkeypatch: pytest.MonkeyPatch, max_players: int) -> Iterator[Activities]:
     ids = (uuid4(), uuid4())
     venue = uuid4()
     users = tuple(uuid4() for _ in range(100))
@@ -95,7 +94,7 @@ def activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
                     status="published",
                     time_range=Range(starts, starts + timedelta(hours=1)),
                     min_players=1,
-                    max_players=1,
+                    max_players=max_players,
                     waitlist_capacity=0,
                     fee_minor_units=0,
                     skill_min=1,
@@ -127,6 +126,18 @@ def activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
             session.execute(delete(Activity).where(Activity.id.in_(ids)))
             session.execute(delete(Venue).where(Venue.id == venue))
             session.execute(delete(User).where(User.id.in_(users)))
+
+
+@pytest.fixture
+def activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
+    """Two overlapping activities with one seat each, and 100 verified participants."""
+    yield from _seed(monkeypatch, max_players=1)
+
+
+@pytest.fixture
+def roomy_activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
+    """The same with a seat for everyone, so only the time overlap can refuse a join."""
+    yield from _seed(monkeypatch, max_players=100)
 
 
 async def _race(*requests: httpx.Request) -> list[httpx.Response]:
@@ -170,6 +181,62 @@ def test_inv03_parallel_overlapping_activity_has_one_winner(
     assert sorted(row.status_code for row in results) == [201, 409]
     conflict = next(row for row in results if row.status_code == 409)
     assert conflict.json()["error"]["code"] == "RSVP_TIME_CONFLICT"
+
+
+def test_inv03_many_users_racing_overlapping_joins_each_get_one_winner(
+    roomy_activities: Activities,
+) -> None:
+    """The deadlock window is microseconds wide, so one pair rarely hits it: race 40 pairs."""
+    users = range(1, 41)
+    results = asyncio.run(
+        _race(
+            *(
+                roomy_activities.join(user, f"{side}-{user}", activity=side)
+                for user in users
+                for side in (0, 1)
+            )
+        )
+    )
+    for user, pair in zip(users, zip(results[::2], results[1::2], strict=True), strict=True):
+        assert sorted(row.status_code for row in pair) == [201, 409], f"user {user}"
+        conflict = next(row for row in pair if row.status_code == 409)
+        assert conflict.json()["error"]["code"] == "RSVP_TIME_CONFLICT"
+    with Session(get_engine()) as session:
+        seated = session.scalars(
+            select(Rsvp.user_id).where(
+                Rsvp.activity_id.in_(roomy_activities.ids), Rsvp.status == "confirmed"
+            )
+        ).all()
+        assert sorted(seated) == sorted(roomy_activities.users[user] for user in users)
+
+
+async def _held_back(
+    request: httpx.Request, release: Callable[[], None]
+) -> tuple[bool, httpx.Response]:
+    """Sends `request`; says whether it was still waiting after a second; then releases it."""
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as client:
+        task = asyncio.create_task(client.send(request))
+        done, _ = await asyncio.wait({task}, timeout=1)
+        release()
+        return not done, await asyncio.wait_for(task, 10)
+
+
+def test_inv03_a_users_join_queues_behind_that_users_join_lock(activities: Activities) -> None:
+    """The mechanism itself, with no timing luck: the lock is per user, and joins wait for it."""
+    holder = Session(get_engine())
+    holder.begin()
+    repository.lock_user_joins(holder, activities.users[1])
+    try:
+        # Another user is not held back, so the key is not shared between users.
+        (other,) = asyncio.run(_race(activities.join(2, "other-user", activity=1)))
+        waiting, joined = asyncio.run(
+            _held_back(activities.join(1, "held", activity=0), holder.commit)
+        )
+    finally:
+        holder.close()
+    assert other.status_code == 201
+    assert waiting, "the join did not wait for the user's join lock"
+    assert joined.status_code == 201
 
 
 def test_inv04_racing_cancel_requests_write_history_once(

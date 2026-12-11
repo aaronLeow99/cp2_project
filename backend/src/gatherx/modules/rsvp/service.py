@@ -213,6 +213,8 @@ def join(
     request_id: str,
 ) -> RsvpView:
     with _transaction(session):
+        # First, before the activity row lock: one user's joins run one at a time (INV-03).
+        repository.lock_user_joins(session, user_id)
         activity = lock_for_rsvp(session, activity_id)
         _participant(session, user_id)
         # system_design §15.1: joining needs a verified email (EMAIL_NOT_VERIFIED, 403).

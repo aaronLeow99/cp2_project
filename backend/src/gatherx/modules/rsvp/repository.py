@@ -1,14 +1,38 @@
+import hashlib
 from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, func, or_, select, text, tuple_
+from sqlalchemy import BigInteger, and_, func, literal, or_, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt
 from gatherx.modules.rsvp.state_machine import ACTIVE, OCCUPIED, RsvpStatus
+
+
+def join_lock_key(user_id: UUID) -> int:
+    """The advisory-lock key of one user's joins: a signed 64-bit integer.
+
+    Namespaced by the prefix so no other advisory lock can share it. Every server version must
+    derive the same key, or they stop queuing each other's joins: a test pins it.
+    """
+    digest = hashlib.sha256(b"gatherx:rsvp-join:" + user_id.bytes).digest()
+    return int.from_bytes(digest[:8], "big", signed=True)
+
+
+def lock_user_joins(session: Session, user_id: UUID) -> None:
+    """Queue this user's joins: wait for, then hold until the transaction ends, their join lock.
+
+    Two joins by one user for overlapping activities lock different activity rows, so nothing
+    orders them. Both insert into `rsvps`, each finds the other's uncommitted row in
+    `ex_rsvps_user_time_range` and waits for it, and PostgreSQL ends one with a deadlock (40P01),
+    which was a 500. Behind this lock the second join meets the first one's committed row and
+    gets RSVP_TIME_CONFLICT. Take it before any activity row lock, so the order is always
+    user, then activity.
+    """
+    session.execute(select(func.pg_advisory_xact_lock(literal(join_lock_key(user_id), BigInteger))))
 
 
 def get_by_activity_user(session: Session, activity_id: UUID, user_id: UUID) -> Rsvp | None:
