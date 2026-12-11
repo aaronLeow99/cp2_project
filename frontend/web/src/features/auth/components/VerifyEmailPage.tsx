@@ -10,7 +10,8 @@ import { AppError, errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { resendVerification, sessionKeys, useSession, verifyEmail } from "../api";
 import { useLinkToken } from "../hooks/useLinkToken";
-import { AUTH_TITLE, AuthLayout, FieldError, TEXT_LINK } from "./AuthLayout";
+import { FieldError } from "../../../components/ui/field-error";
+import { AUTH_TITLE, AuthLayout, TEXT_LINK } from "./AuthLayout";
 
 /** Asks for a new verification link; prefilled with the signed-in address. */
 function ResendForm({ email }: { email: string }) {

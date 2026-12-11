@@ -3,7 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import type { ReactNode } from "react";
 import { GlassSurface } from "../../../components/ui/glass";
 import { BRAND_NAME } from "../../../lib/brand";
-import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
+import { useAppTranslation } from "../../../lib/i18n";
 import { isCategoryCode, useCategories, type Category } from "../../activities/api";
 
 /** Underlined text link or link-styled button on the auth pages. */
@@ -11,22 +11,6 @@ export const TEXT_LINK =
   "rounded-sm font-semibold text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50";
 /** The one h1 of an auth page. */
 export const AUTH_TITLE = "mb-2 font-display text-3xl font-bold tracking-tight";
-
-/**
- * A field's validation message under the field (D-16). `message` is an i18n key from
- * @gatherx/schemas (web/src/lib/schemas.test.ts checks each exists); link it to the input with
- * aria-describedby={id}.
- */
-export function FieldError({ id, message }: { id: string; message?: string }) {
-  const { t } = useAppTranslation();
-  if (!message) return null;
-  return (
-    <p id={id} className="text-sm text-danger">
-      {/* The schema package cannot import the web key type; the test above keeps it in step. */}
-      {t(message as TranslationKey)}
-    </p>
-  );
-}
 
 /** The Android download page, served by Nginx (T-W8.06). */
 const DOWNLOAD_PATH = "/download/";

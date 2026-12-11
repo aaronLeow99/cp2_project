@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
+import { FieldError } from "./field-error";
 import { GlassSurface } from "./glass";
 import { Input } from "./input";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
@@ -267,5 +268,19 @@ describe("Tooltip", () => {
     );
     await user.tab();
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Coming soon");
+  });
+});
+
+describe("FieldError", () => {
+  it("shows the translated message with the given id", () => {
+    render(<FieldError id="email-error" message="errors:validation.email" />);
+    const message = screen.getByText("Enter a valid email address.");
+    expect(message).toHaveAttribute("id", "email-error");
+    expect(message).toHaveClass("text-danger");
+  });
+
+  it("renders nothing without a message", () => {
+    const { container } = render(<FieldError id="email-error" />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

@@ -17,7 +17,8 @@ import { errorKey } from "../../../lib/errors";
 import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
 import { register, sessionKeys, signIn, useSession } from "../api";
 import { safeNext } from "../next";
-import { AUTH_TITLE, AuthLayout, FieldError, TEXT_LINK } from "./AuthLayout";
+import { FieldError } from "../../../components/ui/field-error";
+import { AUTH_TITLE, AuthLayout, TEXT_LINK } from "./AuthLayout";
 
 type Mode = "login" | "register";
 

@@ -9,7 +9,8 @@ import { Label } from "../../../components/ui/label";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { forgotPassword } from "../api";
-import { AUTH_TITLE, AuthLayout, FieldError, TEXT_LINK } from "./AuthLayout";
+import { FieldError } from "../../../components/ui/field-error";
+import { AUTH_TITLE, AuthLayout, TEXT_LINK } from "./AuthLayout";
 
 /** /forgot-password: asks for a reset link. The answer is the same for every address. */
 export function ForgotPasswordPage() {

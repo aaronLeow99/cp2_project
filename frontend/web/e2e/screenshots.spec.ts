@@ -62,7 +62,9 @@ async function setUp(
 
 for (const scheme of SCHEMES) {
   for (const width of WIDTHS) {
+    // The sign-in page is reviewed in light only (owner, 2026-12-11).
     test(`sign-in ${width} ${scheme}`, async ({ page }) => {
+      test.skip(scheme === "dark", "sign-in is reviewed in light only");
       await setUp(page, false, width, scheme);
       await page.goto("/login");
       await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
@@ -73,6 +75,7 @@ for (const scheme of SCHEMES) {
     });
 
     test(`sign-in errors ${width} ${scheme}`, async ({ page }) => {
+      test.skip(scheme === "dark", "sign-in is reviewed in light only");
       await setUp(page, false, width, scheme);
       await page.goto("/login");
       await page.getByRole("button", { name: "Sign in" }).click();

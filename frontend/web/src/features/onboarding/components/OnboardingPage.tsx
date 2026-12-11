@@ -10,7 +10,8 @@ import { AppError, errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { isCategoryCode, useCategories } from "../../activities/api";
 import { sessionKeys, useSession } from "../../auth/api";
-import { AUTH_TITLE, AuthLayout, FieldError } from "../../auth/components/AuthLayout";
+import { FieldError } from "../../../components/ui/field-error";
+import { AUTH_TITLE, AuthLayout } from "../../auth/components/AuthLayout";
 import { safeNext } from "../../auth/next";
 import { saveOnboarding, useRegions } from "../api";
 
