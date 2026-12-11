@@ -35,5 +35,10 @@
     "usernameTaken": "This username is not available. Try another.",
     "saveFailed": "Could not save your profile. Try again.",
     "regionsFailed": "Could not load the areas."
+  },
+  "home": {
+    "listFailed": "Could not load activities.",
+    "recommendationsFailed": "Could not load your picks.",
+    "nextFailed": "Could not load your next games."
   }
 }

@@ -35,5 +35,10 @@
     "usernameTaken": "Nama pengguna ini tidak tersedia. Cuba yang lain.",
     "saveFailed": "Profil anda tidak dapat disimpan. Cuba lagi.",
     "regionsFailed": "Senarai kawasan tidak dapat dimuatkan."
+  },
+  "home": {
+    "listFailed": "Tidak dapat memuatkan aktiviti.",
+    "recommendationsFailed": "Tidak dapat memuatkan pilihan anda.",
+    "nextFailed": "Tidak dapat memuatkan permainan anda yang seterusnya."
   }
 }

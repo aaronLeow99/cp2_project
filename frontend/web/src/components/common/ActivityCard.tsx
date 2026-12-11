@@ -55,10 +55,11 @@ export function ActivityCard({
     >
       <div
         className={cn(
-          "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
+          "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg pb-8 transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
           coverClasses(category?.cover_color_key),
         )}
       >
+        {/* pb-8 keeps the icon and name above the seat strip on 2-column phone cards. */}
         {createElement(categoryIcon(category?.icon), { "aria-hidden": true, className: "size-7" })}
         <div className="font-display text-sm font-semibold">{categoryName}</div>
         {/* Blocks, not spans: the link's name keeps a space between each piece. */}

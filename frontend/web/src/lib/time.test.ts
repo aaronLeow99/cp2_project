@@ -3,11 +3,13 @@ import {
   APP_TIME_ZONE,
   formatDate,
   formatDateTime,
+  formatBadge,
   formatDay,
   formatTime,
   formatTimeRange,
   fromLocalInput,
   toLocalInput,
+  weekendRange,
 } from "./time";
 
 // 2026-12-10 20:00 in Kuala Lumpur (UTC+8).
@@ -19,6 +21,20 @@ describe("time", () => {
     expect(formatDate(EVENING, "en")).toBe("10 Dec 2026");
     expect(formatTime(EVENING, "en")).toBe("20:00");
     expect(formatDateTime(new Date(EVENING), "en")).toBe("10 Dec 2026, 20:00");
+  });
+
+  it("shows a calendar badge", () => {
+    expect(formatBadge(EVENING, "en")).toEqual({ month: "Dec", day: "10" });
+  });
+
+  it.each([
+    ["Thursday", "2026-12-10T12:00:00Z", "2026-12-11T16:00:00.000Z", "2026-12-13T16:00:00.000Z"],
+    ["Saturday", "2026-12-12T03:00:00Z", "2026-12-11T16:00:00.000Z", "2026-12-13T16:00:00.000Z"],
+    // Sunday 00:30 in Kuala Lumpur is still Saturday in UTC.
+    ["Sunday", "2026-12-12T16:30:00Z", "2026-12-11T16:00:00.000Z", "2026-12-13T16:00:00.000Z"],
+    ["Monday", "2026-12-13T16:30:00Z", "2026-12-18T16:00:00.000Z", "2026-12-20T16:00:00.000Z"],
+  ])("finds the weekend on a %s in Kuala Lumpur", (_day, now, from, until) => {
+    expect(weekendRange(new Date(now))).toEqual({ from, until });
   });
 
   it.each([

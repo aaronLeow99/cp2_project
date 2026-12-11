@@ -1,55 +1,338 @@
-import { ChevronDown, MapPin, Plus, Search, Sparkles } from "lucide-react";
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { matchLocale } from "@gatherx/i18n";
+import { MapPin, Search } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
+import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
+import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { Skeleton } from "../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
-import { cn } from "../lib/cn";
+import {
+  isCategoryCode,
+  useActivities,
+  useActivityFeed,
+  useCategories,
+  useCategoryPrefs,
+  type Activity,
+  type ActivityFilters,
+  type Category,
+} from "../features/activities/api";
+import { useSession } from "../features/auth/api";
+import { useRegions } from "../features/onboarding/api";
+import { useRecommendations } from "../features/recommend/api";
+import { useUpcomingRsvps, type MyRsvp } from "../features/rsvp/api";
 import { useAppTranslation } from "../lib/i18n";
+import { formatBadge, formatTime, weekendRange } from "../lib/time";
 
 /**
- * / (signed in): For You, following the layout sample's For You screen. A skeleton until the
- * recommendations feed (T-W2): search and region are shown but not yet usable, only the For You
- * tab is live, and both columns show empty states. No sample data.
+ * / (signed in): For You, following the layout sample's For You screen (T-W2.03). The For You
+ * tab shows "Picked for you" (GET /recommendations) and one section per pinned category; the
+ * other tabs list the home area's activities. Search and the region chooser arrive with T-W2.05;
+ * "See all" with Explore (T-W2.04); "Short a player?" with activity creation (W3).
  */
 
-const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const TABS = ["forYou", "nearby", "thisWeekend", "free"] as const;
+type Tab = (typeof TABS)[number];
+type FeedTab = Exclude<Tab, "forYou">;
 
-/** A focusable control with no feature behind it yet: pressing it explains "Coming soon". */
-function Soon({
-  children,
-  className,
-  side = "bottom",
-}: {
-  children: ReactNode;
-  className?: string;
-  side?: ComponentProps<typeof TooltipContent>["side"];
-}) {
+const SECTION_SIZE = 4;
+const FEED_PAGE = 20;
+const NEXT_GAMES = 3;
+
+// relative: keeps each tab's text inside the scrolling tab list.
+const TAB =
+  "relative h-12 shrink-0 rounded-none px-5 text-base font-medium whitespace-nowrap data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_-3px_0_var(--primary)]";
+// Two columns on a 375 px phone, then as many 170 px columns as fit (layout sample).
+const GRID = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]";
+
+function isTab(value: string | null): value is Tab {
+  return TABS.some((tab) => tab === value);
+}
+
+/** The home area as "State · Area", or null until the profile and regions load. */
+function useHomeArea(): { id: string | undefined; label: string | null } {
+  const session = useSession();
+  const regions = useRegions();
+  const id = session.data?.home_area_id ?? undefined;
+  const area = regions.data?.find((region) => region.id === id);
+  const state = regions.data?.find((region) => region.id === area?.parent_id);
+  const label = area ? (state ? `${state.name} · ${area.name}` : area.name) : null;
+  return { id, label };
+}
+
+function useCategoryLookup() {
   const { t } = useAppTranslation();
-  const [hint, setHint] = useState(false);
+  const categories = useCategories();
+  const byId = new Map((categories.data ?? []).map((category) => [category.id, category]));
+  const name = (category: Category | undefined) =>
+    category
+      ? isCategoryCode(category.code)
+        ? t(`categories:${category.code}`)
+        : category.name
+      : "";
+  return { byId, name };
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <Tooltip open={hint} onOpenChange={setHint}>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-disabled="true"
-          onClick={() => setHint(true)}
-          className={cn("cursor-not-allowed", FOCUS, className)}
-        >
-          {children} <span className="sr-only">{t("common:comingSoon")}</span>
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side={side}>{t("common:comingSoon")}</TooltipContent>
-    </Tooltip>
+    <section aria-labelledby={id} className="flex flex-col gap-4">
+      <h2 id={id} className="font-display text-xl font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
   );
 }
 
-// relative: keeps each tab's sr-only text inside the scrolling tab list (it widened the page).
-const TAB =
-  "relative h-12 shrink-0 rounded-none px-5 text-base font-medium whitespace-nowrap data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_-3px_0_var(--primary)]";
+function CardSkeletons({ count }: { count: number }) {
+  return (
+    <div className={GRID}>
+      {Array.from({ length: count }, (_, index) => (
+        <ActivityCardSkeleton key={index} />
+      ))}
+    </div>
+  );
+}
+
+function Failed({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useAppTranslation();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p role="alert" className="text-text-muted">
+        {message}
+      </p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        {t("common:retry")}
+      </Button>
+    </div>
+  );
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
+      {children}
+    </div>
+  );
+}
+
+function CardGrid({ activities }: { activities: Activity[] }) {
+  const { byId } = useCategoryLookup();
+  return (
+    <div className={GRID}>
+      {activities.map((activity) => (
+        <ActivityCard
+          key={activity.id}
+          activity={activity}
+          category={byId.get(activity.category_id)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function PickedSection({ area, onSeeNearby }: { area: string; onSeeNearby: () => void }) {
+  const { t } = useAppTranslation();
+  const picks = useRecommendations();
+  const { byId } = useCategoryLookup();
+  let body: ReactNode;
+  if (picks.isPending) body = <CardSkeletons count={SECTION_SIZE} />;
+  else if (picks.isError)
+    body = (
+      <Failed
+        message={t("errors:home.recommendationsFailed")}
+        onRetry={() => void picks.refetch()}
+      />
+    );
+  else if (picks.data.items.length === 0)
+    body = (
+      <Empty>
+        <p>{t("home:pickedEmpty", { area })}</p>
+        <Button variant="outline" size="sm" onClick={onSeeNearby}>
+          {t("home:seeNearby")}
+        </Button>
+      </Empty>
+    );
+  else
+    body = (
+      <div className={GRID}>
+        {picks.data.items.map((item) => (
+          <ActivityCard
+            key={item.impression_id}
+            activity={item.activity}
+            category={byId.get(item.activity.category_id)}
+          />
+        ))}
+      </div>
+    );
+  return <Section title={t("home:sections.picked")}>{body}</Section>;
+}
+
+function CategorySection({ category, areaId }: { category: Category; areaId: string | undefined }) {
+  const { t } = useAppTranslation();
+  const { name } = useCategoryLookup();
+  const list = useActivities({ category_id: category.id, area_id: areaId }, SECTION_SIZE);
+  let body: ReactNode;
+  if (list.isPending) body = <CardSkeletons count={SECTION_SIZE} />;
+  else if (list.isError)
+    body = <Failed message={t("errors:home.listFailed")} onRetry={() => void list.refetch()} />;
+  else if (list.data.items.length === 0)
+    body = (
+      <Empty>
+        <p>{t("home:sectionEmpty")}</p>
+      </Empty>
+    );
+  else body = <CardGrid activities={list.data.items} />;
+  return <Section title={name(category)}>{body}</Section>;
+}
+
+function PinnedSections({ areaId }: { areaId: string | undefined }) {
+  const { t } = useAppTranslation();
+  const prefs = useCategoryPrefs();
+  const { byId } = useCategoryLookup();
+  if (prefs.isPending) return <CardSkeletons count={SECTION_SIZE} />;
+  if (prefs.isError)
+    return <Failed message={t("errors:home.listFailed")} onRetry={() => void prefs.refetch()} />;
+  return prefs.data.category_ids.flatMap((id) => {
+    const category = byId.get(id);
+    return category ? [<CategorySection key={id} category={category} areaId={areaId} />] : [];
+  });
+}
+
+function Feed({ tab, areaId, area }: { tab: FeedTab; areaId: string | undefined; area: string }) {
+  const { t } = useAppTranslation();
+  // Fixed per mount so the query key stays stable while the tab is open.
+  const [weekend] = useState(() => weekendRange(new Date()));
+  const filters: ActivityFilters = { area_id: areaId };
+  if (tab === "thisWeekend") {
+    filters.from_at = weekend.from;
+    filters.until_at = weekend.until;
+  }
+  if (tab === "free") filters.price = "free";
+  const feed = useActivityFeed(filters, FEED_PAGE);
+  if (feed.isPending) return <CardSkeletons count={8} />;
+  if (feed.isError)
+    return <Failed message={t("errors:home.listFailed")} onRetry={() => void feed.refetch()} />;
+  const activities = feed.data.pages.flatMap((page) => page.items);
+  if (activities.length === 0)
+    return (
+      <Empty>
+        <p>{t(`home:feedEmpty.${tab}`, { area })}</p>
+      </Empty>
+    );
+  return (
+    <div className="flex flex-col items-center gap-8">
+      <div className="w-full">
+        <CardGrid activities={activities} />
+      </div>
+      {feed.hasNextPage && (
+        <Button
+          variant="outline"
+          aria-busy={feed.isFetchingNextPage}
+          disabled={feed.isFetchingNextPage}
+          onClick={() => void feed.fetchNextPage()}
+        >
+          {t("home:loadMore")}
+        </Button>
+      )}
+      {feed.isFetchNextPageError && (
+        <p role="alert" className="text-text-muted">
+          {t("errors:home.listFailed")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const STATUS_KEYS = {
+  confirmed: "home:nextStatus.confirmed",
+  offered: "home:nextStatus.offered",
+  waitlisted: "home:nextStatus.waitlisted",
+} as const;
+
+function NextGame({ rsvp }: { rsvp: MyRsvp }) {
+  const { t, i18n } = useAppTranslation();
+  const locale = matchLocale([i18n.language]);
+  const badge = formatBadge(rsvp.activity_starts_at, locale);
+  const status = Object.hasOwn(STATUS_KEYS, rsvp.status)
+    ? t(STATUS_KEYS[rsvp.status as keyof typeof STATUS_KEYS])
+    : null;
+  return (
+    <li>
+      <Link
+        to={`/a/${rsvp.activity_id}`}
+        className="flex items-center gap-3 rounded-lg p-1 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-md bg-surface-muted leading-none">
+          <div className="text-2xs font-semibold text-text-muted uppercase">{badge.month}</div>
+          <div className="font-display text-lg font-bold text-text">{badge.day}</div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="truncate text-sm font-semibold text-text">{rsvp.activity_title}</div>
+          <div className="text-xs text-text-muted">
+            {formatTime(rsvp.activity_starts_at, locale)}
+            {status && ` · ${status}`}
+          </div>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+function NextGames() {
+  const { t } = useAppTranslation();
+  const next = useUpcomingRsvps(NEXT_GAMES);
+  let body: ReactNode;
+  if (next.isPending)
+    body = (
+      <div className="flex flex-col gap-3" aria-hidden="true">
+        <Skeleton className="h-12" />
+        <Skeleton className="h-12" />
+      </div>
+    );
+  else if (next.isError)
+    body = <Failed message={t("errors:home.nextFailed")} onRetry={() => void next.refetch()} />;
+  else if (next.data.length === 0)
+    body = <p className="text-sm text-text-muted">{t("home:next.empty")}</p>;
+  else
+    body = (
+      <ul className="flex flex-col gap-2">
+        {next.data.map((rsvp) => (
+          <NextGame key={rsvp.id} rsvp={rsvp} />
+        ))}
+      </ul>
+    );
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5">
+      <h2 className="font-display text-lg font-semibold">{t("home:next.title")}</h2>
+      {body}
+    </section>
+  );
+}
 
 export function ForYouRoute() {
   const { t } = useAppTranslation();
   const soonId = useId();
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("tab");
+  const tab: Tab = isTab(requested) ? requested : "forYou";
+  const home = useHomeArea();
+  const area = home.label ?? t("home:region");
+
+  const selectTab = (value: string) => {
+    if (!isTab(value)) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value === "forYou") next.delete("tab");
+        else next.set("tab", value);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
   return (
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">{t("nav:forYou")}</h1>
@@ -63,6 +346,7 @@ export function ForYouRoute() {
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-text-muted"
           />
+          {/* Search opens with T-W2.05. */}
           <Input
             type="search"
             disabled
@@ -72,16 +356,16 @@ export function ForYouRoute() {
             className="pl-12"
           />
         </div>
-        <Soon className="flex h-12 items-center gap-2 rounded-full border border-input bg-surface px-5 text-sm font-semibold text-text md:h-11 [&_svg]:size-4">
-          <MapPin aria-hidden="true" />
-          {t("home:region")}
-          <ChevronDown aria-hidden="true" />
-        </Soon>
+        {/* The home area as text; choosing another area arrives with T-W2.05. */}
+        <p className="flex h-12 items-center gap-2 rounded-full border border-input bg-surface px-5 text-sm font-semibold text-text md:h-11">
+          <MapPin aria-hidden="true" className="size-4" />
+          <span className="sr-only">{t("home:regionLabel")}: </span>
+          {area}
+        </p>
       </div>
 
       <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
-        {/* One live tab until the feed exists; the active tab moves into the URL with T-W2. */}
-        <Tabs value="forYou">
+        <Tabs value={tab} onValueChange={selectTab}>
           <TabsList
             aria-label={t("home:tabs.label")}
             className="flex w-full gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0"
@@ -90,36 +374,25 @@ export function ForYouRoute() {
               {t("nav:forYou")}
             </TabsTrigger>
             {(["nearby", "thisWeekend", "free"] as const).map((key) => (
-              <TabsTrigger key={key} value={key} disabled className={TAB}>
-                {t(`home:tabs.${key}`)} <span className="sr-only">{t("common:comingSoon")}</span>
+              <TabsTrigger key={key} value={key} className={TAB}>
+                {t(`home:tabs.${key}`)}
               </TabsTrigger>
             ))}
           </TabsList>
-          <TabsContent value="forYou" className="mt-8">
-            <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface-muted px-6 py-16 text-center">
-              <Sparkles aria-hidden="true" className="size-8 text-text-muted" />
-              <p className="text-text-muted">{t("home:empty")}</p>
-            </div>
+          <TabsContent value="forYou" className="mt-8 flex flex-col gap-10">
+            <PickedSection area={area} onSeeNearby={() => selectTab("nearby")} />
+            <PinnedSections areaId={home.id} />
           </TabsContent>
+          {(["nearby", "thisWeekend", "free"] as const).map((key) => (
+            <TabsContent key={key} value={key} className="mt-8">
+              <Feed tab={key} areaId={home.id} area={area} />
+            </TabsContent>
+          ))}
         </Tabs>
 
         {/* Right rail (web_architecture section 8): from 1280 px only. */}
         <aside className="hidden flex-col gap-4 xl:flex">
-          <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5">
-            <h2 className="font-display text-lg font-semibold">{t("home:next.title")}</h2>
-            <p className="text-sm text-text-muted">{t("home:next.empty")}</p>
-          </section>
-          <section className="flex flex-col gap-2 rounded-xl border-brand-panel-edge bg-brand-panel p-5 text-brand-panel-fg dark:border">
-            <h2 className="font-display text-lg font-semibold">{t("home:short.title")}</h2>
-            <p className="text-sm text-brand-panel-muted">{t("home:short.body")}</p>
-            <Soon
-              side="top"
-              className="mt-1 flex h-10 items-center gap-2 self-start rounded-full bg-brand-panel-fg px-5 text-sm font-semibold text-brand-panel opacity-50 [&_svg]:size-4"
-            >
-              <Plus aria-hidden="true" />
-              {t("home:short.action")}
-            </Soon>
-          </section>
+          <NextGames />
         </aside>
       </div>
     </div>

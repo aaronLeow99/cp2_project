@@ -45,6 +45,37 @@ export function formatDay(value: Instant, locale: Locale, zone = APP_TIME_ZONE):
   return show(value, DAY_PATTERNS[locale], locale, zone);
 }
 
+/** A calendar badge: short month and day of month, for example { month: "Dec", day: "12" }. */
+export function formatBadge(
+  value: Instant,
+  locale: Locale,
+  zone = APP_TIME_ZONE,
+): { month: string; day: string } {
+  return { month: show(value, "MMM", locale, zone), day: show(value, "d", locale, zone) };
+}
+
+/**
+ * "This weekend" in `zone`: [Saturday 00:00, Monday 00:00) as UTC ISO instants. On Saturday and
+ * Sunday it is the current weekend, otherwise the coming one.
+ */
+export function weekendRange(now: Date, zone = APP_TIME_ZONE): { from: string; until: string } {
+  const local = new TZDate(now.getTime(), zone);
+  const weekday = local.getDay(); // 0 Sunday ... 6 Saturday
+  const toSaturday = weekday === 0 ? -1 : 6 - weekday;
+  const day = (offset: number) =>
+    new Date(
+      new TZDate(
+        local.getFullYear(),
+        local.getMonth(),
+        local.getDate() + toSaturday + offset,
+        0,
+        0,
+        zone,
+      ).getTime(),
+    ).toISOString();
+  return { from: day(0), until: day(2) };
+}
+
 /** Date and time together, for example "10 Dec 2026, 20:00". */
 export function formatDateTime(value: Instant, locale: Locale, zone = APP_TIME_ZONE): string {
   return show(value, "PPp", locale, zone);

@@ -42,11 +42,14 @@ describe("app routes", () => {
           consents: [],
         }),
       ),
+      http.get("*/api/v1/recommendations", () =>
+        HttpResponse.json({ recommendation_id: crypto.randomUUID(), items: [] }),
+      ),
     );
     renderAt("/");
     expect(await screen.findByRole("heading", { name: "For You" })).toBeInTheDocument();
     expect(
-      within(screen.getByRole("main")).getByText("Recommendations arrive in a later update."),
+      within(screen.getByRole("main")).getByRole("heading", { name: "Picked for you" }),
     ).toBeInTheDocument();
   });
 

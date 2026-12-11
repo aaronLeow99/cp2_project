@@ -35,5 +35,10 @@
     "usernameTaken": "这个用户名不可用，请换一个。",
     "saveFailed": "无法保存你的资料，请重试。",
     "regionsFailed": "无法加载地区列表。"
+  },
+  "home": {
+    "listFailed": "无法加载活动。",
+    "recommendationsFailed": "无法加载推荐。",
+    "nextFailed": "无法加载你接下来的活动。"
   }
 }

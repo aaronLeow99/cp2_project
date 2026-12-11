@@ -10,7 +10,6 @@
     "thisWeekend": "This weekend",
     "free": "Free only"
   },
-  "empty": "Recommendations arrive in a later update.",
   "next": {
     "title": "Your next games",
     "empty": "No upcoming games yet."
@@ -25,5 +24,23 @@
     "joined": "{{confirmed}}/{{max}} joined",
     "full": "Full",
     "waitlist": "Waitlist {{count}}"
+  },
+  "regionLabel": "Your area",
+  "sections": {
+    "picked": "Picked for you"
+  },
+  "pickedEmpty": "Nothing in your pinned activities near {{area}} yet.",
+  "seeNearby": "See what's on nearby",
+  "sectionEmpty": "Nothing scheduled yet.",
+  "feedEmpty": {
+    "nearby": "No upcoming activities in {{area}} yet.",
+    "thisWeekend": "Nothing on in {{area}} this weekend.",
+    "free": "No free activities in {{area}} right now."
+  },
+  "loadMore": "Load more",
+  "nextStatus": {
+    "confirmed": "Going",
+    "offered": "Seat offered",
+    "waitlisted": "Waitlist"
   }
 }

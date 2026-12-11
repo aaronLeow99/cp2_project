@@ -99,7 +99,7 @@ for (const scheme of SCHEMES) {
     test(`shell ${width} ${scheme}`, async ({ page }) => {
       await setUp(page, true, width, scheme);
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: "For You" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
       await page.screenshot({
         path: path.join(dir, `shell-${width}-${scheme}.png`),
         fullPage: true,

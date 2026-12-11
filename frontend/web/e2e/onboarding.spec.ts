@@ -104,7 +104,7 @@ test("a new account signs in, onboards and lands where it was heading", async ({
   await page.getByRole("group", { name: "Your level in Futsal" }).getByText("Casual").click();
   await page.getByRole("button", { name: "Continue" }).click();
 
-  await expect(page.getByRole("heading", { name: "For You" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -128,7 +128,7 @@ test("onboarding works by keyboard", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "Casual" })).toBeChecked();
   await page.getByRole("button", { name: "Continue" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "For You" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
 });
 
 async function expectNoAxeViolations(page: Page, width: number) {

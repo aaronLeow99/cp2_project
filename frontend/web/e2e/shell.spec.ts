@@ -33,7 +33,7 @@ for (const { width, shape, navWidth } of SHAPES) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: "For You" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
       await expect(page.locator("html")).toHaveClass(scheme === "dark" ? /dark/ : /^(?!.*dark)/);
 
       // No horizontal scrolling at any width.
@@ -128,7 +128,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 test("skip link moves focus to the main content", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "For You" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to main content" });
   await expect(skip).toBeFocused();

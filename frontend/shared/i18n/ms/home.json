@@ -10,7 +10,6 @@
     "thisWeekend": "Hujung minggu ini",
     "free": "Percuma sahaja"
   },
-  "empty": "Cadangan akan tersedia dalam kemas kini akan datang.",
   "next": {
     "title": "Permainan anda seterusnya",
     "empty": "Belum ada permainan akan datang."
@@ -25,5 +24,23 @@
     "joined": "{{confirmed}}/{{max}} menyertai",
     "full": "Penuh",
     "waitlist": "Senarai menunggu {{count}}"
+  },
+  "regionLabel": "Kawasan anda",
+  "sections": {
+    "picked": "Pilihan untuk anda"
+  },
+  "pickedEmpty": "Belum ada aktiviti pilihan anda berhampiran {{area}}.",
+  "seeNearby": "Lihat aktiviti berhampiran",
+  "sectionEmpty": "Belum ada yang dijadualkan.",
+  "feedEmpty": {
+    "nearby": "Belum ada aktiviti akan datang di {{area}}.",
+    "thisWeekend": "Tiada aktiviti di {{area}} hujung minggu ini.",
+    "free": "Tiada aktiviti percuma di {{area}} buat masa ini."
+  },
+  "loadMore": "Muat lagi",
+  "nextStatus": {
+    "confirmed": "Hadir",
+    "offered": "Tempat ditawarkan",
+    "waitlisted": "Senarai menunggu"
   }
 }
