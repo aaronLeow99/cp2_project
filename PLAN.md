@@ -16,9 +16,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
   W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11).
-  Now: **T-W2.01** activity read API (plan approved 2026-12-11, `docs/plans/t-w2.01.md`):
-  done except the INV-20 limited view and the AuthLayout move, which wait for the owner (Known
-  issues).
+  T-W2.01 is complete. Now: **T-W2.02** For You ranking (plan approved 2026-12-11,
+  `docs/plans/t-w2.02.md`).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -44,6 +43,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-16 | Form schemas (Q5): web forms use React Hook Form with zod schemas from `frontend/shared/schemas` (zod only, no browser APIs, reused by the Android rebuild). T-W1.06 makes it a workspace package with its first form and moves the sign-in, register, forgot-password and reset-password forms to it | accepted 2026-12-11 (owner) |
 | D-17 | Module boundaries (T-W1.10): §5.3 read as layers (a module may import what its arrows reach, directly or through a lower module; no cycles, no upward imports); `core` and `outbox` are infrastructure for every package; from outside a module only `service`, `schemas`, `exceptions` (`realtime` and `worker`: `service`, `schemas`; `main`: routers too); network libraries only in `integrations`; no placeholder packages: the `badges` contract is switched on by T-W6.06 | accepted 2026-12-11 (owner) |
 | D-18 | Regions module (ADR 0012, system_design 3.2): `regions` owns the regions table as read-only reference data (no maps) and imports no module; `users` and `activities` use it only through `regions.service`; bottom of `module-layers`. §5.3 now also lists `auth -> users` and `notifications -> rsvp, users` | accepted 2026-12-11 (owner) |
+| D-19 | For You v0 and RQ1 logging (ADR 0014, system_design 3.4): default pins = the first 3 onboarding interests, pilot categories first, then catalogue order; 1 to 3 explicit pins. Each request stores its candidates (up to 200, total kept), point-in-time features, v0 score and rank, `ranker_version` and config hash. No runtime join attribution: `recommend` never observes RSVPs; W8 attributes joins offline from timestamps and the T-W3.02 RSVP `source`. Research consent withdrawal deletes the user's recommendation data; exports pseudonymised. No randomised exposure until decided with the supervisor | accepted 2026-12-11 (owner); randomisation pending supervisor |
 
 ## Known issues
 
@@ -145,16 +145,14 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `email_tokens` (§10) is not built, as for `refresh_tokens`. The recovery forms follow the
   existing sign-in form (FormData, no React Hook Form + zod) until T-W1.06 moves them (D-16). `EMAIL_NOT_VERIFIED`
   -> `/verify-email` routing waits for the create UI (T-W3.01).
-- T-W2.01 open (owner decision needed): (1) INV-20 limited view: the frozen Android app builds
-  Google Maps and Waze links from `venue.latitude` and `venue.longitude`
-  (`frontend/mobile/src/app/activities/[id].tsx:56`, `venueDirections`), so making them nullable
-  breaks `pnpm --filter mobile typecheck` and would give it "null" links at run time. The change
-  is ready but not committed. (2) Moving `AuthLayout` and `AUTH_TITLE` to `app/layouts/`: the
-  ESLint layer rule (web_architecture §3) forbids `features/` importing `app/`, and the auth and
-  onboarding pages import both. Not moved.
+- RQ1 exposure (D-19, owner and supervisor): v0 is deterministic, so offline replay sees labels
+  only for served items and cannot reweight (no display probabilities). Options and trade-offs are
+  in `docs/plans/t-w2.02.md`; decide before the pilot freeze (§14.5). Nothing is randomised now.
+- For T-W2.03: every `GET /recommendations` stores a request with up to 200 candidate rows, so the
+  For You query should not refetch on window focus or on a short interval (ADR 0014).
 - Demo data: `make seed-demo` / `pnpm seed:demo` (local only; `--join-as`, `--reset`). The worker
   and Beat containers run the image built before 0014: rebuild them with `make dev` after pulling.
-- Initial JS is 189.57 kB gzip after T-W2.01 lazy-loaded the auth, onboarding and status routes
+- Initial JS is 189.67 kB gzip after T-W2.01 lazy-loaded the auth, onboarding and status routes
   (241.30 kB before). CI's web job runs `pnpm --filter web size` (fails above 250 kB, WA §14);
   every new page is a lazy route.
 - T-W1.06 notes: `username_changed_at` stays NULL on the first set (T-W6.05 decides the 30-day rule).
@@ -180,7 +178,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
-W2 discovery    T-W2.01 doing | T-W2.02 todo | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
+W2 discovery    T-W2.01 done | T-W2.02 doing | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
 then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
@@ -251,8 +249,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-10 | T-W1.03 | @gatherx/i18n en/zh-CN/ms, i18next, lib/time.ts, UI text lint; 168 web | T-W1.04
-2026-12-10 | T-W1.04 | Old console removed (D-12); guards, /login, shell; 196 web, 14 e2e | T-W1.08
 2026-12-10 | T-W1.08 | Glass tokens and primitives, sidebar shell, For You, sign-in; 252 web, 20 e2e | T-W1.05
 2026-12-10 | T-W1.09 | D-14 monochrome tokens, GatherX wordmark, ListGroup/ListRow; 296 web, 20 e2e | T-W1.05
 2026-12-10 | docs    | ADR 0011, system_design 3.1, D-15; T-W3.07, T-W4.05, T-W6.06 added | T-W1.05
@@ -262,4 +258,5 @@ date       | task    | result                                                   
 2026-12-11 | T-W1.10 | import-linter: 6 contracts, each shown to fail; D-17; T-W1.07 after W2 | T-W1.06
 2026-12-11 | T-W1.06 | Username/area/interests, username sign-in, @gatherx/schemas, RHF forms; 198 backend, 338 web, 60 e2e | W2
 2026-12-11 | T-W2.01 | ADR 0012 regions, slug, filters, seat counts, demo seed, lazy routes (189.57 kB); 233 backend, 340 web, 60 e2e | Owner: INV-20, AuthLayout
+2026-12-11 | T-W2.01 | INV-20 and lazy auth layout pushed; 189.67 kB gzip | T-W2.02 plan review
 ```

@@ -1,7 +1,6 @@
 # T-W2.01 Activity read API ExecPlan (with the W2 overview)
 
-Status: approved 2026-12-11 with answers to Q1 to Q12 (decision log). Commits 1 to 6 and 8 done;
-commit 7 (limited view) and the AuthLayout move wait for the owner (section 8).
+Status: complete. Final owner decisions and verification are recorded in section 8.
 
 ## 1. W2 overview (roadmap order)
 
@@ -144,12 +143,10 @@ gains `users -> regions`, `activities -> users, regions`, `auth -> users` and
   `uuid` to `string`, which is the same TypeScript type. An unknown or malformed value returns
   404 `ACTIVITY_NOT_FOUND`. A draft looked up by slug is still 404 for anyone but its owner.
   Other `{id}` endpoints keep UUID for now (Q3).
-- **Limited view (INV-20).** For a viewer who is not a member (INV-19: organiser, or a
-  confirmed or offered RSVP), list and detail return `venue.address`, `venue.latitude` and
-  `venue.longitude` as `null`. Those fields become nullable in `VenueView`, which no longer
-  inherits from `VenueInput`. Membership is checked through another RSVP hook. Waitlisted and
-  cancelled viewers are non-members (Q2). `payment_note` does not exist yet; T-W3.01 adds it
-  under the same rule.
+- **Limited view (INV-20, ADR 0013).** List and detail return the venue area centroid and a
+  null address to non-members, including waitlisted and cancelled users. Hosts and confirmed
+  or offered participants receive the venue address and point. Latitude and longitude retain
+  their numeric types. T-W3.01 adds payment-note visibility.
 
 ### 4.3 Web (in T-W2.01 as the owner asked)
 
@@ -317,9 +314,7 @@ gains `users -> regions`, `activities -> users, regions`, `auth -> users` and
 Owner answers, 2026-12-11:
 
 1. Add `confirmed_count` and `waitlist_count` (additive).
-2. Accepted: non-members, waitlisted included, get `null` address and coordinates and see only
-   the area and venue name. This is a nullable change in OpenAPI. Known issues: Android shows an
-   empty address before joining; handled in the A1 rebuild.
+2. Final decision (a): hide the address and return the area centroid to non-members.
 3. Only `GET /activities/{id}` accepts a slug.
 4. `visibility` stays in T-W3.01; its acceptance now says list and recommendations show only
    `public`.
@@ -328,7 +323,7 @@ Owner answers, 2026-12-11:
 6. Lazy-load the existing routes in T-W2.01.
 7. Add the bundle check script (initial JS > 250 kB gzip fails) to the CI web job (CI edit
    approved).
-8. Move `AuthLayout` and `AUTH_TITLE` (used by onboarding) to `app/layouts/` too.
+8. Final decision: lazy layout route in `app/layouts/`; typography in `components/ui/`.
 9. Demo seed: `make seed-demo` and `pnpm seed:demo`; venues named "place + facility type", no
    real businesses; `--join-as`; separate from the e2e mocks; common Malaysian names, no public
    figures.
@@ -371,10 +366,14 @@ Differences:
   auth and onboarding screens show no activity data, so their screenshots still use the mocked
   API; demo-data screenshots start with the first activity page (T-W2.03).
 
-Waiting for the owner:
+Final decisions implemented on 2026-12-11:
 
-1. **Commit 7, the INV-20 limited view.** Making `venue.latitude` and `venue.longitude`
-   nullable breaks the frozen Android typecheck. `venueDirections(activity.venue)` builds the
-   Maps and Waze links from them. The change and its tests are kept as a patch.
-2. **`AuthLayout` and `AUTH_TITLE` to `app/layouts/`.** This conflicts with the ESLint layer rule
-   that features never import `app/`.
+- `086e999` implements ADR 0013 in the list and detail endpoints. PostgreSQL tests cover host,
+  confirmed, offered, waitlisted, cancelled and unaffiliated viewers. Android typecheck passed.
+- `9fc4356` shares a lazy layout route between auth and onboarding. The QR library is in the
+  AuthLayout chunk. Initial JS measures 189.67 kB gzip (budget 250 kB). The screenshot suite
+  produced 66 images in `frontend/web/screenshots/9fc4356/`.
+- [CI for the pushed commits](https://github.com/aaronLeow99/cp2_project/actions/runs/48694156930)
+  passed both foundation and web. Local checks passed with 239 backend tests, 340 Web unit
+  tests, and 126 Playwright cases including screenshot captures. Six dark sign-in captures
+  were skipped by the approved light-only sign-in policy.

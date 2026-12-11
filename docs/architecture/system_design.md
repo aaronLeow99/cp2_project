@@ -1,7 +1,7 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.3 (ADR 0013: limited venue coordinates). Previous: 3.2 (ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
+- Version: 3.4 (ADR 0014: recommendation candidate snapshots, offline join attribution). Previous: 3.3 (ADR 0013: limited venue coordinates; 3.2 = ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
   attendance badges, gear checklist, group polls; 3.0 = ADR 0010: web-first client, share
   links, map-free locations)
 - Status: **Frozen**, except items marked `PENDING D-xx` (see PLAN.md Decisions)
@@ -194,7 +194,7 @@ badges     -> users (consumes `attendance.verified`; never imports experiment, p
               recommend or grouping: import-linter contract, INV-26)
 share      -> activities, users, rsvp (read-only)
 media      -> users
-recommend  -> users, activities, rsvp, experiment
+recommend  -> users, activities, rsvp, regions, experiment (never observes RSVP writes; ADR 0014)
 prediction -> rsvp, checkin (labels), experiment
 grouping   -> rsvp, skill, experiment
 skill      (no import of grouping; consumes `formation.result_finalised` outbox events)
@@ -366,13 +366,24 @@ vote, never voter identities.
 ### 6.5 Recommendation (P0)
 
 ```
-recommendation_requests    id, request_id, user_id, ranker_version, config_version,
-                           experiment_assignment_id NULL, candidate_count, generated_at
+recommendation_requests    id, request_id, user_id, ranker_version, config_hash, feature_schema,
+                           experiment_assignment_id NULL, candidate_count (all eligible),
+                           context jsonb (pins and their source, home area, interests),
+                           generated_at
+recommendation_candidates  recommendation_request_id, activity_id, rank, score,
+                           features jsonb (values read at generated_at, INV-10)
+                           PK(recommendation_request_id, activity_id),
+                           UNIQUE(recommendation_request_id, rank)   -- at most 200 per request
 recommendation_impressions id, recommendation_request_id, activity_id, position,
                            relevance_score, final_score, interleave_team NULL,
-                           served_at, viewed_at NULL, clicked_at NULL, joined_at NULL
-                           UNIQUE(recommendation_request_id, activity_id)
+                           served_at, viewed_at NULL, clicked_at NULL
+                           UNIQUE(recommendation_request_id, activity_id),
+                           UNIQUE(recommendation_request_id, position)
 ```
+
+Candidates are every eligible activity up to 200 in the serving ranker's order; `candidate_count`
+keeps the total when more are eligible. Empty requests are recorded. There is no `joined_at`:
+joins are attributed offline (§11.2). All three tables are research data (§15.4; ADR 0014).
 
 ### 6.6 Prediction and intervention (P0)
 
@@ -822,7 +833,8 @@ split cache into a separate Redis instance rather than changing the eviction pol
    Missing signals for cold-start users: renormalise the remaining weights, never score as 0.
 3. **MMR re-rank:** `MMR(a) = λ Rel(a) - (1 - λ) max_{b in S} Sim(a, b)`, λ = 0.70, greedy until K.
    `Sim(a, b) = 0.6 [same category] + 0.2 [same venue] + 0.2 [start times within 3 h]`.
-4. Top-K (K = 10), write `recommendation_requests` and `recommendation_impressions`.
+4. Top-K (K = 10), write `recommendation_requests`, `recommendation_candidates` and
+   `recommendation_impressions`.
 
 Weights, λ and Sim are tuned only before the freeze (pre-pilot); frozen in `experiment_configs`.
 
@@ -832,7 +844,9 @@ Web clients report `viewed_at` with IntersectionObserver and batch events to
 `POST /recommendations/events`; Explore tab lists and plain search results are not impressions.
 
 `served_at` (returned) -> `viewed_at` (card >= 50% visible for >= 1 s, reported by client)
--> `clicked_at` -> `joined_at` (RSVP within 24 h attributed to the latest impression).
+-> `clicked_at`. A join is attributed offline by the analysis pipeline, never at runtime: an RSVP
+within 24 h after the latest preceding impression of that activity for that user, using RSVP
+timestamps and the RSVP `source` (T-W3.02). `recommend` does not observe RSVP writes (ADR 0014).
 
 ### 11.3 Evaluation
 
@@ -1128,7 +1142,10 @@ uploaded images re-encoded and stripped of EXIF (INV-23) and served from `/media
 content-security policy that blocks script execution; share pages expose only the fields allowed by
 INV-20; share click counts are daily aggregates with no IP or user agent; deactivation hides the
 profile and removes the user from discovery, deletion anonymises the account after a 30-day grace
-period; research exports pseudonymised and access-controlled; Sentry scrubs tokens, personal data, location;
+period; research exports pseudonymised and access-controlled (only users with active research
+consent; per-export user pseudonyms; recommendation requests, candidates and impressions included
+without the correlation `request_id`); withdrawing research consent deletes the user's
+recommendation requests, candidates and impressions in the same transaction (ADR 0014); Sentry scrubs tokens, personal data, location;
 backups encrypted with retention limit; account deletion and research consent withdrawal have defined
 procedures. Technical measures do not by themselves establish PDPA or ethics compliance (D-05).
 
