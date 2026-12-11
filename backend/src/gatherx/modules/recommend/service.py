@@ -31,7 +31,6 @@ from gatherx.modules.users import service as users
 from gatherx.modules.users.schemas import RankingProfile
 
 RANKER: Ranker = ChronologicalRanker()
-DEFAULT_PINS = 3
 # Client clocks drift: accept this much before served_at or after now, then clamp.
 CLOCK_SKEW = timedelta(minutes=5)
 _COLUMNS = {RecommendationEventType.VIEW: "viewed_at", RecommendationEventType.CLICK: "clicked_at"}
@@ -52,12 +51,13 @@ class InvalidRecommendationEvents(ApiError):
 
 
 def _pins(session: Session, profile: RankingProfile) -> tuple[list[UUID], str]:
-    """Explicit pins, else the first 3 interests, pilot categories first (D-19)."""
-    if profile.pins:
-        return profile.pins, "explicit"
-    interests = [interest.category_id for interest in profile.interests]
-    default = activities.pin_order(session, interests)[:DEFAULT_PINS]
-    return default, "interests" if default else "none"
+    """The pins in effect (D-19) and where they came from: explicit, interests or none."""
+    prefs = activities.effective_pins(
+        session, profile.pins, [interest.category_id for interest in profile.interests]
+    )
+    if not prefs.is_default:
+        return prefs.category_ids, "explicit"
+    return prefs.category_ids, "interests" if prefs.category_ids else "none"
 
 
 def recommend(

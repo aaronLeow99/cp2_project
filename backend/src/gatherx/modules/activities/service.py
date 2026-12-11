@@ -32,12 +32,17 @@ from gatherx.modules.activities.schemas import (
     CandidateActivity,
     CategoryList,
     CategoryView,
+    EffectiveCategoryPrefs,
     VenueInput,
     VenueView,
 )
 from gatherx.modules.regions import service as regions
 from gatherx.modules.regions.exceptions import RegionNotFound
-from gatherx.modules.users.service import get_account_roles, require_verified_email
+from gatherx.modules.users.service import (
+    get_account_roles,
+    ranking_profile,
+    require_verified_email,
+)
 from gatherx.outbox.repository import enqueue_activity_update
 
 
@@ -399,9 +404,28 @@ def activity_views(
     return _views(session, ordered, members, seats)
 
 
-def pin_order(session: Session, category_ids: Sequence[UUID]) -> list[UUID]:
-    """Active categories of those given: pilot categories first, then catalogue order (D-19)."""
-    return repository.pin_order(session, category_ids) if category_ids else []
+DEFAULT_PINS = 3
+
+
+def effective_pins(
+    session: Session, explicit: Sequence[UUID], interests: Sequence[UUID]
+) -> EffectiveCategoryPrefs:
+    """Saved pins, else the first 3 interests, pilot categories first (D-19).
+
+    Runs in the caller's transaction.
+    """
+    if explicit:
+        return EffectiveCategoryPrefs(category_ids=list(explicit), is_default=False)
+    ordered = repository.pin_order(session, interests)[:DEFAULT_PINS] if interests else []
+    return EffectiveCategoryPrefs(category_ids=ordered, is_default=True)
+
+
+def get_category_prefs(session: Session, user_id: UUID) -> EffectiveCategoryPrefs:
+    with session.begin():
+        profile = ranking_profile(session, user_id)
+        return effective_pins(
+            session, profile.pins, [interest.category_id for interest in profile.interests]
+        )
 
 
 def _decode_cursor(encoded: str) -> ActivityCursor:

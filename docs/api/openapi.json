@@ -834,6 +834,30 @@
         "title": "DeviceRegistrationView",
         "type": "object"
       },
+      "EffectiveCategoryPrefs": {
+        "description": "The pins in effect, in display order (D-19).\n\n`is_default`: derived from the onboarding interests because the user saved no pins. Empty\nwhen the user has neither pins nor interests.",
+        "properties": {
+          "category_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Category Ids",
+            "type": "array"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "category_ids",
+          "is_default"
+        ],
+        "title": "EffectiveCategoryPrefs",
+        "type": "object"
+      },
       "EmailAddress": {
         "properties": {
           "email": {
@@ -4797,6 +4821,71 @@
       }
     },
     "/api/v1/users/me/category-prefs": {
+      "get": {
+        "description": "The 1 to 3 pinned categories in effect; `is_default` when derived from interests.",
+        "operationId": "get_category_prefs_api_v1_users_me_category_prefs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectiveCategoryPrefs"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Category Prefs",
+        "tags": [
+          "users"
+        ]
+      },
       "put": {
         "description": "Pin one to three categories, in display order (T-W2.02).",
         "operationId": "replace_category_prefs_api_v1_users_me_category_prefs_put",

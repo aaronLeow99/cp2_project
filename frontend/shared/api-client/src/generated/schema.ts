@@ -478,7 +478,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Category Prefs
+         * @description The 1 to 3 pinned categories in effect; `is_default` when derived from interests.
+         */
+        get: operations["get_category_prefs_api_v1_users_me_category_prefs_get"];
         /**
          * Replace Category Prefs
          * @description Pin one to three categories, in display order (T-W2.02).
@@ -889,6 +893,19 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * EffectiveCategoryPrefs
+         * @description The pins in effect, in display order (D-19).
+         *
+         *     `is_default`: derived from the onboarding interests because the user saved no pins. Empty
+         *     when the user has neither pins nor interests.
+         */
+        EffectiveCategoryPrefs: {
+            /** Category Ids */
+            category_ids: string[];
+            /** Is Default */
+            is_default: boolean;
         };
         /** EmailAddress */
         EmailAddress: {
@@ -3306,6 +3323,62 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_category_prefs_api_v1_users_me_category_prefs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveCategoryPrefs"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

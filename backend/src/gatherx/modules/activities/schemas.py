@@ -162,6 +162,17 @@ class PriceFilter(StrEnum):
     PAID = "paid"
 
 
+class EffectiveCategoryPrefs(BaseModel):
+    """The pins in effect, in display order (D-19).
+
+    `is_default`: derived from the onboarding interests because the user saved no pins. Empty
+    when the user has neither pins nor interests.
+    """
+
+    category_ids: list[UUID] = Field(max_length=3)
+    is_default: bool
+
+
 class CandidateActivity(BaseModel):
     """An activity as a recommendation candidate: the fields a ranker may read (T-W2.02)."""
 

@@ -16,6 +16,7 @@ from gatherx.modules.activities.schemas import (
     ActivityStatus,
     ActivityView,
     CategoryList,
+    EffectiveCategoryPrefs,
     VersionRequest,
 )
 
@@ -30,6 +31,26 @@ def list_categories(
 ) -> CategoryList:
     response.headers["Cache-Control"] = _CATALOG_CACHE
     return service.list_categories(session)
+
+
+# The signed-in user's catalogue view. Pins are stored by users; the default rule needs category
+# metadata, which activities owns (D-19).
+me_router = APIRouter(
+    prefix="/api/v1",
+    tags=["users"],
+    responses={code: {"model": ErrorEnvelope} for code in (401, 403, 422, 503)},
+)
+
+
+@me_router.get("/users/me/category-prefs")
+def get_category_prefs(
+    response: Response,
+    session: Annotated[Session, Depends(get_session)],
+    user_id: Annotated[UUID, Depends(require_user_id)],
+) -> EffectiveCategoryPrefs:
+    """The 1 to 3 pinned categories in effect; `is_default` when derived from interests."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.get_category_prefs(session, user_id)
 
 
 router = APIRouter(

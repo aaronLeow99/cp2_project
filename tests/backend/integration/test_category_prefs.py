@@ -185,3 +185,38 @@ def test_0015_upgrades_from_empty_and_downgrades(scratch: tuple[Connection, Conf
     assert conn.execute(text("SELECT to_regclass('user_category_prefs')")).scalar_one() is None
     command.upgrade(config, "head")
     conn.commit()
+
+
+def _code_ids(*codes: str) -> list[str]:
+    with Session(get_engine()) as session:
+        rows = session.execute(
+            text("SELECT code, id FROM categories WHERE code = ANY(:codes)"), {"codes": list(codes)}
+        ).tuples()
+        found = {code: str(id_) for code, id_ in rows}
+    return [found[code] for code in codes]
+
+
+def test_get_returns_the_pins_in_effect(accounts: Accounts) -> None:
+    client, (owner, other), _ = accounts
+    assert client.get(PREFS, headers=owner).json() == {"category_ids": [], "is_default": True}
+
+    mahjong, board_games, basketball, futsal = _code_ids(
+        "mahjong", "board-games", "basketball", "futsal"
+    )
+    interests = [
+        {"category_id": category, "self_skill": 3}
+        for category in (mahjong, board_games, basketball, futsal)
+    ]
+    response = client.put(f"{ROOT}/users/me/interests", headers=owner, json=interests)
+    assert response.status_code == 200
+    default = client.get(PREFS, headers=owner)
+    assert default.headers["Cache-Control"] == "no-store"
+    assert default.json() == {"category_ids": [futsal, board_games, mahjong], "is_default": True}
+
+    assert client.put(PREFS, headers=owner, json={"category_ids": [basketball]}).status_code == 200
+    assert client.get(PREFS, headers=owner).json() == {
+        "category_ids": [basketball],
+        "is_default": False,
+    }
+    assert client.get(PREFS, headers=other).json()["category_ids"] == []
+    assert client.get(PREFS).status_code == 401
