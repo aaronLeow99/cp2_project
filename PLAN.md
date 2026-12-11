@@ -145,9 +145,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `email_tokens` (§10) is not built, as for `refresh_tokens`. The recovery forms follow the
   existing sign-in form (FormData, no React Hook Form + zod) until T-W1.06 moves them (D-16). `EMAIL_NOT_VERIFIED`
   -> `/verify-email` routing waits for the create UI (T-W3.01).
-- RQ1 exposure (D-19, owner and supervisor): v0 is deterministic, so offline replay sees labels
-  only for served items and cannot reweight (no display probabilities). Options and trade-offs are
-  in `docs/plans/t-w2.02.md`; decide before the pilot freeze (§14.5). Nothing is randomised now.
+- **Todo, blocks T-W8.06:** decide the RQ1 exploration scheme before the pilot freeze (§14.5);
+  leaning to (c) epsilon exploration with logged propensities (owner and supervisor, 2026-12-11).
+  v0 is deterministic, so offline replay sees labels only for served items and cannot reweight.
+  Options (a) to (e) are in `docs/plans/t-w2.02.md`. Nothing is randomised now (D-19).
 - T-W2.02 limits: `PUT /users/me/category-prefs` checks categories by FK only, like interests
   (`users` cannot read `is_active` from activities; inactive pins match nothing). v0 still lists
   activities the user hosts or has joined; the §11.1 exclusions arrive with T-W8.01.
@@ -189,7 +190,7 @@ W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
-W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 todo | T-W8.07 todo (before T-W8.06)
+W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration decision, Known issues) | T-W8.07 todo (before T-W8.06)
 A1 Android      frozen until W8 done (rebuild from finished web)
 ```
 
