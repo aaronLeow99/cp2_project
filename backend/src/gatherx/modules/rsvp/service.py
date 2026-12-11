@@ -511,7 +511,9 @@ def my_rsvps(
     activity_id: UUID | None,
     cursor: UUID | None,
     limit: int,
+    upcoming: bool = False,
 ) -> PersonalRsvpPage:
+    """`upcoming`: only confirmed, offered and waitlisted RSVPs not yet started, soonest first."""
     with session.begin():
         _participant(session, user_id)
         rows = repository.page(
@@ -520,6 +522,7 @@ def my_rsvps(
             activity_id=activity_id,
             cursor=cursor,
             limit=limit,
+            upcoming_after=datetime.now(UTC) if upcoming else None,
         )
         next_cursor = rows[limit - 1].id if len(rows) > limit else None
         rows = rows[:limit]

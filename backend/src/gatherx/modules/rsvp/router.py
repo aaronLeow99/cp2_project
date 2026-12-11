@@ -28,9 +28,12 @@ def list_my_rsvps(
     activity_id: UUID | None = None,
     cursor: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    upcoming: bool = False,
 ) -> PersonalRsvpPage:
+    """`upcoming=true`: active RSVPs (confirmed, offered, waitlisted) not yet started, soonest
+    first; the cursor stays the last RSVP id."""
     response.headers["Cache-Control"] = "no-store"
-    return service.my_rsvps(session, user_id, activity_id, cursor, limit)
+    return service.my_rsvps(session, user_id, activity_id, cursor, limit, upcoming)
 
 
 @router.get("/activities/{activity_id}/rsvps")

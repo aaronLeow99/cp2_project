@@ -519,7 +519,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List My Rsvps */
+        /**
+         * List My Rsvps
+         * @description `upcoming=true`: active RSVPs (confirmed, offered, waitlisted) not yet started, soonest
+         *     first; the cursor stays the last RSVP id.
+         */
         get: operations["list_my_rsvps_api_v1_users_me_rsvps_get"];
         put?: never;
         post?: never;
@@ -3532,6 +3536,7 @@ export interface operations {
                 activity_id?: string | null;
                 cursor?: string | null;
                 limit?: number;
+                upcoming?: boolean;
             };
             header?: never;
             path?: never;

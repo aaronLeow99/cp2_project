@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, func, or_, select, text
+from sqlalchemy import and_, func, or_, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -114,7 +114,25 @@ def page(
     user_id: UUID | None = None,
     cursor: UUID | None = None,
     limit: int,
+    upcoming_after: datetime | None = None,
 ) -> list[Rsvp]:
+    """By id; with `upcoming_after`, only active RSVPs starting later, soonest first."""
+    if upcoming_after is not None:
+        start = func.lower(Rsvp.time_range)
+        query = (
+            select(Rsvp)
+            .where(Rsvp.status.in_(ACTIVE), start > upcoming_after)
+            .order_by(start, Rsvp.id)
+            .limit(limit + 1)
+        )
+        if user_id is not None:
+            query = query.where(Rsvp.user_id == user_id)
+        if activity_id is not None:
+            query = query.where(Rsvp.activity_id == activity_id)
+        if cursor is not None:
+            last = select(func.lower(Rsvp.time_range), Rsvp.id).where(Rsvp.id == cursor)
+            query = query.where(tuple_(start, Rsvp.id) > last.scalar_subquery())
+        return list(session.scalars(query))
     query = select(Rsvp).order_by(Rsvp.id).limit(limit + 1)
     if activity_id is not None:
         query = query.where(Rsvp.activity_id == activity_id)

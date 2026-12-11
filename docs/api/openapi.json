@@ -5048,6 +5048,7 @@
     },
     "/api/v1/users/me/rsvps": {
       "get": {
+        "description": "`upcoming=true`: active RSVPs (confirmed, offered, waitlisted) not yet started, soonest\nfirst; the cursor stays the last RSVP id.",
         "operationId": "list_my_rsvps_api_v1_users_me_rsvps_get",
         "parameters": [
           {
@@ -5094,6 +5095,16 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "upcoming",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Upcoming",
+              "type": "boolean"
             }
           }
         ],

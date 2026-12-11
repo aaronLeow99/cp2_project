@@ -413,6 +413,32 @@ def test_cards_keep_the_limited_view(world: World) -> None:
     assert item["activity"]["confirmed_count"] == 1
 
 
+def test_upcoming_rsvps_are_active_future_and_soonest_first(world: World) -> None:
+    viewer = world.user()
+    hours = {"past": -3, "cancelled": 5, "confirmed": 10, "offered": 20, "waitlisted": 30}
+    ids = dict(zip(hours, world.activities([soon(h) for h in hours.values()]), strict=True))
+    for key, status in (
+        ("past", "confirmed"),
+        ("cancelled", "cancelled"),
+        ("confirmed", "confirmed"),
+        ("offered", "offered"),
+        ("waitlisted", "waitlisted"),
+    ):
+        _rsvp(ids[key], viewer, status, soon(hours[key]))
+    path, headers = "/api/v1/users/me/rsvps", world.headers(viewer)
+
+    first = world.client.get(path, headers=headers, params={"upcoming": "true", "limit": 2}).json()
+    second = world.client.get(
+        path, headers=headers, params={"upcoming": "true", "cursor": first["next_cursor"]}
+    ).json()
+
+    upcoming = [item["activity_id"] for item in first["items"] + second["items"]]
+    assert upcoming == [str(ids[key]) for key in ("confirmed", "offered", "waitlisted")]
+    assert second["next_cursor"] is None
+    everything = world.client.get(path, headers=headers).json()["items"]
+    assert len(everything) == 5
+
+
 def test_empty_requests_are_recorded(world: World) -> None:
     no_area = world.user(area=False)
     no_interests = world.user(interests=())
