@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -54,9 +55,23 @@ def references_exist(session: Session, category_id: UUID, venue_id: UUID) -> boo
     )
 
 
-def save_activity(session: Session, activity: Activity) -> None:
-    session.add(activity)
-    session.flush()
+_SLUG_INDEX = "uq_activities_public_slug"
+
+
+def add_with_new_slug(
+    session: Session, activity: Activity, new_slug: Callable[[], str], attempts: int = 3
+) -> None:
+    """Insert an activity with a fresh public slug, drawing again if one is already taken."""
+    for attempt in range(attempts):
+        activity.public_slug = new_slug()
+        try:
+            with session.begin_nested():
+                session.add(activity)
+                session.flush()
+            return
+        except IntegrityError as error:
+            if _SLUG_INDEX not in str(error.orig) or attempt == attempts - 1:
+                raise
 
 
 def lock_owned_activity(session: Session, activity_id: UUID, owner_id: UUID) -> Activity | None:
@@ -98,6 +113,14 @@ def _activity_view() -> Select[ActivityRecord]:
 def read_activity(session: Session, activity_id: UUID) -> ActivityRecord | None:
     return (
         session.execute(_activity_view().where(Activity.id == activity_id)).tuples().one_or_none()
+    )
+
+
+def read_activity_by_slug(session: Session, slug: str) -> ActivityRecord | None:
+    return (
+        session.execute(_activity_view().where(Activity.public_slug == slug))
+        .tuples()
+        .one_or_none()
     )
 
 

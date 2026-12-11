@@ -132,6 +132,8 @@ class ActivityPatch(VersionRequest):
 
 class ActivityView(ActivityFields):
     id: UUID
+    # Public URL id (INV-21); web links use /a/{public_slug}.
+    public_slug: str
     organiser_id: UUID
     venue: VenueView
     status: ActivityStatus

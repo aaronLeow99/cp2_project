@@ -1,7 +1,7 @@
 from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_session
@@ -70,7 +70,10 @@ def list_activities(
 
 @router.get("/{activity_id}", responses=missing)
 def get_activity(
-    activity_id: UUID, response: Response, session: SessionDep, user_id: CurrentUserId
+    activity_id: Annotated[str, Path(description="The activity UUID or its public_slug (§9.1)")],
+    response: Response,
+    session: SessionDep,
+    user_id: CurrentUserId,
 ) -> ActivityView:
     response.headers["Cache-Control"] = "no-store"
     return service.get_activity(session, user_id, activity_id)

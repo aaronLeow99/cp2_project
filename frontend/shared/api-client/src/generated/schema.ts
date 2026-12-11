@@ -646,6 +646,8 @@ export interface components {
              * Format: uuid
              */
             organiser_id: string;
+            /** Public Slug */
+            public_slug: string;
             /**
              * Skill Max
              * @default 5
@@ -1339,6 +1341,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The activity UUID or its public_slug (§9.1) */
                 activity_id: string;
             };
             cookie?: never;

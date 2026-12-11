@@ -28,6 +28,6 @@ def test_health_and_migrated_database() -> None:
             ScriptDirectory.from_config(Config("backend/alembic.ini")).get_current_head()
         )
         extensions = conn.execute(text(
-            "SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'btree_gist')"
+            "SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'btree_gist', 'pg_trgm')"
         )).scalars()
-        assert set(extensions) == {"postgis", "btree_gist"}
+        assert set(extensions) == {"postgis", "btree_gist", "pg_trgm"}

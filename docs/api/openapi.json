@@ -389,6 +389,10 @@
             "title": "Organiser Id",
             "type": "string"
           },
+          "public_slug": {
+            "title": "Public Slug",
+            "type": "string"
+          },
           "skill_max": {
             "default": 5,
             "maximum": 2147483647.0,
@@ -439,6 +443,7 @@
           "min_players",
           "max_players",
           "id",
+          "public_slug",
           "organiser_id",
           "venue",
           "status",
@@ -2047,11 +2052,12 @@
         "operationId": "get_activity_api_v1_activities__activity_id__get",
         "parameters": [
           {
+            "description": "The activity UUID or its public_slug (\u00a79.1)",
             "in": "path",
             "name": "activity_id",
             "required": true,
             "schema": {
-              "format": "uuid",
+              "description": "The activity UUID or its public_slug (\u00a79.1)",
               "title": "Activity Id",
               "type": "string"
             }

@@ -1,3 +1,5 @@
+import secrets
+import string
 from datetime import datetime
 from uuid import UUID
 
@@ -16,6 +18,13 @@ from sqlalchemy.dialects.postgresql import TSTZRANGE, Range
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gatherx.core.database import Base, GeographyPoint
+
+_SLUG_ALPHABET = string.digits + string.ascii_uppercase + string.ascii_lowercase
+
+
+def new_public_slug() -> str:
+    """10 random base62 characters (about 59 bits): a public URL id, never sequential."""
+    return "".join(secrets.choice(_SLUG_ALPHABET) for _ in range(10))
 
 
 class Category(Base):
@@ -67,6 +76,13 @@ class Activity(Base):
         CheckConstraint("schedule_version >= 1", name="ck_activities_schedule_version"),
         Index("ix_activities_time_range", "time_range", postgresql_using="gist"),
         Index("ix_activities_status_organiser_id", "status", "organiser_id"),
+        Index(
+            "ix_activities_title_trgm",
+            "title",
+            postgresql_using="gin",
+            postgresql_ops={"title": "gin_trgm_ops"},
+        ),
+        CheckConstraint("public_slug ~ '^[0-9A-Za-z]{10}$'", name="ck_activities_public_slug"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -77,6 +93,8 @@ class Activity(Base):
         ForeignKey("categories.id", name="fk_activities_category")
     )
     venue_id: Mapped[UUID] = mapped_column(ForeignKey("venues.id", name="fk_activities_venue"))
+    # Public URL id (INV-21): 10 random base62 characters, set by the service (0014).
+    public_slug: Mapped[str] = mapped_column(CHAR(10), unique=True, default=new_public_slug)
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text)
     time_range: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)

@@ -1,3 +1,4 @@
+import re
 from base64 import b64decode, urlsafe_b64encode
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -18,7 +19,7 @@ from gatherx.modules.activities.exceptions import (
     InvalidActivityTransition,
     StaleActivityVersion,
 )
-from gatherx.modules.activities.models import Activity
+from gatherx.modules.activities.models import Activity, new_public_slug
 from gatherx.modules.activities.repository import ActivityCursor, ActivityRecord
 from gatherx.modules.activities.schemas import (
     ActivityCreate,
@@ -128,6 +129,7 @@ def _view(record: ActivityRecord) -> ActivityView:
         status=ActivityStatus(activity.status),
         version=activity.version,
         cancelled_at=activity.cancelled_at,
+        public_slug=activity.public_slug,
     )
 
 
@@ -147,6 +149,9 @@ def list_categories(session: Session) -> CategoryList:
     return CategoryList(
         items=[CategoryView.model_validate(row) for row in repository.list_categories(session)]
     )
+
+
+_SLUG_PATTERN = re.compile(r"[0-9A-Za-z]{10}")
 
 
 def _add_venue(session: Session, data: VenueInput) -> UUID:
@@ -169,7 +174,7 @@ def create_activity(session: Session, user_id: UUID, data: ActivityCreate) -> Ac
             time_range=Range(data.starts_at, data.ends_at),
             **data.model_dump(exclude={"venue_id", "venue", "starts_at", "ends_at"}),
         )
-        repository.save_activity(session, activity)
+        repository.add_with_new_slug(session, activity, new_public_slug)
         return _view_by_id(session, activity.id)
 
 
@@ -286,12 +291,23 @@ def complete_attendance(
     enqueue_activity_update(session, activity.id, activity.status, activity.version, request_id)
 
 
-def get_activity(session: Session, user_id: UUID, activity_id: UUID) -> ActivityView:
+def _read_by_reference(session: Session, reference: str) -> ActivityRecord | None:
+    """An activity by UUID or `public_slug` (§9.1); anything else matches nothing."""
+    if _SLUG_PATTERN.fullmatch(reference):
+        return repository.read_activity_by_slug(session, reference)
+    try:
+        activity_id = UUID(reference)
+    except ValueError:
+        return None
+    return repository.read_activity(session, activity_id)
+
+
+def get_activity(session: Session, user_id: UUID, reference: str) -> ActivityView:
     with session.begin():
         roles = get_account_roles(session, user_id)
         if "participant" not in roles and "organiser" not in roles:
             raise ActivityPermissionDenied
-        record = repository.read_activity(session, activity_id)
+        record = _read_by_reference(session, reference)
         if record is None:
             raise ActivityNotFound
         activity = record[0]
