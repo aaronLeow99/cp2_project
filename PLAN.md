@@ -16,7 +16,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
   W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11).
-  Next: **W2** discovery, starting with T-W2.01 (plan first).
+  Now: **T-W2.01** activity read API (plan approved 2026-12-11, `docs/plans/t-w2.01.md`).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -41,6 +41,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-14 | Monochrome palette and text wordmark: black, white and off-white. Light: off-white page, white cards and glass, black primary buttons with white text; dark mode reverses it. No accent colour; success, warning and danger stay; covers are low-saturation tints and never identify a category alone (cards show the category icon and name). The brand mark is the wordmark "GatherX", never translated; the GX mark is removed | accepted 2026-12-10; colour values await owner review on `/dev/ui` (T-W1.09) |
 | D-16 | Form schemas (Q5): web forms use React Hook Form with zod schemas from `frontend/shared/schemas` (zod only, no browser APIs, reused by the Android rebuild). T-W1.06 makes it a workspace package with its first form and moves the sign-in, register, forgot-password and reset-password forms to it | accepted 2026-12-11 (owner) |
 | D-17 | Module boundaries (T-W1.10): §5.3 read as layers (a module may import what its arrows reach, directly or through a lower module; no cycles, no upward imports); `core` and `outbox` are infrastructure for every package; from outside a module only `service`, `schemas`, `exceptions` (`realtime` and `worker`: `service`, `schemas`; `main`: routers too); network libraries only in `integrations`; no placeholder packages: the `badges` contract is switched on by T-W6.06 | accepted 2026-12-11 (owner) |
+| D-18 | Regions module (ADR 0012, system_design 3.2): `regions` owns the regions table as read-only reference data (no maps) and imports no module; `users` and `activities` use it only through `regions.service`; bottom of `module-layers`. §5.3 now also lists `auth -> users` and `notifications -> rsvp, users` | accepted 2026-12-11 (owner) |
 
 ## Known issues
 
@@ -142,9 +143,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `email_tokens` (§10) is not built, as for `refresh_tokens`. The recovery forms follow the
   existing sign-in form (FormData, no React Hook Form + zod) until T-W1.06 moves them (D-16). `EMAIL_NOT_VERIFIED`
   -> `/verify-email` routing waits for the create UI (T-W3.01).
-- system_design §5.3 does not list `auth -> users` or `notifications -> rsvp, users`; the
-  `module-layers` contract allows them as they are (owner, 2026-12-11). Add them to §5.3 when
-  system_design is next revised.
 - T-W1.06 notes: initial JS is 241.30 kB gzip of the 250 kB budget (zod, React Hook Form and
   the resolver arrived with the forms): W2 should lazy-load routes it adds, or the onboarding and
   recovery pages, before the budget is hit. `users.repository.is_area` reads `regions` (owned by

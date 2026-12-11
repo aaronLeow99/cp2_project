@@ -1,8 +1,9 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.1 (ADR 0011: attendance badges, gear checklist, group polls; 3.0 = ADR 0010:
-  web-first client, share links, map-free locations)
+- Version: 3.2 (ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
+  attendance badges, gear checklist, group polls; 3.0 = ADR 0010: web-first client, share
+  links, map-free locations)
 - Status: **Frozen**, except items marked `PENDING D-xx` (see PLAN.md Decisions)
 - Change policy: no edits without a new ADR in `docs/adr/`. Bump the version on every change.
 - Agents: read only the sections your task references. Invariants (`INV-xx`) are in §8.
@@ -159,7 +160,8 @@ Simple modules omit unused files.
 |---|---|
 | auth | credentials, tokens, sessions, email verification, password reset, MFA |
 | users | profile, usernames, roles, interests, category pins, settings, consent, devices |
-| activities | regions, categories, venues, activities, invites, announcements |
+| regions | countries, states and areas: read-only reference data, no maps (ADR 0012) |
+| activities | categories, venues, activities, invites, announcements |
 | rsvp | registrations, capacity, waitlist, offers, user reminders |
 | checkin | check-in evidence, attendance labels, verification, verification reminders |
 | chat | messages, polls and votes, read state, mute, access derivation from RSVP |
@@ -179,9 +181,13 @@ Simple modules omit unused files.
 ### 5.3 Dependency rules
 
 ```
-activities -> users
+regions    (imports no module; ADR 0012)
+users      -> regions
+auth       -> users
+activities -> users, regions
 rsvp       -> activities
 checkin    -> rsvp
+notifications -> rsvp, users
 chat       -> activities, rsvp
 gear       -> activities, rsvp
 badges     -> users (consumes `attendance.verified`; never imports experiment, prediction,
