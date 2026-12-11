@@ -5,6 +5,8 @@ import { localeEntries, localeNames, review, supportedLocales, type Locale } fro
 import { Bell, Download, Layers, LogOut, MoreHorizontal, Play, Plus, Sparkles } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { ActivityCard } from "../../../components/common/ActivityCard";
+import { COVER_KEYS } from "../../../components/common/category-visual";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -52,6 +54,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "../../../components/ui/tooltip";
+import type { Schemas } from "../../../lib/api";
 import { initI18n, useAppTranslation } from "../../../lib/i18n";
 import { applyTheme, currentTheme, type ThemePreference } from "../../../lib/theme";
 
@@ -102,6 +105,78 @@ const SIZE_CLASS: Record<(typeof SIZES)[number], string> = {
   "3xl": "text-3xl",
   "4xl": "text-4xl",
 };
+
+// One sample card per cover key: free and paid, open and full (T-W2.03 owner request).
+const CARD_SAMPLES = (
+  [
+    ["futsal", "goal", "5v5 friendly, Kelana Jaya", 800, 8, 10, 0],
+    ["badminton", "feather", "Doubles night, intermediate", 1200, 8, 8, 2],
+    ["board-games", "dices", "Catan and Avalon at SS15", 0, 5, 8, 0],
+    ["hiking", "mountain", "Bukit Gasing sunrise hike", 0, 12, 12, 0],
+    ["mahjong", "grid-3x3", "Need one more for a four", 0, 3, 4, 0],
+    ["volleyball", "volleyball", "Beach volleyball, beginners welcome", 1000, 4, 12, 0],
+    ["basketball", "dribbble", "Half-court three-on-three", 500, 6, 6, 4],
+    ["karaoke", "mic-vocal", "Friday night karaoke, Cheras", 2550, 7, 10, 0],
+  ] as const
+).map(([code, icon, title, fee, confirmed, max, waiting], index) => {
+  const category: Schemas["CategoryView"] = {
+    id: `sample-category-${index}`,
+    code,
+    name: code,
+    icon,
+    cover_color_key: COVER_KEYS[index],
+    is_pilot: index < 3,
+    is_outdoor: false,
+    is_team_based: false,
+    sort_order: index,
+  };
+  const activity: Schemas["ActivityView"] = {
+    id: `sample-activity-${index}`,
+    public_slug: `Sample0${index}xy`.slice(0, 10),
+    organiser_id: "fixture-1",
+    category_id: category.id,
+    title,
+    description: "",
+    starts_at: `2026-12-${12 + index}T12:00:00Z`,
+    ends_at: `2026-12-${12 + index}T14:00:00Z`,
+    min_players: 2,
+    max_players: max,
+    waitlist_capacity: 4,
+    fee_minor_units: fee,
+    currency: "MYR",
+    skill_min: 1,
+    skill_max: 5,
+    status: "published",
+    version: 1,
+    cancelled_at: null,
+    confirmed_count: confirmed,
+    waitlist_count: waiting,
+    venue: {
+      id: "fixture-200",
+      name: "Sample venue",
+      area_id: "fixture-300",
+      address: null,
+      latitude: 3.1,
+      longitude: 101.6,
+    },
+  };
+  return { activity, category };
+});
+
+function CardSamples({ theme }: { theme: "light" | "dark" }) {
+  return (
+    <div
+      className={`${theme} flex flex-col gap-4 rounded-lg border border-border bg-bg p-4 text-text`}
+    >
+      <h3 className="font-display text-lg font-semibold">{theme}</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-4">
+        {CARD_SAMPLES.map(({ activity, category }) => (
+          <ActivityCard key={activity.id} activity={activity} category={category} />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = `ui-${title.toLowerCase().replace(/\W+/g, "-")}`;
@@ -439,6 +514,17 @@ export function UiGallery() {
             <Skeleton className="h-5 w-1/2" />
           </div>
           <Separator />
+        </Section>
+
+        <Section title="Activity card">
+          <p className="text-sm text-text-muted">
+            Every cover key, free and paid, open and full. Covers are tints: the icon and name
+            always name the category (D-14).
+          </p>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <CardSamples theme="light" />
+            <CardSamples theme="dark" />
+          </div>
         </Section>
 
         <Section title="Overlays">

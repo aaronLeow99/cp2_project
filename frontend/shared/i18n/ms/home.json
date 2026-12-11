@@ -19,5 +19,11 @@
     "title": "Kurang pemain?",
     "body": "Buka bilik, tetapkan slot, dan sembang kumpulan dicipta untuk anda.",
     "action": "Cipta aktiviti"
+  },
+  "card": {
+    "free": "PERCUMA",
+    "joined": "{{confirmed}}/{{max}} menyertai",
+    "full": "Penuh",
+    "waitlist": "Senarai menunggu {{count}}"
   }
 }

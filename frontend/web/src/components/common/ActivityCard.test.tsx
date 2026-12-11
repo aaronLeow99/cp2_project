@@ -1,0 +1,115 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Schemas } from "../../lib/api";
+import { initI18n } from "../../lib/i18n";
+import { ActivityCard } from "./ActivityCard";
+import { categoryIcon, coverClasses } from "./category-visual";
+
+const category: Schemas["CategoryView"] = {
+  id: "fixture-10",
+  code: "badminton",
+  name: "badminton",
+  icon: "feather",
+  cover_color_key: "green",
+  is_pilot: true,
+  is_outdoor: false,
+  is_team_based: false,
+  sort_order: 20,
+};
+
+function activity(overrides: Partial<Schemas["ActivityView"]> = {}): Schemas["ActivityView"] {
+  return {
+    id: "fixture-100",
+    public_slug: "Ab3dE5gH7j",
+    organiser_id: "fixture-1",
+    category_id: category.id,
+    title: "Doubles night, intermediate",
+    description: "",
+    // Saturday 12 Dec 2026, 20:00 in Kuala Lumpur.
+    starts_at: "2026-12-12T12:00:00Z",
+    ends_at: "2026-12-12T14:00:00Z",
+    min_players: 4,
+    max_players: 8,
+    waitlist_capacity: 4,
+    fee_minor_units: 1200,
+    currency: "MYR",
+    skill_min: 1,
+    skill_max: 5,
+    status: "published",
+    version: 1,
+    cancelled_at: null,
+    confirmed_count: 6,
+    waitlist_count: 0,
+    venue: {
+      id: "fixture-200",
+      name: "Petaling Jaya sports hall",
+      area_id: "fixture-300",
+      address: null,
+      latitude: 3.1,
+      longitude: 101.6,
+    },
+    ...overrides,
+  };
+}
+
+function renderCard(item: Schemas["ActivityView"], onOpen?: () => void) {
+  render(
+    <MemoryRouter>
+      <ActivityCard activity={item} category={category} onOpen={onOpen} />
+    </MemoryRouter>,
+  );
+  return screen.getByRole("link");
+}
+
+describe("ActivityCard", () => {
+  afterEach(() => {
+    initI18n("en");
+  });
+
+  it("always shows the category icon and name on the cover, with price, seats and time", () => {
+    const link = renderCard(activity());
+    expect(link).toHaveAttribute("href", "/a/Ab3dE5gH7j");
+    const card = within(link);
+    expect(card.getByText("Badminton")).toBeInTheDocument();
+    expect(link.querySelector("svg.lucide-feather")).not.toBeNull();
+    expect(card.getByText("RM 12")).toBeInTheDocument();
+    expect(card.getByText("6/8 joined")).toBeInTheDocument();
+    expect(card.getByText("20:00")).toBeInTheDocument();
+    expect(card.getByRole("heading", { name: "Doubles night, intermediate" })).toBeInTheDocument();
+    expect(card.getByText("Sat, 12 Dec")).toBeInTheDocument();
+    expect(link).toHaveAccessibleName(
+      "Badminton RM 12 6/8 joined 20:00 Doubles night, intermediate Sat, 12 Dec",
+    );
+  });
+
+  it("shows FREE, and Full with the waitlist count when every seat is taken", () => {
+    renderCard(activity({ fee_minor_units: 0, confirmed_count: 8, waitlist_count: 2 }));
+    expect(screen.getByText("FREE")).toBeInTheDocument();
+    expect(screen.getByText("Full · Waitlist 2")).toBeInTheDocument();
+  });
+
+  it("translates the card text", () => {
+    initI18n("zh-CN");
+    renderCard(activity({ confirmed_count: 8, waitlist_count: 3 }));
+    expect(screen.getByText("羽毛球")).toBeInTheDocument();
+    expect(screen.getByText("已满 · 候补 3")).toBeInTheDocument();
+  });
+
+  it("calls onOpen when the card is activated by mouse or keyboard", async () => {
+    const onOpen = vi.fn();
+    const link = renderCard(activity(), onOpen);
+    const user = userEvent.setup();
+    await user.click(link);
+    link.focus();
+    await user.keyboard("{Enter}");
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to a neutral icon and the slate cover for unknown keys", () => {
+    expect(categoryIcon("unknown")).toBe(categoryIcon(undefined));
+    expect(coverClasses("purple")).toBe(coverClasses("slate"));
+    expect(coverClasses("rose")).toContain("bg-cover-rose");
+  });
+});

@@ -75,7 +75,10 @@ describe("app routes", () => {
 
   it("renders the dev ui gallery at /dev/ui in development", async () => {
     renderAt("/dev/ui");
-    expect(await screen.findByRole("heading", { name: "GatherX UI" })).toBeInTheDocument();
+    // The lazy gallery chunk plus 16 sample cards can take over 1 s under full-suite load.
+    expect(
+      await screen.findByRole("heading", { name: "GatherX UI" }, { timeout: 3000 }),
+    ).toBeInTheDocument();
     expect(screen.getAllByText("--primary")).toHaveLength(2);
   });
 });

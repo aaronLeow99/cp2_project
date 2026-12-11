@@ -33,6 +33,18 @@ export function formatTime(value: Instant, locale: Locale, zone = APP_TIME_ZONE)
   return show(value, "p", locale, zone);
 }
 
+// Weekday and day without the year, for cards: "Fri, 12 Dec" · "12月12日 周五" · "Jum, 12 Dis".
+const DAY_PATTERNS: Record<Locale, string> = {
+  en: "EEE, d MMM",
+  "zh-CN": "M月d日 EEE",
+  ms: "EEE, d MMM",
+};
+
+/** A short day for cards, for example "Fri, 12 Dec". */
+export function formatDay(value: Instant, locale: Locale, zone = APP_TIME_ZONE): string {
+  return show(value, DAY_PATTERNS[locale], locale, zone);
+}
+
 /** Date and time together, for example "10 Dec 2026, 20:00". */
 export function formatDateTime(value: Instant, locale: Locale, zone = APP_TIME_ZONE): string {
   return show(value, "PPp", locale, zone);

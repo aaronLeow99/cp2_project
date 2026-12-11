@@ -3,6 +3,7 @@ import {
   APP_TIME_ZONE,
   formatDate,
   formatDateTime,
+  formatDay,
   formatTime,
   formatTimeRange,
   fromLocalInput,
@@ -18,6 +19,15 @@ describe("time", () => {
     expect(formatDate(EVENING, "en")).toBe("10 Dec 2026");
     expect(formatTime(EVENING, "en")).toBe("20:00");
     expect(formatDateTime(new Date(EVENING), "en")).toBe("10 Dec 2026, 20:00");
+  });
+
+  it.each([
+    ["en", "Thu, 10 Dec"],
+    ["zh-CN", "12月10日 周四"],
+    ["ms", "Kha, 10 Dis"],
+  ] as const)("shows a short day in %s", (locale, day) => {
+    expect(formatDay(EVENING, locale)).toBe(day);
+    expect(formatDay("2026-12-10T16:30:00Z", "en")).toBe("Fri, 11 Dec");
   });
 
   it.each([

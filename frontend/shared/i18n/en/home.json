@@ -19,5 +19,11 @@
     "title": "Short a player?",
     "body": "Open a room, set the slots, and the group chat is created for you.",
     "action": "Create activity"
+  },
+  "card": {
+    "free": "FREE",
+    "joined": "{{confirmed}}/{{max}} joined",
+    "full": "Full",
+    "waitlist": "Waitlist {{count}}"
   }
 }
