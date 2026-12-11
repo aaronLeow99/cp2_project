@@ -1,15 +1,6 @@
 import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
 import { useAppTranslation } from "../lib/i18n";
-import {
-  ForgotPasswordRoute,
-  ResetPasswordRoute,
-  SignupRoute,
-  VerifyEmailRoute,
-} from "../routes/AuthRoutes";
 import { ForYouRoute } from "../routes/ForYouRoute";
-import { LoginRoute } from "../routes/LoginRoute";
-import { OnboardingRoute } from "../routes/OnboardingRoute";
-import { StatusRoute } from "../routes/StatusRoute";
 import { RequireAuth, RequireOnboarded } from "./guards";
 import { AppShell } from "./layouts/AppShell";
 
@@ -22,24 +13,49 @@ function Loading() {
   );
 }
 
+/** The sign-up, verification and recovery routes come from one module. */
+const auth = () => import("../routes/AuthRoutes");
+
 /** Route table (web_architecture section 4). Exported for tests with createMemoryRouter. */
 export const routes: RouteObject[] = [
   {
     // Pathless root: shows the loading text while a lazy route loads on first visit.
     hydrateFallbackElement: <Loading />,
     children: [
-      { path: "/login", element: <LoginRoute /> },
-      { path: "/signup", element: <SignupRoute /> },
+      // Lazy: the forms bring zod, React Hook Form and the QR code, which the signed-in app
+      // does not need on its first screen (initial JS budget, WA §14).
+      {
+        path: "/login",
+        lazy: async () => ({ Component: (await import("../routes/LoginRoute")).LoginRoute }),
+      },
+      { path: "/signup", lazy: async () => ({ Component: (await auth()).SignupRoute }) },
       // Public: links from email work signed in or out.
-      { path: "/verify-email", element: <VerifyEmailRoute /> },
-      { path: "/forgot-password", element: <ForgotPasswordRoute /> },
-      { path: "/reset-password", element: <ResetPasswordRoute /> },
-      { path: "/status", element: <StatusRoute /> },
+      {
+        path: "/verify-email",
+        lazy: async () => ({ Component: (await auth()).VerifyEmailRoute }),
+      },
+      {
+        path: "/forgot-password",
+        lazy: async () => ({ Component: (await auth()).ForgotPasswordRoute }),
+      },
+      {
+        path: "/reset-password",
+        lazy: async () => ({ Component: (await auth()).ResetPasswordRoute }),
+      },
+      {
+        path: "/status",
+        lazy: async () => ({ Component: (await import("../routes/StatusRoute")).StatusRoute }),
+      },
       // Signed-in pages; the app itself only after onboarding (T-W1.06).
       {
         element: <RequireAuth />,
         children: [
-          { path: "/onboarding", element: <OnboardingRoute /> },
+          {
+            path: "/onboarding",
+            lazy: async () => ({
+              Component: (await import("../routes/OnboardingRoute")).OnboardingRoute,
+            }),
+          },
           {
             element: <RequireOnboarded />,
             children: [

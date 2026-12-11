@@ -143,9 +143,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `email_tokens` (§10) is not built, as for `refresh_tokens`. The recovery forms follow the
   existing sign-in form (FormData, no React Hook Form + zod) until T-W1.06 moves them (D-16). `EMAIL_NOT_VERIFIED`
   -> `/verify-email` routing waits for the create UI (T-W3.01).
-- T-W1.06 notes: initial JS is 241.30 kB gzip of the 250 kB budget (zod, React Hook Form and
-  the resolver arrived with the forms): W2 should lazy-load routes it adds, or the onboarding and
-  recovery pages, before the budget is hit. `username_changed_at` stays NULL on the first set (T-W6.05 decides the 30-day rule).
+- Initial JS is 189.57 kB gzip after T-W2.01 lazy-loaded the auth, onboarding and status routes
+  (241.30 kB before). CI's web job runs `pnpm --filter web size` (fails above 250 kB, WA §14);
+  every new page is a lazy route.
+- T-W1.06 notes: `username_changed_at` stays NULL on the first set (T-W6.05 decides the 30-day rule).
   `user_settings` defaults `locale` to `en`: T-W1.07 must write the current UI language when it
   creates a row. Shared schema tests live in `frontend/web/src/lib/schemas.test.ts`, like the
   i18n guards. Sign-up, verification in Mailpit and onboarding on the real stack: T-W8.07.

@@ -82,6 +82,8 @@ jobs:
       - run: pnpm --filter web lint
       - run: pnpm --filter web test
       - run: pnpm --filter web build
+      # Initial JS < 250 kB gzip (web_architecture §14).
+      - run: pnpm --filter web size
       - run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm --filter web e2e
       - name: Upload Playwright report

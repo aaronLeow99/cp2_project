@@ -224,7 +224,7 @@ export default defineConfig(
   },
   ...Object.entries(LEGACY).flatMap(([file, skip]) => checked([file], { skip })),
   {
-    files: ["*.{js,ts}", "e2e/**/*.ts"],
+    files: ["*.{js,ts}", "e2e/**/*.ts", "scripts/**/*.mjs"],
     languageOptions: { globals: globals.node },
   },
   prettier,
