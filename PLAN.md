@@ -17,7 +17,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
   W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11).
   T-W2.01 and T-W2.02 (For You backend, `docs/plans/t-w2.02.md`) are complete.
-  Next: **T-W2.03** cards and For You page.
+  Now: **T-W2.03** cards and For You page (plan approved 2026-12-11, `docs/plans/t-w2.03.md`).
+  Then T-W2.06, T-W2.04, T-W2.05 (order changed by the owner, 2026-12-11).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -186,7 +187,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
-W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 todo | T-W2.04 todo | T-W2.05 todo | T-W2.06 todo
+W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 in_progress | T-W2.06 todo | T-W2.04 todo | T-W2.05 todo
 then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
