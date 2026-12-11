@@ -167,6 +167,7 @@ class CandidateActivity(BaseModel):
 
     model_config = ConfigDict(frozen=True)
     id: UUID
+    organiser_id: UUID
     category_id: UUID
     venue_id: UUID
     area_id: UUID

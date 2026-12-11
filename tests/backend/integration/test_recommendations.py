@@ -1,4 +1,4 @@
-"""For You v0 serving and logging (T-W2.02, system_design §6.5 and §11, ADR 0014)."""
+"""For You chronological ranking and logging (T-W2.02, system_design §6.5 and §11, ADR 0014)."""
 
 import math
 import os
@@ -103,6 +103,7 @@ class World:
         category: str = "badminton",
         area: UUID | None = None,
         status: str = "published",
+        organiser: UUID | None = None,
     ) -> list[UUID]:
         area = area or self.area_id
         ids = []
@@ -123,7 +124,7 @@ class World:
                 session.add(
                     Activity(
                         id=activity_id,
-                        organiser_id=self.host_id,
+                        organiser_id=organiser or self.host_id,
                         category_id=_category(category),
                         venue_id=self.venues[area],
                         title="Evening session",
@@ -177,7 +178,7 @@ def world() -> Iterator[World]:
         finally:
             app.dependency_overrides.pop(get_signing_key)
             with Session(get_engine()) as session, session.begin():
-                owned = select(Activity.id).where(Activity.organiser_id == world.host_id)
+                owned = select(Activity.id).where(Activity.organiser_id.in_(world.users))
                 ids = list(session.scalars(owned))
                 session.execute(
                     text(
@@ -247,7 +248,7 @@ def test_v0_serves_the_soonest_in_pinned_categories_and_the_home_area(world: Wor
     request = _request(body["recommendation_id"])
     assert request["candidate_count"] == 3
     assert request["user_id"] == viewer
-    assert request["ranker_version"] == "chronological-v0"
+    assert request["ranker_version"] == "chronological-v1"
     assert request["config_hash"] == config_hash(ChronologicalRanker.config)
     assert request["feature_schema"] == FEATURE_SCHEMA
     assert request["experiment_assignment_id"] is None
@@ -359,29 +360,57 @@ def test_candidates_store_point_in_time_features_and_scores(world: World) -> Non
     assert impression["relevance_score"] == impression["final_score"] == row["score"]
 
 
-def test_cards_keep_the_limited_view_for_non_members(world: World) -> None:
-    viewer = world.user()
-    start = soon(40)
-    joined, other = world.activities([start, start + timedelta(hours=3)])
+def _rsvp(activity: UUID, user: UUID, status: str, start: datetime) -> None:
     with Session(get_engine()) as session, session.begin():
         session.add(
             Rsvp(
                 id=uuid4(),
-                activity_id=joined,
-                user_id=viewer,
-                status="confirmed",
+                activity_id=activity,
+                user_id=user,
+                status=status,
                 time_range=Range(start, start + timedelta(hours=2)),
+                offer_expires_at=soon(1) if status == "offered" else None,
             )
         )
 
-    items = {item["activity"]["id"]: item["activity"] for item in world.get(viewer)["items"]}
 
-    assert items[str(joined)]["venue"]["address"] == "Jalan Ujian 1"
-    assert items[str(other)]["venue"]["address"] is None
-    assert (items[str(other)]["venue"]["latitude"], items[str(other)]["venue"]["longitude"]) == (
-        pytest.approx(3.16),
-        pytest.approx(101.71),
-    )
+def test_hosted_and_joined_activities_are_not_candidates(world: World) -> None:
+    viewer = world.user()
+    starts = [soon(40 + 3 * index) for index in range(5)]
+    (hosted,) = world.activities([soon(39)], organiser=viewer)
+    confirmed, offered, waitlisted, cancelled, other = world.activities(starts)
+    for activity, status, start in (
+        (confirmed, "confirmed", starts[0]),
+        (offered, "offered", starts[1]),
+        (waitlisted, "waitlisted", starts[2]),
+        (cancelled, "cancelled", starts[3]),
+    ):
+        _rsvp(activity, viewer, status, start)
+
+    body = world.get(viewer)
+
+    assert _ids(body) == [cancelled, other]
+    request = _request(body["recommendation_id"])
+    assert request["candidate_count"] == 2
+    assert request["context"]["excluded"] == {"hosted": 1, "joined": 3}
+    assert {row["activity_id"] for row in _candidates(body["recommendation_id"])} == {
+        cancelled,
+        other,
+    }
+    assert hosted not in _ids(body)
+
+
+def test_cards_keep_the_limited_view(world: World) -> None:
+    viewer = world.user()
+    (activity,) = world.activities([soon(40)])
+    _rsvp(activity, world.user(), "confirmed", soon(40))
+
+    (item,) = world.get(viewer)["items"]
+
+    venue = item["activity"]["venue"]
+    assert venue["address"] is None
+    assert (venue["latitude"], venue["longitude"]) == (pytest.approx(3.16), pytest.approx(101.71))
+    assert item["activity"]["confirmed_count"] == 1
 
 
 def test_empty_requests_are_recorded(world: World) -> None:

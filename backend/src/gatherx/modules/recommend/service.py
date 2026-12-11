@@ -75,7 +75,11 @@ def recommend(
             if profile.home_area_id is not None
             else []
         )
-        found = activities.recommendation_candidates(session, pins, areas, now)
+        eligible = activities.recommendation_candidates(session, pins, areas, now)
+        # §11.1: never recommend what the user hosts or has already joined (chronological-v1).
+        hosted = {activity.id for activity in eligible if activity.organiser_id == user_id}
+        joined = rsvp.joined_in(session, user_id, [activity.id for activity in eligible]) - hosted
+        found = [activity for activity in eligible if activity.id not in hosted | joined]
         seats = rsvp.seat_counts(session, [activity.id for activity in found])
         context = UserContext(
             generated_at=now,
@@ -113,7 +117,7 @@ def recommend(
             config_hash=config_hash(RANKER.config),
             feature_schema=FEATURE_SCHEMA,
             candidate_count=len(ranked),
-            context=_context(profile, pins, pins_source),
+            context=_context(profile, pins, pins_source, len(hosted), len(joined)),
             generated_at=now,
         )
         repository.add_candidates(
@@ -137,8 +141,11 @@ def recommend(
         )
 
 
-def _context(profile: RankingProfile, pins: list[UUID], pins_source: str) -> dict[str, Any]:
+def _context(
+    profile: RankingProfile, pins: list[UUID], pins_source: str, hosted: int, joined: int
+) -> dict[str, Any]:
     return {
+        "excluded": {"hosted": hosted, "joined": joined},
         "home_area_id": str(profile.home_area_id) if profile.home_area_id else None,
         "pins": [str(pin) for pin in pins],
         "pins_source": pins_source,

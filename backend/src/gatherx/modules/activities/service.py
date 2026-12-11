@@ -372,6 +372,7 @@ def recommendation_candidates(
     return [
         CandidateActivity(
             id=activity.id,
+            organiser_id=activity.organiser_id,
             venue_id=venue.id,
             area_id=venue.area_id,
             **_fields(activity).model_dump(exclude={"title", "description"}),

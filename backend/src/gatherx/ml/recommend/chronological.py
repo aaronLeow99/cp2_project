@@ -1,4 +1,8 @@
-"""v0: soonest first (Baseline A in §11.3). Deterministic; ties broken by activity id."""
+"""v0: soonest first (Baseline A in §11.3). Deterministic; ties broken by activity id.
+
+chronological-v1 (T-W2.03) adds the §11.1 exclusions of hosted and joined activities to the
+candidate rule; the ordering is unchanged.
+"""
 
 from collections.abc import Mapping, Sequence
 
@@ -9,10 +13,13 @@ CANDIDATE_CAP = 200
 
 
 class ChronologicalRanker:
-    version = "chronological-v0"
+    version = "chronological-v1"
     config: Mapping[str, Json] = {
         "ranker": "chronological",
-        "candidates": "published, not started, pinned category, home area",
+        "candidates": (
+            "published, not started, pinned category, home area; "
+            "not hosted by the user, no confirmed, offered or waitlisted RSVP by the user"
+        ),
         "order": ["starts_at asc", "activity_id asc"],
         "score": "-(starts_at unix seconds)",
         "k": K,
