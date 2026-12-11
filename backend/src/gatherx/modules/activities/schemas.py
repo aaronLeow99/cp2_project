@@ -162,6 +162,25 @@ class PriceFilter(StrEnum):
     PAID = "paid"
 
 
+class CandidateActivity(BaseModel):
+    """An activity as a recommendation candidate: the fields a ranker may read (T-W2.02)."""
+
+    model_config = ConfigDict(frozen=True)
+    id: UUID
+    category_id: UUID
+    venue_id: UUID
+    area_id: UUID
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+    min_players: int
+    max_players: int
+    waitlist_capacity: int
+    fee_minor_units: int
+    currency: str
+    skill_min: int
+    skill_max: int
+
+
 class ActivitySearch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     category_id: UUID | None = None

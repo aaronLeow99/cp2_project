@@ -1,7 +1,7 @@
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_session
@@ -77,6 +77,9 @@ def grant_consent(data: ConsentGrant, session: SessionDep, user_id: CurrentUserI
 
 
 @router.delete("/consents/{consent_id}", status_code=204, responses={404: {"model": ErrorEnvelope}})
-def withdraw_consent(consent_id: UUID, session: SessionDep, user_id: CurrentUserId) -> Response:
-    service.withdraw_consent(session, user_id, consent_id)
+def withdraw_consent(
+    consent_id: UUID, request: Request, session: SessionDep, user_id: CurrentUserId
+) -> Response:
+    hooks = cast(service.ConsentHooks, request.app.state.consent_hooks)
+    service.withdraw_consent(session, user_id, consent_id, hooks)
     return Response(status_code=204)

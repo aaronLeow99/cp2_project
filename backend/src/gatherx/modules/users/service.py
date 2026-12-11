@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -21,6 +22,7 @@ from gatherx.modules.users.schemas import (
     Interest,
     Profile,
     ProfilePatch,
+    RankingProfile,
     Role,
 )
 
@@ -208,6 +210,18 @@ def get_category_skill(session: Session, user_id: UUID, category_id: UUID) -> in
     return repository.read_category_skill(session, user_id, category_id)
 
 
+def ranking_profile(session: Session, user_id: UUID) -> RankingProfile:
+    """Home area, interests and explicit pins, in the caller's transaction (T-W2.02)."""
+    user = _active_user(session, user_id)
+    return RankingProfile(
+        home_area_id=user.home_area_id,
+        interests=[
+            Interest.model_validate(row) for row in repository.read_interests(session, user_id)
+        ],
+        pins=repository.read_category_prefs(session, user_id),
+    )
+
+
 def get_display_names(session: Session, ids: set[UUID]) -> dict[UUID, str]:
     return repository.display_names(session, ids)
 
@@ -314,8 +328,21 @@ def grant_consent(session: Session, user_id: UUID, data: ConsentGrant) -> Consen
         return Consent.model_validate(repository.grant_consent(session, user_id, data))
 
 
-def withdraw_consent(session: Session, user_id: UUID, consent_id: UUID) -> None:
+@dataclass(frozen=True)
+class ConsentHooks:
+    """Wired in main.py: modules above users that hold research data (ADR 0014)."""
+
+    research_withdrawn: Callable[[Session, UUID], None]
+
+
+def withdraw_consent(
+    session: Session, user_id: UUID, consent_id: UUID, hooks: ConsentHooks
+) -> None:
+    """Withdrawing research consent deletes the user's research data in the same transaction."""
     with session.begin():
         _active_user(session, user_id, lock=True)
-        if not repository.withdraw_consent(session, user_id, consent_id):
+        consent_type = repository.withdraw_consent(session, user_id, consent_id)
+        if consent_type is None:
             raise ConsentNotFound
+        if consent_type == "research":
+            hooks.research_withdrawn(session, user_id)

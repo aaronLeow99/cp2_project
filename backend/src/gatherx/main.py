@@ -17,10 +17,13 @@ from gatherx.modules.activities.service import ActivityRsvpHooks
 from gatherx.modules.auth.router import router as auth_router
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.router import router as attendance_router
+from gatherx.modules.recommend import service as recommend_service
+from gatherx.modules.recommend.router import router as recommend_router
 from gatherx.modules.regions.router import router as regions_router
 from gatherx.modules.rsvp import service as rsvp_service
 from gatherx.modules.rsvp.router import router as rsvp_router
 from gatherx.modules.users.router import router as users_router
+from gatherx.modules.users.service import ConsentHooks
 from gatherx.realtime.router import router as realtime_router
 
 structlog.configure(
@@ -42,6 +45,7 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     seat_counts=rsvp_service.seat_counts,
     seated_in=rsvp_service.seated_in,
 )
+app.state.consent_hooks = ConsentHooks(research_withdrawn=recommend_service.forget_user)
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(users_router)
@@ -50,6 +54,7 @@ app.include_router(catalog_router)
 app.include_router(activities_router)
 app.include_router(rsvp_router)
 app.include_router(attendance_router)
+app.include_router(recommend_router)
 app.include_router(realtime_router)
 
 

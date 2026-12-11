@@ -1,0 +1,505 @@
+"""For You v0 serving and logging (T-W2.02, system_design §6.5 and §11, ADR 0014)."""
+
+import os
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from secrets import token_urlsafe
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import Connection, delete, select, text
+from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from gatherx.core.database import get_engine
+from gatherx.core.security import get_signing_key, issue_access_token
+from gatherx.main import app
+from gatherx.ml.recommend.chronological import ChronologicalRanker
+from gatherx.ml.recommend.ranker import FEATURE_SCHEMA, config_hash
+from gatherx.modules.activities.models import Activity, Venue
+from gatherx.modules.regions.models import Region
+from gatherx.modules.rsvp.models import Rsvp
+from gatherx.modules.users.models import User, UserCategoryPref, UserInterest, UserRole
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        os.environ.get("GATHERX_RUN_INTEGRATION") != "1",
+        reason="Set GATHERX_RUN_INTEGRATION=1 with a migrated PostgreSQL database",
+    ),
+]
+PATH = "/api/v1/recommendations"
+OTHER_AREA = "my-sgr-petaling-jaya"
+
+
+def _category(code: str) -> UUID:
+    with Session(get_engine()) as session:
+        found: UUID = session.execute(
+            text("SELECT id FROM categories WHERE code = :code"), {"code": code}
+        ).scalar_one()
+        return found
+
+
+@dataclass
+class World:
+    """A private area: no other test and no demo data puts activities in it."""
+
+    client: TestClient
+    key: str
+    area_id: UUID
+    host_id: UUID = field(default_factory=uuid4)
+    users: list[UUID] = field(default_factory=list)
+    venues: dict[UUID, UUID] = field(default_factory=dict)
+
+    def headers(self, user_id: UUID) -> dict[str, str]:
+        token = issue_access_token(user_id, self.key, datetime.now(UTC))
+        return {"Authorization": f"Bearer {token}"}
+
+    def user(
+        self,
+        *,
+        role: str = "participant",
+        area: bool = True,
+        interests: tuple[str, ...] = ("badminton",),
+        pins: tuple[str, ...] = (),
+    ) -> UUID:
+        user_id = uuid4()
+        with Session(get_engine()) as session, session.begin():
+            session.add(
+                User(
+                    id=user_id,
+                    email=f"{user_id}@example.com",
+                    password_hash="fixture",
+                    display_name="For You test account",
+                    home_area_id=self.area_id if area else None,
+                )
+            )
+            session.flush()
+            session.add(UserRole(user_id=user_id, role=role))
+            session.add_all(
+                UserInterest(user_id=user_id, category_id=_category(code), self_skill=3)
+                for code in interests
+            )
+            session.add_all(
+                UserCategoryPref(user_id=user_id, category_id=_category(code), position=index)
+                for index, code in enumerate(pins, start=1)
+            )
+        self.users.append(user_id)
+        return user_id
+
+    def activities(
+        self,
+        starts: list[datetime],
+        *,
+        category: str = "badminton",
+        area: UUID | None = None,
+        status: str = "published",
+    ) -> list[UUID]:
+        area = area or self.area_id
+        ids = []
+        with Session(get_engine()) as session, session.begin():
+            if area not in self.venues:
+                venue = Venue(
+                    id=uuid4(),
+                    name=f"For You hall {uuid4()}",
+                    address="Jalan Ujian 1",
+                    area_id=area,
+                    location="SRID=4326;POINT(101.70 3.15)",
+                )
+                session.add(venue)
+                session.flush()
+                self.venues[area] = venue.id
+            for start in starts:
+                activity_id = uuid4()
+                session.add(
+                    Activity(
+                        id=activity_id,
+                        organiser_id=self.host_id,
+                        category_id=_category(category),
+                        venue_id=self.venues[area],
+                        title="Evening session",
+                        description="",
+                        time_range=Range(start, start + timedelta(hours=2)),
+                        min_players=2,
+                        max_players=8,
+                        waitlist_capacity=2,
+                        fee_minor_units=1500,
+                        skill_min=1,
+                        skill_max=5,
+                        status=status,
+                    )
+                )
+                ids.append(activity_id)
+        return ids
+
+    def get(self, user_id: UUID) -> dict[str, Any]:
+        response = self.client.get(PATH, headers=self.headers(user_id))
+        assert response.status_code == 200, response.text
+        body: dict[str, Any] = response.json()
+        return body
+
+
+def soon(hours: float) -> datetime:
+    return datetime.now(UTC).replace(microsecond=0) + timedelta(hours=hours)
+
+
+@pytest.fixture
+def world() -> Iterator[World]:
+    key = token_urlsafe(48)
+    app.dependency_overrides[get_signing_key] = lambda: key
+    area_id = uuid4()
+    with Session(get_engine()) as session, session.begin():
+        state = session.scalars(select(Region.id).where(Region.code == "my-kl")).one()
+        session.add(
+            Region(
+                id=area_id,
+                parent_id=state,
+                level="area",
+                code=f"test-for-you-{area_id.hex[:12]}",
+                name="For You test area",
+                centroid="SRID=4326;POINT(101.71 3.16)",
+            )
+        )
+    with TestClient(app) as client:
+        world = World(client, key, area_id)
+        world.host_id = world.user(role="organiser", area=False)
+        try:
+            yield world
+        finally:
+            app.dependency_overrides.pop(get_signing_key)
+            with Session(get_engine()) as session, session.begin():
+                owned = select(Activity.id).where(Activity.organiser_id == world.host_id)
+                ids = list(session.scalars(owned))
+                session.execute(
+                    text(
+                        "DELETE FROM rsvp_status_history WHERE rsvp_id IN "
+                        "(SELECT id FROM rsvps WHERE activity_id = ANY(:ids))"
+                    ),
+                    {"ids": ids},
+                )
+                session.execute(delete(Rsvp).where(Rsvp.activity_id.in_(ids)))
+                session.execute(delete(Activity).where(Activity.id.in_(ids)))
+                session.execute(delete(User).where(User.id.in_(world.users)))
+                session.execute(delete(Venue).where(Venue.id.in_(list(world.venues.values()))))
+                session.execute(delete(Region).where(Region.id == area_id))
+
+
+def _request(recommendation_id: str) -> dict[str, Any]:
+    with Session(get_engine()) as session:
+        row = session.execute(
+            text("SELECT * FROM recommendation_requests WHERE id = :id"), {"id": recommendation_id}
+        ).mappings().one()
+        return dict(row)
+
+
+def _candidates(recommendation_id: str) -> list[dict[str, Any]]:
+    with Session(get_engine()) as session:
+        rows = session.execute(
+            text(
+                "SELECT activity_id, rank, score, features FROM recommendation_candidates "
+                "WHERE recommendation_request_id = :id ORDER BY rank"
+            ),
+            {"id": recommendation_id},
+        ).mappings()
+        return [dict(row) for row in rows]
+
+
+def _impressions(recommendation_id: str) -> list[dict[str, Any]]:
+    with Session(get_engine()) as session:
+        rows = session.execute(
+            text(
+                "SELECT * FROM recommendation_impressions "
+                "WHERE recommendation_request_id = :id ORDER BY position"
+            ),
+            {"id": recommendation_id},
+        ).mappings()
+        return [dict(row) for row in rows]
+
+
+def _ids(body: dict[str, Any]) -> list[UUID]:
+    return [UUID(item["activity"]["id"]) for item in body["items"]]
+
+
+def test_v0_serves_the_soonest_in_pinned_categories_and_the_home_area(world: World) -> None:
+    viewer = world.user(interests=("badminton", "futsal"), pins=("badminton",))
+    later, first, second = world.activities([soon(72), soon(24), soon(48)])
+    world.activities([soon(1)], category="futsal")  # not pinned
+    with Session(get_engine()) as session:
+        other = session.scalars(select(Region.id).where(Region.code == OTHER_AREA)).one()
+    world.activities([soon(2)], area=other)  # outside the home area
+    world.activities([soon(-3)])  # started
+    world.activities([soon(3)], status="draft")
+    world.activities([soon(4)], status="cancelled")
+
+    body = world.get(viewer)
+
+    assert _ids(body) == [first, second, later]
+    assert [item["position"] for item in body["items"]] == [1, 2, 3]
+    request = _request(body["recommendation_id"])
+    assert request["candidate_count"] == 3
+    assert request["user_id"] == viewer
+    assert request["ranker_version"] == "chronological-v0"
+    assert request["config_hash"] == config_hash(ChronologicalRanker.config)
+    assert request["feature_schema"] == FEATURE_SCHEMA
+    assert request["experiment_assignment_id"] is None
+    assert request["context"]["pins_source"] == "explicit"
+
+
+def test_equal_start_times_are_ordered_by_activity_id(world: World) -> None:
+    viewer = world.user()
+    start = soon(30)
+    ids = world.activities([start] * 4)
+
+    assert _ids(world.get(viewer)) == sorted(ids)
+
+
+def test_default_pins_are_three_interests_pilot_categories_first(world: World) -> None:
+    viewer = world.user(interests=("mahjong", "board-games", "basketball", "futsal"))
+    for code in ("mahjong", "board-games", "basketball", "futsal"):
+        world.activities([soon(10)], category=code)
+
+    body = world.get(viewer)
+
+    context = _request(body["recommendation_id"])["context"]
+    expected = [str(_category(code)) for code in ("futsal", "board-games", "mahjong")]
+    assert context["pins"] == expected
+    assert context["pins_source"] == "interests"
+    assert {item["activity"]["category_id"] for item in body["items"]} == set(expected)
+
+
+def test_explicit_pins_replace_the_default(world: World) -> None:
+    viewer = world.user(interests=("futsal", "badminton"), pins=("mahjong",))
+    world.activities([soon(5)], category="futsal")
+    (mahjong,) = world.activities([soon(6)], category="mahjong")
+
+    body = world.get(viewer)
+
+    assert _ids(body) == [mahjong]
+    assert _request(body["recommendation_id"])["context"]["pins"] == [str(_category("mahjong"))]
+
+
+def test_serves_ten_and_stores_up_to_two_hundred_candidates(world: World) -> None:
+    viewer = world.user()
+    ids = world.activities([soon(10 + index) for index in range(205)])
+
+    body = world.get(viewer)
+
+    assert _ids(body) == ids[:10]
+    request = _request(body["recommendation_id"])
+    assert request["candidate_count"] == 205
+    candidates = _candidates(body["recommendation_id"])
+    assert [row["activity_id"] for row in candidates] == ids[:200]
+    assert [row["rank"] for row in candidates] == list(range(1, 201))
+    impressions = _impressions(body["recommendation_id"])
+    assert [row["id"] for row in impressions] == [
+        UUID(item["impression_id"]) for item in body["items"]
+    ]
+    assert [(row["activity_id"], row["position"]) for row in impressions] == [
+        (activity, position) for position, activity in enumerate(ids[:10], start=1)
+    ]
+    assert all(row["served_at"] == request["generated_at"] for row in impressions)
+    assert all(
+        (row["viewed_at"], row["clicked_at"], row["interleave_team"]) == (None, None, None)
+        for row in impressions
+    )
+
+
+def test_candidates_store_point_in_time_features_and_scores(world: World) -> None:
+    viewer = world.user(interests=("badminton",), pins=("badminton",))
+    start = soon(26)
+    (activity,) = world.activities([start])
+    seated = world.user()
+    with Session(get_engine()) as session, session.begin():
+        session.add(
+            Rsvp(
+                id=uuid4(),
+                activity_id=activity,
+                user_id=seated,
+                status="confirmed",
+                time_range=Range(start, start + timedelta(hours=2)),
+            )
+        )
+
+    body = world.get(viewer)
+
+    request = _request(body["recommendation_id"])
+    (row,) = _candidates(body["recommendation_id"])
+    assert row["score"] == -start.timestamp()
+    lead = int((start - request["generated_at"]).total_seconds())
+    assert row["features"] == {
+        "category_id": str(_category("badminton")),
+        "venue_id": str(world.venues[world.area_id]),
+        "area_id": str(world.area_id),
+        "starts_at": start.isoformat(),
+        "ends_at": (start + timedelta(hours=2)).isoformat(),
+        "lead_seconds": lead,
+        "duration_seconds": 7200,
+        "min_players": 2,
+        "max_players": 8,
+        "waitlist_capacity": 2,
+        "occupied": 1,
+        "waitlisted": 0,
+        "fee_minor_units": 1500,
+        "skill_min": 1,
+        "skill_max": 5,
+        "pinned_position": 1,
+        "self_skill": 3,
+        "same_area": True,
+    }
+    (impression,) = _impressions(body["recommendation_id"])
+    assert impression["relevance_score"] == impression["final_score"] == row["score"]
+
+
+def test_cards_keep_the_limited_view_for_non_members(world: World) -> None:
+    viewer = world.user()
+    start = soon(40)
+    joined, other = world.activities([start, start + timedelta(hours=3)])
+    with Session(get_engine()) as session, session.begin():
+        session.add(
+            Rsvp(
+                id=uuid4(),
+                activity_id=joined,
+                user_id=viewer,
+                status="confirmed",
+                time_range=Range(start, start + timedelta(hours=2)),
+            )
+        )
+
+    items = {item["activity"]["id"]: item["activity"] for item in world.get(viewer)["items"]}
+
+    assert items[str(joined)]["venue"]["address"] == "Jalan Ujian 1"
+    assert items[str(other)]["venue"]["address"] is None
+    assert (items[str(other)]["venue"]["latitude"], items[str(other)]["venue"]["longitude"]) == (
+        pytest.approx(3.16),
+        pytest.approx(101.71),
+    )
+
+
+def test_empty_requests_are_recorded(world: World) -> None:
+    no_area = world.user(area=False)
+    no_interests = world.user(interests=())
+    world.activities([soon(8)])
+
+    for user, source in ((no_area, "interests"), (no_interests, "none")):
+        body = world.get(user)
+        assert body["items"] == []
+        request = _request(body["recommendation_id"])
+        assert request["candidate_count"] == 0
+        assert request["context"]["pins_source"] == source
+        assert _candidates(body["recommendation_id"]) == []
+
+
+def test_response_is_not_cached_and_needs_a_participant(world: World) -> None:
+    viewer = world.user()
+    response = world.client.get(PATH, headers=world.headers(viewer))
+    assert response.headers["Cache-Control"] == "no-store"
+    assert world.client.get(PATH).status_code == 401
+    researcher = world.user(role="researcher")
+    denied = world.client.get(PATH, headers=world.headers(researcher))
+    assert (denied.status_code, denied.json()["error"]["code"]) == (403, "PERMISSION_DENIED")
+
+
+def _consent(world: World, user: UUID, consent_type: str) -> str:
+    response = world.client.post(
+        "/api/v1/consents",
+        headers=world.headers(user),
+        json={"consent_type": consent_type, "consent_version": "test-1"},
+    )
+    assert response.status_code == 201, response.text
+    consent_id: str = response.json()["id"]
+    return consent_id
+
+
+def _request_count(user: UUID) -> int:
+    with Session(get_engine()) as session:
+        count: int = session.execute(
+            text("SELECT count(*) FROM recommendation_requests WHERE user_id = :u"), {"u": user}
+        ).scalar_one()
+        return count
+
+
+def test_research_withdrawal_deletes_only_that_users_recommendation_data(world: World) -> None:
+    viewer, other = world.user(), world.user()
+    world.activities([soon(12), soon(13)])
+    research, terms = _consent(world, viewer, "research"), _consent(world, viewer, "terms")
+    recommendation = world.get(viewer)["recommendation_id"]
+    world.get(viewer)
+    world.get(other)
+
+    response = world.client.delete(f"/api/v1/consents/{terms}", headers=world.headers(viewer))
+    assert response.status_code == 204
+    assert _request_count(viewer) == 2
+
+    response = world.client.delete(f"/api/v1/consents/{research}", headers=world.headers(viewer))
+    assert response.status_code == 204
+    assert _request_count(viewer) == 0
+    assert _candidates(recommendation) == [] and _impressions(recommendation) == []
+    assert _request_count(other) == 1
+
+
+def test_0016_upgrades_from_empty_and_downgrades(scratch: tuple[Connection, Config]) -> None:
+    conn, config = scratch
+    command.upgrade(config, "0016_recommendations")
+    conn.commit()
+    user, request, activity, missing = uuid4(), uuid4(), uuid4(), uuid4()
+    rows = {"id": user, "venue": uuid4(), "activity": activity, "request": request}
+    for statement in (
+        """INSERT INTO users (id, email, password_hash, display_name)
+        VALUES (:id, 'rec@example.com', 'x', 'Rec')""",
+        """INSERT INTO venues (id, name, address, area_id)
+        SELECT :venue, 'Hall', 'x', id FROM regions WHERE code = 'my-kl-city-centre'""",
+        """INSERT INTO activities (id, organiser_id, category_id, venue_id, title, description,
+            time_range, min_players, max_players, waitlist_capacity, fee_minor_units,
+            skill_min, skill_max, status, public_slug)
+        SELECT :activity, :id, id, :venue, 'Session', '',
+            tstzrange('2030-01-01 10:00+00', '2030-01-01 11:00+00'), 1, 4, 0, 0, 1, 5,
+            'published', 'Rec0000001'
+        FROM categories WHERE code = 'futsal'""",
+        """INSERT INTO recommendation_requests (id, request_id, user_id, ranker_version,
+            config_hash, feature_schema, candidate_count, context, generated_at)
+        VALUES (:request, 'r', :id, 'v', repeat('a', 64), 's', 1, '{}', now())""",
+        """INSERT INTO recommendation_candidates VALUES (:request, :activity, 1, 0, '{}')""",
+    ):
+        conn.execute(text(statement), rows)
+    conn.commit()
+    impression = text("""
+        INSERT INTO recommendation_impressions (id, recommendation_request_id, activity_id,
+            position, relevance_score, final_score, served_at, viewed_at)
+        VALUES (gen_random_uuid(), :request, :activity, :position, 0, 0, now(), :viewed)
+    """)
+    for params in (
+        {"activity": missing, "position": 1, "viewed": None},  # not a stored candidate
+        {"activity": activity, "position": 0, "viewed": None},
+        {"activity": activity, "position": 1, "viewed": datetime(2000, 1, 1, tzinfo=UTC)},
+    ):
+        with pytest.raises(IntegrityError):
+            conn.execute(impression, {"request": request, **params})
+        conn.rollback()
+    served = {"request": request, "activity": activity, "position": 1, "viewed": None}
+    conn.execute(impression, served)
+    conn.commit()
+    with pytest.raises(IntegrityError):
+        conn.execute(
+            text("UPDATE recommendation_requests SET config_hash = repeat('G', 64)")
+        )
+    conn.rollback()
+
+    conn.execute(text("DELETE FROM activities WHERE id = :id"), {"id": activity})
+    assert conn.execute(text("SELECT count(*) FROM recommendation_candidates")).scalar_one() == 0
+    assert conn.execute(text("SELECT count(*) FROM recommendation_requests")).scalar_one() == 1
+    conn.execute(text("DELETE FROM users WHERE id = :id"), {"id": user})
+    for table in ("requests", "candidates", "impressions"):
+        assert conn.execute(text(f"SELECT count(*) FROM recommendation_{table}")).scalar_one() == 0
+    conn.commit()
+
+    command.downgrade(config, "0015_category_prefs")
+    conn.commit()
+    assert conn.execute(text("SELECT to_regclass('recommendation_requests')")).scalar_one() is None
+    command.upgrade(config, "head")
+    conn.commit()

@@ -254,8 +254,9 @@ def read_active_consents(session: Session, user_id: UUID) -> list[ConsentRecord]
     )
 
 
-def withdraw_consent(session: Session, user_id: UUID, consent_id: UUID) -> bool:
-    saved_id = session.scalar(
+def withdraw_consent(session: Session, user_id: UUID, consent_id: UUID) -> str | None:
+    """The withdrawn consent's type, or None when the user has no such consent."""
+    return session.scalar(
         update(ConsentRecord)
         .where(ConsentRecord.id == consent_id, ConsentRecord.user_id == user_id)
         .values(
@@ -264,6 +265,5 @@ def withdraw_consent(session: Session, user_id: UUID, consent_id: UUID) -> bool:
                 func.greatest(func.now(), ConsentRecord.granted_at),
             )
         )
-        .returning(ConsentRecord.id)
+        .returning(ConsentRecord.consent_type)
     )
-    return saved_id is not None

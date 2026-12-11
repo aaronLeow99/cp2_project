@@ -1310,6 +1310,52 @@
         "title": "Readiness",
         "type": "object"
       },
+      "RecommendationItem": {
+        "description": "One served card. Send `impression_id` back with view and click events (\u00a711.2).",
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/ActivityView"
+          },
+          "impression_id": {
+            "format": "uuid",
+            "title": "Impression Id",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "impression_id",
+          "position",
+          "activity"
+        ],
+        "title": "RecommendationItem",
+        "type": "object"
+      },
+      "RecommendationList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendationItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "recommendation_id": {
+            "format": "uuid",
+            "title": "Recommendation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recommendation_id",
+          "items"
+        ],
+        "title": "RecommendationList",
+        "type": "object"
+      },
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -4161,6 +4207,73 @@
         "summary": "Revoke Device",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/recommendations": {
+      "get": {
+        "description": "For You: at most 10 cards. Every call is recorded as a recommendation request (ADR 0014).",
+        "operationId": "recommendations_api_v1_recommendations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Recommendations",
+        "tags": [
+          "recommendations"
         ]
       }
     },

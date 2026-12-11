@@ -29,6 +29,7 @@ from gatherx.modules.activities.schemas import (
     ActivitySearch,
     ActivityStatus,
     ActivityView,
+    CandidateActivity,
     CategoryList,
     CategoryView,
     VenueInput,
@@ -357,6 +358,49 @@ def get_activity(
             else rsvp_hooks.seated_in(session, user_id, [activity.id])
         )
         return _views(session, [record], members, seats)[0]
+
+
+def recommendation_candidates(
+    session: Session, category_ids: Sequence[UUID], area_ids: Sequence[UUID], after: datetime
+) -> list[CandidateActivity]:
+    """Published activities starting after `after`, in these categories and areas (T-W2.02).
+
+    Runs in the caller's transaction. Ordered by start time, then id.
+    """
+    if not category_ids or not area_ids:
+        return []
+    return [
+        CandidateActivity(
+            id=activity.id,
+            venue_id=venue.id,
+            area_id=venue.area_id,
+            **_fields(activity).model_dump(exclude={"title", "description"}),
+        )
+        for activity, venue, _, _ in repository.recommendation_candidates(
+            session, category_ids, area_ids, after
+        )
+    ]
+
+
+def activity_views(
+    session: Session, user_id: UUID, ids: Sequence[UUID], rsvp_hooks: ActivityRsvpHooks
+) -> list[ActivityView]:
+    """Views of these activities in the given order, projected for this viewer (INV-20).
+
+    Runs in the caller's transaction; ids that do not exist are skipped.
+    """
+    records = {record[0].id: record for record in repository.read_activities(session, ids)}
+    ordered = [records[activity_id] for activity_id in ids if activity_id in records]
+    found = [record[0].id for record in ordered]
+    seats = rsvp_hooks.seat_counts(session, found)
+    members = rsvp_hooks.seated_in(session, user_id, found)
+    members.update(record[0].id for record in ordered if record[0].organiser_id == user_id)
+    return _views(session, ordered, members, seats)
+
+
+def pin_order(session: Session, category_ids: Sequence[UUID]) -> list[UUID]:
+    """Active categories of those given: pilot categories first, then catalogue order (D-19)."""
+    return repository.pin_order(session, category_ids) if category_ids else []
 
 
 def _decode_cursor(encoded: str) -> ActivityCursor:

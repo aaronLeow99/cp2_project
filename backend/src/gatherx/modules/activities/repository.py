@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -121,6 +121,35 @@ def read_activity_by_slug(session: Session, slug: str) -> ActivityRecord | None:
         session.execute(_activity_view().where(Activity.public_slug == slug))
         .tuples()
         .one_or_none()
+    )
+
+
+def read_activities(session: Session, ids: Sequence[UUID]) -> list[ActivityRecord]:
+    return list(session.execute(_activity_view().where(Activity.id.in_(ids))).tuples())
+
+
+def recommendation_candidates(
+    session: Session, category_ids: Sequence[UUID], area_ids: Sequence[UUID], after: datetime
+) -> list[ActivityRecord]:
+    """Published activities starting after `after` in these categories and areas."""
+    start = func.lower(Activity.time_range)
+    query = _activity_view().where(
+        Activity.status == "published",
+        start > after,
+        Activity.category_id.in_(category_ids),
+        Venue.area_id.in_(area_ids),
+    )
+    return list(session.execute(query.order_by(start, Activity.id)).tuples())
+
+
+def pin_order(session: Session, category_ids: Sequence[UUID]) -> list[UUID]:
+    """Active categories of those given: pilot categories first, then catalogue order."""
+    return list(
+        session.scalars(
+            select(Category.id)
+            .where(Category.id.in_(category_ids), Category.is_active.is_(True))
+            .order_by(Category.is_pilot.desc(), Category.sort_order, Category.code)
+        )
     )
 
 
