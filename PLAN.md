@@ -162,18 +162,19 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - For You (T-W2.03) never refetches recommendations on focus, reconnect or a timer and keeps the
   list 10 minutes (ADR 0014: every `GET /recommendations` stores up to 200 candidate rows). Only
   "Picked for you" cards send view and click events.
-- **Ask owner:** `test_inv03_parallel_overlapping_activity_has_one_winner` fails now and then
-  (seen 4 times in about 10 local runs on 2026-12-11): two joins for the same user on overlapping
-  activities can deadlock in Postgres while checking the `rsvps` exclusion constraint, and the
-  deadlock (40P01) surfaces as 500 instead of 409 `RSVP_TIME_CONFLICT`. RSVP join code is
-  unchanged since T-W1.05; fix options (per-user advisory lock, or map 40P01 to a retry) need a
-  decision.
+- **Ask owner:** INV-03 deadlock is fixed (`join()` takes `pg_advisory_xact_lock` per user first;
+  the concurrency test passes 50 of 50 runs, also under CPU load, where the old code failed in
+  25 to 50% of runs). One path is not covered: `_promote` (a cancel or leave promotes a waiting
+  user) and `_reschedule` (the host moves an activity) write another user's `rsvps` row without
+  that user's join lock, so a join by that user at the same moment could still meet the same
+  exclusion-constraint wait. Not reproduced. Options: a try-lock in `_promote` that skips busy
+  candidates, or map 40P01 to one retry. Needs a decision.
 - For You at 375 px: the tab list scrolls sideways, and a tab opened from the URL (for example
   `?tab=free`) is not scrolled into view. Small fix, not done in T-W2.03.
 - `e2e/demo-screenshots.spec.ts` (`DEMO_SCREENSHOTS=1`, never in CI) registers a `shot_*@example.com`
-  account each run and leaves it in the local database (owner approved). It removes the account's
-  verification token, because backend tests expect no stray `email_tokens`. `DEMO_API_ORIGIN`
-  points the page at another local API (used when port 8000 runs old code).
+  account each run and leaves it, with its verification token, in the local database (owner
+  approved). `DEMO_API_ORIGIN` points the page at another local API (used when port 8000 runs
+  old code).
 - Demo data: `make seed-demo` / `pnpm seed:demo` (local only; `--join-as`, `--reset`). The worker
   and Beat containers run the image built before 0014: rebuild them with `make dev` after pulling.
 - Initial JS is 206.88 kB gzip after T-W2.03 (189.67 kB after T-W2.01 lazy-loaded the auth,
@@ -189,6 +190,13 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `auth/service.py` uses `urllib.parse`); the owner kept it so on 2026-12-11.
   `tests/backend/unit/test_network_submodules.py` scans `backend/src` instead: `urllib.request`,
   `http.client` and `http.server` only in `integrations`.
+- Backend tests (`tests/backend/conftest.py`): with `GATHERX_RUN_INTEGRATION=1` a session fixture
+  creates `<database>_test_<hex>` on the server of `DATABASE_URL`, migrates it and drops it at the
+  end, so the dev database is never read or written (checked: its row counts are identical after a
+  run). The user needs CREATEDB and the extensions (superuser, as in CI and compose). Assertions
+  that read a shared table still filter to the test's own user or activity, so a run against any
+  database with data also passes (checked on a copy of the dev database with demo data and
+  screenshot-account tokens). Extra cost: about 3 s to create and migrate the database.
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
 
@@ -273,8 +281,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-10 | docs    | ADR 0011, system_design 3.1, D-15; T-W3.07, T-W4.05, T-W6.06 added | T-W1.05
-2026-12-10 | T-W1.05 | ExecPlan drafted; checked five-item phone nav and cleared scratchpad | Owner review
 2026-12-11 | T-W1.05 | Email verify/reset, create gate, banner, Mailpit; 174 backend, 312 web, 46 e2e | T-W1.10
 2026-12-11 | T-W1.05 | Join gate, link-key tests, compose worker+Beat, CI on Node 24, D-16; 177 backend | T-W1.10
 2026-12-11 | T-W1.10 | import-linter: 6 contracts, each shown to fail; D-17; T-W1.07 after W2 | T-W1.06
@@ -283,4 +289,6 @@ date       | task    | result                                                   
 2026-12-11 | T-W2.01 | INV-20 and lazy auth layout pushed; 189.67 kB gzip | T-W2.02 plan review
 2026-12-11 | T-W2.02 | ADR 0014, pins, v0 ranker, candidate snapshots, events; 266 backend, 340 web, 60 e2e; 189.67 kB | T-W2.03
 2026-12-11 | T-W2.03 | ActivityCard, For You sections/tabs, next games, view/click events, exclusions (chronological-v1); 268 backend, 373 web, 69 e2e; 206.88 kB | T-W2.06
+2026-12-11 | fix     | INV-03: per-user advisory lock in join, 50/50 runs; 273 backend | T-W2.06 plan
+2026-12-11 | tests   | Throwaway test database, scoped assertions, spec stops deleting tokens; 273 backend | T-W2.06 plan
 ```
