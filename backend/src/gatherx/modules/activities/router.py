@@ -16,21 +16,12 @@ from gatherx.modules.activities.schemas import (
     ActivityStatus,
     ActivityView,
     CategoryList,
-    RegionList,
     VersionRequest,
 )
 
 # Public reference data (no auth): signup, onboarding and logged-out browsing need it.
 catalog_router = APIRouter(prefix="/api/v1", tags=["activities"])
 _CATALOG_CACHE = "public, max-age=3600"
-
-
-@catalog_router.get("/regions")
-def list_regions(
-    response: Response, session: Annotated[Session, Depends(get_session)]
-) -> RegionList:
-    response.headers["Cache-Control"] = _CATALOG_CACHE
-    return service.list_regions(session)
 
 
 @catalog_router.get("/categories")

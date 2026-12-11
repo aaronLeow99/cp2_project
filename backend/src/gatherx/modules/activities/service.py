@@ -30,10 +30,10 @@ from gatherx.modules.activities.schemas import (
     ActivityView,
     CategoryList,
     CategoryView,
-    RegionList,
-    RegionView,
+    VenueInput,
     VenueView,
 )
+from gatherx.modules.regions import service as regions
 from gatherx.modules.users.service import get_account_roles, require_verified_email
 from gatherx.outbox.repository import enqueue_activity_update
 
@@ -143,23 +143,23 @@ def _check_references(session: Session, category_id: UUID, venue_id: UUID) -> No
         raise InvalidActivity
 
 
-def list_regions(session: Session) -> RegionList:
-    return RegionList(
-        items=[RegionView.model_validate(row) for row in repository.list_regions(session)]
-    )
-
-
 def list_categories(session: Session) -> CategoryList:
     return CategoryList(
         items=[CategoryView.model_validate(row) for row in repository.list_categories(session)]
     )
 
 
+def _add_venue(session: Session, data: VenueInput) -> UUID:
+    """An inline venue (Android) goes in the area nearest its point."""
+    area_id = regions.nearest_area(session, data.latitude, data.longitude)
+    return repository.add_venue(session, data, area_id)
+
+
 def create_activity(session: Session, user_id: UUID, data: ActivityCreate) -> ActivityView:
     with session.begin():
         _require_organiser(session, user_id)
         require_verified_email(session, user_id)
-        venue_id = repository.add_venue(session, data.venue) if data.venue else data.venue_id
+        venue_id = _add_venue(session, data.venue) if data.venue else data.venue_id
         assert venue_id is not None
         _check_references(session, data.category_id, venue_id)
         activity = Activity(

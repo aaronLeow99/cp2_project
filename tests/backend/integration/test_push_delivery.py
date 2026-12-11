@@ -15,9 +15,10 @@ from gatherx.core.database import get_engine, get_session
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.integrations import expo_push
 from gatherx.main import app
-from gatherx.modules.activities.models import Activity, Category, Region, Venue
+from gatherx.modules.activities.models import Activity, Category, Venue
 from gatherx.modules.notifications import service
 from gatherx.modules.notifications.models import Notification
+from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp import repository as rsvp_repository
 from gatherx.modules.rsvp.models import Rsvp
 from gatherx.modules.users.models import DeviceToken, User

@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
-from gatherx.modules.activities.models import Activity, Region, Venue
+from gatherx.modules.activities.models import Activity, Venue
+from gatherx.modules.regions.models import Region
 from gatherx.modules.users.models import User, UserRole
 
 pytestmark = [

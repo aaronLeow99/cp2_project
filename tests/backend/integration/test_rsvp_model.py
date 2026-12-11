@@ -11,7 +11,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_engine
-from gatherx.modules.activities.models import Activity, Category, Region, Venue
+from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp, RsvpStatusHistory
 from gatherx.modules.users.models import User
 
@@ -52,9 +53,19 @@ def schedule() -> Iterator[Schedule]:
         session.flush()
         activities = [
             Activity(
-                id=uuid4(), organiser_id=users[0].id, category_id=category.id, venue_id=venue.id,
-                title="Practice", description="", time_range=Range(start, end), min_players=2,
-                max_players=8, waitlist_capacity=2, fee_minor_units=0, skill_min=1, skill_max=5,
+                id=uuid4(),
+                organiser_id=users[0].id,
+                category_id=category.id,
+                venue_id=venue.id,
+                title="Practice",
+                description="",
+                time_range=Range(start, end),
+                min_players=2,
+                max_players=8,
+                waitlist_capacity=2,
+                fee_minor_units=0,
+                skill_min=1,
+                skill_max=5,
                 status="published",
             )
             for start, end in ((START, END), (START, END), (END, END + timedelta(hours=1)))
@@ -66,7 +77,10 @@ def schedule() -> Iterator[Schedule]:
 
 def _rsvp(activity: Activity, user_id: UUID, status: str) -> Rsvp:
     return Rsvp(
-        id=uuid4(), activity_id=activity.id, user_id=user_id, status=status,
+        id=uuid4(),
+        activity_id=activity.id,
+        user_id=user_id,
+        status=status,
         time_range=activity.time_range,
         offer_expires_at=START - timedelta(minutes=15) if status == "offered" else None,
     )
@@ -102,7 +116,9 @@ def test_inv02_rejects_duplicate_rsvp_even_after_cancellation(schedule: Schedule
 @pytest.mark.parametrize("first_status", ["confirmed", "offered"])
 @pytest.mark.parametrize("second_status", ["confirmed", "offered"])
 def test_inv03_rejects_overlapping_occupied_rsvps(
-    schedule: Schedule, first_status: str, second_status: str,
+    schedule: Schedule,
+    first_status: str,
+    second_status: str,
 ) -> None:
     session, activities, users = schedule
     session.add(_rsvp(activities[0], users[0].id, first_status))
@@ -118,12 +134,14 @@ def test_inv03_allows_waitlist_adjacent_and_other_user_but_rejects_conflicting_p
 ) -> None:
     session, activities, users = schedule
     waitlisted = _rsvp(activities[1], users[0].id, "waitlisted")
-    session.add_all([
-        _rsvp(activities[0], users[0].id, "confirmed"),
-        waitlisted,
-        _rsvp(activities[2], users[0].id, "confirmed"),
-        _rsvp(activities[1], users[1].id, "confirmed"),
-    ])
+    session.add_all(
+        [
+            _rsvp(activities[0], users[0].id, "confirmed"),
+            waitlisted,
+            _rsvp(activities[2], users[0].id, "confirmed"),
+            _rsvp(activities[1], users[1].id, "confirmed"),
+        ]
+    )
     session.flush()
     with pytest.raises(IntegrityError) as error, session.begin_nested():
         waitlisted.status = "offered"
@@ -145,7 +163,10 @@ def test_inv03_allows_waitlist_adjacent_and_other_user_but_rejects_conflicting_p
     ],
 )
 def test_rsvp_database_rejects_invalid_data(
-    schedule: Schedule, field: str, invalid: object, constraint: str,
+    schedule: Schedule,
+    field: str,
+    invalid: object,
+    constraint: str,
 ) -> None:
     session, activities, users = schedule
     with pytest.raises(IntegrityError) as error, session.begin_nested():

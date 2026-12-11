@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from gatherx.core.errors import ApiError
 from gatherx.core.security import InvalidCredentials
+from gatherx.modules.regions import service as regions
 from gatherx.modules.users import repository
 from gatherx.modules.users.models import User
 from gatherx.modules.users.reserved import RESERVED_USERNAMES
@@ -247,7 +248,7 @@ def patch_profile(session: Session, user_id: UUID, patch: ProfilePatch) -> Profi
             if "bio" in fields:
                 user.bio = patch.bio or None
             if "home_area_id" in fields:
-                if patch.home_area_id is not None and not repository.is_area(
+                if patch.home_area_id is not None and not regions.is_area(
                     session, patch.home_area_id
                 ):
                     raise InvalidHomeArea

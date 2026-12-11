@@ -145,9 +145,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   -> `/verify-email` routing waits for the create UI (T-W3.01).
 - T-W1.06 notes: initial JS is 241.30 kB gzip of the 250 kB budget (zod, React Hook Form and
   the resolver arrived with the forms): W2 should lazy-load routes it adds, or the onboarding and
-  recovery pages, before the budget is hit. `users.repository.is_area` reads `regions` (owned by
-  activities) with SQL, because users sits below activities in the import layers.
-  `username_changed_at` stays NULL on the first set (T-W6.05 decides the 30-day rule).
+  recovery pages, before the budget is hit. `username_changed_at` stays NULL on the first set (T-W6.05 decides the 30-day rule).
   `user_settings` defaults `locale` to `en`: T-W1.07 must write the current UI language when it
   creates a row. Shared schema tests live in `frontend/web/src/lib/schemas.test.ts`, like the
   i18n guards. Sign-up, verification in Mailpit and onboarding on the real stack: T-W8.07.

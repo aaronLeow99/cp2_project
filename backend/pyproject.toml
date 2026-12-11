@@ -85,13 +85,13 @@ id = "module-layers"
 name = "Modules follow the system_design 5.3 directions; no cycles"
 type = "layers"
 containers = ["gatherx.modules"]
-# auth -> users and notifications -> rsvp, users are not listed in §5.3; allowed as they are
-# (PLAN.md Known issues: add them when system_design is next revised).
+# regions is read-only reference data at the bottom (ADR 0012).
 layers = [
     "checkin | notifications",
     "rsvp",
     "activities | auth",
     "users",
+    "regions",
 ]
 exhaustive = true
 

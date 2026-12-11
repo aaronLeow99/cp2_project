@@ -33,7 +33,8 @@ def test_layer_contracts_are_exhaustive() -> None:
     assert modules["type"] == "layers"
     assert modules["containers"] == ["gatherx.modules"]
     assert modules["exhaustive"] is True
-    assert modules["layers"][-1] == "users"
+    assert modules["layers"][-1] == "regions"
+    assert modules["layers"][-2] == "users"
 
 
 def test_module_internals_stay_inside_their_module() -> None:

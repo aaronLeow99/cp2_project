@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from gatherx.modules.activities.models import Activity, Category, Region, Venue
+from gatherx.modules.activities.models import Activity, Category, Venue
 from gatherx.modules.activities.schemas import ActivitySearch, VenueInput
 
 type ActivityRecord = tuple[Activity, Venue, float, float]
@@ -15,24 +15,13 @@ type ActivityCursor = tuple[datetime, UUID]
 _VENUE_NAME_INDEX = "uq_venues_area_name"
 
 
-def nearest_area(session: Session, point: str) -> UUID:
-    """Return the seeded area whose centroid is closest to a WGS84 point (EWKT)."""
-    return session.scalars(
-        select(Region.id)
-        .where(Region.level == "area")
-        .order_by(func.ST_Distance(Region.centroid, func.ST_GeogFromText(point)), Region.code)
-        .limit(1)
-    ).one()
-
-
-def add_venue(session: Session, data: VenueInput) -> UUID:
-    """Insert a venue in the nearest area, or reuse the area's venue with the same name.
+def add_venue(session: Session, data: VenueInput, area_id: UUID) -> UUID:
+    """Insert a venue in the given area, or reuse the area's venue with the same name.
 
     Reuse keeps `POST /activities` with an inline venue (Android) working after 0010 added
     `UNIQUE(area_id, lower(name))`; the given address and point are ignored in that case.
     """
     point = f"SRID=4326;POINT({data.longitude} {data.latitude})"
-    area_id = nearest_area(session, point)
     venue = Venue(id=uuid4(), name=data.name, address=data.address, area_id=area_id, location=point)
     try:
         with session.begin_nested():
@@ -47,12 +36,6 @@ def add_venue(session: Session, data: VenueInput) -> UUID:
             )
         ).one()
     return venue.id
-
-
-def list_regions(session: Session) -> list[Region]:
-    return list(
-        session.scalars(select(Region).order_by(Region.level, Region.sort_order, Region.code))
-    )
 
 
 def list_categories(session: Session) -> list[Category]:

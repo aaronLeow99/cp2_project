@@ -22,12 +22,13 @@ from gatherx.core.web_session import ACCESS_COOKIE, CSRF_COOKIE, CSRF_HEADER, se
 from gatherx.integrations import expo_push, realtime
 from gatherx.main import app
 from gatherx.modules.activities import service as activity_service
-from gatherx.modules.activities.models import Activity, Category, Region, Venue
+from gatherx.modules.activities.models import Activity, Category, Venue
 from gatherx.modules.checkin import repository as attendance_repository
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
 from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.notifications.models import Notification
+from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp import repository, service
 from gatherx.modules.rsvp.models import Rsvp, RsvpStatusHistory
 from gatherx.modules.users.models import User, UserRole

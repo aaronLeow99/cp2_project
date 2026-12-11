@@ -11,7 +11,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_engine
-from gatherx.modules.activities.models import Activity, Category, Region, Venue
+from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.regions.models import Region
 from gatherx.modules.users.models import User
 
 pytestmark = [

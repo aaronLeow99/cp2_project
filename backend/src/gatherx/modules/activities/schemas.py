@@ -29,28 +29,6 @@ class ActivityStatus(StrEnum):
     COMPLETED = "completed"
 
 
-class RegionLevel(StrEnum):
-    COUNTRY = "country"
-    STATE = "state"
-    AREA = "area"
-
-
-class RegionView(BaseModel):
-    """A seeded region; centroids stay server-side (RQ1 distance only)."""
-
-    model_config = ConfigDict(from_attributes=True)
-    id: UUID
-    parent_id: UUID | None
-    level: RegionLevel
-    code: str
-    name: str
-    sort_order: int
-
-
-class RegionList(BaseModel):
-    items: list[RegionView]
-
-
 class CategoryView(BaseModel):
     """`name` is the English fallback; clients show the i18n name for `code`."""
 

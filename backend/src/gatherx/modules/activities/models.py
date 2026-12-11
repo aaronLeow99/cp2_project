@@ -14,30 +14,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import TSTZRANGE, Range
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy.types import UserDefinedType
 
-from gatherx.core.database import Base
-
-
-class GeographyPoint(UserDefinedType[str]):
-    """Map a WGS84 PostGIS point through psycopg's text representation."""
-
-    cache_ok = True
-
-    def get_col_spec(self, **_kwargs: object) -> str:
-        return "geography(Point,4326)"
-
-
-class Region(Base):
-    __tablename__ = "regions"
-
-    id: Mapped[UUID] = mapped_column(primary_key=True)
-    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("regions.id"))
-    level: Mapped[str] = mapped_column(String(16))
-    code: Mapped[str] = mapped_column(String(64), unique=True)
-    name: Mapped[str] = mapped_column(Text)
-    centroid: Mapped[str | None] = mapped_column(GeographyPoint())
-    sort_order: Mapped[int] = mapped_column(server_default="0")
+from gatherx.core.database import Base, GeographyPoint
 
 
 class Category(Base):
