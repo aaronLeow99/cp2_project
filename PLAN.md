@@ -16,9 +16,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
   W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11).
-  T-W2.01 and T-W2.02 (For You backend, `docs/plans/t-w2.02.md`) are complete.
-  Now: **T-W2.03** cards and For You page (plan approved 2026-12-11, `docs/plans/t-w2.03.md`).
-  Then T-W2.06, T-W2.04, T-W2.05 (order changed by the owner, 2026-12-11).
+  T-W2.01, T-W2.02 (For You backend) and T-W2.03 (cards and For You page,
+  `docs/plans/t-w2.03.md`) are complete.
+  Next: **T-W2.06** activity page, then T-W2.04, T-W2.05 (order changed by the owner, 2026-12-11).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -156,13 +156,28 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - T-W2.02 limits: `PUT /users/me/category-prefs` checks categories by FK only, like interests
   (`users` cannot read `is_active` from activities; inactive pins match nothing). v0 still lists
   activities the user hosts or has joined; the §11.1 exclusions arrive with T-W8.01.
+  (Superseded: T-W2.03 brought the hosted and joined exclusions forward as `chronological-v1`;
+  the other §11.1 filters stay with T-W8.01.)
   `recommendation_requests.experiment_assignment_id` gets its FK when T-W8.01 builds experiments.
-- For T-W2.03: every `GET /recommendations` stores a request with up to 200 candidate rows, so the
-  For You query should not refetch on window focus or on a short interval (ADR 0014).
+- For You (T-W2.03) never refetches recommendations on focus, reconnect or a timer and keeps the
+  list 10 minutes (ADR 0014: every `GET /recommendations` stores up to 200 candidate rows). Only
+  "Picked for you" cards send view and click events.
+- **Ask owner:** `test_inv03_parallel_overlapping_activity_has_one_winner` fails now and then
+  (seen 4 times in about 10 local runs on 2026-12-11): two joins for the same user on overlapping
+  activities can deadlock in Postgres while checking the `rsvps` exclusion constraint, and the
+  deadlock (40P01) surfaces as 500 instead of 409 `RSVP_TIME_CONFLICT`. RSVP join code is
+  unchanged since T-W1.05; fix options (per-user advisory lock, or map 40P01 to a retry) need a
+  decision.
+- For You at 375 px: the tab list scrolls sideways, and a tab opened from the URL (for example
+  `?tab=free`) is not scrolled into view. Small fix, not done in T-W2.03.
+- `e2e/demo-screenshots.spec.ts` (`DEMO_SCREENSHOTS=1`, never in CI) registers a `shot_*@example.com`
+  account each run and leaves it in the local database (owner approved). It removes the account's
+  verification token, because backend tests expect no stray `email_tokens`. `DEMO_API_ORIGIN`
+  points the page at another local API (used when port 8000 runs old code).
 - Demo data: `make seed-demo` / `pnpm seed:demo` (local only; `--join-as`, `--reset`). The worker
   and Beat containers run the image built before 0014: rebuild them with `make dev` after pulling.
-- Initial JS is 189.67 kB gzip after T-W2.01 lazy-loaded the auth, onboarding and status routes
-  (241.30 kB before). CI's web job runs `pnpm --filter web size` (fails above 250 kB, WA §14);
+- Initial JS is 206.88 kB gzip after T-W2.03 (189.67 kB after T-W2.01 lazy-loaded the auth,
+  onboarding and status routes; 241.30 kB before). For You is eager as the signed-in landing page. CI's web job runs `pnpm --filter web size` (fails above 250 kB, WA §14);
   every new page is a lazy route.
 - T-W1.06 notes: `username_changed_at` stays NULL on the first set (T-W6.05 decides the 30-day rule).
   `user_settings` defaults `locale` to `en`: T-W1.07 must write the current UI language when it
@@ -187,7 +202,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
-W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 in_progress | T-W2.06 todo | T-W2.04 todo | T-W2.05 todo
+W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.06 todo | T-W2.04 todo | T-W2.05 todo
 then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
@@ -258,7 +273,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-10 | T-W1.09 | D-14 monochrome tokens, GatherX wordmark, ListGroup/ListRow; 296 web, 20 e2e | T-W1.05
 2026-12-10 | docs    | ADR 0011, system_design 3.1, D-15; T-W3.07, T-W4.05, T-W6.06 added | T-W1.05
 2026-12-10 | T-W1.05 | ExecPlan drafted; checked five-item phone nav and cleared scratchpad | Owner review
 2026-12-11 | T-W1.05 | Email verify/reset, create gate, banner, Mailpit; 174 backend, 312 web, 46 e2e | T-W1.10
@@ -268,4 +282,5 @@ date       | task    | result                                                   
 2026-12-11 | T-W2.01 | ADR 0012 regions, slug, filters, seat counts, demo seed, lazy routes (189.57 kB); 233 backend, 340 web, 60 e2e | Owner: INV-20, AuthLayout
 2026-12-11 | T-W2.01 | INV-20 and lazy auth layout pushed; 189.67 kB gzip | T-W2.02 plan review
 2026-12-11 | T-W2.02 | ADR 0014, pins, v0 ranker, candidate snapshots, events; 266 backend, 340 web, 60 e2e; 189.67 kB | T-W2.03
+2026-12-11 | T-W2.03 | ActivityCard, For You sections/tabs, next games, view/click events, exclusions (chronological-v1); 268 backend, 373 web, 69 e2e; 206.88 kB | T-W2.06
 ```

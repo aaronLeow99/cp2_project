@@ -167,4 +167,17 @@ not proposed.
 - [x] Read the For You artboard, LAYOUT.md, web_architecture §10, D-14, current `ForYouRoute`,
   recommendation and activity endpoints; drafted this plan.
 - [x] Owner answered Q1 to Q8 and approved.
-- [ ] Implement.
+- [x] Backend: `chronological-v1` exclusions, `GET /users/me/category-prefs`,
+  `GET /users/me/rsvps?upcoming=true` (separate commits).
+- [x] ActivityCard and `/dev/ui` gallery (all 8 covers, free and paid, open and full).
+- [x] For You sections and tabs; right rail; demo screenshots spec (`DEMO_SCREENSHOTS=1`, with
+  optional `DEMO_API_ORIGIN`). The demo account lives in Cheras, the busiest demo area (Petaling
+  Jaya has 2 demo activities, none this weekend or free).
+- [x] Card fix found in demo screenshots: the seat strip covered the category name on 2-column
+  phone cards; the cover now keeps icon and name above the strip.
+- [x] View and click events (`useImpressions`), mocked e2e (events, keyboard, axe at 375/768/1440
+  light and dark).
+- Bundle: 206.88 kB gzip, above the 196 to 200 kB estimate (card, icons, sections and the
+  impression tracker are in the eager For You route); within the 250 kB budget.
+- Known issues raised: INV-03 concurrency test deadlock (pre-existing join path), active tab not
+  scrolled into view at 375 px.
