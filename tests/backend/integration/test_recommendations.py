@@ -1,5 +1,6 @@
 """For You v0 serving and logging (T-W2.02, system_design §6.5 and §11, ADR 0014)."""
 
+import math
 import os
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -23,7 +24,7 @@ from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.ml.recommend.chronological import ChronologicalRanker
-from gatherx.ml.recommend.ranker import FEATURE_SCHEMA, config_hash
+from gatherx.ml.recommend.ranker import FEATURE_SCHEMA, Candidate, Ranked, UserContext, config_hash
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
@@ -539,6 +540,134 @@ def test_concurrent_reports_keep_the_earliest_view(world: World) -> None:
         assert set(pool.map(report, times)) == {204}
 
     assert _times(body)[0] == (min(times), None)
+
+
+# RQ1 verification: replay from snapshots and metrics from the logged rows (ADR 0014).
+
+
+def _replay(recommendation_id: str) -> list[Ranked]:
+    """Re-rank a stored request from its context and candidate features only."""
+    request = _request(recommendation_id)
+    context = UserContext(
+        generated_at=request["generated_at"],
+        home_area_id=UUID(request["context"]["home_area_id"]),
+        pins=tuple(UUID(pin) for pin in request["context"]["pins"]),
+        self_skill={
+            UUID(row["category_id"]): row["self_skill"] for row in request["context"]["interests"]
+        },
+    )
+    candidates = []
+    for row in _candidates(recommendation_id):
+        values = row["features"]
+        candidates.append(
+            Candidate(
+                activity_id=row["activity_id"],
+                category_id=UUID(values["category_id"]),
+                venue_id=UUID(values["venue_id"]),
+                area_id=UUID(values["area_id"]),
+                starts_at=datetime.fromisoformat(values["starts_at"]),
+                ends_at=datetime.fromisoformat(values["ends_at"]),
+                min_players=values["min_players"],
+                max_players=values["max_players"],
+                waitlist_capacity=values["waitlist_capacity"],
+                fee_minor_units=values["fee_minor_units"],
+                skill_min=values["skill_min"],
+                skill_max=values["skill_max"],
+                occupied=values["occupied"],
+                waitlisted=values["waitlisted"],
+            )
+        )
+    assert request["ranker_version"] == ChronologicalRanker.version
+    assert request["config_hash"] == config_hash(ChronologicalRanker.config)
+    return ChronologicalRanker().rank(context, candidates)
+
+
+def test_replay_from_the_snapshot_survives_pin_edits_and_reschedules(world: World) -> None:
+    viewer = world.user(interests=("badminton",), pins=("badminton",))
+    ids = world.activities([soon(20), soon(21), soon(22)])
+    body = world.get(viewer)
+    stored = _candidates(body["recommendation_id"])
+
+    world.client.put(
+        "/api/v1/users/me/category-prefs",
+        headers=world.headers(viewer),
+        json={"category_ids": [str(_category("futsal"))]},
+    ).raise_for_status()
+    with Session(get_engine()) as session, session.begin():
+        moved = soon(90)
+        session.execute(
+            text("UPDATE activities SET time_range = tstzrange(:a, :b) WHERE id = :id"),
+            {"a": moved, "b": moved + timedelta(hours=2), "id": ids[0]},
+        )
+    assert ids[0] not in _ids(world.get(viewer))
+
+    replayed = _replay(body["recommendation_id"])
+    assert [(r.activity_id, r.rank, r.final_score) for r in replayed] == [
+        (row["activity_id"], row["rank"], row["score"]) for row in stored
+    ]
+    assert [r.activity_id for r in replayed[:10]] == _ids(body) == ids
+
+
+def test_logged_rows_reproduce_hand_computed_metrics(world: World) -> None:
+    viewer = world.user()
+    a, b, c = world.activities([soon(30), soon(31), soon(32)])
+    first = world.get(viewer)
+    (d,) = world.activities([soon(29)])
+    second = world.get(viewer)
+    assert (_ids(first), _ids(second)) == ([a, b, c], [d, a, b, c])
+
+    at = datetime.now(UTC)
+    by_activity = {
+        (body["recommendation_id"], item["activity"]["id"]): item["impression_id"]
+        for body in (first, second)
+        for item in body["items"]
+    }
+
+    def event(body: dict[str, Any], activity: UUID, kind: str) -> dict[str, str]:
+        return _event(by_activity[(body["recommendation_id"], str(activity))], kind, at)
+
+    assert _post(world, viewer, [
+        event(first, a, "view"),
+        event(first, b, "view"),
+        event(first, b, "click"),
+        event(second, d, "view"),
+        event(second, d, "click"),
+        event(second, a, "click"),  # clicked without a qualifying view
+        event(second, b, "view"),
+    ]) == 204
+
+    lists = []
+    with Session(get_engine()) as session:
+        for body in (first, second):
+            rows = session.execute(
+                text(
+                    "SELECT viewed_at IS NOT NULL, clicked_at IS NOT NULL "
+                    "FROM recommendation_impressions WHERE recommendation_request_id = :id "
+                    "ORDER BY position"
+                ),
+                {"id": body["recommendation_id"]},
+            ).tuples()
+            lists.append(list(rows))
+    flat = [row for rows in lists for row in rows]
+    viewed = [row for row in flat if row[0]]
+    assert (len(flat), len(viewed)) == (7, 4)
+    assert sum(clicked for _, clicked in viewed) / len(viewed) == 0.5  # viewed-impression CTR
+    assert sum(1 for seen, clicked in flat if clicked and not seen) == 1
+
+    def precision(rows: list[tuple[bool, bool]], k: int = 3) -> float:
+        return sum(clicked for _, clicked in rows[:k]) / k
+
+    def ndcg(rows: list[tuple[bool, bool]], k: int = 3) -> float:
+        gains = [clicked for _, clicked in rows[:k]]
+        dcg = sum(g / math.log2(i + 2) for i, g in enumerate(gains))
+        ideal = sorted((clicked for _, clicked in rows), reverse=True)[:k]
+        return dcg / sum(g / math.log2(i + 2) for i, g in enumerate(ideal))
+
+    assert [precision(rows) for rows in lists] == [pytest.approx(1 / 3), pytest.approx(2 / 3)]
+    assert [ndcg(rows) for rows in lists] == [
+        pytest.approx(1 / math.log2(3)),
+        pytest.approx(1.0),
+    ]
 
 
 def test_0016_upgrades_from_empty_and_downgrades(scratch: tuple[Connection, Config]) -> None:
