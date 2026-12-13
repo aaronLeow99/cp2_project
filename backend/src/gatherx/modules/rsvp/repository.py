@@ -1,9 +1,9 @@
 import hashlib
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, and_, delete, func, literal, or_, select, text, tuple_
+from sqlalchemy import BigInteger, and_, func, literal, or_, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -23,14 +23,16 @@ def join_lock_key(user_id: UUID) -> int:
 
 
 def lock_user_joins(session: Session, user_id: UUID) -> None:
-    """Hold this user's RSVP advisory lock until the transaction ends (L1)."""
+    """Queue this user's joins: wait for, then hold until the transaction ends, their join lock.
+
+    Two joins by one user for overlapping activities lock different activity rows, so nothing
+    orders them. Both insert into `rsvps`, each finds the other's uncommitted row in
+    `ex_rsvps_user_time_range` and waits for it, and PostgreSQL ends one with a deadlock (40P01),
+    which was a 500. Behind this lock the second join meets the first one's committed row and
+    gets RSVP_TIME_CONFLICT. Take it before any activity row lock, so the order is always
+    user, then activity.
+    """
     session.execute(select(func.pg_advisory_xact_lock(literal(join_lock_key(user_id), BigInteger))))
-
-
-def lock_rsvp_users(session: Session, user_ids: Iterable[UUID]) -> None:
-    """Acquire user locks in ascending advisory key order after the activity row lock."""
-    for user_id in sorted(set(user_ids), key=join_lock_key):
-        lock_user_joins(session, user_id)
 
 
 def get_by_activity_user(session: Session, activity_id: UUID, user_id: UUID) -> Rsvp | None:
@@ -76,7 +78,9 @@ def counts_for(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tup
     return found
 
 
-def active_activity_ids(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
+def active_activity_ids(
+    session: Session, user_id: UUID, activity_ids: Sequence[UUID]
+) -> set[UUID]:
     if not activity_ids:
         return set()
     return set(
@@ -190,23 +194,6 @@ def attendance_bookings(
     if limit is not None:
         query = query.limit(limit + 1)
     return [(rsvp_id, user_id) for rsvp_id, user_id in session.execute(query)]
-
-
-def purge_receipt_batch(session: Session, cutoff: datetime, limit: int) -> int:
-    receipt = RsvpRequestReceipt
-    keys = (
-        select(receipt.user_id, receipt.operation, receipt.key)
-        .where(receipt.created_at < cutoff)
-        .order_by(receipt.created_at, receipt.user_id, receipt.operation, receipt.key)
-        .limit(limit)
-        .with_for_update(skip_locked=True)
-    )
-    removed = session.scalars(
-        delete(receipt)
-        .where(tuple_(receipt.user_id, receipt.operation, receipt.key).in_(keys))
-        .returning(receipt.key)
-    )
-    return len(removed.all())
 
 
 def claim_receipt(

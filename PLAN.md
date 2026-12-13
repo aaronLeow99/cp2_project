@@ -4,8 +4,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Rules
 
-- One web or backend task `in_progress` at a time. Research SIDE may hold one more
-  `in_progress` task. Status: `todo`, `in_progress`, `blocked`, `review`, `done`, `deferred`, `frozen`.
+- One task `in_progress` at a time. Status: `todo`, `in_progress`, `blocked`, `review`, `done`,
+  `deferred`, `frozen`.
 - Web tasks `T-Wx.yy`: scope and acceptance in `docs/plans/web-roadmap.md`; status here only.
 - Other tasks `T-x.yy`: one line each below; details in their ExecPlan when linked.
 - Design changes never happen here: ADR first, then `system_design.md`. `§n` = system_design section.
@@ -18,8 +18,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11).
   T-W2.01, T-W2.02 (For You backend) and T-W2.03 (cards and For You page,
   `docs/plans/t-w2.03.md`) are complete.
-  T-W2.07 hardening is in review ([ExecPlan](docs/plans/t-w2.07.md)). Next after merge:
-  **T-W2.06** activity page, then T-W2.04 and T-W2.05.
+  Next: **T-W2.06** activity page, then T-W2.04, T-W2.05 (order changed by the owner, 2026-12-11).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -47,12 +46,14 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-18 | Regions module (ADR 0012, system_design 3.2): `regions` owns the regions table as read-only reference data (no maps) and imports no module; `users` and `activities` use it only through `regions.service`; bottom of `module-layers`. §5.3 now also lists `auth -> users` and `notifications -> rsvp, users` | accepted 2026-12-11 (owner) |
 | D-19 | For You v0 and RQ1 logging (ADR 0014, system_design 3.4): default pins = the first 3 onboarding interests, pilot categories first, then catalogue order; 1 to 3 explicit pins. Each request stores its candidates (up to 200, total kept), point-in-time features, v0 score and rank, `ranker_version` and config hash. No runtime join attribution: `recommend` never observes RSVPs; W8 attributes joins offline from timestamps and the T-W3.02 RSVP `source`. Research consent withdrawal deletes the user's recommendation data; exports pseudonymised. No randomised exposure until decided with the supervisor | accepted 2026-12-11 (owner); randomisation pending supervisor |
 | D-20 | Limited venue coordinates (ADR 0013, system_design 3.3): non-members, waitlisted and cancelled users included, get a null venue address and the venue area's centroid as numeric latitude and longitude; the host and confirmed or offered participants get the address and the venue point. Replaces the earlier "non-member coordinates are null" answer, which would break the frozen Android app | accepted 2026-12-11 (owner, option (a)) |
-| D-21 | T-W2.07 hardening (ADR 0015, system_design 3.5): activity row first, then sorted RSVP user keys, with one deadlock retry. Only active research consent allows recommendation snapshots. Matching snapshots can be reused for ten minutes. Mail has its own queue on the existing worker | accepted 2026-12-13 (owner) |
 
 ## Known issues
 
-- Baseline PRs #2 and #3 are merged. Both `foundation` and `web` passed on main merge
-  `7b85d9e`. Follow-up task branches target `main`.
+- Branches: `wip/phases-2-6` (af2b032, pushed) holds Phase 2 to 6 work; `web/t-w0` (pushed) adds the
+  W0 work on top. `main` is still empty; `foundation/stage-1` is PR #1. Local
+  branch `auth/t-2.01` is stale at ecff0a3 (owner may delete). Old `PLANS.md` retired in T-W0.01;
+  its content is in af2b032.
+- Main-branch CI not verified (PR #1 CI passed).
 - Local mypy can disagree with CI because of a stale `.mypy_cache`: the old `realtime/schemas.py:49`
   error appeared only with the local cache; `mypy --no-incremental --cache-dir=nul` and CI (fresh
   runner) report no issues. CI fails on any mypy error (`make lint-backend`, plain `run:` step).
@@ -159,10 +160,15 @@ Status board for GatherX. Agents read it at session start and update it at task 
   the other §11.1 filters stay with T-W8.01.)
   `recommendation_requests.experiment_assignment_id` gets its FK when T-W8.01 builds experiments.
 - For You (T-W2.03) never refetches recommendations on focus, reconnect or a timer and keeps the
-  list 10 minutes. Only "Picked for you" cards that have an impression ID send view and click
-  events (ADR 0015).
-- New recommendation snapshots wait for active research consent. The consent flow (T-W8.08)
-  awaits ethics-approved text and blocks pilot readiness (T-W8.06).
+  list 10 minutes (ADR 0014: every `GET /recommendations` stores up to 200 candidate rows). Only
+  "Picked for you" cards send view and click events.
+- **Ask owner:** INV-03 deadlock is fixed (`join()` takes `pg_advisory_xact_lock` per user first;
+  the concurrency test passes 50 of 50 runs, also under CPU load, where the old code failed in
+  25 to 50% of runs). One path is not covered: `_promote` (a cancel or leave promotes a waiting
+  user) and `_reschedule` (the host moves an activity) write another user's `rsvps` row without
+  that user's join lock, so a join by that user at the same moment could still meet the same
+  exclusion-constraint wait. Not reproduced. Options: a try-lock in `_promote` that skips busy
+  candidates, or map 40P01 to one retry. Needs a decision.
 - For You at 375 px: the tab list scrolls sideways, and a tab opened from the URL (for example
   `?tab=free`) is not scrolled into view. Small fix, not done in T-W2.03.
 - `e2e/demo-screenshots.spec.ts` (`DEMO_SCREENSHOTS=1`, never in CI) registers a `shot_*@example.com`
@@ -204,14 +210,14 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
-W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.07 review | T-W2.06 todo | T-W2.04 todo | T-W2.05 todo
+W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.06 todo | T-W2.04 todo | T-W2.05 todo
 then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
-W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
+W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration decision, Known issues) | T-W8.07 todo (before T-W8.06)
 A1 Android      frozen until W8 done (rebuild from finished web)
 ```
 
@@ -258,7 +264,7 @@ Phase 5 Attendance and notifications
 
 Phase 6 Research offline (SIDE)
 - T-6.01 synthetic generator ([plan](docs/plans/t-6.01.md)): review
-- T-6.02 Kaggle pipeline validation ([plan](docs/plans/t-6.02.md)): blocked, waits dataset approval
+- T-6.02 Kaggle pipeline validation ([plan](docs/plans/t-6.02.md)): in_progress, waits dataset approval
 - T-6.03 point-in-time features + leakage tests (execplan: yes): todo
 - T-6.04 LR, LightGBM, CatBoost, calibration, export: todo
 - T-6.05 Poisson-binomial DP with oracle: todo (module exists in `ml/stats`)
@@ -275,6 +281,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
+2026-12-11 | T-W1.05 | Email verify/reset, create gate, banner, Mailpit; 174 backend, 312 web, 46 e2e | T-W1.10
 2026-12-11 | T-W1.05 | Join gate, link-key tests, compose worker+Beat, CI on Node 24, D-16; 177 backend | T-W1.10
 2026-12-11 | T-W1.10 | import-linter: 6 contracts, each shown to fail; D-17; T-W1.07 after W2 | T-W1.06
 2026-12-11 | T-W1.06 | Username/area/interests, username sign-in, @gatherx/schemas, RHF forms; 198 backend, 338 web, 60 e2e | W2
@@ -284,5 +291,4 @@ date       | task    | result                                                   
 2026-12-11 | T-W2.03 | ActivityCard, For You sections/tabs, next games, view/click events, exclusions (chronological-v1); 268 backend, 373 web, 69 e2e; 206.88 kB | T-W2.06
 2026-12-11 | fix     | INV-03: per-user advisory lock in join, 50/50 runs; 273 backend | T-W2.06 plan
 2026-12-11 | tests   | Throwaway test database, scoped assertions, spec stops deleting tokens; 273 backend | T-W2.06 plan
-2026-12-13 | T-W2.07 | ADR 0015, L1, consent and reuse, mail queue, retention and For You guard. 293 backend, 150 stress executions, 377 web, 73 e2e | Owner merge, then T-W2.06
 ```

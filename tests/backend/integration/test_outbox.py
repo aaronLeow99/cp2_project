@@ -33,20 +33,13 @@ def local_queue(monkeypatch: pytest.MonkeyPatch) -> Iterator[Connection]:
             connection.execute(
                 text("CREATE TEMP TABLE outbox_events (LIKE public.outbox_events INCLUDING ALL)")
             )
-            connection.execute(
-                text(
-                    "CREATE TEMP TABLE scheduled_tasks (LIKE public.scheduled_tasks INCLUDING ALL)"
-                )
-            )
         monkeypatch.setattr(service, "get_engine", lambda: connection)
         try:
             yield connection
         finally:
             connection.rollback()
             with connection.begin():
-                connection.execute(
-                    text("DROP TABLE pg_temp.outbox_events, pg_temp.scheduled_tasks")
-                )
+                connection.execute(text("DROP TABLE pg_temp.outbox_events"))
 
 
 def _event(conn: Connection) -> tuple[UUID, UUID]:
@@ -79,37 +72,6 @@ def test_expired_lease_may_be_reclaimed_and_stale_claim_cannot_finish(
         assert new is not None and new.attempts == 2
         assert not repository.finish(session, old, later)
         assert repository.finish(session, new, later)
-
-
-@pytest.mark.parametrize("queue", [Queue.OUTBOX, Queue.SCHEDULED])
-def test_expired_claim_cannot_finish_before_recovery(local_queue: Connection, queue: Queue) -> None:
-    if queue == Queue.OUTBOX:
-        job, _ = _event(local_queue)
-    else:
-        job = uuid4()
-        with local_queue.begin():
-            local_queue.execute(
-                text("""
-                INSERT INTO scheduled_tasks (id, kind, activity_id, due_at, idempotency_key)
-                VALUES (:id, 'offer_expiry', :id, :now, :key)
-                """),
-                {"id": job, "now": NOW, "key": str(job)},
-            )
-    expired_at = NOW + repository.LEASE
-    with Session(bind=local_queue) as session, session.begin():
-        old = repository.claim_next(session, queue, NOW)
-        assert old is not None and old.id == job
-    with Session(bind=local_queue) as session, session.begin():
-        assert not repository.finish(session, old, expired_at)
-        status = text(f"SELECT status FROM {queue} WHERE id = :id")
-        assert session.scalar(status, {"id": job}) == "processing"
-        repository.recover_expired(session, queue, expired_at)
-        repository.recover_expired(session, queue, expired_at)
-        assert session.scalar(status, {"id": job}) == "retry_pending"
-        new = repository.claim_next(session, queue, expired_at)
-        assert new is not None and new.attempts == 2
-        assert not repository.finish(session, old, expired_at)
-        assert repository.finish(session, new, expired_at)
 
 
 def test_inv17_redis_failure_retries_and_preserves_outbox(

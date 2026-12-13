@@ -78,7 +78,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, Connectio
 
 def _captured(mailpit: httpx.Client, address: str, subject: str) -> tuple[str, str]:
     """Deliver due mail, then read the newest message to `address` from Mailpit."""
-    assert dispatch.drain_email() >= 1
+    assert dispatch.drain_push() >= 1
     found = mailpit.get("/api/v1/search", params={"query": f'to:"{address}" subject:"{subject}"'})
     messages = found.json()["messages"]
     assert messages, f"no '{subject}' email to {address} in Mailpit"

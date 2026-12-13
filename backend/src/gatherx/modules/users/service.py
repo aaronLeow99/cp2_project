@@ -322,11 +322,6 @@ def set_category_prefs(session: Session, user_id: UUID, prefs: CategoryPrefs) ->
         raise
 
 
-def lock_research_consent(session: Session, user_id: UUID) -> bool:
-    """Keep active research consent valid through the caller's snapshot transaction."""
-    return repository.lock_research_consent(session, user_id)
-
-
 def grant_consent(session: Session, user_id: UUID, data: ConsentGrant) -> Consent:
     with session.begin():
         _active_user(session, user_id, lock=True)

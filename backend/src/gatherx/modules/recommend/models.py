@@ -28,7 +28,6 @@ class RecommendationRequest(Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     ranker_version: Mapped[str] = mapped_column(String(64))
     config_hash: Mapped[str] = mapped_column(CHAR(64))
-    params_hash: Mapped[str | None] = mapped_column(CHAR(64))
     feature_schema: Mapped[str] = mapped_column(String(32))
     experiment_assignment_id: Mapped[UUID | None]
     candidate_count: Mapped[int] = mapped_column(Integer)

@@ -1,7 +1,7 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.5 (ADR 0015: transaction hardening). Previous: 3.4 (ADR 0014: recommendation snapshots and attribution), 3.3 (ADR 0013: limited venue coordinates; 3.2 = ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
+- Version: 3.4 (ADR 0014: recommendation candidate snapshots, offline join attribution). Previous: 3.3 (ADR 0013: limited venue coordinates; 3.2 = ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
   attendance badges, gear checklist, group polls; 3.0 = ADR 0010: web-first client, share
   links, map-free locations)
 - Status: **Frozen**, except items marked `PENDING D-xx` (see PLAN.md Decisions)
@@ -73,10 +73,6 @@ Correctness-critical logic is test-driven (concurrency, state machines, algorith
 0004-synchronous-sqlalchemy     0009-single-server-deployment
 0005-transactional-outbox       0010-web-first-participant-client
                                 0011-badges-gear-polls
-                                0012-regions-module
-                                0013-limited-venue-coordinates
-                                0014-recommendation-snapshots
-                                0015-transaction-hardening
 ```
 
 ---
@@ -215,41 +211,6 @@ analytics  -> read-only views across modules
 - One transaction per use case, opened by the service.
 - No external network call inside a transaction (INV-06).
 - Sync DB access only from sync code. Async handlers use `run_in_threadpool`.
-
-#### RSVP lock order (L1)
-
-Take at most one activity row lock, first. Acquire the required RSVP user
-transaction advisory locks in ascending signed key order before writing RSVPs.
-
-| Operation | User keys after locking the activity |
-|---|---|
-| Join or accept | The joining or accepting user |
-| Cancel or expire an occupied place | Waitlisted users who may be promoted |
-| Time change | Every active RSVP user |
-| Capacity increase | Waitlisted users who may be promoted |
-| Host cancel, publish, attendance writes, reminder lookup | No user advisory lock |
-
-For a `40P01` deadlock, RSVP join, accept, cancel and expiry plus activity update
-and transition retry once after rollback. Attendance listing uses a plain read.
-
-#### Data ownership
-
-A module writes its own tables. Cross-module writes go through the owning service.
-
-| Owner | Tables in the current baseline |
-|---|---|
-| activities | activities, categories, venues |
-| auth | email_tokens, refresh_tokens |
-| checkin | attendance_events, attendance_labels |
-| notifications | notifications |
-| outbox | outbox_events, scheduled_tasks |
-| recommend | recommendation_requests, recommendation_candidates, recommendation_impressions |
-| regions | regions (shared reference data) |
-| rsvp | rsvps, rsvp_status_history, rsvp_request_receipts |
-| users | users, user_roles, user_interests, user_category_prefs, consent_records, device_tokens, username_history |
-
-New outbox producers use its insertion helper. The existing RSVP, notification
-and check-in raw SQL producers migrate in T-W7.05.
 
 ---
 
@@ -406,7 +367,7 @@ vote, never voter identities.
 
 ```
 recommendation_requests    id, request_id, user_id, ranker_version, config_hash, feature_schema,
-                           params_hash NULL (legacy snapshots), experiment_assignment_id NULL, candidate_count (all eligible),
+                           experiment_assignment_id NULL, candidate_count (all eligible),
                            context jsonb (pins and their source, home area, interests),
                            generated_at
 recommendation_candidates  recommendation_request_id, activity_id, rank, score,
@@ -421,10 +382,8 @@ recommendation_impressions id, recommendation_request_id, activity_id, position,
 ```
 
 Candidates are every eligible activity up to 200 in the serving ranker's order; `candidate_count`
-keeps the total when more are eligible. All three tables are research data (§15.4, ADR 0014).
-Requests, including empty ones, are stored only while research consent is active. A request can
-be reused for ten minutes when its inputs match and its served activities are still eligible
-(ADR 0015). Joins are attributed offline (§11.2).
+keeps the total when more are eligible. Empty requests are recorded. There is no `joined_at`:
+joins are attributed offline (§11.2). All three tables are research data (§15.4; ADR 0014).
 
 ### 6.6 Prediction and intervention (P0)
 
@@ -835,8 +794,7 @@ External push can still duplicate on rare network failures; this is accepted and
 
 | Queue | Work |
 |---|---|
-| notifications | push and receipts (time-sensitive) |
-| email | verification and reset mail on the same worker |
+| notifications | push, email, receipts (time-sensitive) |
 | compute | GA, CP-SAT, batch prediction, MV refresh |
 | default | outbox dispatch, label finalisation, misc |
 
@@ -844,12 +802,11 @@ External push can still duplicate on rare network failures; this is accepted and
 |---|---|
 | Outbox dispatcher | every 1 min |
 | scheduled_tasks dispatcher | every 1 min |
-| Email dispatcher fallback | every 30 seconds, plus a best-effort kick after token commit |
 | Push receipt check | every 15 min |
 | Scheduled predictions (activities starting within 72 h) | every 6 h |
 | Materialized view refresh | hourly |
 | Chat purge (messages older than 30 days after activity end) | daily |
-| Infrastructure cleanup | daily at 03:15 UTC. Tokens expired at least 7 days ago, published or failed outbox events and succeeded or failed scheduled tasks older than 30 days, and RSVP idempotency receipts older than 7 days |
+| Expired tokens and tickets cleanup (`email_tokens`, `refresh_tokens`, invites) | daily |
 | Account deletion after grace period | daily |
 
 Celery Beat runs exactly one instance. Compute tasks have time limits so they never starve notifications.
@@ -876,16 +833,15 @@ split cache into a separate Redis instance rather than changing the eviction pol
    Missing signals for cold-start users: renormalise the remaining weights, never score as 0.
 3. **MMR re-rank:** `MMR(a) = λ Rel(a) - (1 - λ) max_{b in S} Sim(a, b)`, λ = 0.70, greedy until K.
    `Sim(a, b) = 0.6 [same category] + 0.2 [same venue] + 0.2 [start times within 3 h]`.
-4. Serve the top K (K = 10). Store request, candidate and impression data only with active
-   research consent. Return null impression IDs to participants without active consent.
+4. Top-K (K = 10), write `recommendation_requests`, `recommendation_candidates` and
+   `recommendation_impressions`.
 
 Weights, λ and Sim are tuned only before the freeze (pre-pilot); frozen in `experiment_configs`.
 
 ### 11.2 Instrumentation
 
 Web clients report `viewed_at` with IntersectionObserver and batch events to
-`POST /recommendations/events` for cards with an impression ID. Explore and search are outside
-impression tracking.
+`POST /recommendations/events`; Explore tab lists and plain search results are not impressions.
 
 `served_at` (returned) -> `viewed_at` (card >= 50% visible for >= 1 s, reported by client)
 -> `clicked_at`. A join is attributed offline by the analysis pipeline, never at runtime: an RSVP

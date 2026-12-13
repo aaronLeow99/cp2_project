@@ -1387,22 +1387,15 @@
         "type": "object"
       },
       "RecommendationItem": {
-        "description": "Send view and click events only when the served card has an impression ID.",
+        "description": "One served card. Send `impression_id` back with view and click events (\u00a711.2).",
         "properties": {
           "activity": {
             "$ref": "#/components/schemas/ActivityView"
           },
           "impression_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Impression Id"
+            "format": "uuid",
+            "title": "Impression Id",
+            "type": "string"
           },
           "position": {
             "title": "Position",
@@ -1835,14 +1828,6 @@
             "title": "Latitude",
             "type": "number"
           },
-          "location_precision": {
-            "enum": [
-              "exact",
-              "area"
-            ],
-            "title": "Location Precision",
-            "type": "string"
-          },
           "longitude": {
             "maximum": 180.0,
             "minimum": -180.0,
@@ -1861,8 +1846,7 @@
           "area_id",
           "address",
           "latitude",
-          "longitude",
-          "location_precision"
+          "longitude"
         ],
         "title": "VenueView",
         "type": "object"

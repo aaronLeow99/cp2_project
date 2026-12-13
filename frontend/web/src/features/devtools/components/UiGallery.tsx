@@ -158,7 +158,6 @@ const CARD_SAMPLES = (
       address: null,
       latitude: 3.1,
       longitude: 101.6,
-      location_precision: "area",
     },
   };
   return { activity, category };

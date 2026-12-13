@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Protocol
 
 import structlog
@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from gatherx.core.database import get_engine
 from gatherx.outbox import repository
 from gatherx.outbox.repository import Claim, Queue
-from gatherx.outbox.repository import enqueue as enqueue
 
 logger = structlog.get_logger()
 
@@ -22,16 +21,16 @@ def dispatch(
     consume: Consumer,
     *,
     batch_size: int = 25,
-    kind: str | None = None,
+    delivery: bool = False,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> int:
     """Run consumers after releasing the claims transaction."""
     with Session(get_engine()) as session, session.begin():
-        repository.recover_expired(session, queue, now(), kind=kind)
+        repository.recover_expired(session, queue, now(), delivery=delivery)
     processed = 0
     for _ in range(batch_size):
         with Session(get_engine()) as session, session.begin():
-            claim = repository.claim_next(session, queue, now(), kind=kind)
+            claim = repository.claim_next(session, queue, now(), delivery=delivery)
         if claim is None:
             break
         error = None
@@ -50,16 +49,3 @@ def dispatch(
             finished = repository.finish(session, claim, now(), error)
         processed += int(finished and error is None)
     return processed
-
-
-def purge_old_work(session: Session, now: datetime) -> int:
-    total = 0
-    cutoff = now - timedelta(days=30)
-    for queue in Queue:
-        while True:
-            with session.begin():
-                removed = repository.purge_terminal_batch(session, queue, cutoff, 1000)
-            if not removed:
-                break
-            total += removed
-    return total

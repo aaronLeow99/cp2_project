@@ -7,7 +7,7 @@ export type RecommendationEvent = Schemas["RecommendationEvent"];
 
 export const recommendKeys = { list: ["recommendations"] as const };
 
-/** For You cards may also carry impressions for consenting participants (ADR 0015). */
+/** For You cards. Every call writes a recommendation request row (ADR 0014). */
 export async function getRecommendations(): Promise<Schemas["RecommendationList"]> {
   const { data } = await api.GET("/api/v1/recommendations");
   if (!data) throw new AppError("errors:home.recommendationsFailed");
@@ -15,8 +15,9 @@ export async function getRecommendations(): Promise<Schemas["RecommendationList"
 }
 
 /**
- * Keep the same list within the client cache window. Focus, reconnects and timers do not
- * replace the list while someone is browsing (T-W2.03 fetch policy).
+ * Fetched once and kept: a refetch would log a new request and new impression ids, so it never
+ * refetches on window focus, reconnect or a timer. Returning to / within 10 minutes reuses the
+ * same list (T-W2.03 fetch policy).
  */
 export function useRecommendations() {
   return useQuery({

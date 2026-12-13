@@ -1,31 +1,21 @@
 import asyncio
 import os
 from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
-from threading import Event, local
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
-from psycopg.errors import DeadlockDetected
 from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import Range
-from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
-from structlog.testing import capture_logs
 
 from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
-from gatherx.modules.activities import repository as activities_repository
-from gatherx.modules.activities import service as activities_service
 from gatherx.modules.activities.models import Activity, Category, Venue
-from gatherx.modules.activities.schemas import ActivityPatch
-from gatherx.modules.checkin import service as checkin_service
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp import repository, service
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
@@ -306,189 +296,3 @@ def test_inv05_accept_racing_expiry_cannot_accept_an_expired_offer(
     assert result.status_code == 409 and result.json()["error"]["code"] == "OFFER_EXPIRED"
     with Session(get_engine()) as session:
         assert session.get_one(Rsvp, id_).status == "expired"
-
-
-def _set_waitlist_capacity(activities: Activities) -> None:
-    with Session(get_engine()) as session, session.begin():
-        session.get_one(Activity, activities.ids[0]).waitlist_capacity = 2
-        session.add(UserRole(user_id=activities.users[0], role="organiser"))
-
-
-def test_inv03_promotion_queues_behind_overlapping_join(
-    activities: Activities, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _set_waitlist_capacity(activities)
-    first, second = activities.ids
-    _, waiting, occupant, *_ = activities.users
-    with Session(get_engine()) as session:
-        occupied = service.join(session, first, occupant, 1, "occupy", "occupy")
-        queued = service.join(session, first, waiting, 1, "queue", "queue")
-        assert queued.status == "waitlisted"
-
-    join_locked, promotion_waiting, release = Event(), Event(), Event()
-    thread = local()
-    lock_user = repository.lock_user_joins
-
-    def lock(session: Session, user_id: UUID) -> None:
-        if user_id == waiting and not getattr(thread, "joining", False):
-            promotion_waiting.set()
-        lock_user(session, user_id)
-        if user_id == waiting and getattr(thread, "joining", False):
-            join_locked.set()
-            assert release.wait(timeout=10)
-
-    def join() -> str:
-        thread.joining = True
-        with Session(get_engine()) as session:
-            return service.join(session, second, waiting, 1, "elsewhere", "elsewhere").status
-
-    def leave() -> str:
-        with Session(get_engine()) as session:
-            return service.cancel(session, occupied.id, occupant, occupied.version, "leave").status
-
-    monkeypatch.setattr(repository, "lock_user_joins", lock)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        joining = pool.submit(join)
-        try:
-            assert join_locked.wait(timeout=10)
-            leaving = pool.submit(leave)
-            assert promotion_waiting.wait(timeout=10)
-            assert not leaving.done()
-        finally:
-            release.set()
-        assert joining.result(timeout=10) == "confirmed"
-        assert leaving.result(timeout=10) == "cancelled"
-    with Session(get_engine()) as session:
-        assert session.get_one(Rsvp, queued.id).status == "waitlisted"
-
-
-def test_inv03_l1_acquires_the_activity_then_ascending_user_keys(
-    activities: Activities, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _set_waitlist_capacity(activities)
-    first = activities.ids[0]
-    host, holder, *users = activities.users
-    # Reverse the queue order so the test distinguishes it from advisory-key order.
-    waiting = sorted(users[:2], key=repository.join_lock_key, reverse=True)
-    locks: list[tuple[str, int]] = []
-    activity_lock = activities_repository.lock_activity
-    owned_lock = activities_repository.lock_owned_activity
-    user_lock = repository.lock_user_joins
-
-    def lock_activity(session: Session, activity_id: UUID) -> Activity | None:
-        locks.append(("activity", activity_id.int))
-        return activity_lock(session, activity_id)
-
-    def lock_owned(session: Session, activity_id: UUID, owner_id: UUID) -> Activity | None:
-        locks.append(("activity", activity_id.int))
-        return owned_lock(session, activity_id, owner_id)
-
-    def lock_user(session: Session, user_id: UUID) -> None:
-        locks.append(("user", repository.join_lock_key(user_id)))
-        user_lock(session, user_id)
-
-    def assert_order(*expected: UUID) -> None:
-        assert locks == [
-            ("activity", first.int),
-            *(("user", key) for key in sorted(map(repository.join_lock_key, expected))),
-        ]
-        locks.clear()
-
-    monkeypatch.setattr(activities_repository, "lock_activity", lock_activity)
-    monkeypatch.setattr(activities_repository, "lock_owned_activity", lock_owned)
-    monkeypatch.setattr(repository, "lock_user_joins", lock_user)
-    with Session(get_engine()) as session:
-        seat = service.join(session, first, holder, 1, "holder", "lock-order")
-        assert_order(holder)
-        queued = []
-        for i, waiter in enumerate(waiting):
-            queued.append(service.join(session, first, waiter, 1, f"wait-{i}", "lock-order"))
-            assert_order(waiter)
-        service.cancel(session, seat.id, holder, seat.version, "lock-order")
-        assert_order(*waiting)
-        with session.begin():
-            offered = session.get_one(Rsvp, queued[0].id)
-            offered.offer_expires_at = datetime.now(UTC) - timedelta(seconds=1)
-        service.expire(session, first, queued[0].id, queued[0].version + 1, "lock-order")
-        assert_order(waiting[1])
-        service.accept(
-            session, queued[1].id, waiting[1], queued[1].version + 1, "accept", "lock-order"
-        )
-        assert_order(waiting[1])
-        replacement = service.join(session, first, users[2], 1, "another", "lock-order")
-        assert replacement.status == "waitlisted"
-        assert_order(users[2])
-
-        increased = activities_service.update_activity(
-            session,
-            host,
-            first,
-            ActivityPatch(version=1, max_players=2),
-            app.state.activity_rsvp_hooks,
-            "lock-order",
-        )
-        assert_order(users[2])
-        moved = increased.starts_at + timedelta(days=1)
-        activities_service.update_activity(
-            session,
-            host,
-            first,
-            ActivityPatch(
-                version=increased.version, starts_at=moved, ends_at=moved + timedelta(hours=1)
-            ),
-            app.state.activity_rsvp_hooks,
-            "lock-order",
-        )
-        assert_order(waiting[1], users[2])
-
-
-@pytest.mark.parametrize("failures", [1, 2])
-def test_inv03_deadlock_retry_rolls_back_receipt(
-    activities: Activities, monkeypatch: pytest.MonkeyPatch, failures: int
-) -> None:
-    real_claim = repository.claim_receipt
-    attempt_count = 0
-
-    def claim(
-        session: Session, actor: UUID, operation: str, key: str, target: UUID, version: int
-    ) -> RsvpRequestReceipt:
-        nonlocal attempt_count
-        receipt = real_claim(session, actor, operation, key, target, version)
-        attempt_count += 1
-        if attempt_count <= failures:
-            raise OperationalError(None, None, DeadlockDetected())
-        return receipt
-
-    monkeypatch.setattr(repository, "claim_receipt", claim)
-    request = activities.join(1, "retry")
-    request.headers["X-Request-ID"] = "rsvp-deadlock-test"
-    with capture_logs() as logs, TestClient(app, raise_server_exceptions=False) as client:
-        response = client.send(request)
-    assert response.status_code == (201 if failures == 1 else 500)
-    assert attempt_count == 2
-    retries = [entry for entry in logs if entry["event"] == "deadlock_retry"]
-    assert [entry["request_id"] for entry in retries] == ["rsvp-deadlock-test"]
-    with Session(get_engine()) as session:
-        receipts = list(
-            session.scalars(
-                select(RsvpRequestReceipt).where(RsvpRequestReceipt.user_id == activities.users[1])
-            )
-        )
-    assert len(receipts) == (1 if failures == 1 else 0)
-
-
-def test_inv11_attendance_listing_can_read_an_activity_with_a_held_lock(
-    activities: Activities,
-) -> None:
-    _set_waitlist_capacity(activities)
-    activity_id = activities.ids[0]
-
-    def read() -> UUID:
-        with Session(get_engine()) as session:
-            checkin_service.read_attendance(session, activity_id, activities.users[0], None, 10)
-            return activity_id
-
-    with Session(get_engine()) as locked, ThreadPoolExecutor(max_workers=1) as pool:
-        with locked.begin():
-            assert activities_repository.lock_activity(locked, activity_id) is not None
-            assert pool.submit(read).result(timeout=5) == activity_id

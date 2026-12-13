@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -11,7 +10,7 @@ from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.rsvp import service as rsvp_service
 from gatherx.outbox.repository import Claim, Queue
-from gatherx.outbox.service import dispatch, purge_old_work
+from gatherx.outbox.service import dispatch
 
 
 def _scheduled_rsvp_job(claim: Claim) -> None:
@@ -46,16 +45,6 @@ def _scheduled_job(claim: Claim) -> None:
         _scheduled_rsvp_job(claim)
 
 
-def purge_infrastructure() -> int:
-    now = datetime.now(UTC)
-    with Session(get_engine()) as session:
-        return (
-            auth_service.purge_expired_tokens(session, now)
-            + purge_old_work(session, now)
-            + rsvp_service.purge_expired_receipts(session, now)
-        )
-
-
 def drain_outbox() -> int:
     return dispatch(Queue.OUTBOX, _activity_event)
 
@@ -70,12 +59,11 @@ def _activity_event(claim: Claim) -> None:
     publish_activity_event(claim)
 
 
-def _deliver_push(claim: Claim) -> None:
-    notifications_service.send(UUID(str(claim.payload["notification_id"])), claim.attempts)
-
-
-def _deliver_email(claim: Claim) -> None:
-    auth_service.deliver_email(UUID(str(claim.payload["token_id"])), get_signing_key())
+def _deliver(claim: Claim) -> None:
+    if claim.kind == "email.send":
+        auth_service.deliver_email(UUID(str(claim.payload["token_id"])), get_signing_key())
+    else:
+        notifications_service.send(UUID(str(claim.payload["notification_id"])), claim.attempts)
 
 
 def _poll_receipt(claim: Claim) -> None:
@@ -86,12 +74,8 @@ def _poll_receipt(claim: Claim) -> None:
 
 
 def drain_push() -> int:
-    return dispatch(Queue.OUTBOX, _deliver_push, kind="notification.send")
-
-
-def drain_email() -> int:
-    return dispatch(Queue.OUTBOX, _deliver_email, kind="email.send")
+    return dispatch(Queue.OUTBOX, _deliver, delivery=True)
 
 
 def drain_receipts() -> int:
-    return dispatch(Queue.SCHEDULED, _poll_receipt, kind="receipt_check")
+    return dispatch(Queue.SCHEDULED, _poll_receipt, delivery=True)

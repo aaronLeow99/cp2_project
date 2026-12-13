@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createQueryClient } from "../app/providers";
 import { sessionKeys } from "../features/auth/api";
 import { initI18n } from "../lib/i18n";
@@ -83,7 +83,6 @@ function activity(title: string, categoryId = "cat-futsal") {
       area_id: PJ,
       latitude: 3.1,
       longitude: 101.6,
-      location_precision: "area",
     },
   };
 }
@@ -244,87 +243,6 @@ describe("ForYouRoute", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your picks.");
     await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(calls.recommendations).toBe(2));
-  });
-
-  it.each([500, 503, "malformed"] as const)(
-    "keeps category cards, upcoming games and feeds usable when picks fail (%s)",
-    async (failure) => {
-      backend({
-        feed: (url) =>
-          url.searchParams.has("category_id")
-            ? page([activity("Pinned doubles", "cat-badminton")])
-            : page([activity("Browse session", "cat-badminton")]),
-        rsvps: [
-          {
-            id: "fixture-rsvp",
-            activity_id: "fixture-joined",
-            activity_title: "Upcoming board games",
-            activity_starts_at: "2026-12-13T06:00:00Z",
-            status: "waitlisted",
-          },
-        ],
-      });
-      let fail = true;
-      server.use(
-        http.get("*/api/v1/recommendations", () => {
-          if (fail && failure === "malformed")
-            return HttpResponse.json({ recommendation_id: "fixture", items: null });
-          if (fail && typeof failure === "number")
-            return HttpResponse.json({ error: { code: "X", message: "x" } }, { status: failure });
-          return HttpResponse.json({
-            recommendation_id: "fixture",
-            items: [{ impression_id: null, position: 1, activity: activity("Recovered pick") }],
-          });
-        }),
-      );
-      const expectedReactError =
-        failure === "malformed"
-          ? vi.spyOn(console, "error").mockImplementation(() => {})
-          : undefined;
-      try {
-        renderPage();
-        const picks = screen.getByRole("region", { name: "Picked for you" });
-        expect(await within(picks).findByRole("alert")).toHaveTextContent(
-          "Could not load your picks.",
-        );
-        expect(await screen.findByRole("link", { name: /Pinned doubles/ })).toBeVisible();
-        expect(await screen.findByRole("link", { name: /Upcoming board games/ })).toBeVisible();
-        const user = userEvent.setup();
-        for (const name of ["Nearby", "This weekend", "Free only"]) {
-          await user.click(screen.getByRole("tab", { name }));
-          expect(await screen.findByRole("link", { name: /Browse session/ })).toBeVisible();
-        }
-        await user.click(screen.getByRole("tab", { name: "For You" }));
-        await within(screen.getByRole("region", { name: "Picked for you" })).findByRole("alert");
-        fail = false;
-        await user.click(screen.getByRole("button", { name: "Retry" }));
-        expect(await screen.findByRole("link", { name: /Recovered pick/ })).toBeVisible();
-      } finally {
-        expectedReactError?.mockRestore();
-      }
-    },
-  );
-
-  it("serves cards with null impression IDs without sending a click event", async () => {
-    document.cookie = "__Host-gatherx-csrf=test-csrf; Path=/; Secure";
-    const calls = backend();
-    server.use(
-      http.get("*/api/v1/recommendations", () =>
-        HttpResponse.json({
-          recommendation_id: "no-consent",
-          items: [{ impression_id: null, position: 1, activity: activity("Untracked session") }],
-        }),
-      ),
-    );
-    try {
-      renderPage();
-      const card = await screen.findByRole("link", { name: /Untracked session/ });
-      card.addEventListener("click", (event) => event.preventDefault());
-      await userEvent.setup().click(card);
-      expect(calls.events).toEqual([]);
-    } finally {
-      document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
-    }
   });
 
   it("does not ask for new picks when the window regains focus", async () => {

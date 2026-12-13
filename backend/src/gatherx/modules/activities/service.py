@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
-from gatherx.core.transactions import retry_on_deadlock
 from gatherx.modules.activities import repository
 from gatherx.modules.activities.exceptions import (
     ActivityCancelled,
@@ -86,13 +85,6 @@ def lock_for_rsvp(session: Session, activity_id: UUID) -> RsvpActivity:
     return _rsvp_activity(activity)
 
 
-def read_for_rsvp(session: Session, activity_id: UUID) -> RsvpActivity:
-    activity = repository.find_activity(session, activity_id)
-    if activity is None:
-        raise ActivityNotFound
-    return _rsvp_activity(activity)
-
-
 def _rsvp_activity(activity: Activity) -> RsvpActivity:
     return RsvpActivity(
         activity.id,
@@ -139,10 +131,8 @@ def _view(
     centroids: Mapping[UUID, tuple[float, float]],
 ) -> ActivityView:
     activity, venue, latitude, longitude = record
-    precision: Literal["exact", "area"] = "exact"
     if not member or latitude is None or longitude is None:
         latitude, longitude = centroids[venue.area_id]
-        precision = "area"
     return ActivityView(
         **_fields(activity).model_dump(),
         id=activity.id,
@@ -154,7 +144,6 @@ def _view(
             address=venue.address if member else None,
             latitude=latitude,
             longitude=longitude,
-            location_precision=precision,
         ),
         status=ActivityStatus(activity.status),
         version=activity.version,
@@ -243,7 +232,6 @@ def _lock_current(session: Session, user_id: UUID, activity_id: UUID, version: i
     return activity
 
 
-@retry_on_deadlock
 def update_activity(
     session: Session,
     user_id: UUID,
@@ -303,7 +291,6 @@ def update_activity(
         return _view_by_id(session, activity.id, rsvp_hooks)
 
 
-@retry_on_deadlock
 def transition_activity(
     session: Session,
     user_id: UUID,

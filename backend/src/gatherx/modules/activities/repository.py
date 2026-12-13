@@ -82,10 +82,6 @@ def lock_owned_activity(session: Session, activity_id: UUID, owner_id: UUID) -> 
     )
 
 
-def find_activity(session: Session, activity_id: UUID) -> Activity | None:
-    return session.get(Activity, activity_id)
-
-
 def lock_activity(session: Session, activity_id: UUID) -> Activity | None:
     return session.scalar(select(Activity).where(Activity.id == activity_id).with_for_update())
 

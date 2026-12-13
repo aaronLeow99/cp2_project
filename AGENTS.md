@@ -13,7 +13,7 @@ Solo developer, zero budget, no iOS, no map UI.
 
 ## 2. Sources of truth (in order)
 
-1. `docs/architecture/system_design.md` (v3.5): WHAT. Frozen. Invariants `INV-xx`.
+1. `docs/architecture/system_design.md` (v3.1): WHAT. Frozen. Invariants `INV-xx`.
 2. `docs/adr/`: WHY. A design change needs a new ADR first.
 3. `PLAN.md`: status of every task, decisions, session log.
 4. `docs/plans/web-roadmap.md`: scope and acceptance of web tasks `T-Wx.yy`.
@@ -107,8 +107,6 @@ Missing target: run the underlying command and note it in PLAN.md.
 
 - Modules talk only through each other's service. router -> service -> repository -> models.
 - Services own the transaction; repositories `flush()`, never `commit()`.
-- A module writes only the tables it owns. Other modules use its service (system_design §5.4).
-- New code writes outbox events through the outbox insertion helper. Existing producers move in T-W7.05.
 - SQLAlchemy 2.0 sync only. No blocking DB call in `async def`; WebSocket loops never query inline.
 - No network call inside a transaction (INV-06). Side effects via `outbox_events`, timed jobs via
   `scheduled_tasks` (INV-07), idempotency key on every retryable task (INV-08).
@@ -133,7 +131,6 @@ Missing target: run the underlying command and note it in PLAN.md.
 
 - Schema changes only as new Alembic revisions in `database/migrations/versions/`.
 - Never edit a merged migration. Every migration upgrades from an empty DB.
-- SQL identifiers and sort directions use fixed mappings or allowlists. Bind input values.
 
 ## 9. Research and ML
 
