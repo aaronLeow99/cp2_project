@@ -160,8 +160,10 @@ def world() -> Iterator[World]:
             with Session(get_engine()) as session, session.begin():
                 activities = select(Activity.id).where(Activity.organiser_id == state.host_id)
                 session.execute(
-                    text("DELETE FROM rsvp_status_history WHERE rsvp_id IN "
-                         "(SELECT id FROM rsvps WHERE activity_id = ANY(:ids))"),
+                    text(
+                        "DELETE FROM rsvp_status_history WHERE rsvp_id IN "
+                        "(SELECT id FROM rsvps WHERE activity_id = ANY(:ids))"
+                    ),
                     {"ids": list(session.scalars(activities))},
                 )
                 session.execute(
@@ -281,9 +283,9 @@ def test_price_filter_splits_free_and_paid(world: World) -> None:
 
     assert _titles(world.search(price="free")) == ["Free rally"]
     assert _titles(world.search(price="paid")) == ["Court split"]
-    assert world.client.get(
-        PATH, headers=world.viewer, params={"price": "cheap"}
-    ).status_code == 422
+    assert (
+        world.client.get(PATH, headers=world.viewer, params={"price": "cheap"}).status_code == 422
+    )
 
 
 def test_text_filter_is_a_case_insensitive_title_substring(world: World) -> None:
@@ -373,6 +375,7 @@ def test_list_runs_the_same_number_of_queries_for_any_page_size(world: World) ->
 
 # Limited view (INV-20)
 
+
 def _venue(item: dict[str, object]) -> dict[str, object]:
     venue = item["venue"]
     assert isinstance(venue, dict)
@@ -389,9 +392,7 @@ def _venue(item: dict[str, object]) -> dict[str, object]:
         ("offered", True),
     ],
 )
-def test_inv20_non_member_sees_no_address(
-    world: World, status: str | None, member: bool
-) -> None:
+def test_inv20_non_member_sees_no_address(world: World, status: str | None, member: bool) -> None:
     activity = world.activity(day=1)
     if status is not None:
         world.rsvp(activity, world.viewer_id, status)
@@ -402,6 +403,7 @@ def test_inv20_non_member_sees_no_address(
     for view in (listed, detail):
         venue = _venue(view)
         assert venue["name"] and venue["area_id"]
+        assert venue["location_precision"] == ("exact" if member else "area")
         if member:
             assert venue["address"] == "Jalan SS 2/24, Petaling Jaya"
             assert venue["latitude"] == pytest.approx(3.11)
@@ -426,3 +428,18 @@ def test_inv20_host_sees_the_address(world: World) -> None:
     listed = next(item for item in response.json()["items"] if item["id"] == str(activity.id))
     for view in (listed, _get(world, str(activity.id), world.host)):
         assert _venue(view)["address"] == "Jalan SS 2/24, Petaling Jaya"
+        assert _venue(view)["location_precision"] == "exact"
+
+
+def test_inv20_host_and_member_get_area_precision_for_a_venue_without_a_point(world: World) -> None:
+    activity = world.activity(day=1)
+    world.rsvp(activity, world.viewer_id, "confirmed")
+    with Session(get_engine()) as session, session.begin():
+        session.get_one(Venue, activity.venue_id).location = None
+
+    for headers in (world.host, world.viewer):
+        venue = _venue(_get(world, activity.public_slug, headers))
+        assert venue["location_precision"] == "area"
+        assert venue["address"] == "Jalan SS 2/24, Petaling Jaya"
+        assert venue["latitude"] == pytest.approx(3.1073)
+        assert venue["longitude"] == pytest.approx(101.6067)

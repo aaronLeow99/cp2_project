@@ -1321,6 +1321,11 @@ export interface components {
             id: string;
             /** Latitude */
             latitude: number;
+            /**
+             * Location Precision
+             * @enum {string}
+             */
+            location_precision: "exact" | "area";
             /** Longitude */
             longitude: number;
             /** Name */

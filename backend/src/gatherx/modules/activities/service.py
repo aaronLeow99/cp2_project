@@ -139,8 +139,10 @@ def _view(
     centroids: Mapping[UUID, tuple[float, float]],
 ) -> ActivityView:
     activity, venue, latitude, longitude = record
+    precision: Literal["exact", "area"] = "exact"
     if not member or latitude is None or longitude is None:
         latitude, longitude = centroids[venue.area_id]
+        precision = "area"
     return ActivityView(
         **_fields(activity).model_dump(),
         id=activity.id,
@@ -152,6 +154,7 @@ def _view(
             address=venue.address if member else None,
             latitude=latitude,
             longitude=longitude,
+            location_precision=precision,
         ),
         status=ActivityStatus(activity.status),
         version=activity.version,

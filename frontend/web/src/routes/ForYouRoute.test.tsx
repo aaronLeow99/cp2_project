@@ -83,6 +83,7 @@ function activity(title: string, categoryId = "cat-futsal") {
       area_id: PJ,
       latitude: 3.1,
       longitude: 101.6,
+      location_precision: "area",
     },
   };
 }

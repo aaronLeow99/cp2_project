@@ -1828,6 +1828,14 @@
             "title": "Latitude",
             "type": "number"
           },
+          "location_precision": {
+            "enum": [
+              "exact",
+              "area"
+            ],
+            "title": "Location Precision",
+            "type": "string"
+          },
           "longitude": {
             "maximum": 180.0,
             "minimum": -180.0,
@@ -1846,7 +1854,8 @@
           "area_id",
           "address",
           "latitude",
-          "longitude"
+          "longitude",
+          "location_precision"
         ],
         "title": "VenueView",
         "type": "object"

@@ -66,6 +66,7 @@ function activity(index: number, title: string, category = 0, full = false) {
       area_id: AREA,
       latitude: 3.1,
       longitude: 101.7,
+      location_precision: "area",
     },
   };
 }
