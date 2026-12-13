@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 import structlog
@@ -50,3 +50,16 @@ def dispatch(
             finished = repository.finish(session, claim, now(), error)
         processed += int(finished and error is None)
     return processed
+
+
+def purge_old_work(session: Session, now: datetime) -> int:
+    total = 0
+    cutoff = now - timedelta(days=30)
+    for queue in Queue:
+        while True:
+            with session.begin():
+                removed = repository.purge_terminal_batch(session, queue, cutoff, 1000)
+            if not removed:
+                break
+            total += removed
+    return total

@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -10,7 +11,7 @@ from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.rsvp import service as rsvp_service
 from gatherx.outbox.repository import Claim, Queue
-from gatherx.outbox.service import dispatch
+from gatherx.outbox.service import dispatch, purge_old_work
 
 
 def _scheduled_rsvp_job(claim: Claim) -> None:
@@ -43,6 +44,16 @@ def _scheduled_job(claim: Claim) -> None:
             )
     else:
         _scheduled_rsvp_job(claim)
+
+
+def purge_infrastructure() -> int:
+    now = datetime.now(UTC)
+    with Session(get_engine()) as session:
+        return (
+            auth_service.purge_expired_tokens(session, now)
+            + purge_old_work(session, now)
+            + rsvp_service.purge_expired_receipts(session, now)
+        )
 
 
 def drain_outbox() -> int:

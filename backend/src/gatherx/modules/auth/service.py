@@ -27,6 +27,7 @@ from gatherx.outbox.repository import enqueue_email
 
 _PASSWORDS = PasswordHash.recommended()
 _REFRESH_LIFETIME = timedelta(days=30)
+_TOKEN_RETENTION = timedelta(days=7)
 EmailPurpose = Literal["verify_email", "reset_password"]
 EMAIL_LIFETIMES: dict[EmailPurpose, timedelta] = {
     "verify_email": timedelta(hours=24),
@@ -103,6 +104,16 @@ def forgot_password(session: Session, email: str, secret: str, request_id: str) 
             session, account.id, "reset_password", secret, datetime.now(UTC), request_id
         )
     task_queue.kick_email(request_id)
+
+
+def purge_expired_tokens(session: Session, now: datetime) -> int:
+    total = 0
+    while True:
+        with session.begin():
+            removed = repository.purge_expired_token_batch(session, now - _TOKEN_RETENTION, 1000)
+        if not removed:
+            return total
+        total += removed
 
 
 def verify_email(session: Session, raw_token: str) -> None:

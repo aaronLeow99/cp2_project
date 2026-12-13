@@ -3,7 +3,7 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, and_, func, literal, or_, select, text, tuple_
+from sqlalchemy import BigInteger, and_, delete, func, literal, or_, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -190,6 +190,23 @@ def attendance_bookings(
     if limit is not None:
         query = query.limit(limit + 1)
     return [(rsvp_id, user_id) for rsvp_id, user_id in session.execute(query)]
+
+
+def purge_receipt_batch(session: Session, cutoff: datetime, limit: int) -> int:
+    receipt = RsvpRequestReceipt
+    keys = (
+        select(receipt.user_id, receipt.operation, receipt.key)
+        .where(receipt.created_at < cutoff)
+        .order_by(receipt.created_at, receipt.user_id, receipt.operation, receipt.key)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+    )
+    removed = session.scalars(
+        delete(receipt)
+        .where(tuple_(receipt.user_id, receipt.operation, receipt.key).in_(keys))
+        .returning(receipt.key)
+    )
+    return len(removed.all())
 
 
 def claim_receipt(

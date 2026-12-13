@@ -187,7 +187,8 @@ def finish(session: Session, claim: Claim, now: datetime, error: str | None = No
         session.scalar(
             text(f"""
         UPDATE {claim.queue} SET status = :status, locked_until = NULL, last_error = :error,
-            {retry} = CASE WHEN :should_retry THEN :retry_at ELSE {retry} END,
+            {retry} = CASE WHEN :should_retry THEN :retry_at
+                WHEN :did_fail THEN :now ELSE {retry} END,
             {completed} = CASE WHEN :did_succeed THEN :now ELSE {completed} END
         WHERE id = :id AND status = 'processing' AND attempts = :attempts
             AND locked_until = :locked_until AND locked_until > :now
@@ -200,6 +201,7 @@ def finish(session: Session, claim: Claim, now: datetime, error: str | None = No
                 "status": status,
                 "should_retry": status == "retry_pending",
                 "did_succeed": status == success,
+                "did_fail": status == "failed",
                 "error": error,
                 "now": now,
                 "retry_at": now + timedelta(seconds=30 * 2 ** (claim.attempts - 1)),
@@ -207,3 +209,30 @@ def finish(session: Session, claim: Claim, now: datetime, error: str | None = No
         )
         is not None
     )
+
+
+def purge_terminal_batch(session: Session, queue: Queue, cutoff: datetime, limit: int) -> int:
+    # A terminal failure records its time in the retry column. Older failed rows
+    # use their last known eligibility time.
+    terminal_at = (
+        "CASE status WHEN 'published' THEN coalesce(published_at, available_at) "
+        "WHEN 'failed' THEN available_at END"
+        if queue == Queue.OUTBOX
+        else (
+            "CASE status WHEN 'succeeded' THEN coalesce(processed_at, due_at) "
+            "WHEN 'failed' THEN coalesce(next_attempt_at, due_at) END"
+        )
+    )
+    ids = session.scalars(
+        text(f"""
+        WITH expired AS (
+            SELECT id FROM {queue}
+            WHERE {terminal_at} < :cutoff
+            ORDER BY {terminal_at}, id LIMIT :limit FOR UPDATE SKIP LOCKED
+        )
+        DELETE FROM {queue} AS work USING expired WHERE work.id = expired.id
+        RETURNING work.id
+        """),
+        {"cutoff": cutoff, "limit": limit},
+    )
+    return len(ids.all())

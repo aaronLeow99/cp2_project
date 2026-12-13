@@ -458,6 +458,17 @@ def withdraw_active(
         _change(session, rsvp, RsvpEvent.WITHDRAW, now, request_id, actor=actor_id)
 
 
+def purge_expired_receipts(session: Session, now: datetime) -> int:
+    total = 0
+    cutoff = now - timedelta(days=7)
+    while True:
+        with session.begin():
+            removed = repository.purge_receipt_batch(session, cutoff, 1000)
+        if not removed:
+            return total
+        total += removed
+
+
 def reminder_recipient(
     session: Session,
     activity_id: UUID,

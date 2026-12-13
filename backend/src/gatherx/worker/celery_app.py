@@ -8,10 +8,12 @@ from gatherx.worker.dispatch import (
     drain_push,
     drain_receipts,
     drain_scheduled,
+    purge_infrastructure,
 )
 
 Celery = import_module("celery").Celery
 Queue = import_module("kombu").Queue
+crontab = import_module("celery.schedules").crontab
 app = Celery("gatherx", broker=get_settings().redis_url)
 app.conf.update(
     timezone="UTC",
@@ -30,6 +32,10 @@ app.conf.update(
         "gatherx.push.receipts": {"queue": "notifications"},
     },
     beat_schedule={
+        "purge-infrastructure": {
+            "task": "gatherx.infrastructure.purge",
+            "schedule": crontab(hour=3, minute=15),
+        },
         "dispatch-email": {"task": EMAIL_DISPATCH, "schedule": 30.0},
         "dispatch-outbox": {"task": "gatherx.outbox.dispatch", "schedule": 60.0},
         "dispatch-scheduled": {"task": "gatherx.scheduled.dispatch", "schedule": 60.0},
@@ -38,6 +44,7 @@ app.conf.update(
     },
 )
 app.task(name=EMAIL_DISPATCH)(drain_email)
+app.task(name="gatherx.infrastructure.purge")(purge_infrastructure)
 app.task(name="gatherx.outbox.dispatch")(drain_outbox)
 app.task(name="gatherx.scheduled.dispatch")(drain_scheduled)
 app.task(name="gatherx.push.dispatch")(drain_push)
