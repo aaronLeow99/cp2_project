@@ -7,15 +7,15 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
-from threading import Barrier
-from typing import Any
+from threading import Barrier, Event
+from typing import Any, Self
 from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, delete, select, text
+from sqlalchemy import Connection, delete, event, select, text
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -26,6 +26,8 @@ from gatherx.main import app
 from gatherx.ml.recommend.chronological import ChronologicalRanker
 from gatherx.ml.recommend.ranker import FEATURE_SCHEMA, Candidate, Ranked, UserContext, config_hash
 from gatherx.modules.activities.models import Activity, Venue
+from gatherx.modules.recommend import repository as recommend_repository
+from gatherx.modules.recommend import service as recommendations
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
 from gatherx.modules.users.models import User, UserCategoryPref, UserInterest, UserRole
@@ -71,6 +73,7 @@ class World:
         area: bool = True,
         interests: tuple[str, ...] = ("badminton",),
         pins: tuple[str, ...] = (),
+        research: bool = True,
     ) -> UUID:
         user_id = uuid4()
         with Session(get_engine()) as session, session.begin():
@@ -94,6 +97,8 @@ class World:
                 for index, code in enumerate(pins, start=1)
             )
         self.users.append(user_id)
+        if research and role == "participant":
+            _consent(self, user_id, "research")
         return user_id
 
     def activities(
@@ -196,9 +201,14 @@ def world() -> Iterator[World]:
 
 def _request(recommendation_id: str) -> dict[str, Any]:
     with Session(get_engine()) as session:
-        row = session.execute(
-            text("SELECT * FROM recommendation_requests WHERE id = :id"), {"id": recommendation_id}
-        ).mappings().one()
+        row = (
+            session.execute(
+                text("SELECT * FROM recommendation_requests WHERE id = :id"),
+                {"id": recommendation_id},
+            )
+            .mappings()
+            .one()
+        )
         return dict(row)
 
 
@@ -292,7 +302,22 @@ def test_serves_ten_and_stores_up_to_two_hundred_candidates(world: World) -> Non
     viewer = world.user()
     ids = world.activities([soon(10 + index) for index in range(205)])
 
-    body = world.get(viewer)
+    inserts: list[str] = []
+
+    def count_inserts(
+        conn: Any, cursor: Any, statement: str, params: Any, context: Any, executemany: bool
+    ) -> None:
+        if statement.startswith("INSERT INTO recommendation_"):
+            inserts.append(statement.split()[2])
+
+    engine = get_engine()
+    event.listen(engine, "before_cursor_execute", count_inserts)
+    try:
+        body = world.get(viewer)
+    finally:
+        event.remove(engine, "before_cursor_execute", count_inserts)
+    assert inserts.count("recommendation_candidates") == 1
+    assert inserts.count("recommendation_impressions") == 1
 
     assert _ids(body) == ids[:10]
     request = _request(body["recommendation_id"])
@@ -484,10 +509,11 @@ def _request_count(user: UUID) -> int:
 
 
 def test_research_withdrawal_deletes_only_that_users_recommendation_data(world: World) -> None:
-    viewer, other = world.user(), world.user()
+    viewer, other = world.user(research=False), world.user()
     world.activities([soon(12), soon(13)])
     research, terms = _consent(world, viewer, "research"), _consent(world, viewer, "terms")
     recommendation = world.get(viewer)["recommendation_id"]
+    _age_request(recommendation)
     world.get(viewer)
     world.get(other)
 
@@ -500,6 +526,143 @@ def test_research_withdrawal_deletes_only_that_users_recommendation_data(world: 
     assert _request_count(viewer) == 0
     assert _candidates(recommendation) == [] and _impressions(recommendation) == []
     assert _request_count(other) == 1
+    assert [item["impression_id"] for item in world.get(viewer)["items"]] == [None, None]
+    assert _request_count(viewer) == 0
+
+
+def _age_request(request_id: str) -> None:
+    with Session(get_engine()) as session, session.begin():
+        session.execute(
+            text(
+                "UPDATE recommendation_requests SET generated_at = generated_at - "
+                "interval '11 minutes' WHERE id = :id"
+            ),
+            {"id": request_id},
+        )
+
+
+def test_no_research_consent_still_serves_without_a_snapshot(world: World) -> None:
+    viewer = world.user(research=False)
+    _consent(world, viewer, "terms")
+    ids = world.activities([soon(10), soon(11)])
+
+    for _ in range(2):
+        result = world.get(viewer)
+        assert _ids(result) == ids
+        assert [item["impression_id"] for item in result["items"]] == [None, None]
+        assert _candidates(result["recommendation_id"]) == []
+        assert _impressions(result["recommendation_id"]) == []
+    assert _request_count(viewer) == 0
+
+
+def test_consented_requests_reuse_snapshot_until_ten_minutes(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    viewer = world.user()
+    world.activities([soon(10), soon(11)])
+    instant = datetime.now(UTC)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> Self:
+            return cls.fromtimestamp(instant.timestamp(), tz)
+
+    monkeypatch.setattr(recommendations, "datetime", Clock)
+    first = world.get(viewer)
+    instant += timedelta(minutes=9, seconds=59)
+    assert world.get(viewer) == first
+    assert _request_count(viewer) == 1
+    assert len(_candidates(first["recommendation_id"])) == 2
+    assert len(_impressions(first["recommendation_id"])) == 2
+    instant += timedelta(seconds=1)
+    assert world.get(viewer)["recommendation_id"] != first["recommendation_id"]
+    assert _request_count(viewer) == 2
+
+
+def test_concurrent_recommendations_write_one_snapshot(world: World) -> None:
+    viewer = world.user()
+    world.activities([soon(10), soon(11)])
+    start = Barrier(5)
+
+    def load() -> dict[str, Any]:
+        start.wait(timeout=10)
+        return world.get(viewer)
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        results = [pool.submit(load) for _ in range(5)]
+        bodies = [future.result(timeout=15) for future in results]
+    assert all(body == bodies[0] for body in bodies)
+    assert _request_count(viewer) == 1
+
+
+def test_reuse_reads_fresh_views_and_invalidates_cancelled_activity(world: World) -> None:
+    viewer = world.user()
+    first_id, second_id = world.activities([soon(10), soon(11)])
+    first = world.get(viewer)
+    with Session(get_engine()) as session, session.begin():
+        session.get_one(Activity, first_id).title = "Updated hall session"
+    reused = world.get(viewer)
+    assert reused["recommendation_id"] == first["recommendation_id"]
+    assert reused["items"][0]["activity"]["title"] == "Updated hall session"
+    with Session(get_engine()) as session, session.begin():
+        cancelled = session.get_one(Activity, first_id)
+        cancelled.status = "cancelled"
+        cancelled.cancelled_at = datetime.now(UTC)
+    reranked = world.get(viewer)
+    assert _ids(reranked) == [second_id]
+    assert reranked["recommendation_id"] != first["recommendation_id"]
+    assert _request_count(viewer) == 2
+
+
+def test_reuse_invalidates_when_home_area_changes(world: World) -> None:
+    viewer = world.user()
+    world.activities([soon(10)])
+    first = world.get(viewer)
+    with Session(get_engine()) as session, session.begin():
+        session.get_one(User, viewer).home_area_id = None
+    second = world.get(viewer)
+    assert second["items"] == []
+    assert second["recommendation_id"] != first["recommendation_id"]
+
+
+def test_withdrawal_waits_for_an_inflight_snapshot(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    viewer = world.user()
+    consent = _consent(world, viewer, "research")
+    world.activities([soon(10)])
+    writing, release, deleting = Event(), Event(), Event()
+    add_request = recommend_repository.add_request
+
+    def paused(*args: Any, **kwargs: Any) -> UUID:
+        writing.set()
+        assert release.wait(timeout=10)
+        return add_request(*args, **kwargs)
+
+    def withdraw() -> int:
+        deleting.set()
+        status: int = world.client.delete(
+            f"/api/v1/consents/{consent}", headers=world.headers(viewer)
+        ).status_code
+        return status
+
+    monkeypatch.setattr(recommend_repository, "add_request", paused)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        serve = pool.submit(world.get, viewer)
+        try:
+            assert writing.wait(timeout=10)
+            deletion = pool.submit(withdraw)
+            assert deleting.wait(timeout=10)
+            with pytest.raises(TimeoutError):
+                deletion.result(timeout=0.25)
+        finally:
+            release.set()
+        result = serve.result(timeout=10)
+        assert deletion.result(timeout=10) == 204
+    assert result["items"][0]["impression_id"] is not None
+    assert _request_count(viewer) == 0
+    assert _candidates(result["recommendation_id"]) == []
+    assert _impressions(result["recommendation_id"]) == []
 
 
 EVENTS = f"{PATH}/events"
@@ -669,6 +832,7 @@ def test_logged_rows_reproduce_hand_computed_metrics(world: World) -> None:
     a, b, c = world.activities([soon(30), soon(31), soon(32)])
     first = world.get(viewer)
     (d,) = world.activities([soon(29)])
+    _age_request(first["recommendation_id"])
     second = world.get(viewer)
     assert (_ids(first), _ids(second)) == ([a, b, c], [d, a, b, c])
 
@@ -682,15 +846,22 @@ def test_logged_rows_reproduce_hand_computed_metrics(world: World) -> None:
     def event(body: dict[str, Any], activity: UUID, kind: str) -> dict[str, str]:
         return _event(by_activity[(body["recommendation_id"], str(activity))], kind, at)
 
-    assert _post(world, viewer, [
-        event(first, a, "view"),
-        event(first, b, "view"),
-        event(first, b, "click"),
-        event(second, d, "view"),
-        event(second, d, "click"),
-        event(second, a, "click"),  # clicked without a qualifying view
-        event(second, b, "view"),
-    ]) == 204
+    assert (
+        _post(
+            world,
+            viewer,
+            [
+                event(first, a, "view"),
+                event(first, b, "view"),
+                event(first, b, "click"),
+                event(second, d, "view"),
+                event(second, d, "click"),
+                event(second, a, "click"),  # clicked without a qualifying view
+                event(second, b, "view"),
+            ],
+        )
+        == 204
+    )
 
     lists = []
     with Session(get_engine()) as session:
@@ -768,10 +939,23 @@ def test_0016_upgrades_from_empty_and_downgrades(scratch: tuple[Connection, Conf
     conn.execute(impression, served)
     conn.commit()
     with pytest.raises(IntegrityError):
-        conn.execute(
-            text("UPDATE recommendation_requests SET config_hash = repeat('G', 64)")
-        )
+        conn.execute(text("UPDATE recommendation_requests SET config_hash = repeat('G', 64)"))
     conn.rollback()
+
+    command.upgrade(config, "0017_recommendation_reuse")
+    conn.commit()
+    legacy = conn.execute(
+        text("SELECT candidate_count, params_hash FROM recommendation_requests WHERE id = :id"),
+        {"id": request},
+    ).one()
+    assert legacy == (1, None)
+    index = conn.scalar(
+        text("SELECT to_regclass('ix_recommendation_requests_user_params_generated')")
+    )
+    assert index is not None
+    conn.commit()
+    command.downgrade(config, "0016_recommendations")
+    conn.commit()
 
     conn.execute(text("DELETE FROM activities WHERE id = :id"), {"id": activity})
     assert conn.execute(text("SELECT count(*) FROM recommendation_candidates")).scalar_one() == 0

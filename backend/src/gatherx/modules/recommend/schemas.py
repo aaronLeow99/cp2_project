@@ -8,9 +8,9 @@ from gatherx.modules.activities.schemas import ActivityView
 
 
 class RecommendationItem(BaseModel):
-    """One served card. Send `impression_id` back with view and click events (§11.2)."""
+    """Send view and click events only when the served card has an impression ID."""
 
-    impression_id: UUID
+    impression_id: UUID | None
     position: int
     activity: ActivityView
 

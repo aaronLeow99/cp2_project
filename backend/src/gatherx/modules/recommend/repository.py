@@ -1,9 +1,10 @@
 from collections.abc import Sequence
 from datetime import datetime
+from hashlib import sha256
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import Integer, delete, func, literal, select, update
 from sqlalchemy.orm import Session
 
 from gatherx.ml.recommend.ranker import Ranked
@@ -14,6 +15,44 @@ from gatherx.modules.recommend.models import (
 )
 
 
+def lock_requests(session: Session, user_id: UUID) -> None:
+    """Serialize reuse per user in PostgreSQL's two-integer advisory key space."""
+    digest = sha256(b"gatherx:recommend:" + user_id.bytes).digest()
+    left = int.from_bytes(digest[:4], "big", signed=True)
+    right = int.from_bytes(digest[4:8], "big", signed=True)
+    session.execute(
+        select(func.pg_advisory_xact_lock(literal(left, Integer), literal(right, Integer)))
+    )
+
+
+def recent_request(
+    session: Session, user_id: UUID, params_hash: str, cutoff: datetime
+) -> tuple[UUID, int] | None:
+    return (
+        session.execute(
+            select(RecommendationRequest.id, RecommendationRequest.candidate_count)
+            .where(
+                RecommendationRequest.user_id == user_id,
+                RecommendationRequest.params_hash == params_hash,
+                RecommendationRequest.generated_at > cutoff,
+            )
+            .order_by(RecommendationRequest.generated_at.desc(), RecommendationRequest.id)
+            .limit(1)
+        )
+        .tuples()
+        .one_or_none()
+    )
+
+
+def read_impressions(session: Session, request_id: UUID) -> list[tuple[UUID, UUID]]:
+    rows = session.execute(
+        select(RecommendationImpression.id, RecommendationImpression.activity_id)
+        .where(RecommendationImpression.recommendation_request_id == request_id)
+        .order_by(RecommendationImpression.position)
+    ).tuples()
+    return list(rows)
+
+
 def add_request(
     session: Session,
     *,
@@ -21,6 +60,7 @@ def add_request(
     user_id: UUID,
     ranker_version: str,
     config_hash: str,
+    params_hash: str,
     feature_schema: str,
     candidate_count: int,
     context: dict[str, Any],
@@ -32,6 +72,7 @@ def add_request(
         user_id=user_id,
         ranker_version=ranker_version,
         config_hash=config_hash,
+        params_hash=params_hash,
         feature_schema=feature_schema,
         candidate_count=candidate_count,
         context=context,

@@ -1,8 +1,9 @@
 """For You (system_design §11, T-W2.02). Never observes RSVP writes (ADR 0014)."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
@@ -17,6 +18,7 @@ from gatherx.ml.recommend.ranker import (
     features,
 )
 from gatherx.modules.activities import service as activities
+from gatherx.modules.activities.schemas import ActivityStatus, ActivityView
 from gatherx.modules.activities.service import ActivityRsvpHooks
 from gatherx.modules.recommend import repository
 from gatherx.modules.recommend.schemas import (
@@ -33,6 +35,7 @@ from gatherx.modules.users.schemas import RankingProfile
 RANKER: Ranker = ChronologicalRanker()
 # Client clocks drift: accept this much before served_at or after now, then clamp.
 CLOCK_SKEW = timedelta(minutes=5)
+REUSE_WINDOW = timedelta(minutes=10)
 _COLUMNS = {RecommendationEventType.VIEW: "viewed_at", RecommendationEventType.CLICK: "clicked_at"}
 
 
@@ -60,13 +63,61 @@ def _pins(session: Session, profile: RankingProfile) -> tuple[list[UUID], str]:
     return prefs.category_ids, "interests" if prefs.category_ids else "none"
 
 
+def _response(
+    recommendation_id: UUID, views: Sequence[ActivityView], impressions: Sequence[UUID | None]
+) -> RecommendationList:
+    return RecommendationList(
+        recommendation_id=recommendation_id,
+        items=[
+            RecommendationItem(impression_id=impression, position=position, activity=view)
+            for position, (impression, view) in enumerate(zip(impressions, views, strict=True), 1)
+        ],
+    )
+
+
+def _reuse(
+    session: Session,
+    user_id: UUID,
+    params_hash: str,
+    now: datetime,
+    pins: list[UUID],
+    areas: Sequence[UUID],
+    rsvp_hooks: ActivityRsvpHooks,
+) -> RecommendationList | None:
+    previous = repository.recent_request(session, user_id, params_hash, now - REUSE_WINDOW)
+    if previous is None:
+        return None
+    recommendation_id, candidate_count = previous
+    rows = repository.read_impressions(session, recommendation_id)
+    if len(rows) != min(K, candidate_count):
+        # Deleting an activity cascades to its impressions.
+        return None
+    ids = [activity_id for _, activity_id in rows]
+    views = activities.activity_views(session, user_id, ids, rsvp_hooks)
+    if len(views) != len(ids) or any(
+        view.status != ActivityStatus.PUBLISHED
+        or view.starts_at <= now
+        or view.organiser_id == user_id
+        or view.category_id not in pins
+        or view.venue.area_id not in areas
+        for view in views
+    ):
+        return None
+    if rsvp.joined_in(session, user_id, ids):
+        return None
+    return _response(recommendation_id, views, [impression_id for impression_id, _ in rows])
+
+
 def recommend(
     session: Session, user_id: UUID, request_id: str, rsvp_hooks: ActivityRsvpHooks
 ) -> RecommendationList:
-    """Rank, record the request, its candidates and impressions, and return the top K."""
+    """Serve the top K and record research data only with active consent."""
     with session.begin():
         if "participant" not in users.get_account_roles(session, user_id):
             raise RecommendationPermissionDenied
+        has_consent = users.lock_research_consent(session, user_id)
+        if has_consent:
+            repository.lock_requests(session, user_id)
         now = datetime.now(UTC)
         profile = users.ranking_profile(session, user_id)
         pins, pins_source = _pins(session, profile)
@@ -75,6 +126,20 @@ def recommend(
             if profile.home_area_id is not None
             else []
         )
+        snapshot_context = _context(profile, pins, pins_source)
+        ranker_config_hash = config_hash(RANKER.config)
+        params_hash = config_hash(
+            {
+                **snapshot_context,
+                "ranker_version": RANKER.version,
+                "config_hash": ranker_config_hash,
+                "feature_schema": FEATURE_SCHEMA,
+            }
+        )
+        if has_consent:
+            reused = _reuse(session, user_id, params_hash, now, pins, areas, rsvp_hooks)
+            if reused is not None:
+                return reused
         eligible = activities.recommendation_candidates(session, pins, areas, now)
         # §11.1: never recommend what the user hosts or has already joined (chronological-v1).
         hosted = {activity.id for activity in eligible if activity.organiser_id == user_id}
@@ -108,16 +173,26 @@ def recommend(
         ]
         ranked = RANKER.rank(context, candidates)
         kept, served = ranked[:CANDIDATE_CAP], ranked[:K]
+        views = activities.activity_views(
+            session, user_id, [row.activity_id for row in served], rsvp_hooks
+        )
+        if not has_consent:
+            # Keep the response identifier in the existing shape without storing it.
+            return _response(uuid4(), views, [None] * len(views))
         by_id = {candidate.activity_id: candidate for candidate in candidates}
         recommendation_id = repository.add_request(
             session,
             request_id=request_id,
             user_id=user_id,
             ranker_version=RANKER.version,
-            config_hash=config_hash(RANKER.config),
+            config_hash=ranker_config_hash,
+            params_hash=params_hash,
             feature_schema=FEATURE_SCHEMA,
             candidate_count=len(ranked),
-            context=_context(profile, pins, pins_source, len(hosted), len(joined)),
+            context={
+                **snapshot_context,
+                "excluded": {"hosted": len(hosted), "joined": len(joined)},
+            },
             generated_at=now,
         )
         repository.add_candidates(
@@ -127,25 +202,11 @@ def recommend(
             {row.activity_id: features(context, by_id[row.activity_id]) for row in kept},
         )
         impressions = repository.add_impressions(session, recommendation_id, served, now)
-        views = activities.activity_views(
-            session, user_id, [row.activity_id for row in served], rsvp_hooks
-        )
-        return RecommendationList(
-            recommendation_id=recommendation_id,
-            items=[
-                RecommendationItem(impression_id=impression, position=position, activity=view)
-                for position, (impression, view) in enumerate(
-                    zip(impressions, views, strict=True), start=1
-                )
-            ],
-        )
+        return _response(recommendation_id, views, impressions)
 
 
-def _context(
-    profile: RankingProfile, pins: list[UUID], pins_source: str, hosted: int, joined: int
-) -> dict[str, Any]:
+def _context(profile: RankingProfile, pins: list[UUID], pins_source: str) -> dict[str, Any]:
     return {
-        "excluded": {"hosted": hosted, "joined": joined},
         "home_area_id": str(profile.home_area_id) if profile.home_area_id else None,
         "pins": [str(pin) for pin in pins],
         "pins_source": pins_source,
