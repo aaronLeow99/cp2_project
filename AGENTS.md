@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rules for AI coding agents (Codex) in the GatherX repo. Loaded every session. Keep it short.
+Rules for AI coding agents (Codex, Claude Code, Antigravity) in the GatherX repo. Loaded every session. Keep it short.
 
 ## 1. Project
 
@@ -23,13 +23,16 @@ Code, PLAN and design disagree: stop and ask. Read only the sections the task re
 
 ## 3. Work loop
 
-1. Take the task the user names, or "Next" in PLAN.md.
+1. Take the task the user names, or "Next" in PLAN.md. Start a short branch from an up-to-date
+   `main` (`web/t-wX.YY`, `fix/<topic>`, or `docs/<topic>`).
 2. Read its acceptance and referenced sections. **Read the existing code it touches first.**
 3. Reply with a short plan (files, tests, risks, questions). Wait for approval unless told "go ahead".
 4. Implement in small steps (aim < 300 changed lines). Extend existing code; do not rewrite working code.
 5. Run checks (section 5). Never weaken, skip or delete a test.
 6. Update PLAN.md: status, one Session log line, open items under Known issues.
-7. Stop.
+7. Open a PR to `main`. The user merges after CI passes, using **Create a merge commit** to
+   preserve the branch history.
+8. Stop and report the result.
 
 Stop and ask for approval before adding anything outside the approved scope, including features,
 fields, UI elements, dependencies, or behavior changes. Wait for approval before making the
@@ -149,6 +152,8 @@ change; schema change outside the task; CI or deploy edits; deleting, moving or 
 Never: edit `frontend/mobile/`; commit secrets, `.env`, participant data, raw Kaggle data or model
 artifacts; touch production; force-push; disable tests; log tokens, passwords or precise locations
 (INV-16); add microservices, Kubernetes, Kafka, GraphQL, async SQLAlchemy, maps, payments, trackers.
+
+Never push to `main` or delete a branch the user has not named.
 
 ## 12. Definition of done
 
