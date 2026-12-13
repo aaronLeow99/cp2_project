@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from gatherx.core.database import get_engine
 from gatherx.outbox import repository
 from gatherx.outbox.repository import Claim, Queue
+from gatherx.outbox.repository import enqueue as enqueue
 
 logger = structlog.get_logger()
 
@@ -21,16 +22,16 @@ def dispatch(
     consume: Consumer,
     *,
     batch_size: int = 25,
-    delivery: bool = False,
+    kind: str | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> int:
     """Run consumers after releasing the claims transaction."""
     with Session(get_engine()) as session, session.begin():
-        repository.recover_expired(session, queue, now(), delivery=delivery)
+        repository.recover_expired(session, queue, now(), kind=kind)
     processed = 0
     for _ in range(batch_size):
         with Session(get_engine()) as session, session.begin():
-            claim = repository.claim_next(session, queue, now(), delivery=delivery)
+            claim = repository.claim_next(session, queue, now(), kind=kind)
         if claim is None:
             break
         error = None

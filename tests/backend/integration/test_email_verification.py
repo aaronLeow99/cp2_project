@@ -67,7 +67,7 @@ class Flow:
     def deliver(self) -> list[tuple[str, str, str]]:
         """Run the delivery drain; return (recipient, page, token) for each new email."""
         start = len(self.sent)
-        dispatch.drain_push()
+        dispatch.drain_email()
         found = []
         for message in self.sent[start:]:
             match = LINK.search(message.get_content())

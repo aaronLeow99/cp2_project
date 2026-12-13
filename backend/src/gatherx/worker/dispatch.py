@@ -59,11 +59,12 @@ def _activity_event(claim: Claim) -> None:
     publish_activity_event(claim)
 
 
-def _deliver(claim: Claim) -> None:
-    if claim.kind == "email.send":
-        auth_service.deliver_email(UUID(str(claim.payload["token_id"])), get_signing_key())
-    else:
-        notifications_service.send(UUID(str(claim.payload["notification_id"])), claim.attempts)
+def _deliver_push(claim: Claim) -> None:
+    notifications_service.send(UUID(str(claim.payload["notification_id"])), claim.attempts)
+
+
+def _deliver_email(claim: Claim) -> None:
+    auth_service.deliver_email(UUID(str(claim.payload["token_id"])), get_signing_key())
 
 
 def _poll_receipt(claim: Claim) -> None:
@@ -74,8 +75,12 @@ def _poll_receipt(claim: Claim) -> None:
 
 
 def drain_push() -> int:
-    return dispatch(Queue.OUTBOX, _deliver, delivery=True)
+    return dispatch(Queue.OUTBOX, _deliver_push, kind="notification.send")
+
+
+def drain_email() -> int:
+    return dispatch(Queue.OUTBOX, _deliver_email, kind="email.send")
 
 
 def drain_receipts() -> int:
-    return dispatch(Queue.SCHEDULED, _poll_receipt, delivery=True)
+    return dispatch(Queue.SCHEDULED, _poll_receipt, kind="receipt_check")
