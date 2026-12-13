@@ -88,7 +88,7 @@ def read_attendance(
 ) -> AttendancePage:
     with session.begin():
         activities.require_roster_access(session, activity_id, user_id)
-        activity = activities.lock_for_rsvp(session, activity_id)
+        activity = activities.read_for_rsvp(session, activity_id)
         now = datetime.now(UTC)
         rows = rsvps.attendance_bookings(
             session,

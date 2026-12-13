@@ -1,5 +1,5 @@
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -23,16 +23,14 @@ def join_lock_key(user_id: UUID) -> int:
 
 
 def lock_user_joins(session: Session, user_id: UUID) -> None:
-    """Queue this user's joins: wait for, then hold until the transaction ends, their join lock.
-
-    Two joins by one user for overlapping activities lock different activity rows, so nothing
-    orders them. Both insert into `rsvps`, each finds the other's uncommitted row in
-    `ex_rsvps_user_time_range` and waits for it, and PostgreSQL ends one with a deadlock (40P01),
-    which was a 500. Behind this lock the second join meets the first one's committed row and
-    gets RSVP_TIME_CONFLICT. Take it before any activity row lock, so the order is always
-    user, then activity.
-    """
+    """Hold this user's RSVP advisory lock until the transaction ends (L1)."""
     session.execute(select(func.pg_advisory_xact_lock(literal(join_lock_key(user_id), BigInteger))))
+
+
+def lock_rsvp_users(session: Session, user_ids: Iterable[UUID]) -> None:
+    """Acquire user locks in ascending advisory key order after the activity row lock."""
+    for user_id in sorted(set(user_ids), key=join_lock_key):
+        lock_user_joins(session, user_id)
 
 
 def get_by_activity_user(session: Session, activity_id: UUID, user_id: UUID) -> Rsvp | None:
@@ -78,9 +76,7 @@ def counts_for(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tup
     return found
 
 
-def active_activity_ids(
-    session: Session, user_id: UUID, activity_ids: Sequence[UUID]
-) -> set[UUID]:
+def active_activity_ids(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
     if not activity_ids:
         return set()
     return set(

@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
+from gatherx.core.transactions import retry_on_deadlock
 from gatherx.modules.activities import repository
 from gatherx.modules.activities.exceptions import (
     ActivityCancelled,
@@ -80,6 +81,13 @@ class ActivityRsvpHooks:
 
 def lock_for_rsvp(session: Session, activity_id: UUID) -> RsvpActivity:
     activity = repository.lock_activity(session, activity_id)
+    if activity is None:
+        raise ActivityNotFound
+    return _rsvp_activity(activity)
+
+
+def read_for_rsvp(session: Session, activity_id: UUID) -> RsvpActivity:
+    activity = repository.find_activity(session, activity_id)
     if activity is None:
         raise ActivityNotFound
     return _rsvp_activity(activity)
@@ -232,6 +240,7 @@ def _lock_current(session: Session, user_id: UUID, activity_id: UUID, version: i
     return activity
 
 
+@retry_on_deadlock
 def update_activity(
     session: Session,
     user_id: UUID,
@@ -291,6 +300,7 @@ def update_activity(
         return _view_by_id(session, activity.id, rsvp_hooks)
 
 
+@retry_on_deadlock
 def transition_activity(
     session: Session,
     user_id: UUID,
