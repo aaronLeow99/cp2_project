@@ -133,20 +133,28 @@ function CardGrid({ activities }: { activities: Activity[] }) {
   );
 }
 
-class PickedErrorBoundary extends Component<
-  { children: ReactNode; fallback: (reset: () => void) => ReactNode },
-  { failed: boolean }
-> {
+type PickedErrorBoundaryProps = {
+  children: ReactNode;
+  fallback: ReactNode;
+  data: ReturnType<typeof useRecommendations>["data"];
+};
+
+class PickedErrorBoundary extends Component<PickedErrorBoundaryProps, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
+  componentDidUpdate(previous: PickedErrorBoundaryProps) {
+    // The refetch promise can resolve before React receives the new query data.
+    if (this.state.failed && previous.data !== this.props.data) {
+      this.setState({ failed: false });
+    }
+  }
+
   render() {
-    return this.state.failed
-      ? this.props.fallback(() => this.setState({ failed: false }))
-      : this.props.children;
+    return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
 
@@ -156,12 +164,13 @@ function PickedSection({ area, onSeeNearby }: { area: string; onSeeNearby: () =>
   return (
     <Section title={t("home:sections.picked")}>
       <PickedErrorBoundary
-        fallback={(reset) => (
+        data={picks.data}
+        fallback={
           <Failed
             message={t("errors:home.recommendationsFailed")}
-            onRetry={() => void picks.refetch().then(reset)}
+            onRetry={() => void picks.refetch()}
           />
-        )}
+        }
       >
         <PickedCards area={area} onSeeNearby={onSeeNearby} picks={picks} />
       </PickedErrorBoundary>

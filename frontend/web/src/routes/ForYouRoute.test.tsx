@@ -1,3 +1,4 @@
+import { defaultScheduler, notifyManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -296,10 +297,17 @@ describe("ForYouRoute", () => {
         }
         await user.click(screen.getByRole("tab", { name: "For You" }));
         await within(screen.getByRole("region", { name: "Picked for you" })).findByRole("alert");
+        if (failure === "malformed") {
+          // Resolving refetch and notifying its React observer are separate steps.
+          notifyManager.setScheduler((notify) => {
+            setTimeout(notify, 50);
+          });
+        }
         fail = false;
         await user.click(screen.getByRole("button", { name: "Retry" }));
         expect(await screen.findByRole("link", { name: /Recovered pick/ })).toBeVisible();
       } finally {
+        if (failure === "malformed") notifyManager.setScheduler(defaultScheduler);
         expectedReactError?.mockRestore();
       }
     },

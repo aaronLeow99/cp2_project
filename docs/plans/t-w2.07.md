@@ -31,3 +31,6 @@ Harden the W2 baseline before T-W2.06. Start from main merge `7b85d9e`, where fo
   is 207.03 kB gzip.
 - Existing failed work rows use their last recorded eligibility time for retention. New failed
   work rows record their failure time. RSVP idempotency receipts expire after seven days.
+- Main CI for PR #4 exposed a timing race in Retry after a malformed recommendation response.
+  Delaying React Query observer notifications reproduced the failure locally. After the fix,
+  377 Web tests passed and initial JS measured 207.04 kB gzip against the 250 kB budget.
