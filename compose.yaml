@@ -45,7 +45,7 @@ services:
     build: ./backend
     image: gatherx-backend:dev
     command: ["celery", "-A", "gatherx.worker.celery_app", "worker",
-              "-Q", "default,notifications,compute", "--loglevel=INFO"]
+              "-Q", "default,notifications,compute,email", "--loglevel=INFO"]
     environment: &backend-env
       DATABASE_URL: postgresql+psycopg://gatherx:${POSTGRES_PASSWORD}@postgres:5432/gatherx
       REDIS_URL: redis://redis:6379/0

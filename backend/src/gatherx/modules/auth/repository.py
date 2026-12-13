@@ -1,10 +1,42 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session, aliased
 
 from gatherx.modules.auth.models import EmailToken, RefreshToken
+
+
+def purge_expired_token_batch(session: Session, cutoff: datetime, limit: int) -> int:
+    email_ids = (
+        select(EmailToken.id)
+        .where(EmailToken.expires_at <= cutoff)
+        .order_by(EmailToken.expires_at, EmailToken.id)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+    )
+    email_count = len(
+        session.scalars(
+            delete(EmailToken).where(EmailToken.id.in_(email_ids)).returning(EmailToken.id)
+        ).all()
+    )
+
+    # A replacement can be removed after the rows pointing at it have gone.
+    older = aliased(RefreshToken)
+    referenced = select(older.id).where(older.replaced_by_id == RefreshToken.id).exists()
+    refresh_ids = (
+        select(RefreshToken.id)
+        .where(RefreshToken.expires_at <= cutoff, ~referenced)
+        .order_by(RefreshToken.expires_at, RefreshToken.id)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+    )
+    refresh_count = len(
+        session.scalars(
+            delete(RefreshToken).where(RefreshToken.id.in_(refresh_ids)).returning(RefreshToken.id)
+        ).all()
+    )
+    return email_count + refresh_count
 
 
 def get_refresh_user_id(session: Session, token_hash: str) -> UUID | None:

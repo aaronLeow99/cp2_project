@@ -1121,15 +1121,12 @@ export interface components {
         };
         /**
          * RecommendationItem
-         * @description One served card. Send `impression_id` back with view and click events (§11.2).
+         * @description Send view and click events only when the served card has an impression ID.
          */
         RecommendationItem: {
             activity: components["schemas"]["ActivityView"];
-            /**
-             * Impression Id
-             * Format: uuid
-             */
-            impression_id: string;
+            /** Impression Id */
+            impression_id: string | null;
             /** Position */
             position: number;
         };
@@ -1321,6 +1318,11 @@ export interface components {
             id: string;
             /** Latitude */
             latitude: number;
+            /**
+             * Location Precision
+             * @enum {string}
+             */
+            location_precision: "exact" | "area";
             /** Longitude */
             longitude: number;
             /** Name */

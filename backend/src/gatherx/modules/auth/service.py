@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from gatherx.core.config import get_settings
 from gatherx.core.database import get_engine
 from gatherx.core.security import AuthUnavailable, InvalidCredentials, issue_access_token
-from gatherx.integrations import smtp
+from gatherx.integrations import smtp, task_queue
 from gatherx.modules.auth import repository
 from gatherx.modules.auth.exceptions import InvalidEmailToken, RateLimited
 from gatherx.modules.auth.models import EmailToken, RefreshToken
@@ -27,6 +27,7 @@ from gatherx.outbox.repository import enqueue_email
 
 _PASSWORDS = PasswordHash.recommended()
 _REFRESH_LIFETIME = timedelta(days=30)
+_TOKEN_RETENTION = timedelta(days=7)
 EmailPurpose = Literal["verify_email", "reset_password"]
 EMAIL_LIFETIMES: dict[EmailPurpose, timedelta] = {
     "verify_email": timedelta(hours=24),
@@ -75,30 +76,44 @@ def register(session: Session, data: Registration, secret: str, request_id: str)
     password_hash = _PASSWORDS.hash(data.password.get_secret_value())
     with session.begin():
         user_id = users.create_account(session, data.email, password_hash, data.display_name)
-        if user_id is not None:
-            issue_email_token(
-                session, user_id, "verify_email", secret, datetime.now(UTC), request_id
-            )
+        if user_id is None:
+            return
+        issue_email_token(session, user_id, "verify_email", secret, datetime.now(UTC), request_id)
+    task_queue.kick_email(request_id)
 
 
 def resend_verification(session: Session, email: str, secret: str, request_id: str) -> None:
     """Same outcome for every address: mail goes only to an active, unverified account."""
     with session.begin():
         account = users.read_credentials(session, email)
-        if account is not None and account.active and not account.email_verified:
-            issue_email_token(
-                session, account.id, "verify_email", secret, datetime.now(UTC), request_id
-            )
+        if account is None or not account.active or account.email_verified:
+            return
+        issue_email_token(
+            session, account.id, "verify_email", secret, datetime.now(UTC), request_id
+        )
+    task_queue.kick_email(request_id)
 
 
 def forgot_password(session: Session, email: str, secret: str, request_id: str) -> None:
     """Same outcome for every address: a reset link goes only to an active account."""
     with session.begin():
         account = users.read_credentials(session, email)
-        if account is not None and account.active:
-            issue_email_token(
-                session, account.id, "reset_password", secret, datetime.now(UTC), request_id
-            )
+        if account is None or not account.active:
+            return
+        issue_email_token(
+            session, account.id, "reset_password", secret, datetime.now(UTC), request_id
+        )
+    task_queue.kick_email(request_id)
+
+
+def purge_expired_tokens(session: Session, now: datetime) -> int:
+    total = 0
+    while True:
+        with session.begin():
+            removed = repository.purge_expired_token_batch(session, now - _TOKEN_RETENTION, 1000)
+        if not removed:
+            return total
+        total += removed
 
 
 def verify_email(session: Session, raw_token: str) -> None:

@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -66,6 +66,7 @@ class VenueView(BaseModel):
     address: NonBlank | None
     latitude: Latitude
     longitude: Longitude
+    location_precision: Literal["exact", "area"]
 
 
 class ActivityFields(BaseModel):

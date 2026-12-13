@@ -254,6 +254,25 @@ def read_active_consents(session: Session, user_id: UUID) -> list[ConsentRecord]
     )
 
 
+def lock_research_consent(session: Session, user_id: UUID) -> bool:
+    # Withdrawal locks the user first. Take the same lock order as withdrawal, including
+    # the key-share lock that a recommendation insert would otherwise take at its FK check.
+    session.execute(
+        select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True)
+    )
+    records = session.scalars(
+        select(ConsentRecord.id)
+        .where(
+            ConsentRecord.user_id == user_id,
+            ConsentRecord.consent_type == "research",
+            ConsentRecord.withdrawn_at.is_(None),
+        )
+        .order_by(ConsentRecord.id)
+        .with_for_update(read=True)
+    ).all()
+    return bool(records)
+
+
 def withdraw_consent(session: Session, user_id: UUID, consent_id: UUID) -> str | None:
     """The withdrawn consent's type, or None when the user has no such consent."""
     return session.scalar(

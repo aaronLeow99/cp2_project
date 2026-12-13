@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS
 from gatherx.core.security import InvalidCredentials
+from gatherx.core.transactions import retry_on_deadlock
 from gatherx.modules.activities.exceptions import (
     ActivityCancelled,
     ActivityNotFound,
@@ -173,6 +174,17 @@ def _change(
     return previous
 
 
+def _lock_waitlist(session: Session, activity: RsvpActivity) -> None:
+    repository.lock_rsvp_users(
+        session,
+        (
+            row.user_id
+            for row in repository.active_rsvps(session, activity.id)
+            if row.status == RsvpStatus.WAITLISTED
+        ),
+    )
+
+
 def _promote(
     session: Session,
     activity: RsvpActivity,
@@ -204,6 +216,7 @@ def _promote(
                 raise
 
 
+@retry_on_deadlock
 def join(
     session: Session,
     activity_id: UUID,
@@ -213,9 +226,8 @@ def join(
     request_id: str,
 ) -> RsvpView:
     with _transaction(session):
-        # First, before the activity row lock: one user's joins run one at a time (INV-03).
-        repository.lock_user_joins(session, user_id)
         activity = lock_for_rsvp(session, activity_id)
+        repository.lock_user_joins(session, user_id)
         _participant(session, user_id)
         # system_design §15.1: joining needs a verified email (EMAIL_NOT_VERIFIED, 403).
         require_verified_email(session, user_id)
@@ -258,6 +270,7 @@ def join(
         return result
 
 
+@retry_on_deadlock
 def accept(
     session: Session,
     rsvp_id: UUID,
@@ -269,6 +282,7 @@ def accept(
     with _transaction(session):
         activity, rsvp = _owned(session, rsvp_id, user_id)
         _participant(session, user_id)
+        repository.lock_user_joins(session, user_id)
         receipt = repository.claim_receipt(session, user_id, "accept", key, rsvp_id, version)
         replay = _replay(receipt, rsvp_id, version)
         if replay is not None:
@@ -292,6 +306,7 @@ def accept(
         return result
 
 
+@retry_on_deadlock
 def cancel(
     session: Session, rsvp_id: UUID, user_id: UUID, version: int, request_id: str
 ) -> RsvpView:
@@ -304,12 +319,16 @@ def cancel(
         if rsvp.version != version:
             raise InvalidRsvpTransition
         now = datetime.now(UTC)
-        previous = _change(session, rsvp, RsvpEvent.CANCEL, now, request_id, actor=user_id)
-        if previous in OCCUPIED:
+        promote = rsvp.status in OCCUPIED
+        if promote:
+            _lock_waitlist(session, activity)
+        _change(session, rsvp, RsvpEvent.CANCEL, now, request_id, actor=user_id)
+        if promote:
             _promote(session, activity, now, request_id)
         return RsvpView.model_validate(rsvp)
 
 
+@retry_on_deadlock
 def expire(
     session: Session,
     activity_id: UUID,
@@ -329,6 +348,7 @@ def expire(
         ):
             return
         now = datetime.now(UTC)
+        _lock_waitlist(session, activity)
         _change(session, rsvp, RsvpEvent.EXPIRE, now, request_id)
         _promote(session, activity, now, request_id)
 
@@ -405,6 +425,14 @@ def change_activity(
     if proposed.waitlist_capacity < waiting:
         raise CapacityBelowWaitlist
     time_changed = previous.time_range != proposed.time_range
+    promote = proposed.status == ActivityStatus.PUBLISHED and (
+        time_changed or proposed.max_players > previous.max_players
+    )
+    if time_changed or promote:
+        locked_statuses = ACTIVE if time_changed else {RsvpStatus.WAITLISTED}
+        repository.lock_rsvp_users(
+            session, (row.user_id for row in rows if row.status in locked_statuses)
+        )
     if time_changed:
         for row in rows:
             _reschedule(session, row, proposed, actor, request_id, now)
@@ -414,9 +442,7 @@ def change_activity(
             if row.status == RsvpStatus.CONFIRMED:
                 repository.cancel_reminders(session, row)
                 repository.schedule_reminders(session, row, proposed.schedule_version, now)
-    if proposed.status == ActivityStatus.PUBLISHED and (
-        time_changed or proposed.max_players > previous.max_players
-    ):
+    if promote:
         _promote(session, proposed, now, request_id, fill=True)
 
 
@@ -430,6 +456,17 @@ def withdraw_active(
     """Withdraw RSVPs using the caller's transaction and activity row lock."""
     for rsvp in repository.active_rsvps(session, activity_id):
         _change(session, rsvp, RsvpEvent.WITHDRAW, now, request_id, actor=actor_id)
+
+
+def purge_expired_receipts(session: Session, now: datetime) -> int:
+    total = 0
+    cutoff = now - timedelta(days=7)
+    while True:
+        with session.begin():
+            removed = repository.purge_receipt_batch(session, cutoff, 1000)
+        if not removed:
+            return total
+        total += removed
 
 
 def reminder_recipient(

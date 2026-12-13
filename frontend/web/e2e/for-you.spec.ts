@@ -66,6 +66,7 @@ function activity(index: number, title: string, category = 0, full = false) {
       area_id: AREA,
       latitude: 3.1,
       longitude: 101.7,
+      location_precision: "area",
     },
   };
 }
@@ -193,6 +194,60 @@ for (const width of [375, 768, 1440]) {
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
       expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+    });
+  }
+}
+
+for (const width of [375, 1440]) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`For You isolates a failed recommendation request at ${width}px in ${scheme}`, async ({
+      page,
+    }) => {
+      await mockBackend(page);
+      await page.route("**/api/v1/recommendations", (route) =>
+        route.fulfill({ status: 500, json: { error: { code: "INTERNAL_ERROR", message: "x" } } }),
+      );
+      await page.route("**/api/v1/users/me/rsvps?*", (route) =>
+        route.fulfill({
+          json: {
+            items: [
+              {
+                id: "fixture-rsvp",
+                activity_id: picks[2].id,
+                activity_title: "Upcoming board games",
+                activity_starts_at: picks[2].starts_at,
+                status: "confirmed",
+              },
+            ],
+            next_cursor: null,
+          },
+        }),
+      );
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      const picked = page.getByRole("region", { name: "Picked for you" });
+      await expect(picked.getByRole("alert")).toHaveText("Could not load your picks.");
+      await expect(picked.getByRole("button", { name: "Retry" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Badminton" }).getByRole("link")).toHaveCount(
+        1,
+      );
+      if (width === 1440) {
+        await expect(page.getByRole("link", { name: /Upcoming board games/ })).toBeVisible();
+      }
+      const result = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(result.violations.map((violation) => violation.id)).toEqual([]);
+      const screenshots = process.env.T_W207_SCREENSHOTS_DIR;
+      if (screenshots) {
+        await page.screenshot({
+          path: `${screenshots}/for-you-error-${width}-${scheme}.png`,
+          fullPage: true,
+        });
+      }
+      await page.getByRole("tab", { name: "Nearby" }).click();
+      await expect(page.getByRole("link", { name: /Doubles night/ })).toBeVisible();
     });
   }
 }

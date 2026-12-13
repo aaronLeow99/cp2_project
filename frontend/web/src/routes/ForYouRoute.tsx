@@ -1,6 +1,6 @@
 import { matchLocale } from "@gatherx/i18n";
 import { MapPin, Search } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { Component, useId, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
 import { Button } from "../components/ui/button";
@@ -133,9 +133,52 @@ function CardGrid({ activities }: { activities: Activity[] }) {
   );
 }
 
+class PickedErrorBoundary extends Component<
+  { children: ReactNode; fallback: (reset: () => void) => ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed
+      ? this.props.fallback(() => this.setState({ failed: false }))
+      : this.props.children;
+  }
+}
+
 function PickedSection({ area, onSeeNearby }: { area: string; onSeeNearby: () => void }) {
   const { t } = useAppTranslation();
   const picks = useRecommendations();
+  return (
+    <Section title={t("home:sections.picked")}>
+      <PickedErrorBoundary
+        fallback={(reset) => (
+          <Failed
+            message={t("errors:home.recommendationsFailed")}
+            onRetry={() => void picks.refetch().then(reset)}
+          />
+        )}
+      >
+        <PickedCards area={area} onSeeNearby={onSeeNearby} picks={picks} />
+      </PickedErrorBoundary>
+    </Section>
+  );
+}
+
+function PickedCards({
+  area,
+  onSeeNearby,
+  picks,
+}: {
+  area: string;
+  onSeeNearby: () => void;
+  picks: ReturnType<typeof useRecommendations>;
+}) {
+  const { t } = useAppTranslation();
   const impressions = useImpressions();
   const { byId } = useCategoryLookup();
   let body: ReactNode;
@@ -159,18 +202,18 @@ function PickedSection({ area, onSeeNearby }: { area: string; onSeeNearby: () =>
   else
     body = (
       <div className={GRID}>
-        {picks.data.items.map((item) => (
-          <div key={item.impression_id} ref={impressions.track(item.impression_id)}>
+        {picks.data.items.map(({ activity, impression_id: impressionId }) => (
+          <div key={activity.id} ref={impressionId ? impressions.track(impressionId) : undefined}>
             <ActivityCard
-              activity={item.activity}
-              category={byId.get(item.activity.category_id)}
-              onOpen={() => impressions.click(item.impression_id)}
+              activity={activity}
+              category={byId.get(activity.category_id)}
+              onOpen={impressionId ? () => impressions.click(impressionId) : undefined}
             />
           </div>
         ))}
       </div>
     );
-  return <Section title={t("home:sections.picked")}>{body}</Section>;
+  return body;
 }
 
 function CategorySection({ category, areaId }: { category: Category; areaId: string | undefined }) {

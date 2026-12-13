@@ -49,6 +49,7 @@ function activity(overrides: Partial<Schemas["ActivityView"]> = {}): Schemas["Ac
       address: null,
       latitude: 3.1,
       longitude: 101.6,
+      location_precision: "area",
     },
     ...overrides,
   };
