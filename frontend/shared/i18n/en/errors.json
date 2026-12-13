@@ -1,0 +1,44 @@
+{
+  "auth": {
+    "badCredentials": "Check your email or username and password and try again.",
+    "tooManyAttempts": "Too many attempts. Wait a minute and try again.",
+    "signInFailed": "Could not sign you in. Try again.",
+    "cookieNotKept": "The browser did not keep the session cookie.",
+    "registerInvalid": "Enter a valid email and a password of at least 12 characters.",
+    "registerFailed": "Could not create your account. Try again.",
+    "signOutFailed": "Could not sign you out. Try again.",
+    "linkUnusable": "This link is invalid, expired, or already used. Request a new one.",
+    "emailInvalid": "Enter a valid email address.",
+    "tooManyEmails": "Too many emails requested. Try again in 15 minutes.",
+    "requestFailed": "Could not send your request. Try again."
+  },
+  "session": {
+    "prepareFailed": "Could not prepare a secure browser session.",
+    "insecureContext": "Open GatherX on localhost or HTTPS and enable cookies.",
+    "profileFailed": "Could not load your account. Try again.",
+    "refreshFailed": "Could not refresh your session. Try again."
+  },
+  "categories": {
+    "loadFailed": "Could not load activity types."
+  },
+  "validation": {
+    "required": "Fill in this field.",
+    "tooLong": "This is too long.",
+    "email": "Enter a valid email address.",
+    "newPassword": "This password is too short.",
+    "username": "Use 3 to 20 lowercase letters, digits or underscores.",
+    "area": "Choose your area.",
+    "interests": "Choose 1 to 5 activities.",
+    "skill": "Choose your level."
+  },
+  "onboarding": {
+    "usernameTaken": "This username is not available. Try another.",
+    "saveFailed": "Could not save your profile. Try again.",
+    "regionsFailed": "Could not load the areas."
+  },
+  "home": {
+    "listFailed": "Could not load activities.",
+    "recommendationsFailed": "Could not load your picks.",
+    "nextFailed": "Could not load your next games."
+  }
+}

@@ -1,0 +1,216 @@
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
+
+from sqlalchemy.orm import Session
+
+from gatherx.modules.activities import service as activities
+from gatherx.modules.activities.exceptions import StaleActivityVersion
+from gatherx.modules.activities.schemas import ActivityStatus
+from gatherx.modules.checkin import repository
+from gatherx.modules.checkin.exceptions import (
+    AttendanceAlreadyRecorded,
+    AttendanceNotFound,
+    InvalidAttendanceEvidence,
+    StaleAttendance,
+    VerificationClosed,
+)
+from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
+from gatherx.modules.checkin.schemas import (
+    AttendanceEntry,
+    AttendancePage,
+    AttendanceResult,
+    AttendanceSource,
+    AttendanceStatus,
+    MarkRemainingPresent,
+    VerifyAttendance,
+)
+from gatherx.modules.rsvp import service as rsvps
+from gatherx.modules.users.service import get_display_names
+
+_VERIFICATION_WINDOW = timedelta(hours=24)
+
+
+def _deadline(activity: activities.RsvpActivity) -> datetime:
+    return activity.ends_at + _VERIFICATION_WINDOW
+
+
+def _verification_open(activity: activities.RsvpActivity, now: datetime) -> bool:
+    return activity.status == ActivityStatus.PUBLISHED and activity.ends_at <= now < _deadline(
+        activity
+    )
+
+
+def _record_labels(
+    session: Session,
+    labels: dict[UUID, AttendanceStatus],
+    previous: dict[UUID, AttendanceLabel],
+    source: AttendanceSource,
+    now: datetime,
+    *,
+    actor: UUID | None = None,
+    reason: str | None = None,
+) -> None:
+    for rsvp_id, label in labels.items():
+        old = previous.get(rsvp_id)
+        if source == "organiser":
+            if old is not None:
+                event = "correction"
+            else:
+                event = "verified_present" if label == "attended" else "verified_absent"
+            session.add(
+                AttendanceEvent(
+                    id=uuid4(),
+                    rsvp_id=rsvp_id,
+                    event_type=event,
+                    actor_id=actor,
+                    correction_reason=reason,
+                    recorded_at=now,
+                )
+            )
+        session.add(
+            AttendanceLabel(
+                id=uuid4(),
+                rsvp_id=rsvp_id,
+                label=label,
+                source=source,
+                label_version=old.label_version + 1 if old is not None else 1,
+                verified_by=actor,
+                verified_at=now if actor is not None else None,
+                supersedes_id=old.id if old is not None else None,
+                created_at=now,
+            )
+        )
+    rsvps.update_attendance_cache(session, {rsvp_id: label for rsvp_id, label in labels.items()})
+
+
+def read_attendance(
+    session: Session, activity_id: UUID, user_id: UUID, cursor: UUID | None, limit: int
+) -> AttendancePage:
+    with session.begin():
+        activities.require_roster_access(session, activity_id, user_id)
+        activity = activities.lock_for_rsvp(session, activity_id)
+        now = datetime.now(UTC)
+        rows = rsvps.attendance_bookings(
+            session,
+            activity_id,
+            cursor=cursor,
+            limit=limit,
+            cutoff=None
+            if activity.status == ActivityStatus.CANCELLED
+            else min(now, activity.ends_at),
+        )
+        labels = repository.latest_labels(session, {row.id for row in rows[:limit]})
+        names = get_display_names(session, {row.user_id for row in rows[:limit]})
+        items = []
+        for row in rows[:limit]:
+            label = labels.get(row.id)
+            items.append(
+                AttendanceEntry.model_validate(
+                    {
+                        "rsvp_id": row.id,
+                        "display_name": names[row.user_id],
+                        "label": label.label if label else "pending",
+                        "label_version": label.label_version if label else 0,
+                        "source": label.source if label else None,
+                        "verified_at": label.verified_at if label else None,
+                    }
+                )
+            )
+        return AttendancePage(
+            activity_version=activity.version,
+            activity_status=activity.status,
+            verification_opens_at=activity.ends_at,
+            verification_deadline=_deadline(activity),
+            verification_open=_verification_open(activity, now),
+            items=items,
+            next_cursor=rows[limit - 1].id if len(rows) > limit else None,
+        )
+
+
+def verify_attendance(
+    session: Session,
+    activity_id: UUID,
+    user_id: UUID,
+    data: VerifyAttendance | MarkRemainingPresent,
+) -> AttendanceResult:
+    with session.begin():
+        activities.require_roster_access(session, activity_id, user_id)
+        activity = activities.lock_for_rsvp(session, activity_id)
+        now = datetime.now(UTC)
+        if activity.version != data.activity_version:
+            raise StaleActivityVersion
+        if not _verification_open(activity, now):
+            raise VerificationClosed
+        ids = {
+            row.id
+            for row in rsvps.attendance_bookings(session, activity_id, cutoff=activity.ends_at)
+        }
+        if isinstance(data, MarkRemainingPresent):
+            previous = repository.latest_labels(session, ids)
+            labels: dict[UUID, AttendanceStatus] = dict.fromkeys(ids - previous.keys(), "attended")
+            _record_labels(session, labels, previous, "organiser", now, actor=user_id)
+            return AttendanceResult(updated=len(labels))
+        if data.rsvp_id not in ids:
+            raise AttendanceNotFound
+        previous = repository.latest_labels(session, {data.rsvp_id})
+        old = previous.get(data.rsvp_id)
+        if data.label_version != (old.label_version if old else 0):
+            raise StaleAttendance
+        if old is not None and old.label == data.label:
+            return AttendanceResult(updated=0)
+        if (old is None) != (data.correction_reason is None) or (old and old.source == "checkin"):
+            raise InvalidAttendanceEvidence
+        _record_labels(
+            session,
+            {data.rsvp_id: data.label},
+            previous,
+            "organiser",
+            now,
+            actor=user_id,
+            reason=data.correction_reason,
+        )
+        return AttendanceResult(updated=1)
+
+
+def schedule_activity(
+    session: Session,
+    previous: activities.RsvpActivity,
+    current: activities.RsvpActivity,
+    now: datetime,
+) -> None:
+    if current.status == ActivityStatus.CANCELLED:
+        repository.cancel_finalisation(session, current.id)
+        ids = {row.id for row in rsvps.attendance_bookings(session, current.id)}
+        labels: dict[UUID, AttendanceStatus] = dict.fromkeys(ids, "not_applicable")
+        _record_labels(session, labels, repository.latest_labels(session, ids), "system", now)
+        return
+    if current.status != ActivityStatus.PUBLISHED:
+        return
+    if previous.status == ActivityStatus.PUBLISHED:
+        if previous.time_range == current.time_range:
+            return
+        ids = {row.id for row in rsvps.attendance_bookings(session, current.id)}
+        if repository.latest_labels(session, ids):
+            raise AttendanceAlreadyRecorded
+        repository.cancel_finalisation(session, current.id)
+    repository.schedule_finalisation(
+        session, current.id, current.schedule_version, _deadline(current)
+    )
+
+
+def finalise(session: Session, activity_id: UUID, scheduled_for: datetime, request_id: str) -> None:
+    with session.begin():
+        activity = activities.lock_for_rsvp(session, activity_id)
+        now = datetime.now(UTC)
+        if activity.status != ActivityStatus.PUBLISHED or scheduled_for != _deadline(activity):
+            return
+        if now < scheduled_for:
+            return
+        ids = {
+            row.id
+            for row in rsvps.attendance_bookings(session, activity_id, cutoff=activity.ends_at)
+        }
+        previous = repository.latest_labels(session, ids)
+        labels: dict[UUID, AttendanceStatus] = dict.fromkeys(ids - previous.keys(), "unknown")
+        _record_labels(session, labels, previous, "timeout", now)
+        activities.complete_attendance(session, activity_id, now, request_id)

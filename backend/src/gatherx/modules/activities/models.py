@@ -1,0 +1,126 @@
+import secrets
+import string
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import (
+    CHAR,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import TSTZRANGE, Range
+from sqlalchemy.orm import Mapped, mapped_column
+
+from gatherx.core.database import Base, GeographyPoint
+
+_SLUG_ALPHABET = string.digits + string.ascii_uppercase + string.ascii_lowercase
+
+
+def new_public_slug() -> str:
+    """10 random base62 characters (about 59 bits): a public URL id, never sequential."""
+    return "".join(secrets.choice(_SLUG_ALPHABET) for _ in range(10))
+
+
+class Category(Base):
+    __tablename__ = "categories"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
+    is_team_based: Mapped[bool] = mapped_column(Boolean)
+    is_outdoor: Mapped[bool] = mapped_column(Boolean)
+    is_pilot: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    icon: Mapped[str] = mapped_column(String(32), server_default="circle")
+    cover_color_key: Mapped[str] = mapped_column(String(16), server_default="slate")
+    sort_order: Mapped[int] = mapped_column(server_default="0")
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
+
+
+class Venue(Base):
+    __tablename__ = "venues"
+    __table_args__ = (Index("ix_venues_location", "location", postgresql_using="gist"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    address: Mapped[str] = mapped_column(Text)
+    area_id: Mapped[UUID] = mapped_column(ForeignKey("regions.id", name="fk_venues_area"))
+    # Optional since 0010; until T-W3.01 every API-created venue still has a point.
+    location: Mapped[str | None] = mapped_column(GeographyPoint())
+
+
+class Activity(Base):
+    __tablename__ = "activities"
+    __table_args__ = (
+        CheckConstraint("min_players > 0", name="ck_activities_min_players"),
+        CheckConstraint("max_players >= min_players", name="ck_activities_max_players"),
+        CheckConstraint("waitlist_capacity >= 0", name="ck_activities_waitlist_capacity"),
+        CheckConstraint("fee_minor_units >= 0", name="ck_activities_fee"),
+        CheckConstraint("skill_min <= skill_max", name="ck_activities_skill_range"),
+        CheckConstraint(
+            "NOT isempty(time_range) AND NOT lower_inf(time_range) AND NOT upper_inf(time_range) "
+            "AND isfinite(lower(time_range)) AND isfinite(upper(time_range)) "
+            "AND lower_inc(time_range) AND NOT upper_inc(time_range)",
+            name="ck_activities_time_range",
+        ),
+        CheckConstraint(
+            "status IN ('draft', 'published', 'cancelled', 'completed')",
+            name="ck_activities_status",
+        ),
+        CheckConstraint("version >= 1", name="ck_activities_version"),
+        CheckConstraint("schedule_version >= 1", name="ck_activities_schedule_version"),
+        Index("ix_activities_time_range", "time_range", postgresql_using="gist"),
+        Index("ix_activities_status_organiser_id", "status", "organiser_id"),
+        Index(
+            "ix_activities_title_trgm",
+            "title",
+            postgresql_using="gin",
+            postgresql_ops={"title": "gin_trgm_ops"},
+        ),
+        CheckConstraint("public_slug ~ '^[0-9A-Za-z]{10}$'", name="ck_activities_public_slug"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    organiser_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", name="fk_activities_organiser")
+    )
+    category_id: Mapped[UUID] = mapped_column(
+        ForeignKey("categories.id", name="fk_activities_category")
+    )
+    venue_id: Mapped[UUID] = mapped_column(ForeignKey("venues.id", name="fk_activities_venue"))
+    # Public URL id (INV-21): 10 random base62 characters, set by the service (0014).
+    public_slug: Mapped[str] = mapped_column(CHAR(10), unique=True, default=new_public_slug)
+    title: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text)
+    time_range: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)
+    min_players: Mapped[int]
+    max_players: Mapped[int]
+    waitlist_capacity: Mapped[int]
+    fee_minor_units: Mapped[int]
+    currency: Mapped[str] = mapped_column(CHAR(3), server_default="MYR")
+    skill_min: Mapped[int]
+    skill_max: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16), server_default="draft")
+    version: Mapped[int] = mapped_column(server_default="1")
+    # Bumped only when time_range or venue changes; keys reminder and finalisation tasks.
+    schedule_version: Mapped[int] = mapped_column(server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def starts_at(self) -> datetime:
+        start = self.time_range.lower
+        assert start is not None
+        return start
+
+    @property
+    def ends_at(self) -> datetime:
+        end = self.time_range.upper
+        assert end is not None
+        return end

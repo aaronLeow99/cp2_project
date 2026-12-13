@@ -1,0 +1,235 @@
+# Web architecture
+
+How `frontend/web` is built. Backend rules, data and invariants: `system_design.md` v3.0.
+API names follow system_design §9.3 exactly; do not invent endpoints. Decision: ADR 0010.
+
+## 1. Principles
+
+1. Server is the source of truth; the client never decides capacity, waitlist or permissions.
+2. Refactor the existing console; keep its working auth, API wrapper and pages, move and restyle them.
+3. URL holds filters, tabs, dates and modals. Every screen is linkable.
+4. Non-DOM code stays reusable for the Android rebuild (`frontend/shared/`).
+5. Accessible and translated from the first commit (WCAG 2.2 AA; en, zh-CN, ms).
+
+## 2. Stack (pre-approved)
+
+| Concern | Choice |
+|---|---|
+| Build | Vite, React 19, TypeScript strict |
+| Routing | React Router data router, modal routes (background location) |
+| Components | shadcn/ui on Radix (Dialog, DropdownMenu, Popover, Sheet, Tooltip, Command, Tabs) |
+| Styling | Tailwind CSS v4 + CSS variable tokens |
+| Icons, toasts | lucide-react, sonner |
+| Server state | TanStack Query v5 |
+| UI state | Zustand (sidebar, drafts, WS status only) |
+| API client | openapi-typescript + openapi-fetch (generated) |
+| Forms | React Hook Form + zod (`frontend/shared/schemas`) |
+| Calendar page | FullCalendar MIT plugins (daygrid, timegrid, interaction) |
+| Date picker | react-day-picker in Popover |
+| Drag and drop | dnd-kit (core, sortable) |
+| Charts | ECharts (tree-shaken) |
+| Long lists | react-virtuoso |
+| Date and time | date-fns + @date-fns/tz (store UTC, show user zone, default Asia/Kuala_Lumpur) |
+| i18n | i18next + react-i18next, JSON in `frontend/shared/i18n` |
+| QR | qrcode.react |
+| Image crop | react-easy-crop (server re-encodes, INV-23) |
+| Fonts | @fontsource Inter, Space Grotesk, Noto Sans SC (self-hosted) |
+| Realtime | native WebSocket wrapper `lib/ws.ts` |
+| Tests | Vitest, Testing Library, MSW, Playwright, axe-core |
+
+Never: map libraries, Redux, CSS-in-JS, Socket.IO, moment, trackers, paid packages,
+FullCalendar premium.
+
+## 3. Folder structure
+
+```
+frontend/web/
+├── index.html  vite.config.ts  package.json  playwright.config.ts
+├── e2e/                         Playwright journeys (one per phase exit)
+└── src/
+    ├── main.tsx
+    ├── app/                     router.tsx, providers.tsx, guards.tsx, layouts/ (AppShell, AuthLayout, PublicLayout)
+    ├── routes/                  thin route components: read params, compose features
+    ├── features/
+    │   ├── auth/  onboarding/  discovery/  activities/  rsvp/  share/
+    │   ├── chat/  notifications/  calendar/  profile/  settings/  admin/
+    │   └── <feature>/ api.ts  components/  hooks/   (*.test.tsx next to code)
+    ├── components/
+    │   ├── ui/                  shadcn primitives (styled by tokens)
+    │   └── common/              EmptyState, ErrorState, Skeletons, PriceBadge, UserChip, ShareDialog
+    ├── lib/                     api.ts (client, CSRF, refresh), ws.ts, time.ts, share.ts, errors.ts
+    └── styles/                  tokens.css, globals.css
+frontend/shared/
+├── api-client/                  generated
+├── i18n/                        en/ zh-CN/ ms/ *.json
+└── schemas/                     zod form schemas
+```
+
+- Only `features/*/api.ts` calls the client; it holds query keys and hooks (no DOM APIs).
+- `routes/` imports `features/`; features import `components/`, `lib/`; never another feature's components.
+
+## 4. Routes
+
+| Area | Route | Phase |
+|---|---|---|
+| Auth | `/login` `/signup` `/verify-email` `/forgot-password` `/reset-password` | W1 |
+| Onboarding | `/onboarding` | W1 |
+| For You (logo) | `/` | W2 |
+| Explore | `/explore?cat=&area=&from=&to=&price=` | W2 |
+| Search | `/search?q=` | W2 |
+| Activity (share URL) | `/a/:slug` | W2, W3 |
+| Host manage | `/a/:slug/manage` | W3 |
+| Create, edit (modal) | `/create`, `/a/:slug/edit` | W3 |
+| Chat | `/chat`, `/chat/:slug` | W4 |
+| Notifications | `/notifications` | W5 |
+| Calendar | `/calendar?view=&date=` | W5 |
+| Profile (share URL) | `/u/:username?tab=groups|history|stats`, `/u/:username/edit` | W6 |
+| History | `/history?filter=` | W6 |
+| Settings (modal) | `/settings/account|dashboard|appearance|security|language` | W1 to W7 |
+| Check-in | `/checkin/:token` | W8 |
+| Admin | `/admin/*` (admin or researcher) | W8 |
+| Service status (operations page) | `/status` | existing (kept in T-W1.01) |
+
+Public: auth pages, `/a/:slug`, `/u/:username`, `/checkin/:token` (redirects to login), `/status`
+(operations page, no sign-in).
+
+Existing console mapping: activity draft form -> CreateActivityDialog; organiser list ->
+Profile/History "Hosting"; roster, edit, attendance verification -> `/a/:slug/manage`;
+map venue picker -> removed (area + venue fields).
+
+## 5. State and data
+
+- Query keys `[feature, entity, params]`, only in `api.ts`. Cursor lists via `useInfiniteQuery`.
+- RSVP is never optimistic. Optimistic only: mute, mark read, category reorder, chat pending bubble
+  (`client_message_id`).
+- Invalidate on RSVP change: activity detail, lists, calendar, chats. On activity edit: detail,
+  calendar, chat header.
+- Impressions: discovery cards report view (50% visible 1 s) and click in batches to
+  `POST /recommendations/events`. Explore tabs and search are not impressions.
+
+## 6. Auth
+
+Keep the T-2.03 implementation. httpOnly cookies, CSRF header on writes, Origin check, single-flight
+refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-email`. MFA (W7):
+`MFA_REQUIRED` adds a code step. Guards: `RequireAuth`, `RequireRole('admin'|'researcher')`.
+
+## 7. Realtime
+
+- One socket per tab: `POST /ws-tickets` then `wss://<host>/ws/me?ticket=` (system_design §9.4).
+- Events patch Query caches; after reconnect (backoff 1 to 30 s, jitter) refetch
+  `messages?after=<last id>` per open chat. REST history is authoritative.
+- Send via `POST /activities/{id}/messages`. Read via `POST /activities/{id}/chat/read`
+  (visible and focused, debounced 1 s). Mute via `PUT /activities/{id}/chat/mute`.
+- `CHAT_NOT_ALLOWED` or a dropped activity: leave the room, go to `/chat`.
+- Plain text only (INV-22); system messages render from `system_code` + i18n.
+
+## 8. Layout and tokens
+
+- Layout and information structure follow `docs/design/refs/sample/LAYOUT.md` (approved sample);
+  colours and materials follow `docs/design/ui-spec.md` and the tokens below.
+- Shell, >= 1280: floating glass sidebar about 260 px: the text wordmark "GatherX" (no icon,
+  never translated, D-14); 8 items (For You, Explore,
+  Notifications, Chat, History, Calendar, Profile, Settings); a Create button; an account card at
+  the bottom (avatar, name, @username). Content max 1200 px; right rail at >= 1280.
+- 768 to 1279: icon rail 80 px with the same 8 items and Create.
+- < 768: bottom bar with 5 items (For You, Explore, Create, Chat, Notifications); Profile, History,
+  Calendar, Settings and Sign out open from the avatar at the top left (as X does).
+- Grid: `repeat(auto-fill, minmax(220px, 1fr))`, gap 20.
+- Tokens (`styles/tokens.css`):
+
+| Group | Values |
+|---|---|
+| Palette (D-14) | Monochrome: black, white, off-white. No accent colour; `primary` is near-black in light and near-white in dark. Only success, warning, danger and the covers carry hue (a test keeps every other colour token at HSL saturation <= 6%) |
+| Light | bg #F5F5F5, surface #FFFFFF, surface-muted #ECECEC, border #D4D4D4, text #111111, text-muted #595959, primary #111111, primary-fg #FFFFFF, primary-soft #E8E8E8, success #166534, warning #92400E, danger #B91C1C |
+| Dark | bg #0A0A0A, surface #171717, surface-muted #222222, border #383838, text #F2F2F2, text-muted #A3A3A3, primary #F2F2F2, primary-fg #111111, primary-soft #2A2A2A, success #4ADE80, warning #FBBF24, danger #F87171 |
+| Glass (ui-spec §4) | light rgba(255,255,255,0.72), dark rgba(23,23,23,0.72); blur 20 px, saturate 145%; thin edge and inset highlight; solid fallback without `backdrop-filter` or with reduced transparency |
+| Edges | Cards and pages are close in tone (white on off-white), so cards keep a 1 px `border` (tested at >= 1.3:1 against bg and surface). Links are underlined (colour alone does not mark them) |
+| Shadow | control: one light shadow; float: inset highlight + 0 2px 6px + 0 12px 28px (ui-spec §4) |
+| Category covers | 8 low-saturation bg/fg pairs per theme, 4.5:1, keyed by `cover_color_key` + lucide icon. A cover colour never identifies a category alone: cards always show the category icon and name |
+| Radius | 8, 12, 16, 24, 28 (large phone sheets), full (pills) |
+| Spacing | 4 px grid: 4 8 12 16 20 24 32 48 64 |
+| Type | Inter UI, Space Grotesk display, Noto Sans SC fallback; sizes 12 13 14 15 17 20 24 30 36; weights 400 to 700 |
+| Motion | hover 120, press 80, release 160, menu enter 220, exit 140 ms; enter cubic-bezier(0.2,0.8,0.2,1), exit cubic-bezier(0.4,0,1,1); none with reduced motion (ui-spec §5) |
+| Values | monochrome set in T-W1.09 (D-14); final once the owner confirms them on `/dev/ui` |
+
+## 9. Polish checklist (every screen)
+
+- 4 px spacing only; one primary button per view; tokens only, no raw hex.
+- Hover, focus-visible, active, disabled, loading for every control.
+- Skeletons; empty state with one action; error state with Retry; no layout shift.
+- Contrast 4.5:1 light and dark; touch targets 44 px; works at 375 px and 1440 px.
+- All strings translated; long ms and zh-CN strings fit.
+
+## 10. Key components
+
+- **ActivityCard**: 16:10 cover (category color + icon), PriceBadge (FREE or RM 12), slots `6/8`,
+  start time; name (2 lines) and date below. Whole card links to `/a/:slug`. The category icon and
+  name are always shown with the cover (covers are low-saturation tints, D-14).
+- **ListGroup / ListRow** (`components/ui/list-group.tsx`, T-W1.09; look of
+  `docs/design/refs/sample/glass-list.png`): a glass group with a large radius; each row has a
+  leading icon, label, optional trailing secondary value and chevron; separators start at the
+  label, not under the icon; link, button and disabled rows. Used for menus and settings lists.
+- **CreateActivityDialog** (fields of `POST /activities`): 880 px (form 560 + live preview 280),
+  sheet on mobile. Sections: Basics (name 3 to 80, category, description <= 1000); When and where
+  (date, start, end <= 12 h, start >= 1 h ahead, area, venue name, address); Players (slots 2 to 100,
+  min players default 80%, I will play = `host_plays`, waitlist 0 to 50 default 10, level 1 to 5);
+  Price (Free or Paid RM 1 to 500 as `fee_minor_units`, payment note); Visibility. Footer: Save draft
+  (local), Create. Success: `/chat/:slug` + ShareDialog.
+- **SettingsDialog**: nav + content. Account (info, username, email, password, deactivate),
+  Dashboard, Appearance, Security and privacy (MFA, sessions, visibility), Language.
+- **ChatRoom**: pinned activity strip (date, place, price, reminder); info panel Add, Mute,
+  Remind, Leave activity. The composer can start a poll (question, 2 to 6 options, optional
+  deadline).
+- **PollCard** (ADR 0011): a `kind: poll` message; options with counts and a bar, the viewer's
+  vote marked, "N voted", deadline; vote and change vote until it closes; plain text only
+  (INV-22); live through `chat.poll_updated`. Never shows who voted for what.
+- **GearList** (ADR 0011): on the activity page for members, and as an optional section of the
+  create dialog and the manage page for the host. Personal items with the viewer's own tick;
+  shared items with Claim or the claimant's name; progress "ticked x of y".
+- **BadgeWall** (ADR 0011): profile section of earned badges (total 1, 5, 10, 25, 50; per category
+  5, 20); locked badges and progress only on the user's own profile.
+
+## 11. Share links
+
+| Link | Logged out | Logged in, not joined |
+|---|---|---|
+| `/a/{slug}` | name, category, time, area, price, slots left, host, Join | same + Join or Waitlist |
+| `/a/{slug}?invite=<token>` | as above if valid, else invite-only notice | same |
+| `/u/{username}` | per `profile_visibility` | full public profile |
+
+New user: Join -> `/signup?next=...` -> back to activity -> join with token (kept in sessionStorage).
+OG: Nginx sends `/a/`, `/u/` to the FastAPI renderer (index.html + `og:*` tags); static per-category
+images `public/og/<code>.png`; never private data (INV-20). `?ref=` counted daily in `share_clicks`.
+
+## 12. Notifications, reminders, calendar
+
+- In-app list `GET /notifications`; badge from `notification.created`.
+- Email from outbox and `scheduled_tasks`; confirmation attaches `GET /activities/{id}/ics` and a
+  Google Calendar link.
+- Standard T-24h and T-2h always sent (INV-24). Extra reminders 30, 60, 180 min per RSVP
+  (`PUT /rsvps/{id}/reminders`), defaults in settings. Mute affects only chat (INV-25).
+- Calendar: FullCalendar from `GET /users/me/rsvps` + hosted activities; colors joined, hosting,
+  waitlist, offer.
+
+## 13. Media
+
+Crop (avatar 1:1, banner 3:1) -> WebP <= 2 MB -> `POST /users/me/avatar|banner` -> server Pillow
+re-encode (400x400, 1500x500), EXIF stripped, `/media/<kind>/<uuid>.webp`, immutable.
+
+## 14. Budgets and security
+
+- Initial JS < 250 KB gzip; lazy: FullCalendar, ECharts, react-easy-crop, `/admin`. LCP < 2.5 s.
+- axe: zero serious violations per route.
+- CSP `default-src 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; frame-ancestors 'none'`;
+  HSTS, nosniff, strict-origin-when-cross-origin.
+- No `dangerouslySetInnerHTML`. Public pages never call member-only endpoints.
+
+## 15. Testing
+
+| Level | Tool | Minimum |
+|---|---|---|
+| Component | Vitest + Testing Library + MSW | happy, validation, server error, empty |
+| Contract | `make gen-client` diff in CI | client matches OpenAPI |
+| E2E | Playwright against `make dev` | each phase exit in web-roadmap |
+| A11y | axe in Playwright | every route |
+| Backend | pytest | authz per role (anonymous, non-member, waitlisted, member, host, admin), INV-19 to INV-25 |

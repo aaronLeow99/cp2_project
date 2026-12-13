@@ -1,0 +1,27 @@
+{
+  "title": "Set up your profile",
+  "intro": "Pick a username, your home area and the activities you play, so we can show you games nearby.",
+  "username": {
+    "label": "Username",
+    "note": "3 to 20 lowercase letters, digits or underscores. People see it on your profile."
+  },
+  "area": {
+    "legend": "Home area",
+    "state": "State",
+    "area": "Area",
+    "choose": "Choose"
+  },
+  "interests": {
+    "legend": "Activities you play",
+    "note": "Choose 1 to 5, then your level in each.",
+    "level": "Your level in {{name}}",
+    "levels": {
+      "1": "Beginner",
+      "2": "Casual",
+      "3": "Intermediate",
+      "4": "Advanced",
+      "5": "Expert"
+    }
+  },
+  "action": "Continue"
+}

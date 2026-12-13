@@ -1,0 +1,564 @@
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
+
+from psycopg.errors import ExclusionViolation
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS
+from gatherx.core.security import InvalidCredentials
+from gatherx.modules.activities.exceptions import (
+    ActivityCancelled,
+    ActivityNotFound,
+    CapacityBelowConfirmed,
+    CapacityBelowOccupied,
+    CapacityBelowWaitlist,
+    StaleActivityVersion,
+)
+from gatherx.modules.activities.schemas import ActivityStatus
+from gatherx.modules.activities.service import (
+    RsvpActivity,
+    booked_activities,
+    lock_for_rsvp,
+    require_roster_access,
+)
+from gatherx.modules.rsvp import repository
+from gatherx.modules.rsvp.exceptions import (
+    IdempotencyConflict,
+    InvalidRsvpTransition,
+    RsvpNotEligible,
+    RsvpNotFound,
+    RsvpTimeConflict,
+)
+from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
+from gatherx.modules.rsvp.schemas import (
+    PersonalRsvp,
+    PersonalRsvpPage,
+    RosterEntry,
+    RosterPage,
+    RsvpView,
+)
+from gatherx.modules.rsvp.state_machine import (
+    ACTIVE,
+    OCCUPIED,
+    RsvpEvent,
+    RsvpStatus,
+    join_status,
+    offer_deadline,
+    transition,
+)
+from gatherx.modules.users.service import (
+    get_account_roles,
+    get_category_skill,
+    get_display_names,
+    require_verified_email,
+)
+
+
+def _overlap(error: IntegrityError) -> bool:
+    db_error = error.orig
+    return (
+        isinstance(db_error, ExclusionViolation)
+        and db_error.diag.constraint_name == "ex_rsvps_user_time_range"
+    )
+
+
+@contextmanager
+def _transaction(session: Session) -> Iterator[None]:
+    try:
+        with session.begin():
+            yield
+    except IntegrityError as error:
+        if _overlap(error):
+            raise RsvpTimeConflict from error
+        raise
+
+
+def _published(activity: RsvpActivity) -> None:
+    if activity.status == ActivityStatus.CANCELLED:
+        raise ActivityCancelled
+    if activity.status != ActivityStatus.PUBLISHED:
+        raise ActivityNotFound
+
+
+def _participant(session: Session, user_id: UUID) -> None:
+    if not {"participant", "organiser"}.intersection(get_account_roles(session, user_id)):
+        raise RsvpNotEligible
+
+
+def _eligible_skill(session: Session, activity: RsvpActivity, user_id: UUID) -> None:
+    skill = get_category_skill(session, user_id, activity.category_id)
+    if skill is None:
+        if not activity.skill_min <= 1 <= 5 <= activity.skill_max:
+            raise RsvpNotEligible
+    elif not activity.skill_min <= skill <= activity.skill_max:
+        raise RsvpNotEligible
+
+
+def _replay(receipt: RsvpRequestReceipt, target: UUID, version: int) -> RsvpView | None:
+    if receipt.target_id != target or receipt.target_version != version:
+        raise IdempotencyConflict
+    return RsvpView.model_validate(receipt.response) if receipt.response is not None else None
+
+
+def _record(
+    session: Session,
+    rsvp: Rsvp,
+    previous: RsvpStatus | None,
+    reason: str,
+    actor_id: UUID | None,
+    request_id: str,
+) -> None:
+    session.flush()
+    session.add(
+        RsvpStatusHistory(
+            id=uuid4(),
+            rsvp_id=rsvp.id,
+            from_status=previous,
+            to_status=rsvp.status,
+            reason=reason,
+            actor_id=actor_id,
+        )
+    )
+    repository.enqueue_update(session, rsvp, request_id, reason)
+
+
+def _owned(session: Session, rsvp_id: UUID, user_id: UUID) -> tuple[RsvpActivity, Rsvp]:
+    activity_id = repository.owned_activity_id(session, rsvp_id, user_id)
+    if activity_id is None:
+        raise RsvpNotFound
+    activity = lock_for_rsvp(session, activity_id)
+    rsvp = session.get_one(Rsvp, rsvp_id, populate_existing=True)
+    return activity, rsvp
+
+
+def _change(
+    session: Session,
+    rsvp: Rsvp,
+    event: RsvpEvent,
+    now: datetime,
+    request_id: str,
+    *,
+    actor: UUID | None = None,
+    offer_until: datetime | None = None,
+    reason: str | None = None,
+    schedule_version: int | None = None,
+) -> RsvpStatus:
+    previous = RsvpStatus(rsvp.status)
+    deadline = offer_until if event == RsvpEvent.OFFER else rsvp.offer_expires_at
+    target = transition(previous, event, now, deadline=deadline)
+    if previous == RsvpStatus.OFFERED and event != RsvpEvent.EXPIRE:
+        repository.cancel_expiry(session, rsvp)
+    if previous == RsvpStatus.CONFIRMED:
+        repository.cancel_reminders(session, rsvp)
+    rsvp.status = target
+    rsvp.version += 1
+    rsvp.offer_expires_at = offer_until
+    if target == RsvpStatus.CONFIRMED:
+        rsvp.confirmed_at = now
+    if target in {RsvpStatus.CANCELLED, RsvpStatus.WITHDRAWN}:
+        rsvp.cancelled_at = now
+        rsvp.cancellation_reason = reason or (
+            "activity_cancelled" if event == RsvpEvent.WITHDRAW else "user_cancelled"
+        )
+    _record(session, rsvp, previous, reason or event.value, actor, request_id)
+    if target == RsvpStatus.CONFIRMED:
+        assert schedule_version is not None, "confirming needs the activity schedule_version"
+        repository.schedule_reminders(session, rsvp, schedule_version, now)
+    if offer_until is not None:
+        repository.schedule_expiry(session, rsvp, offer_until)
+    return previous
+
+
+def _promote(
+    session: Session,
+    activity: RsvpActivity,
+    now: datetime,
+    request_id: str,
+    *,
+    fill: bool = False,
+) -> None:
+    deadline = offer_deadline(now, activity.starts_at)
+    seats = activity.max_players - repository.counts(session, activity.id)[0]
+    if deadline is None or seats < 1:
+        return
+    for candidate in repository.active_rsvps(session, activity.id):
+        if candidate.status != RsvpStatus.WAITLISTED:
+            continue
+        try:
+            _participant(session, candidate.user_id)
+            _eligible_skill(session, activity, candidate.user_id)
+        except InvalidCredentials, RsvpNotEligible:
+            continue
+        try:
+            with session.begin_nested():
+                _change(session, candidate, RsvpEvent.OFFER, now, request_id, offer_until=deadline)
+            seats -= 1
+            if not fill or seats == 0:
+                return
+        except IntegrityError as error:
+            if not _overlap(error):
+                raise
+
+
+def join(
+    session: Session,
+    activity_id: UUID,
+    user_id: UUID,
+    version: int,
+    key: str,
+    request_id: str,
+) -> RsvpView:
+    with _transaction(session):
+        # First, before the activity row lock: one user's joins run one at a time (INV-03).
+        repository.lock_user_joins(session, user_id)
+        activity = lock_for_rsvp(session, activity_id)
+        _participant(session, user_id)
+        # system_design §15.1: joining needs a verified email (EMAIL_NOT_VERIFIED, 403).
+        require_verified_email(session, user_id)
+        receipt = repository.claim_receipt(session, user_id, "join", key, activity_id, version)
+        replay = _replay(receipt, activity_id, version)
+        if replay is not None:
+            return replay
+        _published(activity)
+        if activity.version != version:
+            raise StaleActivityVersion
+        now = datetime.now(UTC)
+        if now >= activity.starts_at:
+            raise InvalidRsvpTransition
+        _eligible_skill(session, activity, user_id)
+        occupied, waiting = repository.counts(session, activity_id)
+        rsvp = repository.get_by_activity_user(session, activity_id, user_id)
+        previous = RsvpStatus(rsvp.status) if rsvp is not None else None
+        status = join_status(
+            previous,
+            seats_remaining=activity.max_players - occupied,
+            waiting=waiting,
+            waitlist_capacity=activity.waitlist_capacity,
+        )
+        if rsvp is None:
+            rsvp = Rsvp(id=uuid4(), activity_id=activity.id, user_id=user_id, version=1)
+            session.add(rsvp)
+        else:
+            rsvp.version += 1
+        rsvp.status = status
+        rsvp.time_range = activity.time_range
+        rsvp.queued_at = now
+        rsvp.confirmed_at = now if status == RsvpStatus.CONFIRMED else None
+        rsvp.offer_expires_at = rsvp.cancelled_at = None
+        rsvp.cancellation_reason = None
+        _record(session, rsvp, previous, "join", user_id, request_id)
+        if status == RsvpStatus.CONFIRMED:
+            repository.schedule_reminders(session, rsvp, activity.schedule_version, now)
+        result = RsvpView.model_validate(rsvp)
+        receipt.response = result.model_dump(mode="json")
+        return result
+
+
+def accept(
+    session: Session,
+    rsvp_id: UUID,
+    user_id: UUID,
+    version: int,
+    key: str,
+    request_id: str,
+) -> RsvpView:
+    with _transaction(session):
+        activity, rsvp = _owned(session, rsvp_id, user_id)
+        _participant(session, user_id)
+        receipt = repository.claim_receipt(session, user_id, "accept", key, rsvp_id, version)
+        replay = _replay(receipt, rsvp_id, version)
+        if replay is not None:
+            return replay
+        _published(activity)
+        now = datetime.now(UTC)
+        _eligible_skill(session, activity, user_id)
+        if rsvp.version != version and rsvp.status != RsvpStatus.EXPIRED:
+            raise InvalidRsvpTransition
+        _change(
+            session,
+            rsvp,
+            RsvpEvent.ACCEPT,
+            now,
+            request_id,
+            actor=user_id,
+            schedule_version=activity.schedule_version,
+        )
+        result = RsvpView.model_validate(rsvp)
+        receipt.response = result.model_dump(mode="json")
+        return result
+
+
+def cancel(
+    session: Session, rsvp_id: UUID, user_id: UUID, version: int, request_id: str
+) -> RsvpView:
+    with _transaction(session):
+        activity, rsvp = _owned(session, rsvp_id, user_id)
+        _participant(session, user_id)
+        if rsvp.status == RsvpStatus.CANCELLED:
+            return RsvpView.model_validate(rsvp)
+        _published(activity)
+        if rsvp.version != version:
+            raise InvalidRsvpTransition
+        now = datetime.now(UTC)
+        previous = _change(session, rsvp, RsvpEvent.CANCEL, now, request_id, actor=user_id)
+        if previous in OCCUPIED:
+            _promote(session, activity, now, request_id)
+        return RsvpView.model_validate(rsvp)
+
+
+def expire(
+    session: Session,
+    activity_id: UUID,
+    rsvp_id: UUID,
+    offer_version: int,
+    request_id: str,
+) -> None:
+    with _transaction(session):
+        activity = lock_for_rsvp(session, activity_id)
+        rsvp = session.get(Rsvp, rsvp_id, populate_existing=True)
+        if (
+            activity.status != ActivityStatus.PUBLISHED
+            or rsvp is None
+            or rsvp.activity_id != activity_id
+            or rsvp.status != RsvpStatus.OFFERED
+            or rsvp.version != offer_version
+        ):
+            return
+        now = datetime.now(UTC)
+        _change(session, rsvp, RsvpEvent.EXPIRE, now, request_id)
+        _promote(session, activity, now, request_id)
+
+
+def _reschedule(
+    session: Session,
+    row: Rsvp,
+    activity: RsvpActivity,
+    actor: UUID,
+    request_id: str,
+    now: datetime,
+) -> None:
+    status = RsvpStatus(row.status)
+    if status not in ACTIVE:
+        row.time_range = activity.time_range
+        return
+    if status in OCCUPIED:
+        try:
+            with session.begin_nested():
+                row.time_range = activity.time_range
+                session.flush()
+        except IntegrityError as error:
+            if not _overlap(error):
+                raise
+            _change(
+                session,
+                row,
+                RsvpEvent.WITHDRAW,
+                now,
+                request_id,
+                actor=actor,
+                reason="time_changed",
+            )
+            row.time_range = activity.time_range
+            return
+    row.time_range = activity.time_range
+    deadline = row.offer_expires_at
+    if status == RsvpStatus.CONFIRMED:
+        repository.cancel_reminders(session, row)
+    if status == RsvpStatus.OFFERED and deadline is not None:
+        repository.cancel_expiry(session, row)
+        deadline = min(deadline, activity.starts_at - timedelta(minutes=15))
+        row.offer_expires_at = deadline
+        if deadline <= now:
+            _change(
+                session, row, RsvpEvent.EXPIRE, now, request_id, actor=actor, reason="time_changed"
+            )
+            return
+    row.version += 1
+    session.flush()
+    repository.enqueue_update(session, row, request_id, "time_changed")
+    if status == RsvpStatus.CONFIRMED:
+        repository.schedule_reminders(session, row, activity.schedule_version, now)
+    if status == RsvpStatus.OFFERED and deadline is not None:
+        repository.schedule_expiry(session, row, deadline)
+
+
+def change_activity(
+    session: Session,
+    previous: RsvpActivity,
+    proposed: RsvpActivity,
+    actor: UUID,
+    request_id: str,
+    now: datetime,
+) -> None:
+    rows = repository.all_rsvps(session, previous.id)
+    confirmed = sum(row.status == RsvpStatus.CONFIRMED for row in rows)
+    occupied = sum(row.status in OCCUPIED for row in rows)
+    waiting = sum(row.status == RsvpStatus.WAITLISTED for row in rows)
+    if proposed.max_players < confirmed:
+        raise CapacityBelowConfirmed
+    if proposed.max_players < occupied:
+        raise CapacityBelowOccupied
+    if proposed.waitlist_capacity < waiting:
+        raise CapacityBelowWaitlist
+    time_changed = previous.time_range != proposed.time_range
+    if time_changed:
+        for row in rows:
+            _reschedule(session, row, proposed, actor, request_id, now)
+    elif proposed.schedule_version != previous.schedule_version:
+        # Venue change: same time and RSVP versions, reminders move to the new schedule key.
+        for row in rows:
+            if row.status == RsvpStatus.CONFIRMED:
+                repository.cancel_reminders(session, row)
+                repository.schedule_reminders(session, row, proposed.schedule_version, now)
+    if proposed.status == ActivityStatus.PUBLISHED and (
+        time_changed or proposed.max_players > previous.max_players
+    ):
+        _promote(session, proposed, now, request_id, fill=True)
+
+
+def withdraw_active(
+    session: Session,
+    activity_id: UUID,
+    actor_id: UUID,
+    request_id: str,
+    now: datetime,
+) -> None:
+    """Withdraw RSVPs using the caller's transaction and activity row lock."""
+    for rsvp in repository.active_rsvps(session, activity_id):
+        _change(session, rsvp, RsvpEvent.WITHDRAW, now, request_id, actor=actor_id)
+
+
+def reminder_recipient(
+    session: Session,
+    activity_id: UUID,
+    rsvp_id: UUID,
+    version: int,
+    kind: str,
+) -> UUID | None:
+    offset = STANDARD_REMINDER_OFFSETS.get(kind)
+    if offset is None:
+        return None
+    activity = lock_for_rsvp(session, activity_id)
+    now = datetime.now(UTC)
+    if (
+        activity.status != ActivityStatus.PUBLISHED
+        or not activity.starts_at - offset <= now < activity.starts_at
+    ):
+        return None
+    rsvp = session.get(Rsvp, rsvp_id, populate_existing=True)
+    if (
+        rsvp is None
+        or rsvp.activity_id != activity_id
+        or rsvp.version != version
+        or rsvp.status != RsvpStatus.CONFIRMED
+    ):
+        return None
+    return rsvp.user_id
+
+
+def seat_counts(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tuple[int, int]]:
+    """Seats taken (confirmed and offered) and waitlisted, per activity, in one query."""
+    return repository.counts_for(session, activity_ids)
+
+
+def seated_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
+    """The activities, of those given, where the user holds a confirmed or offered seat."""
+    return repository.occupied_activity_ids(session, user_id, activity_ids)
+
+
+def joined_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
+    """The activities, of those given, where the user is confirmed, offered or waitlisted."""
+    return repository.active_activity_ids(session, user_id, activity_ids)
+
+
+def has_activity_seat(session: Session, activity_id: UUID, user_id: UUID) -> bool:
+    rsvp = repository.get_by_activity_user(session, activity_id, user_id)
+    return rsvp is not None and rsvp.status in OCCUPIED
+
+
+@dataclass(frozen=True)
+class AttendanceBooking:
+    id: UUID
+    user_id: UUID
+
+
+def attendance_bookings(
+    session: Session,
+    activity_id: UUID,
+    *,
+    cursor: UUID | None = None,
+    limit: int | None = None,
+    cutoff: datetime | None = None,
+) -> list[AttendanceBooking]:
+    return [
+        AttendanceBooking(rsvp_id, user_id)
+        for rsvp_id, user_id in repository.attendance_bookings(
+            session, activity_id, cutoff, cursor, limit
+        )
+    ]
+
+
+def update_attendance_cache(session: Session, labels: dict[UUID, str]) -> None:
+    for row in repository.find_by_ids(session, set(labels)):
+        row.attendance_status = labels[row.id]
+
+
+def my_rsvps(
+    session: Session,
+    user_id: UUID,
+    activity_id: UUID | None,
+    cursor: UUID | None,
+    limit: int,
+    upcoming: bool = False,
+) -> PersonalRsvpPage:
+    """`upcoming`: only confirmed, offered and waitlisted RSVPs not yet started, soonest first."""
+    with session.begin():
+        _participant(session, user_id)
+        rows = repository.page(
+            session,
+            user_id=user_id,
+            activity_id=activity_id,
+            cursor=cursor,
+            limit=limit,
+            upcoming_after=datetime.now(UTC) if upcoming else None,
+        )
+        next_cursor = rows[limit - 1].id if len(rows) > limit else None
+        rows = rows[:limit]
+        details = booked_activities(session, {row.activity_id for row in rows})
+        items = []
+        for row in rows:
+            title, starts = details[row.activity_id]
+            items.append(
+                PersonalRsvp(
+                    **RsvpView.model_validate(row).model_dump(),
+                    activity_title=title,
+                    activity_starts_at=starts,
+                )
+            )
+        return PersonalRsvpPage(items=items, next_cursor=next_cursor)
+
+
+def roster(
+    session: Session,
+    activity_id: UUID,
+    user_id: UUID,
+    cursor: UUID | None,
+    limit: int,
+) -> RosterPage:
+    with session.begin():
+        require_roster_access(session, activity_id, user_id)
+        rows = repository.page(session, activity_id=activity_id, cursor=cursor, limit=limit)
+        next_cursor = rows[limit - 1].id if len(rows) > limit else None
+        rows = rows[:limit]
+        names = get_display_names(session, {row.user_id for row in rows})
+        items = [
+            RosterEntry(
+                **RsvpView.model_validate(row).model_dump(), display_name=names[row.user_id]
+            )
+            for row in rows
+        ]
+        return RosterPage(items=items, next_cursor=next_cursor)

@@ -1,0 +1,428 @@
+"""Activity read API for the web (T-W2.01): slug lookup, filters, seat counts, limited view."""
+
+import os
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from secrets import token_urlsafe
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import delete, event, select, text
+from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.orm import Session
+
+from gatherx.core.database import get_engine
+from gatherx.core.security import get_signing_key, issue_access_token
+from gatherx.main import app
+from gatherx.modules.activities import service as activity_service
+from gatherx.modules.activities.models import Activity, Venue
+from gatherx.modules.regions.models import Region
+from gatherx.modules.rsvp.models import Rsvp
+from gatherx.modules.users.models import User, UserRole
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        os.environ.get("GATHERX_RUN_INTEGRATION") != "1",
+        reason="Set GATHERX_RUN_INTEGRATION=1 with a migrated PostgreSQL database",
+    ),
+]
+PATH = "/api/v1/activities"
+BADMINTON = "c619b919-e3e0-4168-b1d6-a2361830a622"
+FUTSAL = "498d10d3-df01-4dec-a2bc-2c181696f57c"
+# A window no other test or the demo seed uses, so list filters see only these rows.
+WINDOW = datetime(2046, 6, 1, tzinfo=UTC)
+
+
+@dataclass
+class World:
+    client: TestClient
+    key: str
+    host_id: UUID
+    viewer_id: UUID
+    users: list[UUID] = field(default_factory=list)
+    venues: dict[str, UUID] = field(default_factory=dict)
+
+    def headers(self, user_id: UUID) -> dict[str, str]:
+        token = issue_access_token(user_id, self.key, datetime.now(UTC))
+        return {"Authorization": f"Bearer {token}"}
+
+    @property
+    def host(self) -> dict[str, str]:
+        return self.headers(self.host_id)
+
+    @property
+    def viewer(self) -> dict[str, str]:
+        return self.headers(self.viewer_id)
+
+    def user(self, role: str = "participant") -> UUID:
+        user_id = uuid4()
+        with Session(get_engine()) as session, session.begin():
+            session.add(
+                User(
+                    id=user_id,
+                    email=f"{user_id}@example.com",
+                    password_hash="fixture",
+                    display_name="Read API test account",
+                    email_verified_at=datetime.now(UTC),
+                )
+            )
+            session.flush()
+            session.add(UserRole(user_id=user_id, role=role))
+        self.users.append(user_id)
+        return user_id
+
+    def activity(
+        self,
+        *,
+        area: str = "my-sgr-petaling-jaya",
+        title: str = "Weeknight doubles",
+        category: str = BADMINTON,
+        day: int = 0,
+        fee: int = 0,
+        status: str = "published",
+    ) -> Activity:
+        with Session(get_engine(), expire_on_commit=False) as session, session.begin():
+            if area not in self.venues:
+                area_id = session.scalars(select(Region.id).where(Region.code == area)).one()
+                venue = Venue(
+                    id=uuid4(),
+                    name=f"Read API hall {uuid4()}",
+                    address="Jalan SS 2/24, Petaling Jaya",
+                    area_id=area_id,
+                    location="SRID=4326;POINT(101.62 3.11)",
+                )
+                session.add(venue)
+                session.flush()
+                self.venues[area] = venue.id
+            start = WINDOW + timedelta(days=day, hours=12)
+            activity = Activity(
+                id=uuid4(),
+                organiser_id=self.host_id,
+                category_id=UUID(category),
+                venue_id=self.venues[area],
+                title=title,
+                description="",
+                time_range=Range(start, start + timedelta(hours=2)),
+                min_players=2,
+                max_players=8,
+                waitlist_capacity=4,
+                fee_minor_units=fee,
+                skill_min=1,
+                skill_max=5,
+                status=status,
+            )
+            session.add(activity)
+        return activity
+
+    def rsvp(self, activity: Activity, user_id: UUID, status: str) -> None:
+        with Session(get_engine()) as session, session.begin():
+            session.add(
+                Rsvp(
+                    id=uuid4(),
+                    activity_id=activity.id,
+                    user_id=user_id,
+                    status=status,
+                    time_range=activity.time_range,
+                    offer_expires_at=(
+                        datetime.now(UTC) + timedelta(hours=1) if status == "offered" else None
+                    ),
+                )
+            )
+
+    def search(self, **params: str) -> list[dict[str, object]]:
+        query = {
+            "from_at": WINDOW.isoformat(),
+            "until_at": (WINDOW + timedelta(days=60)).isoformat(),
+            "limit": "100",
+            **params,
+        }
+        response = self.client.get(PATH, headers=self.viewer, params=query)
+        assert response.status_code == 200, response.text
+        items: list[dict[str, object]] = response.json()["items"]
+        return items
+
+
+@pytest.fixture
+def world() -> Iterator[World]:
+    key = token_urlsafe(48)
+    app.dependency_overrides[get_signing_key] = lambda: key
+    with TestClient(app) as client:
+        state = World(client, key, uuid4(), uuid4())
+        state.host_id = state.user("organiser")
+        state.viewer_id = state.user()
+        try:
+            yield state
+        finally:
+            app.dependency_overrides.pop(get_signing_key)
+            with Session(get_engine()) as session, session.begin():
+                activities = select(Activity.id).where(Activity.organiser_id == state.host_id)
+                session.execute(
+                    text("DELETE FROM rsvp_status_history WHERE rsvp_id IN "
+                         "(SELECT id FROM rsvps WHERE activity_id = ANY(:ids))"),
+                    {"ids": list(session.scalars(activities))},
+                )
+                session.execute(
+                    text("DELETE FROM rsvps WHERE activity_id = ANY(:ids)"),
+                    {"ids": list(session.scalars(activities))},
+                )
+                session.execute(
+                    text("DELETE FROM outbox_events WHERE aggregate_id = ANY(:ids)"),
+                    {"ids": list(session.scalars(activities))},
+                )
+                session.execute(delete(Activity).where(Activity.organiser_id == state.host_id))
+                session.execute(delete(Venue).where(Venue.id.in_(list(state.venues.values()))))
+                session.execute(delete(User).where(User.id.in_(state.users)))
+
+
+def _get(world: World, reference: str, headers: dict[str, str] | None = None) -> dict[str, object]:
+    response = world.client.get(f"{PATH}/{reference}", headers=headers or world.viewer)
+    assert response.status_code == 200, response.text
+    body: dict[str, object] = response.json()
+    return body
+
+
+# Slug (INV-21)
+
+
+def test_activity_by_slug_equals_activity_by_uuid(world: World) -> None:
+    activity = world.activity()
+
+    by_slug = _get(world, activity.public_slug)
+    by_id = _get(world, str(activity.id))
+
+    assert by_slug == by_id
+    assert by_slug["public_slug"] == activity.public_slug
+    assert len(activity.public_slug) == 10
+
+
+@pytest.mark.parametrize("reference", ["AAAAAAAAAA", "nope", "a" * 40, "not-a-slug", "abc%20def"])
+def test_unknown_or_malformed_reference_is_not_found(world: World, reference: str) -> None:
+    response = world.client.get(f"{PATH}/{reference}", headers=world.viewer)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "ACTIVITY_NOT_FOUND"
+
+
+def test_draft_by_slug_is_hidden_from_everyone_but_its_host(world: World) -> None:
+    draft = world.activity(status="draft")
+
+    hidden = world.client.get(f"{PATH}/{draft.public_slug}", headers=world.viewer)
+
+    assert hidden.status_code == 404
+    assert _get(world, draft.public_slug, world.host)["status"] == "draft"
+
+
+def test_created_activity_gets_a_slug_and_a_taken_slug_is_drawn_again(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    taken = world.activity().public_slug
+    draws = iter([taken, "Fresh0Slug"])
+    monkeypatch.setattr(activity_service, "new_public_slug", lambda: next(draws))
+    venue = world.venues["my-sgr-petaling-jaya"]
+    start = WINDOW + timedelta(days=20)
+
+    response = world.client.post(
+        PATH,
+        headers=world.host,
+        json={
+            "category_id": FUTSAL,
+            "title": "Slug retry",
+            "starts_at": start.isoformat(),
+            "ends_at": (start + timedelta(hours=1)).isoformat(),
+            "min_players": 2,
+            "max_players": 10,
+            "venue_id": str(venue),
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["public_slug"] == "Fresh0Slug"
+
+
+# Filters
+
+
+def _titles(items: list[dict[str, object]]) -> list[object]:
+    return [item["title"] for item in items]
+
+
+def _region(code: str) -> str:
+    with Session(get_engine()) as session:
+        return str(session.scalars(select(Region.id).where(Region.code == code)).one())
+
+
+def test_area_filter_includes_child_areas_of_a_state(world: World) -> None:
+    world.activity(area="my-sgr-petaling-jaya", title="PJ doubles", day=1)
+    world.activity(area="my-sgr-subang-jaya", title="Subang doubles", day=2)
+    world.activity(area="my-kl-bangsar", title="Bangsar doubles", day=3)
+
+    assert _titles(world.search(area_id=_region("my-sgr"))) == ["PJ doubles", "Subang doubles"]
+    assert _titles(world.search(area_id=_region("my-sgr-petaling-jaya"))) == ["PJ doubles"]
+    assert _titles(world.search(area_id=_region("my"))) == [
+        "PJ doubles",
+        "Subang doubles",
+        "Bangsar doubles",
+    ]
+
+
+def test_unknown_area_is_a_validation_error(world: World) -> None:
+    response = world.client.get(PATH, headers=world.viewer, params={"area_id": str(uuid4())})
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_FAILED"
+
+
+def test_price_filter_splits_free_and_paid(world: World) -> None:
+    world.activity(title="Free rally", fee=0, day=1)
+    world.activity(title="Court split", fee=1200, day=2)
+
+    assert _titles(world.search(price="free")) == ["Free rally"]
+    assert _titles(world.search(price="paid")) == ["Court split"]
+    assert world.client.get(
+        PATH, headers=world.viewer, params={"price": "cheap"}
+    ).status_code == 422
+
+
+def test_text_filter_is_a_case_insensitive_title_substring(world: World) -> None:
+    world.activity(title="Weeknight Doubles, intermediate", day=1)
+    world.activity(title="Futsal 5v5", day=2)
+    world.activity(title="100% fun_night", day=3)
+    world.activity(title="1000 fun night", day=4)
+
+    assert _titles(world.search(q="  doubles ")) == ["Weeknight Doubles, intermediate"]
+    assert _titles(world.search(q="100%")) == ["100% fun_night"]
+    # Unescaped, "1_0" would match "100" in both titles.
+    assert _titles(world.search(q="1_0")) == []
+    assert _titles(world.search(q="fun_")) == ["100% fun_night"]
+    for bad in ("a", " a ", "x" * 81):
+        response = world.client.get(PATH, headers=world.viewer, params={"q": bad})
+        assert response.status_code == 422, bad
+
+
+def test_filters_combine_with_cursor_pages_and_skip_drafts(world: World) -> None:
+    for day in range(5):
+        world.activity(title=f"Paged rally {day}", fee=800, day=day)
+    world.activity(title="Paged rally draft", fee=800, day=6, status="draft")
+    world.activity(title="Paged rally free", fee=0, day=7)
+    params = {
+        "from_at": WINDOW.isoformat(),
+        "until_at": (WINDOW + timedelta(days=60)).isoformat(),
+        "q": "paged rally",
+        "price": "paid",
+        "area_id": _region("my-sgr"),
+        "limit": "2",
+    }
+    titles: list[object] = []
+    cursor: str | None = None
+    while True:
+        page = world.client.get(
+            PATH, headers=world.viewer, params={**params, **({"cursor": cursor} if cursor else {})}
+        ).json()
+        titles += _titles(page["items"])
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+
+    assert titles == [f"Paged rally {day}" for day in range(5)]
+
+
+# Seat counts
+
+
+def test_seat_counts_are_occupied_and_waitlisted(world: World) -> None:
+    activity = world.activity(day=1)
+    empty = world.activity(day=2)
+    for status in ("confirmed", "confirmed", "offered", "waitlisted", "cancelled"):
+        world.rsvp(activity, world.user(), status)
+
+    items = {item["id"]: item for item in world.search()}
+    full, none = items[str(activity.id)], items[str(empty.id)]
+
+    assert (full["confirmed_count"], full["waitlist_count"]) == (3, 1)
+    assert (none["confirmed_count"], none["waitlist_count"]) == (0, 0)
+    detail = _get(world, activity.public_slug)
+    assert (detail["confirmed_count"], detail["waitlist_count"]) == (3, 1)
+
+
+def test_list_runs_the_same_number_of_queries_for_any_page_size(world: World) -> None:
+    for day in range(6):
+        activity = world.activity(day=day)
+        world.rsvp(activity, world.user(), "confirmed")
+    statements: list[str] = []
+
+    def count(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    engine = get_engine()
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        statements.clear()
+        world.search(limit="1")
+        one = len(statements)
+        statements.clear()
+        world.search(limit="6")
+        six = len(statements)
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+
+    assert one == six
+
+
+# Limited view (INV-20)
+
+def _venue(item: dict[str, object]) -> dict[str, object]:
+    venue = item["venue"]
+    assert isinstance(venue, dict)
+    return venue
+
+
+@pytest.mark.parametrize(
+    ("status", "member"),
+    [
+        (None, False),
+        ("waitlisted", False),
+        ("cancelled", False),
+        ("confirmed", True),
+        ("offered", True),
+    ],
+)
+def test_inv20_non_member_sees_no_address(
+    world: World, status: str | None, member: bool
+) -> None:
+    activity = world.activity(day=1)
+    if status is not None:
+        world.rsvp(activity, world.viewer_id, status)
+
+    listed = next(item for item in world.search() if item["id"] == str(activity.id))
+    detail = _get(world, activity.public_slug)
+
+    for view in (listed, detail):
+        venue = _venue(view)
+        assert venue["name"] and venue["area_id"]
+        if member:
+            assert venue["address"] == "Jalan SS 2/24, Petaling Jaya"
+            assert venue["latitude"] == pytest.approx(3.11)
+            assert venue["longitude"] == pytest.approx(101.62)
+        else:
+            assert venue["address"] is None
+            assert venue["latitude"] == pytest.approx(3.1073)
+            assert venue["longitude"] == pytest.approx(101.6067)
+
+
+def test_inv20_host_sees_the_address(world: World) -> None:
+    activity = world.activity(day=1)
+    response = world.client.get(
+        PATH,
+        headers=world.host,
+        params={
+            "from_at": WINDOW.isoformat(),
+            "until_at": (WINDOW + timedelta(days=60)).isoformat(),
+        },
+    )
+
+    listed = next(item for item in response.json()["items"] if item["id"] == str(activity.id))
+    for view in (listed, _get(world, str(activity.id), world.host)):
+        assert _venue(view)["address"] == "Jalan SS 2/24, Petaling Jaya"

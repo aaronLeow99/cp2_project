@@ -1,0 +1,91 @@
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
+import { useAppTranslation } from "../lib/i18n";
+import { ForYouRoute } from "../routes/ForYouRoute";
+import { RequireAuth, RequireOnboarded } from "./guards";
+import { AppShell } from "./layouts/AppShell";
+
+function Loading() {
+  const { t } = useAppTranslation();
+  return (
+    <p role="status" className="p-6">
+      {t("common:loading")}
+    </p>
+  );
+}
+
+/** The sign-up, verification and recovery routes come from one module. */
+const auth = () => import("../routes/AuthRoutes");
+
+/** Route table (web_architecture section 4). Exported for tests with createMemoryRouter. */
+export const routes: RouteObject[] = [
+  {
+    // Pathless root: shows the loading text while a lazy route loads on first visit.
+    hydrateFallbackElement: <Loading />,
+    children: [
+      {
+        lazy: async () => ({ Component: (await import("./layouts/AuthLayout")).AuthLayout }),
+        children: [
+          {
+            path: "/login",
+            lazy: async () => ({ Component: (await import("../routes/LoginRoute")).LoginRoute }),
+          },
+          { path: "/signup", lazy: async () => ({ Component: (await auth()).SignupRoute }) },
+          // Public: links from email work signed in or out.
+          {
+            path: "/verify-email",
+            lazy: async () => ({ Component: (await auth()).VerifyEmailRoute }),
+          },
+          {
+            path: "/forgot-password",
+            lazy: async () => ({ Component: (await auth()).ForgotPasswordRoute }),
+          },
+          {
+            path: "/reset-password",
+            lazy: async () => ({ Component: (await auth()).ResetPasswordRoute }),
+          },
+          {
+            element: <RequireAuth />,
+            children: [
+              {
+                path: "/onboarding",
+                lazy: async () => ({
+                  Component: (await import("../routes/OnboardingRoute")).OnboardingRoute,
+                }),
+              },
+            ],
+          },
+        ],
+      },
+      {
+        path: "/status",
+        lazy: async () => ({ Component: (await import("../routes/StatusRoute")).StatusRoute }),
+      },
+      // Signed-in pages; the app itself only after onboarding (T-W1.06).
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            element: <RequireOnboarded />,
+            children: [
+              { element: <AppShell />, children: [{ path: "/", element: <ForYouRoute /> }] },
+            ],
+          },
+        ],
+      },
+      // Dev-only gallery; the condition is false in production builds, so the chunk is dropped.
+      ...(import.meta.env.DEV
+        ? [
+            {
+              path: "/dev/ui",
+              lazy: async () => ({ Component: (await import("../routes/DevUiRoute")).DevUiRoute }),
+            },
+          ]
+        : []),
+      { path: "*", element: <Navigate replace to="/" /> },
+    ],
+  },
+];
+
+export function createAppRouter() {
+  return createBrowserRouter(routes);
+}

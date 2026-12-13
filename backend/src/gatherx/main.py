@@ -1,0 +1,99 @@
+import logging
+import re
+from collections.abc import Awaitable, Callable
+from uuid import uuid4
+
+import structlog
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
+
+from gatherx.core.errors import ApiError, error_response
+from gatherx.core.health import router as health_router
+from gatherx.core.logging import OmitAccessQuery
+from gatherx.modules.activities.router import catalog_router, me_router
+from gatherx.modules.activities.router import router as activities_router
+from gatherx.modules.activities.service import ActivityRsvpHooks
+from gatherx.modules.auth.router import router as auth_router
+from gatherx.modules.checkin import service as attendance_service
+from gatherx.modules.checkin.router import router as attendance_router
+from gatherx.modules.recommend import service as recommend_service
+from gatherx.modules.recommend.router import router as recommend_router
+from gatherx.modules.regions.router import router as regions_router
+from gatherx.modules.rsvp import service as rsvp_service
+from gatherx.modules.rsvp.router import router as rsvp_router
+from gatherx.modules.users.router import router as users_router
+from gatherx.modules.users.service import ConsentHooks
+from gatherx.realtime.router import router as realtime_router
+
+structlog.configure(
+    processors=[
+        structlog.contextvars.merge_contextvars,
+        structlog.processors.TimeStamper(fmt="iso", utc=True),
+        structlog.processors.add_log_level,
+        structlog.processors.JSONRenderer(),
+    ],
+)
+logging.getLogger("uvicorn.access").addFilter(OmitAccessQuery())
+logging.getLogger("uvicorn.error").addFilter(OmitAccessQuery())
+logger = structlog.get_logger()
+app = FastAPI(title="GatherX", version="0.1.0")
+app.state.activity_rsvp_hooks = ActivityRsvpHooks(
+    change=rsvp_service.change_activity,
+    withdraw=rsvp_service.withdraw_active,
+    attendance=attendance_service.schedule_activity,
+    seat_counts=rsvp_service.seat_counts,
+    seated_in=rsvp_service.seated_in,
+)
+app.state.consent_hooks = ConsentHooks(research_withdrawn=recommend_service.forget_user)
+app.include_router(health_router)
+app.include_router(auth_router)
+app.include_router(users_router)
+app.include_router(regions_router)
+app.include_router(catalog_router)
+app.include_router(me_router)
+app.include_router(activities_router)
+app.include_router(rsvp_router)
+app.include_router(attendance_router)
+app.include_router(recommend_router)
+app.include_router(realtime_router)
+
+
+@app.middleware("http")
+async def request_context(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    incoming = request.headers.get("X-Request-ID", "")
+    request_id = incoming if re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", incoming) else uuid4().hex
+    request.state.request_id = request_id
+    structlog.contextvars.clear_contextvars()
+    structlog.contextvars.bind_contextvars(request_id=request_id)
+    try:
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            logger.error("request_failed", exception_type=type(exc).__name__)
+            response = error_response(request, 500, "INTERNAL_ERROR", "An internal error occurred")
+        response.headers["X-Request-ID"] = request_id
+        logger.info("request_completed", method=request.method, status_code=response.status_code)
+        return response
+    finally:
+        structlog.contextvars.clear_contextvars()
+
+
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, exc: HTTPException) -> Response:
+    response = error_response(request, exc.status_code, f"HTTP_{exc.status_code}", "Request failed")
+    if exc.headers:
+        response.headers.update(exc.headers)
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, _exc: RequestValidationError) -> Response:
+    return error_response(request, 422, "VALIDATION_FAILED", "Request validation failed")
+
+
+@app.exception_handler(ApiError)
+async def api_error(request: Request, exc: ApiError) -> Response:
+    return error_response(request, exc.status, exc.code, exc.message)

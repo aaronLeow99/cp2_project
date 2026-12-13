@@ -1,0 +1,136 @@
+// Guards for frontend/shared/schemas (D-16): the rules match the backend, every message is an
+// existing i18n key, and the package stays free of browser APIs so the Android rebuild can use it.
+import { defaultLocale, localeEntries } from "@gatherx/i18n";
+import {
+  emailOnlySchema,
+  onboardingSchema,
+  registerSchema,
+  resetPasswordSchema,
+  schemaMessages,
+  signInBody,
+  signInSchema,
+} from "@gatherx/schemas";
+import { describe, expect, it } from "vitest";
+
+const sources = import.meta.glob<string>("../../../shared/schemas/src/**/*.ts", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+/** The first error message for each failing path, e.g. { email: "errors:validation.email" }. */
+function errors(result: {
+  success: boolean;
+  error?: { issues: { path: PropertyKey[]; message: string }[] };
+}) {
+  const found: Record<string, string> = {};
+  for (const issue of result.error?.issues ?? []) found[issue.path.join(".")] ??= issue.message;
+  return found;
+}
+
+describe("shared form schemas", () => {
+  it("uses only existing English keys as messages", () => {
+    const english = localeEntries(defaultLocale);
+    for (const key of Object.values(schemaMessages)) {
+      const [namespace, path] = key.split(":");
+      expect(english, key).toHaveProperty([`${namespace}:${path}`]);
+    }
+  });
+
+  it("uses no browser or React API", () => {
+    const files = Object.entries(sources);
+    expect(files.length).toBeGreaterThanOrEqual(5);
+    for (const [file, text] of files) {
+      expect(text, file).not.toMatch(
+        /\b(window|document|localStorage|sessionStorage|navigator|fetch|HTMLElement|from "react)/,
+      );
+    }
+  });
+
+  it("sends a value with @ as email, anything else as username", () => {
+    expect(signInBody({ identifier: "a@example.com", password: "p" })).toEqual({
+      email: "a@example.com",
+      password: "p",
+    });
+    expect(signInBody({ identifier: "aaron_1", password: "p" })).toEqual({
+      username: "aaron_1",
+      password: "p",
+    });
+  });
+
+  it("checks sign-in and register fields like the backend", () => {
+    expect(errors(signInSchema.safeParse({ identifier: "  ", password: "" }))).toEqual({
+      identifier: schemaMessages.required,
+      password: schemaMessages.required,
+    });
+    expect(signInSchema.parse({ identifier: " aaron ", password: "x" }).identifier).toBe("aaron");
+    expect(
+      errors(registerSchema.safeParse({ display_name: "", email: "no-at", password: "short" })),
+    ).toEqual({
+      display_name: schemaMessages.required,
+      email: schemaMessages.email,
+      password: schemaMessages.newPassword,
+    });
+    expect(
+      errors(
+        registerSchema.safeParse({
+          display_name: "x".repeat(101),
+          email: `${"a".repeat(250)}@b.co`,
+          password: "x".repeat(129),
+        }),
+      ),
+    ).toEqual({
+      display_name: schemaMessages.tooLong,
+      email: schemaMessages.tooLong,
+      password: schemaMessages.tooLong,
+    });
+    expect(emailOnlySchema.safeParse({ email: " a@example.com " }).data).toEqual({
+      email: "a@example.com",
+    });
+  });
+
+  it("asks for a matching new password on reset", () => {
+    expect(
+      errors(resetPasswordSchema.safeParse({ password: "x".repeat(12), confirm: "y" })),
+    ).toEqual({ confirm: schemaMessages.passwordMismatch });
+    expect(
+      resetPasswordSchema.safeParse({ password: "x".repeat(12), confirm: "x".repeat(12) }).success,
+    ).toBe(true);
+  });
+
+  it("checks onboarding: username, area and 1 to 5 interests with a chosen level", () => {
+    const valid = {
+      username: " Aaron_1 ",
+      state_id: "state",
+      home_area_id: "area",
+      interests: [{ category_id: "futsal", self_skill: 3 }],
+    };
+    expect(onboardingSchema.parse(valid).username).toBe("aaron_1");
+    for (const name of ["ab", "a".repeat(21), "bad-name", "bad name"]) {
+      expect(errors(onboardingSchema.safeParse({ ...valid, username: name }))).toEqual({
+        username: schemaMessages.username,
+      });
+    }
+    expect(errors(onboardingSchema.safeParse({ ...valid, home_area_id: "" }))).toEqual({
+      home_area_id: schemaMessages.area,
+    });
+    const interest = (id: string) => ({ category_id: id, self_skill: 2 });
+    for (const interests of [
+      [],
+      ["a", "b", "c", "d", "e", "f"].map(interest),
+      [interest("a"), interest("a")],
+    ]) {
+      expect(errors(onboardingSchema.safeParse({ ...valid, interests }))).toEqual({
+        interests: schemaMessages.interests,
+      });
+    }
+    // No level preselected: a missing or out-of-range level is an error.
+    for (const self_skill of [undefined, 0, 6, 2.5]) {
+      expect(
+        errors(
+          onboardingSchema.safeParse({ ...valid, interests: [{ category_id: "a", self_skill }] }),
+        ),
+      ).toEqual({ "interests.0.self_skill": schemaMessages.skill });
+    }
+  });
+});

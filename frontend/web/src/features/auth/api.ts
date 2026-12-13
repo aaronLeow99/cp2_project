@@ -1,0 +1,116 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  api,
+  browserMutation,
+  getProfile,
+  restoreSession,
+  type Profile,
+  type Schemas,
+} from "../../lib/api";
+import { AppError } from "../../lib/errors";
+
+export { restoreSession, type Profile } from "../../lib/api";
+
+/** The signed-in profile, shared by the guards, the shell and the sign-in page. */
+export const sessionKeys = { session: ["auth", "session"] as const };
+
+/** The signed-in profile, or null when signed out (refreshes the session once if needed). */
+export function useSession() {
+  return useQuery({
+    queryKey: sessionKeys.session,
+    queryFn: () => restoreSession(),
+    staleTime: 60_000,
+  });
+}
+
+/** Signs out, marks the session signed out (guards then redirect) and drops all other data. */
+export function useSignOut() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: signOut,
+    onSuccess: () => {
+      // Update the session in place: clear() would detach the guards still watching it.
+      client.setQueryData(sessionKeys.session, null);
+      client.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionKeys.session[0] });
+    },
+  });
+}
+
+type Credentials = Schemas["Credentials"];
+type Registration = Schemas["Registration"];
+
+export function signIn(data: Credentials): Promise<Profile> {
+  return browserMutation(async (headers) => {
+    const { response } = await api.POST("/api/v1/auth/login", { body: data, headers });
+    if (response.status === 401) throw new AppError("errors:auth.badCredentials");
+    if (response.status === 429) throw new AppError("errors:auth.tooManyAttempts");
+    if (response.status !== 204) throw new AppError("errors:auth.signInFailed");
+    const profile = await getProfile();
+    if (!profile) throw new AppError("errors:auth.cookieNotKept");
+    return profile;
+  });
+}
+
+export function register(data: Registration): Promise<void> {
+  return browserMutation(async (headers) => {
+    const { response } = await api.POST("/api/v1/auth/register", { body: data, headers });
+    if (response.status === 422) throw new AppError("errors:auth.registerInvalid");
+    if (response.status === 429) throw new AppError("errors:auth.tooManyAttempts");
+    if (response.status !== 202) throw new AppError("errors:auth.registerFailed");
+  });
+}
+
+export function signOut(): Promise<void> {
+  return browserMutation(async (headers) => {
+    const { response } = await api.POST("/api/v1/auth/logout", { headers });
+    if (response.status !== 204) throw new AppError("errors:auth.signOutFailed");
+  });
+}
+
+/** Answers the same whether or not the address has an account (the backend never says). */
+function requestEmail(
+  path: "/api/v1/auth/resend-verification" | "/api/v1/auth/forgot-password",
+  email: string,
+): Promise<void> {
+  return browserMutation(async (headers) => {
+    const { response } = await api.POST(path, { body: { email }, headers });
+    if (response.status === 422) throw new AppError("errors:auth.emailInvalid");
+    if (response.status === 429) throw new AppError("errors:auth.tooManyEmails");
+    if (response.status !== 202) throw new AppError("errors:auth.requestFailed");
+  });
+}
+
+export function resendVerification(email: string): Promise<void> {
+  return requestEmail("/api/v1/auth/resend-verification", email);
+}
+
+export function forgotPassword(email: string): Promise<void> {
+  return requestEmail("/api/v1/auth/forgot-password", email);
+}
+
+/** Uses a verification link once. A 422 means the link is invalid, expired or used. */
+export function verifyEmail(token: string): Promise<void> {
+  return browserMutation(async (headers) => {
+    const { response } = await api.POST("/api/v1/auth/verify-email", {
+      body: { token },
+      headers,
+    });
+    if (response.status === 422) throw new AppError("errors:auth.linkUnusable");
+    if (response.status !== 204) throw new AppError("errors:auth.requestFailed");
+  });
+}
+
+/**
+ * Uses a reset link once; the backend signs the account out everywhere. The password already
+ * passed the same rule in the form, so a 422 means the link is invalid, expired or used.
+ */
+export function resetPassword(token: string, password: string): Promise<void> {
+  return browserMutation(async (headers) => {
+    const { response } = await api.POST("/api/v1/auth/reset-password", {
+      body: { token, password },
+      headers,
+    });
+    if (response.status === 422) throw new AppError("errors:auth.linkUnusable");
+    if (response.status !== 204) throw new AppError("errors:auth.requestFailed");
+  });
+}

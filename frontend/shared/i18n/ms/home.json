@@ -1,0 +1,46 @@
+{
+  "search": {
+    "label": "Cari",
+    "placeholder": "Cari aktiviti, kumpulan, orang"
+  },
+  "region": "Malaysia",
+  "tabs": {
+    "label": "Suapan aktiviti",
+    "nearby": "Berdekatan",
+    "thisWeekend": "Hujung minggu ini",
+    "free": "Percuma sahaja"
+  },
+  "next": {
+    "title": "Permainan anda seterusnya",
+    "empty": "Belum ada permainan akan datang."
+  },
+  "short": {
+    "title": "Kurang pemain?",
+    "body": "Buka bilik, tetapkan slot, dan sembang kumpulan dicipta untuk anda.",
+    "action": "Cipta aktiviti"
+  },
+  "card": {
+    "free": "PERCUMA",
+    "joined": "{{confirmed}}/{{max}} menyertai",
+    "full": "Penuh",
+    "waitlist": "Senarai menunggu {{count}}"
+  },
+  "regionLabel": "Kawasan anda",
+  "sections": {
+    "picked": "Pilihan untuk anda"
+  },
+  "pickedEmpty": "Belum ada aktiviti pilihan anda berhampiran {{area}}.",
+  "seeNearby": "Lihat aktiviti berhampiran",
+  "sectionEmpty": "Belum ada yang dijadualkan.",
+  "feedEmpty": {
+    "nearby": "Belum ada aktiviti akan datang di {{area}}.",
+    "thisWeekend": "Tiada aktiviti di {{area}} hujung minggu ini.",
+    "free": "Tiada aktiviti percuma di {{area}} buat masa ini."
+  },
+  "loadMore": "Muat lagi",
+  "nextStatus": {
+    "confirmed": "Hadir",
+    "offered": "Tempat ditawarkan",
+    "waitlisted": "Senarai menunggu"
+  }
+}

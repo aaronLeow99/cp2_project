@@ -1,0 +1,81 @@
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from gatherx.core.database import get_engine
+from gatherx.core.security import get_signing_key
+from gatherx.integrations.realtime import publish_activity_event
+from gatherx.modules.auth import service as auth_service
+from gatherx.modules.checkin import service as attendance_service
+from gatherx.modules.notifications import service as notifications_service
+from gatherx.modules.rsvp import service as rsvp_service
+from gatherx.outbox.repository import Claim, Queue
+from gatherx.outbox.service import dispatch
+
+
+def _scheduled_rsvp_job(claim: Claim) -> None:
+    rsvp_id = UUID(str(claim.payload["rsvp_id"]))
+    activity_id = UUID(str(claim.payload["activity_id"]))
+    key_rsvp, kind, version = claim.key.split(":")
+    if UUID(key_rsvp) != rsvp_id or kind != claim.kind:
+        raise ValueError("Unexpected scheduled task key")
+    if kind != "offer_expiry":
+        # Reminder keys carry schedule_version; the RSVP version lives in its own column.
+        notifications_service.enqueue_standard_reminder(
+            claim.id,
+            activity_id,
+            rsvp_id,
+            int(str(claim.payload["rsvp_version"])),
+            kind,
+            claim.correlation_id,
+        )
+        return
+    with Session(get_engine()) as session:
+        rsvp_service.expire(session, activity_id, rsvp_id, int(version), claim.correlation_id)
+
+
+def _scheduled_job(claim: Claim) -> None:
+    if claim.kind == "label_finalise":
+        activity_id = UUID(str(claim.payload["activity_id"]))
+        with Session(get_engine()) as session:
+            attendance_service.finalise(
+                session, activity_id, claim.occurred_at, claim.correlation_id
+            )
+    else:
+        _scheduled_rsvp_job(claim)
+
+
+def drain_outbox() -> int:
+    return dispatch(Queue.OUTBOX, _activity_event)
+
+
+def drain_scheduled() -> int:
+    return dispatch(Queue.SCHEDULED, _scheduled_job)
+
+
+def _activity_event(claim: Claim) -> None:
+    if claim.kind == "rsvp.updated":
+        notifications_service.enqueue_rsvp_update(claim.id, claim.payload, claim.correlation_id)
+    publish_activity_event(claim)
+
+
+def _deliver(claim: Claim) -> None:
+    if claim.kind == "email.send":
+        auth_service.deliver_email(UUID(str(claim.payload["token_id"])), get_signing_key())
+    else:
+        notifications_service.send(UUID(str(claim.payload["notification_id"])), claim.attempts)
+
+
+def _poll_receipt(claim: Claim) -> None:
+    notification, kind = claim.key.split(":")
+    if kind != "receipt_check":
+        raise ValueError("Unexpected receipt task key")
+    notifications_service.check_receipt(UUID(notification), claim.attempts)
+
+
+def drain_push() -> int:
+    return dispatch(Queue.OUTBOX, _deliver, delivery=True)
+
+
+def drain_receipts() -> int:
+    return dispatch(Queue.SCHEDULED, _poll_receipt, delivery=True)

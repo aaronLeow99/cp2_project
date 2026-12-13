@@ -1,0 +1,13 @@
+{
+  "loading": "Memuatkan GatherX…",
+  "home": "Laman utama GatherX",
+  "retry": "Cuba lagi",
+  "systemStatus": "Status sistem",
+  "pleaseWait": "Sila tunggu…",
+  "comingSoon": "Akan datang",
+  "forbidden": {
+    "title": "Anda tiada akses ke halaman ini",
+    "home": "Kembali ke laman utama"
+  },
+  "close": "Tutup"
+}

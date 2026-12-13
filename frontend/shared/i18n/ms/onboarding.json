@@ -1,0 +1,27 @@
+{
+  "title": "Sediakan profil anda",
+  "intro": "Pilih nama pengguna, kawasan tempat tinggal dan aktiviti yang anda main, supaya kami boleh tunjukkan permainan berdekatan.",
+  "username": {
+    "label": "Nama pengguna",
+    "note": "3 hingga 20 huruf kecil, digit atau garis bawah. Orang lain melihatnya pada profil anda."
+  },
+  "area": {
+    "legend": "Kawasan tempat tinggal",
+    "state": "Negeri",
+    "area": "Kawasan",
+    "choose": "Pilih"
+  },
+  "interests": {
+    "legend": "Aktiviti yang anda main",
+    "note": "Pilih 1 hingga 5, kemudian tahap anda bagi setiap satu.",
+    "level": "Tahap anda dalam {{name}}",
+    "levels": {
+      "1": "Pemula",
+      "2": "Santai",
+      "3": "Pertengahan",
+      "4": "Mahir",
+      "5": "Pakar"
+    }
+  },
+  "action": "Teruskan"
+}

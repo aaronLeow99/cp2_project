@@ -1,0 +1,16 @@
+{
+  "name": "@gatherx/api-client",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "generate": "openapi-typescript ../../../docs/api/openapi.json -o src/generated/schema.ts"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.14.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.10.1",
+    "typescript": "~5.9.3"
+  }
+}

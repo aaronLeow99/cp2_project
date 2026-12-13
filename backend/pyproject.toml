@@ -1,0 +1,159 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gatherx"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "alembic>=1.17,<2",
+    "fastapi>=0.128,<1",
+    "psycopg[binary]>=3.3,<4",
+    "pwdlib[argon2]>=0.3,<1",
+    "PyJWT>=2.12,<3",
+    "pydantic>=2.12,<3",
+    "pydantic-settings>=2.12,<3",
+    "redis>=6,<8",
+    "sqlalchemy>=2.0.45,<2.1",
+    "structlog>=25,<27",
+    "uvicorn>=0.38,<1",
+    "celery[redis]>=5.6.3,<6",
+    "websockets>=15,<17",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28,<1",
+    "import-linter>=2.17",
+    "mypy>=1.19,<2",
+    "pytest>=9,<10",
+    "ruff>=0.14,<1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["../tests/backend"]
+markers = ["integration: requires PostgreSQL and Redis"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["gatherx"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+mypy_path = '$MYPY_CONFIG_FILE_DIR/src'
+explicit_package_bases = true
+
+# Module boundaries (system_design §5.3, T-W1.10). `lint-imports backend/pyproject.toml` runs in
+# `make lint-backend`. Layers allow a package to import anything below it, directly or through
+# a lower layer; an upward import or a cycle breaks the contract. A new module or top-level
+# package must be placed in a layer (exhaustive). Contract names are asserted by
+# tests/backend/unit/test_import_contracts.py.
+[tool.importlinter]
+root_package = "gatherx"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "top-level-layers"
+name = "Top-level packages import only downwards; core, outbox and ml import no app code above them"
+type = "layers"
+containers = ["gatherx"]
+layers = [
+    "openapi",
+    "main",
+    "worker | realtime",
+    "modules",
+    "integrations",
+    "outbox",
+    # ml depends on nothing in the app (§5.3); core is infrastructure every package may use.
+    "core | ml",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "module-layers"
+name = "Modules follow the system_design 5.3 directions; no cycles"
+type = "layers"
+containers = ["gatherx.modules"]
+# regions is read-only reference data at the bottom (ADR 0012).
+layers = [
+    # recommend reads users, activities, rsvp and regions; nothing imports it (ADR 0014).
+    "checkin | notifications | recommend",
+    "rsvp",
+    "activities | auth",
+    "users",
+    "regions",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "module-internals"
+name = "Module internals (models, repository, state_machine, tasks) are imported only inside their module"
+type = "forbidden"
+# A module may import its own internals: overlapping source and forbidden pairs are skipped.
+# Indirect imports through another module's service are allowed.
+source_modules = [
+    "gatherx.modules.*",
+    "gatherx.main",
+    "gatherx.openapi",
+    "gatherx.realtime",
+    "gatherx.worker",
+    "gatherx.integrations",
+    "gatherx.outbox",
+    "gatherx.core",
+    "gatherx.ml",
+]
+forbidden_modules = [
+    "gatherx.modules.*.models",
+    "gatherx.modules.*.repository",
+    "gatherx.modules.*.state_machine",
+    "gatherx.modules.*.tasks",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "routers-in-main"
+name = "Module routers are mounted only by main"
+type = "protected"
+protected_modules = ["gatherx.modules.*.router"]
+allowed_importers = ["gatherx.main"]
+
+[[tool.importlinter.contracts]]
+id = "adapters-public-surface"
+name = "realtime and worker import only module service and schemas"
+type = "forbidden"
+source_modules = ["gatherx.realtime", "gatherx.worker"]
+# models, repository, state_machine, tasks and router are covered by the two contracts above.
+forbidden_modules = ["gatherx.modules.*.exceptions"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "network-in-integrations"
+name = "Network libraries are imported only in integrations"
+type = "forbidden"
+# system_design 5.3: integrations/ is the only place that performs external network I/O.
+# Calling integrations from a module is allowed (indirect). import-linter accepts only top-level
+# external names, so urllib.request cannot be listed without also forbidding urllib.parse
+# (auth/service.py uses it for URL parsing): urllib is not listed yet, see PLAN.md Known issues.
+source_modules = [
+    "gatherx.openapi",
+    "gatherx.main",
+    "gatherx.worker",
+    "gatherx.realtime",
+    "gatherx.modules",
+    "gatherx.outbox",
+    "gatherx.core",
+    "gatherx.ml",
+]
+forbidden_modules = ["aiohttp", "ftplib", "httpx", "requests", "smtplib", "socket", "urllib3"]
+allow_indirect_imports = true

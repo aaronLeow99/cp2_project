@@ -1,0 +1,348 @@
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from uuid import UUID
+
+from psycopg.errors import ForeignKeyViolation, UniqueViolation
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from gatherx.core.errors import ApiError
+from gatherx.core.security import InvalidCredentials
+from gatherx.modules.regions import service as regions
+from gatherx.modules.users import repository
+from gatherx.modules.users.models import User
+from gatherx.modules.users.reserved import RESERVED_USERNAMES
+from gatherx.modules.users.schemas import (
+    CategoryPrefs,
+    Consent,
+    ConsentGrant,
+    DeviceRegistration,
+    DeviceRegistrationView,
+    Interest,
+    Profile,
+    ProfilePatch,
+    RankingProfile,
+    Role,
+)
+
+
+class InvalidInterests(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Provide distinct, valid interest categories"
+
+
+class InvalidCategoryPrefs(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Pin one to three distinct, valid categories"
+
+
+class ConsentNotFound(ApiError):
+    status = 404
+    code = "PERMISSION_DENIED"
+    message = "Consent record not found"
+
+
+class DeviceRegistrationConflict(ApiError):
+    status = 409
+    code = "DEVICE_REGISTRATION_CONFLICT"
+    message = "This device could not be registered for this account"
+
+
+class EmailNotVerified(ApiError):
+    status = 403
+    code = "EMAIL_NOT_VERIFIED"
+    message = "Verify your email address first"
+
+
+class UsernameTaken(ApiError):
+    """Also for reserved and former usernames, so neither list is exposed."""
+
+    status = 409
+    code = "USERNAME_TAKEN"
+    message = "This username is not available"
+
+
+class UsernameAlreadySet(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "The username is already set"
+
+
+class InvalidHomeArea(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Choose an area from the region list"
+
+
+class DeviceNotFound(ApiError):
+    status = 404
+    code = "DEVICE_NOT_FOUND"
+    message = "Device registration not found"
+
+
+def register_device(
+    session: Session, user_id: UUID, data: DeviceRegistration
+) -> DeviceRegistrationView:
+    with session.begin():
+        _active_user(session, user_id)
+        id_ = repository.register_device(
+            session, user_id, data.expo_token.get_secret_value(), datetime.now(UTC)
+        )
+        if id_ is None:
+            raise DeviceRegistrationConflict
+        return DeviceRegistrationView(id=id_)
+
+
+def revoke_device(session: Session, user_id: UUID, device_id: UUID) -> None:
+    with session.begin():
+        _active_user(session, user_id)
+        if not repository.revoke_device(session, user_id, device_id, datetime.now(UTC)):
+            raise DeviceNotFound
+
+
+def delivery_registrations(session: Session, user_id: UUID) -> list[tuple[UUID, int]]:
+    return [(row.id, row.generation) for row in repository.push_registrations(session, user_id)]
+
+
+def delivery_token(session: Session, user_id: UUID, device_id: UUID, generation: int) -> str | None:
+    return repository.push_token(session, user_id, device_id, generation)
+
+
+def revoke_delivery_token(
+    session: Session, user_id: UUID, device_id: UUID, generation: int
+) -> None:
+    repository.revoke_device(session, user_id, device_id, datetime.now(UTC), generation)
+
+
+@dataclass(frozen=True)
+class AccountCredentials:
+    id: UUID
+    password_hash: str
+    active: bool
+    email_verified: bool
+
+
+def create_account(
+    session: Session, email: str, password_hash: str, display_name: str
+) -> UUID | None:
+    """Create an unverified account; None if the email is taken (the caller must not reveal it)."""
+    return repository.create_user(session, email, password_hash, display_name)
+
+
+def read_credentials(
+    session: Session, email: str | None = None, *, username: str | None = None
+) -> AccountCredentials | None:
+    """Look an account up by email, or by username for sign-in (T-W1.06)."""
+    if email is not None:
+        user = repository.get_user_by_email(session, email)
+    elif username is not None:
+        user = repository.get_user_by_username(session, username)
+    else:
+        return None
+    if user is None:
+        return None
+    return AccountCredentials(
+        user.id,
+        user.password_hash,
+        user.account_status == "active",
+        user.email_verified_at is not None,
+    )
+
+
+def mark_email_verified(session: Session, user_id: UUID, now: datetime) -> bool:
+    """Record the first verification of an active account; False if it is not active."""
+    user = repository.get_user(session, user_id, lock=True)
+    if user is None or user.account_status != "active":
+        return False
+    if user.email_verified_at is None:
+        user.email_verified_at = now
+        user.updated_at = now
+    return True
+
+
+def set_password_hash(session: Session, user_id: UUID, password_hash: str, now: datetime) -> bool:
+    """Replace the password of an active account; False if it is not active."""
+    user = repository.get_user(session, user_id, lock=True)
+    if user is None or user.account_status != "active":
+        return False
+    user.password_hash = password_hash
+    user.updated_at = now
+    return True
+
+
+def mail_recipient(session: Session, user_id: UUID, *, unverified_only: bool) -> str | None:
+    """The address to email an active account, or None (inactive, or already verified)."""
+    user = repository.get_user(session, user_id)
+    if user is None or user.account_status != "active":
+        return None
+    if unverified_only and user.email_verified_at is not None:
+        return None
+    return user.email
+
+
+def lock_account(session: Session, user_id: UUID) -> bool | None:
+    user = repository.get_user(session, user_id, lock=True)
+    return user.account_status == "active" if user is not None else None
+
+
+def _active_user(session: Session, user_id: UUID, *, lock: bool = False) -> User:
+    user = repository.get_user(session, user_id, lock=lock)
+    if user is None or user.account_status != "active":
+        raise InvalidCredentials
+    return user
+
+
+def require_verified_email(session: Session, user_id: UUID) -> None:
+    """Gate for creating or joining an activity (system_design §15.1). Raises EmailNotVerified."""
+    if _active_user(session, user_id).email_verified_at is None:
+        raise EmailNotVerified
+
+
+def get_account_roles(session: Session, user_id: UUID) -> frozenset[Role]:
+    _active_user(session, user_id)
+    return frozenset(Role(role) for role in repository.read_roles(session, user_id))
+
+
+def get_category_skill(session: Session, user_id: UUID, category_id: UUID) -> int | None:
+    return repository.read_category_skill(session, user_id, category_id)
+
+
+def ranking_profile(session: Session, user_id: UUID) -> RankingProfile:
+    """Home area, interests and explicit pins, in the caller's transaction (T-W2.02)."""
+    user = _active_user(session, user_id)
+    return RankingProfile(
+        home_area_id=user.home_area_id,
+        interests=[
+            Interest.model_validate(row) for row in repository.read_interests(session, user_id)
+        ],
+        pins=repository.read_category_prefs(session, user_id),
+    )
+
+
+def get_display_names(session: Session, ids: set[UUID]) -> dict[UUID, str]:
+    return repository.display_names(session, ids)
+
+
+def _profile(session: Session, user: User) -> Profile:
+    return Profile(
+        id=user.id,
+        email=user.email,
+        email_verified=user.email_verified_at is not None,
+        username=user.username,
+        display_name=user.display_name,
+        bio=user.bio,
+        home_area_id=user.home_area_id,
+        roles=[Role(role) for role in repository.read_roles(session, user.id)],
+        interests=[
+            Interest.model_validate(row) for row in repository.read_interests(session, user.id)
+        ],
+        home_point=repository.read_location(session, user.id),
+        consents=[
+            Consent.model_validate(row) for row in repository.read_active_consents(session, user.id)
+        ],
+    )
+
+
+def get_profile(session: Session, user_id: UUID) -> Profile:
+    with session.begin():
+        return _profile(session, _active_user(session, user_id))
+
+
+def patch_profile(session: Session, user_id: UUID, patch: ProfilePatch) -> Profile:
+    fields = patch.model_fields_set
+    if patch.username in RESERVED_USERNAMES:
+        raise UsernameTaken
+    try:
+        with session.begin():
+            user = _active_user(session, user_id, lock=True)
+            if patch.display_name is not None:
+                user.display_name = patch.display_name
+            if patch.username is not None and patch.username != user.username:
+                if user.username is not None:
+                    raise UsernameAlreadySet
+                if repository.username_in_history(session, patch.username):
+                    raise UsernameTaken
+                user.username = patch.username
+            if "bio" in fields:
+                user.bio = patch.bio or None
+            if "home_area_id" in fields:
+                if patch.home_area_id is not None and not regions.is_area(
+                    session, patch.home_area_id
+                ):
+                    raise InvalidHomeArea
+                user.home_area_id = patch.home_area_id
+            if "home_point" in fields:
+                repository.write_location(session, user_id, patch.home_point)
+            if fields:
+                user.updated_at = datetime.now(UTC)
+            session.flush()
+            return _profile(session, user)
+    except IntegrityError as exc:
+        # Two users onboarding with the same name: the unique key decides.
+        if isinstance(exc.orig, UniqueViolation) and (
+            exc.orig.diag.constraint_name == "users_username_key"
+        ):
+            raise UsernameTaken from exc
+        raise
+
+
+def set_interests(session: Session, user_id: UUID, interests: list[Interest]) -> list[Interest]:
+    if len({interest.category_id for interest in interests}) != len(interests):
+        raise InvalidInterests
+    try:
+        with session.begin():
+            _active_user(session, user_id, lock=True)
+            repository.replace_interests(session, user_id, interests)
+    except IntegrityError as exc:
+        if isinstance(exc.orig, ForeignKeyViolation) and (
+            exc.orig.diag.constraint_name == "fk_user_interests_category"
+        ):
+            raise InvalidInterests from exc
+        raise
+    return interests
+
+
+def set_category_prefs(session: Session, user_id: UUID, prefs: CategoryPrefs) -> CategoryPrefs:
+    """Replace the explicit pins, in order. Concurrent calls serialise on the user row."""
+    if len(set(prefs.category_ids)) != len(prefs.category_ids):
+        raise InvalidCategoryPrefs
+    try:
+        with session.begin():
+            _active_user(session, user_id, lock=True)
+            repository.replace_category_prefs(session, user_id, prefs.category_ids)
+            return CategoryPrefs(category_ids=repository.read_category_prefs(session, user_id))
+    except IntegrityError as exc:
+        if isinstance(exc.orig, ForeignKeyViolation) and (
+            exc.orig.diag.constraint_name == "fk_user_category_prefs_category"
+        ):
+            raise InvalidCategoryPrefs from exc
+        raise
+
+
+def grant_consent(session: Session, user_id: UUID, data: ConsentGrant) -> Consent:
+    with session.begin():
+        _active_user(session, user_id, lock=True)
+        return Consent.model_validate(repository.grant_consent(session, user_id, data))
+
+
+@dataclass(frozen=True)
+class ConsentHooks:
+    """Wired in main.py: modules above users that hold research data (ADR 0014)."""
+
+    research_withdrawn: Callable[[Session, UUID], None]
+
+
+def withdraw_consent(
+    session: Session, user_id: UUID, consent_id: UUID, hooks: ConsentHooks
+) -> None:
+    """Withdrawing research consent deletes the user's research data in the same transaction."""
+    with session.begin():
+        _active_user(session, user_id, lock=True)
+        consent_type = repository.withdraw_consent(session, user_id, consent_id)
+        if consent_type is None:
+            raise ConsentNotFound
+        if consent_type == "research":
+            hooks.research_withdrawn(session, user_id)

@@ -1,0 +1,46 @@
+{
+  "search": {
+    "label": "搜索",
+    "placeholder": "搜索活动、群组和用户"
+  },
+  "region": "马来西亚",
+  "tabs": {
+    "label": "活动列表",
+    "nearby": "附近",
+    "thisWeekend": "本周末",
+    "free": "仅免费"
+  },
+  "next": {
+    "title": "你的下一场",
+    "empty": "还没有即将开始的活动。"
+  },
+  "short": {
+    "title": "还差一个人？",
+    "body": "开一个房间，设好名额，群聊会自动创建。",
+    "action": "创建活动"
+  },
+  "card": {
+    "free": "免费",
+    "joined": "已报名 {{confirmed}}/{{max}}",
+    "full": "已满",
+    "waitlist": "候补 {{count}}"
+  },
+  "regionLabel": "你的地区",
+  "sections": {
+    "picked": "为你推荐"
+  },
+  "pickedEmpty": "{{area}} 附近暂时没有你置顶类别的活动。",
+  "seeNearby": "看看附近的活动",
+  "sectionEmpty": "暂时还没有安排。",
+  "feedEmpty": {
+    "nearby": "{{area}} 暂时没有即将开始的活动。",
+    "thisWeekend": "{{area}} 本周末没有活动。",
+    "free": "{{area}} 目前没有免费活动。"
+  },
+  "loadMore": "加载更多",
+  "nextStatus": {
+    "confirmed": "已确认",
+    "offered": "名额待确认",
+    "waitlisted": "候补中"
+  }
+}

@@ -1,0 +1,222 @@
+import os
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from secrets import token_urlsafe
+from threading import Barrier
+from uuid import UUID, uuid4
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import Connection, delete, select, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from gatherx.core.database import get_engine
+from gatherx.core.security import get_signing_key
+from gatherx.main import app
+from gatherx.modules.users import service
+from gatherx.modules.users.models import User, UserCategoryPref
+from gatherx.modules.users.schemas import CategoryPrefs
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        os.environ.get("GATHERX_RUN_INTEGRATION") != "1",
+        reason="Set GATHERX_RUN_INTEGRATION=1 with a migrated database and Redis",
+    ),
+]
+ROOT = "/api/v1"
+PREFS = f"{ROOT}/users/me/category-prefs"
+
+Accounts = tuple[TestClient, list[dict[str, str]], list[UUID]]
+
+
+@pytest.fixture
+def accounts() -> Iterator[Accounts]:
+    emails = [f"{uuid4().hex}@example.com" for _ in range(2)]
+    secret = token_urlsafe(48)
+    app.dependency_overrides[get_signing_key] = lambda: secret
+    try:
+        with TestClient(app) as client:
+            headers = []
+            for email in emails:
+                data = {"email": email, "password": token_urlsafe(24)}
+                registered = client.post(
+                    f"{ROOT}/auth/register", json={**data, "display_name": "Pins"}
+                )
+                assert registered.status_code == 202
+                token = client.post(f"{ROOT}/auth/login", json=data)
+                headers.append({"Authorization": f"Bearer {token.json()['access_token']}"})
+            with Session(get_engine()) as session:
+                ids = [
+                    session.scalars(select(User.id).where(User.email == email)).one()
+                    for email in emails
+                ]
+            yield client, headers, ids
+    finally:
+        app.dependency_overrides.pop(get_signing_key)
+        with Session(get_engine()) as session, session.begin():
+            session.execute(delete(User).where(User.email.in_(emails)))
+
+
+def _categories(count: int) -> list[str]:
+    with Session(get_engine()) as session:
+        rows = session.execute(
+            text("SELECT id FROM categories ORDER BY sort_order, code LIMIT :n"), {"n": count}
+        ).scalars()
+        return [str(row) for row in rows]
+
+
+def _stored(user_id: UUID) -> list[tuple[str, int]]:
+    with Session(get_engine()) as session:
+        rows = session.execute(
+            select(UserCategoryPref.category_id, UserCategoryPref.position)
+            .where(UserCategoryPref.user_id == user_id)
+            .order_by(UserCategoryPref.position)
+        ).tuples()
+        return [(str(category), position) for category, position in rows]
+
+
+def test_put_stores_the_order_and_replaces_previous_pins(accounts: Accounts) -> None:
+    client, (owner, other), (owner_id, other_id) = accounts
+    a, b, c, d = _categories(4)
+
+    first = client.put(PREFS, headers=owner, json={"category_ids": [c, a, b]})
+    assert first.status_code == 200
+    assert first.json() == {"category_ids": [c, a, b]}
+    assert _stored(owner_id) == [(c, 1), (a, 2), (b, 3)]
+
+    second = client.put(PREFS, headers=owner, json={"category_ids": [d]})
+    assert second.json() == {"category_ids": [d]}
+    assert _stored(owner_id) == [(d, 1)]
+    assert _stored(other_id) == []
+
+
+def test_put_rejects_bad_lists_and_keeps_the_stored_pins(accounts: Accounts) -> None:
+    client, (owner, _), (owner_id, _) = accounts
+    a, b, c, d = _categories(4)
+    assert client.put(PREFS, headers=owner, json={"category_ids": [a, b]}).status_code == 200
+
+    bodies: list[dict[str, object]] = [
+        {"category_ids": []},
+        {"category_ids": [a, b, c, d]},
+        {"category_ids": [a, a]},
+        {"category_ids": [a, str(uuid4())]},
+        {"category_ids": ["not-a-uuid"]},
+        {"category_ids": [a], "extra": True},
+    ]
+    for body in bodies:
+        response = client.put(PREFS, headers=owner, json=body)
+        assert response.status_code == 422, body
+        assert response.json()["error"]["code"] == "VALIDATION_FAILED"
+    assert _stored(owner_id) == [(a, 1), (b, 2)]
+    assert client.put(PREFS, json={"category_ids": [a]}).status_code == 401
+
+
+def test_interest_changes_keep_explicit_pins(accounts: Accounts) -> None:
+    client, (owner, _), (owner_id, _) = accounts
+    a, b, c = _categories(3)
+    assert client.put(PREFS, headers=owner, json={"category_ids": [b]}).status_code == 200
+
+    interests = [{"category_id": a, "self_skill": 2}, {"category_id": c, "self_skill": 4}]
+    response = client.put(f"{ROOT}/users/me/interests", headers=owner, json=interests)
+    assert response.status_code == 200
+    assert _stored(owner_id) == [(b, 1)]
+
+
+def test_concurrent_replacements_leave_one_complete_list(accounts: Accounts) -> None:
+    _, _, (owner_id, _) = accounts
+    categories = [UUID(id_) for id_ in _categories(4)]
+    lists = [categories[i : i + 3] for i in (0, 1)] * 4
+    barrier = Barrier(len(lists))
+
+    def replace(ids: list[UUID]) -> list[UUID]:
+        barrier.wait()
+        with Session(get_engine()) as session:
+            return service.set_category_prefs(
+                session, owner_id, CategoryPrefs(category_ids=ids)
+            ).category_ids
+
+    with ThreadPoolExecutor(len(lists)) as pool:
+        results = list(pool.map(replace, lists))
+    assert results == lists
+    stored = [UUID(category) for category, _ in _stored(owner_id)]
+    assert stored in lists[:2]
+    assert [position for _, position in _stored(owner_id)] == [1, 2, 3]
+
+
+def test_0015_upgrades_from_empty_and_downgrades(scratch: tuple[Connection, Config]) -> None:
+    conn, config = scratch
+    command.upgrade(config, "0015_category_prefs")
+    conn.commit()
+    user, category = uuid4(), conn.execute(text("SELECT id FROM categories LIMIT 1")).scalar_one()
+    conn.execute(
+        text("""
+        INSERT INTO users (id, email, password_hash, display_name)
+        VALUES (:id, 'pins@example.com', 'x', 'Pins')
+    """),
+        {"id": user},
+    )
+    insert = text(
+        "INSERT INTO user_category_prefs (user_id, category_id, position) VALUES (:u, :c, :p)"
+    )
+    conn.execute(insert, {"u": user, "c": category, "p": 1})
+    conn.commit()
+    for params in ({"c": category, "p": 2}, {"c": uuid4(), "p": 2}):
+        with pytest.raises(IntegrityError):
+            conn.execute(insert, {"u": user, **params})
+        conn.rollback()
+    other = conn.execute(
+        text("SELECT id FROM categories WHERE id <> :c LIMIT 1"), {"c": category}
+    ).scalar_one()
+    for position in (0, 4, 1):
+        with pytest.raises(IntegrityError):
+            conn.execute(insert, {"u": user, "c": other, "p": position})
+        conn.rollback()
+
+    conn.execute(text("DELETE FROM users WHERE id = :id"), {"id": user})
+    assert conn.execute(text("SELECT count(*) FROM user_category_prefs")).scalar_one() == 0
+    conn.commit()
+
+    command.downgrade(config, "0014_activity_slug_search")
+    conn.commit()
+    assert conn.execute(text("SELECT to_regclass('user_category_prefs')")).scalar_one() is None
+    command.upgrade(config, "head")
+    conn.commit()
+
+
+def _code_ids(*codes: str) -> list[str]:
+    with Session(get_engine()) as session:
+        rows = session.execute(
+            text("SELECT code, id FROM categories WHERE code = ANY(:codes)"), {"codes": list(codes)}
+        ).tuples()
+        found = {code: str(id_) for code, id_ in rows}
+    return [found[code] for code in codes]
+
+
+def test_get_returns_the_pins_in_effect(accounts: Accounts) -> None:
+    client, (owner, other), _ = accounts
+    assert client.get(PREFS, headers=owner).json() == {"category_ids": [], "is_default": True}
+
+    mahjong, board_games, basketball, futsal = _code_ids(
+        "mahjong", "board-games", "basketball", "futsal"
+    )
+    interests = [
+        {"category_id": category, "self_skill": 3}
+        for category in (mahjong, board_games, basketball, futsal)
+    ]
+    response = client.put(f"{ROOT}/users/me/interests", headers=owner, json=interests)
+    assert response.status_code == 200
+    default = client.get(PREFS, headers=owner)
+    assert default.headers["Cache-Control"] == "no-store"
+    assert default.json() == {"category_ids": [futsal, board_games, mahjong], "is_default": True}
+
+    assert client.put(PREFS, headers=owner, json={"category_ids": [basketball]}).status_code == 200
+    assert client.get(PREFS, headers=owner).json() == {
+        "category_ids": [basketball],
+        "is_default": False,
+    }
+    assert client.get(PREFS, headers=other).json()["category_ids"] == []
+    assert client.get(PREFS).status_code == 401

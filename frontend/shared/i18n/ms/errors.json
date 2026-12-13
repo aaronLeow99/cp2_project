@@ -1,0 +1,44 @@
+{
+  "auth": {
+    "badCredentials": "Semak e-mel atau nama pengguna dan kata laluan anda, kemudian cuba lagi.",
+    "tooManyAttempts": "Terlalu banyak cubaan. Tunggu seminit dan cuba lagi.",
+    "signInFailed": "Tidak dapat log masuk. Cuba lagi.",
+    "cookieNotKept": "Pelayar tidak menyimpan kuki sesi.",
+    "registerInvalid": "Masukkan e-mel yang sah dan kata laluan sekurang-kurangnya 12 aksara.",
+    "registerFailed": "Tidak dapat mencipta akaun anda. Cuba lagi.",
+    "signOutFailed": "Tidak dapat log keluar. Cuba lagi.",
+    "linkUnusable": "Pautan ini tidak sah, telah tamat tempoh atau sudah digunakan. Minta pautan baharu.",
+    "emailInvalid": "Masukkan alamat e-mel yang sah.",
+    "tooManyEmails": "Terlalu banyak permintaan e-mel. Cuba lagi dalam 15 minit.",
+    "requestFailed": "Permintaan anda tidak dapat dihantar. Cuba lagi."
+  },
+  "session": {
+    "prepareFailed": "Tidak dapat menyediakan sesi pelayar yang selamat.",
+    "insecureContext": "Buka GatherX melalui localhost atau HTTPS dan dayakan kuki.",
+    "profileFailed": "Tidak dapat memuatkan akaun anda. Cuba lagi.",
+    "refreshFailed": "Tidak dapat memuat semula sesi anda. Cuba lagi."
+  },
+  "categories": {
+    "loadFailed": "Tidak dapat memuatkan jenis aktiviti."
+  },
+  "validation": {
+    "required": "Isi ruangan ini.",
+    "tooLong": "Ini terlalu panjang.",
+    "email": "Masukkan alamat e-mel yang sah.",
+    "newPassword": "Kata laluan ini terlalu pendek.",
+    "username": "Gunakan 3 hingga 20 huruf kecil, digit atau garis bawah.",
+    "area": "Pilih kawasan anda.",
+    "interests": "Pilih 1 hingga 5 aktiviti.",
+    "skill": "Pilih tahap anda."
+  },
+  "onboarding": {
+    "usernameTaken": "Nama pengguna ini tidak tersedia. Cuba yang lain.",
+    "saveFailed": "Profil anda tidak dapat disimpan. Cuba lagi.",
+    "regionsFailed": "Senarai kawasan tidak dapat dimuatkan."
+  },
+  "home": {
+    "listFailed": "Tidak dapat memuatkan aktiviti.",
+    "recommendationsFailed": "Tidak dapat memuatkan pilihan anda.",
+    "nextFailed": "Tidak dapat memuatkan permainan anda yang seterusnya."
+  }
+}

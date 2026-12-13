@@ -1,0 +1,13 @@
+{
+  "loading": "正在加载 GatherX…",
+  "home": "GatherX 首页",
+  "retry": "重试",
+  "systemStatus": "系统状态",
+  "pleaseWait": "请稍候…",
+  "comingSoon": "即将推出",
+  "forbidden": {
+    "title": "你没有权限访问此页面",
+    "home": "返回首页"
+  },
+  "close": "关闭"
+}

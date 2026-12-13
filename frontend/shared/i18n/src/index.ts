@@ -1,0 +1,121 @@
+// UI text for the web app and the future Android rebuild. No browser or React APIs here.
+// Every key exists in en, zh-CN and ms (checked by frontend/web/src/lib/locales.test.ts); keys still
+// awaiting human review are listed in ../review.json.
+import enAuth from "../en/auth.json";
+import enCategories from "../en/categories.json";
+import enCommon from "../en/common.json";
+import enErrors from "../en/errors.json";
+import enHome from "../en/home.json";
+import enNav from "../en/nav.json";
+import enOnboarding from "../en/onboarding.json";
+import enStatus from "../en/status.json";
+import msAuth from "../ms/auth.json";
+import msCategories from "../ms/categories.json";
+import msCommon from "../ms/common.json";
+import msErrors from "../ms/errors.json";
+import msHome from "../ms/home.json";
+import msNav from "../ms/nav.json";
+import msOnboarding from "../ms/onboarding.json";
+import msStatus from "../ms/status.json";
+import reviewList from "../review.json";
+import zhAuth from "../zh-CN/auth.json";
+import zhCategories from "../zh-CN/categories.json";
+import zhCommon from "../zh-CN/common.json";
+import zhErrors from "../zh-CN/errors.json";
+import zhHome from "../zh-CN/home.json";
+import zhNav from "../zh-CN/nav.json";
+import zhOnboarding from "../zh-CN/onboarding.json";
+import zhStatus from "../zh-CN/status.json";
+
+export const supportedLocales = ["en", "zh-CN", "ms"] as const;
+export type Locale = (typeof supportedLocales)[number];
+export const defaultLocale: Locale = "en";
+export const defaultNamespace = "common";
+
+/** Each language's name in that language; never translated. */
+export const localeNames: Record<Locale, string> = {
+  en: "English",
+  "zh-CN": "简体中文",
+  ms: "Bahasa Melayu",
+};
+
+const en = {
+  common: enCommon,
+  nav: enNav,
+  auth: enAuth,
+  status: enStatus,
+  errors: enErrors,
+  home: enHome,
+  categories: enCategories,
+  onboarding: enOnboarding,
+};
+export type Resources = typeof en;
+/** Every namespace, as a tuple so typed `t` accepts `namespace:key` for each of them. */
+export const namespaces = [
+  "common",
+  "nav",
+  "auth",
+  "status",
+  "errors",
+  "home",
+  "categories",
+  "onboarding",
+] as const satisfies readonly (keyof Resources)[];
+
+export const resources: Record<Locale, Resources> = {
+  en,
+  "zh-CN": {
+    common: zhCommon,
+    nav: zhNav,
+    auth: zhAuth,
+    status: zhStatus,
+    errors: zhErrors,
+    home: zhHome,
+    categories: zhCategories,
+    onboarding: zhOnboarding,
+  },
+  ms: {
+    common: msCommon,
+    nav: msNav,
+    auth: msAuth,
+    status: msStatus,
+    errors: msErrors,
+    home: msHome,
+    categories: msCategories,
+    onboarding: msOnboarding,
+  },
+};
+
+/** Keys awaiting human review, as `namespace:dotted.key`, per locale. */
+export const review: Partial<Record<Locale, string[]>> = { ms: reviewList.ms };
+
+type Tree = { [key: string]: string | Tree };
+
+function flatten(tree: Tree, prefix: string): [string, string][] {
+  return Object.entries(tree).flatMap(([key, value]) =>
+    typeof value === "string"
+      ? [[`${prefix}${key}`, value] as [string, string]]
+      : flatten(value, `${prefix}${key}.`),
+  );
+}
+
+/** Every text of a locale as `namespace:dotted.key` -> text, in namespace order. */
+export function localeEntries(locale: Locale): Record<string, string> {
+  return Object.fromEntries(
+    namespaces.flatMap((ns) => flatten(resources[locale][ns] as Tree, `${ns}:`)),
+  );
+}
+
+/**
+ * Picks the UI language from preferred languages (for example navigator.languages): the first
+ * entry that matches a supported language wins; zh* becomes zh-CN; otherwise English.
+ */
+export function matchLocale(preferred: readonly string[]): Locale {
+  for (const tag of preferred) {
+    const language = tag.toLowerCase().split("-")[0];
+    if (language === "en") return "en";
+    if (language === "zh") return "zh-CN";
+    if (language === "ms") return "ms";
+  }
+  return defaultLocale;
+}

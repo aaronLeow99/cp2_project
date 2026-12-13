@@ -1,0 +1,185 @@
+"""For You (system_design §11, T-W2.02). Never observes RSVP writes (ADR 0014)."""
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from gatherx.core.errors import ApiError
+from gatherx.ml.recommend.chronological import CANDIDATE_CAP, ChronologicalRanker, K
+from gatherx.ml.recommend.ranker import (
+    FEATURE_SCHEMA,
+    Candidate,
+    Ranker,
+    UserContext,
+    config_hash,
+    features,
+)
+from gatherx.modules.activities import service as activities
+from gatherx.modules.activities.service import ActivityRsvpHooks
+from gatherx.modules.recommend import repository
+from gatherx.modules.recommend.schemas import (
+    RecommendationEvents,
+    RecommendationEventType,
+    RecommendationItem,
+    RecommendationList,
+)
+from gatherx.modules.regions import service as regions
+from gatherx.modules.rsvp import service as rsvp
+from gatherx.modules.users import service as users
+from gatherx.modules.users.schemas import RankingProfile
+
+RANKER: Ranker = ChronologicalRanker()
+# Client clocks drift: accept this much before served_at or after now, then clamp.
+CLOCK_SKEW = timedelta(minutes=5)
+_COLUMNS = {RecommendationEventType.VIEW: "viewed_at", RecommendationEventType.CLICK: "clicked_at"}
+
+
+class RecommendationPermissionDenied(ApiError):
+    status = 403
+    code = "PERMISSION_DENIED"
+    message = "Your account does not have permission to see recommendations"
+
+
+class InvalidRecommendationEvents(ApiError):
+    """Unknown, foreign or impossible events: one answer, so other users' ids are not exposed."""
+
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Send events only for impressions served to you, timed after they were served"
+
+
+def _pins(session: Session, profile: RankingProfile) -> tuple[list[UUID], str]:
+    """The pins in effect (D-19) and where they came from: explicit, interests or none."""
+    prefs = activities.effective_pins(
+        session, profile.pins, [interest.category_id for interest in profile.interests]
+    )
+    if not prefs.is_default:
+        return prefs.category_ids, "explicit"
+    return prefs.category_ids, "interests" if prefs.category_ids else "none"
+
+
+def recommend(
+    session: Session, user_id: UUID, request_id: str, rsvp_hooks: ActivityRsvpHooks
+) -> RecommendationList:
+    """Rank, record the request, its candidates and impressions, and return the top K."""
+    with session.begin():
+        if "participant" not in users.get_account_roles(session, user_id):
+            raise RecommendationPermissionDenied
+        now = datetime.now(UTC)
+        profile = users.ranking_profile(session, user_id)
+        pins, pins_source = _pins(session, profile)
+        areas = (
+            regions.areas_within(session, profile.home_area_id)
+            if profile.home_area_id is not None
+            else []
+        )
+        eligible = activities.recommendation_candidates(session, pins, areas, now)
+        # §11.1: never recommend what the user hosts or has already joined (chronological-v1).
+        hosted = {activity.id for activity in eligible if activity.organiser_id == user_id}
+        joined = rsvp.joined_in(session, user_id, [activity.id for activity in eligible]) - hosted
+        found = [activity for activity in eligible if activity.id not in hosted | joined]
+        seats = rsvp.seat_counts(session, [activity.id for activity in found])
+        context = UserContext(
+            generated_at=now,
+            home_area_id=profile.home_area_id,
+            pins=tuple(pins),
+            self_skill={i.category_id: i.self_skill for i in profile.interests},
+        )
+        candidates = [
+            Candidate(
+                activity_id=activity.id,
+                category_id=activity.category_id,
+                venue_id=activity.venue_id,
+                area_id=activity.area_id,
+                starts_at=activity.starts_at,
+                ends_at=activity.ends_at,
+                min_players=activity.min_players,
+                max_players=activity.max_players,
+                waitlist_capacity=activity.waitlist_capacity,
+                fee_minor_units=activity.fee_minor_units,
+                skill_min=activity.skill_min,
+                skill_max=activity.skill_max,
+                occupied=seats[activity.id][0],
+                waitlisted=seats[activity.id][1],
+            )
+            for activity in found
+        ]
+        ranked = RANKER.rank(context, candidates)
+        kept, served = ranked[:CANDIDATE_CAP], ranked[:K]
+        by_id = {candidate.activity_id: candidate for candidate in candidates}
+        recommendation_id = repository.add_request(
+            session,
+            request_id=request_id,
+            user_id=user_id,
+            ranker_version=RANKER.version,
+            config_hash=config_hash(RANKER.config),
+            feature_schema=FEATURE_SCHEMA,
+            candidate_count=len(ranked),
+            context=_context(profile, pins, pins_source, len(hosted), len(joined)),
+            generated_at=now,
+        )
+        repository.add_candidates(
+            session,
+            recommendation_id,
+            kept,
+            {row.activity_id: features(context, by_id[row.activity_id]) for row in kept},
+        )
+        impressions = repository.add_impressions(session, recommendation_id, served, now)
+        views = activities.activity_views(
+            session, user_id, [row.activity_id for row in served], rsvp_hooks
+        )
+        return RecommendationList(
+            recommendation_id=recommendation_id,
+            items=[
+                RecommendationItem(impression_id=impression, position=position, activity=view)
+                for position, (impression, view) in enumerate(
+                    zip(impressions, views, strict=True), start=1
+                )
+            ],
+        )
+
+
+def _context(
+    profile: RankingProfile, pins: list[UUID], pins_source: str, hosted: int, joined: int
+) -> dict[str, Any]:
+    return {
+        "excluded": {"hosted": hosted, "joined": joined},
+        "home_area_id": str(profile.home_area_id) if profile.home_area_id else None,
+        "pins": [str(pin) for pin in pins],
+        "pins_source": pins_source,
+        "interests": sorted(
+            (
+                {"category_id": str(i.category_id), "self_skill": i.self_skill}
+                for i in profile.interests
+            ),
+            key=lambda interest: str(interest["category_id"]),
+        ),
+    }
+
+
+def record_events(session: Session, user_id: UUID, batch: RecommendationEvents) -> None:
+    """Store views and clicks of the user's own impressions; all or nothing (§11.2).
+
+    Each column keeps its earliest valid observation. A click never implies a view.
+    """
+    now = datetime.now(UTC)
+    with session.begin():
+        served = repository.served_times(
+            session, user_id, {event.impression_id for event in batch.events}
+        )
+        for event in batch.events:
+            served_at = served.get(event.impression_id)
+            if served_at is None or not (
+                served_at - CLOCK_SKEW <= event.occurred_at <= now + CLOCK_SKEW
+            ):
+                raise InvalidRecommendationEvents
+        for event in batch.events:
+            at = min(max(event.occurred_at, served[event.impression_id]), now)
+            repository.record_event(session, event.impression_id, _COLUMNS[event.type], at)
+
+
+def forget_user(session: Session, user_id: UUID) -> None:
+    """Research consent withdrawn: delete the user's recommendation data (ADR 0014)."""
+    repository.delete_for_user(session, user_id)

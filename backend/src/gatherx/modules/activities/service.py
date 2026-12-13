@@ -1,0 +1,471 @@
+import re
+from base64 import b64decode, urlsafe_b64encode
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from typing import Literal
+from uuid import UUID, uuid4
+
+from pydantic import ValidationError
+from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.orm import Session
+
+from gatherx.modules.activities import repository
+from gatherx.modules.activities.exceptions import (
+    ActivityCancelled,
+    ActivityNotFound,
+    ActivityPermissionDenied,
+    InvalidActivity,
+    InvalidActivityTransition,
+    StaleActivityVersion,
+)
+from gatherx.modules.activities.models import Activity, new_public_slug
+from gatherx.modules.activities.repository import ActivityCursor, ActivityRecord
+from gatherx.modules.activities.schemas import (
+    ActivityCreate,
+    ActivityFields,
+    ActivityPage,
+    ActivityPatch,
+    ActivitySearch,
+    ActivityStatus,
+    ActivityView,
+    CandidateActivity,
+    CategoryList,
+    CategoryView,
+    EffectiveCategoryPrefs,
+    VenueInput,
+    VenueView,
+)
+from gatherx.modules.regions import service as regions
+from gatherx.modules.regions.exceptions import RegionNotFound
+from gatherx.modules.users.service import (
+    get_account_roles,
+    ranking_profile,
+    require_verified_email,
+)
+from gatherx.outbox.repository import enqueue_activity_update
+
+
+@dataclass(frozen=True)
+class RsvpActivity:
+    id: UUID
+    category_id: UUID
+    status: ActivityStatus
+    version: int
+    starts_at: datetime
+    time_range: Range[datetime]
+    max_players: int
+    waitlist_capacity: int
+    skill_min: int
+    skill_max: int
+    schedule_version: int
+
+    @property
+    def ends_at(self) -> datetime:
+        end = self.time_range.upper
+        assert end is not None
+        return end
+
+
+@dataclass(frozen=True)
+class ActivityRsvpHooks:
+    change: Callable[[Session, RsvpActivity, RsvpActivity, UUID, str, datetime], None]
+    withdraw: Callable[[Session, UUID, UUID, str, datetime], None]
+    attendance: Callable[[Session, RsvpActivity, RsvpActivity, datetime], None]
+    # (seats taken, waitlisted) per activity id, for the ids given; one query.
+    seat_counts: Callable[[Session, Sequence[UUID]], Mapping[UUID, tuple[int, int]]]
+    # The ids, of those given, where the user holds a seat (confirmed or offered, INV-19).
+    seated_in: Callable[[Session, UUID, Sequence[UUID]], set[UUID]]
+
+
+def lock_for_rsvp(session: Session, activity_id: UUID) -> RsvpActivity:
+    activity = repository.lock_activity(session, activity_id)
+    if activity is None:
+        raise ActivityNotFound
+    return _rsvp_activity(activity)
+
+
+def _rsvp_activity(activity: Activity) -> RsvpActivity:
+    return RsvpActivity(
+        activity.id,
+        activity.category_id,
+        ActivityStatus(activity.status),
+        activity.version,
+        activity.starts_at,
+        activity.time_range,
+        activity.max_players,
+        activity.waitlist_capacity,
+        activity.skill_min,
+        activity.skill_max,
+        activity.schedule_version,
+    )
+
+
+def _require_organiser(session: Session, user_id: UUID) -> None:
+    if "organiser" not in get_account_roles(session, user_id):
+        raise ActivityPermissionDenied
+
+
+def require_roster_access(session: Session, activity_id: UUID, user_id: UUID) -> None:
+    _require_organiser(session, user_id)
+    if not is_activity_owner(session, activity_id, user_id):
+        raise ActivityNotFound
+
+
+def is_activity_owner(session: Session, activity_id: UUID, user_id: UUID) -> bool:
+    return repository.is_owned(session, activity_id, user_id)
+
+
+def booked_activities(session: Session, ids: set[UUID]) -> dict[UUID, tuple[str, datetime]]:
+    return repository.booking_details(session, ids)
+
+
+def _fields(activity: Activity) -> ActivityFields:
+    return ActivityFields.model_validate(activity)
+
+
+def _view(
+    record: ActivityRecord,
+    seats: tuple[int, int],
+    member: bool,
+    centroids: Mapping[UUID, tuple[float, float]],
+) -> ActivityView:
+    activity, venue, latitude, longitude = record
+    if not member or latitude is None or longitude is None:
+        latitude, longitude = centroids[venue.area_id]
+    return ActivityView(
+        **_fields(activity).model_dump(),
+        id=activity.id,
+        organiser_id=activity.organiser_id,
+        venue=VenueView(
+            id=venue.id,
+            name=venue.name,
+            area_id=venue.area_id,
+            address=venue.address if member else None,
+            latitude=latitude,
+            longitude=longitude,
+        ),
+        status=ActivityStatus(activity.status),
+        version=activity.version,
+        cancelled_at=activity.cancelled_at,
+        public_slug=activity.public_slug,
+        confirmed_count=seats[0],
+        waitlist_count=seats[1],
+    )
+
+
+def _views(
+    session: Session,
+    records: Sequence[ActivityRecord],
+    members: set[UUID],
+    seats: Mapping[UUID, tuple[int, int]],
+) -> list[ActivityView]:
+    areas = {
+        venue.area_id
+        for activity, venue, lat, lon in records
+        if activity.id not in members or lat is None or lon is None
+    }
+    centroids = regions.area_centroids(session, areas)
+    return [_view(row, seats[row[0].id], row[0].id in members, centroids) for row in records]
+
+
+def _view_by_id(
+    session: Session, activity_id: UUID, rsvp_hooks: ActivityRsvpHooks | None
+) -> ActivityView:
+    """The host's view after a write. `None` hooks: a just-created activity, no RSVPs yet."""
+    record = repository.read_activity(session, activity_id)
+    if record is None:
+        raise ActivityNotFound
+    seats = rsvp_hooks.seat_counts(session, [activity_id]) if rsvp_hooks else {activity_id: (0, 0)}
+    return _views(session, [record], {activity_id}, seats)[0]
+
+
+def _check_references(session: Session, category_id: UUID, venue_id: UUID) -> None:
+    if not repository.references_exist(session, category_id, venue_id):
+        raise InvalidActivity
+
+
+def list_categories(session: Session) -> CategoryList:
+    return CategoryList(
+        items=[CategoryView.model_validate(row) for row in repository.list_categories(session)]
+    )
+
+
+_SLUG_PATTERN = re.compile(r"[0-9A-Za-z]{10}")
+
+
+def _add_venue(session: Session, data: VenueInput) -> UUID:
+    """An inline venue (Android) goes in the area nearest its point."""
+    area_id = regions.nearest_area(session, data.latitude, data.longitude)
+    return repository.add_venue(session, data, area_id)
+
+
+def create_activity(session: Session, user_id: UUID, data: ActivityCreate) -> ActivityView:
+    with session.begin():
+        _require_organiser(session, user_id)
+        require_verified_email(session, user_id)
+        venue_id = _add_venue(session, data.venue) if data.venue else data.venue_id
+        assert venue_id is not None
+        _check_references(session, data.category_id, venue_id)
+        activity = Activity(
+            id=uuid4(),
+            organiser_id=user_id,
+            venue_id=venue_id,
+            time_range=Range(data.starts_at, data.ends_at),
+            **data.model_dump(exclude={"venue_id", "venue", "starts_at", "ends_at"}),
+        )
+        repository.add_with_new_slug(session, activity, new_public_slug)
+        return _view_by_id(session, activity.id, None)
+
+
+def _lock_current(session: Session, user_id: UUID, activity_id: UUID, version: int) -> Activity:
+    _require_organiser(session, user_id)
+    activity = repository.lock_owned_activity(session, activity_id, user_id)
+    if activity is None:
+        raise ActivityNotFound
+    if activity.version != version:
+        raise StaleActivityVersion
+    if activity.status == ActivityStatus.CANCELLED:
+        raise ActivityCancelled
+    if activity.status == ActivityStatus.COMPLETED:
+        raise InvalidActivityTransition
+    return activity
+
+
+def update_activity(
+    session: Session,
+    user_id: UUID,
+    activity_id: UUID,
+    patch: ActivityPatch,
+    rsvp_hooks: ActivityRsvpHooks,
+    request_id: str,
+) -> ActivityView:
+    with session.begin():
+        activity = _lock_current(session, user_id, activity_id, patch.version)
+        edits = patch.model_dump(exclude_unset=True, exclude={"version", "venue_id"})
+        try:
+            revised = ActivityFields.model_validate(_fields(activity).model_dump() | edits)
+        except ValidationError as exc:
+            raise InvalidActivity from exc
+        venue_id = patch.venue_id if patch.venue_id is not None else activity.venue_id
+        _check_references(session, revised.category_id, venue_id)
+        now = datetime.now(UTC)
+        previous = _rsvp_activity(activity)
+        proposed_range = Range(revised.starts_at, revised.ends_at)
+        if (
+            activity.status == ActivityStatus.PUBLISHED
+            and proposed_range != activity.time_range
+            and revised.starts_at <= now
+        ):
+            raise InvalidActivityTransition
+        schedule_version = activity.schedule_version + int(
+            proposed_range != activity.time_range or venue_id != activity.venue_id
+        )
+        if (proposed_range, revised.max_players, revised.waitlist_capacity, schedule_version) != (
+            activity.time_range,
+            activity.max_players,
+            activity.waitlist_capacity,
+            activity.schedule_version,
+        ):
+            proposed = replace(
+                previous,
+                time_range=proposed_range,
+                starts_at=revised.starts_at,
+                category_id=revised.category_id,
+                max_players=revised.max_players,
+                waitlist_capacity=revised.waitlist_capacity,
+                skill_min=revised.skill_min,
+                skill_max=revised.skill_max,
+                schedule_version=schedule_version,
+            )
+            rsvp_hooks.change(session, previous, proposed, user_id, request_id, now)
+        for key, value in revised.model_dump(exclude={"starts_at", "ends_at"}).items():
+            setattr(activity, key, value)
+        activity.time_range = proposed_range
+        activity.venue_id = venue_id
+        activity.schedule_version = schedule_version
+        activity.updated_at = now
+        activity.version += 1
+        rsvp_hooks.attendance(session, previous, _rsvp_activity(activity), now)
+        enqueue_activity_update(session, activity.id, activity.status, activity.version, request_id)
+        return _view_by_id(session, activity.id, rsvp_hooks)
+
+
+def transition_activity(
+    session: Session,
+    user_id: UUID,
+    activity_id: UUID,
+    version: int,
+    target: Literal[ActivityStatus.PUBLISHED, ActivityStatus.CANCELLED],
+    rsvp_hooks: ActivityRsvpHooks,
+    request_id: str,
+) -> ActivityView:
+    with session.begin():
+        activity = _lock_current(session, user_id, activity_id, version)
+        previous = _rsvp_activity(activity)
+        now = datetime.now(UTC)
+        if target == ActivityStatus.PUBLISHED and (
+            activity.status != ActivityStatus.DRAFT or activity.starts_at <= now
+        ):
+            raise InvalidActivityTransition
+        if target == ActivityStatus.CANCELLED:
+            rsvp_hooks.withdraw(session, activity.id, user_id, request_id, now)
+            activity.cancelled_at = now
+        activity.status = target
+        activity.updated_at = now
+        activity.version += 1
+        rsvp_hooks.attendance(session, previous, _rsvp_activity(activity), now)
+        enqueue_activity_update(session, activity.id, target, activity.version, request_id)
+        return _view_by_id(session, activity.id, rsvp_hooks)
+
+
+def complete_attendance(
+    session: Session, activity_id: UUID, now: datetime, request_id: str
+) -> None:
+    activity = repository.lock_activity(session, activity_id)
+    if activity is None or activity.status != ActivityStatus.PUBLISHED:
+        raise InvalidActivityTransition
+    activity.status = ActivityStatus.COMPLETED
+    activity.updated_at = now
+    activity.version += 1
+    enqueue_activity_update(session, activity.id, activity.status, activity.version, request_id)
+
+
+def _read_by_reference(session: Session, reference: str) -> ActivityRecord | None:
+    """An activity by UUID or `public_slug` (§9.1); anything else matches nothing."""
+    if _SLUG_PATTERN.fullmatch(reference):
+        return repository.read_activity_by_slug(session, reference)
+    try:
+        activity_id = UUID(reference)
+    except ValueError:
+        return None
+    return repository.read_activity(session, activity_id)
+
+
+def get_activity(
+    session: Session, user_id: UUID, reference: str, rsvp_hooks: ActivityRsvpHooks
+) -> ActivityView:
+    with session.begin():
+        roles = get_account_roles(session, user_id)
+        if "participant" not in roles and "organiser" not in roles:
+            raise ActivityPermissionDenied
+        record = _read_by_reference(session, reference)
+        if record is None:
+            raise ActivityNotFound
+        activity = record[0]
+        owner = activity.organiser_id == user_id and "organiser" in roles
+        if activity.status != ActivityStatus.PUBLISHED and not owner:
+            raise ActivityNotFound
+        seats = rsvp_hooks.seat_counts(session, [activity.id])
+        members = (
+            {activity.id}
+            if activity.organiser_id == user_id
+            else rsvp_hooks.seated_in(session, user_id, [activity.id])
+        )
+        return _views(session, [record], members, seats)[0]
+
+
+def recommendation_candidates(
+    session: Session, category_ids: Sequence[UUID], area_ids: Sequence[UUID], after: datetime
+) -> list[CandidateActivity]:
+    """Published activities starting after `after`, in these categories and areas (T-W2.02).
+
+    Runs in the caller's transaction. Ordered by start time, then id.
+    """
+    if not category_ids or not area_ids:
+        return []
+    return [
+        CandidateActivity(
+            id=activity.id,
+            organiser_id=activity.organiser_id,
+            venue_id=venue.id,
+            area_id=venue.area_id,
+            **_fields(activity).model_dump(exclude={"title", "description"}),
+        )
+        for activity, venue, _, _ in repository.recommendation_candidates(
+            session, category_ids, area_ids, after
+        )
+    ]
+
+
+def activity_views(
+    session: Session, user_id: UUID, ids: Sequence[UUID], rsvp_hooks: ActivityRsvpHooks
+) -> list[ActivityView]:
+    """Views of these activities in the given order, projected for this viewer (INV-20).
+
+    Runs in the caller's transaction; ids that do not exist are skipped.
+    """
+    records = {record[0].id: record for record in repository.read_activities(session, ids)}
+    ordered = [records[activity_id] for activity_id in ids if activity_id in records]
+    found = [record[0].id for record in ordered]
+    seats = rsvp_hooks.seat_counts(session, found)
+    members = rsvp_hooks.seated_in(session, user_id, found)
+    members.update(record[0].id for record in ordered if record[0].organiser_id == user_id)
+    return _views(session, ordered, members, seats)
+
+
+DEFAULT_PINS = 3
+
+
+def effective_pins(
+    session: Session, explicit: Sequence[UUID], interests: Sequence[UUID]
+) -> EffectiveCategoryPrefs:
+    """Saved pins, else the first 3 interests, pilot categories first (D-19).
+
+    Runs in the caller's transaction.
+    """
+    if explicit:
+        return EffectiveCategoryPrefs(category_ids=list(explicit), is_default=False)
+    ordered = repository.pin_order(session, interests)[:DEFAULT_PINS] if interests else []
+    return EffectiveCategoryPrefs(category_ids=ordered, is_default=True)
+
+
+def get_category_prefs(session: Session, user_id: UUID) -> EffectiveCategoryPrefs:
+    with session.begin():
+        profile = ranking_profile(session, user_id)
+        return effective_pins(
+            session, profile.pins, [interest.category_id for interest in profile.interests]
+        )
+
+
+def _decode_cursor(encoded: str) -> ActivityCursor:
+    try:
+        raw = b64decode(encoded, altchars=b"-_", validate=True).decode()
+        iso_time, value = raw.split("|")
+        start = datetime.fromisoformat(iso_time)
+        if start.utcoffset() is None:
+            raise ValueError
+        return start.astimezone(UTC), UUID(value)
+    except ValueError as exc:
+        raise InvalidActivity from exc
+
+
+def list_activities(
+    session: Session, user_id: UUID, filters: ActivitySearch, rsvp_hooks: ActivityRsvpHooks
+) -> ActivityPage:
+    after = _decode_cursor(filters.cursor) if filters.cursor else None
+    with session.begin():
+        roles = get_account_roles(session, user_id)
+        if "organiser" not in roles and (filters.mine or "participant" not in roles):
+            raise ActivityPermissionDenied
+        area_ids = None
+        if filters.area_id is not None:
+            try:
+                area_ids = regions.areas_within(session, filters.area_id)
+            except RegionNotFound as error:
+                raise InvalidActivity from error
+        records = repository.search_activities(
+            session, filters, user_id if filters.mine else None, after, area_ids
+        )
+        page = records[: filters.limit]
+        ids = [record[0].id for record in page]
+        seats = rsvp_hooks.seat_counts(session, ids)
+        seated = rsvp_hooks.seated_in(session, user_id, ids)
+        seated.update(row[0].id for row in page if row[0].organiser_id == user_id)
+        items = _views(session, page, seated, seats)
+        cursor = None
+        if len(records) > filters.limit:
+            last = items[-1]
+            value = f"{last.starts_at.isoformat()}|{last.id}"
+            cursor = urlsafe_b64encode(value.encode()).decode()
+        return ActivityPage(items=items, next_cursor=cursor)

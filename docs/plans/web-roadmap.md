@@ -1,0 +1,178 @@
+# Web roadmap (W0 to W8, then A1)
+
+Scope and acceptance of web tasks. Status lives in PLAN.md. Design: `system_design.md` v3.1,
+`web_architecture.md`. Why: ADR 0010, ADR 0011 (badges, gear checklist, polls).
+
+## Rules
+
+- **Refactor, do not restart.** The backend (Phases 2 to 5) and the web console (T-2.03, T-3.03,
+  T-4.06, T-5.04) exist. Each task names what it reuses. Move and restyle existing web code;
+  rewrite only what conflicts with the design (the map venue picker).
+- Backend changes are additive; the frozen Android app must keep working.
+- One Alembic revision per task that changes schema.
+- Done = AGENTS.md section 12 + web_architecture §9 checklist + the phase exit test.
+- SIDE research tasks must be done before the W8 task that needs them.
+
+## W0 Contract (0.5 week)
+
+| ID | Task | Acceptance |
+|---|---|---|
+| T-W0.01 | Install docs | Overwrite set committed (`AGENTS.md`, `PLAN.md`, `README.md`, `system_design.md`, `web_architecture.md`, `web-roadmap.md`, `docs/adr/0010-*.md`, `frontend/web/AGENTS.md`). Owner pushes current local work to a branch first |
+| T-W0.02 | Baseline audit | `docs/plans/t-w0.02.md`: existing web routes/components with their new route (web_architecture §4), existing endpoints and migrations, gaps vs §6 and §9. R05 checked |
+| T-W0.03 | Regions and categories | Migration: `regions`; categories `is_pilot`, `icon`, `cover_color_key`, `sort_order`, `is_active`; `venues.area_id` (added nullable, existing venues backfilled to the nearest area centroid with PostGIS, then `NOT NULL`), `venues.location` nullable, `UNIQUE(area_id, lower(name))`. Seeds (KL, Selangor areas with centroids; 12 categories, pilot = futsal, badminton, board games; codes lowercase-hyphen, display names in i18n). Seed data fixed forever in 0010 (`database/seeds/0010_*.sql`); later changes = new seed file + new migration. `GET /regions`, `GET /categories` |
+| T-W0.04 | Web toolchain | Pre-approved deps installed; Vitest, Testing Library, MSW, Playwright, axe, ESLint, Prettier; `pnpm --filter web test|lint|e2e`; web job in CI. Web lint guardrails (`docs/agent-audit.md`): ESLint rules for the web boundaries and banned patterns, messages in the form `<what is banned>. Root cause: ... Fix: ...`; no inline disable comments (exceptions only by file-scoped config) |
+| T-W0.06 | Agent guardrails (before W1), reduced scope | `make test` and `make test-backend` run with `GATHERX_RUN_INTEGRATION=1` by default; in CI a skipped integration test fails the job. The rest of the original scope moved to other tasks (PLAN.md Known issues): import-linter boundaries T-W1.10 (moved from T-W1.05 by the owner, 2026-12-11), f-string SQL review T-W7.05, root `package.json` scripts T-W1.01, WebSocket polling T-W4.02 |
+| T-W0.05 | Backend alignment (before W1) | `activities.schedule_version` (default 1, +1 only when `time_range` or venue changes; reuse an equivalent existing field if T-5.02 has one). Reminder and `label_finalise` idempotency keys hold `rsvp_id`, kind, `schedule_version` (user reminders add the offset): if the code already holds them in another format, the code wins and §10.2 plus one line in ADR 0010 Consequences change; if `schedule_version` is missing, the code changes. Re-join (same `rsvp_id`): on key conflict a `cancelled` task returns to `pending` with `attempts`, `last_error`, `locked_until`, `next_attempt_at`, `processed_at` cleared; `pending`/`retry_pending` only update `due_at`; `processing`, `succeeded`, `failed` untouched. §6.2 (bump on `time_range` or venue change, as §7.2) and §10.2 (`label_finalise` key `v{schedule_version}`) updated, one line each in ADR 0010 Consequences. Tests: after a time change the old task is cancelled, a new one is created, nothing is sent twice; T-24h sent, cancel, re-join: T-24h not sent again, T-2h sent. Current key state recorded in `t-w0.02.md` |
+
+Exit: Codex can name the next task and every reused module from the repo alone.
+
+## W1 Foundation and auth (1.5 weeks)
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W1.01 | Restructure web | all existing web code | Folder structure of `frontend/web/AGENTS.md`; existing pages still work after the move; no behaviour change; the `LEGACY` exemption list (`frontend/web/eslint.config.js`, documented in `t-w0.04.md`) is empty and all 6 files pass the lint rules |
+| T-W1.02 | Design system | | `tokens.css` light and dark, Tailwind mapped, shadcn base components, `/dev/ui` (dev only) |
+| T-W1.03 | i18n and time | | i18next with `frontend/shared/i18n` (en, zh-CN, ms); `lib/time.ts`; test fails on hard-coded UI strings |
+| T-W1.04 | App shell | route guards from T-2.03 | Sidebar, rail, bottom bar per web_architecture §8; `RequireAuth`, `RequireRole` (admin, researcher); sign-in at `/login` with a safe `next`; `/` guarded with a For You placeholder; the old organiser console is removed (D-12, owner 2026-12-10) |
+| T-W1.08 | Visual language (before T-W1.05) | T-W1.02 tokens and ui primitives, T-W1.04 shell | Apply `docs/design/ui-spec.md` on the layout of `docs/design/refs/sample/LAYOUT.md`: tokens for colour, material (blur, saturation, glass background, thin edge and highlight, three-layer shadow) and motion, light and dark, contrast tests pass; base components with hover, pressed, focus, disabled, loading; `GlassSurface`; dropdown menu, popover, tooltip, dialog, sheet in glass that scale in from the trigger; AppShell as the sample Sidebar (logo, 8 items, pages not built yet disabled with "coming soon", no unread badges yet; Create disabled until T-W3.01; account card) in floating glass; icon rail with the same 8 items; phone bottom bar with 5 items and the avatar menu, `safe-area-inset-bottom`; `/` For You placeholder on the sample Home skeleton (search, region, tabs, empty state; right rail empty state; no fake data); sign-in page as the sample Login (brand panel, form, floating "Get the app" card with QR; phone: form first, download link), no Google button, `auth.css` exemption cleared; Playwright screenshots per commit to `frontend/web/screenshots/<hash>/` (git-ignored): sign-in, shell and `/` at 375, 768, 1440 px, an open menu; light and dark. execplan: yes |
+| T-W1.09 | Monochrome palette and wordmark (D-14, before T-W1.05) | T-W1.08 tokens, primitives, shell, sign-in | Tokens black, white, off-white in light and dark (light: off-white page, white cards and glass, black primary with white text; dark reversed); no accent colour; success, warning, danger kept; 8 low-saturation cover pairs (keys unchanged); `--brand-panel` monochrome (dark in both themes, 1 px edge); contrast tests pass, plus a neutrality test (every colour token except status and covers at HSL saturation <= 6%) and a border visibility test (>= 1.3:1 against bg and surface); links underlined. GX mark removed: the text wordmark "GatherX" (`BRAND_NAME`, never translated) in the sidebar, icon rail (14 px), phone top bar and sign-in brand panel; `common:appMark` and `common:appName` deleted. `ListGroup`/`ListRow` as `docs/design/refs/sample/glass-list.png` (glass group, large radius; leading icon, label, trailing secondary value and chevron; separators start at the label; link, button and disabled rows) in the desktop account menu and the phone drawer, shown on `/dev/ui`, component tests and axe. Screenshots per commit as T-W1.08 |
+| T-W1.05 | Email verification | T-2.01 auth, T-2.03 cookies/CSRF | Migration: `email_tokens`, `users.email_verified_at` (existing users backfilled to `created_at` so they are not blocked); `integrations/smtp` (Mailpit in dev) via outbox; verify, resend, forgot, reset; `EMAIL_NOT_VERIFIED` gate on create and join |
+| T-W1.10 | Backend module boundaries (after T-W1.05) | T-W0.06 deferred item | import-linter as a backend dev dependency, run by `make lint-backend`, the root `lint:backend` script and CI; contracts: the system_design §5.3 dependency directions as layers (indirect arrows allowed, no cycles, no upward imports; a module reaches another only through its `service`, `schemas` or `exceptions`; `realtime` and `worker` only through `service` and `schemas`; routers only from `main`), network libraries only in `integrations`; the ADR 0011 `badges` contract is switched on by T-W6.06 when the module exists (D-17); existing violations fixed or listed in PLAN.md with an owner |
+| T-W1.06 | Onboarding | T-2.02 users, interests | Migration: `username`, `bio`, `home_area_id`, `user_settings`, `username_history`; `/onboarding` (username, area, interests 1 to 5); sign-in with username or email (moved from T-W1.05); reserved usernames (backend constant) answer 409 `USERNAME_TAKEN`; `frontend/shared/schemas` becomes a workspace package (zod only, no browser APIs; D-16) with the onboarding form as its first schema, and the sign-in, register, forgot-password and reset-password forms and the verify-email resend form move to React Hook Form + zod from it with the same behaviour and tests |
+
+Order (owner, 2026-12-11): T-W1.10, T-W1.06, then W2; T-W1.07 (settings shell) moved after W2,
+see the end of W2.
+
+Exit (Playwright): sign up, verify in Mailpit, onboard: mocked-API e2e plus the backend Mailpit
+smoke test in W1; the same flow on the real stack in T-W8.07 (owner, 2026-12-11). (Switching theme and language and
+reloading `/settings/appearance` moved to the T-W1.07 exit.)
+
+## W2 Discovery (1.5 weeks)
+
+Order (owner, 2026-12-11): T-W2.01, T-W2.02, T-W2.03, T-W2.06, T-W2.04, T-W2.05.
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W2.01 | Activity read API | T-3.02 search | Add filters area (incl. children), price, `q` (pg_trgm), public only; `public_slug` (migration + backfill), lookup by slug (`GET /activities/{id}` only; other `{id}` endpoints when the web needs them); `confirmed_count`, `waitlist_count`; limited view for non-members (INV-20: null address and numeric area-centroid coordinates for anyone who is not the host or a confirmed or offered participant). Also: `regions` module (ADR 0012), FieldError and AuthLayout move to shared places, existing routes lazy-loaded with a CI bundle check (initial JS < 250 kB gzip), dev-only demo seed (`make seed-demo`) |
+| T-W2.02 | For You ranking | | `user_category_prefs` and `PUT /users/me/category-prefs` (moved from T-W2.04 by the owner, 2026-12-11; 1 to 3 explicit pins; default pins = the first 3 onboarding interests, pilot categories first, then catalogue order); `GET /recommendations` behind `Ranker`; v0 = soonest public in pinned categories and home area, no randomisation; impressions and `POST /recommendations/events` (§11.2); per request the candidate snapshot (up to 200 with point-in-time features, v0 score and rank, total count), `ranker_version`, config hash; research consent withdrawal deletes the user's recommendation data (ADR 0014); no runtime join attribution |
+| T-W2.03 | Cards and For You page | | ActivityCard (§10 of web_architecture), search bar, area picker, tabs, category rows, skeleton, empty, error. ActivityCard always shows the category icon and name with the cover (the low-saturation cover colour never identifies a category alone, D-14); also: `GET /users/me/category-prefs` (effective 1 to 3 pins with `is_default`, moved from T-W2.04 by the owner, 2026-12-11), §11.1 exclusion of hosted and joined activities (`chronological-v1`), `GET /users/me/rsvps?upcoming=true` for the right rail (next 3), "Full" with the waitlist count on full cards, ActivityCard in `/dev/ui`; "See all" hidden until T-W2.04; search stays disabled and the region chip shows the home area until T-W2.05 |
+| T-W2.06 | Activity page | T-3.02 detail | `/a/:slug` view: time, area, venue (address and Maps link for members only), price, slots, waitlist, host |
+| T-W2.04 | Explore | T-2.02 interests, T-W2.02 category prefs | uses `GET /users/me/category-prefs` (built in T-W2.03); shows "See all" on For You sections; 3 pinned tabs (pins from T-W2.02's `user_category_prefs`), `+` dialog, dnd-kit reorder (keyboard); filters in URL |
+| T-W2.05 | Search and area filter | | `/search?q=`; state then area picker from `/regions`; default home area. Optional "Use my location" button: browser geolocation, coordinates rounded to about 1 km before they are sent to `GET /recommendations`, raw coordinates never stored (INV-16); if the user denies location, fall back to the area centroid |
+
+Exit: filter Badminton in Petaling Jaya this weekend, open an activity, reload keeps filters.
+
+### After W2: T-W1.07 (moved from W1 by the owner, 2026-12-11; ID kept)
+
+No W2 task needs it: W2 uses the home area and `user_settings` table from T-W1.06; theme and
+language follow the OS and browser until T-W1.07 stores them.
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W1.07 | Settings shell | | (login QR moved to T-W1.08) `/settings/:section` modal; Appearance and Language saved to `user_settings` |
+
+Exit (Playwright): switch theme and language, reload `/settings/appearance`.
+
+## W3 Create, RSVP, share (2.5 weeks)
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W3.01 | Create dialog | T-3.02 create + publish, T-3.03 form | One UI action = create then publish; migration `visibility`, `payment_note`, `rsvps.is_organiser`; `GET /activities` and `GET /recommendations` list only `visibility = 'public'` (T-W2.01 lists every published activity until this column exists); `host_plays`; first commit removes the backend account-role checks and checks "is the activity's creator" instead (D-12), in: create, `PATCH`/publish/cancel, `require_roster_access`, draft visibility, `mine=true`, WebSocket host access; the create gate is a verified email, or "signed in" if T-W1.05 email verification is not done yet (then a PLAN.md todo); checkin `source = "organiser"` stays; additive, Android requests keep working; each place gets integration tests proving non-creator 403, creator allowed, a new user without the `organiser` role can create; area + venue fields replace the map picker; `GET /venues?area_id=`, `POST /venues` (same name in the area, case-insensitive: `422` with `details.existing_venue_id`; inline venues on `POST /activities` keep reusing the existing venue); `maps_url` built by the server from name + address, returned only to joined members and the host (INV-20); local draft; zod rules in `shared/schemas`; the create page has exactly three location fields: area (dropdown from `GET /regions`), venue name, address, and never shows coordinates; the `/organiser` route and the sign-in page's "Manage activities" button were already removed in T-W1.04; venue decisions below |
+| T-W3.02 | RSVP on activity page | T-4.02 to T-4.05 | Join, waitlist, cancel (confirm), offer banner with countdown, accept; never optimistic; error codes mapped. The join request gets an optional `source` (`for_you`, `explore`, `search`, `share_link`, `other`; additive), stored with the RSVP or its history row, for offline RQ1 attribution (ADR 0014) |
+| T-W3.03 | Host manage | T-4.06 roster, T-3.03 edit, T-5.04 verification | `/a/:slug/manage`: edit with version, cancel, roster, remove participant (`RSVP_BLOCKED_BY_ORGANISER`), `HOST_CANNOT_LEAVE`; roster and check-in verification move to a "My hosted activities" management page; the old console removed in T-W1.04 can be consulted in git history (the version before commit `618f4d5`); edit venue = `POST /venues` then `PATCH` with the new `venue_id`, which bumps `schedule_version`. Attendance verification (§7.3): open from the end until 24 h after, the deadline shown; checked-in participants locked as present; everyone else marked present or absent; "mark remaining present"; corrections need a reason; stale-version errors handled; an integration test runs the whole flow on an ended activity. Verification reminders (ADR 0011): at the end the host gets an in-app notification to verify before the deadline, and one more 4 h before the deadline if anyone is still pending; same in both arms; keys `activity_id:verify_reminder:v{schedule_version}` and `activity_id:verify_last_call:v{schedule_version}`; needs T-W5.01's `in_app` channel: if T-W3.03 runs first, the reminders wait for T-W5.01 and a PLAN.md todo tracks them. execplan: yes |
+| T-W3.04 | Visibility and invites | | `activity_invites` (hashed), create, list, revoke; `invite_only` join needs token; `unlisted` hidden from lists |
+| T-W3.05 | Share | | ShareDialog (copy, native share, WhatsApp, Telegram, QR); `/share/activity/{slug}`; Nginx `/a/` to OG renderer; `share_clicks` with `ref`; logged-out join-after-signup flow |
+| T-W3.06 | Core loop tests | T-4.03 | Authz matrix for every new endpoint and role; Playwright exit below |
+| T-W3.07 | Gear checklist (ADR 0011) | T-W3.01 dialog, T-W3.03 manage | Migration `gear_items`, `gear_checks`, `gear_claims` (§6.11); `gear` module; `GET/POST /activities/{id}/gear`, `PATCH/DELETE .../gear/{item_id}`, `PUT/DELETE .../check` and `.../claim`; host edits in an optional section of the create dialog and on the manage page; members see personal items with their own tick and shared items with Claim or the claimant; label <= 80 plain text, 30 items, kind fixed; `GEAR_ALREADY_CLAIMED`; claims and ticks released when a member loses access (outbox consumer of the RSVP change); INV-19 and INV-28 tests (concurrent claims leave one claimant, non-members 403); en, zh-CN, ms; runs after T-W3.06, which keeps its number |
+
+T-W3.01 venue decisions (owner, 2026-12-10; replaces the cancelled "remove coordinates from the
+console editor" change, because `/organiser` is replaced in this task, D-12):
+
+1. A venue without coordinates: `VenueView` returns its area centroid as `latitude`/`longitude`,
+   so the Android app needs no change. The web never uses coordinates for directions: it links a
+   maps search built from the address text. Update the `RegionView` description ("centroids stay
+   server-side") in the same change so it no longer contradicts `VenueView`.
+2. The web creates a venue with `POST /venues`, then sends its `venue_id` to `POST /activities`.
+3. Editing the venue of an activity: `POST /venues`, then `PATCH` with the new `venue_id`; this
+   is T-W3.03 and bumps `schedule_version`.
+4. Same name in the same area (case-insensitive): `POST /venues` returns `422` with
+   `details.existing_venue_id`; the UI shows the existing venue's address and lets the user pick
+   "Use this venue" or change the name.
+5. Venues already in the chosen area are suggested, as in system_design §6.2.
+6. No new task id: all of this is T-W3.01 (and T-W3.03 for editing).
+
+Exit: host creates paid activity with 2 slots; A joins; B waitlists; A cancels; B accepts offer;
+logged-out browser opens share link, sees no address, signs up, lands back and joins. After the
+activity ends the host verifies attendance (one checked in, one marked absent). The host adds a
+personal and a shared gear item; a member ticks one and claims the other.
+
+## W4 Group chat (2 weeks)
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W4.01 | Chat API | | `chat_messages` (kind, system fields), `chat_user_state`; `GET /chats`, messages with cursors, send idempotent, read, mute; 1000 chars; 20/min; INV-19 property test |
+| T-W4.02 | `/ws/me` | T-5.05 hub | `POST /ws-tickets`; multiplex accessible activities; drop on RSVP cancel; `/ws/activities/{id}` unchanged; test through Nginx. execplan: yes |
+| T-W4.03 | System messages, lifecycle | T-4.04 outbox | joined, left, time or venue changed, cancelled; read-only on cancel and 7 days after end; daily purge at 30 days |
+| T-W4.04 | Chat UI | | List (unread, search), room (virtuoso, pending bubbles, day separators), info panel (Add = share, Mute, Remind, Leave = RSVP cancel) |
+| T-W4.05 | Group polls (ADR 0011) | T-W4.01, T-W4.02, T-W4.04 | Migration `chat_messages.kind` adds `poll`, `chat_polls`, `chat_poll_options`, `chat_poll_votes` (§6.4); `POST /activities/{id}/polls` (idempotent by `client_message_id`, counted in the 20/min chat limit, at most 5 open), `PUT /activities/{id}/polls/{message_id}/vote` (create or change; `POLL_CLOSED` after the deadline; `CHAT_READ_ONLY`); single choice, 2 to 6 options <= 80 chars, question <= 200, optional deadline no later than the chat turning read-only, no early close; `chat.poll_updated` with counts only (`docs/api/websocket.md`); composer "Poll" entry and PollCard (web_architecture §10); INV-22 and INV-27 tests (concurrent votes by one user leave one vote); en, zh-CN, ms |
+
+Exit: two browsers exchange messages under 1 s; 30 s offline then reconnect shows gaps filled;
+Leave frees the seat and the waitlisted user gets the offer. One member starts a poll, the other
+votes and changes the vote, counts update live in both browsers.
+
+## W5 Calendar and notifications (1.5 weeks)
+
+| ID | Task | Reuse | Acceptance |
+|---|---|---|---|
+| T-W5.01 | Email and in-app | T-5.01 notifications | Channels `email`, `in_app`; templates en, zh-CN, ms; critical kinds never suppressed (INV-24) |
+| T-W5.02 | Notification center | | `GET /notifications`, read, read-all; offer card; badge via `notification.created` |
+| T-W5.03 | User reminders | T-5.02 scheduler | `rsvp_reminders` (30, 60, 180 min), `PUT /rsvps/{id}/reminders`, defaults in `user_settings`; rescheduled on `schedule_version` |
+| T-W5.04 | Calendar | | FullCalendar month and week from `GET /users/me/rsvps` + hosted; `.ics` per activity; Google Calendar link |
+
+Exit: join, get confirmation email with `.ics`; host changes time; reminder rescheduled, update email arrives.
+
+## W6 Profile (1.5 weeks)
+
+| ID | Task | Acceptance |
+|---|---|---|
+| T-W6.01 | Profile API | `GET /users/{username}` by `profile_visibility`; `/stats` (heatmap counts, category mix); `/history` cursor; show-up rate self only (D-09) |
+| T-W6.02 | Media upload | `media_files`; avatar and banner endpoints; Pillow re-encode WebP, EXIF stripped (INV-23 tests). The media module reads and writes through a `Storage` interface: local disk first; swapping to S3-compatible object storage changes configuration only |
+| T-W6.03 | Profile page and edit | Banner, avatar, member since, current groups, tabs Groups, History, Stats (ECharts heatmap, radar); edit modal with crop |
+| T-W6.04 | History and dashboard | `/history` filters; Join again or Host again (prefills create); Settings > Dashboard |
+| T-W6.05 | Share profile | `/u/:username` OG; username change once per 30 days; 90-day redirect |
+| T-W6.06 | Attendance badges (ADR 0011) | Needs T-W3.03 (verification UI), T-W5.01 and T-W5.02 (in-app notifications), T-W6.01, T-W6.03. Migration `badge_attendance`, `user_badges` (§6.12, `UNIQUE NULLS NOT DISTINCT`); `badges` module with the catalogue in code (`badges_v1`: total 1, 5, 10, 25, 50; per category 5, 20); `checkin` emits `attendance.verified` when verification leaves no one pending; consumer reconciles the ledger and awards once; `badge.awarded` -> one in-app notification (no email, no push); never revoked; `GET /users/{username}/badges` (earned by `profile_visibility`, progress for self only); BadgeWall on the profile; import-linter contract: `badges` imports no `experiment`, `prediction`, `recommend`, `grouping` (a `forbidden` contract in `backend/pyproject.toml`, direct and indirect, switched on in the commit that creates the module, with its assertion in `tests/backend/unit/test_import_contracts.py` and a deliberate violation shown to fail; `badges` placed in the `module-layers` contract; D-17); INV-26 tests (duplicate events award once; RSVP or `unknown` alone awards nothing; host's own RSVP excluded; same verified attendance gives the same badges in control and treatment activities); en, zh-CN, ms; done before T-W8.06. execplan: yes |
+
+Exit: crop a new avatar; logged-out browser sees exactly what visibility allows. After a verified
+first attendance the user gets the in-app badge notice and sees the badge on the profile.
+
+## W7 Security and preferences (1.5 weeks)
+
+| ID | Task | Acceptance |
+|---|---|---|
+| T-W7.01 | MFA | TOTP setup QR, verify, disable (password + code), 10 recovery codes, login challenge |
+| T-W7.02 | Sessions and account | Sessions list and revoke; email change with verification and password change in settings (moved from T-W1.05); revoking a session or resetting the password also rejects that session's access tokens at once, not only after their 15 min expiry (moved from T-W1.05); deactivate; delete with 30-day grace |
+| T-W7.03 | Privacy | `profile_visibility`, `invite_policy` enforced server-side with tests |
+| T-W7.04 | Translation | Human review of zh-CN and ms text; `review.json` emptied; long-string layout check |
+| T-W7.05 | Hardening audit | Authz matrix review, CSP and headers, rate limits, `docs/security/asvs-l1.md`, `pnpm audit`, `pip-audit`, axe and Lighthouse on all routes |
+| T-W7.06 | Google sign-in (P2, optional) | OAuth 2.0 + OIDC using `auth_identities` (§6); signing in with the same verified email as an existing account links it automatically |
+
+Exit: W1 to W7 E2E green in CI; no open high findings.
+
+## W8 Research and pilot readiness (3 weeks)
+
+| ID | Task | Needs | Acceptance |
+|---|---|---|---|
+| T-W8.01 | RQ1 ranker | T-6.08, T-7.01 | Experiments module; weighted + MMR replaces v0 behind `Ranker`; contract unchanged; offline join attribution in the analysis pipeline (24 h after the latest preceding impression, RSVP timestamps and `source`; ADR 0014) |
+| T-W8.02 | RQ2 risk | T-6.03 to T-6.05, T-7.04, T-7.05 | Scheduled predictions, risk, interventions as research notifications; reconfirm button; INV-13; the risk endpoint authorises "is the activity's creator", not `require_roster_access` (D-12) |
+| T-W8.03 | Web check-in | T-5.04 | Host screen shows rotating QR; participant scans, opens `/checkin/:token`; verification reuses T-5.04 |
+| T-W8.04 | RQ3 teams | T-6.06, T-6.07, T-7.06, T-7.07 | Host generates teams; result on activity page and as system message; match results |
+| T-W8.05 | `/admin` | T-8.02, T-8.03 | Experiments, freeze, attendance audit, moderation, pseudonymised exports (including `user_badges` and verification-reminder delivery, ADR 0011; recommendation requests, candidates and impressions for users with active research consent, per-export user pseudonyms, no correlation `request_id`, ADR 0014) |
+| T-W8.06 | Pilot readiness | T-9.01 to T-9.04, T-W6.06, T-W8.07 | Research consent step; prod compose, Nginx, TLS; production SMTP for verification and reset mail (moved from T-W1.05; zero budget: compare the free options, e.g. university relay or a free tier, then choose); backup and restore drill; monitoring; runbook; configs frozen, badge catalogue frozen (`badge_catalog_version` in the manifest); the dry run checks badges and verification reminders behave the same in both arms |
+| T-W8.07 | Real-stack E2E (before the pilot) | T-W1.06, T-W3, mocked e2e | Playwright against the real API, PostgreSQL, Redis, Celery worker and Mailpit (compose), locally and in a CI job (a CI change, approved in this task): sign up, open the verification link from Mailpit, onboard, then the main pilot path (find an activity, join, check in). Must pass before T-W8.06. Added by the owner on 2026-12-11 (from T-W1.06 Q8) |
+
+Exit: dry-run week with 5 to 10 friends; export contains every label the analysis needs.
+
+## A1 Android rebuild (after W8, not scheduled)
+
+Rebuild `frontend/mobile` from the finished web: same API, flows, `shared/i18n`, `shared/schemas`,
+tokens; add push, camera QR, GPS check-in, App Links for `/a/` and `/u/`. Detail before starting.

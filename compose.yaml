@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.7
+    environment:
+      POSTGRES_DB: gatherx
+      POSTGRES_USER: gatherx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./database/init/01_extensions.sql:/docker-entrypoint-initdb.d/20-gatherx-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gatherx -d gatherx -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  # Captures every email the API sends (T-W1.05). No relay is configured, so mail never leaves
+  # this container. Inbox: http://127.0.0.1:8025
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  # Celery worker and Beat from the backend image (Celery does not run on native Windows). They
+  # drain the outbox and scheduled tasks, so verification and reset email reach Mailpit.
+  worker:
+    build: ./backend
+    image: gatherx-backend:dev
+    command: ["celery", "-A", "gatherx.worker.celery_app", "worker",
+              "-Q", "default,notifications,compute", "--loglevel=INFO"]
+    environment: &backend-env
+      DATABASE_URL: postgresql+psycopg://gatherx:${POSTGRES_PASSWORD}@postgres:5432/gatherx
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    depends_on: &backend-deps
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+  beat:
+    build: ./backend
+    image: gatherx-backend:dev
+    command: ["celery", "-A", "gatherx.worker.celery_app", "beat", "--loglevel=INFO",
+              "--schedule", "/tmp/celerybeat-schedule"]
+    environment: *backend-env
+    depends_on: *backend-deps
+
+volumes:
+  postgres-data:

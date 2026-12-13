@@ -1,0 +1,5 @@
+{
+  "title": "GatherX service status",
+  "checking": "Checking services…",
+  "unavailable": "API unavailable"
+}

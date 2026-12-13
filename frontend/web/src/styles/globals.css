@@ -1,0 +1,264 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Dark mode follows the `.dark` class on <html> (src/lib/theme.ts), not the media query. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Tailwind reads only the tokens: the default palette, radii and type scale are removed, so
+ * classes like bg-slate-100 do not exist. Use bg-surface, text-text-muted, rounded-md, text-sm.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--primary);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-hover: var(--primary-hover);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-overlay: var(--overlay);
+  --color-glass-fill: var(--glass-fill);
+  --color-glass-fill-strong: var(--glass-fill-strong);
+  --color-glass-edge: var(--glass-edge);
+  --color-brand-panel: var(--brand-panel);
+  --color-brand-panel-fg: var(--brand-panel-fg);
+  --color-brand-panel-muted: var(--brand-panel-muted);
+  --color-brand-panel-edge: var(--brand-panel-edge);
+  --color-qr-bg: var(--qr-bg);
+  --color-qr-fg: var(--qr-fg);
+  --color-cover-orange: var(--cover-orange-bg);
+  --color-cover-orange-fg: var(--cover-orange-fg);
+  --color-cover-green: var(--cover-green-bg);
+  --color-cover-green-fg: var(--cover-green-fg);
+  --color-cover-violet: var(--cover-violet-bg);
+  --color-cover-violet-fg: var(--cover-violet-fg);
+  --color-cover-teal: var(--cover-teal-bg);
+  --color-cover-teal-fg: var(--cover-teal-fg);
+  --color-cover-slate: var(--cover-slate-bg);
+  --color-cover-slate-fg: var(--cover-slate-fg);
+  --color-cover-rose: var(--cover-rose-bg);
+  --color-cover-rose-fg: var(--cover-rose-fg);
+  --color-cover-blue: var(--cover-blue-bg);
+  --color-cover-blue-fg: var(--cover-blue-fg);
+  --color-cover-amber: var(--cover-amber-bg);
+  --color-cover-amber-fg: var(--cover-amber-fg);
+
+  --radius-*: initial;
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+
+  /* shadow-control: small buttons; shadow-float: floating layers (highlight + near + soft). */
+  --shadow-*: initial;
+  --shadow-control: var(--shadow-control);
+  --shadow-float: var(--glass-highlight), var(--shadow-float);
+
+  --font-*: initial;
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+
+  --text-*: initial;
+  --text-2xs: 12px;
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-base: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+
+  --ease-*: initial;
+  --ease-enter: var(--ease-enter);
+  --ease-exit: var(--ease-exit);
+  --default-transition-duration: var(--duration-hover);
+  --default-transition-timing-function: var(--ease-enter);
+
+  --animate-fade-in: fade-in var(--duration-enter) var(--ease-enter);
+  --animate-fade-out: fade-out var(--duration-exit) var(--ease-exit);
+  --animate-zoom-in: zoom-in var(--duration-enter) var(--ease-enter);
+  --animate-slide-in-right: slide-in-right var(--duration-enter) var(--ease-enter);
+  --animate-slide-in-bottom: slide-in-bottom var(--duration-enter) var(--ease-enter);
+  --animate-slide-in-left: slide-in-left var(--duration-enter) var(--ease-enter);
+  --animate-slide-out-left: slide-out-left var(--duration-exit) var(--ease-exit);
+  --animate-slide-out-right: slide-out-right var(--duration-exit) var(--ease-exit);
+  --animate-slide-out-bottom: slide-out-bottom var(--duration-exit) var(--ease-exit);
+  --animate-zoom-out: zoom-out var(--duration-exit) var(--ease-exit);
+  /* Menus, popovers, tooltips: scale from the trigger (transform-origin set by the component)
+     with an 8 px shift towards it, set per side through --pop-x and --pop-y. */
+  --animate-pop-in: pop-in var(--duration-enter) var(--ease-enter);
+  --animate-pop-out: pop-out var(--duration-exit) var(--ease-exit);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes zoom-in {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-in-bottom {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes slide-in-left {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes slide-out-left {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes slide-out-right {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-out-bottom {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes zoom-out {
+    to {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.94);
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.94);
+    }
+  }
+}
+
+/*
+ * Glass material (ui-spec section 4). Solid where backdrop-filter is unsupported or the user
+ * prefers reduced transparency. Pair with shadow-float on floating layers.
+ */
+@utility glass {
+  background-color: var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/*
+ * Control state timing (ui-spec section 5): colours change in 120 ms, a press scales down in 80 ms
+ * and releases in 160 ms. Disabled controls do not move; reduced motion keeps them still.
+ */
+@utility pressable {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration:
+    var(--duration-hover), var(--duration-hover), var(--duration-hover), var(--duration-hover),
+    var(--duration-hover), var(--duration-release);
+  transition-timing-function: var(--ease-enter);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
+    transition-duration:
+      var(--duration-hover), var(--duration-hover), var(--duration-hover), var(--duration-hover),
+      var(--duration-hover), var(--duration-press);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled, [aria-disabled="true"]) {
+      transform: none;
+    }
+  }
+}
+
+/* Denser glass for dialogs and sheets that hold content. */
+@utility glass-strong {
+  background-color: var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: var(--glass-bg-strong);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+  }
+  /* 15 px body text; the root stays 16 px so rem spacing keeps the 4 px grid. */
+  body {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * ListRow separators (components/ui/list-group.tsx, docs/design/refs/sample/glass-list.png): a row
+ * that follows another row draws a hairline above its label, not under its icon. Rows sit in
+ * ListGroup items, or directly in a menu.
+ */
+@layer components {
+  :where(li + li) > [data-slot="list-row"] > [data-slot="list-row-body"],
+  [data-slot="list-row"] + [data-slot="list-row"] > [data-slot="list-row-body"] {
+    border-top: 1px solid var(--glass-edge);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
+}

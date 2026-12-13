@@ -1,0 +1,48 @@
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+
+from gatherx.modules.checkin.models import AttendanceLabel
+
+
+def latest_labels(session: Session, ids: set[UUID]) -> dict[UUID, AttendanceLabel]:
+    if not ids:
+        return {}
+    rows = session.scalars(
+        select(AttendanceLabel)
+        .where(AttendanceLabel.rsvp_id.in_(ids))
+        .distinct(AttendanceLabel.rsvp_id)
+        .order_by(AttendanceLabel.rsvp_id, AttendanceLabel.label_version.desc())
+    )
+    return {row.rsvp_id: row for row in rows}
+
+
+def cancel_finalisation(session: Session, activity_id: UUID) -> None:
+    session.execute(
+        text("""
+        UPDATE scheduled_tasks SET status = 'cancelled', locked_until = NULL
+        WHERE activity_id = :activity AND kind = 'label_finalise'
+            AND status IN ('pending', 'processing', 'retry_pending')
+        """),
+        {"activity": activity_id},
+    )
+
+
+def schedule_finalisation(
+    session: Session, activity_id: UUID, schedule_version: int, due_at: datetime
+) -> None:
+    session.execute(
+        text("""
+        INSERT INTO scheduled_tasks (id, kind, activity_id, due_at, idempotency_key)
+        VALUES (:id, 'label_finalise', :activity, :due, :key)
+        ON CONFLICT (idempotency_key) DO NOTHING
+        """),
+        {
+            "id": uuid4(),
+            "activity": activity_id,
+            "due": due_at,
+            "key": f"{activity_id}:label_finalise:v{schedule_version}",
+        },
+    )

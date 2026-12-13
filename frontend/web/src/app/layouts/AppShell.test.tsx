@@ -1,0 +1,234 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { initI18n } from "../../lib/i18n";
+import { renderWithProviders } from "../../test/render";
+import { server } from "../../test/server";
+import { RequireAuth } from "../guards";
+import { AppShell } from "./AppShell";
+
+const CSRF = "test-csrf-token";
+const profile = {
+  id: crypto.randomUUID(),
+  email: "ada@example.com",
+  email_verified: true,
+  display_name: "Ada Lovelace",
+  roles: ["participant"],
+  interests: [],
+  home_point: null,
+  consents: [],
+};
+
+function renderShell(me = profile) {
+  let signedIn = true;
+  let signOuts = 0;
+  server.use(
+    http.get("*/api/v1/users/me", () =>
+      signedIn
+        ? HttpResponse.json(me)
+        : HttpResponse.json({ error: { code: "AUTH_REQUIRED", message: "x" } }, { status: 401 }),
+    ),
+    http.post("*/api/v1/auth/logout", ({ request }) => {
+      if (request.headers.get("X-CSRF-Token") !== CSRF)
+        return new HttpResponse(null, { status: 403 });
+      signOuts += 1;
+      signedIn = false;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const router = createMemoryRouter(
+    [
+      { path: "/login", element: <p>Login page</p> },
+      {
+        element: <RequireAuth />,
+        children: [{ element: <AppShell />, children: [{ path: "/", element: <h1>Feed</h1> }] }],
+      },
+    ],
+    { initialEntries: ["/"] },
+  );
+  renderWithProviders(<RouterProvider router={router} />);
+  return { signOuts: () => signOuts };
+}
+
+describe("AppShell", () => {
+  beforeEach(() => {
+    document.cookie = `__Host-gatherx-csrf=${CSRF}; Path=/; Secure`;
+  });
+  afterEach(() => {
+    document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
+  });
+
+  it("renders the page in main with a skip link to it", async () => {
+    renderShell();
+    expect(await screen.findByRole("heading", { name: "Feed" })).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveAttribute("id", "main");
+    expect(screen.getByRole("link", { name: "Skip to main content" })).toHaveAttribute(
+      "href",
+      "#main",
+    );
+  });
+
+  it.each(["en", "zh-CN", "ms"] as const)(
+    "shows the GatherX wordmark untranslated in %s",
+    async (language) => {
+      initI18n(language);
+      try {
+        renderShell();
+        // Phone top bar and the rail or sidebar; text only, no GX mark (D-14).
+        const marks = await screen.findAllByRole("link", { name: "GatherX" });
+        expect(marks).toHaveLength(2);
+        for (const mark of marks) {
+          expect(mark).toHaveAttribute("href", "/");
+          expect(mark).toHaveTextContent(/^GatherX$/);
+        }
+      } finally {
+        initI18n("en");
+      }
+    },
+  );
+
+  // jsdom applies no CSS, so the phone bar and the rail or sidebar are both in the tree: the phone
+  // bar comes first, the sidebar second.
+  async function navigations(name = "Main") {
+    const [bar, side] = await screen.findAllByRole("navigation", { name });
+    if (!bar || !side) throw new Error("expected the phone bar and the sidebar");
+    return { bar, side };
+  }
+
+  it("lists the eight sidebar destinations; only For You is a link, marked current", async () => {
+    renderShell();
+    const { side } = await navigations();
+    const forYou = within(side).getByRole("link", { name: "For You" });
+    expect(forYou).toHaveAttribute("href", "/");
+    expect(forYou).toHaveAttribute("aria-current", "page");
+    // Regression: function className through the tooltip's Slot rendered as literal text.
+    expect(forYou).toHaveClass("bg-glass-fill", "font-semibold", "rounded-full");
+    const soon = ["Explore", "Notifications", "Chat", "History", "Calendar", "Profile", "Settings"];
+    for (const name of soon) {
+      expect(within(side).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
+      const item = within(side).getByRole("button", { name: `${name} Coming soon` });
+      expect(item).toHaveAttribute("aria-disabled", "true");
+    }
+  });
+
+  it("puts five items in the phone bar with Create disabled in the middle", async () => {
+    renderShell();
+    const { bar } = await navigations();
+    const items = within(bar).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "For You",
+      "Explore Coming soon",
+      "Create Coming soon",
+      "Chat Coming soon",
+      "Notifications Coming soon",
+    ]);
+    expect(within(bar).getByRole("button", { name: "Create Coming soon" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  it("shows Coming soon when a destination without a page is pressed", async () => {
+    renderShell();
+    const user = userEvent.setup();
+    const { side } = await navigations();
+    await user.click(within(side).getByRole("button", { name: "Explore Coming soon" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Coming soon");
+  });
+
+  it("signs out from the account card menu", async () => {
+    const backend = renderShell();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Ada Lovelace ada@example.com" }));
+    const menu = await screen.findByRole("menu");
+    expect(menu).toHaveTextContent("Ada Lovelace");
+    expect(within(menu).getByRole("menuitem", { name: /Profile/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await user.click(within(menu).getByRole("menuitem", { name: "Sign out" }));
+    expect(await screen.findByText("Login page")).toBeInTheDocument();
+    expect(backend.signOuts()).toBe(1);
+  });
+
+  it("signs out from the phone account drawer", async () => {
+    const backend = renderShell();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Account" }));
+    const drawer = await screen.findByRole("dialog", { name: "Ada Lovelace" });
+    for (const name of ["Profile", "History", "Calendar", "Settings"]) {
+      expect(within(drawer).getByRole("button", { name: `${name} Coming soon` })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    }
+    await user.click(within(drawer).getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByText("Login page")).toBeInTheDocument();
+    expect(backend.signOuts()).toBe(1);
+  });
+
+  it("shows the email when there is no display name", async () => {
+    renderShell({ ...profile, display_name: "" });
+    expect(
+      await screen.findByRole("button", { name: "ada@example.com ada@example.com" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the navigation in Chinese", async () => {
+    initI18n("zh-CN");
+    try {
+      renderShell();
+      const { side } = await navigations("主导航");
+      expect(within(side).getByRole("link", { name: "为你推荐" })).toBeInTheDocument();
+      expect(within(side).getByRole("button", { name: "探索 即将推出" })).toBeInTheDocument();
+      expect(within(side).getByRole("button", { name: "通知 即将推出" })).toBeInTheDocument();
+    } finally {
+      initI18n("en");
+    }
+  });
+
+  it("shows no verification banner for a verified email", async () => {
+    renderShell();
+    expect(await screen.findByRole("heading", { name: "Feed" })).toBeInTheDocument();
+    expect(screen.queryByText(/Verify your email/)).not.toBeInTheDocument();
+  });
+
+  it("asks an unverified user to verify and resends the link", async () => {
+    const resends: { csrf: string | null; body: unknown }[] = [];
+    server.use(
+      http.post("*/api/v1/auth/resend-verification", async ({ request }) => {
+        resends.push({ csrf: request.headers.get("X-CSRF-Token"), body: await request.json() });
+        return HttpResponse.json({ status: "accepted" }, { status: 202 });
+      }),
+    );
+    renderShell({ ...profile, email_verified: false });
+    const banner = await screen.findByRole("region", {
+      name: "Verify your email to create activities. We sent a link to ada@example.com.",
+    });
+    // Above the page content, inside main.
+    expect(within(screen.getByRole("main")).getByRole("region")).toBe(banner);
+    const user = userEvent.setup();
+    await user.click(within(banner).getByRole("button", { name: "Resend verification email" }));
+    expect(await within(banner).findByRole("status")).toHaveTextContent(
+      "We sent a new link to ada@example.com.",
+    );
+    expect(resends).toEqual([{ csrf: CSRF, body: { email: "ada@example.com" } }]);
+  });
+
+  it("shows the resend rate limit in the banner", async () => {
+    server.use(
+      http.post("*/api/v1/auth/resend-verification", () =>
+        HttpResponse.json({ error: { code: "RATE_LIMITED", message: "x" } }, { status: 429 }),
+      ),
+    );
+    renderShell({ ...profile, email_verified: false });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Resend verification email" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many emails requested. Try again in 15 minutes.",
+    );
+  });
+});

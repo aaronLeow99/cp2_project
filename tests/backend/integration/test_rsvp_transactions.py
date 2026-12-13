@@ -1,0 +1,1409 @@
+import json
+import os
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta, tzinfo
+from secrets import token_urlsafe
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi import Response
+from fastapi.testclient import TestClient
+from sqlalchemy import Connection, select, text
+from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.orm import Session
+from starlette.websockets import WebSocketDisconnect
+
+from gatherx.core.config import get_settings
+from gatherx.core.database import get_engine, get_session
+from gatherx.core.redis_client import get_redis
+from gatherx.core.security import get_signing_key, issue_access_token
+from gatherx.core.web_session import ACCESS_COOKIE, CSRF_COOKIE, CSRF_HEADER, set_session
+from gatherx.integrations import expo_push, realtime
+from gatherx.main import app
+from gatherx.modules.activities import service as activity_service
+from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.checkin import repository as attendance_repository
+from gatherx.modules.checkin import service as attendance_service
+from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
+from gatherx.modules.notifications import service as notifications_service
+from gatherx.modules.notifications.models import Notification
+from gatherx.modules.regions.models import Region
+from gatherx.modules.rsvp import repository, service
+from gatherx.modules.rsvp.models import Rsvp, RsvpStatusHistory
+from gatherx.modules.users.models import User, UserRole
+from gatherx.outbox import service as outbox_service
+from gatherx.outbox.repository import Queue
+from gatherx.realtime import router as websocket_router
+from gatherx.worker import dispatch as worker
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        os.environ.get("GATHERX_RUN_INTEGRATION") != "1",
+        reason="Set GATHERX_RUN_INTEGRATION=1 with a migrated PostgreSQL database",
+    ),
+]
+NOW = datetime(2030, 1, 1, 4, tzinfo=UTC)
+ORIGIN = "https://gatherx.test"
+
+
+class Clock:
+    current = NOW
+
+    @classmethod
+    def now(cls, tz: tzinfo | None = None) -> datetime:
+        return cls.current.astimezone(tz) if tz is not None else cls.current.replace(tzinfo=None)
+
+
+@dataclass
+class Schedule:
+    client: TestClient
+    conn: Connection
+    activities: list[UUID]
+    users: list[UUID]
+    secret: str
+
+    def headers(self, actor: int, key: str | None = None) -> dict[str, str]:
+        token = issue_access_token(self.users[actor], self.secret, datetime.now(UTC))
+        headers = {"Authorization": f"Bearer {token}"}
+        if key is not None:
+            headers["Idempotency-Key"] = key
+        return headers
+
+    def join(self, actor: int, key: str, activity: int = 0, version: int = 1) -> RsvpViewFixture:
+        result = self.client.post(
+            f"/api/v1/activities/{self.activities[activity]}/rsvps",
+            headers=self.headers(actor, key),
+            json={"version": version},
+        )
+        assert result.status_code == 201, result.text
+        data = result.json()
+        return RsvpViewFixture(UUID(data["id"]), data["status"], data["version"])
+
+
+@dataclass(frozen=True)
+class RsvpViewFixture:
+    id: UUID
+    status: str
+    version: int
+
+
+@pytest.fixture
+def schedule(monkeypatch: pytest.MonkeyPatch) -> Iterator[Schedule]:
+    monkeypatch.setattr(Clock, "current", NOW)
+    monkeypatch.setattr(service, "datetime", Clock)
+    monkeypatch.setattr(activity_service, "datetime", Clock)
+    secret = token_urlsafe(48)
+    with get_engine().connect() as conn:
+        transaction = conn.begin()
+        users = [uuid4() for _ in range(4)]
+        ids = [uuid4(), uuid4()]
+        with (
+            Session(bind=conn, join_transaction_mode="create_savepoint") as session,
+            session.begin(),
+        ):
+            venue = Venue(
+                id=uuid4(),
+                name="Test venue",
+                address="Test address",
+                area_id=session.scalars(
+                    select(Region.id).where(Region.code == "my-kl-city-centre")
+                ).one(),
+                location="SRID=4326;POINT(0 0)",
+            )
+            category = session.scalars(select(Category).where(Category.code == "futsal")).one()
+            session.add(venue)
+            for user in users:
+                session.add(
+                    User(
+                        id=user,
+                        email=f"{user.hex}@example.com",
+                        password_hash="fixture",
+                        display_name="RSVP fixture",
+                        email_verified_at=datetime.now(UTC),  # as backfilled by migration 0012
+                    )
+                )
+            session.flush()
+            for index, user in enumerate(users):
+                session.add(
+                    UserRole(user_id=user, role="organiser" if index == 0 else "participant")
+                )
+            for activity_id in ids:
+                session.add(
+                    Activity(
+                        id=activity_id,
+                        organiser_id=users[0],
+                        category_id=category.id,
+                        venue_id=venue.id,
+                        title="Session",
+                        description="",
+                        status="published",
+                        min_players=1,
+                        max_players=1,
+                        waitlist_capacity=2,
+                        fee_minor_units=0,
+                        skill_min=1,
+                        skill_max=5,
+                        time_range=Range(NOW + timedelta(hours=4), NOW + timedelta(hours=5)),
+                    )
+                )
+
+        def get_test_session() -> Iterator[Session]:
+            with Session(bind=conn, join_transaction_mode="create_savepoint") as session:
+                yield session
+
+        monkeypatch.setitem(app.dependency_overrides, get_signing_key, lambda: secret)
+        monkeypatch.setitem(app.dependency_overrides, get_session, get_test_session)
+        try:
+            with TestClient(app, base_url=ORIGIN) as client:
+                yield Schedule(client, conn, ids, users, secret)
+        finally:
+            transaction.rollback()
+
+
+def test_inv11_attendance_verification_versions_and_bulk_evidence(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(attendance_service, "datetime", Clock)
+    activity = f"/api/v1/activities/{schedule.activities[0]}"
+    path = f"{activity}/attendance"
+    owner = schedule.headers(0)
+    assert (
+        schedule.client.patch(
+            activity,
+            headers=owner,
+            json={
+                "version": 1,
+                "max_players": 2,
+            },
+        ).status_code
+        == 200
+    )
+    first = schedule.join(1, "first", version=2)
+    second = schedule.join(2, "second", version=2)
+    waiting = schedule.join(3, "waiting", version=2)
+    assert schedule.client.get(path, headers=schedule.headers(1)).status_code == 403
+    body = {
+        "action": "verify",
+        "activity_version": 2,
+        "rsvp_id": str(first.id),
+        "label_version": 0,
+        "label": "no_show",
+    }
+    assert schedule.client.put(path, headers=owner, json=body).status_code == 409
+    Clock.current = NOW + timedelta(hours=5)
+    page = schedule.client.get(path, headers=owner, params={"limit": 1}).json()
+    assert page["verification_open"]
+    assert page["items"][0]["label"] == "pending"
+    remaining = schedule.client.get(path, headers=owner, params={"cursor": page["next_cursor"]})
+    assert {page["items"][0]["rsvp_id"], remaining.json()["items"][0]["rsvp_id"]} == {
+        str(first.id),
+        str(second.id),
+    }
+    assert (
+        schedule.client.put(
+            path,
+            headers=owner,
+            json=body
+            | {
+                "rsvp_id": str(waiting.id),
+            },
+        ).status_code
+        == 404
+    )
+    assert schedule.client.put(path, headers=owner, json=body).json() == {"updated": 1}
+    correction = body | {"label_version": 1, "label": "attended"}
+    assert schedule.client.put(path, headers=owner, json=correction).status_code == 422
+    assert schedule.client.put(
+        path,
+        headers=owner,
+        json=correction
+        | {
+            "correction_reason": "Checked the sign-in sheet",
+        },
+    ).json() == {"updated": 1}
+    assert schedule.client.put(path, headers=owner, json=body).json()["error"]["code"] == (
+        "STALE_ATTENDANCE_VERSION"
+    )
+    bulk = {"action": "mark_remaining_present", "activity_version": 2}
+    assert schedule.client.put(path, headers=owner, json=bulk).json() == {"updated": 1}
+    assert schedule.client.put(path, headers=owner, json=bulk).json() == {"updated": 0}
+    history = schedule.conn.execute(
+        select(
+            AttendanceLabel.id,
+            AttendanceLabel.label,
+            AttendanceLabel.label_version,
+            AttendanceLabel.supersedes_id,
+            AttendanceLabel.verified_by,
+        )
+        .where(AttendanceLabel.rsvp_id == first.id)
+        .order_by(AttendanceLabel.label_version)
+    ).all()
+    assert history[0][1:] == ("no_show", 1, None, schedule.users[0])
+    assert history[1][1:] == ("attended", 2, history[0].id, schedule.users[0])
+    evidence = schedule.conn.execute(
+        select(
+            AttendanceEvent.rsvp_id,
+            AttendanceEvent.event_type,
+            AttendanceEvent.correction_reason,
+        )
+        .join(Rsvp, Rsvp.id == AttendanceEvent.rsvp_id)
+        .where(Rsvp.activity_id == schedule.activities[0])
+    ).all()
+    assert set(evidence) == {
+        (first.id, "verified_absent", None),
+        (first.id, "correction", "Checked the sign-in sheet"),
+        (second.id, "verified_present", None),
+    }
+    assert schedule.conn.scalar(select(Rsvp.attendance_status).where(Rsvp.id == first.id)) == (
+        "attended"
+    )
+
+
+def test_inv11_attendance_finalisation_uses_latest_deadline_and_unknown(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(attendance_service, "datetime", Clock)
+    activity_id = schedule.activities[0]
+    activity = f"/api/v1/activities/{activity_id}"
+    owner = schedule.headers(0)
+    schedule.conn.execute(
+        text("CREATE TEMP TABLE scheduled_tasks (LIKE public.scheduled_tasks INCLUDING ALL)")
+    )
+    _move(schedule, 1, NOW + timedelta(hours=6))
+    booking = schedule.join(1, "join", version=2)
+    _move(schedule, 2, NOW + timedelta(hours=7))
+    rows = schedule.conn.execute(
+        text("""
+        SELECT due_at, status FROM scheduled_tasks WHERE kind = 'label_finalise' ORDER BY due_at
+    """)
+    ).all()
+    old_due, current_due = (row.due_at for row in rows)
+    assert rows[0].status == "cancelled" and rows[1].status == "pending"
+    Clock.current = old_due
+    with Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session:
+        attendance_service.finalise(session, activity_id, old_due, "stale")
+    assert schedule.conn.scalar(select(Activity.status).where(Activity.id == activity_id)) == (
+        "published"
+    )
+    assert (
+        schedule.client.post(
+            f"/api/v1/rsvps/{booking.id}/cancel",
+            headers=schedule.headers(1),
+            json={"version": 2},
+        ).status_code
+        == 200
+    )
+    Clock.current = current_due
+    path = f"{activity}/attendance"
+    assert (
+        schedule.client.put(
+            path,
+            headers=owner,
+            json={
+                "action": "mark_remaining_present",
+                "activity_version": 3,
+            },
+        ).status_code
+        == 409
+    )
+    monkeypatch.setattr(outbox_service, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(worker, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(
+        worker,
+        "dispatch",
+        lambda queue, consume: outbox_service.dispatch(
+            queue,
+            consume,
+            now=lambda: Clock.current,
+        ),
+    )
+    assert worker.drain_scheduled() == 1
+    assert worker.drain_scheduled() == 0
+    result = schedule.client.get(path, headers=owner).json()
+    assert result["activity_status"] == "completed"
+    assert [(row["label"], row["source"], row["label_version"]) for row in result["items"]] == [
+        ("unknown", "timeout", 1)
+    ]
+    assert schedule.conn.scalar(select(Rsvp.attendance_status).where(Rsvp.id == booking.id)) == (
+        "unknown"
+    )
+
+
+def test_inv11_attendance_cancellation_supersedes_verified_label(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(attendance_service, "datetime", Clock)
+    activity_id = schedule.activities[0]
+    _move(schedule, 1, NOW + timedelta(hours=6))
+    booking = schedule.join(1, "join", version=2)
+    Clock.current = NOW + timedelta(hours=7)
+    activity = f"/api/v1/activities/{activity_id}"
+    owner = schedule.headers(0)
+    assert schedule.client.put(
+        f"{activity}/attendance",
+        headers=owner,
+        json={
+            "action": "mark_remaining_present",
+            "activity_version": 2,
+        },
+    ).json() == {"updated": 1}
+    assert (
+        schedule.client.patch(
+            activity,
+            headers=owner,
+            json={
+                "version": 2,
+                "starts_at": (Clock.current + timedelta(hours=2)).isoformat(),
+                "ends_at": (Clock.current + timedelta(hours=3)).isoformat(),
+            },
+        ).json()["error"]["code"]
+        == "ATTENDANCE_ALREADY_RECORDED"
+    )
+    assert (
+        schedule.client.post(f"{activity}/cancel", headers=owner, json={"version": 2}).status_code
+        == 200
+    )
+    old, new = schedule.conn.execute(
+        select(
+            AttendanceLabel.id,
+            AttendanceLabel.label,
+            AttendanceLabel.supersedes_id,
+        )
+        .where(AttendanceLabel.rsvp_id == booking.id)
+        .order_by(AttendanceLabel.label_version)
+    )
+    assert old.label == "attended"
+    assert (new.label, new.supersedes_id) == ("not_applicable", old.id)
+    assert (
+        schedule.conn.scalar(
+            text("""
+        SELECT status FROM scheduled_tasks WHERE activity_id = :activity AND kind = 'label_finalise'
+    """),
+            {"activity": activity_id},
+        )
+        == "cancelled"
+    )
+
+
+def test_websocket_handshake_and_rsvp_privacy(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(websocket_router, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(websocket_router, "get_signing_key", lambda: schedule.secret)
+    monkeypatch.setattr(
+        "gatherx.core.web_session.get_settings",
+        lambda: type(
+            "Settings",
+            (),
+            {
+                "web_origin": ORIGIN,
+            },
+        )(),
+    )
+    activity = schedule.activities[0]
+    path = f"/ws/activities/{activity}"
+    first = schedule.join(1, "first")
+    schedule.join(2, "waiting")
+    token = schedule.headers(0)["Authorization"].split()[1]
+    cookie = {"Cookie": f"{ACCESS_COOKIE}={token}", "Origin": ORIGIN}
+    for denied_path, headers in (
+        (path, {}),
+        (path, schedule.headers(2)),
+        (path, cookie | {"Origin": "https://other.example"}),
+        (f"{path}?token=fixture", cookie),
+        (f"/ws/activities/{schedule.activities[1]}", schedule.headers(1)),
+    ):
+        with (
+            pytest.raises(WebSocketDisconnect) as denied,
+            schedule.client.websocket_connect(denied_path, headers=headers),
+        ):
+            pytest.fail("Handshake must reject this connection")
+        assert denied.value.code == 1008
+
+    endpoint = f"/api/v1/activities/{activity}"
+    assert (
+        schedule.client.patch(
+            endpoint,
+            headers=schedule.headers(0),
+            json={
+                "version": 1,
+                "max_players": 2,
+            },
+        ).status_code
+        == 200
+    )
+    payloads = schedule.conn.execute(
+        text("""
+        SELECT id, event_type, event_version, payload, created_at FROM outbox_events
+        WHERE (aggregate_id = :booking AND event_type = 'rsvp.updated')
+          OR (aggregate_id = :activity AND event_type = 'activity.updated')
+        ORDER BY CASE event_type WHEN 'rsvp.updated' THEN 0 ELSE 1 END
+    """),
+        {"booking": first.id, "activity": activity},
+    ).all()
+    assert len(payloads) == 2
+    channel = realtime.activity_channel(activity)
+    broker = get_redis()
+    for headers, expected in (
+        (cookie, ["rsvp.updated", "activity.updated"]),
+        (schedule.headers(1), ["rsvp.updated", "activity.updated"]),
+        (schedule.headers(2), ["activity.updated"]),
+    ):
+        with schedule.client.websocket_connect(path, headers=headers) as socket:
+            for event in payloads:
+                envelope = {
+                    "event_id": str(event.id),
+                    "event_type": event.event_type,
+                    "event_version": 1,
+                    "activity_id": str(activity),
+                    "occurred_at": event.created_at.isoformat(),
+                    "payload": event.payload,
+                }
+                broker.publish(channel, json.dumps(envelope | {"event_version": 99}))
+                broker.publish(channel, json.dumps(envelope))
+            for kind in expected:
+                delivered = socket.receive_json()
+                assert delivered["event_type"] == kind
+                assert delivered["event_version"] == 1
+
+
+def test_inv04_fifo_offer_accept_history_and_idempotent_replay(
+    schedule: Schedule,
+) -> None:
+    first = schedule.join(1, "first")
+    assert schedule.join(1, "first") == first
+    next_up = schedule.join(2, "wait-1")
+    Clock.current = NOW + timedelta(minutes=1)
+    last = schedule.join(3, "wait-2")
+    assert [first.status, next_up.status, last.status] == [
+        "confirmed",
+        "waitlisted",
+        "waitlisted",
+    ]
+    reused = schedule.client.post(
+        f"/api/v1/activities/{schedule.activities[1]}/rsvps",
+        headers=schedule.headers(1, "first"),
+        json={"version": 1},
+    )
+    assert reused.status_code == 422
+    cancelled = schedule.client.post(
+        f"/api/v1/rsvps/{first.id}/cancel",
+        headers=schedule.headers(1),
+        json={"version": 1},
+    )
+    assert cancelled.json()["status"] == "cancelled"
+    invitation = schedule.conn.execute(
+        text("""
+        SELECT status, due_at FROM scheduled_tasks WHERE rsvp_id = :id
+    """),
+        {"id": next_up.id},
+    ).one()
+    assert invitation.status == "pending"
+    assert invitation.due_at == Clock.current + timedelta(hours=2)
+    path = f"/api/v1/rsvps/{next_up.id}/accept"
+    denied = schedule.client.post(path, headers=schedule.headers(3, "accept"), json={"version": 2})
+    assert denied.status_code == 404
+    accepted = schedule.client.post(
+        path, headers=schedule.headers(2, "accept"), json={"version": 2}
+    )
+    assert accepted.status_code == 200 and accepted.json()["status"] == "confirmed"
+    assert (
+        schedule.client.post(
+            path,
+            headers=schedule.headers(2, "accept"),
+            json={"version": 2},
+        ).json()
+        == accepted.json()
+    )
+    assert (
+        schedule.conn.execute(
+            text("""
+        SELECT status FROM scheduled_tasks WHERE rsvp_id = :id AND kind = 'offer_expiry'
+    """),
+            {"id": next_up.id},
+        ).scalar_one()
+        == "cancelled"
+    )
+    history = schedule.conn.execute(
+        select(
+            RsvpStatusHistory.from_status,
+            RsvpStatusHistory.to_status,
+        ).where(
+            RsvpStatusHistory.rsvp_id == next_up.id,
+        )
+    ).all()
+    assert len(history) == 3
+    assert set(history) == {
+        (None, "waitlisted"),
+        ("waitlisted", "offered"),
+        ("offered", "confirmed"),
+    }
+    # Reminder keys carry the activity schedule_version; the RSVP version has its own column.
+    assert _reminder_states(schedule, next_up.id) == {f"{next_up.id}:t2_standard:1": "pending"}
+    reminder_version = schedule.conn.execute(
+        text("SELECT rsvp_version FROM scheduled_tasks WHERE rsvp_id = :id AND kind = :kind"),
+        {"id": next_up.id, "kind": "t2_standard"},
+    ).scalar_one()
+    assert reminder_version == 3
+    assert (
+        schedule.conn.execute(
+            text("""
+        SELECT count(*) FROM outbox_events WHERE aggregate_id = :id
+    """),
+            {"id": next_up.id},
+        ).scalar_one()
+        == 3
+    )
+
+
+def test_inv05_expiry_releases_seat_and_stale_job_is_a_noop(schedule: Schedule) -> None:
+    first = schedule.join(1, "first")
+    next_up = schedule.join(2, "second")
+    Clock.current = NOW + timedelta(minutes=1)
+    last = schedule.join(3, "third")
+    assert (
+        schedule.client.post(
+            f"/api/v1/rsvps/{first.id}/cancel",
+            headers=schedule.headers(1),
+            json={"version": 1},
+        ).status_code
+        == 200
+    )
+    Clock.current += timedelta(hours=2)
+    result = schedule.client.post(
+        f"/api/v1/rsvps/{next_up.id}/accept",
+        headers=schedule.headers(2, "late"),
+        json={"version": 2},
+    )
+    assert result.status_code == 409 and result.json()["error"]["code"] == "OFFER_EXPIRED"
+    with Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session:
+        for _ in range(2):
+            service.expire(session, schedule.activities[0], next_up.id, 2, "test-expiry")
+    assert (
+        schedule.conn.execute(select(Rsvp.status).where(Rsvp.id == next_up.id)).scalar_one()
+        == "expired"
+    )
+    assert (
+        schedule.conn.execute(select(Rsvp.status).where(Rsvp.id == last.id)).scalar_one()
+        == "offered"
+    )
+
+
+def test_event_failure_rolls_back_rsvp_history_and_receipt(
+    schedule: Schedule,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(*args: object) -> None:
+        raise RuntimeError("Injected outbox write failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(repository, "enqueue_update", fail)
+        failure = schedule.client.post(
+            f"/api/v1/activities/{schedule.activities[0]}/rsvps",
+            headers=schedule.headers(1, "retry"),
+            json={"version": 1},
+        )
+    assert failure.status_code == 500
+    assert not schedule.conn.execute(
+        select(Rsvp.id).where(
+            Rsvp.activity_id == schedule.activities[0],
+        )
+    ).all()
+    assert (
+        schedule.conn.execute(
+            text("""
+        SELECT count(*) FROM rsvp_request_receipts WHERE user_id = :id
+    """),
+            {"id": schedule.users[1]},
+        ).scalar_one()
+        == 0
+    )
+    assert schedule.join(1, "retry").status == "confirmed"
+
+
+def test_activity_edit_preserves_invariants_and_cancel_withdraws(
+    schedule: Schedule,
+) -> None:
+    first = schedule.join(1, "first")
+    second = schedule.join(2, "waiting")
+    Clock.current += timedelta(minutes=1)
+    third = schedule.join(3, "next")
+    assert (
+        schedule.client.post(
+            f"/api/v1/rsvps/{first.id}/cancel",
+            headers=schedule.headers(1),
+            json={"version": 1},
+        ).status_code
+        == 200
+    )
+    path = f"/api/v1/activities/{schedule.activities[0]}"
+    denied = schedule.client.patch(
+        path,
+        headers=schedule.headers(0),
+        json={"version": 1, "waitlist_capacity": 0},
+    )
+    assert denied.status_code == 409
+    assert denied.json()["error"]["code"] == "WAITLIST_FULL"
+    assert (
+        schedule.client.post(
+            f"{path}/cancel",
+            headers=schedule.headers(0),
+            json={"version": 1},
+        ).status_code
+        == 200
+    )
+    rows = schedule.conn.execute(
+        select(Rsvp.status).where(Rsvp.id.in_([second.id, third.id]))
+    ).all()
+    assert [row[0] for row in rows] == ["withdrawn", "withdrawn"]
+    assert (
+        schedule.conn.execute(
+            text("""
+        SELECT status FROM scheduled_tasks WHERE rsvp_id = :id
+    """),
+            {"id": second.id},
+        ).scalar_one()
+        == "cancelled"
+    )
+
+
+def test_offer_job_failure_rolls_back_cancel_and_promotion(
+    schedule: Schedule,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = schedule.join(1, "first")
+    waiting = schedule.join(2, "waiting")
+
+    def fail(*args: object) -> None:
+        raise RuntimeError("Injected scheduled task failure")
+
+    path = f"/api/v1/rsvps/{first.id}/cancel"
+    with monkeypatch.context() as patch:
+        patch.setattr(repository, "schedule_expiry", fail)
+        assert (
+            schedule.client.post(
+                path,
+                headers=schedule.headers(1),
+                json={"version": 1},
+            ).status_code
+            == 500
+        )
+    rows = schedule.conn.execute(
+        select(Rsvp.id, Rsvp.status).where(Rsvp.id.in_([first.id, waiting.id]))
+    ).all()
+    assert {row.id: row.status for row in rows} == {first.id: "confirmed", waiting.id: "waitlisted"}
+    assert (
+        schedule.conn.execute(
+            text("""
+        SELECT count(*) FROM outbox_events WHERE aggregate_id = :id
+    """),
+            {"id": waiting.id},
+        ).scalar_one()
+        == 1
+    )
+    assert (
+        schedule.client.post(path, headers=schedule.headers(1), json={"version": 1}).status_code
+        == 200
+    )
+
+
+def test_capacity_increase_offers_seat_and_decreases_preserve_holds(schedule: Schedule) -> None:
+    schedule.join(1, "first")
+    waiting = schedule.join(2, "waiting")
+    activity = f"/api/v1/activities/{schedule.activities[0]}"
+    owner = schedule.headers(0)
+    assert (
+        schedule.client.patch(
+            activity, headers=owner, json={"version": 1, "max_players": 2}
+        ).status_code
+        == 200
+    )
+    blocked = schedule.client.patch(activity, headers=owner, json={"version": 2, "max_players": 1})
+    assert (
+        blocked.status_code == 409 and blocked.json()["error"]["code"] == "CAPACITY_BELOW_OCCUPIED"
+    )
+    accept = schedule.client.post(
+        f"/api/v1/rsvps/{waiting.id}/accept",
+        headers=schedule.headers(2, "accept"),
+        json={"version": 2},
+    )
+    assert accept.status_code == 200 and accept.json()["status"] == "confirmed"
+    blocked = schedule.client.patch(activity, headers=owner, json={"version": 2, "max_players": 1})
+    assert (
+        blocked.status_code == 409 and blocked.json()["error"]["code"] == "CAPACITY_BELOW_CONFIRMED"
+    )
+
+
+def test_reschedule_withdraws_conflict_and_emits_reason(schedule: Schedule) -> None:
+    def move(activity: int, version: int, starts: datetime) -> None:
+        response = schedule.client.patch(
+            f"/api/v1/activities/{schedule.activities[activity]}",
+            headers=schedule.headers(0),
+            json={
+                "version": version,
+                "starts_at": starts.isoformat(),
+                "ends_at": (starts + timedelta(hours=1)).isoformat(),
+            },
+        )
+        assert response.status_code == 200, response.text
+
+    new_start = NOW + timedelta(hours=8)
+    move(1, 1, new_start)
+    first = schedule.join(1, "first")
+    schedule.join(1, "separate", activity=1, version=2)
+    move(0, 1, new_start)
+    row = schedule.conn.execute(
+        select(Rsvp.status, Rsvp.cancellation_reason, Rsvp.time_range).where(Rsvp.id == first.id)
+    ).one()
+    assert row.status == "withdrawn" and row.cancellation_reason == "time_changed"
+    assert row.time_range.lower == new_start
+    assert (
+        schedule.conn.execute(
+            text("""
+        SELECT payload->>'reason' FROM outbox_events
+        WHERE aggregate_id = :id AND payload->>'status' = 'withdrawn'
+    """),
+            {"id": first.id},
+        ).scalar_one()
+        == "time_changed"
+    )
+
+
+def test_reschedule_shortens_offer_and_replaces_expiry_job(schedule: Schedule) -> None:
+    schedule.join(1, "first")
+    waiting = schedule.join(2, "waiting")
+    path = f"/api/v1/activities/{schedule.activities[0]}"
+    owner = schedule.headers(0)
+    assert (
+        schedule.client.patch(
+            path, headers=owner, json={"version": 1, "max_players": 2}
+        ).status_code
+        == 200
+    )
+    starts = NOW + timedelta(hours=1)
+    assert (
+        schedule.client.patch(
+            path,
+            headers=owner,
+            json={
+                "version": 2,
+                "starts_at": starts.isoformat(),
+                "ends_at": (starts + timedelta(hours=1)).isoformat(),
+            },
+        ).status_code
+        == 200
+    )
+    deadline = starts - timedelta(minutes=15)
+    assert (
+        schedule.conn.execute(
+            select(Rsvp.offer_expires_at).where(Rsvp.id == waiting.id)
+        ).scalar_one()
+        == deadline
+    )
+    scheduled = schedule.conn.execute(
+        text("""
+        SELECT status, due_at FROM scheduled_tasks WHERE rsvp_id = :id ORDER BY due_at
+    """),
+        {"id": waiting.id},
+    ).all()
+    assert [(row.status, row.due_at) for row in scheduled] == [
+        ("pending", deadline),
+        ("cancelled", NOW + timedelta(hours=2)),
+    ]
+
+
+def test_personal_rsvps_and_roster_respect_scope_and_cursor(schedule: Schedule) -> None:
+    confirmed = schedule.join(1, "first")
+    waiting = schedule.join(2, "waiting")
+    mine = schedule.client.get("/api/v1/users/me/rsvps", headers=schedule.headers(1))
+    assert mine.status_code == 200
+    assert [item["id"] for item in mine.json()["items"]] == [str(confirmed.id)]
+    assert mine.json()["items"][0]["activity_title"] == "Session"
+    path = f"/api/v1/activities/{schedule.activities[0]}/rsvps"
+    assert schedule.client.get(path, headers=schedule.headers(1)).status_code == 403
+    owner = schedule.headers(0)
+    first = schedule.client.get(path, headers=owner, params={"limit": 1}).json()
+    second = schedule.client.get(
+        path, headers=owner, params={"cursor": first["next_cursor"]}
+    ).json()
+    assert {row["id"] for row in first["items"] + second["items"]} == {
+        str(confirmed.id),
+        str(waiting.id),
+    }
+    assert all(
+        row["display_name"] == "RSVP fixture" and "email" not in row for row in first["items"]
+    )
+    schedule.conn.execute(
+        text("INSERT INTO user_roles (user_id, role) VALUES (:id, 'organiser')"),
+        {"id": schedule.users[2]},
+    )
+    assert schedule.client.get(path, headers=schedule.headers(2)).status_code == 404
+
+
+def test_cancelled_rsvp_rejoins_with_same_id_and_new_version(
+    schedule: Schedule,
+) -> None:
+    original = schedule.join(1, "original")
+    assert (
+        schedule.client.post(
+            f"/api/v1/rsvps/{original.id}/cancel",
+            headers=schedule.headers(1),
+            json={"version": original.version},
+        ).status_code
+        == 200
+    )
+    Clock.current += timedelta(minutes=1)
+    rejoined = schedule.join(1, "rejoin")
+    assert rejoined == RsvpViewFixture(original.id, "confirmed", 3)
+    assert schedule.join(1, "original") == original
+    assert (
+        schedule.conn.execute(select(Rsvp.queued_at).where(Rsvp.id == original.id)).scalar_one()
+        == Clock.current
+    )
+
+
+def test_inv03_time_conflict_returns_409_and_rolls_back_receipt(
+    schedule: Schedule,
+) -> None:
+    schedule.join(1, "original")
+    duplicate_time = schedule.client.post(
+        f"/api/v1/activities/{schedule.activities[1]}/rsvps",
+        headers=schedule.headers(1, "overlap"),
+        json={"version": 1},
+    )
+    assert duplicate_time.status_code == 409
+    assert duplicate_time.json()["error"]["code"] == "RSVP_TIME_CONFLICT"
+    assert (
+        schedule.conn.execute(
+            text("""
+        SELECT count(*) FROM rsvp_request_receipts WHERE user_id = :id AND key = 'overlap'
+    """),
+            {"id": schedule.users[1]},
+        ).scalar_one()
+        == 0
+    )
+
+
+def test_scheduled_dispatcher_expires_due_offer_once(
+    schedule: Schedule,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    schedule.join(1, "first")
+    waiting = schedule.join(2, "waiting")
+    path = f"/api/v1/activities/{schedule.activities[0]}"
+    assert (
+        schedule.client.patch(
+            path, headers=schedule.headers(0), json={"version": 1, "max_players": 2}
+        ).status_code
+        == 200
+    )
+    schedule.conn.execute(
+        text("""
+        CREATE TEMP TABLE scheduled_tasks (LIKE public.scheduled_tasks INCLUDING ALL)
+    """)
+    )
+    schedule.conn.execute(
+        text("""
+        INSERT INTO pg_temp.scheduled_tasks SELECT * FROM public.scheduled_tasks WHERE rsvp_id=:id
+    """),
+        {"id": waiting.id},
+    )
+    Clock.current += timedelta(hours=2)
+    monkeypatch.setattr(outbox_service, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(worker, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(
+        worker,
+        "dispatch",
+        lambda queue, consume: outbox_service.dispatch(
+            queue,
+            consume,
+            now=lambda: Clock.current,
+        ),
+    )
+    assert worker.drain_scheduled() == 1
+    assert (
+        outbox_service.dispatch(
+            Queue.SCHEDULED, lambda _: pytest.fail("Job replayed"), now=lambda: Clock.current
+        )
+        == 0
+    )
+    assert (
+        schedule.conn.execute(select(Rsvp.status).where(Rsvp.id == waiting.id)).scalar_one()
+        == "expired"
+    )
+
+
+def _reminder_states(schedule: Schedule, rsvp_id: UUID) -> dict[str, str]:
+    rows = schedule.conn.execute(
+        text("""
+        SELECT idempotency_key, status FROM scheduled_tasks
+        WHERE rsvp_id=:id AND kind IN ('t24_standard','t2_standard')
+    """),
+        {"id": rsvp_id},
+    )
+    return {row.idempotency_key: row.status for row in rows}
+
+
+def _move(schedule: Schedule, version: int, starts: datetime) -> None:
+    response = schedule.client.patch(
+        f"/api/v1/activities/{schedule.activities[0]}",
+        headers=schedule.headers(0),
+        json={
+            "version": version,
+            "starts_at": starts.isoformat(),
+            "ends_at": (starts + timedelta(hours=1)).isoformat(),
+        },
+    )
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize(("hours", "offsets"), [(48, (24, 2)), (4, (2,)), (1, ())])
+def test_standard_reminders_use_future_thresholds(
+    schedule: Schedule,
+    hours: int,
+    offsets: tuple[int, ...],
+) -> None:
+    starts = NOW + timedelta(hours=hours)
+    _move(schedule, 1, starts)
+    booked = schedule.join(1, "confirmed", version=2)
+    assert schedule.join(1, "confirmed", version=2) == booked
+    rows = schedule.conn.execute(
+        text("""
+        SELECT kind, due_at, idempotency_key FROM scheduled_tasks WHERE rsvp_id=:id
+    """),
+        {"id": booked.id},
+    ).all()
+    # The fixture already starts at NOW + 4h; moving it there again keeps schedule_version 1.
+    schedule_version = 1 if hours == 4 else 2
+    assert {(row.kind, row.due_at, row.idempotency_key) for row in rows} == {
+        (
+            f"t{offset}_standard",
+            starts - timedelta(hours=offset),
+            f"{booked.id}:t{offset}_standard:{schedule_version}",
+        )
+        for offset in offsets
+    }
+
+
+@pytest.mark.parametrize("organiser_cancels", [False, True])
+def test_inv07_reschedule_replaces_jobs_and_cancellation_revokes_them(
+    schedule: Schedule,
+    organiser_cancels: bool,
+) -> None:
+    _move(schedule, 1, NOW + timedelta(hours=40))
+    booking = schedule.join(1, "join", version=2)
+    _move(schedule, 2, NOW + timedelta(hours=48))
+    expected = {
+        f"{booking.id}:t{hours}_standard:{version}": status
+        for hours in (24, 2)
+        for version, status in ((2, "cancelled"), (3, "pending"))
+    }
+    assert _reminder_states(schedule, booking.id) == expected
+    if organiser_cancels:
+        path = f"/api/v1/activities/{schedule.activities[0]}/cancel"
+        response = schedule.client.post(path, headers=schedule.headers(0), json={"version": 3})
+    else:
+        path = f"/api/v1/rsvps/{booking.id}/cancel"
+        response = schedule.client.post(path, headers=schedule.headers(1), json={"version": 2})
+    assert response.status_code == 200
+    assert _reminder_states(schedule, booking.id) == dict.fromkeys(expected, "cancelled")
+
+
+@pytest.mark.parametrize(
+    ("outcome", "kind"),
+    [
+        ("sent", "t24_standard"),
+        ("sent", "t2_standard"),
+        ("cancelled", "t2_standard"),
+        ("started", "t2_standard"),
+        ("rescheduled", "t2_standard"),
+    ],
+)
+def test_inv08_standard_reminder_worker_replays_and_checks_before_sending(
+    schedule: Schedule,
+    monkeypatch: pytest.MonkeyPatch,
+    outcome: str,
+    kind: str,
+) -> None:
+    for table in ("outbox_events", "scheduled_tasks"):
+        schedule.conn.execute(
+            text(f"CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL)")
+        )
+    assert (
+        schedule.client.post(
+            "/api/v1/devices",
+            headers=schedule.headers(1),
+            json={"expo_token": f"ExpoPushToken[{uuid4().hex}]"},
+        ).status_code
+        == 200
+    )
+    if kind == "t24_standard":
+        _move(schedule, 1, NOW + timedelta(hours=26))
+    booking = schedule.join(1, "join", version=2 if kind == "t24_standard" else 1)
+    job = schedule.conn.scalar(
+        text("SELECT id FROM scheduled_tasks WHERE rsvp_id=:id AND kind=:kind"),
+        {"id": booking.id, "kind": kind},
+    )
+    assert isinstance(job, UUID)
+    monkeypatch.setattr(outbox_service, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(notifications_service, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(
+        worker,
+        "dispatch",
+        lambda queue, consume, **options: outbox_service.dispatch(
+            queue,
+            consume,
+            now=lambda: Clock.current,
+            **options,
+        ),
+    )
+    assert worker.drain_scheduled() == 0
+    Clock.current += timedelta(hours=2)
+    assert worker.drain_scheduled() == 1
+    notifications_service.enqueue_standard_reminder(
+        job,
+        schedule.activities[0],
+        booking.id,
+        1,
+        kind,
+        "replay",
+    )
+    statement = select(Notification.status, Notification.rsvp_version).where(
+        Notification.rsvp_id == booking.id,
+        Notification.kind == kind,
+    )
+    assert schedule.conn.execute(statement).one() == ("queued", 1)
+    if outcome == "cancelled":
+        assert (
+            schedule.client.post(
+                f"/api/v1/rsvps/{booking.id}/cancel",
+                headers=schedule.headers(1),
+                json={"version": 1},
+            ).status_code
+            == 200
+        )
+    elif outcome == "rescheduled":
+        _move(schedule, 1, NOW + timedelta(hours=7))
+        notifications_service.enqueue_standard_reminder(
+            job,
+            schedule.activities[0],
+            booking.id,
+            1,
+            kind,
+            "stale",
+        )
+    elif outcome == "started":
+        Clock.current += timedelta(hours=2)
+
+    calls: list[str] = []
+
+    def send(_token: str, *, kind: str) -> str:
+        calls.append(kind)
+        return "reminder-fixture-ticket"
+
+    monkeypatch.setattr(expo_push, "send", send)
+    assert worker.drain_push() == 1
+    assert worker.drain_push() == 0
+    assert calls == ([kind] if outcome == "sent" else [])
+    assert schedule.conn.execute(statement).one() == (
+        "submitted" if outcome == "sent" else "cancelled",
+        1,
+    )
+
+
+def test_cookie_rsvp_requires_csrf(schedule: Schedule, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WEB_ORIGIN", ORIGIN)
+    get_settings.cache_clear()
+    response = Response()
+    access = issue_access_token(schedule.users[1], schedule.secret, datetime.now(UTC))
+    set_session(response, access, token_urlsafe(32), 900, schedule.secret)
+    for cookie in response.headers.getlist("set-cookie"):
+        name, value = cookie.split(";", 1)[0].split("=", 1)
+        schedule.client.cookies.set(name, value)
+    path = f"/api/v1/activities/{schedule.activities[0]}/rsvps"
+    try:
+        headers = {"Idempotency-Key": "browser", "Origin": ORIGIN}
+        assert schedule.client.post(path, headers=headers, json={"version": 1}).status_code == 403
+        headers[CSRF_HEADER] = schedule.client.cookies[CSRF_COOKIE]
+        assert schedule.client.post(path, headers=headers, json={"version": 1}).status_code == 201
+    finally:
+        monkeypatch.delenv("WEB_ORIGIN")
+        get_settings.cache_clear()
+
+
+def _second_venue(schedule: Schedule) -> UUID:
+    venue_id = uuid4()
+    with (
+        Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session,
+        session.begin(),
+    ):
+        session.add(
+            Venue(
+                id=venue_id,
+                name="Second venue",
+                address="Second address",
+                area_id=session.scalars(
+                    select(Region.id).where(Region.code == "my-kl-city-centre")
+                ).one(),
+                location="SRID=4326;POINT(0 0)",
+            )
+        )
+    return venue_id
+
+
+def _patch(schedule: Schedule, body: dict[str, object]) -> None:
+    response = schedule.client.patch(
+        f"/api/v1/activities/{schedule.activities[0]}", headers=schedule.headers(0), json=body
+    )
+    assert response.status_code == 200, response.text
+
+
+def _schedule_version(schedule: Schedule) -> int:
+    return schedule.conn.execute(
+        select(Activity.schedule_version).where(Activity.id == schedule.activities[0])
+    ).scalar_one()
+
+
+def _reminder_rows(schedule: Schedule, rsvp_id: UUID) -> dict[str, tuple[str, int]]:
+    rows = schedule.conn.execute(
+        text("""
+        SELECT idempotency_key, status, rsvp_version FROM scheduled_tasks
+        WHERE rsvp_id = :id AND kind IN ('t24_standard', 't2_standard')
+    """),
+        {"id": rsvp_id},
+    )
+    return {row.idempotency_key: (row.status, row.rsvp_version) for row in rows}
+
+
+def _push_worker(schedule: Schedule, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Route the scheduled and push workers to the test connection; return the sent kinds."""
+    for table in ("outbox_events", "scheduled_tasks"):
+        schedule.conn.execute(
+            text(f"CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL)")
+        )
+    assert (
+        schedule.client.post(
+            "/api/v1/devices",
+            headers=schedule.headers(1),
+            json={"expo_token": f"ExpoPushToken[{uuid4().hex}]"},
+        ).status_code
+        == 200
+    )
+    monkeypatch.setattr(outbox_service, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(notifications_service, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(
+        worker,
+        "dispatch",
+        lambda queue, consume, **options: outbox_service.dispatch(
+            queue, consume, now=lambda: Clock.current, **options
+        ),
+    )
+    calls: list[str] = []
+
+    def send(_token: str, *, kind: str) -> str:
+        calls.append(kind)
+        return "reminder-fixture-ticket"
+
+    monkeypatch.setattr(expo_push, "send", send)
+    return calls
+
+
+def _run_workers(at: datetime) -> tuple[int, int]:
+    Clock.current = at
+    scheduled = worker.drain_scheduled()
+    return scheduled, worker.drain_push()
+
+
+def test_schedule_version_bumps_only_on_time_or_venue_change(schedule: Schedule) -> None:
+    starts = NOW + timedelta(hours=48)
+    _move(schedule, 1, starts)
+    assert _schedule_version(schedule) == 2
+    booking = schedule.join(1, "join", version=2)
+    _patch(schedule, {"version": 2, "title": "Renamed session"})
+    assert _schedule_version(schedule) == 2
+    _patch(schedule, {"version": 3, "max_players": 2})
+    assert _schedule_version(schedule) == 2
+    assert _reminder_rows(schedule, booking.id) == {
+        f"{booking.id}:t24_standard:2": ("pending", 1),
+        f"{booking.id}:t2_standard:2": ("pending", 1),
+    }
+    _patch(schedule, {"version": 4, "venue_id": str(_second_venue(schedule))})
+    assert _schedule_version(schedule) == 3
+    # A venue change moves reminders to the new key without touching the RSVP version.
+    assert _reminder_rows(schedule, booking.id) == {
+        f"{booking.id}:t24_standard:2": ("cancelled", 1),
+        f"{booking.id}:t2_standard:2": ("cancelled", 1),
+        f"{booking.id}:t24_standard:3": ("pending", 1),
+        f"{booking.id}:t2_standard:3": ("pending", 1),
+    }
+    assert schedule.conn.scalar(select(Rsvp.version).where(Rsvp.id == booking.id)) == 1
+    _move(schedule, 5, starts + timedelta(hours=1))
+    assert _schedule_version(schedule) == 4
+
+
+def test_reschedule_cancels_old_reminders_and_sends_each_once(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _push_worker(schedule, monkeypatch)
+    _move(schedule, 1, NOW + timedelta(hours=30))
+    booking = schedule.join(1, "join", version=2)
+    _move(schedule, 2, NOW + timedelta(hours=31))
+    assert _reminder_rows(schedule, booking.id) == {
+        f"{booking.id}:t24_standard:2": ("cancelled", 1),
+        f"{booking.id}:t2_standard:2": ("cancelled", 1),
+        f"{booking.id}:t24_standard:3": ("pending", 2),
+        f"{booking.id}:t2_standard:3": ("pending", 2),
+    }
+    assert _run_workers(NOW + timedelta(hours=6)) == (0, 0)  # old T-24h due time
+    assert _run_workers(NOW + timedelta(hours=7)) == (1, 1)
+    assert _run_workers(NOW + timedelta(hours=28)) == (0, 0)  # old T-2h due time
+    assert _run_workers(NOW + timedelta(hours=29)) == (1, 1)
+    assert _run_workers(NOW + timedelta(hours=30, minutes=59)) == (0, 0)
+    assert calls == ["t24_standard", "t2_standard"]
+    assert {key: status for key, (status, _) in _reminder_rows(schedule, booking.id).items()} == {
+        f"{booking.id}:t24_standard:2": "cancelled",
+        f"{booking.id}:t2_standard:2": "cancelled",
+        f"{booking.id}:t24_standard:3": "succeeded",
+        f"{booking.id}:t2_standard:3": "succeeded",
+    }
+
+
+def test_rejoin_revives_cancelled_reminder_and_never_resends_sent_one(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _push_worker(schedule, monkeypatch)
+    _move(schedule, 1, NOW + timedelta(hours=30))
+    booking = schedule.join(1, "join", version=2)
+    t2_key = f"{booking.id}:t2_standard:2"
+    t2_id = schedule.conn.scalar(
+        text("SELECT id FROM scheduled_tasks WHERE idempotency_key = :key"), {"key": t2_key}
+    )
+    assert _run_workers(NOW + timedelta(hours=6)) == (1, 1)
+    assert calls == ["t24_standard"]
+    cancelled = schedule.client.post(
+        f"/api/v1/rsvps/{booking.id}/cancel", headers=schedule.headers(1), json={"version": 1}
+    )
+    assert cancelled.status_code == 200
+    assert _reminder_rows(schedule, booking.id) == {
+        f"{booking.id}:t24_standard:2": ("succeeded", 1),
+        t2_key: ("cancelled", 1),
+    }
+    rejoined = schedule.join(1, "rejoin", version=2)
+    assert (rejoined.id, rejoined.status, rejoined.version) == (booking.id, "confirmed", 3)
+    # T-24h (due exactly now) hits a succeeded task and stays as it was; T-2h is revived in place.
+    assert _reminder_rows(schedule, booking.id) == {
+        f"{booking.id}:t24_standard:2": ("succeeded", 1),
+        t2_key: ("pending", 3),
+    }
+    revived = schedule.conn.execute(
+        text("""
+        SELECT id, attempts, last_error, locked_until, next_attempt_at, processed_at
+        FROM scheduled_tasks WHERE idempotency_key = :key
+    """),
+        {"key": t2_key},
+    ).one()
+    assert tuple(revived) == (t2_id, 0, None, None, None, None)
+    assert _run_workers(NOW + timedelta(hours=28)) == (1, 1)
+    assert _run_workers(NOW + timedelta(hours=29, minutes=59)) == (0, 0)
+    assert calls == ["t24_standard", "t2_standard"]
+    sent = schedule.conn.execute(
+        select(Notification.kind, Notification.rsvp_version, Notification.status).where(
+            Notification.rsvp_id == booking.id
+        )
+    ).all()
+    assert sorted(tuple(row) for row in sent) == [
+        ("t24_standard", 1, "submitted"),
+        ("t2_standard", 3, "submitted"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("status", "updated"),
+    [
+        ("cancelled", True),
+        ("pending", True),
+        ("retry_pending", True),
+        ("processing", False),
+        ("succeeded", False),
+        ("failed", False),
+    ],
+)
+def test_reminder_key_conflict_rules(schedule: Schedule, status: str, updated: bool) -> None:
+    booking = schedule.join(1, "join")
+    key = f"{booking.id}:t2_standard:1"
+    marker = NOW - timedelta(minutes=5)
+    schedule.conn.execute(
+        text("""
+        UPDATE scheduled_tasks SET status = :status, attempts = 2, last_error = 'boom',
+            locked_until = :marker, next_attempt_at = :marker, processed_at = :marker,
+            due_at = :marker
+        WHERE idempotency_key = :key
+    """),
+        {"status": status, "marker": marker, "key": key},
+    )
+    with (
+        Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session,
+        session.begin(),
+    ):
+        rsvp = session.get_one(Rsvp, booking.id)
+        rsvp.version = 7
+        repository.schedule_reminders(session, rsvp, 1, NOW)
+    row = schedule.conn.execute(
+        text("""
+        SELECT status, attempts, last_error, locked_until, next_attempt_at, processed_at,
+            due_at, rsvp_version
+        FROM scheduled_tasks WHERE idempotency_key = :key
+    """),
+        {"key": key},
+    ).one()
+    due = NOW + timedelta(hours=2)
+    expected: tuple[object, ...]
+    if status == "cancelled":
+        expected = ("pending", 0, None, None, None, None, due, 7)
+    elif updated:
+        expected = (status, 2, "boom", marker, marker, marker, due, 7)
+    else:
+        expected = (status, 2, "boom", marker, marker, marker, marker, 1)
+    assert tuple(row) == expected
+
+
+def test_label_finalise_follows_schedule_version(schedule: Schedule) -> None:
+    schedule.conn.execute(
+        text("CREATE TEMP TABLE scheduled_tasks (LIKE public.scheduled_tasks INCLUDING ALL)")
+    )
+    activity_id = schedule.activities[0]
+    with (
+        Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session,
+        session.begin(),
+    ):
+        attendance_repository.schedule_finalisation(
+            session, activity_id, 1, NOW + timedelta(hours=29)
+        )
+
+    def tasks() -> list[tuple[str, str]]:
+        rows = schedule.conn.execute(
+            text("""
+            SELECT idempotency_key, status FROM scheduled_tasks
+            WHERE kind = 'label_finalise' ORDER BY idempotency_key
+        """)
+        )
+        return [(row.idempotency_key, row.status) for row in rows]
+
+    _patch(schedule, {"version": 1, "venue_id": str(_second_venue(schedule))})
+    assert _schedule_version(schedule) == 2
+    assert tasks() == [(f"{activity_id}:label_finalise:v1", "pending")]
+    _move(schedule, 2, NOW + timedelta(hours=6))
+    assert _schedule_version(schedule) == 3
+    assert tasks() == [
+        (f"{activity_id}:label_finalise:v1", "cancelled"),
+        (f"{activity_id}:label_finalise:v3", "pending"),
+    ]
+    unfinished = schedule.conn.execute(
+        text("""
+        SELECT count(*) FROM scheduled_tasks WHERE kind = 'label_finalise'
+            AND status IN ('pending', 'retry_pending', 'processing')
+    """)
+    ).scalar_one()
+    assert unfinished == 1

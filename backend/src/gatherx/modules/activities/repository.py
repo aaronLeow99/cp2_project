@@ -1,0 +1,196 @@
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import DateTime, Float, Select, func, literal, select, tuple_
+from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.activities.schemas import ActivitySearch, PriceFilter, VenueInput
+
+type ActivityRecord = tuple[Activity, Venue, float, float]
+type ActivityCursor = tuple[datetime, UUID]
+
+_VENUE_NAME_INDEX = "uq_venues_area_name"
+
+
+def add_venue(session: Session, data: VenueInput, area_id: UUID) -> UUID:
+    """Insert a venue in the given area, or reuse the area's venue with the same name.
+
+    Reuse keeps `POST /activities` with an inline venue (Android) working after 0010 added
+    `UNIQUE(area_id, lower(name))`; the given address and point are ignored in that case.
+    """
+    point = f"SRID=4326;POINT({data.longitude} {data.latitude})"
+    venue = Venue(id=uuid4(), name=data.name, address=data.address, area_id=area_id, location=point)
+    try:
+        with session.begin_nested():
+            session.add(venue)
+            session.flush()
+    except IntegrityError as error:
+        if _VENUE_NAME_INDEX not in str(error.orig):
+            raise
+        return session.scalars(
+            select(Venue.id).where(
+                Venue.area_id == area_id, func.lower(Venue.name) == data.name.lower()
+            )
+        ).one()
+    return venue.id
+
+
+def list_categories(session: Session) -> list[Category]:
+    return list(
+        session.scalars(
+            select(Category)
+            .where(Category.is_active.is_(True))
+            .order_by(Category.sort_order, Category.code)
+        )
+    )
+
+
+def references_exist(session: Session, category_id: UUID, venue_id: UUID) -> bool:
+    return (
+        session.get(Category, category_id) is not None and session.get(Venue, venue_id) is not None
+    )
+
+
+_SLUG_INDEX = "uq_activities_public_slug"
+
+
+def add_with_new_slug(
+    session: Session, activity: Activity, new_slug: Callable[[], str], attempts: int = 3
+) -> None:
+    """Insert an activity with a fresh public slug, drawing again if one is already taken."""
+    for attempt in range(attempts):
+        activity.public_slug = new_slug()
+        try:
+            with session.begin_nested():
+                session.add(activity)
+                session.flush()
+            return
+        except IntegrityError as error:
+            if _SLUG_INDEX not in str(error.orig) or attempt == attempts - 1:
+                raise
+
+
+def lock_owned_activity(session: Session, activity_id: UUID, owner_id: UUID) -> Activity | None:
+    return session.scalar(
+        select(Activity)
+        .where(Activity.id == activity_id, Activity.organiser_id == owner_id)
+        .with_for_update()
+    )
+
+
+def lock_activity(session: Session, activity_id: UUID) -> Activity | None:
+    return session.scalar(select(Activity).where(Activity.id == activity_id).with_for_update())
+
+
+def is_owned(session: Session, activity_id: UUID, user_id: UUID) -> bool:
+    return (
+        session.scalar(
+            select(Activity.id).where(
+                Activity.id == activity_id,
+                Activity.organiser_id == user_id,
+            )
+        )
+        is not None
+    )
+
+
+def booking_details(session: Session, ids: set[UUID]) -> dict[UUID, tuple[str, datetime]]:
+    activities = session.scalars(select(Activity).where(Activity.id.in_(ids)))
+    return {activity.id: (activity.title, activity.starts_at) for activity in activities}
+
+
+def _activity_view() -> Select[ActivityRecord]:
+    geometry = func.geometry(Venue.location)
+    latitude = func.ST_Y(geometry, type_=Float)
+    longitude = func.ST_X(geometry, type_=Float)
+    return select(Activity, Venue, latitude, longitude).join(Venue, Activity.venue_id == Venue.id)
+
+
+def read_activity(session: Session, activity_id: UUID) -> ActivityRecord | None:
+    return (
+        session.execute(_activity_view().where(Activity.id == activity_id)).tuples().one_or_none()
+    )
+
+
+def read_activity_by_slug(session: Session, slug: str) -> ActivityRecord | None:
+    return (
+        session.execute(_activity_view().where(Activity.public_slug == slug))
+        .tuples()
+        .one_or_none()
+    )
+
+
+def read_activities(session: Session, ids: Sequence[UUID]) -> list[ActivityRecord]:
+    return list(session.execute(_activity_view().where(Activity.id.in_(ids))).tuples())
+
+
+def recommendation_candidates(
+    session: Session, category_ids: Sequence[UUID], area_ids: Sequence[UUID], after: datetime
+) -> list[ActivityRecord]:
+    """Published activities starting after `after` in these categories and areas."""
+    start = func.lower(Activity.time_range)
+    query = _activity_view().where(
+        Activity.status == "published",
+        start > after,
+        Activity.category_id.in_(category_ids),
+        Venue.area_id.in_(area_ids),
+    )
+    return list(session.execute(query.order_by(start, Activity.id)).tuples())
+
+
+def pin_order(session: Session, category_ids: Sequence[UUID]) -> list[UUID]:
+    """Active categories of those given: pilot categories first, then catalogue order."""
+    return list(
+        session.scalars(
+            select(Category.id)
+            .where(Category.id.in_(category_ids), Category.is_active.is_(True))
+            .order_by(Category.is_pilot.desc(), Category.sort_order, Category.code)
+        )
+    )
+
+
+def _escape_like(text: str) -> str:
+    """Make %, _ and the escape character itself match literally in a LIKE pattern."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def search_activities(
+    session: Session,
+    filters: ActivitySearch,
+    owner_id: UUID | None,
+    after: ActivityCursor | None,
+    area_ids: list[UUID] | None = None,
+) -> list[ActivityRecord]:
+    start = func.lower(Activity.time_range)
+    query = _activity_view()
+    if owner_id is None:
+        query = query.where(Activity.status == "published", start > datetime.now(UTC))
+    else:
+        query = query.where(Activity.organiser_id == owner_id)
+    if filters.category_id is not None:
+        query = query.where(Activity.category_id == filters.category_id)
+    if area_ids is not None:
+        query = query.where(Venue.area_id.in_(area_ids))
+    if filters.price == PriceFilter.FREE:
+        query = query.where(Activity.fee_minor_units == 0)
+    elif filters.price == PriceFilter.PAID:
+        query = query.where(Activity.fee_minor_units > 0)
+    if filters.q is not None:
+        query = query.where(Activity.title.ilike(f"%{_escape_like(filters.q)}%", escape="\\"))
+    if filters.from_at is not None or filters.until_at is not None:
+        query = query.where(Activity.time_range.overlaps(Range(filters.from_at, filters.until_at)))
+    if filters.radius_m is not None:
+        centre = func.ST_GeogFromText(f"SRID=4326;POINT({filters.longitude} {filters.latitude})")
+        query = query.where(func.ST_DWithin(Venue.location, centre, filters.radius_m))
+    if after is not None:
+        query = query.where(
+            tuple_(start, Activity.id)
+            > tuple_(literal(after[0], DateTime(timezone=True)), literal(after[1]))
+        )
+    return list(
+        session.execute(query.order_by(start, Activity.id).limit(filters.limit + 1)).tuples()
+    )

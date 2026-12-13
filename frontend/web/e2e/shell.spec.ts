@@ -1,0 +1,138 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+// The signed-in shell with a mocked session (page.route); no backend needed.
+const profile = {
+  id: "00000000-0000-4000-8000-000000000001",
+  email: "ada@example.com",
+  email_verified: true,
+  display_name: "Ada Lovelace",
+  roles: ["participant"],
+  interests: [],
+  home_point: null,
+  consents: [],
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/users/me", (route) => route.fulfill({ status: 200, json: profile }));
+});
+
+// Width -> expected floating navigation (web_architecture section 8, layout sample "Sidebar"):
+// a phone bar inset 12 px from the sides and the bottom, or a rail or sidebar 12 px from the left.
+const SHAPES = [
+  { width: 375, shape: "bottom bar", navWidth: 351 },
+  { width: 768, shape: "icon rail", navWidth: 80 },
+  { width: 1440, shape: "sidebar", navWidth: 264 },
+];
+
+for (const { width, shape, navWidth } of SHAPES) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`shell is a ${shape} at ${width}px in ${scheme} with no axe violations`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
+      await expect(page.locator("html")).toHaveClass(scheme === "dark" ? /dark/ : /^(?!.*dark)/);
+
+      // No horizontal scrolling at any width.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+      const nav = page.getByRole("navigation", { name: "Main" });
+      const panel = shape === "bottom bar" ? nav : nav.locator("xpath=..");
+      const box = await panel.boundingBox();
+      expect(box?.width).toBe(navWidth);
+      expect(box?.x).toBe(12);
+      if (shape === "bottom bar") expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(888);
+      else expect(box?.y).toBe(12);
+
+      await expect(nav.getByRole("link", { name: "For You" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      await expect(nav.getByRole("button", { name: "Explore Coming soon" })).toBeVisible();
+      if (shape === "bottom bar") {
+        await expect(nav.getByRole("listitem")).toHaveCount(5);
+        await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+      } else {
+        await expect(nav.getByRole("listitem")).toHaveCount(8);
+        await expect(page.getByRole("button", { name: /Ada Lovelace/ })).toBeVisible();
+      }
+      if (shape === "sidebar") await expect(page.getByText("ada@example.com")).toBeVisible();
+
+      // The text wordmark (D-14) shows at every width and fits inside the rail's 12 px padding.
+      const mark = page.getByRole("link", { name: "GatherX", exact: true }).locator("visible=true");
+      await expect(mark).toHaveCount(1);
+      const markBox = await mark.boundingBox();
+      const [left, right] =
+        shape === "bottom bar" ? [0, width] : [(box?.x ?? 0) + 12, (box?.x ?? 0) + navWidth - 12];
+      expect(markBox?.x ?? -1).toBeGreaterThanOrEqual(left);
+      expect((markBox?.x ?? 0) + (markBox?.width ?? Infinity)).toBeLessThanOrEqual(right);
+
+      // Let colour and opacity transitions finish, or axe measures a half-faded control.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((item) => item.effect?.getComputedTiming().endTime !== Infinity)
+            .map((item) => item.finished),
+        ),
+      );
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations.map((violation) => `${violation.impact}: ${violation.id}`)).toEqual(
+        [],
+      );
+    });
+  }
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`account menu and drawer have no axe violations in ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await page.getByRole("button", { name: /Ada Lovelace/ }).click();
+    await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+    // Violation ids with the failing elements, so a failure names what to fix. Transitions and
+    // menu animations finish first, or axe measures a half-faded control.
+    const axe = async () => {
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((item) => item.effect?.getComputedTiming().endTime !== Infinity)
+            .map((item) => item.finished),
+        ),
+      );
+      return (
+        await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze()
+      ).violations.map(
+        (violation) =>
+          `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`,
+      );
+    };
+    expect(await axe()).toEqual([]);
+    await page.keyboard.press("Escape");
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole("button", { name: "Account" }).click();
+    await expect(page.getByRole("dialog", { name: "Ada Lovelace" })).toBeVisible();
+    expect(await axe()).toEqual([]);
+  });
+}
+
+test("skip link moves focus to the main content", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+});
