@@ -149,32 +149,21 @@ function Destination({ item, place }: { item: NavItem; place: "side" | "bar" }) 
   );
 }
 
-/** Create has no page until T-W3.01: disabled with "Coming soon". */
 function CreateButton({ place }: { place: "side" | "bar" }) {
   const { t } = useAppTranslation();
-  const [hint, setHint] = useState(false);
   return (
-    <Tooltip open={hint} onOpenChange={setHint}>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-disabled="true"
-          onClick={() => setHint(true)}
-          className={cn(
-            "flex shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-fg opacity-50 [&_svg]:size-5",
-            FOCUS,
-            place === "side" ? "mt-4 size-12 self-center xl:h-12 xl:w-full" : "size-11",
-          )}
-        >
-          <Plus aria-hidden="true" strokeWidth={2.4} />
-          <span className={place === "side" ? SIDE_LABEL : "sr-only"}>{t("nav:create")}</span>{" "}
-          <span className="sr-only">{t("common:comingSoon")}</span>
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side={place === "side" ? "right" : "top"}>
-        {t("common:comingSoon")}
-      </TooltipContent>
-    </Tooltip>
+    <NavLink
+      to="/create"
+      aria-label={t("nav:create")}
+      className={cn(
+        "pressable flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-fg hover:bg-primary-hover",
+        FOCUS,
+        place === "side" ? "mt-4 size-12 self-center xl:h-12 xl:w-full" : "size-11",
+      )}
+    >
+      <Plus aria-hidden="true" strokeWidth={2.4} />
+      <span className={place === "side" ? SIDE_LABEL : "sr-only"}>{t("nav:create")}</span>
+    </NavLink>
   );
 }
 

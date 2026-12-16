@@ -140,21 +140,19 @@ describe("AppShell", () => {
     }
   });
 
-  it("puts five items in the phone bar with Create disabled in the middle", async () => {
+  it("puts five items in the phone bar with Create in the middle", async () => {
     renderShell();
     const { bar } = await navigations();
     const items = within(bar).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
       "For You",
       "Explore",
-      "Create Coming soon",
+      "Create",
       "Chat Coming soon",
       "Notifications Coming soon",
     ]);
-    expect(within(bar).getByRole("button", { name: "Create Coming soon" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    // T-W3.01: Create opens the create page.
+    expect(within(bar).getByRole("link", { name: "Create" })).toHaveAttribute("href", "/create");
   });
 
   it("shows Coming soon when a destination without a page is pressed", async () => {

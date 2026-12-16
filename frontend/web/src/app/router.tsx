@@ -72,6 +72,12 @@ export const routes: RouteObject[] = [
                 children: [
                   { path: "/", element: <ForYouRoute /> },
                   {
+                    path: "/create",
+                    lazy: async () => ({
+                      Component: (await import("../routes/CreateRoute")).CreateRoute,
+                    }),
+                  },
+                  {
                     path: "/explore",
                     lazy: async () => ({
                       Component: (await import("../routes/ExploreRoute")).ExploreRoute,
