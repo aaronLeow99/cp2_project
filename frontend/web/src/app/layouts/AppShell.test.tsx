@@ -4,6 +4,8 @@ import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import i18next from "i18next";
+import { DISPLAY_KEY } from "../../lib/display";
 import { initI18n } from "../../lib/i18n";
 import { renderWithProviders } from "../../test/render";
 import { server } from "../../test/server";
@@ -22,7 +24,11 @@ const profile = {
   consents: [],
 };
 
-function renderShell(me = profile) {
+function renderShell(
+  me = profile,
+  settings: { locale: string | null; theme: string } = { locale: null, theme: "system" },
+  start = "/",
+) {
   let signedIn = true;
   let signOuts = 0;
   server.use(
@@ -31,6 +37,7 @@ function renderShell(me = profile) {
         ? HttpResponse.json(me)
         : HttpResponse.json({ error: { code: "AUTH_REQUIRED", message: "x" } }, { status: 401 }),
     ),
+    http.get("*/api/v1/users/me/settings", () => HttpResponse.json(settings)),
     http.post("*/api/v1/auth/logout", ({ request }) => {
       if (request.headers.get("X-CSRF-Token") !== CSRF)
         return new HttpResponse(null, { status: 403 });
@@ -50,12 +57,13 @@ function renderShell(me = profile) {
             children: [
               { path: "/", element: <h1>Feed</h1> },
               { path: "/explore", element: <h1>Explore page</h1> },
+              { path: "/settings/:section?", element: <h1>Settings page</h1> },
             ],
           },
         ],
       },
     ],
-    { initialEntries: ["/"] },
+    { initialEntries: [start] },
   );
   renderWithProviders(<RouterProvider router={router} />);
   return { signOuts: () => signOuts };
@@ -67,6 +75,9 @@ describe("AppShell", () => {
   });
   afterEach(() => {
     document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
+    localStorage.clear();
+    document.documentElement.classList.remove("dark");
+    initI18n("en");
   });
 
   it("renders the page in main with a skip link to it", async () => {
@@ -106,7 +117,7 @@ describe("AppShell", () => {
     return { bar, side };
   }
 
-  it("lists the eight sidebar destinations; For You and Explore are links", async () => {
+  it("lists the eight sidebar destinations; For You, Explore and Settings are links", async () => {
     renderShell();
     const { side } = await navigations();
     const forYou = within(side).getByRole("link", { name: "For You" });
@@ -117,7 +128,11 @@ describe("AppShell", () => {
     const explore = within(side).getByRole("link", { name: "Explore" });
     expect(explore).toHaveAttribute("href", "/explore");
     expect(explore).not.toHaveAttribute("aria-current");
-    const soon = ["Notifications", "Chat", "History", "Calendar", "Profile", "Settings"];
+    expect(within(side).getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
+    const soon = ["Notifications", "Chat", "History", "Calendar", "Profile"];
     for (const name of soon) {
       expect(within(side).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
       const item = within(side).getByRole("button", { name: `${name} Coming soon` });
@@ -183,15 +198,63 @@ describe("AppShell", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Account" }));
     const drawer = await screen.findByRole("dialog", { name: "Ada Lovelace" });
-    for (const name of ["Profile", "History", "Calendar", "Settings"]) {
+    for (const name of ["Profile", "History", "Calendar"]) {
       expect(within(drawer).getByRole("button", { name: `${name} Coming soon` })).toHaveAttribute(
         "aria-disabled",
         "true",
       );
     }
+    expect(within(drawer).getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/settings",
+    );
     await user.click(within(drawer).getByRole("button", { name: "Sign out" }));
     expect(await screen.findByText("Login page")).toBeInTheDocument();
     expect(backend.signOuts()).toBe(1);
+  });
+
+  it("opens Settings from the phone drawer and closes the drawer", async () => {
+    renderShell();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Account" }));
+    const drawer = await screen.findByRole("dialog", { name: "Ada Lovelace" });
+    await user.click(within(drawer).getByRole("link", { name: "Settings" }));
+    expect(await screen.findByRole("heading", { name: "Settings page" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Ada Lovelace" })).not.toBeInTheDocument();
+  });
+
+  it("marks Settings current on a settings section", async () => {
+    renderShell(profile, undefined, "/settings/appearance");
+    const { side } = await navigations();
+    expect(within(side).getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("applies the saved theme and language and keeps them for the next load", async () => {
+    renderShell(profile, { locale: "zh-CN", theme: "dark" });
+    expect(await screen.findAllByRole("link", { name: "设置" })).not.toHaveLength(0);
+    expect(document.documentElement).toHaveClass("dark");
+    expect(JSON.parse(localStorage.getItem(DISPLAY_KEY) ?? "null")).toEqual({
+      locale: "zh-CN",
+      theme: "dark",
+    });
+  });
+
+  it("goes back to the OS theme and the browser language after sign-out", async () => {
+    const backend = renderShell(profile, { locale: "ms", theme: "dark" });
+    const user = userEvent.setup();
+    await screen.findAllByRole("link", { name: "Tetapan" });
+    await user.click(await screen.findByRole("button", { name: "Akaun" }));
+    const drawer = await screen.findByRole("dialog", { name: "Ada Lovelace" });
+    await user.click(within(drawer).getByRole("button", { name: "Log keluar" }));
+    expect(await screen.findByText("Login page")).toBeInTheDocument();
+    expect(backend.signOuts()).toBe(1);
+    expect(localStorage.getItem(DISPLAY_KEY)).toBeNull();
+    expect(document.documentElement).not.toHaveClass("dark");
+    // jsdom's navigator language is en-US.
+    expect(i18next.language).toBe("en");
   });
 
   it("shows the email when there is no display name", async () => {

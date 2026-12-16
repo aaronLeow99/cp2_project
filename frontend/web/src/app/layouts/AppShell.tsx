@@ -12,7 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { NavLink, Outlet, useMatch } from "react-router";
+import { Link, NavLink, Outlet, useMatch } from "react-router";
 import { Avatar } from "../../components/ui/avatar";
 import {
   DropdownMenu,
@@ -39,6 +39,7 @@ import {
 } from "../../components/ui/tooltip";
 import { useSession, useSignOut } from "../../features/auth/api";
 import { VerifyEmailBanner } from "../../features/auth/components/VerifyEmailBanner";
+import { useApplySettings } from "../../features/settings/api";
 import { BRAND_NAME } from "../../lib/brand";
 import { cn } from "../../lib/cn";
 import { errorKey } from "../../lib/errors";
@@ -54,7 +55,8 @@ import { useAppTranslation } from "../../lib/i18n";
 type NavKey =
   "forYou" | "explore" | "notifications" | "chat" | "history" | "calendar" | "profile" | "settings";
 
-type NavItem = { key: NavKey; icon: LucideIcon; to?: string };
+/** `prefix`: also current on the pages below it (`/settings/appearance`). */
+type NavItem = { key: NavKey; icon: LucideIcon; to?: string; prefix?: boolean };
 
 /** Sidebar and rail order; an item without `to` has no page yet and shows "Coming soon". */
 const NAV: NavItem[] = [
@@ -65,7 +67,7 @@ const NAV: NavItem[] = [
   { key: "history", icon: History },
   { key: "calendar", icon: CalendarDays },
   { key: "profile", icon: User },
-  { key: "settings", icon: Settings },
+  { key: "settings", icon: Settings, to: "/settings", prefix: true },
 ];
 
 const byKey = (key: NavKey) => NAV.find((item) => item.key === key) as NavItem;
@@ -93,7 +95,8 @@ function Destination({ item, place }: { item: NavItem; place: "side" | "bar" }) 
   const [hint, setHint] = useState(false);
   // The tooltip trigger (Radix Slot) turns function props into strings, so NavLink gets plain
   // className and children; the active state comes from the router here instead.
-  const active = useMatch({ path: item.to ?? "", end: true }) !== null && item.to !== undefined;
+  const path = item.prefix ? `${item.to}/*` : (item.to ?? "");
+  const active = useMatch({ path, end: true }) !== null && item.to !== undefined;
   const label = t(`nav:${item.key}`);
   const Icon = item.icon;
   const side = place === "side";
@@ -103,7 +106,7 @@ function Destination({ item, place }: { item: NavItem; place: "side" | "bar" }) 
         <TooltipTrigger asChild>
           <NavLink
             to={item.to}
-            end
+            end={!item.prefix}
             className={cn(
               side ? SIDE_ITEM : BAR_ITEM,
               "hover:bg-glass-fill",
@@ -239,8 +242,9 @@ type AccountProps = {
 /** Phone account drawer from the top-left avatar (X style). */
 function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
   const { t } = useAppTranslation();
+  const [open, setOpen] = useState(false);
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger className={cn("pressable rounded-full p-1 hover:bg-glass-fill", FOCUS)}>
         <Avatar name={name} size="sm" />
         {/* Text, not aria-label: the visible initials must not contradict the name. */}
@@ -254,18 +258,24 @@ function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
             <SheetDescription className="truncate">{email}</SheetDescription>
           </div>
         </div>
-        {/* Destinations without a page yet: disabled rows that still read "Coming soon". */}
+        {/* Links close the drawer; destinations without a page yet still read "Coming soon". */}
         <ListGroup>
-          {DRAWER.map((item) => (
-            <ListRow
-              key={item.key}
-              icon={item.icon}
-              label={t(`nav:${item.key}`)}
-              value={t("common:comingSoon")}
-              chevron
-              disabled
-            />
-          ))}
+          {DRAWER.map((item) =>
+            item.to ? (
+              <ListRow key={item.key} asChild icon={item.icon} label={t(`nav:${item.key}`)} chevron>
+                <Link to={item.to} onClick={() => setOpen(false)} />
+              </ListRow>
+            ) : (
+              <ListRow
+                key={item.key}
+                icon={item.icon}
+                label={t(`nav:${item.key}`)}
+                value={t("common:comingSoon")}
+                chevron
+                disabled
+              />
+            ),
+          )}
         </ListGroup>
         <ListGroup className="mt-auto">
           <ListRow
@@ -303,6 +313,8 @@ export function AppShell() {
   const { t } = useAppTranslation();
   const session = useSession();
   const signOut = useSignOut();
+  // The saved theme and language, on every signed-in page (T-W1.07).
+  useApplySettings();
   const email = session.data?.email ?? "";
   const account: AccountProps = {
     // Usernames arrive in T-W1.06; until then the card shows the email.
