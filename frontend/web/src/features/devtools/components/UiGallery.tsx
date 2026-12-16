@@ -56,6 +56,8 @@ import {
 } from "../../../components/ui/tooltip";
 import type { Schemas } from "../../../lib/api";
 import { initI18n, useAppTranslation } from "../../../lib/i18n";
+import { ActivityDetails } from "../../activities/components/ActivityDetails";
+import type { ViewerRole } from "../../activities/hooks/useViewerRole";
 import { applyTheme, currentTheme, type ThemePreference } from "../../../lib/theme";
 
 const COLORS = [
@@ -134,6 +136,7 @@ const CARD_SAMPLES = (
     id: `sample-activity-${index}`,
     public_slug: `Sample0${index}xy`.slice(0, 10),
     organiser_id: "fixture-1",
+    organiser_name: "Mei Ling",
     category_id: category.id,
     title,
     description: "",
@@ -159,6 +162,7 @@ const CARD_SAMPLES = (
       latitude: 3.1,
       longitude: 101.6,
       location_precision: "area",
+      maps_url: null,
     },
   };
   return { activity, category };
@@ -176,6 +180,60 @@ function CardSamples({ theme }: { theme: "light" | "dark" }) {
         ))}
       </div>
     </div>
+  );
+}
+
+// The activity page with a fixed clock, so "ended" and "started" do not depend on today.
+const PAGE_NOW = new Date("2026-12-10T00:00:00Z");
+const PAGE_BASE = CARD_SAMPLES[1];
+const PAGE_ADDRESS = "Dewan Komuniti SS2, Jalan SS 2/24, 47300 Petaling Jaya, Selangor";
+const PAGE_SAMPLES: [string, Partial<Schemas["ActivityView"]>, ViewerRole, boolean][] = [
+  ["Member", {}, { kind: "member" }, true],
+  ["Visitor", {}, { kind: "visitor" }, false],
+  ["Host", { min_players: 8 }, { kind: "host" }, true],
+  ["Offered", {}, { kind: "offered", until: "2026-12-12T10:30:00Z" }, true],
+  ["Full", { confirmed_count: 8, waitlist_count: 4 }, { kind: "visitor" }, false],
+  ["Cancelled", { status: "cancelled" }, { kind: "member" }, false],
+  ["Ended", { status: "completed" }, { kind: "member" }, true],
+];
+
+function PageSamples() {
+  return (
+    <Tabs defaultValue="Member">
+      <TabsList aria-label="Activity page examples" className="flex w-full overflow-x-auto">
+        {PAGE_SAMPLES.map(([name]) => (
+          <TabsTrigger key={name} value={name} className="shrink-0">
+            {name}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {PAGE_SAMPLES.map(([name, overrides, role, member]) => {
+        const activity: Schemas["ActivityView"] = {
+          ...PAGE_BASE.activity,
+          title: "Doubles night for intermediate players, all welcome",
+          description: "Shuttles provided.\nBring indoor shoes and water.",
+          organiser_name: "Nurul Aisyah binti Abdul Rahman",
+          ...overrides,
+          venue: {
+            ...PAGE_BASE.activity.venue,
+            address: member ? PAGE_ADDRESS : null,
+            location_precision: member ? "exact" : "area",
+            maps_url: member ? "https://www.google.com/maps/search/?api=1&query=SS2" : null,
+          },
+        };
+        return (
+          <TabsContent key={name} value={name} className="mt-6">
+            <ActivityDetails
+              activity={activity}
+              category={PAGE_BASE.category}
+              area="Selangor · Petaling Jaya"
+              role={role}
+              now={PAGE_NOW}
+            />
+          </TabsContent>
+        );
+      })}
+    </Tabs>
   );
 }
 
@@ -526,6 +584,14 @@ export function UiGallery() {
             <CardSamples theme="light" />
             <CardSamples theme="dark" />
           </div>
+        </Section>
+
+        <Section title="Activity page">
+          <p className="text-sm text-text-muted">
+            One example per viewer and state. Only members and the host see the address and the Maps
+            link (INV-20). Switch the language above to check zh-CN and ms.
+          </p>
+          <PageSamples />
         </Section>
 
         <Section title="Overlays">

@@ -53,6 +53,46 @@ describe("app routes", () => {
     ).toBeInTheDocument();
   });
 
+  it("sends a signed-out visitor from an activity page to sign in and keeps it as next", async () => {
+    server.use(
+      http.get("*/api/v1/users/me", () => HttpResponse.json(unauthenticated, { status: 401 })),
+    );
+    const router = createMemoryRouter(routes, { initialEntries: ["/a/Ab3dE5gH7j"] });
+    render(
+      <AppProviders client={createQueryClient()}>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    );
+    expect(await screen.findByRole("heading", { name: "Sign in to GatherX" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/login");
+    expect(new URLSearchParams(router.state.location.search).get("next")).toBe("/a/Ab3dE5gH7j");
+  });
+
+  it("shows the activity page at /a/:slug inside the app shell when signed in", async () => {
+    server.use(
+      http.get("*/api/v1/users/me", () =>
+        HttpResponse.json({
+          id: crypto.randomUUID(),
+          email: "ada@example.com",
+          display_name: "Ada",
+          roles: ["participant"],
+          interests: [],
+          home_point: null,
+          consents: [],
+        }),
+      ),
+      http.get("*/api/v1/activities/:reference", () =>
+        HttpResponse.json({ error: { code: "ACTIVITY_NOT_FOUND", message: "x" } }, { status: 404 }),
+      ),
+    );
+    renderAt("/a/Ab3dE5gH7j");
+    expect(
+      await within(await screen.findByRole("main")).findByRole("heading", {
+        name: "This activity is not available",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("sends unknown paths to /", async () => {
     server.use(
       http.get("*/api/v1/users/me", () => HttpResponse.json(unauthenticated, { status: 401 })),

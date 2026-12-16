@@ -40,5 +40,8 @@
     "listFailed": "Tidak dapat memuatkan aktiviti.",
     "recommendationsFailed": "Tidak dapat memuatkan pilihan anda.",
     "nextFailed": "Tidak dapat memuatkan permainan anda yang seterusnya."
+  },
+  "activity": {
+    "loadFailed": "Tidak dapat memuatkan aktiviti ini."
   }
 }

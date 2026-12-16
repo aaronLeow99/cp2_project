@@ -1,6 +1,7 @@
 // UI text for the web app and the future Android rebuild. No browser or React APIs here.
 // Every key exists in en, zh-CN and ms (checked by frontend/web/src/lib/locales.test.ts); keys still
 // awaiting human review are listed in ../review.json.
+import enActivity from "../en/activity.json";
 import enAuth from "../en/auth.json";
 import enCategories from "../en/categories.json";
 import enCommon from "../en/common.json";
@@ -9,6 +10,7 @@ import enHome from "../en/home.json";
 import enNav from "../en/nav.json";
 import enOnboarding from "../en/onboarding.json";
 import enStatus from "../en/status.json";
+import msActivity from "../ms/activity.json";
 import msAuth from "../ms/auth.json";
 import msCategories from "../ms/categories.json";
 import msCommon from "../ms/common.json";
@@ -18,6 +20,7 @@ import msNav from "../ms/nav.json";
 import msOnboarding from "../ms/onboarding.json";
 import msStatus from "../ms/status.json";
 import reviewList from "../review.json";
+import zhActivity from "../zh-CN/activity.json";
 import zhAuth from "../zh-CN/auth.json";
 import zhCategories from "../zh-CN/categories.json";
 import zhCommon from "../zh-CN/common.json";
@@ -48,6 +51,7 @@ const en = {
   home: enHome,
   categories: enCategories,
   onboarding: enOnboarding,
+  activity: enActivity,
 };
 export type Resources = typeof en;
 /** Every namespace, as a tuple so typed `t` accepts `namespace:key` for each of them. */
@@ -60,6 +64,7 @@ export const namespaces = [
   "home",
   "categories",
   "onboarding",
+  "activity",
 ] as const satisfies readonly (keyof Resources)[];
 
 export const resources: Record<Locale, Resources> = {
@@ -73,6 +78,7 @@ export const resources: Record<Locale, Resources> = {
     home: zhHome,
     categories: zhCategories,
     onboarding: zhOnboarding,
+    activity: zhActivity,
   },
   ms: {
     common: msCommon,
@@ -83,6 +89,7 @@ export const resources: Record<Locale, Resources> = {
     home: msHome,
     categories: msCategories,
     onboarding: msOnboarding,
+    activity: msActivity,
   },
 };
 
@@ -102,7 +109,9 @@ function flatten(tree: Tree, prefix: string): [string, string][] {
 /** Every text of a locale as `namespace:dotted.key` -> text, in namespace order. */
 export function localeEntries(locale: Locale): Record<string, string> {
   return Object.fromEntries(
-    namespaces.flatMap((ns) => flatten(resources[locale][ns] as Tree, `${ns}:`)),
+    namespaces.flatMap((ns) =>
+      flatten(resources[locale][ns] as Tree, `${ns}:`),
+    ),
   );
 }
 

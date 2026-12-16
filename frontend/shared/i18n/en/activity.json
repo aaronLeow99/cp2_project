@@ -1,0 +1,52 @@
+{
+  "notFound": {
+    "title": "This activity is not available",
+    "body": "It may have been removed, or the link may be wrong.",
+    "home": "Back to For You"
+  },
+  "status": {
+    "full": "Full",
+    "cancelled": "Cancelled",
+    "ended": "Ended"
+  },
+  "facts": {
+    "label": "Details",
+    "timeZone": "Malaysia time",
+    "approximate": "Approximate area",
+    "addressHidden": "The address is shown once you have a place.",
+    "openMaps": "Open in Maps",
+    "allLevels": "All levels",
+    "levelOne": "Level {{level}}",
+    "levelRange": "Levels {{min}} to {{max}}",
+    "levelHint": "Bring what you need, and ask the host if you are unsure."
+  },
+  "about": "About",
+  "host": {
+    "by": "Hosted by {{name}}",
+    "role": "Host of this activity"
+  },
+  "side": {
+    "label": "Spots and price",
+    "free": "Free",
+    "perPerson": "per person",
+    "going": "{{confirmed}} / {{max}} going",
+    "spotsLeft": "Spots left: {{count}}",
+    "noSpots": "No spots left",
+    "moreNeeded": "Needs {{count}} more to go ahead",
+    "waitlistOpen": "Waitlist: {{count}} of {{capacity}}",
+    "waitlistFull": "Waitlist full",
+    "noWaitlist": "No waitlist"
+  },
+  "place": {
+    "label": "Your place",
+    "host": "You are hosting",
+    "member": "You're in",
+    "offered": "A place is held for you until {{time}}",
+    "offeredNoTime": "A place is held for you",
+    "waitlisted": "You're on the waitlist",
+    "cancelled": "This activity was cancelled",
+    "ended": "This activity has ended",
+    "started": "This activity has started",
+    "full": "Full for now"
+  }
+}

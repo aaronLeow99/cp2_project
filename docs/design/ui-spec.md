@@ -173,8 +173,10 @@ invariant or the rules below, those win.
   its text uses. Stack: "Inter", "Noto Sans SC", ui-sans-serif, system-ui. Space Grotesk (500, 700;
   `font-display`) only for the GatherX wordmark, page and section headings, card and dialog
   titles, the category name on the activity card cover and the day in the For You date badge.
-  Scale: body 14, small 12, label 13, h3 17, h2 22, h1 32 (27 on phone). Headings 600-650,
-  letter-spacing -0.04em. Inputs 16 px on phone.
+  Scale: body 14, small 12, label 13, h3 17, h2 22, h1 32 (27 on phone). Headings in Space
+  Grotesk use 500 or 700 (the places above); headings set in Inter use 600. Heading
+  letter-spacing -0.02em to -0.04em, set by screenshot (the prototype's -0.04em was tuned for
+  Inter and is too tight on Space Grotesk). Inputs 16 px on phone.
 - Numbers: `font-variant-numeric: tabular-nums` for time, counts and price. Never a monospace font.
 - Shape: cards 19-22 px radius, dialogs 26-28, pills fully round. Controls min 40 px, 44 px on touch.
 - Glass only on floating layers (search bar, popovers, composer, phone bar, toasts). Content surfaces
@@ -221,4 +223,5 @@ invariant or the rules below, those win.
 - A public attendance rate or any badge based on no-shows.
 - Self-reported arrival counting as attendance (INV-26).
 - Chat image upload, 2FA or device-session screens, a host dashboard in Settings.
-- Front-end permission logic: use the role and allowed actions returned by the API.
+- No permission logic in components. Until T-W3.02, one hook only; after T-W3.02, use the API's role
+  and allowed actions.

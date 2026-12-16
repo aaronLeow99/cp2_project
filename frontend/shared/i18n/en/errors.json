@@ -40,5 +40,8 @@
     "listFailed": "Could not load activities.",
     "recommendationsFailed": "Could not load your picks.",
     "nextFailed": "Could not load your next games."
+  },
+  "activity": {
+    "loadFailed": "Could not load this activity."
   }
 }

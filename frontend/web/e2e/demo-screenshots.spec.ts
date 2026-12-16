@@ -34,6 +34,9 @@ const apiOrigin = process.env.DEMO_API_ORIGIN;
 const username = `shot_${Date.now().toString(36)}`;
 const password = `Demo-${Date.now()}-screens`;
 let session: Awaited<ReturnType<BrowserContext["storageState"]>>;
+// Activity pages (T-W2.06): one the account joined, one it has not, one that is full.
+const ACTIVITY_VIEWS = ["member", "visitor", "full"] as const;
+const activitySlugs: Partial<Record<(typeof ACTIVITY_VIEWS)[number], string>> = {};
 
 /** Sends the page's API calls to DEMO_API_ORIGIN when set (cookies are not port-specific). */
 async function forward(context: BrowserContext) {
@@ -133,6 +136,36 @@ test.beforeAll(async ({ browser }) => {
     { cwd: repo, stdio: "ignore", env: { ...process.env, VIRTUAL_ENV: "" } },
   );
 
+  // Pick the activity pages to photograph from the fresh demo rows.
+  const reader = await request.newContext({
+    baseURL: apiOrigin ?? "http://localhost:8000",
+    extraHTTPHeaders: headers,
+  });
+  const mine = (await (
+    await reader.get("/api/v1/users/me/rsvps", { params: { upcoming: "true", limit: "20" } })
+  ).json()) as { items: { activity_id: string; status: string }[] };
+  const joined = new Set(
+    mine.items.filter((item) => item.status === "confirmed").map((item) => item.activity_id),
+  );
+  const listed = (await (
+    await reader.get("/api/v1/activities", { params: { area_id: area ?? "", limit: "100" } })
+  ).json()) as {
+    items: { id: string; public_slug: string; confirmed_count: number; max_players: number }[];
+  };
+  const full = (item: (typeof listed.items)[number]) => item.confirmed_count >= item.max_players;
+  const [bookedId] = joined;
+  if (bookedId) {
+    const booked = (await (await reader.get(`/api/v1/activities/${bookedId}`)).json()) as {
+      public_slug: string;
+    };
+    activitySlugs.member = booked.public_slug;
+  }
+  activitySlugs.visitor = listed.items.find(
+    (item) => !joined.has(item.id) && !full(item),
+  )?.public_slug;
+  activitySlugs.full = listed.items.find((item) => !joined.has(item.id) && full(item))?.public_slug;
+  await reader.dispose();
+
   // Sign in through the real page once; every test reuses the session cookies.
   const context = await browser.newContext();
   await forward(context);
@@ -167,6 +200,25 @@ for (const scheme of SCHEMES) {
         await page.waitForLoadState("networkidle");
         await page.screenshot({
           path: path.join(dir, `demo-${name}-${width}-${scheme}.png`),
+          fullPage: true,
+        });
+        await context.unrouteAll({ behavior: "ignoreErrors" });
+        await context.close();
+      });
+    }
+
+    for (const view of ACTIVITY_VIEWS) {
+      test(`activity ${view} ${width} ${scheme}`, async ({ browser }) => {
+        const slug = activitySlugs[view];
+        test.skip(!slug, `The demo data has no ${view} activity in Cheras`);
+        const context = await newContext(browser, width, scheme);
+        const page = await context.newPage();
+        await page.goto(`/a/${slug}`);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(page.getByRole("complementary")).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        await page.screenshot({
+          path: path.join(dir, `demo-activity-${view}-${width}-${scheme}.png`),
           fullPage: true,
         });
         await context.unrouteAll({ behavior: "ignoreErrors" });

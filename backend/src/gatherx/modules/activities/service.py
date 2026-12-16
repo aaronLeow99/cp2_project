@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal
+from urllib.parse import quote_plus
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
@@ -41,6 +42,7 @@ from gatherx.modules.regions import service as regions
 from gatherx.modules.regions.exceptions import RegionNotFound
 from gatherx.modules.users.service import (
     get_account_roles,
+    get_display_names,
     ranking_profile,
     require_verified_email,
 )
@@ -77,6 +79,8 @@ class ActivityRsvpHooks:
     seat_counts: Callable[[Session, Sequence[UUID]], Mapping[UUID, tuple[int, int]]]
     # The ids, of those given, where the user holds a seat (confirmed or offered, INV-19).
     seated_in: Callable[[Session, UUID, Sequence[UUID]], set[UUID]]
+    # Whether the user holds or held an RSVP for the activity, in any status (activity, user).
+    held_rsvp: Callable[[Session, UUID, UUID], bool]
 
 
 def lock_for_rsvp(session: Session, activity_id: UUID) -> RsvpActivity:
@@ -132,29 +136,41 @@ def _fields(activity: Activity) -> ActivityFields:
     return ActivityFields.model_validate(activity)
 
 
+_MAPS_SEARCH = "https://www.google.com/maps/search/?api=1&query="
+
+
+def maps_url(name: str, address: str) -> str:
+    """A Google Maps search for the venue: a plain link, no map SDK and no geocoding."""
+    return _MAPS_SEARCH + quote_plus(f"{name}, {address}")
+
+
 def _view(
     record: ActivityRecord,
     seats: tuple[int, int],
     member: bool,
     centroids: Mapping[UUID, tuple[float, float]],
+    host_name: str,
 ) -> ActivityView:
     activity, venue, latitude, longitude = record
     precision: Literal["exact", "area"] = "exact"
     if not member or latitude is None or longitude is None:
         latitude, longitude = centroids[venue.area_id]
         precision = "area"
+    address = venue.address if member else None
     return ActivityView(
         **_fields(activity).model_dump(),
         id=activity.id,
         organiser_id=activity.organiser_id,
+        organiser_name=host_name,
         venue=VenueView(
             id=venue.id,
             name=venue.name,
             area_id=venue.area_id,
-            address=venue.address if member else None,
+            address=address,
             latitude=latitude,
             longitude=longitude,
             location_precision=precision,
+            maps_url=maps_url(venue.name, address) if address else None,
         ),
         status=ActivityStatus(activity.status),
         version=activity.version,
@@ -177,7 +193,12 @@ def _views(
         if activity.id not in members or lat is None or lon is None
     }
     centroids = regions.area_centroids(session, areas)
-    return [_view(row, seats[row[0].id], row[0].id in members, centroids) for row in records]
+    # One query for the hosts of the whole page.
+    names = get_display_names(session, {row[0].organiser_id for row in records})
+    return [
+        _view(row, seats[row[0].id], row[0].id in members, centroids, names[row[0].organiser_id])
+        for row in records
+    ]
 
 
 def _view_by_id(
@@ -368,7 +389,11 @@ def get_activity(
         activity = record[0]
         owner = activity.organiser_id == user_id and "organiser" in roles
         if activity.status != ActivityStatus.PUBLISHED and not owner:
-            raise ActivityNotFound
+            # A cancelled or completed activity stays readable to anyone who holds or held an
+            # RSVP for it (T-W2.06); drafts stay with their host. INV-20 still applies below.
+            past = activity.status in (ActivityStatus.CANCELLED, ActivityStatus.COMPLETED)
+            if not past or not rsvp_hooks.held_rsvp(session, activity.id, user_id):
+                raise ActivityNotFound
         seats = rsvp_hooks.seat_counts(session, [activity.id])
         members = (
             {activity.id}

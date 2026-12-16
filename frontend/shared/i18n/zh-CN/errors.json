@@ -40,5 +40,8 @@
     "listFailed": "无法加载活动。",
     "recommendationsFailed": "无法加载推荐。",
     "nextFailed": "无法加载你接下来的活动。"
+  },
+  "activity": {
+    "loadFailed": "无法加载这个活动。"
   }
 }

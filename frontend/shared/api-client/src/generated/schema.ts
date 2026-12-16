@@ -716,6 +716,8 @@ export interface components {
              * Format: uuid
              */
             organiser_id: string;
+            /** Organiser Name */
+            organiser_name: string;
             /** Public Slug */
             public_slug: string;
             /**
@@ -1325,6 +1327,8 @@ export interface components {
             location_precision: "exact" | "area";
             /** Longitude */
             longitude: number;
+            /** Maps Url */
+            maps_url: string | null;
             /** Name */
             name: string;
         };
