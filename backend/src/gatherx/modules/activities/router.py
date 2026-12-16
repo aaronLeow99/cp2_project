@@ -17,6 +17,9 @@ from gatherx.modules.activities.schemas import (
     ActivityView,
     CategoryList,
     EffectiveCategoryPrefs,
+    PublishRequest,
+    VenueCreate,
+    VenueSuggestion,
     VersionRequest,
 )
 from gatherx.modules.users.schemas import CategoryPrefs
@@ -82,11 +85,24 @@ def rsvp_hooks(request: Request) -> service.ActivityRsvpHooks:
 RsvpHooks = Annotated[service.ActivityRsvpHooks, Depends(rsvp_hooks)]
 
 
+@catalog_router.get("/venues")
+def list_venues(
+    area_id: UUID, response: Response, session: SessionDep, user_id: CurrentUserId, hooks: RsvpHooks
+) -> list[VenueSuggestion]:
+    response.headers["Cache-Control"] = "no-store"
+    return service.list_venues(session, user_id, area_id, hooks)
+
+
+@catalog_router.post("/venues")
+def create_venue(data: VenueCreate, session: SessionDep, user_id: CurrentUserId) -> VenueSuggestion:
+    return service.create_venue(session, user_id, data)
+
+
 @router.post("", status_code=201)
 def create_activity(
-    data: ActivityCreate, session: SessionDep, user_id: CurrentUserId
+    data: ActivityCreate, session: SessionDep, user_id: CurrentUserId, hooks: RsvpHooks
 ) -> ActivityView:
-    return service.create_activity(session, user_id, data)
+    return service.create_activity(session, user_id, data, hooks)
 
 
 @router.get("")
@@ -130,7 +146,7 @@ def update_activity(
 @router.post("/{activity_id}/publish", responses=change_errors)
 def publish_activity(
     activity_id: UUID,
-    data: VersionRequest,
+    data: PublishRequest,
     request: Request,
     session: SessionDep,
     user_id: CurrentUserId,
@@ -144,6 +160,7 @@ def publish_activity(
         ActivityStatus.PUBLISHED,
         hooks,
         request.state.request_id,
+        host_plays=data.host_plays,
     )
 
 

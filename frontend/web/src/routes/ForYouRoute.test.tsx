@@ -64,6 +64,8 @@ function activity(title: string, categoryId = "cat-futsal") {
     category_id: categoryId,
     organiser_id: "fixture-host",
     organiser_name: "Mei Ling",
+    visibility: "public",
+    payment_note: null,
     status: "published",
     starts_at: "2026-12-12T12:00:00Z",
     ends_at: "2026-12-12T14:00:00Z",

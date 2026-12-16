@@ -435,6 +435,7 @@ def test_cards_keep_the_limited_view(world: World) -> None:
     venue = item["activity"]["venue"]
     assert venue["location_precision"] == "area"
     assert venue["address"] is None
+    assert venue["maps_url"] is None
     assert (venue["latitude"], venue["longitude"]) == (pytest.approx(3.16), pytest.approx(101.71))
     assert item["activity"]["confirmed_count"] == 1
 

@@ -48,6 +48,18 @@ class CategoryList(BaseModel):
     items: list[CategoryView]
 
 
+class VenueCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    area_id: UUID
+    name: NonBlank
+    address: NonBlank
+
+
+class VenueSuggestion(VenueCreate):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+
+
 class VenueInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: NonBlank
@@ -103,6 +115,8 @@ class ActivityFields(BaseModel):
 
 
 class ActivityCreate(ActivityFields):
+    visibility: Literal["public"] = "public"
+    payment_note: str | None = None
     venue_id: UUID | None = None
     venue: VenueInput | None = None
 
@@ -116,6 +130,10 @@ class ActivityCreate(ActivityFields):
 class VersionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: Positive
+
+
+class PublishRequest(VersionRequest):
+    host_plays: bool = False
 
 
 class ActivityPatch(VersionRequest):
@@ -141,7 +159,12 @@ class ActivityPatch(VersionRequest):
         return self
 
 
+Visibility = Literal["public", "unlisted", "invite_only"]
+
+
 class ActivityView(ActivityFields):
+    visibility: Visibility
+    payment_note: str | None
     id: UUID
     # Public URL id (INV-21); web links use /a/{public_slug}.
     public_slug: str

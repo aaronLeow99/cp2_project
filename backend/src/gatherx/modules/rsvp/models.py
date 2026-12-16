@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -54,6 +55,7 @@ class Rsvp(Base):
     activity_id: Mapped[UUID] = mapped_column(ForeignKey("activities.id", name="fk_rsvps_activity"))
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", name="fk_rsvps_user"))
     status: Mapped[str] = mapped_column(String(16))
+    is_organiser: Mapped[bool] = mapped_column(Boolean, server_default="false")
     attendance_status: Mapped[str] = mapped_column(String(16), server_default="pending")
     time_range: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)
     queued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

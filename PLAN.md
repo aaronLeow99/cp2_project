@@ -15,8 +15,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
-  W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11), now in
-  review ([ExecPlan](docs/plans/t-w1.07.md)).
+  T-W1.07 settings page is complete (PR #12, [ExecPlan](docs/plans/t-w1.07.md)), so W1 is done.
   T-W2.01, T-W2.02 (For You backend) and T-W2.03 (cards and For You page,
   `docs/plans/t-w2.03.md`) are complete.
   T-W2.07 hardening and its follow-up checks are complete ([ExecPlan](docs/plans/t-w2.07.md)).
@@ -24,7 +23,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   T-W2.04 Explore is complete (PR #9, [ExecPlan](docs/plans/t-w2.04.md)). The system CJK fonts
   task is complete (PR #10). T-W2.05 Search and area filter is complete (PR #11), so W2 is done.
   Inactive categories is in the backlog (owner, 2026-12-16).
-  Next after the owner merges T-W1.07: W3 (T-W3.01 create dialog).
+  T-W3.01 create page, creator-scoped venues and the host seat is in review
+  ([ExecPlan](docs/plans/t-w3.01.md)). Next after the owner merges it: T-W3.02.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -43,7 +43,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-09 | Show-up rate visible only to the user | default, confirm with supervisor |
 | D-10 | Fees are information only; no payment processing | default, confirm with supervisor |
 | D-11 | Python 3.14 + uv (resolves review R01) | accepted |
-| D-12 | No organiser account role or organiser UI. Every signed-in user can create and join activities; the host is a per-activity identity (the activity's creator), not an account role | accepted 2026-12-10; docs aligned, code in T-W3.01 |
+| D-12 | No organiser account role or organiser UI. Every signed-in user can create and join activities; the host is a per-activity identity (the activity's creator), not an account role | accepted 2026-12-10; code in T-W3.01 |
 | D-13 | Mobile `react` aligned to 19.2.9 (from 19.2.3) so web and mobile share one lockfile. The mobile freeze stays: no source changes; dependencies change only with owner approval. Lockfile checks now use react 19.2.9, react-native 0.86.3 as the baseline; `expo.install.exclude: ["react"]` keeps expo-doctor green. Principle: web first, mobile second. Mobile only has to pass typecheck, its tests and `expo export --platform android`; mobile never blocks the web; mobile dependency changes still need owner approval | accepted 2026-12-10 |
 | D-15 | Attendance badges, gear checklist and group polls (ADR 0011, system_design 3.1). Badges count only host-verified attendance (total 1, 5, 10, 25, 50; per category 5, 20), awarded once by a database key through an outbox event, with an in-app notice; never read the experiment arm; on for everyone from the first pilot day, same in both arms. Hosts get in-app reminders to verify (at the end, and 4 h before the deadline if anyone is pending), same in both arms. Gear checklist: personal and shared items, members only. Polls: single choice chat messages, changeable vote until the deadline. INV-19 and INV-22 amended, INV-26 to INV-28 | accepted 2026-12-10 (owner); research conditions to confirm with the supervisor with D-01 to D-03 |
 | D-14 | Monochrome palette and text wordmark: black, white and off-white. Light: off-white page, white cards and glass, black primary buttons with white text; dark mode reverses it. No accent colour; success, warning and danger stay; covers are low-saturation tints and never identify a category alone (cards show the category icon and name). The brand mark is the wordmark "GatherX", never translated; the GX mark is removed | accepted 2026-12-10; colour values await owner review on `/dev/ui` (T-W1.09) |
@@ -55,6 +55,17 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-21 | T-W2.07 hardening (ADR 0015, system_design 3.5): activity row first, then sorted RSVP user keys, with one deadlock retry. Only active research consent allows recommendation snapshots. Matching snapshots can be reused for ten minutes. Mail has its own queue on the existing worker | accepted 2026-12-13 (owner) |
 
 ## Known issues
+
+- Venue IDs are creator-specific (T-W3.01). If research or reporting needs to group records for
+  the same physical place, evaluate area plus normalized venue name; T-W3.01 does not merge them.
+- T-W3.01: the demo seed (`backend/scripts/seed_demo.py`) gives its host accounts only the
+  `organiser` role and leaves its venues without `created_by`. Web registrations get
+  `participant` (`users.repository.create_user`, and migration 0003 backfilled earlier users),
+  so only seeded demo hosts cannot use the participant chat check. Not changed (owner, 2026-12-17).
+- T-W3.01: `HOST_CANNOT_LEAVE` says "Transfer or cancel the activity", but no host transfer is
+  scheduled yet; only cancelling works today.
+- T-W3.01: the create form is kept in `localStorage` per account (`gatherx.create.<user id>`) and
+  stays on the device after sign-out, until it is published or "Start a new draft" clears it.
 
 - Baseline PRs #2 and #3 are merged. Both `foundation` and `web` passed on main merge
   `7b85d9e`. Follow-up task branches target `main`.
@@ -73,8 +84,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Device checks deferred: Android install, SecureStore, push delivery (frozen with the app).
 - Android non-members (D-20, ADR 0013): the venue address is empty and directions point to the
   area centre, not the venue. Handled in the Android rebuild (A1).
-- The web has no create or edit UI between T-W1.04 (old console removed, D-12) and T-W3.01
-  (create dialog with area and venue fields; the category picker reads `GET /categories`).
 - Open review items: R04 grouping/skill cycle (fixed in §5.3 v3.0), R06 research protocol
   details (T-0.05). R05 closed in T-W0.02: code matches §6 (`published` / `succeeded`); only §7.5
   wording open (Q7).
@@ -97,8 +106,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
   duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
   in flight across the deploy can be pushed twice (accepted, §10.2).
-- A newly registered user gets `403` from `POST /activities`: registration grants only
-  `participant` and the backend still requires the `organiser` role (D-12). Fixed in T-W3.01.
 - **Colour values await owner confirmation** on `/dev/ui` (`pnpm --filter web dev`, then
   http://localhost:5173/dev/ui). Until then every colour in `src/styles/tokens.css` is a proposal
   (the monochrome set of T-W1.09, D-14, replaces the T-W1.02 and T-W1.08 colours): glass,
@@ -150,8 +157,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   small timing difference; no password hashing on either path). A reset revokes refresh sessions;
   access tokens already issued live up to 15 min (T-W7.02). The daily cleanup of expired
   `email_tokens` (§10) is not built, as for `refresh_tokens`. The recovery forms follow the
-  existing sign-in form (FormData, no React Hook Form + zod) until T-W1.06 moves them (D-16). `EMAIL_NOT_VERIFIED`
-  -> `/verify-email` routing waits for the create UI (T-W3.01).
+  existing sign-in form (FormData, no React Hook Form + zod) until T-W1.06 moves them (D-16). On `/create` an
+  unverified account sees a verify note and cannot open the review (T-W3.01).
 - **Todo, blocks T-W8.06:** decide the RQ1 exploration scheme before the pilot freeze (§14.5);
   leaning to (c) epsilon exploration with logged propensities (owner and supervisor, 2026-12-11).
   v0 is deterministic, so offline replay sees labels only for served items and cannot reweight.
@@ -204,6 +211,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - T-W1.07: no CSP is deployed yet (T-W7.05). `public/theme-init.js` must stay a same-origin file:
   the planned `default-src 'self'` refuses inline scripts. A session that expires (rather than a
   sign-out) keeps the cached theme and language on the sign-in page until the next sign-in.
+- T-W7.05: When deploying CSP, investigate the out-of-app `eval` violation reported during the
+  T-W1.07 production-build check (PR #12). Repeat the check in a clean browser profile and
+  verify the violation's source before changing the policy.
 - T-W2.05: `GET /regions` returns no area centroids (the database has them), so the web cannot
   fall back to an area centroid without an API change.
 
@@ -218,8 +228,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
 W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.07 done | T-W2.06 done | T-W2.04 done | T-W2.05 done
-then            T-W1.07 review (settings page, moved after W2 by the owner 2026-12-11)
-W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
+then            T-W1.07 done (settings page, moved after W2 by the owner 2026-12-11)
+W3 create+RSVP  T-W3.01 review | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
@@ -237,6 +247,8 @@ Small tasks (owner, 2026-12-16)
   widths.
 
 Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
+
+- Account data export and deletion. Likely required by PDPA and the ethics approval; design together with the research consent flow (T-W8.08). Owner to confirm with supervisor whether it is needed before the pilot.
 
 - Use my location (moved out of T-W2.05, owner Q4, 2026-12-16): todo. Browser geolocation,
   coordinates rounded to about 1 km before they are sent, raw coordinates never stored (INV-16),
@@ -317,7 +329,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-11 | T-W2.03 | ActivityCard, For You sections/tabs, next games, view/click events, exclusions (chronological-v1); 268 backend, 373 web, 69 e2e; 206.88 kB | T-W2.06
 2026-12-11 | fix     | INV-03: per-user advisory lock in join, 50/50 runs; 273 backend | T-W2.06 plan
 2026-12-11 | tests   | Throwaway test database, scoped assertions, spec stops deleting tokens; 273 backend | T-W2.06 plan
 2026-12-13 | T-W2.07 | ADR 0015, L1, consent and reuse, mail queue, retention and For You guard. 293 backend, 150 stress executions, 377 web, 73 e2e | Owner merge, then T-W2.06
@@ -327,4 +338,5 @@ date       | task    | result                                                   
 2026-12-16 | CJK fonts | Noto Sans SC removed, system CJK fonts; zh-CN pages download no CJK font, CSS 61.20 -> 10.34 kB gzip; 453 web, 96 e2e; 211.44 kB | Owner merge, then inactive categories
 2026-12-16 | T-W2.05 | Search (titles, Enter only, 2-80 chars), area picker (state, whole state, area) on Explore and Search, shared filter row, search-term log tests; 304 backend, 460 web, 105 e2e; 212.70 kB | Owner merge, then T-W1.07
 2026-12-16 | T-W1.07 | Settings page (Account home area, Appearance, Language), GET/PATCH /users/me/settings, theme-init.js before the first paint, For You area link; 315 backend, 480 web, 116 e2e; 215.03 kB | Owner merge, then W3
+2026-12-17 | T-W3.01 | /create page (one-action publish, kept draft, preview, review), D-12 ownership, creator-scoped venues, nearby by area centroid, public-only discovery, host seat (0018, 0019); 325 backend, 501 web, 126 e2e; 218.44 kB | Owner merge, then T-W3.02
 ```

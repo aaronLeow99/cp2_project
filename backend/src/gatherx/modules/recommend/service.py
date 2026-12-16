@@ -96,6 +96,7 @@ def _reuse(
     views = activities.activity_views(session, user_id, ids, rsvp_hooks)
     if len(views) != len(ids) or any(
         view.status != ActivityStatus.PUBLISHED
+        or view.visibility != "public"
         or view.starts_at <= now
         or view.organiser_id == user_id
         or view.category_id not in pins

@@ -27,6 +27,12 @@ def areas_within(session: Session, region_id: UUID) -> list[UUID]:
     return repository.areas_within(session, region_id)
 
 
+def areas_in_radius(
+    session: Session, latitude: float, longitude: float, metres: float
+) -> list[UUID]:
+    return repository.areas_in_radius(session, f"SRID=4326;POINT({longitude} {latitude})", metres)
+
+
 def nearest_area(session: Session, latitude: float, longitude: float) -> UUID:
     """The area whose centroid is closest to a WGS84 point."""
     return repository.nearest_area(session, f"SRID=4326;POINT({longitude} {latitude})")

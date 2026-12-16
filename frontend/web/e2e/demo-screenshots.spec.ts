@@ -331,6 +331,60 @@ for (const scheme of SCHEMES) {
       });
     }
 
+    // Create (T-W3.01): the filled form, errors on an empty form, the preview and the review.
+    // Nothing is published, so the demo data stays as it was.
+    for (const view of ["form", "errors", "preview", "review"] as const) {
+      test(`create ${view} ${width} ${scheme}`, async ({ browser }) => {
+        test.skip(view === "preview" && width >= 1024, "The preview sits beside the form");
+        const context = await newContext(browser, width, scheme);
+        const page = await context.newPage();
+        await page.goto("/create");
+        await expect(
+          page.getByRole("heading", { level: 1, name: "Create an activity" }),
+        ).toBeVisible();
+        await expect(page.getByLabel("Category").locator("option")).not.toHaveCount(1);
+        if (view === "errors") {
+          await page.getByRole("button", { name: "Review activity" }).click();
+          await expect(page.getByLabel("Activity name")).toHaveAttribute("aria-invalid", "true");
+        } else {
+          await page.getByLabel("Activity name").fill("Friday night doubles");
+          await page.getByLabel("Category").selectOption({ label: "Badminton" });
+          await page
+            .getByLabel("What should people know?")
+            .fill(
+              "Friendly doubles, rotating every game. Bring your own racket; shuttles provided.",
+            );
+          const date = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+          await page.getByLabel("Date").fill(date);
+          await page.getByLabel("Starts").fill("20:00");
+          await page.getByLabel("Ends").fill("22:00");
+          await page.getByLabel("Area").selectOption({ label: "Petaling Jaya" });
+          await page.getByLabel("Venue name").fill("Court One Sports Hall");
+          await page.getByLabel("Address").fill("12 Jalan SS2/24, Petaling Jaya");
+          await page.getByLabel("Paid").check();
+          await page.getByLabel("Fee per person (RM)").fill("12.50");
+          await page.getByLabel("Payment note").fill("Pay at the court, cash or DuitNow.");
+        }
+        if (view === "preview") {
+          await page.getByRole("button", { name: "Preview" }).click();
+          await expect(page.getByRole("dialog", { name: "How people will see it" })).toBeVisible();
+        }
+        if (view === "review") {
+          await page.getByRole("button", { name: "Review activity" }).click();
+          await expect(
+            page.getByRole("dialog", { name: "Check before you publish" }),
+          ).toBeVisible();
+        }
+        await page.waitForLoadState("networkidle");
+        await page.screenshot({
+          path: path.join(dir, `demo-create-${view}-${width}-${scheme}.png`),
+          fullPage: view === "form" || view === "errors",
+        });
+        await context.unrouteAll({ behavior: "ignoreErrors" });
+        await context.close();
+      });
+    }
+
     test(`card gallery ${width} ${scheme}`, async ({ browser }) => {
       const context = await newContext(browser, width, scheme);
       const page = await context.newPage();

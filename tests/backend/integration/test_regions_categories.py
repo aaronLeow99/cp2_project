@@ -45,7 +45,11 @@ def test_regions_are_public_seeded_and_hide_centroids() -> None:
     items = response.json()["items"]
     by_id = {item["id"]: item for item in items}
     levels = [item["level"] for item in items]
-    assert (levels.count("country"), levels.count("state"), levels.count("area")) == (1, 2, 36)
+    assert (levels.count("country"), levels.count("state"), levels.count("area")) == (
+        1,
+        2,
+        36,
+    )
     assert len({item["code"] for item in items}) == len(items)
     assert all("centroid" not in item for item in items)
     for item in items:
@@ -66,10 +70,17 @@ def test_categories_are_public_active_ordered_and_keep_pilot_ids() -> None:
     assert [item["sort_order"] for item in items] == sorted(item["sort_order"] for item in items)
     assert {item["code"]: item["id"] for item in items if item["is_pilot"]} == ORIGINAL_CATEGORIES
     assert all(re.fullmatch(r"[a-z]+(-[a-z]+)*", item["code"]) for item in items)
-    assert [item["code"] for item in items[:3]] == ["futsal", "badminton", "board-games"]
+    assert [item["code"] for item in items[:3]] == [
+        "futsal",
+        "badminton",
+        "board-games",
+    ]
 
 
-def test_venue_area_is_required_location_optional_and_names_unique_per_area() -> None:
+def test_venue_area_is_required_location_optional_and_names_unique_per_creator_area(
+    organiser: tuple[TestClient, dict[str, str], UUID],
+) -> None:
+    creator = organiser[2]
     with Session(get_engine()) as session:
         bangsar = _area(session, "my-kl-bangsar")
         klang = _area(session, "my-sgr-klang")
@@ -79,13 +90,29 @@ def test_venue_area_is_required_location_optional_and_names_unique_per_area() ->
             session.add(Venue(id=uuid4(), name="No area", address="Test", location=None))
             session.flush()
 
-        session.add(Venue(id=uuid4(), name=name, address="Test", area_id=bangsar))
-        session.add(Venue(id=uuid4(), name=name, address="Test", area_id=klang))
+        session.add(
+            Venue(
+                id=uuid4(),
+                created_by=creator,
+                name=name,
+                address="Test",
+                area_id=bangsar,
+            )
+        )
+        session.add(Venue(id=uuid4(), created_by=creator, name=name, address="Test", area_id=klang))
         session.flush()
         with pytest.raises(IntegrityError) as error, session.begin_nested():
-            session.add(Venue(id=uuid4(), name=name.upper(), address="Test", area_id=bangsar))
+            session.add(
+                Venue(
+                    id=uuid4(),
+                    created_by=creator,
+                    name=name.upper(),
+                    address="Test",
+                    area_id=bangsar,
+                )
+            )
             session.flush()
-        assert "uq_venues_area_name" in str(error.value)
+        assert "uq_venues_creator_area_name" in str(error.value)
         session.rollback()
 
 

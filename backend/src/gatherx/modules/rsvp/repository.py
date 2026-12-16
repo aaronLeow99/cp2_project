@@ -3,13 +3,17 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, and_, delete, func, literal, or_, select, text, tuple_
+from sqlalchemy import BigInteger, Select, and_, delete, func, literal, or_, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt
 from gatherx.modules.rsvp.state_machine import ACTIVE, OCCUPIED, RsvpStatus
+
+
+def venue_member_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return select(Rsvp.activity_id).where(Rsvp.user_id == user_id, Rsvp.status.in_(OCCUPIED))
 
 
 def join_lock_key(user_id: UUID) -> int:
@@ -87,6 +91,22 @@ def active_activity_ids(session: Session, user_id: UUID, activity_ids: Sequence[
                 Rsvp.status.in_(ACTIVE),
             )
         )
+    )
+
+
+def confirmed_activity_ids(session: Session, user_id: UUID, ids: Sequence[UUID]) -> set[UUID]:
+    return (
+        set(
+            session.scalars(
+                select(Rsvp.activity_id).where(
+                    Rsvp.user_id == user_id,
+                    Rsvp.activity_id.in_(ids),
+                    Rsvp.status == RsvpStatus.CONFIRMED,
+                )
+            )
+        )
+        if ids
+        else set()
     )
 
 
@@ -170,7 +190,11 @@ def attendance_bookings(
     cursor: UUID | None,
     limit: int | None,
 ) -> list[tuple[UUID, UUID]]:
-    query = select(Rsvp.id, Rsvp.user_id).where(Rsvp.activity_id == activity_id).order_by(Rsvp.id)
+    query = (
+        select(Rsvp.id, Rsvp.user_id)
+        .where(Rsvp.activity_id == activity_id, Rsvp.is_organiser.is_(False))
+        .order_by(Rsvp.id)
+    )
     if cutoff is not None:
         query = query.where(
             or_(

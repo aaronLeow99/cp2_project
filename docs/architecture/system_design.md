@@ -1,8 +1,10 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.6 (owner decision 2026-12-16, T-W2.06: no `venues.maps_url` column; the Maps link is
-  built when an activity is read). Previous: 3.5 (ADR 0015: transaction hardening), 3.4 (ADR 0014: recommendation snapshots and attribution), 3.3 (ADR 0013: limited venue coordinates; 3.2 = ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
+- Version: 3.7 (owner decisions 2026-12-16 and 2026-12-17, T-W3.01: venue names scoped to their
+  creator, nearby search by area centroid, the host-seat rule). Previous: 3.6 (owner decision
+  2026-12-16, T-W2.06: no `venues.maps_url` column; the Maps link is built when an activity is
+  read), 3.5 (ADR 0015: transaction hardening), 3.4 (ADR 0014: recommendation snapshots and attribution), 3.3 (ADR 0013: limited venue coordinates; 3.2 = ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
   attendance badges, gear checklist, group polls; 3.0 = ADR 0010: web-first client, share
   links, map-free locations)
 - Status: **Frozen**, except items marked `PENDING D-xx` (see PLAN.md Decisions)
@@ -308,7 +310,7 @@ categories         id, code UNIQUE, name, is_team_based, is_outdoor, is_pilot bo
                    -- display names come from i18n files keyed by code; `name` is the English fallback
 venues             id, name, address, area_id NOT NULL, created_by,
                    location geography(Point,4326) NULL,   -- optional; without it, area centroid is used
-                   GiST(location); UNIQUE(area_id, lower(name))
+                   GiST(location); UNIQUE(created_by, area_id, lower(name))
                    -- no maps_url column: the Maps link (a Google Maps search, no API key) is built
                    -- from the venue name and address when an activity is read, and returned only
                    -- with the address, to the host and confirmed or offered participants (INV-20)
@@ -333,7 +335,7 @@ announcements      id, activity_id, author_id, body, created_at              (P1
 
 - Slots = `max_players`; fee 0 = free; waitlist exists when `waitlist_capacity > 0`.
 - Price is information only; `payment_note` is visible to confirmed participants and host (INV-20).
-- Venues are host-entered inside an area; earlier venues of the area are suggested.
+- Venue names are unique per creator and area, case-insensitively. Suggest venues in the selected area only if the viewer created them or they were used in an activity the viewer hosted or participated in as a confirmed or offered member. Apply the same permission to explicit venue IDs on create and edit.
 
 ### 6.3 Participation and attendance (P0)
 
@@ -596,9 +598,11 @@ COMMIT
 - Re-joining after cancellation reuses the row, resets `queued_at`, keeps no priority.
 - Phase 4 refinements (active offers on capacity and time change) in `docs/plans/phase-4-rsvp.md`
   and `docs/plans/t-4.02.md` are part of this design.
-- Host RSVP: `host_plays = true` (default) inserts a confirmed RSVP with `is_organiser = true`
-  (takes a seat; cancelling it returns `HOST_CANNOT_LEAVE`). `false`: no RSVP, no seat, chat
-  access as organiser.
+- Host RSVP: publish with `host_plays = true` inserts a confirmed RSVP with `is_organiser = true`
+  (takes a seat; cancelling it returns `HOST_CANNOT_LEAVE`). Omitted or `false`: no RSVP, no
+  seat, chat access as organiser; the web sends the choice explicitly, ticked by default.
+  A booking is a host seat exactly when the booker is the activity's current host, however it
+  was made (the publish choice or an ordinary join); a change of host recomputes it.
 - Removal: organiser cancels a participant (`cancellation_reason = 'removed_by_organiser'`,
   promotion runs); rejoin returns `RSVP_BLOCKED_BY_ORGANISER`.
 - Visibility: `invite_only` join needs a valid invite token (`INVITE_INVALID`, `INVITE_EXPIRED`;
@@ -683,13 +687,13 @@ Each invariant has a test named `test_invXX_*`.
 | INV-17 | Losing Redis loses no business data |
 | INV-18 | Money is stored as integer minor units |
 | INV-19 | Chat access is derived from RSVP state on every request: confirmed or offered RSVP, or organiser. No separate membership table exists; revoked access ends live subscriptions. Polls and the gear list follow the same rule |
-| INV-20 | Activity list and detail return a null venue address and the venue area's centroid (numeric latitude and longitude) to non-members, including waitlisted users. Hosts and confirmed or offered participants receive the venue address and coordinates. Public preview endpoints never return the exact address, `payment_note`, participant identities or chat for a viewer who has not joined, nor profile fields hidden by `profile_visibility`. Invite tokens are stored only as SHA-256 hashes |
+| INV-20 | Nearby searches use the venue area centroid for radius membership for every viewer, including the host. Android results near the radius boundary may change. Venue IDs remain visible in activity responses. Activity list and detail return a null venue address and the venue area's centroid (numeric latitude and longitude) to non-members, including waitlisted users. Hosts and confirmed or offered participants receive the venue address and coordinates. Public preview endpoints never return the exact address, `payment_note`, participant identities or chat for a viewer who has not joined, nor profile fields hidden by `profile_visibility`. Invite tokens are stored only as SHA-256 hashes |
 | INV-21 | Public URLs use `public_slug` or `username`, never internal ids |
 | INV-22 | Chat bodies, poll questions and poll options are plain text on every client; no HTML or markdown rendering. A poll is a message of kind `poll`; its options and counts render from structured fields, never parsed from text |
 | INV-23 | Every uploaded image is decoded and re-encoded server-side (WebP), EXIF removed, size and dimensions capped; original bytes are never served |
 | INV-24 | Activity-critical notifications (offers, cancellation, time or venue change, reconfirmation requests, standard T-24h and T-2h reminders) are never suppressed by mute or notification settings; email opt-out covers non-critical email only; every attempt is logged so delivery rates can be reported |
 | INV-25 | Muting a chat suppresses only chat-message notifications |
-| INV-26 | Badges count only host-verified attendance (never RSVPs or `unknown`); each (user, badge, category) is awarded at most once by a database unique key; badge logic never reads an experiment assignment or arm |
+| INV-26 | A host seat counts toward capacity. Hosts cannot verify their own attendance. Exclude host seats from RQ2 training and evaluation and from attendance badges. Badges count only host-verified attendance (never RSVPs or `unknown`); each (user, badge, category) is awarded at most once by a database unique key; badge logic never reads an experiment assignment or arm |
 | INV-27 | One vote per (poll, user), changeable only before `closes_at` and while the chat is writable |
 | INV-28 | A shared gear item has at most one claimant |
 

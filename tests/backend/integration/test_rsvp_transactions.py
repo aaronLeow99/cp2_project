@@ -839,7 +839,7 @@ def test_personal_rsvps_and_roster_respect_scope_and_cursor(schedule: Schedule) 
         text("INSERT INTO user_roles (user_id, role) VALUES (:id, 'organiser')"),
         {"id": schedule.users[2]},
     )
-    assert schedule.client.get(path, headers=schedule.headers(2)).status_code == 404
+    assert schedule.client.get(path, headers=schedule.headers(2)).status_code == 403
 
 
 def test_cancelled_rsvp_rejoins_with_same_id_and_new_version(
@@ -1144,6 +1144,8 @@ def _second_venue(schedule: Schedule) -> UUID:
                 id=venue_id,
                 name="Second venue",
                 address="Second address",
+                # Venue ids are accepted only from someone who can see the address (T-W3.01).
+                created_by=schedule.users[0],
                 area_id=session.scalars(
                     select(Region.id).where(Region.code == "my-kl-city-centre")
                 ).one(),

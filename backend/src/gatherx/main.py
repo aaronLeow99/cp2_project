@@ -39,10 +39,13 @@ logging.getLogger("uvicorn.error").addFilter(OmitAccessQuery())
 logger = structlog.get_logger()
 app = FastAPI(title="GatherX", version="0.1.0")
 app.state.activity_rsvp_hooks = ActivityRsvpHooks(
+    reserve_host_seat=rsvp_service.reserve_host_seat,
+    confirmed_in=rsvp_service.confirmed_in,
     change=rsvp_service.change_activity,
     withdraw=rsvp_service.withdraw_active,
     attendance=attendance_service.schedule_activity,
     seat_counts=rsvp_service.seat_counts,
+    venue_member_activities=rsvp_service.venue_member_activities,
     seated_in=rsvp_service.seated_in,
     held_rsvp=rsvp_service.held_rsvp,
 )
