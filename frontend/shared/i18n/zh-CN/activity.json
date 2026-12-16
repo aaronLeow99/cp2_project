@@ -89,7 +89,7 @@
     "feeHint": "RM 1 到 500。",
     "paymentNote": "付款说明",
     "paymentNoteHint": "大家怎么付钱、什么时候付。只有你和已确认的成员能看到。",
-    "visibility": "公开：登录 GatherX 的人都能找到。",
+    "visibility": "公开：所有 GatherX 用户登录后都能找到。",
     "preview": "预览",
     "previewTitle": "大家看到的样子",
     "review": "检查活动",
