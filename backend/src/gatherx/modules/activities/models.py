@@ -50,6 +50,9 @@ class Venue(Base):
     name: Mapped[str] = mapped_column(Text)
     address: Mapped[str] = mapped_column(Text)
     area_id: Mapped[UUID] = mapped_column(ForeignKey("regions.id", name="fk_venues_area"))
+    created_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", name="fk_venues_creator")
+    )
     # Optional since 0010; until T-W3.01 every API-created venue still has a point.
     location: Mapped[str | None] = mapped_column(GeographyPoint())
 
@@ -95,6 +98,8 @@ class Activity(Base):
     venue_id: Mapped[UUID] = mapped_column(ForeignKey("venues.id", name="fk_activities_venue"))
     # Public URL id (INV-21): 10 random base62 characters, set by the service (0014).
     public_slug: Mapped[str] = mapped_column(CHAR(10), unique=True, default=new_public_slug)
+    visibility: Mapped[str] = mapped_column(String(16), server_default="public")
+    payment_note: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text)
     time_range: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)
