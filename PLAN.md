@@ -194,9 +194,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
   screenshot-account tokens). Extra cost: about 3 s to create and migrate the database.
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
-- T-W2.06: `maps_url` is built when the activity is read (no column). system_design §6.2 lists a
-  stored `venues.maps_url NULL`; T-W3.01 should either add the column or the owner drops it from the
-  design (ADR). Owner to decide.
 - T-W2.06: `/a/:slug` is signed-in only (owner, Q1). web AGENTS rule 13 and web_architecture §11
   describe it as a public page; that arrives with T-W3.05.
 

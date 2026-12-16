@@ -1,7 +1,8 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.5 (ADR 0015: transaction hardening). Previous: 3.4 (ADR 0014: recommendation snapshots and attribution), 3.3 (ADR 0013: limited venue coordinates; 3.2 = ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
+- Version: 3.6 (owner decision 2026-12-16, T-W2.06: no `venues.maps_url` column; the Maps link is
+  built when an activity is read). Previous: 3.5 (ADR 0015: transaction hardening), 3.4 (ADR 0014: recommendation snapshots and attribution), 3.3 (ADR 0013: limited venue coordinates; 3.2 = ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
   attendance badges, gear checklist, group polls; 3.0 = ADR 0010: web-first client, share
   links, map-free locations)
 - Status: **Frozen**, except items marked `PENDING D-xx` (see PLAN.md Decisions)
@@ -307,8 +308,10 @@ categories         id, code UNIQUE, name, is_team_based, is_outdoor, is_pilot bo
                    -- display names come from i18n files keyed by code; `name` is the English fallback
 venues             id, name, address, area_id NOT NULL, created_by,
                    location geography(Point,4326) NULL,   -- optional; without it, area centroid is used
-                   maps_url NULL                           -- built from the address text, no API key
                    GiST(location); UNIQUE(area_id, lower(name))
+                   -- no maps_url column: the Maps link (a Google Maps search, no API key) is built
+                   -- from the venue name and address when an activity is read, and returned only
+                   -- with the address, to the host and confirmed or offered participants (INV-20)
 activities         id, public_slug char(10) UNIQUE NOT NULL (random base62, never sequential),
                    organiser_id, category_id, venue_id, title, description,
                    visibility (public|unlisted|invite_only) DEFAULT 'public',

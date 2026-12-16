@@ -13,7 +13,7 @@ Solo developer, zero budget, no iOS, no map UI.
 
 ## 2. Sources of truth (in order)
 
-1. `docs/architecture/system_design.md` (v3.5): WHAT. Frozen. Invariants `INV-xx`.
+1. `docs/architecture/system_design.md` (v3.6): WHAT. Frozen. Invariants `INV-xx`.
 2. `docs/adr/`: WHY. A design change needs a new ADR first.
 3. `PLAN.md`: status of every task, decisions, session log.
 4. `docs/plans/web-roadmap.md`: scope and acceptance of web tasks `T-Wx.yy`.
