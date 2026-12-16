@@ -43,5 +43,8 @@
   },
   "activity": {
     "loadFailed": "无法加载这个活动。"
+  },
+  "explore": {
+    "pinsFailed": "置顶的活动类型没能保存。"
   }
 }

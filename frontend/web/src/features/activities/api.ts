@@ -1,6 +1,6 @@
 import { resources } from "@gatherx/i18n";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { api, type Schemas } from "../../lib/api";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
 
 export type Category = Schemas["CategoryView"];
@@ -106,4 +106,44 @@ export async function getCategoryPrefs(): Promise<Schemas["EffectiveCategoryPref
 
 export function useCategoryPrefs() {
   return useQuery({ queryKey: activityKeys.categoryPrefs, queryFn: getCategoryPrefs });
+}
+
+type CategoryPrefs = Schemas["EffectiveCategoryPrefs"];
+
+/**
+ * Replaces the pins, in order. The API's rules apply as they are: 1 to 3 ids, no duplicates, each
+ * an existing category (422 otherwise).
+ */
+export function saveCategoryPrefs(ids: string[]): Promise<CategoryPrefs> {
+  return browserMutation(async (headers) => {
+    const { data } = await api.PUT("/api/v1/users/me/category-prefs", {
+      body: { category_ids: ids },
+      headers,
+    });
+    if (!data) throw new AppError("errors:explore.pinsFailed");
+    return { category_ids: data.category_ids, is_default: false };
+  });
+}
+
+/**
+ * Saves the pins optimistically (web_architecture section 5): Explore's tabs and For You's sections
+ * change at once and go back if the request fails.
+ */
+export function useSaveCategoryPrefs() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: saveCategoryPrefs,
+    onMutate: async (ids: string[]) => {
+      await client.cancelQueries({ queryKey: activityKeys.categoryPrefs });
+      const previous = client.getQueryData<CategoryPrefs>(activityKeys.categoryPrefs);
+      client.setQueryData<CategoryPrefs>(activityKeys.categoryPrefs, {
+        category_ids: ids,
+        is_default: false,
+      });
+      return { previous };
+    },
+    onError: (_error, _ids, context) =>
+      client.setQueryData(activityKeys.categoryPrefs, context?.previous),
+    onSuccess: (saved) => client.setQueryData(activityKeys.categoryPrefs, saved),
+  });
 }

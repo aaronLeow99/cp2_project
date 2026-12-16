@@ -43,5 +43,8 @@
   },
   "activity": {
     "loadFailed": "Tidak dapat memuatkan aktiviti ini."
+  },
+  "explore": {
+    "pinsFailed": "Tidak dapat menyimpan jenis aktiviti yang disematkan."
   }
 }

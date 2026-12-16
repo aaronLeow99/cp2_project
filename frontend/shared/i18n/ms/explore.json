@@ -21,5 +21,20 @@
     "paid": "Berbayar"
   },
   "empty": "Tiada aktiviti yang sepadan dengan penapis ini.",
-  "clear": "Kosongkan penapis"
+  "clear": "Kosongkan penapis",
+  "pins": {
+    "edit": "Sunting jenis aktiviti yang disematkan",
+    "title": "Jenis aktiviti disematkan",
+    "description": "Pilih 1 hingga 3. Ia dipaparkan sebagai tab di sini dan sebagai bahagian dalam Untuk Anda.",
+    "order": "Susunan",
+    "pick": "Jenis aktiviti",
+    "hint": "Pilih sehingga 3.",
+    "max": "Anda boleh sematkan sehingga 3. Nyahtanda satu untuk memilih yang lain.",
+    "min": "Sematkan sekurang-kurangnya 1 untuk menyimpan.",
+    "up": "Alihkan {{name}} ke atas",
+    "down": "Alihkan {{name}} ke bawah",
+    "moved": "{{name}} kini nombor {{position}} daripada {{count}}.",
+    "save": "Simpan",
+    "cancel": "Batal"
+  }
 }

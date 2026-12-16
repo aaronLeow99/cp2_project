@@ -21,5 +21,20 @@
     "paid": "Paid"
   },
   "empty": "No activities match these filters.",
-  "clear": "Clear filters"
+  "clear": "Clear filters",
+  "pins": {
+    "edit": "Edit pinned activity types",
+    "title": "Pinned activity types",
+    "description": "Pick 1 to 3. They show as tabs here and as sections on For You.",
+    "order": "Order",
+    "pick": "Activity types",
+    "hint": "Pick up to 3.",
+    "max": "You can pin up to 3. Untick one to pick another.",
+    "min": "Pin at least 1 to save.",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "moved": "{{name}} is now number {{position}} of {{count}}.",
+    "save": "Save",
+    "cancel": "Cancel"
+  }
 }
