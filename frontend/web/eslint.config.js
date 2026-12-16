@@ -224,6 +224,11 @@ export default defineConfig(
   },
   ...Object.entries(LEGACY).flatMap(([file, skip]) => checked([file], { skip })),
   {
+    // Plain scripts served as they are (public/theme-init.js runs before the app).
+    files: ["public/**/*.js"],
+    languageOptions: { globals: globals.browser, sourceType: "script" },
+  },
+  {
     files: ["*.{js,ts}", "e2e/**/*.ts", "scripts/**/*.mjs"],
     languageOptions: { globals: globals.node },
   },

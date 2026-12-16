@@ -84,6 +84,12 @@ export const routes: RouteObject[] = [
                     }),
                   },
                   {
+                    path: "/settings/:section?",
+                    lazy: async () => ({
+                      Component: (await import("../routes/SettingsRoute")).SettingsRoute,
+                    }),
+                  },
+                  {
                     path: "/a/:slug",
                     lazy: async () => ({
                       Component: (await import("../routes/ActivityRoute")).ActivityRoute,

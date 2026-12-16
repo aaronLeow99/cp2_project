@@ -46,5 +46,6 @@
     "waitlisted": "Senarai menunggu"
   },
   "seeAll": "Lihat semua",
-  "seeAllIn": "Lihat semua {{category}}"
+  "seeAllIn": "Lihat semua {{category}}",
+  "areaLink": "{{label}}: {{area}}. Tukar dalam Tetapan"
 }

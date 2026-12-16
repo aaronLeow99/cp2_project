@@ -396,13 +396,24 @@ describe("ForYouRoute", () => {
     expect(calls.activities.at(-1)?.searchParams.get("limit")).toBe("20");
   });
 
-  it("opens Search with the trimmed term on Enter, and keeps the home area read-only", async () => {
+  it("shows the home area as a link to Settings, not a control on the page", async () => {
+    backend();
+    renderPage();
+    // Owner, T-W1.07: For You never changes the area; on phone only the area name shows.
+    const link = await screen.findByRole("link", {
+      name: "Your area: Selangor · Petaling Jaya. Change it in Settings",
+    });
+    expect(link).toHaveAttribute("href", "/settings/account");
+    expect(within(link).getByText("Petaling Jaya")).toHaveClass("md:hidden");
+    expect(within(link).getByText("Selangor · Petaling Jaya")).toHaveClass("hidden", "md:inline");
+    expect(screen.queryByRole("button", { name: /Selangor|Petaling/ })).not.toBeInTheDocument();
+  });
+
+  it("opens Search with the trimmed term on Enter", async () => {
     backend();
     const user = userEvent.setup();
     const { router } = renderPage();
-    // The home area is text, not a control (owner, 2026-12-16: changing it waits for T-W1.07).
-    await screen.findByText("Selangor · Petaling Jaya");
-    expect(screen.queryByRole("button", { name: /Selangor/ })).not.toBeInTheDocument();
+    await screen.findByRole("link", { name: /^Your area: / });
 
     const search = screen.getByRole("searchbox", { name: "Search" });
     expect(search).toBeEnabled();

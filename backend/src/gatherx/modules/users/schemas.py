@@ -41,6 +41,39 @@ class ConsentType(StrEnum):
     RESEARCH = "research"
 
 
+class Locale(StrEnum):
+    EN = "en"
+    ZH_CN = "zh-CN"
+    MS = "ms"
+
+
+class Theme(StrEnum):
+    SYSTEM = "system"
+    LIGHT = "light"
+    DARK = "dark"
+
+
+class Settings(BaseModel):
+    # None until the user saves a setting: the client keeps the browser language.
+    locale: Locale | None
+    theme: Theme
+
+
+class SettingsPatch(BaseModel):
+    """Only the fields sent change. A first write stores `en` unless it sends a locale."""
+
+    model_config = ConfigDict(extra="forbid")
+    locale: Locale | None = None
+    theme: Theme | None = None
+
+    @model_validator(mode="after")
+    def validate_patch(self) -> Self:
+        for field in ("locale", "theme"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
+
+
 class DeviceRegistration(BaseModel):
     model_config = ConfigDict(extra="forbid")
     expo_token: SecretStr

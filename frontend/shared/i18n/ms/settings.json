@@ -1,0 +1,39 @@
+{
+  "title": "Tetapan",
+  "intro": "Beberapa tetapan lalai, semuanya boleh anda ubah.",
+  "sections": {
+    "label": "Bahagian tetapan",
+    "account": "Akaun",
+    "appearance": "Penampilan",
+    "language": "Bahasa"
+  },
+  "back": "Semua tetapan",
+  "saving": "Menyimpan…",
+  "account": {
+    "intro": "Tempat anda biasa bermain.",
+    "homeArea": "Kawasan utama",
+    "homeAreaHint": "Untuk Anda dan Teroka bermula dari kawasan ini.",
+    "change": "Tukar",
+    "choose": "Pilih kawasan utama anda",
+    "save": "Simpan kawasan utama",
+    "saved": "Kawasan utama disimpan.",
+    "none": "Belum ditetapkan"
+  },
+  "appearance": {
+    "intro": "Permukaan tenang, kandungan jelas.",
+    "theme": "Tema",
+    "light": "Terang",
+    "dark": "Gelap",
+    "system": "Sistem",
+    "systemHint": "Ikut peranti anda"
+  },
+  "language": {
+    "intro": "Menu dan butang mengikut pilihan anda. Tajuk aktiviti dan mesej kekal seperti ditulis.",
+    "names": {
+      "en": "Inggeris",
+      "zh": "Cina",
+      "ms": "Melayu"
+    },
+    "timeNote": "Masa aktiviti sentiasa dipaparkan dalam waktu Malaysia. Menukar bahasa tidak mengubah masa mula."
+  }
+}

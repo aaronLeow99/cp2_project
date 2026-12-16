@@ -12,7 +12,7 @@ import { initReactI18next, useTranslation } from "react-i18next";
 
 /**
  * The web app's i18next instance. UI text lives in frontend/shared/i18n (en, zh-CN, ms); components
- * read it with useTranslation(). The language follows the browser until T-W1.07 adds a setting.
+ * read it with useTranslation(). The language is the user's setting, else the browser's (T-W1.07).
  */
 
 declare module "i18next" {

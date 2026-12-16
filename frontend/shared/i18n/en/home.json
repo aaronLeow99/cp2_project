@@ -46,5 +46,6 @@
     "waitlisted": "Waitlist"
   },
   "seeAll": "See all",
-  "seeAllIn": "See all {{category}}"
+  "seeAllIn": "See all {{category}}",
+  "areaLink": "{{label}}: {{area}}. Change it in Settings"
 }

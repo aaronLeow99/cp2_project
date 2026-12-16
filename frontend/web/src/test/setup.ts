@@ -9,6 +9,21 @@ import { server } from "./server";
 globalThis.IntersectionObserver ??=
   FakeIntersectionObserver as unknown as typeof IntersectionObserver;
 
+// jsdom has no matchMedia: a light OS and a phone-width window unless a test stubs it (the
+// signed-in shell applies the saved theme, T-W1.07). Node-only test files have no window.
+if (typeof window !== "undefined")
+  window.matchMedia ??= (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    }) as MediaQueryList;
+
 // Tests assert English text.
 initI18n("en");
 

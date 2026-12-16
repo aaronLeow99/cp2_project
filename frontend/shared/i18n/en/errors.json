@@ -46,5 +46,10 @@
   },
   "explore": {
     "pinsFailed": "Could not save your pinned activity types."
+  },
+  "settings": {
+    "loadFailed": "Could not load your settings.",
+    "saveFailed": "Could not save. Your previous choice is back.",
+    "homeAreaFailed": "Could not save your home area. Try again."
   }
 }

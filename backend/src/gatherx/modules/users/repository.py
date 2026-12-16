@@ -13,8 +13,9 @@ from gatherx.modules.users.models import (
     UserInterest,
     UsernameHistory,
     UserRole,
+    UserSettings,
 )
-from gatherx.modules.users.schemas import ConsentGrant, HomePoint, Interest
+from gatherx.modules.users.schemas import ConsentGrant, HomePoint, Interest, SettingsPatch
 
 
 def register_device(session: Session, user_id: UUID, token: str, now: datetime) -> UUID | None:
@@ -200,6 +201,23 @@ def replace_interests(session: Session, user_id: UUID, interests: list[Interest]
         for interest in interests
     )
     session.flush()
+
+
+def read_settings(session: Session, user_id: UUID) -> UserSettings | None:
+    return session.get(UserSettings, user_id)
+
+
+def write_settings(session: Session, user_id: UUID, patch: SettingsPatch) -> UserSettings:
+    values = patch.model_dump(mode="json", exclude_unset=True)
+    statement = insert(UserSettings).values(user_id=user_id, **values)
+    if values:
+        statement = statement.on_conflict_do_update(index_elements=["user_id"], set_=values)
+    else:
+        statement = statement.on_conflict_do_nothing(index_elements=["user_id"])
+    session.execute(statement)
+    row = session.get(UserSettings, user_id, populate_existing=True)
+    assert row is not None
+    return row
 
 
 def read_category_prefs(session: Session, user_id: UUID) -> list[UUID]:
