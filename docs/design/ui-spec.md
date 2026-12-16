@@ -168,11 +168,13 @@ interaction and copy tone only. Do not port its code. If it conflicts with PLAN.
 invariant or the rules below, those win.
 
 ### Design language
-- Type: Inter (400, 500, 600, 700) and Noto Sans SC (400; bold Chinese is synthesised), both
-  self-hosted with @fontsource and split by unicode-range, so a page downloads only the subsets
-  its text uses. Stack: "Inter", "Noto Sans SC", ui-sans-serif, system-ui. Space Grotesk (500, 700;
-  `font-display`) only for the GatherX wordmark, page and section headings, card and dialog
-  titles, the category name on the activity card cover and the day in the For You date badge.
+- Type: Inter (400, 500, 600, 700), self-hosted with @fontsource and split by unicode-range, so a
+  page downloads only the subsets its text uses. Chinese uses the system CJK font, with no web
+  font: PingFang SC (iOS, macOS), Noto Sans CJK SC (Android, Linux), Microsoft YaHei (Windows).
+  Stack: "Inter", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif,
+  system-ui. Space Grotesk (500, 700; `font-display`) only for the GatherX wordmark, page and
+  section headings, card and dialog titles, the category name on the activity card cover and the
+  day in the For You date badge.
   Scale: body 14, small 12, label 13, h3 17, h2 22, h1 32 (27 on phone). Headings in Space
   Grotesk use 500 or 700 (the places above); headings set in Inter use 600. Heading
   letter-spacing -0.02em to -0.04em, set by screenshot (the prototype's -0.04em was tuned for
