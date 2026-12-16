@@ -426,6 +426,33 @@ def test_inv20_non_member_sees_no_address(world: World, status: str | None, memb
             assert venue["maps_url"] is None
 
 
+@pytest.mark.parametrize("as_host", [False, True])
+def test_inv20_nearby_membership_depends_only_on_area_centroid(world: World, as_host: bool) -> None:
+    activity = world.activity(day=1)
+    headers = world.host if as_host else world.viewer
+
+    def includes(lat: float, lon: float) -> bool:
+        result = world.client.get(
+            PATH,
+            headers=headers,
+            params={
+                "latitude": lat,
+                "longitude": lon,
+                "radius_m": 100,
+                "from_at": WINDOW.isoformat(),
+                "until_at": (WINDOW + timedelta(days=2)).isoformat(),
+            },
+        )
+        assert result.status_code == 200
+        return any(item["id"] == str(activity.id) for item in result.json()["items"])
+
+    for point in ("SRID=4326;POINT(101.62 3.11)", "SRID=4326;POINT(101.6067 3.1073)", None):
+        with Session(get_engine()) as session, session.begin():
+            session.get_one(Venue, activity.venue_id).location = point
+        assert includes(3.1073, 101.6067)
+        assert not includes(3.11, 101.62)
+
+
 def test_inv20_host_sees_the_address(world: World) -> None:
     activity = world.activity(day=1)
     response = world.client.get(

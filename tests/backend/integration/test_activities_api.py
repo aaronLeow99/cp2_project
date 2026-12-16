@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response as ApiResponse
 from sqlalchemy import delete, text
 from sqlalchemy.orm import Session
 
@@ -85,6 +86,23 @@ def actors() -> Iterator[Actors]:
                 """),
                 {"owners": user_ids},
             )
+            bookings = "SELECT id FROM rsvps WHERE user_id = ANY(:owners)"
+            session.execute(
+                text(f"""
+                DELETE FROM outbox_events WHERE aggregate_type = 'rsvp'
+                AND aggregate_id IN ({bookings})
+                """),
+                {"owners": user_ids},
+            )
+            for statement in (
+                f"DELETE FROM scheduled_tasks WHERE rsvp_id IN ({bookings})",
+                f"DELETE FROM attendance_labels WHERE rsvp_id IN ({bookings})",
+                f"DELETE FROM attendance_events WHERE rsvp_id IN ({bookings})",
+                f"DELETE FROM rsvp_status_history WHERE rsvp_id IN ({bookings})",
+                "DELETE FROM rsvp_request_receipts WHERE user_id = ANY(:owners)",
+                "DELETE FROM rsvps WHERE user_id = ANY(:owners)",
+            ):
+                session.execute(text(statement), {"owners": user_ids})
             session.execute(delete(Activity).where(Activity.organiser_id.in_(user_ids)))
             session.execute(delete(Venue).where(Venue.name == venue_name))
             session.execute(delete(User).where(User.id.in_(user_ids)))
@@ -114,13 +132,61 @@ def _create(actor: Actors, payload: dict[str, object]) -> dict[str, object]:
     return body
 
 
+def test_creator_scoped_venues_do_not_disclose_other_hosts(actors: Actors) -> None:
+    client = actors.client
+    created = _create(actors, _draft(actors))
+    original = created["venue"]
+    assert isinstance(original, dict)
+    published = client.post(
+        f"{PATH}/{created['id']}/publish", headers=actors.owner, json={"version": 1}
+    )
+    assert published.status_code == 200
+    for reference in (created["id"], created["public_slug"]):
+        detail = client.get(f"{PATH}/{reference}", headers=actors.other)
+        assert detail.status_code == 200
+        venue = detail.json()["venue"]
+        assert venue["id"] == original["id"]
+        assert venue["address"] is None and venue["maps_url"] is None
+        assert venue["location_precision"] == "area"
+    query = {"area_id": original["area_id"]}
+    path = "/api/v1/venues"
+    suggestions = client.get(path, headers=actors.other, params=query)
+    assert suggestions.status_code == 200 and suggestions.json() == []
+    draft = _draft(actors)
+    draft.pop("venue")
+    hidden = client.post(PATH, headers=actors.other, json={**draft, "venue_id": original["id"]})
+    missing = client.post(PATH, headers=actors.other, json={**draft, "venue_id": str(uuid4())})
+    assert hidden.status_code == missing.status_code == 404
+    assert hidden.json()["error"]["code"] == missing.json()["error"]["code"]
+    data = {**query, "name": actors.venue_name, "address": "Another address"}
+    other = client.post(path, headers=actors.other, json=data)
+    assert other.status_code == 200
+    assert other.json()["id"] != original["id"]
+    assert other.json()["address"] == "Another address"
+    reused = client.post(PATH, headers=actors.other, json=_draft(actors))
+    assert reused.status_code == 201
+    assert reused.json()["venue"]["id"] == other.json()["id"]
+    assert reused.json()["venue"]["address"] == "Another address"
+    suggestions = client.get(path, headers=actors.other, params=query)
+    assert suggestions.json() == [other.json()]
+    rejected = client.patch(
+        f"{PATH}/{reused.json()['id']}",
+        headers=actors.other,
+        json={"venue_id": original["id"], "version": 1},
+    )
+    assert rejected.status_code == 404
+
+
 def test_activity_lifecycle_checks_ownership_and_version(actors: Actors) -> None:
     client = actors.client
-    # D-12: any verified account can host; there is no organiser role check.
     assert client.post(PATH, headers=actors.participant, json=_draft(actors)).status_code == 201
     created = _create(actors, _draft(actors))
     path = f"{PATH}/{created['id']}"
-    assert (created["status"], created["version"], created["currency"]) == ("draft", 1, "MYR")
+    assert (created["status"], created["version"], created["currency"]) == (
+        "draft",
+        1,
+        "MYR",
+    )
     assert client.get(path, headers=actors.owner).status_code == 200
     assert client.get(path, headers=actors.participant).status_code == 404
     assert (
@@ -152,7 +218,9 @@ def test_activity_lifecycle_checks_ownership_and_version(actors: Actors) -> None
     assert denied.status_code == 409 and denied.json()["error"]["code"] == "ACTIVITY_CANCELLED"
 
 
-def test_discovery_filters_half_open_time_and_distance_and_pages_by_id(actors: Actors) -> None:
+def test_discovery_filters_half_open_time_and_distance_and_pages_by_id(
+    actors: Actors,
+) -> None:
     client = actors.client
     first = _create(actors, _draft(actors))
     payload = _draft(actors)
@@ -173,7 +241,7 @@ def test_discovery_filters_half_open_time_and_distance_and_pages_by_id(actors: A
         "from_at": START.isoformat(),
         "until_at": END.isoformat(),
         "latitude": 3.13,
-        "longitude": 101.68,
+        "longitude": 101.686,
         "radius_m": 500,
         "limit": 1,
     }
@@ -249,3 +317,164 @@ def test_creation_validates_timezone_and_existing_references(actors: Actors) -> 
         assert response.json()["error"]["code"] == "VALIDATION_FAILED"
     result = actors.client.get(PATH, headers=actors.owner, params={"mine": "true"})
     assert result.status_code == 200 and result.json()["items"] == []
+
+
+def _publish(
+    actors: Actors, activity: dict[str, object], host_plays: bool | None = None
+) -> ApiResponse:
+    body: dict[str, object] = {"version": activity["version"]}
+    if host_plays is not None:
+        body["host_plays"] = host_plays
+    response: ApiResponse = actors.client.post(
+        f"{PATH}/{activity['id']}/publish", headers=actors.owner, json=body
+    )
+    return response
+
+
+def _join(actors: Actors, headers: dict[str, str], activity_id: object) -> ApiResponse:
+    version = actors.client.get(f"{PATH}/{activity_id}", headers=headers).json()["version"]
+    response: ApiResponse = actors.client.post(
+        f"{PATH}/{activity_id}/rsvps",
+        headers={**headers, "Idempotency-Key": token_urlsafe(12)},
+        json={"version": version},
+    )
+    return response
+
+
+def _host_seats(activity_id: object) -> list[tuple[str, bool]]:
+    with Session(get_engine()) as session:
+        rows = session.execute(
+            text("SELECT status, is_organiser FROM rsvps WHERE activity_id = :id"),
+            {"id": activity_id},
+        )
+        return [(status, host) for status, host in rows if host]
+
+
+def _cancel_rsvp(actors: Actors, rsvp: dict[str, object]) -> ApiResponse:
+    response: ApiResponse = actors.client.post(
+        f"/api/v1/rsvps/{rsvp['id']}/cancel",
+        headers={**actors.owner, "Idempotency-Key": token_urlsafe(12)},
+        json={"version": rsvp["version"]},
+    )
+    return response
+
+
+def test_host_seat_counts_toward_capacity_and_cannot_be_left(actors: Actors) -> None:
+    client = actors.client
+    created = _create(actors, {**_draft(actors), "max_players": 2})
+    path = f"{PATH}/{created['id']}"
+    published = _publish(actors, created, host_plays=True)
+    assert published.status_code == 200, published.text
+    assert published.json()["confirmed_count"] == 1
+    assert _host_seats(created["id"]) == [("confirmed", True)]
+
+    joined = _join(actors, actors.participant, created["id"])
+    assert joined.status_code == 201, joined.text
+    assert joined.json()["status"] == "confirmed"
+    # Two places: the host's seat and one participant fill the activity.
+    full = _join(actors, actors.other, created["id"])
+    assert full.status_code == 409
+    assert full.json()["error"]["code"] == "ACTIVITY_FULL"
+
+    mine = client.get(
+        "/api/v1/users/me/rsvps", headers=actors.owner, params={"activity_id": created["id"]}
+    ).json()["items"]
+    assert len(mine) == 1
+    left = _cancel_rsvp(actors, mine[0])
+    assert left.status_code == 409
+    assert left.json()["error"]["code"] == "HOST_CANNOT_LEAVE"
+
+    attendance = client.get(f"{path}/attendance", headers=actors.owner)
+    assert attendance.status_code == 200, attendance.text
+    assert mine[0]["id"] not in {entry["rsvp_id"] for entry in attendance.json()["items"]}
+    assert len(attendance.json()["items"]) == 1
+
+    again = _publish(actors, published.json(), host_plays=True)
+    assert again.status_code == 409
+    assert _host_seats(created["id"]) == [("confirmed", True)]
+
+    version = client.get(path, headers=actors.owner).json()["version"]
+    cancelled = client.post(f"{path}/cancel", headers=actors.owner, json={"version": version})
+    assert cancelled.status_code == 200
+    assert _host_seats(created["id"]) == [("withdrawn", True)]
+
+
+def test_publish_without_host_seat_books_nothing(actors: Actors) -> None:
+    for host_plays in (None, False):
+        created = _create(actors, _draft(actors))
+        published = _publish(actors, created, host_plays=host_plays)
+        assert published.status_code == 200, published.text
+        assert published.json()["confirmed_count"] == 0
+        assert _host_seats(created["id"]) == []
+
+
+def test_host_seat_time_conflict_leaves_the_draft_unpublished(actors: Actors) -> None:
+    client = actors.client
+    elsewhere = client.post(PATH, headers=actors.other, json=_draft(actors))
+    assert elsewhere.status_code == 201
+    assert _publish_as(actors, actors.other, elsewhere.json()).status_code == 200
+    assert _join(actors, actors.owner, elsewhere.json()["id"]).status_code == 201
+
+    created = _create(actors, _draft(actors))
+    conflict = _publish(actors, created, host_plays=True)
+    assert conflict.status_code == 409
+    assert conflict.json()["error"]["code"] == "RSVP_TIME_CONFLICT"
+    draft = client.get(f"{PATH}/{created['id']}", headers=actors.owner).json()
+    assert (draft["status"], draft["version"]) == ("draft", created["version"])
+    assert _host_seats(created["id"]) == []
+
+
+def test_host_joining_own_activity_through_the_rsvp_api_holds_a_host_seat(
+    actors: Actors,
+) -> None:
+    created = _create(actors, _draft(actors))
+    assert _publish(actors, created).status_code == 200
+    joined = _join(actors, actors.owner, created["id"])
+    assert joined.status_code == 201, joined.text
+    assert _host_seats(created["id"]) == [("confirmed", True)]
+    left = _cancel_rsvp(actors, joined.json())
+    assert left.status_code == 409
+    assert left.json()["error"]["code"] == "HOST_CANNOT_LEAVE"
+    attendance = actors.client.get(f"{PATH}/{created['id']}/attendance", headers=actors.owner)
+    assert attendance.status_code == 200 and attendance.json()["items"] == []
+
+
+def test_overlapping_concurrent_publishes_seat_the_host_once(actors: Actors) -> None:
+    drafts = [_create(actors, _draft(actors)) for _ in range(2)]
+    barrier = Barrier(2)
+
+    def publish(draft: dict[str, object]) -> tuple[int, str]:
+        with TestClient(app) as client:
+            barrier.wait(timeout=10)
+            response = client.post(
+                f"{PATH}/{draft['id']}/publish",
+                headers=actors.owner,
+                json={"version": draft["version"], "host_plays": True},
+            )
+            if response.status_code == 200:
+                return 200, "published"
+            return response.status_code, str(response.json()["error"]["code"])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = [
+            future.result(timeout=15) for future in [pool.submit(publish, d) for d in drafts]
+        ]
+    assert sorted(results) == [(200, "published"), (409, "RSVP_TIME_CONFLICT")]
+    statuses = sorted(
+        actors.client.get(f"{PATH}/{d['id']}", headers=actors.owner).json()["status"]
+        for d in drafts
+    )
+    assert statuses == ["draft", "published"]
+    seats = [seat for d in drafts for seat in _host_seats(d["id"])]
+    assert seats == [("confirmed", True)]
+
+
+def _publish_as(
+    actors: Actors, headers: dict[str, str], activity: dict[str, object]
+) -> ApiResponse:
+    response: ApiResponse = actors.client.post(
+        f"{PATH}/{activity['id']}/publish",
+        headers=headers,
+        json={"version": activity["version"]},
+    )
+    return response
