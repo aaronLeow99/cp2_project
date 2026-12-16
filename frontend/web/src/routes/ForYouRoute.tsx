@@ -1,10 +1,10 @@
 import { matchLocale } from "@gatherx/i18n";
-import { MapPin, Search } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { Component, useId, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
 import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
+import { SearchField } from "../features/activities/components/SearchField";
 import { Skeleton } from "../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
@@ -29,7 +29,8 @@ import { formatBadge, formatTime, weekendRange } from "../lib/time";
  * / (signed in): For You, following the layout sample's For You screen (T-W2.03). The For You
  * tab shows "Picked for you" (GET /recommendations) and one section per pinned category; the
  * other tabs list the home area's activities; each category section links to Explore ("See all").
- * Search and the region chooser arrive with T-W2.05; "Short a player?" with activity creation (W3).
+ * The search field opens /search (T-W2.05); the home area stays read-only until settings
+ * (T-W1.07). "Short a player?" arrives with activity creation (W3).
  */
 
 const TABS = ["forYou", "nearby", "thisWeekend", "free"] as const;
@@ -396,7 +397,7 @@ function NextGames() {
 
 export function ForYouRoute() {
   const { t } = useAppTranslation();
-  const soonId = useId();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
   const tab: Tab = isTab(requested) ? requested : "forYou";
@@ -419,27 +420,14 @@ export function ForYouRoute() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">{t("nav:forYou")}</h1>
-      <span id={soonId} className="sr-only">
-        {t("common:comingSoon")}
-      </span>
-
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-[1_1_320px]">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-text-muted"
-          />
-          {/* Search opens with T-W2.05. */}
-          <Input
-            type="search"
-            disabled
-            aria-label={t("home:search.label")}
-            aria-describedby={soonId}
-            placeholder={t("home:search.placeholder")}
-            className="pl-12"
-          />
-        </div>
-        {/* The home area as text; choosing another area arrives with T-W2.05. */}
+        {/* Enter opens /search with the term (T-W2.05). */}
+        <SearchField
+          onSearch={(term) =>
+            void navigate(term ? `/search?${new URLSearchParams({ q: term })}` : "/search")
+          }
+        />
+        {/* The home area as text: changing it waits for settings (T-W1.07, owner 2026-12-16). */}
         <p className="flex h-12 items-center gap-2 rounded-full border border-input bg-surface px-5 text-sm font-semibold text-text md:h-11">
           <MapPin aria-hidden="true" className="size-4" />
           <span className="sr-only">{t("home:regionLabel")}: </span>

@@ -18,12 +18,15 @@ export function ActivityResults({
   categories,
   canClear,
   onClear,
+  empty,
 }: {
   filters: ActivityFilters;
   enabled: boolean;
   categories: Map<string, Category>;
   canClear: boolean;
   onClear: () => void;
+  /** The empty-state text; Explore's by default. */
+  empty?: string;
 }) {
   const { t } = useAppTranslation();
   const feed = useActivityFeed(filters, PAGE, enabled);
@@ -51,7 +54,7 @@ export function ActivityResults({
   if (activities.length === 0)
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
-        <p>{t("explore:empty")}</p>
+        <p>{empty ?? t("explore:empty")}</p>
         {canClear && (
           <Button variant="outline" size="sm" onClick={onClear}>
             {t("explore:clear")}

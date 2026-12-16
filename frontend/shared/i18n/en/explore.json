@@ -48,5 +48,12 @@
     "moved": "{{name}} is now number {{position}} of {{count}}.",
     "save": "Save",
     "cancel": "Cancel"
+  },
+  "search": {
+    "title": "Search",
+    "guide": "Search activity titles, then press Enter.",
+    "tooShort": "Type at least {{count}} characters, then press Enter.",
+    "tooLong": "Use {{count}} characters or fewer.",
+    "empty": "No activities match “{{term}}” with these filters."
   }
 }

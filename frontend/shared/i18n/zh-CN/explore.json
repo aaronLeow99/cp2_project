@@ -48,5 +48,12 @@
     "moved": "{{name}}现在是第 {{position}} 个，共 {{count}} 个。",
     "save": "保存",
     "cancel": "取消"
+  },
+  "search": {
+    "title": "搜索",
+    "guide": "输入活动标题中的文字，然后按回车。",
+    "tooShort": "至少输入 {{count}} 个字，然后按回车。",
+    "tooLong": "最多 {{count}} 个字。",
+    "empty": "在这些条件下，没有标题包含“{{term}}”的活动。"
   }
 }

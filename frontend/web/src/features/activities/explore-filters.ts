@@ -13,6 +13,25 @@ export const WHEN_PRESETS: readonly When[] = ["any", "today", "weekend", "week"]
 export type Price = "free" | "paid";
 export const PRICES: readonly Price[] = ["free", "paid"];
 
+/**
+ * Search terms (T-W2.05): trimmed, 2 to 80 characters, the limits of `GET /activities?q=`. The owner
+ * asked for 100; the API caps at 80 and must not change, so this is the one place to change it.
+ */
+export const SEARCH_MIN = 2;
+export const SEARCH_MAX = 80;
+
+/** The URL's `q`, trimmed: "none" (empty), "short" (under the minimum), "long" or "ok". */
+export function readSearchTerm(params: URLSearchParams): {
+  term: string;
+  state: "none" | "short" | "long" | "ok";
+} {
+  const term = (params.get("q") ?? "").trim();
+  if (!term) return { term, state: "none" };
+  if (term.length < SEARCH_MIN) return { term, state: "short" };
+  if (term.length > SEARCH_MAX) return { term, state: "long" };
+  return { term, state: "ok" };
+}
+
 /** `area=all`: every area (no `area` means the home area). */
 export const ALL_AREAS = "all";
 
