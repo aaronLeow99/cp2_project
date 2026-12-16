@@ -77,7 +77,8 @@ frontend/shared/
 | For You (logo) | `/` | W2 |
 | Explore | `/explore?cat=&area=&from=&to=&price=` | W2 |
 | Search | `/search?q=` | W2 |
-| Activity (share URL) | `/a/:slug` | W2, W3 |
+| Activity detail (signed in) | `/a/:slug` | W2 |
+| Public activity preview | `/share/activity/:slug` | W3 |
 | Host manage | `/a/:slug/manage` | W3 |
 | Create, edit (modal) | `/create`, `/a/:slug/edit` | W3 |
 | Chat | `/chat`, `/chat/:slug` | W4 |
@@ -90,7 +91,7 @@ frontend/shared/
 | Admin | `/admin/*` (admin or researcher) | W8 |
 | Service status (operations page) | `/status` | existing (kept in T-W1.01) |
 
-Public: auth pages, `/a/:slug`, `/u/:username`, `/checkin/:token` (redirects to login), `/status`
+Public: auth pages, `/share/activity/:slug` (T-W3.05), `/u/:username`, `/checkin/:token` (redirects to login), `/status`
 (operations page, no sign-in).
 
 Existing console mapping: activity draft form -> CreateActivityDialog; organiser list ->
@@ -193,8 +194,8 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 
 | Link | Logged out | Logged in, not joined |
 |---|---|---|
-| `/a/{slug}` | name, category, time, area, price, slots left, host, Join | same + Join or Waitlist |
-| `/a/{slug}?invite=<token>` | as above if valid, else invite-only notice | same |
+| `/share/activity/{slug}` (T-W3.05) | name, category, time, area, price, slots left, host, Join | same + Join or Waitlist |
+| `/share/activity/{slug}?invite=<token>` | as above if valid, else invite-only notice | same |
 | `/u/{username}` | per `profile_visibility` | full public profile |
 
 New user: Join -> `/signup?next=...` -> back to activity -> join with token (kept in sessionStorage).
