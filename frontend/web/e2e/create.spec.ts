@@ -176,6 +176,29 @@ test("the draft survives a reload, and a lost create is checked before creating 
   expect(calls.publishes).toEqual([{ version: 1, host_plays: true }]);
 });
 
+test("signing out removes the create draft and the display settings from the device", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await page.route("**/api/v1/auth/logout", (route) => route.fulfill({ status: 204 }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/create");
+  await page.getByLabel("Activity name").fill("Friday doubles");
+  const stored = () =>
+    page.evaluate(() =>
+      Object.keys(localStorage).filter(
+        (name) => name.startsWith("gatherx.create.") || name === "gatherx.display",
+      ),
+    );
+  await expect.poll(stored).toContain(`gatherx.create.${profile.id}`);
+  // A draft another account left on this device goes too.
+  await page.evaluate(() => localStorage.setItem("gatherx.create.someone-else", "{}"));
+  await page.getByRole("button", { name: /Ada Lovelace/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(await stored()).toEqual([]);
+});
+
 test("the form works with the keyboard alone", async ({ page }) => {
   const calls = await mockBackend(page);
   await page.setViewportSize({ width: 1440, height: 900 });

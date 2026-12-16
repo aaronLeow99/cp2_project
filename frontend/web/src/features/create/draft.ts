@@ -35,7 +35,8 @@ export interface LocalDraft {
   pending?: boolean;
 }
 
-const key = (user: string) => `gatherx.create.${user}`;
+const PREFIX = "gatherx.create.";
+const key = (user: string) => `${PREFIX}${user}`;
 
 /** The saved draft, or null when there is none or it no longer matches the form. */
 export function readDraft(user: string): LocalDraft | null {
@@ -77,5 +78,15 @@ export function clearDraft(user: string): void {
     localStorage.removeItem(key(user));
   } catch {
     // Nothing saved to remove.
+  }
+}
+
+/** After sign-out: forget every create draft on this device, whichever account wrote it. */
+export function clearAllDrafts(): void {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    for (const name of keys) if (name?.startsWith(PREFIX)) localStorage.removeItem(name);
+  } catch {
+    // No storage: nothing was saved.
   }
 }
