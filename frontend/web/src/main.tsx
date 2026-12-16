@@ -2,15 +2,17 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router/dom";
 import { AppProviders } from "./app/providers";
 import { createAppRouter } from "./app/router";
+import { readDisplayCache } from "./lib/display";
 import { browserLocale, initI18n } from "./lib/i18n";
 import { applyTheme } from "./lib/theme";
 import "./styles/fonts";
 import "./styles/globals.css";
 
-// Follow the OS theme until T-W1.07 stores the user's choice.
-applyTheme("system");
-// Follow the browser language until T-W1.07 stores the user's choice.
-initI18n(browserLocale());
+// The saved settings from the last visit (public/theme-init.js already set the theme), else the
+// OS theme and the browser language. The shell then applies what the API says (T-W1.07).
+const saved = readDisplayCache();
+applyTheme(saved?.theme ?? "system");
+initI18n(saved?.locale ?? browserLocale());
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing React root");

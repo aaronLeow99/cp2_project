@@ -7,6 +7,7 @@ import {
   type Profile,
   type Schemas,
 } from "../../lib/api";
+import { resetDisplay } from "../../lib/display";
 import { AppError } from "../../lib/errors";
 
 export { restoreSession, type Profile } from "../../lib/api";
@@ -23,7 +24,10 @@ export function useSession() {
   });
 }
 
-/** Signs out, marks the session signed out (guards then redirect) and drops all other data. */
+/**
+ * Signs out, marks the session signed out (guards then redirect) and drops all other data. The
+ * sign-in page goes back to the OS theme and the browser language (owner, T-W1.07).
+ */
 export function useSignOut() {
   const client = useQueryClient();
   return useMutation({
@@ -32,6 +36,7 @@ export function useSignOut() {
       // Update the session in place: clear() would detach the guards still watching it.
       client.setQueryData(sessionKeys.session, null);
       client.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionKeys.session[0] });
+      resetDisplay();
     },
   });
 }

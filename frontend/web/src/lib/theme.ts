@@ -1,4 +1,4 @@
-/** Colour theme preference; saved per user in user_settings from T-W1.07. */
+/** Colour theme preference; saved per user in user_settings (T-W1.07, lib/display.ts). */
 export type ThemePreference = "system" | "light" | "dark";
 
 const darkQuery = "(prefers-color-scheme: dark)";
