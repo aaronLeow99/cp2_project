@@ -1,37 +1,29 @@
-import { matchLocale } from "@gatherx/i18n";
-import { MapPin, Plus, SlidersHorizontal, X } from "lucide-react";
+import { MapPin, Plus } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
-import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
 import { Button } from "../components/ui/button";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "../components/ui/sheet";
 import { Skeleton } from "../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
   isCategoryCode,
-  useActivityFeed,
   useCategories,
   useCategoryPrefs,
   useSaveCategoryPrefs,
   type Category,
 } from "../features/activities/api";
+import { ActivityResults } from "../features/activities/components/ActivityResults";
 import {
-  PRICES,
-  WHEN_PRESETS,
-  dayStart,
-  presetDays,
-  presetOf,
-  readExploreParams,
-  toActivityFilters,
-  type Day,
-  type Price,
-} from "../features/activities/explore-filters";
-import { useViewerRoles } from "../features/activities/hooks/useViewerRole";
+  FiltersSheet,
+  PILL,
+  PriceOptions,
+  WhenOptions,
+  type Choice,
+} from "../features/activities/components/BrowseFilters";
+import { readExploreParams, toActivityFilters } from "../features/activities/explore-filters";
 import { useSession } from "../features/auth/api";
 import { useRegions, type Region } from "../features/onboarding/api";
 import { cn } from "../lib/cn";
 import { useAppTranslation } from "../lib/i18n";
-import { formatDay } from "../lib/time";
 
 /**
  * /explore (T-W2.04): every published activity that has not started, soonest first, filtered by
@@ -47,338 +39,15 @@ const PinsDialog = lazy(async () => ({
   default: (await import("../features/activities/components/PinsDialog")).PinsDialog,
 }));
 
-const PAGE = 20;
 const ALL = "all";
 
-// Same tab and grid as For You.
+// Same tab as For You.
 const TAB =
   "relative h-12 shrink-0 rounded-none px-5 text-base font-medium whitespace-nowrap data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_-3px_0_var(--primary)]";
-const GRID = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]";
-// Pills: 44 px on touch, 40 px from the tablet layout up (ui-spec).
-const PILL =
-  "inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium whitespace-nowrap md:h-10";
 
 function areaLabel(regions: Region[], area: Region): string {
   const state = regions.find((region) => region.id === area.parent_id);
   return state ? `${state.name} · ${area.name}` : area.name;
-}
-
-function Chip({
-  pressed,
-  onClick,
-  children,
-}: {
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn(
-        PILL,
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        pressed
-          ? "border-text bg-text text-surface"
-          : "border-input bg-surface text-text hover:bg-surface-muted",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** A labelled row of chips; the label shows only in the sheet. */
-function Group({
-  label,
-  visibleLabel = false,
-  className,
-  children,
-}: {
-  label: string;
-  visibleLabel?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div role="group" aria-labelledby={id} className={cn("flex flex-wrap gap-2", className)}>
-      <span id={id} className={visibleLabel ? "basis-full text-sm font-semibold" : "sr-only"}>
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-interface Choice {
-  from: Day | null;
-  to: Day | null;
-  price: Price | null;
-}
-
-function WhenOptions({
-  choice,
-  onChange,
-  visibleLabel,
-  className,
-}: {
-  choice: Choice;
-  onChange: (days: Pick<Choice, "from" | "to">) => void;
-  visibleLabel?: boolean;
-  className?: string;
-}) {
-  const { t } = useAppTranslation();
-  const when = presetOf(choice.from, choice.to, new Date());
-  return (
-    <Group label={t("explore:when.label")} visibleLabel={visibleLabel} className={className}>
-      {WHEN_PRESETS.map((value) => (
-        <Chip
-          key={value}
-          pressed={when === value}
-          onClick={() => {
-            const days = presetDays(value, new Date());
-            onChange({ from: days?.from ?? null, to: days?.to ?? null });
-          }}
-        >
-          {t(`explore:when.${value}`)}
-        </Chip>
-      ))}
-      {when === null && choice.from && choice.to && (
-        <CustomDays
-          from={choice.from}
-          to={choice.to}
-          onClear={() => onChange({ from: null, to: null })}
-        />
-      )}
-    </Group>
-  );
-}
-
-/** Days that match no preset (an older link): shown with their range and a button to clear. */
-function CustomDays({ from, to, onClear }: { from: Day; to: Day; onClear: () => void }) {
-  const { t, i18n } = useAppTranslation();
-  const locale = matchLocale([i18n.language]);
-  const first = formatDay(dayStart(from), locale);
-  const range = from === to ? first : `${first} – ${formatDay(dayStart(to), locale)}`;
-  return (
-    <span className={cn(PILL, "border-text bg-text pr-0 text-surface")}>
-      {t("explore:when.custom", { range })}
-      <button
-        type="button"
-        aria-label={t("explore:when.clearCustom", { range })}
-        onClick={onClear}
-        className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:size-10"
-      >
-        <X aria-hidden="true" className="size-4" />
-      </button>
-    </span>
-  );
-}
-
-function PriceOptions({
-  price,
-  onChange,
-  visibleLabel,
-  className,
-}: {
-  price: Price | null;
-  onChange: (price: Price | null) => void;
-  visibleLabel?: boolean;
-  className?: string;
-}) {
-  const { t } = useAppTranslation();
-  return (
-    <Group label={t("explore:price.label")} visibleLabel={visibleLabel} className={className}>
-      <Chip pressed={price === null} onClick={() => onChange(null)}>
-        {t("explore:price.any")}
-      </Chip>
-      {PRICES.map((value) => (
-        <Chip key={value} pressed={price === value} onClick={() => onChange(value)}>
-          {t(`explore:price.${value}`)}
-        </Chip>
-      ))}
-    </Group>
-  );
-}
-
-/** The sheet's own copy of the choice; it is mounted on each open and applied with Apply. */
-function FiltersForm({ initial, onApply }: { initial: Choice; onApply: (choice: Choice) => void }) {
-  const { t } = useAppTranslation();
-  const [choice, setChoice] = useState(initial);
-  return (
-    <>
-      <SheetTitle>{t("explore:filters.title")}</SheetTitle>
-      <WhenOptions
-        visibleLabel
-        choice={choice}
-        onChange={(days) => setChoice({ ...choice, ...days })}
-      />
-      <PriceOptions
-        visibleLabel
-        price={choice.price}
-        onChange={(price) => setChoice({ ...choice, price })}
-      />
-      <div className="mt-2 flex gap-3">
-        <Button
-          variant="outline"
-          className="flex-1"
-          onClick={() => setChoice({ from: null, to: null, price: null })}
-        >
-          {t("explore:filters.clear")}
-        </Button>
-        <Button className="flex-1" onClick={() => onApply(choice)}>
-          {t("explore:filters.apply")}
-        </Button>
-      </div>
-    </>
-  );
-}
-
-/** Below 768 px: one button with the number of choices made, opening a bottom sheet. */
-function FiltersSheet({
-  choice,
-  onApply,
-  className,
-}: {
-  choice: Choice;
-  onApply: (choice: Choice) => void;
-  className?: string;
-}) {
-  const { t } = useAppTranslation();
-  const [open, setOpen] = useState(false);
-  const count = (choice.from === null ? 0 : 1) + (choice.price === null ? 0 : 1);
-  return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <button
-          type="button"
-          className={cn(
-            PILL,
-            "border-input bg-surface text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-            className,
-          )}
-        >
-          <SlidersHorizontal aria-hidden="true" className="size-4" />
-          {t("explore:filters.open")}
-          {count > 0 && (
-            <span
-              aria-hidden="true"
-              className="inline-flex size-5 items-center justify-center rounded-full bg-text text-2xs font-bold text-surface"
-            >
-              {count}
-            </span>
-          )}
-          {count > 0 && (
-            <>
-              {" "}
-              <span className="sr-only">{t("explore:filters.selected", { count })}</span>
-            </>
-          )}
-        </button>
-      </SheetTrigger>
-      {/* Radix returns focus to the button on close. */}
-      <SheetContent
-        side="bottom"
-        closeLabel={t("common:close")}
-        aria-describedby={undefined}
-        className="overflow-y-auto"
-      >
-        <FiltersForm
-          initial={choice}
-          onApply={(next) => {
-            onApply(next);
-            setOpen(false);
-          }}
-        />
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function List({
-  filters,
-  enabled,
-  categories,
-  canClear,
-  onClear,
-}: {
-  filters: ReturnType<typeof toActivityFilters>;
-  enabled: boolean;
-  categories: Map<string, Category>;
-  canClear: boolean;
-  onClear: () => void;
-}) {
-  const { t } = useAppTranslation();
-  const feed = useActivityFeed(filters, PAGE, enabled);
-  const roleOf = useViewerRoles();
-  if (feed.isPending)
-    return (
-      <div className={GRID}>
-        {Array.from({ length: 8 }, (_, index) => (
-          <ActivityCardSkeleton key={index} />
-        ))}
-      </div>
-    );
-  if (feed.isError)
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <p role="alert" className="text-text-muted">
-          {t("errors:home.listFailed")}
-        </p>
-        <Button variant="outline" size="sm" onClick={() => void feed.refetch()}>
-          {t("common:retry")}
-        </Button>
-      </div>
-    );
-  const activities = feed.data.pages.flatMap((page) => page.items);
-  if (activities.length === 0)
-    return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
-        <p>{t("explore:empty")}</p>
-        {canClear && (
-          <Button variant="outline" size="sm" onClick={onClear}>
-            {t("explore:clear")}
-          </Button>
-        )}
-      </div>
-    );
-  return (
-    <div className="flex flex-col items-center gap-8">
-      <div className={cn(GRID, "w-full")}>
-        {activities.map((activity) => {
-          const role = roleOf(activity);
-          return (
-            <ActivityCard
-              key={activity.id}
-              activity={activity}
-              category={categories.get(activity.category_id)}
-              tag={
-                role?.kind === "host" ? "hosting" : role?.kind === "member" ? "member" : undefined
-              }
-            />
-          );
-        })}
-      </div>
-      {feed.hasNextPage && (
-        <Button
-          variant="outline"
-          aria-busy={feed.isFetchingNextPage}
-          disabled={feed.isFetchingNextPage}
-          onClick={() => void feed.fetchNextPage()}
-        >
-          {t("home:loadMore")}
-        </Button>
-      )}
-      {feed.isFetchNextPageError && (
-        <p role="alert" className="text-text-muted">
-          {t("errors:home.listFailed")}
-        </p>
-      )}
-    </div>
-  );
 }
 
 export function ExploreRoute() {
@@ -535,7 +204,7 @@ export function ExploreRoute() {
         </div>
 
         <TabsContent value={tab} className="mt-8">
-          <List
+          <ActivityResults
             filters={filters}
             enabled={enabled}
             categories={byId}
