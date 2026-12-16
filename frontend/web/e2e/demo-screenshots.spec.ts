@@ -300,6 +300,37 @@ for (const scheme of SCHEMES) {
       });
     }
 
+    // Settings (T-W1.07): the phone's section list, each section, and the home area picker.
+    for (const view of ["list", "account", "appearance", "language", "home-picker"] as const) {
+      test(`settings ${view} ${width} ${scheme}`, async ({ browser }) => {
+        test.skip(view === "list" && width >= 768, "The section list is the phone's first screen");
+        const context = await newContext(browser, width, scheme);
+        const page = await context.newPage();
+        const section = view === "home-picker" ? "account" : view;
+        await page.goto(view === "list" ? "/settings" : `/settings/${section}`);
+        await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeAttached();
+        if (view === "list") {
+          await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
+        } else {
+          await expect(page.getByRole("heading", { level: 2 }).last()).toBeVisible();
+        }
+        if (section === "account") {
+          await expect(page.getByRole("button", { name: "Change Home area" })).toBeEnabled();
+        }
+        if (view === "home-picker") {
+          await page.getByRole("button", { name: "Change Home area" }).click();
+          await expect(page.getByRole("dialog", { name: "Choose your home area" })).toBeVisible();
+        }
+        await page.waitForLoadState("networkidle");
+        await page.screenshot({
+          path: path.join(dir, `demo-settings-${view}-${width}-${scheme}.png`),
+          fullPage: view !== "home-picker",
+        });
+        await context.unrouteAll({ behavior: "ignoreErrors" });
+        await context.close();
+      });
+    }
+
     test(`card gallery ${width} ${scheme}`, async ({ browser }) => {
       const context = await newContext(browser, width, scheme);
       const page = await context.newPage();
@@ -366,6 +397,34 @@ test("W2 exit: Badminton in Petaling Jaya this weekend, open one, reload keeps t
   await expect(
     page.getByRole("dialog", { name: "Filters" }).getByRole("button", { name: "This weekend" }),
   ).toHaveAttribute("aria-pressed", "true");
+  await context.unrouteAll({ behavior: "ignoreErrors" });
+  await context.close();
+});
+
+// The T-W1.07 exit against the real API: switch the theme and the language, reload
+// /settings/appearance. It runs last (serial) and puts System and English back for later runs.
+test("T-W1.07 exit: theme and language survive a reload of /settings/appearance", async ({
+  browser,
+}) => {
+  const context = await newContext(browser, 1440, "light");
+  const page = await context.newPage();
+  await page.goto("/settings/appearance");
+  await page.getByRole("button", { name: /Dark/ }).click();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await page.getByRole("link", { name: "Language" }).click();
+  await page.getByRole("button", { name: /Bahasa Melayu/ }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Bahasa" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.goto("/settings/appearance");
+  await expect(page.getByRole("heading", { level: 2, name: "Penampilan" })).toBeVisible();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await expect(page.getByRole("button", { name: /Gelap/ })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: /Sistem/ }).click();
+  await page.getByRole("link", { name: "Bahasa" }).click();
+  await page.getByRole("button", { name: /English/ }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Language" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await context.unrouteAll({ behavior: "ignoreErrors" });
   await context.close();
 });
