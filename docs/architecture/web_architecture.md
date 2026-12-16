@@ -33,7 +33,7 @@ API names follow system_design §9.3 exactly; do not invent endpoints. Decision:
 | i18n | i18next + react-i18next, JSON in `frontend/shared/i18n` |
 | QR | qrcode.react |
 | Image crop | react-easy-crop (server re-encodes, INV-23) |
-| Fonts | @fontsource Inter, Space Grotesk, Noto Sans SC (self-hosted) |
+| Fonts | @fontsource Inter, Space Grotesk (self-hosted); Chinese uses the system CJK font |
 | Realtime | native WebSocket wrapper `lib/ws.ts` |
 | Tests | Vitest, Testing Library, MSW, Playwright, axe-core |
 
@@ -148,7 +148,7 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 | Category covers | 8 low-saturation bg/fg pairs per theme, 4.5:1, keyed by `cover_color_key` + lucide icon. A cover colour never identifies a category alone: cards always show the category icon and name |
 | Radius | 8, 12, 16, 24, 28 (large phone sheets), full (pills) |
 | Spacing | 4 px grid: 4 8 12 16 20 24 32 48 64 |
-| Type | Inter UI, Space Grotesk display, Noto Sans SC fallback; sizes 12 13 14 15 17 20 24 30 36; weights 400 to 700 |
+| Type | Inter UI, Space Grotesk display, system CJK fallback (PingFang SC, Noto Sans CJK SC, Microsoft YaHei); sizes 12 13 14 15 17 20 24 30 36; weights 400 to 700 |
 | Motion | hover 120, press 80, release 160, menu enter 220, exit 140 ms; enter cubic-bezier(0.2,0.8,0.2,1), exit cubic-bezier(0.4,0,1,1); none with reduced motion (ui-spec §5) |
 | Values | monochrome set in T-W1.09 (D-14); final once the owner confirms them on `/dev/ui` |
 

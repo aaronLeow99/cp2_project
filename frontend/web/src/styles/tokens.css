@@ -73,8 +73,13 @@
   --radius-xl: 24px;
   --radius-2xl: 28px;
 
-  --font-sans: "Inter", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Space Grotesk", "Inter", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  /* Chinese falls through to the system CJK font: iOS and macOS, Android and Linux, Windows. */
+  --font-sans:
+    "Inter", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif, system-ui,
+    sans-serif;
+  --font-display:
+    "Space Grotesk", "Inter", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif,
+    system-ui, sans-serif;
 
   --glass-blur: 20px;
   --glass-saturate: 145%;
