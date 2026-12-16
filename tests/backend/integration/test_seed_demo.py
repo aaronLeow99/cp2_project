@@ -145,6 +145,15 @@ def test_seed_writes_realistic_rows_without_side_effects_and_reruns_cleanly(
     """),
         {"demo": f"%@{seed_demo.DEMO_DOMAIN}"},
     ).scalar_one() == 0
+    # Each venue's creator is its activities' host (the 0018 rule); unused venues have none.
+    assert conn.execute(
+        text("""
+        SELECT count(*) FROM venues v WHERE v.id = ANY(:ids) AND v.created_by IS DISTINCT FROM (
+            SELECT a.organiser_id FROM activities a WHERE a.venue_id = v.id
+            ORDER BY a.created_at, a.id LIMIT 1)
+    """),
+        {"ids": [seed_demo.demo_venue_id(name) for name, *_ in seed_demo.VENUES]},
+    ).scalar_one() == 0
     usernames = conn.execute(
         text("SELECT username FROM users WHERE email LIKE :demo"),
         {"demo": f"%@{seed_demo.DEMO_DOMAIN}"},

@@ -228,6 +228,8 @@ def reset(session: Session) -> int:
             "AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.venue_id = v.id)",
             [demo_venue_id(name) for name, *_ in VENUES],
         ),
+        # A demo venue kept because another activity still uses it must not block the users.
+        ("UPDATE venues SET created_by = NULL WHERE created_by = ANY(:ids)", users),
         ("DELETE FROM user_roles WHERE user_id = ANY(:ids)", users),
         ("DELETE FROM user_interests WHERE user_id = ANY(:ids)", users),
         ("DELETE FROM users WHERE id = ANY(:ids)", users),
@@ -373,6 +375,13 @@ def seed(
             created.append(activity)
     session.flush()
     summary.activities = len(created)
+    # Venue creator, by the 0018 rule: the host of the earliest-created activity that uses it.
+    # Every demo activity at a venue has the same host (its area's), and unused venues keep none.
+    for activity in created:
+        venue = session.get(Venue, activity.venue_id)
+        if venue is not None:
+            venue.created_by = activity.organiser_id
+    session.flush()
 
     for activity in created:
         start, end = activity.starts_at, activity.ends_at

@@ -58,10 +58,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 - Venue IDs are creator-specific (T-W3.01). If research or reporting needs to group records for
   the same physical place, evaluate area plus normalized venue name; T-W3.01 does not merge them.
-- T-W3.01: the demo seed (`backend/scripts/seed_demo.py`) gives its host accounts only the
-  `organiser` role and leaves its venues without `created_by`. Web registrations get
-  `participant` (`users.repository.create_user`, and migration 0003 backfilled earlier users),
-  so only seeded demo hosts cannot use the participant chat check. Not changed (owner, 2026-12-17).
 
 - Baseline PRs #2 and #3 are merged. Both `foundation` and `web` passed on main merge
   `7b85d9e`. Follow-up task branches target `main`.
