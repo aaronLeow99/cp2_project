@@ -194,8 +194,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   screenshot-account tokens). Extra cost: about 3 s to create and migrate the database.
 - Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
-- T-W2.06: `/a/:slug` is signed-in only (owner, Q1). web AGENTS rule 13 and web_architecture §11
-  describe it as a public page; that arrives with T-W3.05.
+- T-W2.06: `/a/:slug` is signed-in only until T-W3.05 (owner, Q1; web AGENTS rule 13).
+  web_architecture §11 still describes it as a public page; T-W3.05 makes that true.
 
 ## Later (after the web and the app are done)
 

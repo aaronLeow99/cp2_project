@@ -22,7 +22,8 @@ Layout follows `docs/design/refs/sample/LAYOUT.md` (approved sample; colours fro
 10. Auth: cookies only, CSRF header on writes, single-flight refresh in `lib/api.ts`. Never store tokens.
 11. Realtime: one `/ws/me` socket via `lib/ws.ts`; events patch caches; send chat by REST.
 12. Chat is plain text (INV-22); never `dangerouslySetInnerHTML`. Never show `p_attend` (INV-13).
-13. Public pages (`/a/:slug`, `/u/:username`) work logged out and call no member-only endpoint.
+13. `/a/:slug` is for signed-in users only until T-W3.05; T-W3.05 adds a public preview that shows
+    no address (INV-20). `/u/:username` works logged out and calls no member-only endpoint.
 14. Lazy-load FullCalendar, ECharts, react-easy-crop, `/admin`.
 15. `api.ts`, schemas, formatters use no browser APIs (reused by the Android rebuild).
 16. Never import from or edit `frontend/mobile/`.
