@@ -44,3 +44,4 @@
 | 2026-12-11 | T-W1.05 | Email verify/reset, create gate, banner, Mailpit; 174 backend, 312 web, 46 e2e | T-W1.10 |
 | 2026-12-11 | T-W1.05 | Join gate, link-key tests, compose worker+Beat, CI on Node 24, D-16; 177 backend | T-W1.10 |
 | 2026-12-11 | T-W1.10 | import-linter: 6 contracts, each shown to fail; D-17; T-W1.07 after W2 | T-W1.06 |
+| 2026-12-11 | T-W1.06 | Username/area/interests, username sign-in, @gatherx/schemas, RHF forms; 198 backend, 338 web, 60 e2e | W2 |

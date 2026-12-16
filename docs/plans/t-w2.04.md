@@ -1,6 +1,6 @@
 # T-W2.04 Explore
 
-**Approved by the owner on 2026-12-16 (answers below); in progress.** Scope: web roadmap
+**Approved by the owner on 2026-12-16 (answers below); built, in review.** Scope: web roadmap
 T-W2.04 (uses `GET /users/me/category-prefs`; "See all" on For You sections; 3 pinned tabs, `+`
 dialog, keyboard reorder (Move up and Move down buttons instead of dnd-kit, owner); filters in the
 URL), web_architecture §4 (route
@@ -85,7 +85,7 @@ with `aria-current` when active.
   375, 768 and 1440 px in light and dark.
 - Demo screenshots of `/explore` (pinned tab, a filter set, empty state, the dialog) at the three
   widths, light and dark.
-- Bundle: initial JS stays under 250 kB; dnd-kit only in the dialog chunk.
+- Bundle: initial JS stays under 250 kB; the pins dialog loads in its own chunk (no dnd-kit, Q7).
 
 ## Commits
 
@@ -150,3 +150,15 @@ with `aria-current` when active.
 ## Decision and progress log
 
 - 2026-12-16: plan written from main 93a416f, nothing built.
+- 2026-12-16: built. Decisions inside the approved scope:
+  - `area` in the URL is a region id (as planned); an unknown one leaves the URL and the home area
+    applies at once, so no request carries it. Same for an unknown `cat` (All) and a bad price or
+    day range.
+  - Days that match no preset (an old shared link) still filter; no preset shows as pressed.
+  - "Joined" means a confirmed place; offered and waitlisted get no tag. Roles for the list come
+    from `useViewerRoles` in `useViewerRole.ts` (one upcoming-RSVPs request, up to 100).
+  - "Clear filters" clears When, Price and the URL area; the category tab stays.
+  - The dialog opens without a Radix trigger, so focus is returned to `+` by hand.
+- Checks: 449 web unit tests, 95 Playwright tests (10 new for Explore, axe at 375, 768 and 1440 in
+  light and dark, dialog open), the W2 exit against the real API with demo data, initial JS
+  211.18 kB gzip (209.32 before; Explore chunk 3.32 kB, dialog 1.64 kB).

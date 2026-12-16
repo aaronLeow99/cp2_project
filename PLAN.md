@@ -19,8 +19,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   T-W2.01, T-W2.02 (For You backend) and T-W2.03 (cards and For You page,
   `docs/plans/t-w2.03.md`) are complete.
   T-W2.07 hardening and its follow-up checks are complete ([ExecPlan](docs/plans/t-w2.07.md)).
-  T-W2.06 activity page is in review ([ExecPlan](docs/plans/t-w2.06.md)). Next after merge: the
-  system CJK fonts task, then **T-W2.04** and T-W2.05.
+  T-W2.06 activity page is complete (PR #8, [ExecPlan](docs/plans/t-w2.06.md)).
+  T-W2.04 Explore is in review ([ExecPlan](docs/plans/t-w2.04.md)). Next after merge: the system
+  CJK fonts task, then T-W2.05 (owner order, 2026-12-16).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -196,6 +197,11 @@ Status board for GatherX. Agents read it at session start and update it at task 
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
 - T-W2.06: `/a/:slug` is signed-in only until T-W3.05 (owner, Q1; web AGENTS rule 13).
   web_architecture §11 still describes it as a public page; T-W3.05 makes that true.
+- T-W2.04: `PUT /users/me/category-prefs` accepts an inactive category (it checks 1 to 3 ids, no
+  duplicates and that each category exists). The web offers only active ones; no API change
+  (owner: the API's rules stand, reported in the PR).
+- T-W2.04: the area on Explore is read-only (URL `area`, else home area, else All areas) until the
+  picker in T-W2.05; the W2 exit reaches Petaling Jaya through the URL.
 
 ## Later (after the web and the app are done)
 
@@ -207,7 +213,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
-W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.07 done | T-W2.06 review | T-W2.04 todo | T-W2.05 todo
+W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.07 done | T-W2.06 done | T-W2.04 review | T-W2.05 todo
 then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
@@ -220,7 +226,7 @@ A1 Android      frozen until W8 done (rebuild from finished web)
 
 Small tasks (owner, 2026-12-16)
 
-- System CJK fonts, after T-W2.06: todo. Remove the Noto Sans SC web font; Chinese uses system
+- System CJK fonts, after T-W2.04 (before T-W2.05): todo. Remove the Noto Sans SC web font; Chinese uses system
   fonts (PingFang SC, Noto Sans CJK SC, Microsoft YaHei); update the type line in ui-spec to match.
   Acceptance: the Chinese sign-in page and the signed-in home download no CJK font; the PR states
   the CSS size reduction and has screenshots in en, zh-CN and ms at iPhone, Android and Windows
@@ -286,7 +292,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-11 | T-W1.06 | Username/area/interests, username sign-in, @gatherx/schemas, RHF forms; 198 backend, 338 web, 60 e2e | W2
 2026-12-11 | T-W2.01 | ADR 0012 regions, slug, filters, seat counts, demo seed, lazy routes (189.57 kB); 233 backend, 340 web, 60 e2e | Owner: INV-20, AuthLayout
 2026-12-11 | T-W2.01 | INV-20 and lazy auth layout pushed; 189.67 kB gzip | T-W2.02 plan review
 2026-12-11 | T-W2.02 | ADR 0014, pins, v0 ranker, candidate snapshots, events; 266 backend, 340 web, 60 e2e; 189.67 kB | T-W2.03
@@ -296,4 +301,5 @@ date       | task    | result                                                   
 2026-12-13 | T-W2.07 | ADR 0015, L1, consent and reuse, mail queue, retention and For You guard. 293 backend, 150 stress executions, 377 web, 73 e2e | Owner merge, then T-W2.06
 2026-12-13 | T-W2.07 follow-up | Fixed Retry timing exposed by main CI on PR #4. Recorded iCalendar privacy and legacy retention. 377 web tests and 207.04 kB gzip | Owner merge, then T-W2.06
 2026-12-16 | T-W2.06 | Activity page, organiser_name, members-only maps_url, past activities for participants, tab fix, ui-spec decisions; 302 backend, 410 web, 85 e2e; 209.32 kB | Owner merge, then CJK fonts
+2026-12-16 | T-W2.04 | Explore: All and pinned tabs, URL filters in Kuala Lumpur days, Hosting/Joined tags, pins dialog (Move up/down), See all; 449 web, 95 e2e; 211.18 kB | Owner merge, then CJK fonts
 ```
