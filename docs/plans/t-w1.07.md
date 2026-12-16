@@ -153,3 +153,23 @@
 - Screenshots also cover the phone's section list and a section screen.
 
 ## Decision and progress log
+- Early script: no CSP is deployed yet; the planned one (web_architecture §14, `default-src
+  'self'`) refuses inline scripts, so `public/theme-init.js` is a same-origin file loaded first in
+  `index.html` (no hash needed). The e2e test serves the page with that CSP, stops the app from
+  loading and checks that the first animation frame is already dark on a light OS; it fails
+  without the script. In dev `main.tsx` also runs before the first paint, so the no-flash test of
+  a full load passes either way; the CSP test is the one that proves the script.
+- Cache: `lib/display.ts` keeps `{theme, locale}` under `gatherx.display`; the shell applies the
+  API's values and refreshes the copy; sign-out clears it and goes back to the OS theme and the
+  browser language. A session that expires keeps the copy until the next sign-in (PLAN.md).
+- `/settings` on phone is the section list; from 768 px it opens Account (one `matchMedia` check
+  at render).
+- Home area: `HomeAreaPicker` in `AreaPicker.tsx` (areas only, Save home area confirms). After a
+  save the session is updated and recommendations are fetched again; the API already makes a new
+  snapshot because the home area is in the reuse key.
+- For You's area: a link to `/settings/account` whose `aria-label` carries the full name; the
+  visible text is the area name on phone and "State · Area" from 768 px.
+- Screenshot review fixed three things: `rounded-3xl` is not in the radius scale (square
+  corners), list rows showed below the sticky Save button, and the area name was cut off at 768 px.
+- Checks: 315 backend (11 new), 480 web unit, 116 e2e (11 new); initial JS 215.03 kB gzip
+  (212.70 before), Settings chunk 3.10 kB, CSS 10.76 kB, theme-init.js 770 bytes.

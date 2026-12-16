@@ -85,7 +85,7 @@ frontend/shared/
 | Calendar | `/calendar?view=&date=` | W5 |
 | Profile (share URL) | `/u/:username?tab=groups|history|stats`, `/u/:username/edit` | W6 |
 | History | `/history?filter=` | W6 |
-| Settings (modal) | `/settings/account|dashboard|appearance|security|language` | W1 to W7 |
+| Settings (page) | `/settings`, `/settings/account|dashboard|appearance|security|language` | W1 to W7 |
 | Check-in | `/checkin/:token` | W8 |
 | Admin | `/admin/*` (admin or researcher) | W8 |
 | Service status (operations page) | `/status` | existing (kept in T-W1.01) |
@@ -100,8 +100,11 @@ map venue picker -> removed (area + venue fields).
 ## 5. State and data
 
 - Query keys `[feature, entity, params]`, only in `api.ts`. Cursor lists via `useInfiniteQuery`.
-- RSVP is never optimistic. Optimistic only: mute, mark read, category reorder, chat pending bubble
-  (`client_message_id`).
+- RSVP is never optimistic. Optimistic only: mute, mark read, category reorder, theme and language
+  (rolled back on failure), chat pending bubble (`client_message_id`).
+- Theme and language: `GET/PATCH /users/me/settings` is the source of truth; a copy in local
+  storage (`lib/display.ts`, cleared on sign-out) lets `public/theme-init.js`, a same-origin script
+  in `index.html`, set them before the first paint (T-W1.07).
 - Invalidate on RSVP change: activity detail, lists, calendar, chats. On activity edit: detail,
   calendar, chat header.
 - Impressions: discovery cards report view (50% visible 1 s) and click in batches to
@@ -175,8 +178,11 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
   min players default 80%, I will play = `host_plays`, waitlist 0 to 50 default 10, level 1 to 5);
   Price (Free or Paid RM 1 to 500 as `fee_minor_units`, payment note); Visibility. Footer: Save draft
   (local), Create. Success: `/chat/:slug` + ShareDialog.
-- **SettingsDialog**: nav + content. Account (info, username, email, password, deactivate),
-  Dashboard, Appearance, Security and privacy (MFA, sessions, visibility), Language.
+- **Settings page** (`/settings/:section`, owner 2026-12-16; was SettingsDialog): section nav
+  beside the section from 768 px; on phone `/settings` lists the sections and each opens its own
+  screen with a way back. Account (home area in T-W1.07; info, username, email, password,
+  deactivate later), Dashboard, Appearance, Security and privacy (MFA, sessions, visibility),
+  Language. A section appears with the task that builds it.
 - **ChatRoom**: pinned activity strip (date, place, price, reminder); info panel Add, Mute,
   Remind, Leave activity. The composer can start a poll (question, 2 to 6 options, optional
   deadline).

@@ -70,7 +70,7 @@ language follow the OS and browser until T-W1.07 stores them.
 
 | ID | Task | Reuse | Acceptance |
 |---|---|---|---|
-| T-W1.07 | Settings shell | | (login QR moved to T-W1.08) `/settings/:section` modal; Appearance and Language saved to `user_settings`; For You's area label on phone shows only the area name (for example Petaling Jaya), with the full name in `aria-label` (owner, 2026-12-16) |
+| T-W1.07 | Settings shell | | (login QR moved to T-W1.08) `/settings/:section` page (owner, 2026-12-16; was a modal); Appearance and Language saved to `user_settings`; For You's area label on phone shows only the area name (for example Petaling Jaya), with the full name in `aria-label` (owner, 2026-12-16) |
 
 Exit (Playwright): switch theme and language, reload `/settings/appearance`.
 

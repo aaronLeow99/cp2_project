@@ -15,15 +15,16 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
-  W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11).
+  W1 done except T-W1.07 (settings shell, moved after W2 by the owner on 2026-12-11), now in
+  review ([ExecPlan](docs/plans/t-w1.07.md)).
   T-W2.01, T-W2.02 (For You backend) and T-W2.03 (cards and For You page,
   `docs/plans/t-w2.03.md`) are complete.
   T-W2.07 hardening and its follow-up checks are complete ([ExecPlan](docs/plans/t-w2.07.md)).
   T-W2.06 activity page is complete (PR #8, [ExecPlan](docs/plans/t-w2.06.md)).
   T-W2.04 Explore is complete (PR #9, [ExecPlan](docs/plans/t-w2.04.md)). The system CJK fonts
-  task is complete (PR #10). T-W2.05 Search and area filter is in review
-  ([ExecPlan](docs/plans/t-w2.05.md)). Inactive categories is in the backlog (owner, 2026-12-16).
-  Next after the owner merges: T-W1.07 (settings shell).
+  task is complete (PR #10). T-W2.05 Search and area filter is complete (PR #11), so W2 is done.
+  Inactive categories is in the backlog (owner, 2026-12-16).
+  Next after the owner merges T-W1.07: W3 (T-W3.01 create dialog).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -179,8 +180,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   onboarding and status routes; 241.30 kB before). For You is eager as the signed-in landing page. CI's web job runs `pnpm --filter web size` (fails above 250 kB, WA §14);
   every new page is a lazy route.
 - T-W1.06 notes: `username_changed_at` stays NULL on the first set (T-W6.05 decides the 30-day rule).
-  `user_settings` defaults `locale` to `en`: T-W1.07 must write the current UI language when it
-  creates a row. Shared schema tests live in `frontend/web/src/lib/schemas.test.ts`, like the
+  Shared schema tests live in `frontend/web/src/lib/schemas.test.ts`, like the
   i18n guards. Sign-up, verification in Mailpit and onboarding on the real stack: T-W8.07.
 - T-W1.10 notes: contracts live in `backend/pyproject.toml` `[tool.importlinter]`; a new module
   or top-level package fails `lint-imports` until it is placed in a layer. The network contract
@@ -200,7 +200,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - T-W2.06: `/a/:slug` is signed-in only until T-W3.05 (owner, Q1; web AGENTS rule 13).
   web_architecture §11 still describes it as a public page; T-W3.05 makes that true.
 - T-W2.05: `GET /recommendations` takes no area parameter; it always uses the stored home area.
-  So For You shows the home area read-only, and changing it waits for T-W1.07 (owner, Q3).
+  So For You shows the home area read-only; it is changed in Settings › Account (T-W1.07).
+- T-W1.07: no CSP is deployed yet (T-W7.05). `public/theme-init.js` must stay a same-origin file:
+  the planned `default-src 'self'` refuses inline scripts. A session that expires (rather than a
+  sign-out) keeps the cached theme and language on the sign-in page until the next sign-in.
 - T-W2.05: `GET /regions` returns no area centroids (the database has them), so the web cannot
   fall back to an area centroid without an API change.
 
@@ -214,8 +217,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
-W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.07 done | T-W2.06 done | T-W2.04 done | T-W2.05 review
-then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
+W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.07 done | T-W2.06 done | T-W2.04 done | T-W2.05 done
+then            T-W1.07 review (settings page, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
@@ -314,7 +317,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-11 | T-W2.02 | ADR 0014, pins, v0 ranker, candidate snapshots, events; 266 backend, 340 web, 60 e2e; 189.67 kB | T-W2.03
 2026-12-11 | T-W2.03 | ActivityCard, For You sections/tabs, next games, view/click events, exclusions (chronological-v1); 268 backend, 373 web, 69 e2e; 206.88 kB | T-W2.06
 2026-12-11 | fix     | INV-03: per-user advisory lock in join, 50/50 runs; 273 backend | T-W2.06 plan
 2026-12-11 | tests   | Throwaway test database, scoped assertions, spec stops deleting tokens; 273 backend | T-W2.06 plan
@@ -324,4 +326,5 @@ date       | task    | result                                                   
 2026-12-16 | T-W2.04 | Explore: All and pinned tabs, URL filters in Kuala Lumpur days, Hosting/Joined tags, pins dialog (Move up/down), See all; 449 web, 95 e2e; 211.18 kB | Owner merge, then CJK fonts
 2026-12-16 | CJK fonts | Noto Sans SC removed, system CJK fonts; zh-CN pages download no CJK font, CSS 61.20 -> 10.34 kB gzip; 453 web, 96 e2e; 211.44 kB | Owner merge, then inactive categories
 2026-12-16 | T-W2.05 | Search (titles, Enter only, 2-80 chars), area picker (state, whole state, area) on Explore and Search, shared filter row, search-term log tests; 304 backend, 460 web, 105 e2e; 212.70 kB | Owner merge, then T-W1.07
+2026-12-16 | T-W1.07 | Settings page (Account home area, Appearance, Language), GET/PATCH /users/me/settings, theme-init.js before the first paint, For You area link; 315 backend, 480 web, 116 e2e; 215.03 kB | Owner merge, then W3
 ```
