@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { server } from "../../test/server";
 import { CreateFailure } from "./api";
 import { clearDraft, EMPTY_VALUES, readDraft, writeDraft, type LocalDraft } from "./draft";
-import { createAndPublish, toInstant } from "./publish";
+import { createAndPublish, placeLine, toInstant } from "./publish";
 
 const CSRF = "test-csrf-token";
 const NOW = new Date("2026-12-17T02:00:00Z"); // 10:00 in Kuala Lumpur
@@ -260,5 +260,17 @@ describe("createAndPublish", () => {
     );
     expect(failed).toMatchObject({ code: "RSVP_TIME_CONFLICT", key: "activity:create.overlap" });
     expect(calls.reads).toBe(0);
+  });
+});
+
+describe("placeLine", () => {
+  it("names the area once", () => {
+    expect(placeLine("Court One", "12 Jalan SS2/24, Petaling Jaya", "Petaling Jaya")).toBe(
+      "Court One, 12 Jalan SS2/24, Petaling Jaya",
+    );
+    expect(placeLine("Court One", "12 Jalan SS2/24", "Petaling Jaya")).toBe(
+      "Court One, 12 Jalan SS2/24, Petaling Jaya",
+    );
+    expect(placeLine("", "", "Petaling Jaya")).toBe("Petaling Jaya");
   });
 });

@@ -8,6 +8,7 @@ import { useAppTranslation } from "../../../lib/i18n";
 import { formatDay, formatTime, formatTimeRange } from "../../../lib/time";
 import { isCategoryCode, type Category } from "../../activities/api";
 import { toInstant } from "../publish";
+import { placeLine } from "../publish";
 
 function useCategoryName(category: Category | undefined): string {
   const { t } = useAppTranslation();
@@ -99,7 +100,7 @@ export function CreateSummary({
     ],
     [
       t("activity:create.summary.where"),
-      [values.venue.trim(), values.address.trim(), areaName].filter(Boolean).join(", "),
+      placeLine(values.venue.trim(), values.address.trim(), areaName),
     ],
     [
       t("activity:create.summary.spots"),

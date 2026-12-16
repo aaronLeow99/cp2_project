@@ -100,3 +100,9 @@ export async function createAndPublish(
     throw cause;
   }
 }
+
+/** Venue, address and area, without the area again when the address already ends with it. */
+export function placeLine(venue: string, address: string, area: string): string {
+  const repeated = area !== "" && address.toLowerCase().endsWith(area.toLowerCase());
+  return [venue, address, repeated ? "" : area].filter(Boolean).join(", ");
+}
