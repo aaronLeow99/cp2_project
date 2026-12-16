@@ -177,6 +177,30 @@ test("tabs and cards are reachable by keyboard", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Friday night futsal/ })).toBeFocused();
 });
 
+for (const [tab, name] of [
+  ["nearby", "Nearby"],
+  ["thisWeekend", "This weekend"],
+  ["free", "Free only"],
+] as const) {
+  test(`at 375px the ${tab} tab opened from the URL is inside the tab list`, async ({ page }) => {
+    await mockBackend(page);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/?tab=${tab}`);
+    const active = page.getByRole("tab", { name, exact: true });
+    await expect(active).toHaveAttribute("aria-selected", "true");
+    const list = page.getByRole("tablist");
+    await expect
+      .poll(async () => {
+        const [outer, inner] = await Promise.all([list.boundingBox(), active.boundingBox()]);
+        if (!outer || !inner) return false;
+        return inner.x >= outer.x - 0.5 && inner.x + inner.width <= outer.x + outer.width + 0.5;
+      })
+      .toBe(true);
+    // Only the list scrolled sideways; the page did not.
+    expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  });
+}
+
 for (const width of [375, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`For You has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
