@@ -29,8 +29,8 @@ import { formatBadge, formatTime, weekendRange } from "../lib/time";
  * / (signed in): For You, following the layout sample's For You screen (T-W2.03). The For You
  * tab shows "Picked for you" (GET /recommendations) and one section per pinned category; the
  * other tabs list the home area's activities; each category section links to Explore ("See all").
- * The search field opens /search (T-W2.05); the home area stays read-only until settings
- * (T-W1.07). "Short a player?" arrives with activity creation (W3).
+ * The search field opens /search (T-W2.05). The home area is shown, not changed here: it links to
+ * Settings (T-W1.07). "Short a player?" arrives with activity creation (W3).
  */
 
 const TABS = ["forYou", "nearby", "thisWeekend", "free"] as const;
@@ -51,14 +51,19 @@ function isTab(value: string | null): value is Tab {
   return TABS.some((tab) => tab === value);
 }
 
-/** The home area as "State · Area", or null until the profile and regions load. */
-function useHomeArea(): { id: string | undefined; label: string | null } {
+/** The home area as "Area" and "State · Area", or null until the profile and regions load. */
+function useHomeArea(): {
+  id: string | undefined;
+  label: { short: string; full: string } | null;
+} {
   const session = useSession();
   const regions = useRegions();
   const id = session.data?.home_area_id ?? undefined;
   const area = regions.data?.find((region) => region.id === id);
   const state = regions.data?.find((region) => region.id === area?.parent_id);
-  const label = area ? (state ? `${state.name} · ${area.name}` : area.name) : null;
+  const label = area
+    ? { short: area.name, full: state ? `${state.name} · ${area.name}` : area.name }
+    : null;
   return { id, label };
 }
 
@@ -402,7 +407,8 @@ export function ForYouRoute() {
   const requested = params.get("tab");
   const tab: Tab = isTab(requested) ? requested : "forYou";
   const home = useHomeArea();
-  const area = home.label ?? t("home:region");
+  const country = t("home:region");
+  const area = home.label ?? { short: country, full: country };
 
   const selectTab = (value: string) => {
     if (!isTab(value)) return;
@@ -428,12 +434,16 @@ export function ForYouRoute() {
             void navigate(term ? `/search?${new URLSearchParams({ q: term })}` : "/search")
           }
         />
-        {/* The home area as text: changing it waits for settings (T-W1.07, owner 2026-12-16). */}
-        <p className="flex h-12 items-center gap-2 rounded-full border border-input bg-surface px-5 text-sm font-semibold text-text md:h-11">
-          <MapPin aria-hidden="true" className="size-4" />
-          <span className="sr-only">{t("home:regionLabel")}: </span>
-          {area}
-        </p>
+        {/* Not changed here: a link to Settings; on phone only the area name (owner, T-W1.07). */}
+        <Link
+          to="/settings/account"
+          aria-label={t("home:areaLink", { label: t("home:regionLabel"), area: area.full })}
+          className="flex h-12 min-w-0 items-center gap-2 rounded-full border border-input bg-surface px-5 text-sm font-semibold text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-11"
+        >
+          <MapPin aria-hidden="true" className="size-4 shrink-0" />
+          <span className="truncate md:hidden">{area.short}</span>
+          <span className="hidden truncate md:inline">{area.full}</span>
+        </Link>
       </div>
 
       <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
@@ -452,12 +462,12 @@ export function ForYouRoute() {
             ))}
           </TabsList>
           <TabsContent value="forYou" className="mt-8 flex flex-col gap-10">
-            <PickedSection area={area} onSeeNearby={() => selectTab("nearby")} />
+            <PickedSection area={area.full} onSeeNearby={() => selectTab("nearby")} />
             <PinnedSections areaId={home.id} />
           </TabsContent>
           {(["nearby", "thisWeekend", "free"] as const).map((key) => (
             <TabsContent key={key} value={key} className="mt-8">
-              <Feed tab={key} areaId={home.id} area={area} />
+              <Feed tab={key} areaId={home.id} area={area.full} />
             </TabsContent>
           ))}
         </Tabs>
