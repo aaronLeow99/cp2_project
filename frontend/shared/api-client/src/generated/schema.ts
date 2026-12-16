@@ -557,6 +557,24 @@ export interface paths {
         patch: operations["patch_settings_api_v1_users_me_settings_patch"];
         trace?: never;
     };
+    "/api/v1/venues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Venues */
+        get: operations["list_venues_api_v1_venues_get"];
+        put?: never;
+        /** Create Venue */
+        post: operations["create_venue_api_v1_venues_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -626,6 +644,8 @@ export interface components {
             max_players: number;
             /** Min Players */
             min_players: number;
+            /** Payment Note */
+            payment_note?: string | null;
             /**
              * Skill Max
              * @default 5
@@ -646,6 +666,12 @@ export interface components {
             venue?: components["schemas"]["VenueInput"] | null;
             /** Venue Id */
             venue_id?: string | null;
+            /**
+             * Visibility
+             * @default public
+             * @constant
+             */
+            visibility: "public";
             /**
              * Waitlist Capacity
              * @default 0
@@ -742,6 +768,8 @@ export interface components {
             organiser_id: string;
             /** Organiser Name */
             organiser_name: string;
+            /** Payment Note */
+            payment_note: string | null;
             /** Public Slug */
             public_slug: string;
             /**
@@ -765,6 +793,11 @@ export interface components {
             venue: components["schemas"]["VenueView"];
             /** Version */
             version: number;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "public" | "unlisted" | "invite_only";
             /**
              * Waitlist Capacity
              * @default 0
@@ -970,6 +1003,11 @@ export interface components {
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];
         };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** HomePoint */
         HomePoint: {
             /** Latitude */
@@ -1105,6 +1143,16 @@ export interface components {
             /** Username */
             username?: string | null;
         };
+        /** PublishRequest */
+        PublishRequest: {
+            /**
+             * Host Plays
+             * @default false
+             */
+            host_plays: boolean;
+            /** Version */
+            version: number;
+        };
         /** Readiness */
         Readiness: {
             /**
@@ -1191,7 +1239,8 @@ export interface components {
         };
         /**
          * RegionView
-         * @description A seeded region; centroids stay server-side (RQ1 distance only).
+         * @description A seeded region. Its centroid is not listed here, but `VenueView` returns the area
+         *     centroid as the coordinates of a venue whose address the viewer cannot see (INV-20).
          */
         RegionView: {
             /** Code */
@@ -1337,6 +1386,31 @@ export interface components {
              */
             token_type: "bearer";
         };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
+        /** VenueCreate */
+        VenueCreate: {
+            /** Address */
+            address: string;
+            /**
+             * Area Id
+             * Format: uuid
+             */
+            area_id: string;
+            /** Name */
+            name: string;
+        };
         /** VenueInput */
         VenueInput: {
             /** Address */
@@ -1345,6 +1419,23 @@ export interface components {
             latitude: number;
             /** Longitude */
             longitude: number;
+            /** Name */
+            name: string;
+        };
+        /** VenueSuggestion */
+        VenueSuggestion: {
+            /** Address */
+            address: string;
+            /**
+             * Area Id
+             * Format: uuid
+             */
+            area_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Name */
             name: string;
         };
@@ -1944,7 +2035,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VersionRequest"];
+                "application/json": components["schemas"]["PublishRequest"];
             };
         };
         responses: {
@@ -3774,6 +3865,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_venues_api_v1_venues_get: {
+        parameters: {
+            query: {
+                area_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueSuggestion"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_venue_api_v1_venues_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueSuggestion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

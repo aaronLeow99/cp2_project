@@ -44,6 +44,17 @@
             "title": "Min Players",
             "type": "integer"
           },
+          "payment_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Note"
+          },
           "skill_max": {
             "default": 5,
             "maximum": 2147483647.0,
@@ -89,6 +100,12 @@
               }
             ],
             "title": "Venue Id"
+          },
+          "visibility": {
+            "const": "public",
+            "default": "public",
+            "title": "Visibility",
+            "type": "string"
           },
           "waitlist_capacity": {
             "default": 0,
@@ -397,6 +414,17 @@
             "title": "Organiser Name",
             "type": "string"
           },
+          "payment_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Note"
+          },
           "public_slug": {
             "title": "Public Slug",
             "type": "string"
@@ -435,6 +463,15 @@
             "title": "Version",
             "type": "integer"
           },
+          "visibility": {
+            "enum": [
+              "public",
+              "unlisted",
+              "invite_only"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          },
           "waitlist_capacity": {
             "default": 0,
             "maximum": 2147483647.0,
@@ -454,6 +491,8 @@
           "ends_at",
           "min_players",
           "max_players",
+          "visibility",
+          "payment_note",
           "id",
           "public_slug",
           "confirmed_count",
@@ -948,6 +987,19 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
       "HomePoint": {
         "additionalProperties": false,
         "properties": {
@@ -1324,6 +1376,27 @@
         "title": "ProfilePatch",
         "type": "object"
       },
+      "PublishRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "host_plays": {
+            "default": false,
+            "title": "Host Plays",
+            "type": "boolean"
+          },
+          "version": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "PublishRequest",
+        "type": "object"
+      },
       "Readiness": {
         "properties": {
           "db": {
@@ -1496,7 +1569,7 @@
         "type": "object"
       },
       "RegionView": {
-        "description": "A seeded region; centroids stay server-side (RQ1 distance only).",
+        "description": "A seeded region. Its centroid is not listed here, but `VenueView` returns the area\ncentroid as the coordinates of a venue whose address the viewer cannot see (INV-20).",
         "properties": {
           "code": {
             "title": "Code",
@@ -1842,6 +1915,73 @@
         "title": "TokenPair",
         "type": "object"
       },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VenueCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "area_id": {
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area_id",
+          "name",
+          "address"
+        ],
+        "title": "VenueCreate",
+        "type": "object"
+      },
       "VenueInput": {
         "additionalProperties": false,
         "properties": {
@@ -1875,6 +2015,39 @@
           "longitude"
         ],
         "title": "VenueInput",
+        "type": "object"
+      },
+      "VenueSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "area_id": {
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area_id",
+          "name",
+          "address",
+          "id"
+        ],
+        "title": "VenueSuggestion",
         "type": "object"
       },
       "VenueView": {
@@ -2945,7 +3118,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VersionRequest"
+                "$ref": "#/components/schemas/PublishRequest"
               }
             }
           },
@@ -5432,6 +5605,102 @@
         "summary": "Patch Settings",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/venues": {
+      "get": {
+        "operationId": "list_venues_api_v1_venues_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "area_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Area Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VenueSuggestion"
+                  },
+                  "title": "Response List Venues Api V1 Venues Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Venues",
+        "tags": [
+          "activities"
+        ]
+      },
+      "post": {
+        "operationId": "create_venue_api_v1_venues_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueSuggestion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Venue",
+        "tags": [
+          "activities"
         ]
       }
     },
