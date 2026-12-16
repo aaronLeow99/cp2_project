@@ -19,7 +19,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   T-W2.01, T-W2.02 (For You backend) and T-W2.03 (cards and For You page,
   `docs/plans/t-w2.03.md`) are complete.
   T-W2.07 hardening and its follow-up checks are complete ([ExecPlan](docs/plans/t-w2.07.md)).
-  Next: **T-W2.06** activity page, then T-W2.04 and T-W2.05.
+  Next: **T-W2.06** activity page, then the system CJK fonts task, then T-W2.04 and T-W2.05.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -214,6 +214,14 @@ W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      frozen until W8 done (rebuild from finished web)
 ```
+
+Small tasks (owner, 2026-12-16)
+
+- System CJK fonts, after T-W2.06: todo. Remove the Noto Sans SC web font; Chinese uses system
+  fonts (PingFang SC, Noto Sans CJK SC, Microsoft YaHei); update the type line in ui-spec to match.
+  Acceptance: the Chinese sign-in page and the signed-in home download no CJK font; the PR states
+  the CSS size reduction and has screenshots in en, zh-CN and ms at iPhone, Android and Windows
+  widths.
 
 ## Backend, research and app tasks
 
