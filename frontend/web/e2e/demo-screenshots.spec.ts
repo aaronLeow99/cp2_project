@@ -10,7 +10,7 @@ import {
 } from "@playwright/test";
 
 /*
- * Review screenshots of For You with the local demo data (T-W2.03). Not run in CI. Needs the
+ * Review screenshots of For You and Activity details with local demo data (T-W2.03 and T-W2.06). Not run in CI. Needs the
  * compose services and an API with the demo seed's database:
  *   DEMO_SCREENSHOTS=1 pnpm --filter web exec playwright test e2e/demo-screenshots.spec.ts
  * The page talks to the API through the Vite proxy (port 8000). DEMO_API_ORIGIN (for example
@@ -34,6 +34,8 @@ const apiOrigin = process.env.DEMO_API_ORIGIN;
 const username = `shot_${Date.now().toString(36)}`;
 const password = `Demo-${Date.now()}-screens`;
 let session: Awaited<ReturnType<BrowserContext["storageState"]>>;
+let memberSlug: string | undefined;
+let nonMemberSlug: string | undefined;
 
 /** Sends the page's API calls to DEMO_API_ORIGIN when set (cookies are not port-specific). */
 async function forward(context: BrowserContext) {
@@ -47,10 +49,10 @@ async function forward(context: BrowserContext) {
   await context.route("**/health/**", pass);
 }
 
-async function newContext(browser: Browser, width: number, scheme: string) {
+async function newContext(browser: Browser, width: number, scheme: string, phoneHeight = 812) {
   const context = await browser.newContext({
     storageState: session,
-    viewport: { width, height: width < 768 ? 812 : 900 },
+    viewport: { width, height: width < 768 ? phoneHeight : 900 },
     colorScheme: scheme as "light" | "dark",
     reducedMotion: "reduce",
   });
@@ -143,6 +145,29 @@ test.beforeAll(async ({ browser }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
   session = await context.storageState();
+  const [activities, rsvps] = (await page.evaluate(async () => {
+    const list = async (url: string) => (await fetch(url)).json();
+    return Promise.all([
+      list("/api/v1/activities?limit=100"),
+      list("/api/v1/users/me/rsvps?upcoming=true"),
+    ]);
+  })) as [
+    {
+      items: {
+        id: string;
+        public_slug: string;
+        maps_url: string | null;
+        min_players: number;
+        confirmed_count: number;
+      }[];
+    },
+    { items: { activity_id: string }[] },
+  ];
+  const joined = new Set(rsvps.items.map((item) => item.activity_id));
+  memberSlug = activities.items.find((item) => joined.has(item.id) && item.maps_url)?.public_slug;
+  const unjoined = activities.items.filter((item) => !joined.has(item.id) && !item.maps_url);
+  nonMemberSlug = (unjoined.find((item) => item.confirmed_count < item.min_players) ?? unjoined[0])
+    ?.public_slug;
   await context.unrouteAll({ behavior: "ignoreErrors" });
   await context.close();
 });
@@ -171,6 +196,36 @@ for (const scheme of SCHEMES) {
         });
         await context.unrouteAll({ behavior: "ignoreErrors" });
         await context.close();
+      });
+    }
+
+    for (const mode of ["member", "non-member"] as const) {
+      test(`activity details ${mode} ${width} ${scheme}`, async ({ browser }) => {
+        const slug = mode === "member" ? memberSlug : nonMemberSlug;
+        expect(slug, "A matching seeded activity is required").toBeTruthy();
+        const context = await newContext(browser, width, scheme, 1100);
+        try {
+          const page = await context.newPage();
+          await page.goto(`/a/${slug}`);
+          const details = page.getByRole("article");
+          await expect(details.getByRole("heading", { level: 1 })).toBeVisible();
+          await expect(details.getByRole("link", { name: "Open in Google Maps" })).toHaveCount(
+            mode === "member" ? 1 : 0,
+          );
+          if (mode === "member") {
+            await expect(details.getByRole("heading", { name: "Your place" })).toBeVisible();
+          } else {
+            await expect(details.getByText("Approximate area")).toBeVisible();
+          }
+          await page.waitForLoadState("networkidle");
+          await page.screenshot({
+            path: path.join(dir, `activity-${mode}-${width}-${scheme}.png`),
+            fullPage: true,
+          });
+        } finally {
+          await context.unrouteAll({ behavior: "ignoreErrors" });
+          await context.close();
+        }
       });
     }
 

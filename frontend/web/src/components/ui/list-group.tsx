@@ -42,6 +42,8 @@ type ListRowProps = Omit<ComponentProps<"button">, "children"> & {
   chevron?: boolean;
   /** Render the only child (a router Link or `DropdownMenuRowItem`) as the row. */
   asChild?: boolean;
+  /** Display a fact without adding a button or a keyboard stop. */
+  staticRow?: boolean;
   children?: ReactNode;
 };
 
@@ -51,6 +53,7 @@ export function ListRow({
   value,
   chevron = false,
   asChild = false,
+  staticRow = false,
   disabled = false,
   className,
   onClick,
@@ -63,6 +66,30 @@ export function ListRow({
     if (disabled) event.preventDefault();
     else onClick?.(event);
   }
+  const body = (
+    <>
+      <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.8} />
+      <span
+        data-slot="list-row-body"
+        className="flex min-h-12 min-w-0 flex-1 items-center gap-3 self-stretch py-3 pr-4"
+      >
+        <span className="min-w-0 flex-1 break-words">{label}</span>
+        {value !== undefined && " "}
+        {value !== undefined && <span className="shrink-0 text-sm text-text-muted">{value}</span>}
+        {chevron && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />}
+      </span>
+    </>
+  );
+  if (staticRow) {
+    return (
+      <div
+        data-slot="list-row"
+        className={cn(ROW, "select-text hover:bg-transparent active:bg-transparent", className)}
+      >
+        {body}
+      </div>
+    );
+  }
   return (
     <Component
       data-slot="list-row"
@@ -74,16 +101,7 @@ export function ListRow({
       onClick={click}
       {...props}
     >
-      <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.8} />
-      <span
-        data-slot="list-row-body"
-        className="flex min-h-12 min-w-0 flex-1 items-center gap-3 self-stretch py-3 pr-4"
-      >
-        <span className="min-w-0 flex-1 break-words">{label}</span>
-        {value !== undefined && " "}
-        {value !== undefined && <span className="shrink-0 text-sm text-text-muted">{value}</span>}
-        {chevron && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />}
-      </span>
+      {body}
       <Slottable>{children}</Slottable>
     </Component>
   );

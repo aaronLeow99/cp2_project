@@ -55,6 +55,7 @@ import {
   TooltipTrigger,
 } from "../../../components/ui/tooltip";
 import type { Schemas } from "../../../lib/api";
+import { ActivityDetails } from "../../activities/components/ActivityDetails";
 import { initI18n, useAppTranslation } from "../../../lib/i18n";
 import { applyTheme, currentTheme, type ThemePreference } from "../../../lib/theme";
 
@@ -134,6 +135,8 @@ const CARD_SAMPLES = (
     id: `sample-activity-${index}`,
     public_slug: `Sample0${index}xy`.slice(0, 10),
     organiser_id: "fixture-1",
+    organiser_name: "Aisyah Harun",
+    maps_url: null,
     category_id: category.id,
     title,
     description: "",
@@ -176,6 +179,58 @@ function CardSamples({ theme }: { theme: "light" | "dark" }) {
         ))}
       </div>
     </div>
+  );
+}
+
+const DETAIL_STATES = ["Non-member", "Member", "Full", "Cancelled", "Ended"] as const;
+
+function DetailSample() {
+  const [sample, setSample] = useState(0);
+  const { activity, category } = CARD_SAMPLES[1];
+  const [start] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 2);
+    return date;
+  });
+  const end = new Date(start.getTime() + 3_600_000);
+  const member = sample === 1;
+  return (
+    <>
+      <label className="flex items-center gap-3">
+        Example
+        <select
+          className="rounded-md border border-border bg-surface p-2 text-text"
+          value={sample}
+          onChange={(event) => setSample(Number(event.target.value))}
+        >
+          {DETAIL_STATES.map((label, index) => (
+            <option key={label} value={index}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <ActivityDetails
+        activity={{
+          ...activity,
+          starts_at: start.toISOString(),
+          ends_at: end.toISOString(),
+          confirmed_count: sample === 2 ? 8 : 6,
+          min_players: 8,
+          max_players: 8,
+          status: sample === 3 ? "cancelled" : sample === 4 ? "completed" : "published",
+          maps_url: member ? "https://www.google.com/maps/search/?api=1&query=Sample+venue" : null,
+          venue: {
+            ...activity.venue,
+            address: member ? "Sample court, Jalan Cheras" : null,
+            location_precision: member ? "exact" : "area",
+          },
+        }}
+        category={category}
+        area="Cheras"
+        place={member ? { status: "confirmed", offer_expires_at: null } : null}
+      />
+    </>
   );
 }
 
@@ -526,6 +581,10 @@ export function UiGallery() {
             <CardSamples theme="light" />
             <CardSamples theme="dark" />
           </div>
+        </Section>
+
+        <Section title="Activity details">
+          <DetailSample />
         </Section>
 
         <Section title="Overlays">

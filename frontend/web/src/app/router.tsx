@@ -67,7 +67,18 @@ export const routes: RouteObject[] = [
           {
             element: <RequireOnboarded />,
             children: [
-              { element: <AppShell />, children: [{ path: "/", element: <ForYouRoute /> }] },
+              {
+                element: <AppShell />,
+                children: [
+                  { path: "/", element: <ForYouRoute /> },
+                  {
+                    path: "/a/:slug",
+                    lazy: async () => ({
+                      Component: (await import("../routes/ActivityRoute")).ActivityRoute,
+                    }),
+                  },
+                ],
+              },
             ],
           },
         ],
