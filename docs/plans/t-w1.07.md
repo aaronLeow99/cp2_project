@@ -1,6 +1,6 @@
 # T-W1.07 Settings shell
 
-**Waiting for owner answers (questions at the end).** Scope:
+**Approved by the owner on 2026-12-16 (answers at the end).** Scope:
 - **Web roadmap, T-W1.07:** `/settings/:section`, with Appearance and Language saved to `user_settings`.
   - Exit: switch the theme and the language, then reload `/settings/appearance`.
 - **Added by the owner (2026-12-16):**
@@ -129,3 +129,27 @@
    - (b) It becomes a link to `/settings/account` with `aria-label="Your area: Selangor · Petaling Jaya. Change in Settings"`. You said the label is read-only on For You; this would still not change the area on the page.
    - **Recommendation: (a)**, unless you want a way to Settings from For You.
 8. **Saving.** **Recommendation:** save at once, with no Save button, and roll back on error (see "Saving" above). Or do you want a Save button?
+
+## Owner answers (2026-12-16)
+
+1. A page in the shell, `/settings/:section`; web_architecture follows.
+2. Account (home area only), Appearance and Language. Other sections are not shown. Account shows
+   no display name, username or email.
+3. (a): `locale: null` without a row; the first write sends the language currently shown.
+4. (b): theme and language cached in local storage, cleared on sign-out, the API is the source of
+   truth. No flash on reload: a small script in `index.html` runs before React and sets the theme.
+   If the CSP refuses inline scripts, allow it by hash or make it a small same-origin file; never
+   loosen the CSP. An e2e test proves that with a light OS and Dark chosen, the first frame is dark.
+5. After sign-out: OS theme and browser language.
+6. The T-W2.05 area picker, areas only.
+7. (b): For You's area label is a link to `/settings/account`; on phone it shows only the area
+   name, with the full name in `aria-label`. For You itself still cannot change the area.
+8. Save at once, roll back and show the error beside the control on failure. The home area saves
+   only after it is confirmed in the picker.
+- Prototype use approved as listed in the conversation: follow its two-column layout, theme cards,
+  language options with EN / 文 / MS marks and the time-zone note, and the Account "Home area"
+  row; not its accent colour, other sections, account extras, `light` default, settings-page
+  sign-out (sign-out stays in the avatar menu) or code and fonts.
+- Screenshots also cover the phone's section list and a section screen.
+
+## Decision and progress log
