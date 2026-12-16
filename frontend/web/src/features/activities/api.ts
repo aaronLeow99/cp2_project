@@ -38,6 +38,7 @@ export interface ActivityFilters {
 
 export const activityKeys = {
   categoryPrefs: ["category-prefs"] as const,
+  detail: (slug: string) => ["activity", slug] as const,
   list: (filters: ActivityFilters, limit: number) => ["activities", filters, limit] as const,
 };
 
@@ -52,6 +53,21 @@ export async function listActivities(
   });
   if (!data) throw new AppError("errors:home.listFailed");
   return data;
+}
+
+export function useActivity(slug: string) {
+  return useQuery({
+    queryKey: activityKeys.detail(slug),
+    queryFn: async () => {
+      const { data, response } = await api.GET("/api/v1/activities/{activity_id}", {
+        params: { path: { activity_id: slug } },
+      });
+      if (response.status === 404) return null;
+      if (!data) throw new AppError("activity:loadFailed");
+      return data;
+    },
+    staleTime: 30_000,
+  });
 }
 
 /** The first `limit` activities matching the filters (For You category sections). */

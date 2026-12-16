@@ -18,3 +18,17 @@ export async function listUpcomingRsvps(limit: number): Promise<MyRsvp[]> {
 export function useUpcomingRsvps(limit: number) {
   return useQuery({ queryKey: rsvpKeys.upcoming(limit), queryFn: () => listUpcomingRsvps(limit) });
 }
+
+/** Read just the signed-in viewer's RSVP, including a past one. */
+export function useMyRsvpFor(activityId: string) {
+  return useQuery({
+    queryKey: ["rsvps", "activity", activityId],
+    queryFn: async () => {
+      const { data } = await api.GET("/api/v1/users/me/rsvps", {
+        params: { query: { activity_id: activityId, limit: 1 } },
+      });
+      if (!data) throw new AppError("activity:placeFailed");
+      return data.items[0] ?? null;
+    },
+  });
+}
