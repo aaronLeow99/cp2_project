@@ -1,8 +1,9 @@
-import { MapPin, Plus } from "lucide-react";
+import { MapPin, Plus, SlidersHorizontal } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
 import { Button } from "../components/ui/button";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "../components/ui/sheet";
 import { Skeleton } from "../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
@@ -20,8 +21,8 @@ import {
   presetOf,
   readExploreParams,
   toActivityFilters,
+  type Day,
   type Price,
-  type When,
 } from "../features/activities/explore-filters";
 import { useViewerRoles } from "../features/activities/hooks/useViewerRole";
 import { useSession } from "../features/auth/api";
@@ -34,7 +35,8 @@ import { useAppTranslation } from "../lib/i18n";
  * category, area, day and price. Everything lives in the URL (web_architecture section 4), so
  * reload, back and a shared link show the same list. This is a browse list, not a recommendation:
  * it records no impressions and sends no recommendation events. The area is read-only until the
- * picker arrives with T-W2.05.
+ * picker arrives with T-W2.05. Below 768 px the day and price filters move into a bottom sheet so
+ * the filters take one row.
  */
 
 // The dialog loads on first open.
@@ -82,6 +84,186 @@ function Chip({
     >
       {children}
     </button>
+  );
+}
+
+/** A labelled row of chips; the label shows only in the sheet. */
+function Group({
+  label,
+  visibleLabel = false,
+  className,
+  children,
+}: {
+  label: string;
+  visibleLabel?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className={cn("flex flex-wrap gap-2", className)}>
+      <span id={id} className={visibleLabel ? "basis-full text-sm font-semibold" : "sr-only"}>
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+interface Choice {
+  from: Day | null;
+  to: Day | null;
+  price: Price | null;
+}
+
+function WhenOptions({
+  choice,
+  onChange,
+  visibleLabel,
+  className,
+}: {
+  choice: Choice;
+  onChange: (days: Pick<Choice, "from" | "to">) => void;
+  visibleLabel?: boolean;
+  className?: string;
+}) {
+  const { t } = useAppTranslation();
+  const when = presetOf(choice.from, choice.to, new Date());
+  return (
+    <Group label={t("explore:when.label")} visibleLabel={visibleLabel} className={className}>
+      {WHEN_PRESETS.map((value) => (
+        <Chip
+          key={value}
+          pressed={when === value}
+          onClick={() => {
+            const days = presetDays(value, new Date());
+            onChange({ from: days?.from ?? null, to: days?.to ?? null });
+          }}
+        >
+          {t(`explore:when.${value}`)}
+        </Chip>
+      ))}
+    </Group>
+  );
+}
+
+function PriceOptions({
+  price,
+  onChange,
+  visibleLabel,
+  className,
+}: {
+  price: Price | null;
+  onChange: (price: Price | null) => void;
+  visibleLabel?: boolean;
+  className?: string;
+}) {
+  const { t } = useAppTranslation();
+  return (
+    <Group label={t("explore:price.label")} visibleLabel={visibleLabel} className={className}>
+      <Chip pressed={price === null} onClick={() => onChange(null)}>
+        {t("explore:price.any")}
+      </Chip>
+      {PRICES.map((value) => (
+        <Chip key={value} pressed={price === value} onClick={() => onChange(value)}>
+          {t(`explore:price.${value}`)}
+        </Chip>
+      ))}
+    </Group>
+  );
+}
+
+/** The sheet's own copy of the choice; it is mounted on each open and applied with Apply. */
+function FiltersForm({ initial, onApply }: { initial: Choice; onApply: (choice: Choice) => void }) {
+  const { t } = useAppTranslation();
+  const [choice, setChoice] = useState(initial);
+  return (
+    <>
+      <SheetTitle>{t("explore:filters.title")}</SheetTitle>
+      <WhenOptions
+        visibleLabel
+        choice={choice}
+        onChange={(days) => setChoice({ ...choice, ...days })}
+      />
+      <PriceOptions
+        visibleLabel
+        price={choice.price}
+        onChange={(price) => setChoice({ ...choice, price })}
+      />
+      <div className="mt-2 flex gap-3">
+        <Button
+          variant="outline"
+          className="flex-1"
+          onClick={() => setChoice({ from: null, to: null, price: null })}
+        >
+          {t("explore:filters.clear")}
+        </Button>
+        <Button className="flex-1" onClick={() => onApply(choice)}>
+          {t("explore:filters.apply")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** Below 768 px: one button with the number of choices made, opening a bottom sheet. */
+function FiltersSheet({
+  choice,
+  onApply,
+  className,
+}: {
+  choice: Choice;
+  onApply: (choice: Choice) => void;
+  className?: string;
+}) {
+  const { t } = useAppTranslation();
+  const [open, setOpen] = useState(false);
+  const count = (choice.from === null ? 0 : 1) + (choice.price === null ? 0 : 1);
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            PILL,
+            "border-input bg-surface text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            className,
+          )}
+        >
+          <SlidersHorizontal aria-hidden="true" className="size-4" />
+          {t("explore:filters.open")}
+          {count > 0 && (
+            <span
+              aria-hidden="true"
+              className="inline-flex size-5 items-center justify-center rounded-full bg-text text-2xs font-bold text-surface"
+            >
+              {count}
+            </span>
+          )}
+          {count > 0 && (
+            <>
+              {" "}
+              <span className="sr-only">{t("explore:filters.selected", { count })}</span>
+            </>
+          )}
+        </button>
+      </SheetTrigger>
+      {/* Radix returns focus to the button on close. */}
+      <SheetContent
+        side="bottom"
+        closeLabel={t("common:close")}
+        aria-describedby={undefined}
+        className="overflow-y-auto"
+      >
+        <FiltersForm
+          initial={choice}
+          onApply={(next) => {
+            onApply(next);
+            setOpen(false);
+          }}
+        />
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -182,7 +364,6 @@ export function ExploreRoute() {
   // Mounted from the first open on, so it can animate closed.
   const [pinsLoaded, setPinsLoaded] = useState(false);
   const plusRef = useRef<HTMLButtonElement>(null);
-  const now = new Date();
 
   // `cat` and `area` must name an active category and a known region; unknown ones leave the URL.
   const category = read.cat ? categories.data?.find(({ code }) => code === read.cat) : undefined;
@@ -236,23 +417,19 @@ export function ExploreRoute() {
   const tabs = category && !pinned.includes(category) ? [...pinned, category] : pinned;
   // An unknown `cat` shows All at once, before it leaves the URL.
   const tab = category?.code ?? (read.cat && categories.isPending ? read.cat : ALL);
-  const when = presetOf(read.from, read.to, now);
+  const choice: Choice = { from: read.from, to: read.to, price: read.price };
 
   const selectTab = (value: string) =>
     update((next) => (value === ALL ? next.delete("cat") : next.set("cat", value)));
-  const selectWhen = (value: When) =>
+  const apply = (change: Partial<Choice>) =>
     update((next) => {
-      const days = presetDays(value, new Date());
-      if (days) {
-        next.set("from", days.from);
-        next.set("to", days.to);
-      } else {
-        next.delete("from");
-        next.delete("to");
+      for (const key of ["from", "to", "price"] as const) {
+        if (!(key in change)) continue;
+        const value = change[key];
+        if (value) next.set(key, value);
+        else next.delete(key);
       }
     });
-  const selectPrice = (value: Price | null) =>
-    update((next) => (value ? next.set("price", value) : next.delete("price")));
   const canClear = read.from !== null || read.price !== null || read.area !== null;
   const clear = () =>
     update((next) => {
@@ -309,30 +486,21 @@ export function ExploreRoute() {
           </p>
         )}
 
-        <div className="mt-5 flex flex-wrap items-center gap-2">
+        {/* One row below 768 px: the area and the Filters button. */}
+        <div className="mt-5 flex items-center gap-2 md:flex-wrap">
           {/* Read-only until the area picker (T-W2.05). */}
-          <p className={cn(PILL, "border-input bg-surface font-semibold text-text")}>
-            <MapPin aria-hidden="true" className="size-4" />
+          <p className={cn(PILL, "min-w-0 shrink border-input bg-surface font-semibold text-text")}>
+            <MapPin aria-hidden="true" className="size-4 shrink-0" />
             <span className="sr-only">{t("explore:area.label")}: </span>
-            {areaText}
+            <span className="truncate">{areaText}</span>
           </p>
-          <div role="group" aria-label={t("explore:when.label")} className="flex flex-wrap gap-2">
-            {WHEN_PRESETS.map((value) => (
-              <Chip key={value} pressed={when === value} onClick={() => selectWhen(value)}>
-                {t(`explore:when.${value}`)}
-              </Chip>
-            ))}
-          </div>
-          <div role="group" aria-label={t("explore:price.label")} className="flex flex-wrap gap-2">
-            <Chip pressed={read.price === null} onClick={() => selectPrice(null)}>
-              {t("explore:price.any")}
-            </Chip>
-            {PRICES.map((value) => (
-              <Chip key={value} pressed={read.price === value} onClick={() => selectPrice(value)}>
-                {t(`explore:price.${value}`)}
-              </Chip>
-            ))}
-          </div>
+          <FiltersSheet choice={choice} onApply={apply} className="md:hidden" />
+          <WhenOptions choice={choice} onChange={apply} className="hidden md:flex" />
+          <PriceOptions
+            price={read.price}
+            onChange={(price) => apply({ price })}
+            className="hidden md:flex"
+          />
         </div>
 
         <TabsContent value={tab} className="mt-8">

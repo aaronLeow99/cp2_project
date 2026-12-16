@@ -354,6 +354,55 @@ describe("ExploreRoute", () => {
     expect(Object.fromEntries(search())).toEqual({ cat: "badminton" });
   });
 
+  it("applies days and price from the Filters sheet and returns focus to its button", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T15:30:00Z"));
+    const calls = backend();
+    const user = userEvent.setup();
+    const { search } = renderPage("/explore?cat=badminton");
+
+    const open = await screen.findByRole("button", { name: "Filters" });
+    expect(open).toHaveAttribute("aria-haspopup", "dialog");
+    await user.click(open);
+    let sheet = await screen.findByRole("dialog", { name: "Filters" });
+    await user.click(within(sheet).getByRole("button", { name: "This weekend" }));
+    await user.click(within(sheet).getByRole("button", { name: "Free" }));
+    // Nothing changes until Apply.
+    expect(Object.fromEntries(search())).toEqual({ cat: "badminton" });
+    await user.click(within(sheet).getByRole("button", { name: "Apply" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(Object.fromEntries(search())).toEqual({
+      cat: "badminton",
+      from: "2026-12-19",
+      to: "2026-12-20",
+      price: "free",
+    });
+    const counted = screen.getByRole("button", { name: "Filters (2 selected)" });
+    expect(counted).toHaveFocus();
+    await waitFor(() => expect(calls.lists.at(-1)?.get("price")).toBe("free"));
+
+    // Clear resets the sheet's choice; closing without Apply keeps the URL.
+    await user.click(counted);
+    sheet = await screen.findByRole("dialog", { name: "Filters" });
+    await user.click(within(sheet).getByRole("button", { name: "Clear" }));
+    expect(within(sheet).getByRole("button", { name: "Any time" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(search().get("price")).toBe("free");
+
+    // Clear, then Apply, removes both.
+    await user.click(screen.getByRole("button", { name: "Filters (2 selected)" }));
+    sheet = await screen.findByRole("dialog", { name: "Filters" });
+    await user.click(within(sheet).getByRole("button", { name: "Clear" }));
+    await user.click(within(sheet).getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(Object.fromEntries(search())).toEqual({ cat: "badminton" }));
+    expect(screen.getByRole("button", { name: "Filters" })).toHaveFocus();
+  });
+
   it("shows an error with Retry", async () => {
     const calls = backend({ listStatus: 500 });
     const user = userEvent.setup();
@@ -372,6 +421,7 @@ describe("ExploreRoute", () => {
     const when = screen.getByRole("group", { name: "Bila" });
     expect(within(when).getByRole("button", { name: "7 hari akan datang" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Harga" })).toHaveTextContent("Berbayar");
+    expect(screen.getByRole("button", { name: "Penapis" })).toBeInTheDocument();
     unmount();
 
     initI18n("zh-CN");
@@ -379,5 +429,9 @@ describe("ExploreRoute", () => {
     expect(await screen.findByRole("tab", { name: "全部" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "本周末" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("所有地区")).toBeInTheDocument());
+    await userEvent.setup().click(screen.getByRole("button", { name: "筛选" }));
+    const sheet = await screen.findByRole("dialog", { name: "筛选" });
+    expect(within(sheet).getByRole("button", { name: "应用" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "清除" })).toBeInTheDocument();
   });
 });

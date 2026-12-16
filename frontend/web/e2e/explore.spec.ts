@@ -186,7 +186,14 @@ test("W2 exit: Badminton in Petaling Jaya this weekend, open one, back and reloa
   await expect(page.getByText("Selangor · Petaling Jaya")).toBeVisible();
 
   await page.getByRole("tab", { name: "Badminton" }).click();
-  await page.getByRole("button", { name: "This weekend" }).click();
+  // Below 768 px the day filter is in the Filters sheet.
+  const filters = page.getByRole("button", { name: "Filters" });
+  await filters.click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByRole("button", { name: "This weekend" }).click();
+  await sheet.getByRole("button", { name: "Apply" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: "Filters (1 selected)" })).toBeFocused();
   const filtered = `/explore?area=${PJ}&cat=badminton&from=2026-12-19&to=2026-12-20`;
   await expect(page).toHaveURL(filtered);
   await expect
@@ -218,7 +225,8 @@ test("W2 exit: Badminton in Petaling Jaya this weekend, open one, back and reloa
     "aria-selected",
     "true",
   );
-  await expect(page.getByRole("button", { name: "This weekend" })).toHaveAttribute(
+  await page.getByRole("button", { name: "Filters (1 selected)" }).click();
+  await expect(sheet.getByRole("button", { name: "This weekend" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -283,6 +291,38 @@ test("an unknown category in a link falls back to All and leaves the URL", async
   await expect(page.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
 });
 
+test("at 375 px the first Explore card starts within 60 px of the first For You card", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  // For You with picks, its usual state (with none, an empty box comes first).
+  await page.route("**/api/v1/recommendations", (route) =>
+    route.fulfill({
+      json: {
+        recommendation_id: "00000000-0000-4000-8000-000000000060",
+        items: ACTIVITIES.slice(0, 2).map((activity, index) => ({
+          impression_id: `00000000-0000-4000-8000-00000000007${index}`,
+          position: index + 1,
+          activity,
+        })),
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  const firstCard = page.getByRole("main").locator('a[href^="/a/"]').first();
+  await page.goto("/");
+  await expect(firstCard).toBeVisible();
+  const forYou = (await firstCard.boundingBox())!.y;
+  await page.goto("/explore");
+  await expect(firstCard).toBeVisible();
+  const explore = (await firstCard.boundingBox())!.y;
+  test.info().annotations.push({
+    type: "first card top at 375 px",
+    description: `For You ${forYou}px, Explore ${explore}px`,
+  });
+  expect(Math.abs(explore - forYou)).toBeLessThanOrEqual(60);
+});
+
 for (const width of [375, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`Explore has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
@@ -311,6 +351,15 @@ for (const width of [375, 768, 1440]) {
       await page.getByRole("button", { name: "Edit pinned activity types" }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await check();
+
+      // Below 768 px, the Filters sheet.
+      if (width < 768) {
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toBeHidden();
+        await page.getByRole("button", { name: "Filters (1 selected)" }).click();
+        await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+        await check();
+      }
     });
   }
 }
