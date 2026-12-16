@@ -512,6 +512,11 @@ def joined_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> 
     return repository.active_activity_ids(session, user_id, activity_ids)
 
 
+def has_activity_rsvp(session: Session, activity_id: UUID, user_id: UUID) -> bool:
+    """Whether this user has a current or past RSVP for the activity."""
+    return repository.get_by_activity_user(session, activity_id, user_id) is not None
+
+
 def has_activity_seat(session: Session, activity_id: UUID, user_id: UUID) -> bool:
     rsvp = repository.get_by_activity_user(session, activity_id, user_id)
     return rsvp is not None and rsvp.status in OCCUPIED

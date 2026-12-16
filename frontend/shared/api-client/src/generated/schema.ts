@@ -707,6 +707,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Maps Url */
+            maps_url: string | null;
             /** Max Players */
             max_players: number;
             /** Min Players */
@@ -716,6 +718,8 @@ export interface components {
              * Format: uuid
              */
             organiser_id: string;
+            /** Organiser Name */
+            organiser_name: string | null;
             /** Public Slug */
             public_slug: string;
             /**

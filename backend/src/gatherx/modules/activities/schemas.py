@@ -147,6 +147,8 @@ class ActivityView(ActivityFields):
     confirmed_count: int
     waitlist_count: int
     organiser_id: UUID
+    organiser_name: str | None
+    maps_url: str | None
     venue: VenueView
     status: ActivityStatus
     version: int

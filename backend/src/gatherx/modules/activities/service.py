@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal
+from urllib.parse import urlencode
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
@@ -41,6 +42,7 @@ from gatherx.modules.regions import service as regions
 from gatherx.modules.regions.exceptions import RegionNotFound
 from gatherx.modules.users.service import (
     get_account_roles,
+    get_display_names,
     ranking_profile,
     require_verified_email,
 )
@@ -77,6 +79,7 @@ class ActivityRsvpHooks:
     seat_counts: Callable[[Session, Sequence[UUID]], Mapping[UUID, tuple[int, int]]]
     # The ids, of those given, where the user holds a seat (confirmed or offered, INV-19).
     seated_in: Callable[[Session, UUID, Sequence[UUID]], set[UUID]]
+    has_rsvp: Callable[[Session, UUID, UUID], bool]
 
 
 def lock_for_rsvp(session: Session, activity_id: UUID) -> RsvpActivity:
@@ -137,21 +140,29 @@ def _view(
     seats: tuple[int, int],
     member: bool,
     centroids: Mapping[UUID, tuple[float, float]],
+    organiser_name: str | None,
 ) -> ActivityView:
     activity, venue, latitude, longitude = record
     precision: Literal["exact", "area"] = "exact"
     if not member or latitude is None or longitude is None:
         latitude, longitude = centroids[venue.area_id]
         precision = "area"
+    address = venue.address if member else None
+    maps_url = None
+    if address:
+        query = urlencode({"api": 1, "query": f"{venue.name}, {address}"})
+        maps_url = f"https://www.google.com/maps/search/?{query}"
     return ActivityView(
         **_fields(activity).model_dump(),
         id=activity.id,
         organiser_id=activity.organiser_id,
+        organiser_name=organiser_name,
+        maps_url=maps_url,
         venue=VenueView(
             id=venue.id,
             name=venue.name,
             area_id=venue.area_id,
-            address=venue.address if member else None,
+            address=address,
             latitude=latitude,
             longitude=longitude,
             location_precision=precision,
@@ -177,7 +188,13 @@ def _views(
         if activity.id not in members or lat is None or lon is None
     }
     centroids = regions.area_centroids(session, areas)
-    return [_view(row, seats[row[0].id], row[0].id in members, centroids) for row in records]
+    names = get_display_names(session, {row[0].organiser_id for row in records})
+    return [
+        _view(
+            row, seats[row[0].id], row[0].id in members, centroids, names.get(row[0].organiser_id)
+        )
+        for row in records
+    ]
 
 
 def _view_by_id(
@@ -368,7 +385,9 @@ def get_activity(
         activity = record[0]
         owner = activity.organiser_id == user_id and "organiser" in roles
         if activity.status != ActivityStatus.PUBLISHED and not owner:
-            raise ActivityNotFound
+            historical = activity.status in {ActivityStatus.CANCELLED, ActivityStatus.COMPLETED}
+            if not historical or not rsvp_hooks.has_rsvp(session, activity.id, user_id):
+                raise ActivityNotFound
         seats = rsvp_hooks.seat_counts(session, [activity.id])
         members = (
             {activity.id}

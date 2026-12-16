@@ -63,6 +63,8 @@ function activity(title: string, categoryId = "cat-futsal") {
     description: "",
     category_id: categoryId,
     organiser_id: "fixture-host",
+    organiser_name: "Aisyah Harun",
+    maps_url: null,
     status: "published",
     starts_at: "2026-12-12T12:00:00Z",
     ends_at: "2026-12-12T14:00:00Z",

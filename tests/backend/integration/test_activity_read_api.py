@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
+from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 
 import pytest
@@ -113,6 +114,7 @@ class World:
                 skill_min=1,
                 skill_max=5,
                 status=status,
+                cancelled_at=datetime.now(UTC) if status == "cancelled" else None,
             )
             session.add(activity)
         return activity
@@ -211,6 +213,7 @@ def test_unknown_or_malformed_reference_is_not_found(world: World, reference: st
 def test_draft_by_slug_is_hidden_from_everyone_but_its_host(world: World) -> None:
     draft = world.activity(status="draft")
 
+    world.rsvp(draft, world.viewer_id, "cancelled")
     hidden = world.client.get(f"{PATH}/{draft.public_slug}", headers=world.viewer)
 
     assert hidden.status_code == 404
@@ -404,11 +407,14 @@ def test_inv20_non_member_sees_no_address(world: World, status: str | None, memb
         venue = _venue(view)
         assert venue["name"] and venue["area_id"]
         assert venue["location_precision"] == ("exact" if member else "area")
+        assert view["organiser_name"] == "Read API test account"
         if member:
+            _assert_maps_link(view)
             assert venue["address"] == "Jalan SS 2/24, Petaling Jaya"
             assert venue["latitude"] == pytest.approx(3.11)
             assert venue["longitude"] == pytest.approx(101.62)
         else:
+            assert view["maps_url"] is None
             assert venue["address"] is None
             assert venue["latitude"] == pytest.approx(3.1073)
             assert venue["longitude"] == pytest.approx(101.6067)
@@ -427,6 +433,7 @@ def test_inv20_host_sees_the_address(world: World) -> None:
 
     listed = next(item for item in response.json()["items"] if item["id"] == str(activity.id))
     for view in (listed, _get(world, str(activity.id), world.host)):
+        _assert_maps_link(view)
         assert _venue(view)["address"] == "Jalan SS 2/24, Petaling Jaya"
         assert _venue(view)["location_precision"] == "exact"
 
@@ -443,3 +450,44 @@ def test_inv20_host_and_member_get_area_precision_for_a_venue_without_a_point(wo
         assert venue["address"] == "Jalan SS 2/24, Petaling Jaya"
         assert venue["latitude"] == pytest.approx(3.1073)
         assert venue["longitude"] == pytest.approx(101.6067)
+
+
+def _assert_maps_link(view: dict[str, object]) -> None:
+    url = view["maps_url"]
+    assert isinstance(url, str)
+    parsed = urlsplit(url)
+    assert parsed.scheme == "https"
+    assert parsed.netloc == "www.google.com"
+    assert parsed.path == "/maps/search/"
+    venue = _venue(view)
+    query = f'{venue["name"]}, {venue["address"]}'
+    assert parse_qs(parsed.query) == {"api": ["1"], "query": [query]}
+
+
+@pytest.mark.parametrize(
+    ("status", "rsvp_status", "member"),
+    [
+        ("cancelled", "cancelled", False),
+        ("completed", "confirmed", True),
+        ("completed", "cancelled", False),
+        ("completed", "waitlisted", False),
+    ],
+)
+def test_read_past_activity_preserves_inv20(
+    world: World, status: str, rsvp_status: str, member: bool
+) -> None:
+    activity = world.activity(status=status)
+    response = world.client.get(f"{PATH}/{activity.public_slug}", headers=world.viewer)
+    assert response.status_code == 404
+
+    world.rsvp(activity, world.viewer_id, rsvp_status)
+    for reference in (activity.public_slug, str(activity.id)):
+        view = _get(world, reference)
+        assert view["status"] == status
+        if member:
+            _assert_maps_link(view)
+            assert _venue(view)["location_precision"] == "exact"
+        else:
+            assert view["maps_url"] is None
+            assert _venue(view)["address"] is None
+            assert _venue(view)["location_precision"] == "area"

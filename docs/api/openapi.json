@@ -376,6 +376,17 @@
             "title": "Id",
             "type": "string"
           },
+          "maps_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Url"
+          },
           "max_players": {
             "maximum": 2147483647.0,
             "minimum": 1.0,
@@ -392,6 +403,17 @@
             "format": "uuid",
             "title": "Organiser Id",
             "type": "string"
+          },
+          "organiser_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organiser Name"
           },
           "public_slug": {
             "title": "Public Slug",
@@ -455,6 +477,8 @@
           "confirmed_count",
           "waitlist_count",
           "organiser_id",
+          "organiser_name",
+          "maps_url",
           "venue",
           "status",
           "version",
