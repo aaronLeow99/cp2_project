@@ -59,7 +59,7 @@ type NavItem = { key: NavKey; icon: LucideIcon; to?: string };
 /** Sidebar and rail order; an item without `to` has no page yet and shows "Coming soon". */
 const NAV: NavItem[] = [
   { key: "forYou", icon: House, to: "/" },
-  { key: "explore", icon: Compass },
+  { key: "explore", icon: Compass, to: "/explore" },
   { key: "notifications", icon: Bell },
   { key: "chat", icon: MessageCircle },
   { key: "history", icon: History },

@@ -28,8 +28,8 @@ import { formatBadge, formatTime, weekendRange } from "../lib/time";
 /**
  * / (signed in): For You, following the layout sample's For You screen (T-W2.03). The For You
  * tab shows "Picked for you" (GET /recommendations) and one section per pinned category; the
- * other tabs list the home area's activities. Search and the region chooser arrive with T-W2.05;
- * "See all" with Explore (T-W2.04); "Short a player?" with activity creation (W3).
+ * other tabs list the home area's activities; each category section links to Explore ("See all").
+ * Search and the region chooser arrive with T-W2.05; "Short a player?" with activity creation (W3).
  */
 
 const TABS = ["forYou", "nearby", "thisWeekend", "free"] as const;
@@ -74,13 +74,24 @@ function useCategoryLookup() {
   return { byId, name };
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
-      <h2 id={id} className="font-display text-xl font-semibold">
-        {title}
-      </h2>
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id={id} className="font-display text-xl font-semibold">
+          {title}
+        </h2>
+        {action}
+      </div>
       {children}
     </section>
   );
@@ -240,7 +251,23 @@ function CategorySection({ category, areaId }: { category: Category; areaId: str
       </Empty>
     );
   else body = <CardGrid activities={list.data.items} />;
-  return <Section title={name(category)}>{body}</Section>;
+  const title = name(category);
+  return (
+    <Section
+      title={title}
+      action={
+        <Link
+          to={`/explore?cat=${encodeURIComponent(category.code)}`}
+          aria-label={t("home:seeAllIn", { category: title })}
+          className="inline-flex min-h-11 shrink-0 items-center rounded-full px-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {t("home:seeAll")}
+        </Link>
+      }
+    >
+      {body}
+    </Section>
+  );
 }
 
 function PinnedSections({ areaId }: { areaId: string | undefined }) {

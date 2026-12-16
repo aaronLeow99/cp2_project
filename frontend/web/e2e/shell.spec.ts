@@ -51,7 +51,8 @@ for (const { width, shape, navWidth } of SHAPES) {
         "aria-current",
         "page",
       );
-      await expect(nav.getByRole("button", { name: "Explore Coming soon" })).toBeVisible();
+      await expect(nav.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/explore");
+      await expect(nav.getByRole("button", { name: "Chat Coming soon" })).toBeVisible();
       if (shape === "bottom bar") {
         await expect(nav.getByRole("listitem")).toHaveCount(5);
         await expect(page.getByRole("button", { name: "Account" })).toBeVisible();

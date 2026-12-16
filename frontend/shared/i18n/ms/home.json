@@ -44,5 +44,7 @@
     "confirmed": "Hadir",
     "offered": "Tempat ditawarkan",
     "waitlisted": "Senarai menunggu"
-  }
+  },
+  "seeAll": "Lihat semua",
+  "seeAllIn": "Lihat semua {{category}}"
 }

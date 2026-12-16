@@ -44,5 +44,7 @@
     "confirmed": "已确认",
     "offered": "名额待确认",
     "waitlisted": "候补中"
-  }
+  },
+  "seeAll": "查看全部",
+  "seeAllIn": "查看全部{{category}}"
 }

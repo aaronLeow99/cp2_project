@@ -44,5 +44,7 @@
     "confirmed": "Going",
     "offered": "Seat offered",
     "waitlisted": "Waitlist"
-  }
+  },
+  "seeAll": "See all",
+  "seeAllIn": "See all {{category}}"
 }
