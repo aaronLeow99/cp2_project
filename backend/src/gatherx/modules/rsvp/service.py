@@ -592,7 +592,7 @@ def roster(
     limit: int,
 ) -> RosterPage:
     with session.begin():
-        require_roster_access(session, activity_id, user_id)
+        require_roster_access(session, activity_id, user_id, held_rsvp)
         rows = repository.page(session, activity_id=activity_id, cursor=cursor, limit=limit)
         next_cursor = rows[limit - 1].id if len(rows) > limit else None
         rows = rows[:limit]

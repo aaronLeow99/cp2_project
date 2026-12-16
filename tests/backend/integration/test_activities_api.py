@@ -114,9 +114,10 @@ def _create(actor: Actors, payload: dict[str, object]) -> dict[str, object]:
     return body
 
 
-def test_activity_lifecycle_checks_role_ownership_and_version(actors: Actors) -> None:
+def test_activity_lifecycle_checks_ownership_and_version(actors: Actors) -> None:
     client = actors.client
-    assert client.post(PATH, headers=actors.participant, json=_draft(actors)).status_code == 403
+    # D-12: any verified account can host; there is no organiser role check.
+    assert client.post(PATH, headers=actors.participant, json=_draft(actors)).status_code == 201
     created = _create(actors, _draft(actors))
     path = f"{PATH}/{created['id']}"
     assert (created["status"], created["version"], created["currency"]) == ("draft", 1, "MYR")
@@ -203,7 +204,8 @@ def test_discovery_filters_half_open_time_and_distance_and_pages_by_id(actors: A
         client.get(PATH, headers=actors.participant, params={"cursor": "invalid"}).status_code
         == 422
     )
-    assert client.get(PATH, headers=actors.participant, params={"mine": "true"}).status_code == 403
+    mine = client.get(PATH, headers=actors.participant, params={"mine": "true"})
+    assert mine.status_code == 200 and mine.json()["items"] == []
     owned = client.get(PATH, headers=actors.owner, params={"mine": "true"})
     assert owned.status_code == 200
     assert {item["id"] for item in owned.json()["items"]} == {

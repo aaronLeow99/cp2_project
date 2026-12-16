@@ -3,7 +3,7 @@ from base64 import b64decode, urlsafe_b64encode
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Literal, Never
 from urllib.parse import quote_plus
 from uuid import UUID, uuid4
 
@@ -43,7 +43,6 @@ from gatherx.modules.regions.exceptions import RegionNotFound
 from gatherx.modules.users.schemas import CategoryPrefs
 from gatherx.modules.users.service import (
     InvalidCategoryPrefs,
-    get_account_roles,
     get_display_names,
     ranking_profile,
     replace_category_prefs,
@@ -116,15 +115,32 @@ def _rsvp_activity(activity: Activity) -> RsvpActivity:
     )
 
 
-def _require_organiser(session: Session, user_id: UUID) -> None:
-    if "organiser" not in get_account_roles(session, user_id):
+def _deny_non_owner(
+    session: Session,
+    activity_id: UUID,
+    user_id: UUID,
+    held_rsvp: Callable[[Session, UUID, UUID], bool],
+) -> Never:
+    activity = repository.find_activity(session, activity_id)
+    if activity is not None and (
+        activity.status == ActivityStatus.PUBLISHED
+        or (
+            activity.status in (ActivityStatus.COMPLETED, ActivityStatus.CANCELLED)
+            and held_rsvp(session, activity_id, user_id)
+        )
+    ):
         raise ActivityPermissionDenied
+    raise ActivityNotFound
 
 
-def require_roster_access(session: Session, activity_id: UUID, user_id: UUID) -> None:
-    _require_organiser(session, user_id)
+def require_roster_access(
+    session: Session,
+    activity_id: UUID,
+    user_id: UUID,
+    held_rsvp: Callable[[Session, UUID, UUID], bool],
+) -> None:
     if not is_activity_owner(session, activity_id, user_id):
-        raise ActivityNotFound
+        _deny_non_owner(session, activity_id, user_id, held_rsvp)
 
 
 def is_activity_owner(session: Session, activity_id: UUID, user_id: UUID) -> bool:
@@ -237,7 +253,6 @@ def _add_venue(session: Session, data: VenueInput) -> UUID:
 
 def create_activity(session: Session, user_id: UUID, data: ActivityCreate) -> ActivityView:
     with session.begin():
-        _require_organiser(session, user_id)
         require_verified_email(session, user_id)
         venue_id = _add_venue(session, data.venue) if data.venue else data.venue_id
         assert venue_id is not None
@@ -253,11 +268,12 @@ def create_activity(session: Session, user_id: UUID, data: ActivityCreate) -> Ac
         return _view_by_id(session, activity.id, None)
 
 
-def _lock_current(session: Session, user_id: UUID, activity_id: UUID, version: int) -> Activity:
-    _require_organiser(session, user_id)
+def _lock_current(
+    session: Session, user_id: UUID, activity_id: UUID, version: int, hooks: ActivityRsvpHooks
+) -> Activity:
     activity = repository.lock_owned_activity(session, activity_id, user_id)
     if activity is None:
-        raise ActivityNotFound
+        _deny_non_owner(session, activity_id, user_id, hooks.held_rsvp)
     if activity.version != version:
         raise StaleActivityVersion
     if activity.status == ActivityStatus.CANCELLED:
@@ -277,7 +293,7 @@ def update_activity(
     request_id: str,
 ) -> ActivityView:
     with session.begin():
-        activity = _lock_current(session, user_id, activity_id, patch.version)
+        activity = _lock_current(session, user_id, activity_id, patch.version, rsvp_hooks)
         edits = patch.model_dump(exclude_unset=True, exclude={"version", "venue_id"})
         try:
             revised = ActivityFields.model_validate(_fields(activity).model_dump() | edits)
@@ -338,7 +354,7 @@ def transition_activity(
     request_id: str,
 ) -> ActivityView:
     with session.begin():
-        activity = _lock_current(session, user_id, activity_id, version)
+        activity = _lock_current(session, user_id, activity_id, version, rsvp_hooks)
         previous = _rsvp_activity(activity)
         now = datetime.now(UTC)
         if target == ActivityStatus.PUBLISHED and (
@@ -383,14 +399,11 @@ def get_activity(
     session: Session, user_id: UUID, reference: str, rsvp_hooks: ActivityRsvpHooks
 ) -> ActivityView:
     with session.begin():
-        roles = get_account_roles(session, user_id)
-        if "participant" not in roles and "organiser" not in roles:
-            raise ActivityPermissionDenied
         record = _read_by_reference(session, reference)
         if record is None:
             raise ActivityNotFound
         activity = record[0]
-        owner = activity.organiser_id == user_id and "organiser" in roles
+        owner = activity.organiser_id == user_id
         if activity.status != ActivityStatus.PUBLISHED and not owner:
             # A cancelled or completed activity stays readable to anyone who holds or held an
             # RSVP for it (T-W2.06); drafts stay with their host. INV-20 still applies below.
@@ -498,9 +511,6 @@ def list_activities(
 ) -> ActivityPage:
     after = _decode_cursor(filters.cursor) if filters.cursor else None
     with session.begin():
-        roles = get_account_roles(session, user_id)
-        if "organiser" not in roles and (filters.mine or "participant" not in roles):
-            raise ActivityPermissionDenied
         area_ids = None
         if filters.area_id is not None:
             try:
