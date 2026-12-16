@@ -46,5 +46,10 @@
   },
   "explore": {
     "pinsFailed": "置顶的活动类型没能保存。"
+  },
+  "settings": {
+    "loadFailed": "无法加载你的设置。",
+    "saveFailed": "保存失败，已恢复原来的选择。",
+    "homeAreaFailed": "常住地区保存失败，请重试。"
   }
 }

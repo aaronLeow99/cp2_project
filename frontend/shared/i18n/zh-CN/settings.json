@@ -1,0 +1,39 @@
+{
+  "title": "设置",
+  "intro": "几项默认设置，随时可以改。",
+  "sections": {
+    "label": "设置分类",
+    "account": "账号",
+    "appearance": "外观",
+    "language": "语言"
+  },
+  "back": "全部设置",
+  "saving": "正在保存…",
+  "account": {
+    "intro": "你常在哪里活动。",
+    "homeArea": "常住地区",
+    "homeAreaHint": "为你推荐和探索会从这个地区开始。",
+    "change": "更改",
+    "choose": "选择常住地区",
+    "save": "保存常住地区",
+    "saved": "常住地区已保存。",
+    "none": "未设置"
+  },
+  "appearance": {
+    "intro": "安静的背景，清晰的内容。",
+    "theme": "主题",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统",
+    "systemHint": "跟随设备设置"
+  },
+  "language": {
+    "intro": "菜单和按钮使用所选语言，活动名称和消息保留原文。",
+    "names": {
+      "en": "英语",
+      "zh": "中文",
+      "ms": "马来语"
+    },
+    "timeNote": "活动时间一律按马来西亚时间显示，切换语言不会改变开始时间。"
+  }
+}

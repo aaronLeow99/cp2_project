@@ -1,0 +1,39 @@
+{
+  "title": "Settings",
+  "intro": "A few defaults, all yours to change.",
+  "sections": {
+    "label": "Settings sections",
+    "account": "Account",
+    "appearance": "Appearance",
+    "language": "Language"
+  },
+  "back": "All settings",
+  "saving": "Saving…",
+  "account": {
+    "intro": "Where you usually play.",
+    "homeArea": "Home area",
+    "homeAreaHint": "For You and Explore start from this area.",
+    "change": "Change",
+    "choose": "Choose your home area",
+    "save": "Save home area",
+    "saved": "Home area saved.",
+    "none": "Not set"
+  },
+  "appearance": {
+    "intro": "Quiet surfaces, clear content.",
+    "theme": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "systemHint": "Follows your device"
+  },
+  "language": {
+    "intro": "Menus and buttons follow your choice. Activity titles and messages stay as written.",
+    "names": {
+      "en": "English",
+      "zh": "Chinese",
+      "ms": "Malay"
+    },
+    "timeNote": "Activity times always show in Malaysia time. Changing the language never changes a start time."
+  }
+}

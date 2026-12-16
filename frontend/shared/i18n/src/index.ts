@@ -10,6 +10,7 @@ import enExplore from "../en/explore.json";
 import enHome from "../en/home.json";
 import enNav from "../en/nav.json";
 import enOnboarding from "../en/onboarding.json";
+import enSettings from "../en/settings.json";
 import enStatus from "../en/status.json";
 import msActivity from "../ms/activity.json";
 import msAuth from "../ms/auth.json";
@@ -20,6 +21,7 @@ import msExplore from "../ms/explore.json";
 import msHome from "../ms/home.json";
 import msNav from "../ms/nav.json";
 import msOnboarding from "../ms/onboarding.json";
+import msSettings from "../ms/settings.json";
 import msStatus from "../ms/status.json";
 import reviewList from "../review.json";
 import zhActivity from "../zh-CN/activity.json";
@@ -31,6 +33,7 @@ import zhExplore from "../zh-CN/explore.json";
 import zhHome from "../zh-CN/home.json";
 import zhNav from "../zh-CN/nav.json";
 import zhOnboarding from "../zh-CN/onboarding.json";
+import zhSettings from "../zh-CN/settings.json";
 import zhStatus from "../zh-CN/status.json";
 
 export const supportedLocales = ["en", "zh-CN", "ms"] as const;
@@ -56,6 +59,7 @@ const en = {
   onboarding: enOnboarding,
   activity: enActivity,
   explore: enExplore,
+  settings: enSettings,
 };
 export type Resources = typeof en;
 /** Every namespace, as a tuple so typed `t` accepts `namespace:key` for each of them. */
@@ -70,6 +74,7 @@ export const namespaces = [
   "onboarding",
   "activity",
   "explore",
+  "settings",
 ] as const satisfies readonly (keyof Resources)[];
 
 export const resources: Record<Locale, Resources> = {
@@ -85,6 +90,7 @@ export const resources: Record<Locale, Resources> = {
     onboarding: zhOnboarding,
     activity: zhActivity,
     explore: zhExplore,
+    settings: zhSettings,
   },
   ms: {
     common: msCommon,
@@ -97,6 +103,7 @@ export const resources: Record<Locale, Resources> = {
     onboarding: msOnboarding,
     activity: msActivity,
     explore: msExplore,
+    settings: msSettings,
   },
 };
 
