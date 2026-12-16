@@ -5,7 +5,10 @@
   },
   "area": {
     "label": "地区",
-    "all": "所有地区"
+    "all": "所有地区",
+    "choose": "选择地区",
+    "back": "返回州列表",
+    "wholeState": "整个 {{name}}"
   },
   "when": {
     "label": "时间",

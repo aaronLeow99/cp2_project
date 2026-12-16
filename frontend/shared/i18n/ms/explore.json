@@ -5,7 +5,10 @@
   },
   "area": {
     "label": "Kawasan",
-    "all": "Semua kawasan"
+    "all": "Semua kawasan",
+    "choose": "Pilih kawasan",
+    "back": "Kembali ke senarai negeri",
+    "wholeState": "Seluruh {{name}}"
   },
   "when": {
     "label": "Bila",

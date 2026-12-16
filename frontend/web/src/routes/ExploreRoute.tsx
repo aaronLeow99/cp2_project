@@ -1,8 +1,7 @@
-import { MapPin, Plus } from "lucide-react";
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Plus } from "lucide-react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "../components/ui/button";
-import { Skeleton } from "../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
   isCategoryCode,
@@ -12,25 +11,22 @@ import {
   type Category,
 } from "../features/activities/api";
 import { ActivityResults } from "../features/activities/components/ActivityResults";
+import { AreaPicker, useAreaFilter } from "../features/activities/components/AreaPicker";
 import {
   FiltersSheet,
-  PILL,
   PriceOptions,
   WhenOptions,
   type Choice,
 } from "../features/activities/components/BrowseFilters";
 import { readExploreParams, toActivityFilters } from "../features/activities/explore-filters";
-import { useSession } from "../features/auth/api";
-import { useRegions, type Region } from "../features/onboarding/api";
-import { cn } from "../lib/cn";
 import { useAppTranslation } from "../lib/i18n";
 
 /**
  * /explore (T-W2.04): every published activity that has not started, soonest first, filtered by
  * category, area, day and price. Everything lives in the URL (web_architecture section 4), so
  * reload, back and a shared link show the same list. This is a browse list, not a recommendation:
- * it records no impressions and sends no recommendation events. The area is read-only until the
- * picker arrives with T-W2.05. Below 768 px the day and price filters move into a bottom sheet so
+ * it records no impressions and sends no recommendation events. The area picker (T-W2.05) writes
+ * `area`; without it the list is in the home area. Below 768 px the day and price filters move into a bottom sheet so
  * the filters take one row.
  */
 
@@ -45,20 +41,14 @@ const ALL = "all";
 const TAB =
   "relative h-12 shrink-0 rounded-none px-5 text-base font-medium whitespace-nowrap data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_-3px_0_var(--primary)]";
 
-function areaLabel(regions: Region[], area: Region): string {
-  const state = regions.find((region) => region.id === area.parent_id);
-  return state ? `${state.name} · ${area.name}` : area.name;
-}
-
 export function ExploreRoute() {
   const { t } = useAppTranslation();
   const headingId = useId();
   const [params, setParams] = useSearchParams();
   const read = readExploreParams(params);
-  const session = useSession();
   const categories = useCategories();
   const prefs = useCategoryPrefs();
-  const regions = useRegions();
+  const area = useAreaFilter(read.area);
   const savePins = useSaveCategoryPrefs();
   const [pinsOpen, setPinsOpen] = useState(false);
   // Mounted from the first open on, so it can animate closed.
@@ -67,11 +57,10 @@ export function ExploreRoute() {
 
   // `cat` and `area` must name an active category and a known region; unknown ones leave the URL.
   const category = read.cat ? categories.data?.find(({ code }) => code === read.cat) : undefined;
-  const urlArea = read.area ? regions.data?.find(({ id }) => id === read.area) : undefined;
   const drop = [
     ...read.invalid,
     ...(read.cat && categories.isSuccess && !category ? ["cat"] : []),
-    ...(read.area && regions.isSuccess && !urlArea ? ["area"] : []),
+    ...(area.unknown ? ["area"] : []),
   ].join(",");
   useEffect(() => {
     if (!drop) return;
@@ -95,15 +84,11 @@ export function ExploreRoute() {
       { replace: true },
     );
 
-  const homeAreaId = session.data?.home_area_id ?? undefined;
-  // An unknown `area` falls back to the home area at once, not only after it leaves the URL.
-  const areaId = urlArea?.id ?? homeAreaId;
-  const area = areaId ? regions.data?.find(({ id }) => id === areaId) : undefined;
   // Wait until `cat` and `area` can be checked, so no request carries an unknown one.
-  const enabled = (!read.cat || !categories.isPending) && (!read.area || !regions.isPending);
+  const enabled = (!read.cat || !categories.isPending) && area.ready;
   const filters = toActivityFilters({
     categoryId: category?.id,
-    areaId,
+    areaId: area.areaId,
     from: read.from,
     to: read.to,
     price: read.price,
@@ -135,12 +120,6 @@ export function ExploreRoute() {
     update((next) => {
       for (const key of ["from", "to", "price", "area"]) next.delete(key);
     });
-
-  let areaText: ReactNode;
-  if (!areaId && !read.area) areaText = t("explore:area.all");
-  else if (area && regions.data) areaText = areaLabel(regions.data, area);
-  else if (regions.isError || (regions.isSuccess && !area)) areaText = t("explore:area.all");
-  else areaText = <Skeleton className="h-4 w-24" />;
 
   return (
     <div className="flex flex-col gap-5">
@@ -188,12 +167,10 @@ export function ExploreRoute() {
 
         {/* One row below 768 px: the area and the Filters button. */}
         <div className="mt-5 flex items-center gap-2 md:flex-wrap">
-          {/* Read-only until the area picker (T-W2.05). */}
-          <p className={cn(PILL, "min-w-0 shrink border-input bg-surface font-semibold text-text")}>
-            <MapPin aria-hidden="true" className="size-4 shrink-0" />
-            <span className="sr-only">{t("explore:area.label")}: </span>
-            <span className="truncate">{areaText}</span>
-          </p>
+          <AreaPicker
+            filter={area}
+            onSelect={(value) => update((next) => next.set("area", value))}
+          />
           <FiltersSheet choice={choice} onApply={apply} className="md:hidden" />
           <WhenOptions choice={choice} onChange={apply} className="hidden md:flex" />
           <PriceOptions

@@ -13,6 +13,9 @@ export const WHEN_PRESETS: readonly When[] = ["any", "today", "weekend", "week"]
 export type Price = "free" | "paid";
 export const PRICES: readonly Price[] = ["free", "paid"];
 
+/** `area=all`: every area (no `area` means the home area). */
+export const ALL_AREAS = "all";
+
 /** A calendar day, "2026-12-19". */
 export type Day = string;
 
@@ -148,12 +151,14 @@ export function toActivityFilters(
   {
     categoryId,
     areaId,
+    q,
     from,
     to,
     price,
   }: {
     categoryId?: string;
     areaId?: string;
+    q?: string;
     from: Day | null;
     to: Day | null;
     price: Price | null;
@@ -163,6 +168,7 @@ export function toActivityFilters(
   const filters: ActivityFilters = {};
   if (categoryId) filters.category_id = categoryId;
   if (areaId) filters.area_id = areaId;
+  if (q) filters.q = q;
   if (price) filters.price = price;
   if (from && to) {
     filters.from_at = dayStart(from, zone);

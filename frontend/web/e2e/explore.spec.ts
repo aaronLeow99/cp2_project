@@ -180,10 +180,19 @@ test("W2 exit: Badminton in Petaling Jaya this weekend, open one, back and reloa
 }) => {
   const calls = await mockBackend(page);
   await page.setViewportSize({ width: 375, height: 812 });
-  // The area picker is T-W2.05; until then the area comes from the URL.
-  await page.goto(`/explore?area=${PJ}`);
+  await page.goto("/explore");
   await expect(heading(page)).toBeVisible();
-  await expect(page.getByText("Selangor · Petaling Jaya")).toBeVisible();
+  // Petaling Jaya through the area picker (T-W2.05): state first, then area.
+  await page.getByRole("button", { name: "Area: Cheras" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose an area" });
+  await picker.getByRole("button", { name: "Selangor" }).click();
+  await picker.getByRole("button", { name: "Petaling Jaya" }).click();
+  await expect(picker).toBeHidden();
+  // On phone the chip shows only the area name.
+  await expect(page.getByRole("button", { name: "Area: Selangor · Petaling Jaya" })).toHaveText(
+    "Petaling Jaya",
+    { useInnerText: true },
+  );
 
   await page.getByRole("tab", { name: "Badminton" }).click();
   // Below 768 px the day filter is in the Filters sheet.
@@ -284,6 +293,27 @@ test("See all on For You opens Explore on that category", async ({ page }) => {
   ).toHaveAttribute("aria-current", "page");
 });
 
+test("the area picker works with the keyboard alone", async ({ page }) => {
+  const calls = await mockBackend(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/explore");
+  const chip = page.getByRole("button", { name: "Area: Cheras" });
+  await chip.focus();
+  await page.keyboard.press("Enter");
+  const picker = page.getByRole("dialog", { name: "Choose an area" });
+  await expect(picker.getByRole("button", { name: "All areas" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(picker.getByRole("button", { name: "Selangor" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(picker.getByRole("button", { name: "All of Selangor" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(picker).toBeHidden();
+  await expect(page).toHaveURL(`/explore?area=${PJ}`);
+  await expect(page.getByRole("button", { name: "Area: Selangor · Petaling Jaya" })).toBeFocused();
+  await expect.poll(() => calls.lists.at(-1)?.get("area_id")).toBe(PJ);
+});
+
 test("an unknown category in a link falls back to All and leaves the URL", async ({ page }) => {
   await mockBackend(page);
   await page.goto("/explore?cat=curling&price=free");
@@ -353,6 +383,14 @@ for (const width of [375, 768, 1440]) {
 
       await page.getByRole("button", { name: "Edit pinned activity types" }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
+      await check();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+
+      // The area picker, on the areas of Selangor.
+      await page.getByRole("button", { name: /^Area: / }).click();
+      await expect(page.getByRole("dialog", { name: "Choose an area" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "All of Selangor" })).toBeVisible();
       await check();
 
       // Below 768 px, the Filters sheet.
