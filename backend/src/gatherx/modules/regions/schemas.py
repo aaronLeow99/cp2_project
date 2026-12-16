@@ -11,7 +11,9 @@ class RegionLevel(StrEnum):
 
 
 class RegionView(BaseModel):
-    """A seeded region; centroids stay server-side (RQ1 distance only)."""
+    """A seeded region. Its centroid is not listed here, but `VenueView` returns the area
+    centroid as the coordinates of a venue whose address the viewer cannot see (INV-20).
+    """
 
     model_config = ConfigDict(from_attributes=True)
     id: UUID

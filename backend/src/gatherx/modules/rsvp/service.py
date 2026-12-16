@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from psycopg.errors import ExclusionViolation
+from sqlalchemy import Select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,11 +24,13 @@ from gatherx.modules.activities.schemas import ActivityStatus
 from gatherx.modules.activities.service import (
     RsvpActivity,
     booked_activities,
+    is_activity_owner,
     lock_for_rsvp,
     require_roster_access,
 )
 from gatherx.modules.rsvp import repository
 from gatherx.modules.rsvp.exceptions import (
+    HostCannotLeave,
     IdempotencyConflict,
     InvalidRsvpTransition,
     RsvpNotEligible,
@@ -244,6 +247,8 @@ def join(
         _eligible_skill(session, activity, user_id)
         occupied, waiting = repository.counts(session, activity_id)
         rsvp = repository.get_by_activity_user(session, activity_id, user_id)
+        # The activity's current host always holds a host seat (INV-26), however it was booked.
+        host = is_activity_owner(session, activity.id, user_id)
         previous = RsvpStatus(rsvp.status) if rsvp is not None else None
         status = join_status(
             previous,
@@ -256,6 +261,7 @@ def join(
             session.add(rsvp)
         else:
             rsvp.version += 1
+        rsvp.is_organiser = host
         rsvp.status = status
         rsvp.time_range = activity.time_range
         rsvp.queued_at = now
@@ -313,6 +319,8 @@ def cancel(
     with _transaction(session):
         activity, rsvp = _owned(session, rsvp_id, user_id)
         _participant(session, user_id)
+        if rsvp.is_organiser:
+            raise HostCannotLeave
         if rsvp.status == RsvpStatus.CANCELLED:
             return RsvpView.model_validate(rsvp)
         _published(activity)
@@ -500,6 +508,39 @@ def reminder_recipient(
 def seat_counts(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tuple[int, int]]:
     """Seats taken (confirmed and offered) and waitlisted, per activity, in one query."""
     return repository.counts_for(session, activity_ids)
+
+
+def venue_member_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return repository.venue_member_activities(user_id)
+
+
+def confirmed_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
+    return repository.confirmed_activity_ids(session, user_id, activity_ids)
+
+
+def reserve_host_seat(
+    session: Session, activity: RsvpActivity, host: UUID, now: datetime, request_id: str
+) -> None:
+    repository.lock_user_joins(session, host)
+    seat = Rsvp(
+        id=uuid4(),
+        activity_id=activity.id,
+        user_id=host,
+        version=1,
+        status=RsvpStatus.CONFIRMED,
+        is_organiser=True,
+        confirmed_at=now,
+        queued_at=now,
+        time_range=activity.time_range,
+    )
+    session.add(seat)
+    try:
+        _record(session, seat, None, "host_plays", host, request_id)
+    except IntegrityError as error:
+        if _overlap(error):
+            raise RsvpTimeConflict from error
+        raise
+    repository.schedule_reminders(session, seat, activity.schedule_version, now)
 
 
 def seated_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:

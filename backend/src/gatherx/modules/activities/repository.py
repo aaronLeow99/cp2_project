@@ -8,22 +8,21 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from gatherx.modules.activities.models import Activity, Category, Venue
-from gatherx.modules.activities.schemas import ActivitySearch, PriceFilter, VenueInput
+from gatherx.modules.activities.schemas import ActivitySearch, PriceFilter
 
 type ActivityRecord = tuple[Activity, Venue, float, float]
 type ActivityCursor = tuple[datetime, UUID]
 
-_VENUE_NAME_INDEX = "uq_venues_area_name"
+_VENUE_NAME_INDEX = "uq_venues_creator_area_name"
 
 
-def add_venue(session: Session, data: VenueInput, area_id: UUID) -> UUID:
-    """Insert a venue in the given area, or reuse the area's venue with the same name.
-
-    Reuse keeps `POST /activities` with an inline venue (Android) working after 0010 added
-    `UNIQUE(area_id, lower(name))`; the given address and point are ignored in that case.
-    """
-    point = f"SRID=4326;POINT({data.longitude} {data.latitude})"
-    venue = Venue(id=uuid4(), name=data.name, address=data.address, area_id=area_id, location=point)
+def add_venue(
+    session: Session, creator: UUID, area_id: UUID, name: str, address: str, point: str | None
+) -> UUID:
+    """Reuse only this creator's case-insensitive name in the selected area."""
+    venue = Venue(
+        id=uuid4(), created_by=creator, name=name, address=address, area_id=area_id, location=point
+    )
     try:
         with session.begin_nested():
             session.add(venue)
@@ -33,10 +32,19 @@ def add_venue(session: Session, data: VenueInput, area_id: UUID) -> UUID:
             raise
         return session.scalars(
             select(Venue.id).where(
-                Venue.area_id == area_id, func.lower(Venue.name) == data.name.lower()
+                Venue.created_by == creator,
+                Venue.area_id == area_id,
+                func.lower(Venue.name) == func.lower(name),
             )
         ).one()
     return venue.id
+
+
+def readable_venues(user_id: UUID, member_activities: Select[tuple[UUID]]) -> Select[tuple[Venue]]:
+    used = select(Activity.venue_id).where(
+        (Activity.organiser_id == user_id) | Activity.id.in_(member_activities)
+    )
+    return select(Venue).where((Venue.created_by == user_id) | Venue.id.in_(used))
 
 
 def list_categories(session: Session) -> list[Category]:
@@ -122,9 +130,7 @@ def read_activity(session: Session, activity_id: UUID) -> ActivityRecord | None:
 
 def read_activity_by_slug(session: Session, slug: str) -> ActivityRecord | None:
     return (
-        session.execute(_activity_view().where(Activity.public_slug == slug))
-        .tuples()
-        .one_or_none()
+        session.execute(_activity_view().where(Activity.public_slug == slug)).tuples().one_or_none()
     )
 
 
@@ -139,6 +145,7 @@ def recommendation_candidates(
     start = func.lower(Activity.time_range)
     query = _activity_view().where(
         Activity.status == "published",
+        Activity.visibility == "public",
         start > after,
         Activity.category_id.in_(category_ids),
         Venue.area_id.in_(area_ids),
@@ -183,7 +190,11 @@ def search_activities(
     start = func.lower(Activity.time_range)
     query = _activity_view()
     if owner_id is None:
-        query = query.where(Activity.status == "published", start > datetime.now(UTC))
+        query = query.where(
+            Activity.status == "published",
+            Activity.visibility == "public",
+            start > datetime.now(UTC),
+        )
     else:
         query = query.where(Activity.organiser_id == owner_id)
     if filters.category_id is not None:
@@ -198,9 +209,6 @@ def search_activities(
         query = query.where(Activity.title.ilike(f"%{_escape_like(filters.q)}%", escape="\\"))
     if filters.from_at is not None or filters.until_at is not None:
         query = query.where(Activity.time_range.overlaps(Range(filters.from_at, filters.until_at)))
-    if filters.radius_m is not None:
-        centre = func.ST_GeogFromText(f"SRID=4326;POINT({filters.longitude} {filters.latitude})")
-        query = query.where(func.ST_DWithin(Venue.location, centre, filters.radius_m))
     if after is not None:
         query = query.where(
             tuple_(start, Activity.id)

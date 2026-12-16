@@ -3,11 +3,12 @@ from base64 import b64decode, urlsafe_b64encode
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Literal, Never
+from typing import Literal, Never, cast
 from urllib.parse import quote_plus
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
+from sqlalchemy import Select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
@@ -21,7 +22,7 @@ from gatherx.modules.activities.exceptions import (
     InvalidActivityTransition,
     StaleActivityVersion,
 )
-from gatherx.modules.activities.models import Activity, new_public_slug
+from gatherx.modules.activities.models import Activity, Venue, new_public_slug
 from gatherx.modules.activities.repository import ActivityCursor, ActivityRecord
 from gatherx.modules.activities.schemas import (
     ActivityCreate,
@@ -35,8 +36,11 @@ from gatherx.modules.activities.schemas import (
     CategoryList,
     CategoryView,
     EffectiveCategoryPrefs,
+    VenueCreate,
     VenueInput,
+    VenueSuggestion,
     VenueView,
+    Visibility,
 )
 from gatherx.modules.regions import service as regions
 from gatherx.modules.regions.exceptions import RegionNotFound
@@ -74,12 +78,15 @@ class RsvpActivity:
 
 @dataclass(frozen=True)
 class ActivityRsvpHooks:
+    reserve_host_seat: Callable[[Session, RsvpActivity, UUID, datetime, str], None]
+    confirmed_in: Callable[[Session, UUID, Sequence[UUID]], set[UUID]]
     change: Callable[[Session, RsvpActivity, RsvpActivity, UUID, str, datetime], None]
     withdraw: Callable[[Session, UUID, UUID, str, datetime], None]
     attendance: Callable[[Session, RsvpActivity, RsvpActivity, datetime], None]
     # (seats taken, waitlisted) per activity id, for the ids given; one query.
     seat_counts: Callable[[Session, Sequence[UUID]], Mapping[UUID, tuple[int, int]]]
     # The ids, of those given, where the user holds a seat (confirmed or offered, INV-19).
+    venue_member_activities: Callable[[UUID], Select[tuple[UUID]]]
     seated_in: Callable[[Session, UUID, Sequence[UUID]], set[UUID]]
     # Whether the user holds or held an RSVP for the activity, in any status (activity, user).
     held_rsvp: Callable[[Session, UUID, UUID], bool]
@@ -169,6 +176,7 @@ def _view(
     member: bool,
     centroids: Mapping[UUID, tuple[float, float]],
     host_name: str,
+    show_payment: bool,
 ) -> ActivityView:
     activity, venue, latitude, longitude = record
     precision: Literal["exact", "area"] = "exact"
@@ -181,6 +189,8 @@ def _view(
         id=activity.id,
         organiser_id=activity.organiser_id,
         organiser_name=host_name,
+        payment_note=activity.payment_note if show_payment else None,
+        visibility=cast(Visibility, activity.visibility),
         venue=VenueView(
             id=venue.id,
             name=venue.name,
@@ -204,6 +214,7 @@ def _views(
     session: Session,
     records: Sequence[ActivityRecord],
     members: set[UUID],
+    payment_access: set[UUID],
     seats: Mapping[UUID, tuple[int, int]],
 ) -> list[ActivityView]:
     areas = {
@@ -215,7 +226,14 @@ def _views(
     # One query for the hosts of the whole page.
     names = get_display_names(session, {row[0].organiser_id for row in records})
     return [
-        _view(row, seats[row[0].id], row[0].id in members, centroids, names[row[0].organiser_id])
+        _view(
+            row,
+            seats[row[0].id],
+            row[0].id in members,
+            centroids,
+            names[row[0].organiser_id],
+            row[0].id in payment_access,
+        )
         for row in records
     ]
 
@@ -228,7 +246,7 @@ def _view_by_id(
     if record is None:
         raise ActivityNotFound
     seats = rsvp_hooks.seat_counts(session, [activity_id]) if rsvp_hooks else {activity_id: (0, 0)}
-    return _views(session, [record], {activity_id}, seats)[0]
+    return _views(session, [record], {activity_id}, {activity_id}, seats)[0]
 
 
 def _check_references(session: Session, category_id: UUID, venue_id: UUID) -> None:
@@ -245,17 +263,54 @@ def list_categories(session: Session) -> CategoryList:
 _SLUG_PATTERN = re.compile(r"[0-9A-Za-z]{10}")
 
 
-def _add_venue(session: Session, data: VenueInput) -> UUID:
-    """An inline venue (Android) goes in the area nearest its point."""
-    area_id = regions.nearest_area(session, data.latitude, data.longitude)
-    return repository.add_venue(session, data, area_id)
+def list_venues(
+    session: Session, user_id: UUID, area_id: UUID, hooks: ActivityRsvpHooks
+) -> list[VenueSuggestion]:
+    with session.begin():
+        if not regions.is_area(session, area_id):
+            raise InvalidActivity
+        visible = repository.readable_venues(user_id, hooks.venue_member_activities(user_id))
+        rows = session.scalars(
+            visible.where(Venue.area_id == area_id).order_by(Venue.name, Venue.id)
+        )
+        return [VenueSuggestion.model_validate(row) for row in rows]
 
 
-def create_activity(session: Session, user_id: UUID, data: ActivityCreate) -> ActivityView:
+def create_venue(session: Session, user_id: UUID, data: VenueCreate) -> VenueSuggestion:
     with session.begin():
         require_verified_email(session, user_id)
-        venue_id = _add_venue(session, data.venue) if data.venue else data.venue_id
+        if not regions.is_area(session, data.area_id):
+            raise InvalidActivity
+        venue_id = repository.add_venue(
+            session, user_id, data.area_id, data.name, data.address, None
+        )
+        return VenueSuggestion.model_validate(session.get(Venue, venue_id))
+
+
+def _require_visible_venue(
+    session: Session, user_id: UUID, venue_id: UUID, hooks: ActivityRsvpHooks
+) -> None:
+    visible = repository.readable_venues(user_id, hooks.venue_member_activities(user_id))
+    if session.scalar(visible.where(Venue.id == venue_id)) is None:
+        raise ActivityNotFound
+
+
+def _add_venue(session: Session, creator: UUID, data: VenueInput) -> UUID:
+    """An inline venue (Android) goes in the area nearest its point."""
+    area_id = regions.nearest_area(session, data.latitude, data.longitude)
+    point = f"SRID=4326;POINT({data.longitude} {data.latitude})"
+    return repository.add_venue(session, creator, area_id, data.name, data.address, point)
+
+
+def create_activity(
+    session: Session, user_id: UUID, data: ActivityCreate, hooks: ActivityRsvpHooks
+) -> ActivityView:
+    with session.begin():
+        require_verified_email(session, user_id)
+        venue_id = _add_venue(session, user_id, data.venue) if data.venue else data.venue_id
         assert venue_id is not None
+        if data.venue_id is not None:
+            _require_visible_venue(session, user_id, venue_id, hooks)
         _check_references(session, data.category_id, venue_id)
         activity = Activity(
             id=uuid4(),
@@ -300,6 +355,8 @@ def update_activity(
         except ValidationError as exc:
             raise InvalidActivity from exc
         venue_id = patch.venue_id if patch.venue_id is not None else activity.venue_id
+        if patch.venue_id is not None:
+            _require_visible_venue(session, user_id, venue_id, rsvp_hooks)
         _check_references(session, revised.category_id, venue_id)
         now = datetime.now(UTC)
         previous = _rsvp_activity(activity)
@@ -352,6 +409,7 @@ def transition_activity(
     target: Literal[ActivityStatus.PUBLISHED, ActivityStatus.CANCELLED],
     rsvp_hooks: ActivityRsvpHooks,
     request_id: str,
+    host_plays: bool = False,
 ) -> ActivityView:
     with session.begin():
         activity = _lock_current(session, user_id, activity_id, version, rsvp_hooks)
@@ -361,6 +419,8 @@ def transition_activity(
             activity.status != ActivityStatus.DRAFT or activity.starts_at <= now
         ):
             raise InvalidActivityTransition
+        if target == ActivityStatus.PUBLISHED and host_plays:
+            rsvp_hooks.reserve_host_seat(session, previous, user_id, now, request_id)
         if target == ActivityStatus.CANCELLED:
             rsvp_hooks.withdraw(session, activity.id, user_id, request_id, now)
             activity.cancelled_at = now
@@ -416,7 +476,13 @@ def get_activity(
             if activity.organiser_id == user_id
             else rsvp_hooks.seated_in(session, user_id, [activity.id])
         )
-        return _views(session, [record], members, seats)[0]
+        return _views(
+            session,
+            [record],
+            members,
+            {activity.id} if owner else rsvp_hooks.confirmed_in(session, user_id, [activity.id]),
+            seats,
+        )[0]
 
 
 def recommendation_candidates(
@@ -455,7 +521,14 @@ def activity_views(
     seats = rsvp_hooks.seat_counts(session, found)
     members = rsvp_hooks.seated_in(session, user_id, found)
     members.update(record[0].id for record in ordered if record[0].organiser_id == user_id)
-    return _views(session, ordered, members, seats)
+    return _views(
+        session,
+        ordered,
+        members,
+        rsvp_hooks.confirmed_in(session, user_id, found)
+        | {row[0].id for row in ordered if row[0].organiser_id == user_id},
+        seats,
+    )
 
 
 DEFAULT_PINS = 3
@@ -517,6 +590,12 @@ def list_activities(
                 area_ids = regions.areas_within(session, filters.area_id)
             except RegionNotFound as error:
                 raise InvalidActivity from error
+        if filters.radius_m is not None:
+            assert filters.latitude is not None and filters.longitude is not None
+            nearby = regions.areas_in_radius(
+                session, filters.latitude, filters.longitude, filters.radius_m
+            )
+            area_ids = nearby if area_ids is None else list(set(nearby).intersection(area_ids))
         records = repository.search_activities(
             session, filters, user_id if filters.mine else None, after, area_ids
         )
@@ -525,7 +604,14 @@ def list_activities(
         seats = rsvp_hooks.seat_counts(session, ids)
         seated = rsvp_hooks.seated_in(session, user_id, ids)
         seated.update(row[0].id for row in page if row[0].organiser_id == user_id)
-        items = _views(session, page, seated, seats)
+        items = _views(
+            session,
+            page,
+            seated,
+            rsvp_hooks.confirmed_in(session, user_id, ids)
+            | {row[0].id for row in page if row[0].organiser_id == user_id},
+            seats,
+        )
         cursor = None
         if len(records) > filters.limit:
             last = items[-1]

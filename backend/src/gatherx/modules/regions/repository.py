@@ -23,6 +23,17 @@ def areas_within(session: Session, region_id: UUID) -> list[UUID]:
     return list(session.scalars(select(tree.c.id).where(tree.c.level == "area")))
 
 
+def areas_in_radius(session: Session, point: str, metres: float) -> list[UUID]:
+    return list(
+        session.scalars(
+            select(Region.id).where(
+                Region.level == "area",
+                func.ST_DWithin(Region.centroid, func.ST_GeogFromText(point), metres),
+            )
+        )
+    )
+
+
 def nearest_area(session: Session, point: str) -> UUID:
     """Return the seeded area whose centroid is closest to a WGS84 point (EWKT)."""
     return session.scalars(
