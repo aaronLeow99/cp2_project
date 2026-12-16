@@ -284,7 +284,7 @@ def seed(
     password = PasswordHash.recommended().hash(token_urlsafe(32))
     verified = datetime.now(UTC)
 
-    def add_user(username: str, name: str, area: str, role: str) -> UUID:
+    def add_user(username: str, name: str, area: str, roles: tuple[str, ...]) -> UUID:
         user_id = demo_user_id(username)
         session.add(
             User(
@@ -298,13 +298,14 @@ def seed(
             )
         )
         session.flush()
-        session.add(UserRole(user_id=user_id, role=role))
+        session.add_all(UserRole(user_id=user_id, role=role) for role in roles)
         summary.users += 1
         return user_id
 
-    hosts = {area: add_user(u, n, area, "organiser") for u, n, area in HOSTS}
+    # Hosts join activities too, so they hold `participant` like every registered user.
+    hosts = {area: add_user(u, n, area, ("organiser", "participant")) for u, n, area in HOSTS}
     players = [
-        add_user(_username(name), name, AREAS[i % len(AREAS)], "participant")
+        add_user(_username(name), name, AREAS[i % len(AREAS)], ("participant",))
         for i, name in enumerate(PLAYERS)
     ]
 
