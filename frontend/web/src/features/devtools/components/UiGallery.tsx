@@ -138,6 +138,8 @@ const CARD_SAMPLES = (
     public_slug: `Sample0${index}xy`.slice(0, 10),
     organiser_id: "fixture-1",
     organiser_name: "Mei Ling",
+    visibility: "public",
+    payment_note: null,
     category_id: category.id,
     title,
     description: "",

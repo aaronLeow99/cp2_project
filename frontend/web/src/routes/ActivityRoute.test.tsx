@@ -54,6 +54,8 @@ function activity({ member = false, ...overrides }: Overrides = {}) {
     public_slug: "Ab3dE5gH7j",
     organiser_id: HOST,
     organiser_name: "Mei Ling",
+    visibility: "public",
+    payment_note: null,
     category_id: badminton.id,
     title: "Doubles night, intermediate",
     description: "Shuttles provided.\nBring indoor shoes.",

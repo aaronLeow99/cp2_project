@@ -46,6 +46,8 @@ const activity = {
   public_slug: "slug-a1",
   organiser_id: "fixture-host",
   organiser_name: "Mei Ling",
+  visibility: "public",
+  payment_note: null,
   category_id: "cat-badminton",
   title: "Doubles night",
   description: null,

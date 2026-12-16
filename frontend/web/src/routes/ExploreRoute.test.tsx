@@ -64,6 +64,8 @@ function activity(id: string, overrides: Record<string, unknown> = {}) {
     public_slug: `slug-${id}`,
     organiser_id: "fixture-host",
     organiser_name: "Mei Ling",
+    visibility: "public",
+    payment_note: null,
     category_id: "cat-badminton",
     title: `Game ${id}`,
     description: null,
