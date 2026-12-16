@@ -200,6 +200,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
   web_architecture §11 still describes it as a public page; T-W3.05 makes that true.
 - T-W2.04: the area on Explore is read-only (URL `area`, else home area, else All areas) until the
   picker in T-W2.05; the W2 exit reaches Petaling Jaya through the URL.
+- T-W2.05: `GET /recommendations` takes no area parameter; it always uses the stored home area.
+  So For You shows the home area read-only, and changing it waits for T-W1.07 (owner, Q3).
+- T-W2.05: `GET /regions` returns no area centroids (the database has them), so the web cannot
+  fall back to an area centroid without an API change.
 
 ## Later (after the web and the app are done)
 
@@ -231,6 +235,12 @@ Small tasks (owner, 2026-12-16)
   widths.
 
 Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
+
+- Use my location (moved out of T-W2.05, owner Q4, 2026-12-16): todo. Browser geolocation,
+  coordinates rounded to about 1 km before they are sent, raw coordinates never stored (INV-16),
+  area centroid when the user denies location. Note: this involves location data and must be
+  written into the ethics application; it touches the decision to have no maps or coordinates and
+  needs to be reassessed first.
 
 - Inactive categories: todo. Must be done before any category is set inactive (for example,
   limiting the pilot to the 3 pilot categories).

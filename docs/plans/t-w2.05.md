@@ -1,6 +1,6 @@
 # T-W2.05 Search and area filter
 
-**Draft, waiting for owner answers (questions below). Nothing is built yet.** Scope: web roadmap
+**Approved by the owner on 2026-12-16 (answers below).** Scope: web roadmap
 T-W2.05 (`/search?q=`; state then area picker from `/regions`; default home area; optional "Use my
 location" with coordinates rounded to about 1 km, raw coordinates never stored, area centroid on
 denial; on phone the area chip shows only the area name, with the full name in `aria-label`),
@@ -105,3 +105,27 @@ Depends on Q4; not in the build until answered.
    Explore.
 8. **Commits and plan.** The first commit of this PR moves "Inactive categories" to the backlog
    (owner, 2026-12-16). The plan file is the second commit.
+
+## Owner answers (2026-12-16)
+
+1. Titles only, start-time order, no API change; placeholder "Search activities". Confirm and
+   test: the term reaches SQL as a bound parameter with `%` and `_` escaped; it is trimmed;
+   length capped at 100 (see the log: the API caps it at 80); an empty term shows a guide and
+   sends no request.
+2. Search filters: area, When and Price. No category.
+3. (b): For You shows the home area read-only. The picker is on Explore and Search only. Changing
+   the home area waits for T-W1.07.
+4. (a): "Use my location" goes to the backlog, noting that it involves location data (ethics
+   application) and touches the no-maps, no-coordinates decision. The roadmap row changes.
+5. "All of <state>" on Explore and Search; no country level.
+6. Search on Enter only; no recent searches; nothing in local storage. Phone input
+   `enterkeyhint="search"`. The term never appears in a log or an analytics event.
+7. Phone search entry stays as it is.
+- Both API limits go into PLAN.md Known issues.
+
+## Decision and progress log
+
+- Length cap: the owner asked for 100 characters, but `GET /activities` refuses more than 80
+  (422) and the API must not change. The web caps at the API's 80 with one constant and asks the
+  owner in the PR.
+- "All areas" needs a URL value, because no `area` means the home area: `area=all`.
