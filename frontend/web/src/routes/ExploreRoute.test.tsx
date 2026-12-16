@@ -1,0 +1,319 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createQueryClient } from "../app/providers";
+import { sessionKeys } from "../features/auth/api";
+import { initI18n } from "../lib/i18n";
+import { renderWithProviders } from "../test/render";
+import { server } from "../test/server";
+import { ExploreRoute } from "./ExploreRoute";
+
+const SELANGOR = "fixture-selangor";
+const PJ = "fixture-pj";
+const VIEWER = "fixture-viewer";
+const profile = {
+  id: VIEWER,
+  email: "ada@example.com",
+  email_verified: true,
+  username: "ada",
+  display_name: "Ada",
+  bio: null,
+  home_area_id: PJ as string | null,
+  roles: ["participant"],
+  interests: [],
+  home_point: null,
+  consents: [],
+};
+const regions = [
+  { id: SELANGOR, parent_id: null, level: "state", code: "sgr", name: "Selangor", sort_order: 1 },
+  { id: PJ, parent_id: SELANGOR, level: "area", code: "pj", name: "Petaling Jaya", sort_order: 0 },
+];
+const category = (code: string, name: string, sort_order: number) => ({
+  id: `cat-${code}`,
+  code,
+  name,
+  icon: "circle",
+  cover_color_key: "green",
+  is_pilot: false,
+  is_outdoor: false,
+  is_team_based: false,
+  sort_order,
+});
+const categories = [
+  category("futsal", "Futsal", 0),
+  category("badminton", "Badminton", 1),
+  category("board-games", "Board games", 2),
+  category("mahjong", "Mahjong", 3),
+];
+
+function activity(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    public_slug: `slug-${id}`,
+    organiser_id: "fixture-host",
+    organiser_name: "Mei Ling",
+    category_id: "cat-badminton",
+    title: `Game ${id}`,
+    description: null,
+    starts_at: "2099-12-19T12:00:00Z",
+    ends_at: "2099-12-19T14:00:00Z",
+    min_players: 4,
+    max_players: 8,
+    waitlist_capacity: 4,
+    fee_minor_units: 0,
+    currency: "MYR",
+    skill_min: null,
+    skill_max: null,
+    status: "published",
+    version: 1,
+    cancelled_at: null,
+    confirmed_count: 3,
+    waitlist_count: 0,
+    venue: {
+      id: "fixture-venue",
+      name: "SS2 hall",
+      area_id: PJ,
+      address: null,
+      latitude: 3.1,
+      longitude: 101.6,
+      location_precision: "area",
+      maps_url: null,
+    },
+    ...overrides,
+  };
+}
+
+function rsvp(activityId: string, status: string) {
+  return {
+    id: `rsvp-${activityId}`,
+    activity_id: activityId,
+    status,
+    version: 1,
+    queued_at: "2099-12-01T00:00:00Z",
+    offer_expires_at: null,
+    activity_title: `Game ${activityId}`,
+    activity_starts_at: "2099-12-19T12:00:00Z",
+  };
+}
+
+type Page = { items: ReturnType<typeof activity>[]; next_cursor: string | null };
+
+function backend({
+  pages = [{ items: [activity("a1")], next_cursor: null }] as Page[],
+  rsvps = [] as ReturnType<typeof rsvp>[],
+  listStatus = 200,
+} = {}) {
+  const calls = { lists: [] as URLSearchParams[], recommendations: 0 };
+  server.use(
+    http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
+    http.get("*/api/v1/categories", () => HttpResponse.json({ items: categories })),
+    http.get("*/api/v1/users/me/category-prefs", () =>
+      HttpResponse.json({ category_ids: ["cat-futsal", "cat-badminton", "cat-board-games"] }),
+    ),
+    http.get("*/api/v1/users/me/rsvps", () =>
+      HttpResponse.json({ items: rsvps, next_cursor: null }),
+    ),
+    http.get("*/api/v1/activities", ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      calls.lists.push(query);
+      if (listStatus !== 200) return HttpResponse.json({}, { status: listStatus });
+      const index = query.get("cursor") ? Number(query.get("cursor")) : 0;
+      return HttpResponse.json(pages[index] ?? { items: [], next_cursor: null });
+    }),
+    http.all("*/api/v1/recommendations*", () => {
+      calls.recommendations += 1;
+      return HttpResponse.json({});
+    }),
+  );
+  return calls;
+}
+
+function renderPage(url = "/explore", user = profile) {
+  const router = createMemoryRouter([{ path: "/explore", element: <ExploreRoute /> }], {
+    initialEntries: [url],
+  });
+  const client = createQueryClient();
+  client.setQueryData(sessionKeys.session, user);
+  const view = renderWithProviders(<RouterProvider router={router} />, client);
+  const search = () => new URLSearchParams(router.state.location.search);
+  return { ...view, search };
+}
+
+const tabNames = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+const areaChip = () => screen.getByText("Area:", { exact: false }).parentElement!;
+
+describe("ExploreRoute", () => {
+  afterEach(() => {
+    initI18n("en");
+    vi.useRealTimers();
+  });
+
+  it("shows All first, then the pins in order, in the home area, with no recommendation calls", async () => {
+    const calls = backend();
+    renderPage();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Explore" })).toBeInTheDocument();
+    await waitFor(() => expect(tabNames()).toEqual(["All", "Futsal", "Badminton", "Board games"]));
+    expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("link", { name: /Game a1/ })).toBeInTheDocument();
+    await waitFor(() => expect(areaChip()).toHaveTextContent("Selangor · Petaling Jaya"));
+    expect(calls.lists[0]?.get("area_id")).toBe(PJ);
+    expect(calls.lists[0]?.has("category_id")).toBe(false);
+    expect(calls.lists[0]?.get("limit")).toBe("20");
+    expect(calls.recommendations).toBe(0);
+  });
+
+  it("keeps the category, days and price in the URL and sends them in Kuala Lumpur time", async () => {
+    // Friday 18 Dec 2026, 23:30 in Kuala Lumpur (15:30 UTC).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T15:30:00Z"));
+    const calls = backend();
+    const user = userEvent.setup();
+    const { search } = renderPage();
+
+    await user.click(await screen.findByRole("tab", { name: "Badminton" }));
+    expect(search().get("cat")).toBe("badminton");
+    await user.click(screen.getByRole("button", { name: "This weekend" }));
+    await user.click(screen.getByRole("button", { name: "Free" }));
+    expect(Object.fromEntries(search())).toEqual({
+      cat: "badminton",
+      from: "2026-12-19",
+      to: "2026-12-20",
+      price: "free",
+    });
+    expect(screen.getByRole("button", { name: "This weekend" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await waitFor(() => expect(calls.lists.at(-1)?.get("price")).toBe("free"));
+    const last = calls.lists.at(-1)!;
+    expect(last.get("category_id")).toBe("cat-badminton");
+    expect(last.get("from_at")).toBe("2026-12-18T16:00:00.000Z");
+    expect(last.get("until_at")).toBe("2026-12-20T16:00:00.000Z");
+
+    await user.click(screen.getByRole("button", { name: "Any time" }));
+    await user.click(screen.getByRole("tab", { name: "All" }));
+    expect(Object.fromEntries(search())).toEqual({ price: "free" });
+  });
+
+  it("opens a shared link with an unpinned category as a temporary tab", async () => {
+    backend();
+    renderPage("/explore?cat=mahjong");
+    const tab = await screen.findByRole("tab", { name: "Mahjong" });
+    expect(tab).toHaveAttribute("aria-selected", "true");
+    expect(tabNames()).toEqual(["All", "Futsal", "Badminton", "Board games", "Mahjong"]);
+  });
+
+  it("drops an unknown category, area, price or day range from the URL", async () => {
+    const calls = backend();
+    const { search } = renderPage(
+      "/explore?cat=curling&area=nowhere&price=cheap&from=2026-12-20&to=2026-12-19",
+    );
+    await waitFor(() => expect(search().toString()).toBe(""));
+    expect(await screen.findByRole("tab", { name: "All" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await waitFor(() => expect(calls.lists.length).toBeGreaterThan(0));
+    // No request ever carried the bad values.
+    for (const query of calls.lists) {
+      expect(query.has("price")).toBe(false);
+      expect(query.has("from_at")).toBe(false);
+      expect(query.get("area_id")).toBe(PJ);
+    }
+  });
+
+  it("uses the area from the URL over the home area, and All areas without either", async () => {
+    const calls = backend();
+    const { unmount } = renderPage(`/explore?area=${SELANGOR}`);
+    await waitFor(() => expect(areaChip()).toHaveTextContent("Selangor"));
+    await waitFor(() => expect(calls.lists[0]?.get("area_id")).toBe(SELANGOR));
+    unmount();
+
+    const other = backend();
+    renderPage("/explore", { ...profile, home_area_id: null });
+    await waitFor(() => expect(areaChip()).toHaveTextContent("All areas"));
+    await waitFor(() => expect(other.lists.length).toBeGreaterThan(0));
+    expect(other.lists[0]?.has("area_id")).toBe(false);
+  });
+
+  it("tags activities the viewer hosts or has joined, and nothing else", async () => {
+    backend({
+      pages: [
+        {
+          items: [
+            activity("hosted", { organiser_id: VIEWER }),
+            activity("joined"),
+            activity("waiting"),
+            activity("open"),
+          ],
+          next_cursor: null,
+        },
+      ],
+      rsvps: [rsvp("joined", "confirmed"), rsvp("waiting", "waitlisted")],
+    });
+    renderPage();
+    const card = async (title: string) => screen.findByRole("link", { name: new RegExp(title) });
+    await waitFor(async () => expect(await card("Game joined")).toHaveTextContent("Joined"));
+    expect(await card("Game hosted")).toHaveTextContent("Hosting");
+    // A waitlisted place and an open activity get no tag.
+    expect(screen.getAllByText("Joined")).toHaveLength(1);
+    expect(screen.getAllByText("Hosting")).toHaveLength(1);
+  });
+
+  it("loads more with the cursor", async () => {
+    const calls = backend({
+      pages: [
+        { items: [activity("a1")], next_cursor: "1" },
+        { items: [activity("a2")], next_cursor: null },
+      ],
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByRole("link", { name: /Game a2/ })).toBeInTheDocument();
+    expect(calls.lists.at(-1)?.get("cursor")).toBe("1");
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+  });
+
+  it("offers Clear filters on an empty list and keeps the category", async () => {
+    backend({ pages: [{ items: [], next_cursor: null }] });
+    const user = userEvent.setup();
+    const { search } = renderPage(
+      `/explore?cat=badminton&area=${SELANGOR}&price=paid&from=2099-12-19&to=2099-12-20`,
+    );
+    expect(await screen.findByText("No activities match these filters.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(Object.fromEntries(search())).toEqual({ cat: "badminton" });
+  });
+
+  it("shows an error with Retry", async () => {
+    const calls = backend({ listStatus: 500 });
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load activities.");
+    const before = calls.lists.length;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(calls.lists.length).toBe(before + 1));
+  });
+
+  it("renders the filters in Malay and Chinese", async () => {
+    backend();
+    initI18n("ms");
+    const { unmount } = renderPage();
+    expect(await screen.findByRole("tab", { name: "Semua" })).toBeInTheDocument();
+    const when = screen.getByRole("group", { name: "Bila" });
+    expect(within(when).getByRole("button", { name: "7 hari akan datang" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Harga" })).toHaveTextContent("Berbayar");
+    unmount();
+
+    initI18n("zh-CN");
+    renderPage("/explore", { ...profile, home_area_id: null });
+    expect(await screen.findByRole("tab", { name: "全部" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "本周末" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("所有地区")).toBeInTheDocument());
+  });
+});
