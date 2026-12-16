@@ -854,6 +854,13 @@ External push can still duplicate on rare network failures; this is accepted and
 
 Celery Beat runs exactly one instance. Compute tasks have time limits so they never starve notifications.
 
+#### Known retention limitation
+
+Older failed outbox events and scheduled tasks have no recorded failure time. The 30-day
+cleanup cutoff uses their last recorded runnable time: `available_at` for outbox events and
+`next_attempt_at` (or `due_at` if absent) for scheduled tasks. New terminal failures record
+the failure time in the retry scheduling field used by cleanup.
+
 ### 10.4 Redis
 
 `maxmemory-policy noeviction`, AOF on. Cache keys always have a TTL. If cache pressure appears,
