@@ -129,3 +129,15 @@ Depends on Q4; not in the build until answered.
   (422) and the API must not change. The web caps at the API's 80 with one constant and asks the
   owner in the PR.
 - "All areas" needs a URL value, because no `area` means the home area: `area=all`.
+- The picker opens on the state of the current choice (or the state list for All areas); focus
+  moves to the first button after each step. The search field has no autofocus (jsx-a11y).
+- Search drops `cat` and any unknown area from its URL; Clear keeps `q`.
+- Search strings live under `explore:search.*`; Search e2e lives in `explore.spec.ts` to share
+  its mocked API.
+- Backend: the term was already a bound parameter with `%`, `_` and `\` escaped and stripped;
+  the access log already omits query strings. Added tests: a quote, `' OR '1'='1`, a backslash
+  and the access log without the term.
+- Screenshot review found the search field 320 px high on Search (the For You row's flex basis
+  in a column layout); the caller now sets the sizing and the Search axe test checks the height.
+- Checks: 304 backend, 460 web unit, 105 e2e; lint, typecheck, Prettier; initial JS 212.70 kB
+  gzip (211.44 before), CSS 10.44 kB.
