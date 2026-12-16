@@ -251,3 +251,25 @@ for (const width of [375, 1440]) {
     });
   }
 }
+
+test("For You keeps the active tab visible on a 375px screen", async ({ page }) => {
+  await mockBackend(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const tab of ["thisWeekend", "free"]) {
+    await page.goto(`/?tab=${tab}`);
+    const list = page.getByRole("tablist");
+    const active = list.getByRole("tab", { selected: true });
+    await expect(active).toHaveText(tab === "free" ? "Free only" : "This weekend");
+    await expect
+      .poll(() =>
+        active.evaluate((element) => {
+          const list = element.closest<HTMLElement>('[role="tablist"]')!;
+          const viewport = list.getBoundingClientRect();
+          const bounds = element.getBoundingClientRect();
+          return Math.max(0, viewport.left - bounds.left, bounds.right - viewport.right);
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});

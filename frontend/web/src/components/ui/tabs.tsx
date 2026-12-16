@@ -1,13 +1,44 @@
 import * as TabsPrimitive from "@radix-ui/react-tabs";
-import type { ComponentProps } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef, type ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 
 /** Tabs; arrow keys move between triggers. Keep the active tab in the URL (web AGENTS rule 4). */
 export const Tabs = TabsPrimitive.Root;
 
-export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
+export function TabsList({ className, ref, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => listRef.current!, []);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    function keepActiveVisible() {
+      if (!list || list.scrollWidth <= list.clientWidth) return;
+      const active = list.querySelector('[role="tab"][data-state="active"]');
+      if (!active) return;
+      const viewport = list.getBoundingClientRect();
+      const tab = active.getBoundingClientRect();
+      if (tab.left < viewport.left) list.scrollLeft += tab.left - viewport.left;
+      else if (tab.right > viewport.right) list.scrollLeft += tab.right - viewport.right;
+    }
+
+    keepActiveVisible();
+    const observer = new MutationObserver(keepActiveVisible);
+    observer.observe(list, { attributes: true, attributeFilter: ["data-state"], subtree: true });
+    // Web fonts and viewport changes can resize the triggers after their first layout.
+    const resize =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(keepActiveVisible);
+    resize?.observe(list);
+    for (const tab of list.querySelectorAll('[role="tab"]')) resize?.observe(tab);
+    return () => {
+      observer.disconnect();
+      resize?.disconnect();
+    };
+  }, []);
+
   return (
     <TabsPrimitive.List
+      ref={listRef}
       className={cn("inline-flex items-center gap-1 rounded-md bg-surface-muted p-1", className)}
       {...props}
     />
