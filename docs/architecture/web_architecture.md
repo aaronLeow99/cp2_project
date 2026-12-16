@@ -79,7 +79,7 @@ frontend/shared/
 | Search | `/search?q=` | W2 |
 | Activity (share URL) | `/a/:slug` | W2, W3 |
 | Host manage | `/a/:slug/manage` | W3 |
-| Create, edit (modal) | `/create`, `/a/:slug/edit` | W3 |
+| Create (page), edit | `/create`, `/a/:slug/edit` | W3 |
 | Chat | `/chat`, `/chat/:slug` | W4 |
 | Notifications | `/notifications` | W5 |
 | Calendar | `/calendar?view=&date=` | W5 |
@@ -93,7 +93,7 @@ frontend/shared/
 Public: auth pages, `/a/:slug`, `/u/:username`, `/checkin/:token` (redirects to login), `/status`
 (operations page, no sign-in).
 
-Existing console mapping: activity draft form -> CreateActivityDialog; organiser list ->
+Existing console mapping: activity draft form -> the `/create` page; organiser list ->
 Profile/History "Hosting"; roster, edit, attendance verification -> `/a/:slug/manage`;
 map venue picker -> removed (area + venue fields).
 
@@ -172,12 +172,14 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
   `docs/design/refs/sample/glass-list.png`): a glass group with a large radius; each row has a
   leading icon, label, optional trailing secondary value and chevron; separators start at the
   label, not under the icon; link, button and disabled rows. Used for menus and settings lists.
-- **CreateActivityDialog** (fields of `POST /activities`): 880 px (form 560 + live preview 280),
-  sheet on mobile. Sections: Basics (name 3 to 80, category, description <= 1000); When and where
-  (date, start, end <= 12 h, start >= 1 h ahead, area, venue name, address); Players (slots 2 to 100,
-  min players default 80%, I will play = `host_plays`, waitlist 0 to 50 default 10, level 1 to 5);
-  Price (Free or Paid RM 1 to 500 as `fee_minor_units`, payment note); Visibility. Footer: Save draft
-  (local), Create. Success: `/chat/:slug` + ShareDialog.
+- **Create page** (`/create`, T-W3.01; was CreateActivityDialog): the form with a live card
+  preview beside it from 1024 px, or in a sheet below. Sections: the idea (name 3 to 80, category,
+  level 1 to 5, description <= 1000); a time and a place (Malaysia time, end <= 12 h, start >= 1 h
+  ahead, area, venue name with the caller's own venues suggested, address); spots and fee (2 to 100,
+  minimum, waitlist 0 to 50 default 10, I will play = `host_plays` ticked by default, Free or Paid
+  RM 1 to 500 as `fee_minor_units`, payment note). Public only for now; no Visibility section. The
+  form is kept on the device per account as you type. Review opens a summary sheet; Publish
+  creates the draft and publishes it in one action, and success opens `/a/:slug`.
 - **Settings page** (`/settings/:section`, owner 2026-12-16; was SettingsDialog): section nav
   beside the section from 768 px; on phone `/settings` lists the sections and each opens its own
   screen with a way back. Account (home area in T-W1.07; info, username, email, password,
@@ -190,7 +192,7 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
   vote marked, "N voted", deadline; vote and change vote until it closes; plain text only
   (INV-22); live through `chat.poll_updated`. Never shows who voted for what.
 - **GearList** (ADR 0011): on the activity page for members, and as an optional section of the
-  create dialog and the manage page for the host. Personal items with the viewer's own tick;
+  create page and the manage page for the host. Personal items with the viewer's own tick;
   shared items with Claim or the claimant's name; progress "ticked x of y".
 - **BadgeWall** (ADR 0011): profile section of earned badges (total 1, 5, 10, 25, 50; per category
   5, 20); locked badges and progress only on the user's own profile.
