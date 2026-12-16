@@ -14,17 +14,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
-  T-W1.07 settings page is complete (PR #12, [ExecPlan](docs/plans/t-w1.07.md)), so W1 is done.
-  T-W2.01, T-W2.02 (For You backend) and T-W2.03 (cards and For You page,
-  `docs/plans/t-w2.03.md`) are complete.
-  T-W2.07 hardening and its follow-up checks are complete ([ExecPlan](docs/plans/t-w2.07.md)).
-  T-W2.06 activity page is complete (PR #8, [ExecPlan](docs/plans/t-w2.06.md)).
-  T-W2.04 Explore is complete (PR #9, [ExecPlan](docs/plans/t-w2.04.md)). The system CJK fonts
-  task is complete (PR #10). T-W2.05 Search and area filter is complete (PR #11), so W2 is done.
-  Inactive categories is in the backlog (owner, 2026-12-16).
-  T-W3.01 create page, creator-scoped venues and the host seat is in review
-  ([ExecPlan](docs/plans/t-w3.01.md)). Next after the owner merges it: T-W3.02.
+- Track: Web (ADR 0010). W0, W1 and W2 are done; T-W3.01 is done (PR #13). T-W3.02 (RSVP on the
+  activity page): plan written ([ExecPlan](docs/plans/t-w3.02.md)), waiting for the owner's answers.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -59,8 +50,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Venue IDs are creator-specific (T-W3.01). If research or reporting needs to group records for
   the same physical place, evaluate area plus normalized venue name; T-W3.01 does not merge them.
 
-- Baseline PRs #2 and #3 are merged. Both `foundation` and `web` passed on main merge
-  `7b85d9e`. Follow-up task branches target `main`.
 - Local mypy can disagree with CI because of a stale `.mypy_cache`: the old `realtime/schemas.py:49`
   error appeared only with the local cache; `mypy --no-incremental --cache-dir=nul` and CI (fresh
   runner) report no issues. CI fails on any mypy error (`make lint-backend`, plain `run:` step).
@@ -79,18 +68,14 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Open review items: R04 grouping/skill cycle (fixed in §5.3 v3.0), R06 research protocol
   details (T-0.05). R05 closed in T-W0.02: code matches §6 (`published` / `succeeded`); only §7.5
   wording open (Q7).
-- T-W0.02 audit questions (`docs/plans/t-w0.02.md` §9): Q1 to Q3 decided (roadmap; Q3 done in
-  T-W0.05). Q4 decided in T-W1.01 (`/status` kept, web_architecture §4).
-  Q5 decided 2026-12-11 (D-16, built in T-W1.06). Open: Q6 10 error codes outside §9.2, Q7 §7.5
-  wording.
+- T-W0.02 audit questions (`docs/plans/t-w0.02.md` §9) still open: Q6 10 error codes outside
+  §9.2, Q7 §7.5 wording.
 - Deferred from T-W0.06 (owner, 2026-12-10), each with its owning task:
   - WebSocket `/ws/activities/{id}` polls the database once per connection to re-check access
     (`realtime/router.py:72-90`, `docs/agent-audit.md` #8): fixed in **T-W4.02** (`/ws/me`). Do
     not copy the pattern before then.
-  - Backend module boundaries with import-linter: done in T-W1.10 (D-17).
   - Review every SQL string built with an f-string; move any outside input to bind parameters:
     **T-W7.05** hardening audit.
-  - Root `package.json` scripts: done in T-W1.01.
 - Web: ESLint pinned to 9.39.5 (deprecated upstream) until `eslint-plugin-jsx-a11y` supports
   ESLint 10. `LEGACY` in `frontend/web/eslint.config.js` is empty since T-W1.01; a new entry
   needs owner approval. `make test`/`make lint` = backend + web; CI uses `make test-backend` and
@@ -113,8 +98,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   animation instead of reversing (smooth reversal needs a spring library, excluded by the spec).
   Contrast is tested for glass over the page background only, not over content scrolled under it.
   The sign-in QR points to `<origin>/download/`, which 404s until Nginx serves it (T-W8.06).
-  Unread badges, the avatar photo and `@username` (the card shows the email) wait for T-W5, T-W6
-  and T-W1.06 ("Forgot password?" done in T-W1.05). `GET /regions` is not used yet (T-W1.06). Screenshots:
+  Unread badges and the avatar photo wait for T-W5 and T-W6. Screenshots:
   `SCREENSHOTS=1 pnpm --filter web exec playwright test e2e/screenshots.spec.ts` writes
   `frontend/web/screenshots/<hash>/` (git-ignored).
 - T-W1.03 i18n: **zh-CN text awaits the owner's check** on `/dev/ui` (language switch and
@@ -122,14 +106,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   until T-W7.04's human review. Hard-coded UI text is a lint error except in `UI_TEXT_EXEMPT`
   (`frontend/web/eslint.config.js`): tests and `/dev/ui` (permanent). `lib/time.ts` shows Asia/Kuala_Lumpur; en uses en-GB patterns
   (10 Dec 2026, 20:00, 24-hour).
-- Initial JS is 193 kB gzip after T-W1.08 (budget 250 kB, WA §14; 177 kB after T-W1.04): the
-  shell pulls Radix dropdown, sheet and tooltip, and the sign-in page `qrcode.react`, into the
-  first load. Vite warns above 500 kB raw (592 kB); split the signed-in routes and the sign-in
-  QR lazily if a later task pushes it toward the budget.
 - No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
   fallback) or routes such as `/login` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
-- Local Vite prebundle cache (`frontend/web/node_modules/.vite`) kept React 19.2.3 after the bump
-  to 19.2.9 ("Invalid hook call" in e2e). `pnpm exec vite --force` once rebuilt it; CI is fresh.
 - ADR 0011 order: T-W3.03's verification reminders need T-W5.01's `in_app` channel; if T-W3.03
   comes first they wait for T-W5.01 (track it then). Badges (T-W6.06) need T-W3.03, T-W5.01,
   T-W5.02 and must be done before T-W8.06. `docs/api/websocket.md` and `openapi.json` gain the
@@ -148,36 +126,27 @@ Status board for GatherX. Agents read it at session start and update it at task 
   did. Forgot and resend answer identically, but an existing account does two more inserts (a
   small timing difference; no password hashing on either path). A reset revokes refresh sessions;
   access tokens already issued live up to 15 min (T-W7.02). The daily cleanup of expired
-  `email_tokens` (§10) is not built, as for `refresh_tokens`. The recovery forms follow the
-  existing sign-in form (FormData, no React Hook Form + zod) until T-W1.06 moves them (D-16). On `/create` an
+  `email_tokens` (§10) is not built, as for `refresh_tokens`. On `/create` an
   unverified account sees a verify note and cannot open the review (T-W3.01).
 - **Todo, blocks T-W8.06:** decide the RQ1 exploration scheme before the pilot freeze (§14.5);
   leaning to (c) epsilon exploration with logged propensities (owner and supervisor, 2026-12-11).
   v0 is deterministic, so offline replay sees labels only for served items and cannot reweight.
   Options (a) to (e) are in `docs/plans/t-w2.02.md`. Nothing is randomised now (D-19).
-- T-W2.02 limits: `PUT /users/me/category-prefs` checks categories by FK only, like interests
-  (`users` cannot read `is_active` from activities; inactive pins match nothing). v0 still lists
-  activities the user hosts or has joined; the §11.1 exclusions arrive with T-W8.01.
-  (Superseded: T-W2.03 brought the hosted and joined exclusions forward as `chronological-v1`;
-  the other §11.1 filters stay with T-W8.01. T-W2.04 moved the PUT beside the GET in activities,
-  which refuses an inactive category with 422.)
-  `recommendation_requests.experiment_assignment_id` gets its FK when T-W8.01 builds experiments.
+- `recommendation_requests.experiment_assignment_id` gets its FK when T-W8.01 builds experiments;
+  the §11.1 exclusions other than hosted and joined (T-W2.03) also wait for T-W8.01.
 - For You (T-W2.03) never refetches recommendations on focus, reconnect or a timer and keeps the
   list 10 minutes. Only "Picked for you" cards that have an impression ID send view and click
   events (ADR 0015).
 - New recommendation snapshots wait for active research consent. The consent flow (T-W8.08)
   awaits ethics-approved text and blocks pilot readiness (T-W8.06).
-- For You at 375 px: the tab list scrolls sideways, and a tab opened from the URL (for example
-  `?tab=free`) is not scrolled into view. Small fix, not done in T-W2.03.
 - `e2e/demo-screenshots.spec.ts` (`DEMO_SCREENSHOTS=1`, never in CI) registers a `shot_*@example.com`
   account each run and leaves it, with its verification token, in the local database (owner
   approved). `DEMO_API_ORIGIN` points the page at another local API (used when port 8000 runs
   old code).
 - Demo data: `make seed-demo` / `pnpm seed:demo` (local only; `--join-as`, `--reset`). The worker
   and Beat containers run the image built before 0014: rebuild them with `make dev` after pulling.
-- Initial JS is 206.88 kB gzip after T-W2.03 (189.67 kB after T-W2.01 lazy-loaded the auth,
-  onboarding and status routes; 241.30 kB before). For You is eager as the signed-in landing page. CI's web job runs `pnpm --filter web size` (fails above 250 kB, WA §14);
-  every new page is a lazy route.
+- Initial JS budget 250 kB gzip (WA §14); 218.44 kB after T-W3.01. For You is eager as the
+  signed-in landing page. CI's web job runs `pnpm --filter web size`; every new page is a lazy route.
 - T-W1.06 notes: `username_changed_at` stays NULL on the first set (T-W6.05 decides the 30-day rule).
   Shared schema tests live in `frontend/web/src/lib/schemas.test.ts`, like the
   i18n guards. Sign-up, verification in Mailpit and onboarding on the real stack: T-W8.07.
@@ -217,11 +186,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
-W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
-W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.07 done | T-W2.06 done | T-W2.04 done | T-W2.05 done
-then            T-W1.07 done (settings page, moved after W2 by the owner 2026-12-11)
-W3 create+RSVP  T-W3.01 review | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
+W0 to W2       done (T-W0.01 to T-W0.06, T-W1.01 to T-W1.10, T-W2.01 to T-W2.07)
+W3 create+RSVP  T-W3.01 done | T-W3.02 in_progress (plan) | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
@@ -229,14 +195,6 @@ W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      frozen until W8 done (rebuild from finished web)
 ```
-
-Small tasks (owner, 2026-12-16)
-
-- System CJK fonts, after T-W2.04 (before T-W2.05): done (PR #10). Remove the Noto Sans SC web font; Chinese uses system
-  fonts (PingFang SC, Noto Sans CJK SC, Microsoft YaHei); update the type line in ui-spec to match.
-  Acceptance: the Chinese sign-in page and the signed-in home download no CJK font; the PR states
-  the CSS size reduction and has screenshots in en, zh-CN and ms at iPhone, Android and Windows
-  widths.
 
 Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
 
@@ -272,19 +230,16 @@ Phase 0 Design freeze
   common conditions of §14.3 (badges, verification reminders, ADR 0011)
 - T-0.06 ADRs 0001 to 0009 (§2.3): todo
 
-Phase 1 Foundation: done 2026-12-05 (T-1.01 to T-1.07). T-1.08 mobile skeleton: frozen (device install deferred).
+Phase 1 Foundation: T-1.08 mobile skeleton frozen (device install deferred).
 
 Phase 2 Auth and users
 - T-2.01 auth module: review
 - T-2.02 users module: review (category lookup brought forward)
 - T-2.03 web auth (cookies, CSRF, single-flight refresh): review
 - T-2.04 mobile auth: frozen (runtime checks deferred)
-- T-2.05 security tests: done
 
 Phase 3 Activities
-- T-3.01 venues and activities model (migration 0004): done
 - T-3.02 activity API ([plan](docs/plans/t-3.02.md)): review
-- T-3.03 web organiser ([plan](docs/plans/t-3.03.md)): removed in T-W1.04 (D-12); see git history
 - T-3.04 mobile discovery: frozen
 
 Phase 4 RSVP and waitlist ([plan](docs/plans/phase-4-rsvp.md), [T-4.02](docs/plans/t-4.02.md))
