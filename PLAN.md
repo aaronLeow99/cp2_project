@@ -204,6 +204,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - T-W1.07: no CSP is deployed yet (T-W7.05). `public/theme-init.js` must stay a same-origin file:
   the planned `default-src 'self'` refuses inline scripts. A session that expires (rather than a
   sign-out) keeps the cached theme and language on the sign-in page until the next sign-in.
+- T-W7.05: When deploying CSP, investigate the out-of-app `eval` violation reported during the
+  T-W1.07 production-build check (PR #12). Repeat the check in a clean browser profile and
+  verify the violation's source before changing the policy.
 - T-W2.05: `GET /regions` returns no area centroids (the database has them), so the web cannot
   fall back to an area centroid without an API change.
 
@@ -237,6 +240,8 @@ Small tasks (owner, 2026-12-16)
   widths.
 
 Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
+
+- Account data export and deletion. Likely required by PDPA and the ethics approval; design together with the research consent flow (T-W8.08). Owner to confirm with supervisor whether it is needed before the pilot.
 
 - Use my location (moved out of T-W2.05, owner Q4, 2026-12-16): todo. Browser geolocation,
   coordinates rounded to about 1 km before they are sent, raw coordinates never stored (INV-16),
