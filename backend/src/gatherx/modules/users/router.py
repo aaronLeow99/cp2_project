@@ -9,7 +9,6 @@ from gatherx.core.errors import ErrorEnvelope
 from gatherx.core.security import require_user_id
 from gatherx.modules.users import service
 from gatherx.modules.users.schemas import (
-    CategoryPrefs,
     Consent,
     ConsentGrant,
     DeviceRegistration,
@@ -61,14 +60,6 @@ def replace_interests(
     interests: list[Interest], session: SessionDep, user_id: CurrentUserId
 ) -> list[Interest]:
     return service.set_interests(session, user_id, interests)
-
-
-@router.put("/users/me/category-prefs")
-def replace_category_prefs(
-    prefs: CategoryPrefs, session: SessionDep, user_id: CurrentUserId
-) -> CategoryPrefs:
-    """Pin one to three categories, in display order (T-W2.02)."""
-    return service.set_category_prefs(session, user_id, prefs)
 
 
 @router.post("/consents", status_code=201)

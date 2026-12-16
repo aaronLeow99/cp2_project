@@ -158,7 +158,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   (`users` cannot read `is_active` from activities; inactive pins match nothing). v0 still lists
   activities the user hosts or has joined; the §11.1 exclusions arrive with T-W8.01.
   (Superseded: T-W2.03 brought the hosted and joined exclusions forward as `chronological-v1`;
-  the other §11.1 filters stay with T-W8.01.)
+  the other §11.1 filters stay with T-W8.01. T-W2.04 moved the PUT beside the GET in activities,
+  which refuses an inactive category with 422.)
   `recommendation_requests.experiment_assignment_id` gets its FK when T-W8.01 builds experiments.
 - For You (T-W2.03) never refetches recommendations on focus, reconnect or a timer and keeps the
   list 10 minutes. Only "Picked for you" cards that have an impression ID send view and click
@@ -197,9 +198,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
 - T-W2.06: `/a/:slug` is signed-in only until T-W3.05 (owner, Q1; web AGENTS rule 13).
   web_architecture §11 still describes it as a public page; T-W3.05 makes that true.
-- T-W2.04: `PUT /users/me/category-prefs` accepts an inactive category (it checks 1 to 3 ids, no
-  duplicates and that each category exists). The web offers only active ones; no API change
-  (owner: the API's rules stand, reported in the PR).
 - T-W2.04: the area on Explore is read-only (URL `area`, else home area, else All areas) until the
   picker in T-W2.05; the W2 exit reaches Petaling Jaya through the URL.
 
