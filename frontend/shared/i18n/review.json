@@ -184,6 +184,7 @@
     "common:pleaseWait",
     "common:retry",
     "common:systemStatus",
+    "errors:activity.hostCannotLeave",
     "errors:activity.loadFailed",
     "errors:auth.badCredentials",
     "errors:auth.cookieNotKept",

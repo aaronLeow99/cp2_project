@@ -4,7 +4,7 @@ from gatherx.core.errors import ApiError
 class HostCannotLeave(ApiError):
     status = 409
     code = "HOST_CANNOT_LEAVE"
-    message = "Transfer or cancel the activity to leave your host seat"
+    message = "Cancel the activity to leave your host seat"
 
 
 class ActivityFull(ApiError):

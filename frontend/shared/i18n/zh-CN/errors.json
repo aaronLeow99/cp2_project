@@ -42,7 +42,8 @@
     "nextFailed": "无法加载你接下来的活动。"
   },
   "activity": {
-    "loadFailed": "无法加载这个活动。"
+    "loadFailed": "无法加载这个活动。",
+    "hostCannotLeave": "你是这场活动的主办人。要退出，请取消活动。"
   },
   "explore": {
     "pinsFailed": "置顶的活动类型没能保存。"

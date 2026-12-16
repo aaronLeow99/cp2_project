@@ -42,7 +42,8 @@
     "nextFailed": "Could not load your next games."
   },
   "activity": {
-    "loadFailed": "Could not load this activity."
+    "loadFailed": "Could not load this activity.",
+    "hostCannotLeave": "You host this activity. To leave, cancel the activity."
   },
   "explore": {
     "pinsFailed": "Could not save your pinned activity types."

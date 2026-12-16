@@ -62,8 +62,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `organiser` role and leaves its venues without `created_by`. Web registrations get
   `participant` (`users.repository.create_user`, and migration 0003 backfilled earlier users),
   so only seeded demo hosts cannot use the participant chat check. Not changed (owner, 2026-12-17).
-- T-W3.01: `HOST_CANNOT_LEAVE` says "Transfer or cancel the activity", but no host transfer is
-  scheduled yet; only cancelling works today.
 
 - Baseline PRs #2 and #3 are merged. Both `foundation` and `web` passed on main merge
   `7b85d9e`. Follow-up task branches target `main`.
