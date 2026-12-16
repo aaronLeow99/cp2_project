@@ -1,6 +1,6 @@
 # T-W2.06 Activity page
 
-**Approved by the owner on 2026-12-16; in progress.** Scope: Web roadmap T-W2.06 (`/a/:slug`:
+**Approved by the owner on 2026-12-16; built, in review.** Scope: Web roadmap T-W2.06 (`/a/:slug`:
 time, area, venue with address and Maps link for members only, price, slots, waitlist, host), the
 375 px tab fix, INV-20 and ADR 0013, web_architecture §4, §10 and §11, ui-spec §3 and §4 and the
 "Prototype reference: refined-mono" section. Plan written 2026-12-11 and updated after T-W2.07
@@ -129,3 +129,7 @@ and 1440 px, light and dark, in `frontend/web/screenshots/<commit>/` (git-ignore
 - 2026-12-11: plan written, nothing built.
 - 2026-12-16: owner approved with the answers above; plan updated after T-W2.07; work started on
   `web/t-w2.06` from `main` 8936448.
+- 2026-12-16: built in commits 3 to 10. 302 backend, 410 web unit, 85 e2e tests green; gen-client
+  leaves no diff; initial JS 209.32 kB gzip (207.04 before: about 1.8 kB is the activity strings in
+  three languages, which the i18n package loads up front), page chunk 3.50 kB. Demo screenshots
+  in `frontend/web/screenshots/2449d68/`. Open: `venues.maps_url` column in §6.2 (PLAN Known issues).
