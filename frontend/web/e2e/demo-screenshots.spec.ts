@@ -242,7 +242,7 @@ for (const scheme of SCHEMES) {
       });
     }
 
-    for (const view of ["all", "filtered", "empty", "pins", "filters"] as const) {
+    for (const view of ["all", "filtered", "empty", "pins", "filters", "picker"] as const) {
       test(`explore ${view} ${width} ${scheme}`, async ({ browser }) => {
         test.skip(view === "empty" && !emptyExplore, "Every category has a paid activity");
         test.skip(view === "filters" && width >= 768, "The Filters sheet is below 768 px only");
@@ -264,10 +264,36 @@ for (const scheme of SCHEMES) {
           await page.getByRole("button", { name: "Filters (1 selected)" }).click();
           await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
         }
+        if (view === "picker") {
+          await page.getByRole("button", { name: /^Area: / }).click();
+          await expect(page.getByRole("dialog", { name: "Choose an area" })).toBeVisible();
+        }
         await page.waitForLoadState("networkidle");
         await page.screenshot({
           path: path.join(dir, `demo-explore-${view}-${width}-${scheme}.png`),
-          fullPage: view !== "pins" && view !== "filters",
+          fullPage: view === "all" || view === "filtered" || view === "empty",
+        });
+        await context.unrouteAll({ behavior: "ignoreErrors" });
+        await context.close();
+      });
+    }
+
+    // Search (T-W2.05): results for a word in the demo titles, then the area picker open on it.
+    for (const view of ["results", "picker"] as const) {
+      test(`search ${view} ${width} ${scheme}`, async ({ browser }) => {
+        const context = await newContext(browser, width, scheme);
+        const page = await context.newPage();
+        await page.goto("/search?q=rally");
+        await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+        await expect(page.getByRole("main").locator("a[href^='/a/'], p").first()).toBeVisible();
+        if (view === "picker") {
+          await page.getByRole("button", { name: /^Area: / }).click();
+          await expect(page.getByRole("dialog", { name: "Choose an area" })).toBeVisible();
+        }
+        await page.waitForLoadState("networkidle");
+        await page.screenshot({
+          path: path.join(dir, `demo-search-${view}-${width}-${scheme}.png`),
+          fullPage: view === "results",
         });
         await context.unrouteAll({ behavior: "ignoreErrors" });
         await context.close();
@@ -300,16 +326,23 @@ async function pickWeekend(page: Page, width: number) {
   await expect(sheet).toBeHidden();
 }
 
-// The W2 exit journey (web-roadmap) against the real API and the demo data. The area picker is
-// T-W2.05, so Petaling Jaya comes from the URL.
+// The W2 exit journey (web-roadmap) against the real API and the demo data, with Petaling Jaya
+// chosen in the area picker (T-W2.05).
 test("W2 exit: Badminton in Petaling Jaya this weekend, open one, reload keeps the filters", async ({
   browser,
 }) => {
   test.skip(!pjAreaId, "No Petaling Jaya region");
   const context = await newContext(browser, 375, "light");
   const page = await context.newPage();
-  await page.goto(`/explore?area=${pjAreaId ?? ""}`);
-  await expect(page.getByText("Selangor · Petaling Jaya")).toBeVisible();
+  await page.goto("/explore");
+  await page.getByRole("button", { name: /^Area: / }).click();
+  const picker = page.getByRole("dialog", { name: "Choose an area" });
+  // It opens on the home area's state when there is one.
+  const back = picker.getByRole("button", { name: "Back to states" });
+  if (await back.isVisible()) await back.click();
+  await picker.getByRole("button", { name: "Selangor" }).click();
+  await picker.getByRole("button", { name: "Petaling Jaya" }).click();
+  await expect(page.getByRole("button", { name: "Area: Selangor · Petaling Jaya" })).toBeVisible();
   await page.getByRole("tab", { name: "Badminton" }).click();
   await pickWeekend(page, 375);
   await expect(page).toHaveURL(/cat=badminton&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);

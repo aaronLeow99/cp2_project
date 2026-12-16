@@ -423,6 +423,7 @@ export function ForYouRoute() {
       <div className="flex flex-wrap items-center gap-3">
         {/* Enter opens /search with the term (T-W2.05). */}
         <SearchField
+          className="flex-[1_1_320px]"
           onSearch={(term) =>
             void navigate(term ? `/search?${new URLSearchParams({ q: term })}` : "/search")
           }

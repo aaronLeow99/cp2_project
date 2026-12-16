@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Input } from "../../../components/ui/input";
+import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
 import { SEARCH_MAX } from "../explore-filters";
 
@@ -12,10 +13,13 @@ import { SEARCH_MAX } from "../explore-filters";
 export function SearchField({
   defaultValue = "",
   onSearch,
+  className,
 }: {
   defaultValue?: string;
   /** The trimmed term; may be empty or too short, the search page explains. */
   onSearch: (term: string) => void;
+  /** Sizing from the caller's layout (For You sits it in a wrapping row). */
+  className?: string;
 }) {
   const { t } = useAppTranslation();
   const input = useRef<HTMLInputElement>(null);
@@ -34,7 +38,7 @@ export function SearchField({
   return (
     <form
       role="search"
-      className="relative flex-[1_1_320px]"
+      className={cn("relative", className)}
       onSubmit={(event) => {
         event.preventDefault();
         onSearch((input.current?.value ?? "").trim());

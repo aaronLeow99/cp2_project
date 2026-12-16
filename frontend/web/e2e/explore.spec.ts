@@ -461,6 +461,8 @@ for (const width of [375, 768, 1440]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
+      // The field is one control high, not stretched by the page's column layout.
+      expect((await page.getByRole("search").boundingBox())?.height).toBeLessThanOrEqual(48);
       await page.getByRole("button", { name: "Area: Selangor · Petaling Jaya" }).click();
       await expect(page.getByRole("dialog", { name: "Choose an area" })).toBeVisible();
       await check();
