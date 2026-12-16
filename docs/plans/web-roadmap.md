@@ -136,7 +136,7 @@ Exit: join, get confirmation email with `.ics`; host changes time; reminder resc
 
 | ID | Task | Acceptance |
 |---|---|---|
-| T-W6.01 | Profile API | `GET /users/{username}` by `profile_visibility`; `/stats` (heatmap counts, category mix); `/history` cursor; show-up rate self only (D-09) |
+| T-W6.01 | Profile API | `GET /users/{username}` by `profile_visibility`; `/stats` (heatmap counts, category mix); `/history` cursor; show-up rate self only (D-09); a host whose profile is private is shown as "Host" on the activity page, not by name (`ActivityView.organiser_name` follows `profile_visibility`, T-W2.06) |
 | T-W6.02 | Media upload | `media_files`; avatar and banner endpoints; Pillow re-encode WebP, EXIF stripped (INV-23 tests). The media module reads and writes through a `Storage` interface: local disk first; swapping to S3-compatible object storage changes configuration only |
 | T-W6.03 | Profile page and edit | Banner, avatar, member since, current groups, tabs Groups, History, Stats (ECharts heatmap, radar); edit modal with crop |
 | T-W6.04 | History and dashboard | `/history` filters; Join again or Host again (prefills create); Settings > Dashboard |
