@@ -1,0 +1,240 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+/*
+ * Create (T-W3.01) with a mocked backend (page.route): the form, the live preview, the review,
+ * one action that creates the draft and publishes it, the draft kept on the device, and the
+ * recovery after a create that got no answer.
+ */
+
+const SELANGOR = "00000000-0000-4000-8000-000000000021";
+const PJ = "00000000-0000-4000-8000-000000000020";
+const BADMINTON = "00000000-0000-4000-8000-000000000031";
+const regions = [
+  { id: SELANGOR, parent_id: null, level: "state", code: "sgr", name: "Selangor", sort_order: 1 },
+  { id: PJ, parent_id: SELANGOR, level: "area", code: "pj", name: "Petaling Jaya", sort_order: 0 },
+];
+const categories = [
+  {
+    id: BADMINTON,
+    code: "badminton",
+    name: "Badminton",
+    icon: "feather",
+    cover_color_key: "sage",
+    is_team_based: false,
+    is_outdoor: false,
+    sort_order: 0,
+  },
+];
+const profile = {
+  id: "00000000-0000-4000-8000-000000000001",
+  email: "ada@example.com",
+  email_verified: true,
+  username: "ada",
+  display_name: "Ada Lovelace",
+  bio: null,
+  home_area_id: PJ,
+  roles: ["participant"],
+  interests: [],
+  home_point: null,
+  consents: [],
+};
+const draft = {
+  id: "00000000-0000-4000-8000-0000000000a1",
+  version: 1,
+  public_slug: "AbCdE12345",
+  status: "draft",
+  title: "Friday doubles",
+  starts_at: "2030-01-10T12:00:00Z",
+};
+
+type Calls = { venues: unknown[]; creates: unknown[]; publishes: unknown[] };
+
+async function mockBackend(
+  page: Page,
+  { verified = true, create = "ok" }: { verified?: boolean; create?: "ok" | "lost" } = {},
+) {
+  const calls: Calls = { venues: [], creates: [], publishes: [] };
+  await page.route("**/api/v1/**", (route) =>
+    route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "x" } } }),
+  );
+  await page.route("**/api/v1/users/me", (route) =>
+    route.fulfill({ json: { ...profile, email_verified: verified } }),
+  );
+  await page.route("**/api/v1/users/me/settings", (route) =>
+    route.fulfill({ json: { locale: "en", theme: "system" } }),
+  );
+  await page.route("**/api/v1/regions", (route) => route.fulfill({ json: { items: regions } }));
+  await page.route("**/api/v1/categories", (route) =>
+    route.fulfill({ json: { items: categories } }),
+  );
+  await page.route("**/api/v1/venues?*", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/venues", (route) => {
+    calls.venues.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: { id: "venue-new", area_id: PJ, name: "Court One", address: "1 Jalan SS2" },
+    });
+  });
+  await page.route("**/api/v1/activities", (route) => {
+    calls.creates.push(route.request().postDataJSON());
+    if (create === "lost") return route.abort("connectionreset");
+    return route.fulfill({ status: 201, json: draft });
+  });
+  await page.route("**/api/v1/activities?*", (route) =>
+    route.fulfill({ json: { items: [draft], next_cursor: null } }),
+  );
+  await page.route(`**/api/v1/activities/${draft.id}/publish`, (route) => {
+    calls.publishes.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...draft, status: "published", version: 2 } });
+  });
+  await page.route("**/api/v1/auth/csrf", (route) =>
+    route.fulfill({
+      status: 204,
+      headers: { "Set-Cookie": "__Host-gatherx-csrf=e2e; Path=/; Secure; SameSite=Lax" },
+    }),
+  );
+  return calls;
+}
+
+async function fill(page: Page) {
+  await page.getByLabel("Activity name").fill("Friday doubles");
+  await page.getByLabel("Category").selectOption(BADMINTON);
+  await page.getByLabel("Date").fill("2030-01-10");
+  await page.getByLabel("Starts").fill("20:00");
+  await page.getByLabel("Ends").fill("22:00");
+  await page.getByLabel("Area").selectOption(PJ);
+  await page.getByLabel("Venue name").fill("Court One");
+  await page.getByLabel("Address").fill("1 Jalan SS2");
+}
+
+test("one action creates the draft and publishes it, then opens the activity", async ({ page }) => {
+  const calls = await mockBackend(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/create");
+  await expect(page.getByRole("heading", { level: 1, name: "Create an activity" })).toBeVisible();
+  await fill(page);
+  const preview = page.getByRole("complementary", { name: "How people will see it" });
+  await expect(preview.getByRole("heading", { name: "Friday doubles" })).toBeVisible();
+  await expect(preview.getByText("1/10 joined")).toBeVisible();
+
+  await page.getByRole("button", { name: "Review activity" }).click();
+  const review = page.getByRole("dialog", { name: "Check before you publish" });
+  await expect(review.getByText("Court One, 1 Jalan SS2, Petaling Jaya")).toBeVisible();
+  await review.getByRole("button", { name: "Publish activity" }).click();
+
+  await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
+  expect(calls.venues).toEqual([{ area_id: PJ, name: "Court One", address: "1 Jalan SS2" }]);
+  expect(calls.creates).toHaveLength(1);
+  expect(calls.creates[0]).toMatchObject({
+    starts_at: "2030-01-10T12:00:00.000Z",
+    ends_at: "2030-01-10T14:00:00.000Z",
+    venue_id: "venue-new",
+    visibility: "public",
+  });
+  expect(calls.publishes).toEqual([{ version: 1, host_plays: true }]);
+});
+
+test("the shell's Create opens the page, and an unverified account is asked to verify", async ({
+  page,
+}) => {
+  await mockBackend(page, { verified: false });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/create$/);
+  await expect(page.getByRole("status").filter({ hasText: "Verify your email" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Review activity" })).toBeDisabled();
+});
+
+test("the draft survives a reload, and a lost create is checked before creating again", async ({
+  page,
+}) => {
+  const calls = await mockBackend(page, { create: "lost" });
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/create");
+  await fill(page);
+  await page.getByRole("button", { name: "Review activity" }).click();
+  await page.getByRole("button", { name: "Publish activity" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert").first()).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByLabel("Activity name")).toHaveValue("Friday doubles");
+  await expect(page.getByLabel("Address")).toHaveValue("1 Jalan SS2");
+  await page.getByRole("button", { name: "Review activity" }).click();
+  await page.getByRole("button", { name: "Publish activity" }).click();
+  const check = page
+    .getByRole("dialog")
+    .getByRole("alert")
+    .filter({ hasText: "Your drafts with this name" });
+  await expect(check).toBeVisible();
+  expect(calls.creates).toHaveLength(1);
+
+  await check.getByRole("button", { name: "Use this draft" }).click();
+  await page.getByRole("button", { name: "Publish activity" }).click();
+  await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
+  expect(calls.creates).toHaveLength(1);
+  expect(calls.publishes).toEqual([{ version: 1, host_plays: true }]);
+});
+
+test("the form works with the keyboard alone", async ({ page }) => {
+  const calls = await mockBackend(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/create");
+  await fill(page);
+  const play = page.getByRole("checkbox", { name: "I will play (takes one spot)" });
+  await play.focus();
+  await page.keyboard.press("Space");
+  await expect(play).not.toBeChecked();
+  const review = page.getByRole("button", { name: "Review activity" });
+  await review.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Check before you publish" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("You host without taking a spot.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(review).toBeFocused();
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("button", { name: "Publish activity" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
+  expect(calls.publishes).toEqual([{ version: 1, host_plays: false }]);
+});
+
+for (const width of [375, 768, 1440]) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`Create has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
+      await mockBackend(page);
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      const check = async () => {
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+      };
+      await page.goto("/create");
+      await expect(page.getByLabel("Category")).toContainText("Badminton");
+      await check();
+      // Errors on every required field.
+      await page.getByRole("button", { name: "Review activity" }).click();
+      await expect(page.getByLabel("Activity name")).toHaveAttribute("aria-invalid", "true");
+      await check();
+      await fill(page);
+      await page.getByLabel("Paid").check();
+      await page.getByLabel("Fee per person (RM)").fill("12.50");
+      if (width < 1024) {
+        await page.getByRole("button", { name: "Preview" }).click();
+        await expect(page.getByRole("dialog", { name: "How people will see it" })).toBeVisible();
+        await check();
+        await page.keyboard.press("Escape");
+      }
+      await page.getByRole("button", { name: "Review activity" }).click();
+      await expect(page.getByRole("dialog", { name: "Check before you publish" })).toBeVisible();
+      await check();
+    });
+  }
+}
