@@ -1,6 +1,6 @@
 import type { Schemas } from "../../../lib/api";
 import { useSession } from "../../auth/api";
-import { useMyRsvpFor } from "../../rsvp/api";
+import { useMyRsvpFor, useUpcomingRsvps } from "../../rsvp/api";
 
 /**
  * Who the viewer is for one activity. This file is the only place in the web app that decides it
@@ -49,4 +49,25 @@ export function useViewerRole(activity: Activity | undefined): ViewerRole | unde
   const rsvp = useMyRsvpFor(activity?.id);
   if (!activity || session.isPending || rsvp.isPending) return undefined;
   return viewerRole(activity, session.data?.id, rsvp.isError ? null : rsvp.data);
+}
+
+/** The most upcoming RSVPs one request returns (the API's page limit). */
+const LIST_RSVPS = 100;
+
+/**
+ * The viewer's role for each activity in a list (Explore's "Hosting" and "Joined" tags), from the
+ * session and one request for the viewer's upcoming RSVPs. A list shows only activities that have
+ * not started, which are the ones that request covers. Returns `undefined` for an activity while
+ * the RSVPs load; if they cannot be loaded, the viewer counts as a visitor except where they host.
+ */
+export function useViewerRoles(): (activity: Activity) => ViewerRole | undefined {
+  const session = useSession();
+  const rsvps = useUpcomingRsvps(LIST_RSVPS);
+  const byActivity = new Map((rsvps.data ?? []).map((rsvp) => [rsvp.activity_id, rsvp]));
+  return (activity) => {
+    const userId = session.data?.id;
+    if (userId !== undefined && activity.organiser_id === userId) return { kind: "host" };
+    if (rsvps.isPending) return undefined;
+    return viewerRole(activity, userId, byActivity.get(activity.id));
+  };
 }

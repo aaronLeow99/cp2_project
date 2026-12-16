@@ -23,7 +23,9 @@
     "free": "PERCUMA",
     "joined": "{{confirmed}}/{{max}} menyertai",
     "full": "Penuh",
-    "waitlist": "Senarai menunggu {{count}}"
+    "waitlist": "Senarai menunggu {{count}}",
+    "hosting": "Anda hos",
+    "member": "Anda sertai"
   },
   "regionLabel": "Kawasan anda",
   "sections": {

@@ -1,0 +1,25 @@
+{
+  "tabs": {
+    "label": "Jenis aktiviti",
+    "all": "Semua"
+  },
+  "area": {
+    "label": "Kawasan",
+    "all": "Semua kawasan"
+  },
+  "when": {
+    "label": "Bila",
+    "any": "Bila-bila masa",
+    "today": "Hari ini",
+    "weekend": "Hujung minggu ini",
+    "week": "7 hari akan datang"
+  },
+  "price": {
+    "label": "Harga",
+    "any": "Sebarang harga",
+    "free": "Percuma",
+    "paid": "Berbayar"
+  },
+  "empty": "Tiada aktiviti yang sepadan dengan penapis ini.",
+  "clear": "Kosongkan penapis"
+}

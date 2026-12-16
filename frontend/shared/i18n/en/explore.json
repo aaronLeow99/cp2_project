@@ -1,0 +1,25 @@
+{
+  "tabs": {
+    "label": "Activity types",
+    "all": "All"
+  },
+  "area": {
+    "label": "Area",
+    "all": "All areas"
+  },
+  "when": {
+    "label": "When",
+    "any": "Any time",
+    "today": "Today",
+    "weekend": "This weekend",
+    "week": "Next 7 days"
+  },
+  "price": {
+    "label": "Price",
+    "any": "Any price",
+    "free": "Free",
+    "paid": "Paid"
+  },
+  "empty": "No activities match these filters.",
+  "clear": "Clear filters"
+}

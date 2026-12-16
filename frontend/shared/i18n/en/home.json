@@ -23,7 +23,9 @@
     "free": "FREE",
     "joined": "{{confirmed}}/{{max}} joined",
     "full": "Full",
-    "waitlist": "Waitlist {{count}}"
+    "waitlist": "Waitlist {{count}}",
+    "hosting": "Hosting",
+    "member": "Joined"
   },
   "regionLabel": "Your area",
   "sections": {
