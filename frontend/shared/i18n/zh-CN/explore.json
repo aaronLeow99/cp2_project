@@ -12,7 +12,9 @@
     "any": "任何时间",
     "today": "今天",
     "weekend": "本周末",
-    "week": "未来 7 天"
+    "week": "未来 7 天",
+    "custom": "自定义日期：{{range}}",
+    "clearCustom": "清除自定义日期 {{range}}"
   },
   "price": {
     "label": "价格",

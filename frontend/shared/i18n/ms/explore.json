@@ -12,7 +12,9 @@
     "any": "Bila-bila masa",
     "today": "Hari ini",
     "weekend": "Hujung minggu ini",
-    "week": "7 hari akan datang"
+    "week": "7 hari akan datang",
+    "custom": "Tarikh tersuai: {{range}}",
+    "clearCustom": "Kosongkan tarikh tersuai {{range}}"
   },
   "price": {
     "label": "Harga",

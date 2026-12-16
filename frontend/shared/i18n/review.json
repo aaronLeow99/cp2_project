@@ -170,6 +170,8 @@
     "explore:tabs.all",
     "explore:tabs.label",
     "explore:when.any",
+    "explore:when.clearCustom",
+    "explore:when.custom",
     "explore:when.label",
     "explore:when.today",
     "explore:when.week",

@@ -403,6 +403,51 @@ describe("ExploreRoute", () => {
     expect(screen.getByRole("button", { name: "Filters" })).toHaveFocus();
   });
 
+  it("shows days that match no preset as custom dates, cleared with their button", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T15:30:00Z"));
+    const calls = backend();
+    const user = userEvent.setup();
+    const { search } = renderPage("/explore?cat=badminton&from=2026-12-21&to=2026-12-23");
+
+    const when = await screen.findByRole("group", { name: "When" });
+    expect(within(when).getByText("Custom dates: Mon, 21 Dec – Wed, 23 Dec")).toBeInTheDocument();
+    for (const preset of ["Any time", "Today", "This weekend", "Next 7 days"])
+      expect(within(when).getByRole("button", { name: preset })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+    await waitFor(() =>
+      expect(calls.lists.at(-1)?.get("until_at")).toBe("2026-12-23T16:00:00.000Z"),
+    );
+
+    await user.click(
+      within(when).getByRole("button", { name: "Clear custom dates Mon, 21 Dec – Wed, 23 Dec" }),
+    );
+    expect(Object.fromEntries(search())).toEqual({ cat: "badminton" });
+    expect(within(when).queryByText(/Custom dates/)).not.toBeInTheDocument();
+    expect(within(when).getByRole("button", { name: "Any time" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("shows one custom day without a range, and in the Filters sheet", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T15:30:00Z"));
+    backend();
+    const user = userEvent.setup();
+    const { search } = renderPage("/explore?from=2026-12-22&to=2026-12-22");
+    await user.click(await screen.findByRole("button", { name: "Filters (1 selected)" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filters" });
+    expect(within(sheet).getByText("Custom dates: Tue, 22 Dec")).toBeInTheDocument();
+    // In the sheet, clearing changes the sheet's choice; Apply writes it.
+    await user.click(within(sheet).getByRole("button", { name: "Clear custom dates Tue, 22 Dec" }));
+    expect(search().get("from")).toBe("2026-12-22");
+    await user.click(within(sheet).getByRole("button", { name: "Apply" }));
+    await waitFor(() => expect(search().toString()).toBe(""));
+  });
+
   it("shows an error with Retry", async () => {
     const calls = backend({ listStatus: 500 });
     const user = userEvent.setup();
@@ -424,6 +469,12 @@ describe("ExploreRoute", () => {
     expect(screen.getByRole("button", { name: "Penapis" })).toBeInTheDocument();
     unmount();
 
+    const custom = renderPage("/explore?from=2099-12-21&to=2099-12-23");
+    expect(
+      await screen.findByText("Tarikh tersuai: Isn, 21 Dis – Rab, 23 Dis"),
+    ).toBeInTheDocument();
+    custom.unmount();
+
     initI18n("zh-CN");
     renderPage("/explore", { ...profile, home_area_id: null });
     expect(await screen.findByRole("tab", { name: "全部" })).toBeInTheDocument();
@@ -433,5 +484,17 @@ describe("ExploreRoute", () => {
     const sheet = await screen.findByRole("dialog", { name: "筛选" });
     expect(within(sheet).getByRole("button", { name: "应用" })).toBeInTheDocument();
     expect(within(sheet).getByRole("button", { name: "清除" })).toBeInTheDocument();
+  });
+
+  it("shows custom dates in Chinese", async () => {
+    backend();
+    initI18n("zh-CN");
+    renderPage("/explore?from=2099-12-21&to=2099-12-23");
+    expect(
+      await screen.findByText("自定义日期：12月21日 周一 – 12月23日 周三"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "清除自定义日期 12月21日 周一 – 12月23日 周三" }),
+    ).toBeInTheDocument();
   });
 });

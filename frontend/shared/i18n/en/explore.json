@@ -12,7 +12,9 @@
     "any": "Any time",
     "today": "Today",
     "weekend": "This weekend",
-    "week": "Next 7 days"
+    "week": "Next 7 days",
+    "custom": "Custom dates: {{range}}",
+    "clearCustom": "Clear custom dates {{range}}"
   },
   "price": {
     "label": "Price",

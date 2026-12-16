@@ -329,7 +329,9 @@ for (const width of [375, 768, 1440]) {
       await mockBackend(page);
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/explore?area=${PJ}&cat=mahjong&price=paid`);
+      // Days that match no preset show as custom dates. (page.clock makes date-fns format in the
+      // browser zone, so the exact days are checked in the unit tests.)
+      await page.goto(`/explore?area=${PJ}&cat=mahjong&price=paid&from=2026-12-21&to=2026-12-23`);
       await expect(page.getByRole("tab", { name: "Mahjong" })).toBeVisible();
       const check = async () => {
         const results = await new AxeBuilder({ page })
@@ -339,6 +341,7 @@ for (const width of [375, 768, 1440]) {
       };
       // The empty state, then a list with cards.
       await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
+      if (width >= 768) await expect(page.getByText(/^Custom dates: /)).toBeVisible();
       await check();
       await page.getByRole("tab", { name: "All" }).click();
       await expect(page.getByRole("link", { name: /Doubles night/ })).toBeVisible();
@@ -356,8 +359,9 @@ for (const width of [375, 768, 1440]) {
       if (width < 768) {
         await page.keyboard.press("Escape");
         await expect(page.getByRole("dialog")).toBeHidden();
-        await page.getByRole("button", { name: "Filters (1 selected)" }).click();
-        await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+        await page.getByRole("button", { name: "Filters (2 selected)" }).click();
+        const sheet = page.getByRole("dialog", { name: "Filters" });
+        await expect(sheet.getByText(/^Custom dates: /)).toBeVisible();
         await check();
       }
     });

@@ -1,4 +1,5 @@
-import { MapPin, Plus, SlidersHorizontal } from "lucide-react";
+import { matchLocale } from "@gatherx/i18n";
+import { MapPin, Plus, SlidersHorizontal, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
@@ -17,6 +18,7 @@ import {
 import {
   PRICES,
   WHEN_PRESETS,
+  dayStart,
   presetDays,
   presetOf,
   readExploreParams,
@@ -29,6 +31,7 @@ import { useSession } from "../features/auth/api";
 import { useRegions, type Region } from "../features/onboarding/api";
 import { cn } from "../lib/cn";
 import { useAppTranslation } from "../lib/i18n";
+import { formatDay } from "../lib/time";
 
 /**
  * /explore (T-W2.04): every published activity that has not started, soonest first, filtered by
@@ -143,7 +146,35 @@ function WhenOptions({
           {t(`explore:when.${value}`)}
         </Chip>
       ))}
+      {when === null && choice.from && choice.to && (
+        <CustomDays
+          from={choice.from}
+          to={choice.to}
+          onClear={() => onChange({ from: null, to: null })}
+        />
+      )}
     </Group>
+  );
+}
+
+/** Days that match no preset (an older link): shown with their range and a button to clear. */
+function CustomDays({ from, to, onClear }: { from: Day; to: Day; onClear: () => void }) {
+  const { t, i18n } = useAppTranslation();
+  const locale = matchLocale([i18n.language]);
+  const first = formatDay(dayStart(from), locale);
+  const range = from === to ? first : `${first} – ${formatDay(dayStart(to), locale)}`;
+  return (
+    <span className={cn(PILL, "border-text bg-text pr-0 text-surface")}>
+      {t("explore:when.custom", { range })}
+      <button
+        type="button"
+        aria-label={t("explore:when.clearCustom", { range })}
+        onClick={onClear}
+        className="inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:size-10"
+      >
+        <X aria-hidden="true" className="size-4" />
+      </button>
+    </span>
   );
 }
 
