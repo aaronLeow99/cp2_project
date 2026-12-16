@@ -21,8 +21,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   T-W2.07 hardening and its follow-up checks are complete ([ExecPlan](docs/plans/t-w2.07.md)).
   T-W2.06 activity page is complete (PR #8, [ExecPlan](docs/plans/t-w2.06.md)).
   T-W2.04 Explore is complete (PR #9, [ExecPlan](docs/plans/t-w2.04.md)). The system CJK fonts
-  task is in review. Next after merge: inactive categories, then T-W2.05 (owner order,
-  2026-12-16).
+  task is complete (PR #10). T-W2.05 Search and area filter is in review
+  ([ExecPlan](docs/plans/t-w2.05.md)). Inactive categories is in the backlog (owner, 2026-12-16).
+  Next after the owner merges: T-W1.07 (settings shell).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -198,8 +199,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
   Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
 - T-W2.06: `/a/:slug` is signed-in only until T-W3.05 (owner, Q1; web AGENTS rule 13).
   web_architecture §11 still describes it as a public page; T-W3.05 makes that true.
-- T-W2.04: the area on Explore is read-only (URL `area`, else home area, else All areas) until the
-  picker in T-W2.05; the W2 exit reaches Petaling Jaya through the URL.
+- T-W2.05: `GET /recommendations` takes no area parameter; it always uses the stored home area.
+  So For You shows the home area read-only, and changing it waits for T-W1.07 (owner, Q3).
+- T-W2.05: `GET /regions` returns no area centroids (the database has them), so the web cannot
+  fall back to an area centroid without an API change.
 
 ## Later (after the web and the app are done)
 
@@ -211,7 +214,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
 W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
-W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.07 done | T-W2.06 done | T-W2.04 done | T-W2.05 todo
+W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.07 done | T-W2.06 done | T-W2.04 done | T-W2.05 review
 then            T-W1.07 todo (settings shell, moved after W2 by the owner 2026-12-11)
 W3 create+RSVP  T-W3.01 todo | T-W3.02 todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
@@ -224,17 +227,30 @@ A1 Android      frozen until W8 done (rebuild from finished web)
 
 Small tasks (owner, 2026-12-16)
 
-- System CJK fonts, after T-W2.04 (before T-W2.05): review. Remove the Noto Sans SC web font; Chinese uses system
+- System CJK fonts, after T-W2.04 (before T-W2.05): done (PR #10). Remove the Noto Sans SC web font; Chinese uses system
   fonts (PingFang SC, Noto Sans CJK SC, Microsoft YaHei); update the type line in ui-spec to match.
   Acceptance: the Chinese sign-in page and the signed-in home download no CJK font; the PR states
   the CSS size reduction and has screenshots in en, zh-CN and ms at iPhone, Android and Windows
   widths.
-- Inactive categories, after the CJK fonts task (before T-W2.05): todo.
+
+Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
+
+- Use my location (moved out of T-W2.05, owner Q4, 2026-12-16): todo. Browser geolocation,
+  coordinates rounded to about 1 km before they are sent, raw coordinates never stored (INV-16),
+  area centroid when the user denies location. Note: this involves location data and must be
+  written into the ethics application; it touches the decision to have no maps or coordinates and
+  needs to be reassessed first.
+
+- Inactive categories: todo. Must be done before any category is set inactive (for example,
+  limiting the pilot to the 3 pilot categories).
   - An inactive category cannot be used for a new activity or pinned (pins: done in T-W2.04).
+    Today `POST /activities` checks only that the category exists, not that it is active.
   - Pins of an inactive category are ignored in recommendation candidates, For You sections and
     Explore tabs. When every pin is inactive, the user is treated as new and gets the default pins.
   - Existing activities in an inactive category stay listed, and their cards still show the
-    category name.
+    category name. Today `GET /categories` returns active categories only, so the web cannot name
+    an inactive one: the API has to expose it (for example the category on the activity, or
+    inactive categories in the list with their flag).
   - The recommendation candidate rule changes: bump the ranker version or record the change, and
     say which in the PR.
 
@@ -298,7 +314,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-11 | T-W2.01 | INV-20 and lazy auth layout pushed; 189.67 kB gzip | T-W2.02 plan review
 2026-12-11 | T-W2.02 | ADR 0014, pins, v0 ranker, candidate snapshots, events; 266 backend, 340 web, 60 e2e; 189.67 kB | T-W2.03
 2026-12-11 | T-W2.03 | ActivityCard, For You sections/tabs, next games, view/click events, exclusions (chronological-v1); 268 backend, 373 web, 69 e2e; 206.88 kB | T-W2.06
 2026-12-11 | fix     | INV-03: per-user advisory lock in join, 50/50 runs; 273 backend | T-W2.06 plan
@@ -308,4 +323,5 @@ date       | task    | result                                                   
 2026-12-16 | T-W2.06 | Activity page, organiser_name, members-only maps_url, past activities for participants, tab fix, ui-spec decisions; 302 backend, 410 web, 85 e2e; 209.32 kB | Owner merge, then CJK fonts
 2026-12-16 | T-W2.04 | Explore: All and pinned tabs, URL filters in Kuala Lumpur days, Hosting/Joined tags, pins dialog (Move up/down), See all; 449 web, 95 e2e; 211.18 kB | Owner merge, then CJK fonts
 2026-12-16 | CJK fonts | Noto Sans SC removed, system CJK fonts; zh-CN pages download no CJK font, CSS 61.20 -> 10.34 kB gzip; 453 web, 96 e2e; 211.44 kB | Owner merge, then inactive categories
+2026-12-16 | T-W2.05 | Search (titles, Enter only, 2-80 chars), area picker (state, whole state, area) on Explore and Search, shared filter row, search-term log tests; 304 backend, 460 web, 105 e2e; 212.70 kB | Owner merge, then T-W1.07
 ```

@@ -117,6 +117,29 @@ describe("app routes", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows Search at /search inside the app shell when signed in", async () => {
+    server.use(
+      http.get("*/api/v1/users/me", () =>
+        HttpResponse.json({
+          id: crypto.randomUUID(),
+          email: "ada@example.com",
+          display_name: "Ada",
+          roles: ["participant"],
+          interests: [],
+          home_point: null,
+          consents: [],
+        }),
+      ),
+    );
+    renderAt("/search");
+    expect(
+      await within(await screen.findByRole("main")).findByRole("heading", {
+        level: 1,
+        name: "Search",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("sends unknown paths to /", async () => {
     server.use(
       http.get("*/api/v1/users/me", () => HttpResponse.json(unauthenticated, { status: 401 })),

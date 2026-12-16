@@ -293,12 +293,20 @@ def test_text_filter_is_a_case_insensitive_title_substring(world: World) -> None
     world.activity(title="Futsal 5v5", day=2)
     world.activity(title="100% fun_night", day=3)
     world.activity(title="1000 fun night", day=4)
+    world.activity(title="Mei's 50\\50 doubles", day=5)
 
-    assert _titles(world.search(q="  doubles ")) == ["Weeknight Doubles, intermediate"]
+    assert _titles(world.search(q="  doubles ")) == [
+        "Weeknight Doubles, intermediate",
+        "Mei's 50\\50 doubles",
+    ]
     assert _titles(world.search(q="100%")) == ["100% fun_night"]
     # Unescaped, "1_0" would match "100" in both titles.
     assert _titles(world.search(q="1_0")) == []
     assert _titles(world.search(q="fun_")) == ["100% fun_night"]
+    # A bound parameter: quotes and backslashes are text, not SQL or LIKE syntax.
+    assert _titles(world.search(q="Mei's 50\\50")) == ["Mei's 50\\50 doubles"]
+    assert _titles(world.search(q="' OR '1'='1")) == []
+    assert _titles(world.search(q="50\\")) == ["Mei's 50\\50 doubles"]
     for bad in ("a", " a ", "x" * 81):
         response = world.client.get(PATH, headers=world.viewer, params={"q": bad})
         assert response.status_code == 422, bad

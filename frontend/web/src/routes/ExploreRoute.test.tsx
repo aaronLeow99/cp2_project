@@ -13,6 +13,7 @@ import { ExploreRoute } from "./ExploreRoute";
 
 const SELANGOR = "fixture-selangor";
 const PJ = "fixture-pj";
+const SHAH_ALAM = "fixture-shah-alam";
 const VIEWER = "fixture-viewer";
 const profile = {
   id: VIEWER,
@@ -30,6 +31,14 @@ const profile = {
 const regions = [
   { id: SELANGOR, parent_id: null, level: "state", code: "sgr", name: "Selangor", sort_order: 1 },
   { id: PJ, parent_id: SELANGOR, level: "area", code: "pj", name: "Petaling Jaya", sort_order: 0 },
+  {
+    id: SHAH_ALAM,
+    parent_id: SELANGOR,
+    level: "area",
+    code: "sa",
+    name: "Shah Alam",
+    sort_order: 1,
+  },
 ];
 const category = (code: string, name: string, sort_order: number) => ({
   id: `cat-${code}`,
@@ -143,7 +152,7 @@ function renderPage(url = "/explore", user = profile) {
 }
 
 const tabNames = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
-const areaChip = () => screen.getByText("Area:", { exact: false }).parentElement!;
+const areaChip = () => screen.getByRole("button", { name: /^Area: / });
 
 const CSRF = "fixture-csrf";
 
@@ -165,7 +174,7 @@ describe("ExploreRoute", () => {
     await waitFor(() => expect(tabNames()).toEqual(["All", "Futsal", "Badminton", "Board games"]));
     expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByRole("link", { name: /Game a1/ })).toBeInTheDocument();
-    await waitFor(() => expect(areaChip()).toHaveTextContent("Selangor · Petaling Jaya"));
+    await waitFor(() => expect(areaChip()).toHaveAccessibleName("Area: Selangor · Petaling Jaya"));
     expect(calls.lists[0]?.get("area_id")).toBe(PJ);
     expect(calls.lists[0]?.has("category_id")).toBe(false);
     expect(calls.lists[0]?.get("limit")).toBe("20");
@@ -234,15 +243,58 @@ describe("ExploreRoute", () => {
   it("uses the area from the URL over the home area, and All areas without either", async () => {
     const calls = backend();
     const { unmount } = renderPage(`/explore?area=${SELANGOR}`);
-    await waitFor(() => expect(areaChip()).toHaveTextContent("Selangor"));
+    await waitFor(() => expect(areaChip()).toHaveAccessibleName("Area: All of Selangor"));
     await waitFor(() => expect(calls.lists[0]?.get("area_id")).toBe(SELANGOR));
     unmount();
 
     const other = backend();
     renderPage("/explore", { ...profile, home_area_id: null });
-    await waitFor(() => expect(areaChip()).toHaveTextContent("All areas"));
+    await waitFor(() => expect(areaChip()).toHaveAccessibleName("Area: All areas"));
     await waitFor(() => expect(other.lists.length).toBeGreaterThan(0));
     expect(other.lists[0]?.has("area_id")).toBe(false);
+  });
+
+  it("picks an area from the picker, state first, and returns focus to the chip", async () => {
+    const calls = backend();
+    const user = userEvent.setup();
+    const { search } = renderPage("/explore?cat=badminton");
+    const chip = await screen.findByRole("button", { name: "Area: Selangor · Petaling Jaya" });
+    // On phone the chip shows only the area name; the full name is in its accessible name.
+    expect(within(chip).getByText("Petaling Jaya")).toHaveClass("md:hidden");
+    expect(chip).toHaveAttribute("aria-haspopup", "dialog");
+
+    await user.click(chip);
+    let picker = await screen.findByRole("dialog", { name: "Choose an area" });
+    // It opens on the state of the current area, with that area marked.
+    expect(within(picker).getByRole("button", { name: "Petaling Jaya" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await user.click(within(picker).getByRole("button", { name: "Back to states" }));
+    expect(within(picker).getByRole("button", { name: "All areas" })).toHaveFocus();
+    await user.click(within(picker).getByRole("button", { name: "Selangor" }));
+    expect(within(picker).getByRole("button", { name: "All of Selangor" })).toHaveFocus();
+    await user.click(within(picker).getByRole("button", { name: "Shah Alam" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(Object.fromEntries(search())).toEqual({ cat: "badminton", area: SHAH_ALAM });
+    const moved = screen.getByRole("button", { name: "Area: Selangor · Shah Alam" });
+    expect(moved).toHaveFocus();
+    await waitFor(() => expect(calls.lists.at(-1)?.get("area_id")).toBe(SHAH_ALAM));
+
+    // A whole state, then every area.
+    await user.click(moved);
+    picker = await screen.findByRole("dialog", { name: "Choose an area" });
+    await user.click(within(picker).getByRole("button", { name: "All of Selangor" }));
+    await waitFor(() => expect(search().get("area")).toBe(SELANGOR));
+    await waitFor(() => expect(calls.lists.at(-1)?.get("area_id")).toBe(SELANGOR));
+    await user.click(screen.getByRole("button", { name: "Area: All of Selangor" }));
+    picker = await screen.findByRole("dialog", { name: "Choose an area" });
+    await user.click(within(picker).getByRole("button", { name: "Back to states" }));
+    await user.click(within(picker).getByRole("button", { name: "All areas" }));
+    await waitFor(() => expect(search().get("area")).toBe("all"));
+    expect(screen.getByRole("button", { name: "Area: All areas" })).toBeInTheDocument();
+    await waitFor(() => expect(calls.lists.at(-1)?.has("area_id")).toBe(false));
   });
 
   it("tags activities the viewer hosts or has joined, and nothing else", async () => {
@@ -479,7 +531,16 @@ describe("ExploreRoute", () => {
     renderPage("/explore", { ...profile, home_area_id: null });
     expect(await screen.findByRole("tab", { name: "全部" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "本周末" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText("所有地区")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "地区: 所有地区" })).toBeInTheDocument(),
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "地区: 所有地区" }));
+    const picker = await screen.findByRole("dialog", { name: "选择地区" });
+    await userEvent.setup().click(within(picker).getByRole("button", { name: "Selangor" }));
+    expect(within(picker).getByRole("button", { name: "整个 Selangor" })).toBeInTheDocument();
+    expect(within(picker).getByRole("button", { name: "返回州列表" })).toBeInTheDocument();
+    await userEvent.setup().keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await userEvent.setup().click(screen.getByRole("button", { name: "筛选" }));
     const sheet = await screen.findByRole("dialog", { name: "筛选" });
     expect(within(sheet).getByRole("button", { name: "应用" })).toBeInTheDocument();

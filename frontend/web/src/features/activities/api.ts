@@ -31,6 +31,8 @@ export type Activity = Schemas["ActivityView"];
 export interface ActivityFilters {
   category_id?: string;
   area_id?: string;
+  /** Title search (Search page); 2 to 80 characters. */
+  q?: string;
   price?: Schemas["PriceFilter"];
   from_at?: string;
   until_at?: string;

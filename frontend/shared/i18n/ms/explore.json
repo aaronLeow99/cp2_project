@@ -5,7 +5,10 @@
   },
   "area": {
     "label": "Kawasan",
-    "all": "Semua kawasan"
+    "all": "Semua kawasan",
+    "choose": "Pilih kawasan",
+    "back": "Kembali ke senarai negeri",
+    "wholeState": "Seluruh {{name}}"
   },
   "when": {
     "label": "Bila",
@@ -45,5 +48,12 @@
     "moved": "{{name}} kini nombor {{position}} daripada {{count}}.",
     "save": "Simpan",
     "cancel": "Batal"
+  },
+  "search": {
+    "title": "Cari",
+    "guide": "Cari tajuk aktiviti, kemudian tekan Enter.",
+    "tooShort": "Taip sekurang-kurangnya {{count}} aksara, kemudian tekan Enter.",
+    "tooLong": "Gunakan {{count}} aksara atau kurang.",
+    "empty": "Tiada aktiviti yang sepadan dengan “{{term}}” bagi penapis ini."
   }
 }

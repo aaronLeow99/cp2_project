@@ -147,9 +147,13 @@ function backend({ picks = [], feed, rsvps = [] }: Backend = {}) {
 
 /** Renders / with the session already loaded, as the route guards leave it. */
 function renderPage(path = "/") {
-  const router = createMemoryRouter([{ path: "/", element: <ForYouRoute /> }], {
-    initialEntries: [path],
-  });
+  const router = createMemoryRouter(
+    [
+      { path: "/", element: <ForYouRoute /> },
+      { path: "/search", element: <p>Search page</p> },
+    ],
+    { initialEntries: [path] },
+  );
   const client = createQueryClient();
   client.setQueryData(sessionKeys.session, profile);
   return { ...renderWithProviders(<RouterProvider router={router} />, client), router };
@@ -392,13 +396,28 @@ describe("ForYouRoute", () => {
     expect(calls.activities.at(-1)?.searchParams.get("limit")).toBe("20");
   });
 
-  it("keeps search unavailable until T-W2.05", async () => {
+  it("opens Search with the trimmed term on Enter, and keeps the home area read-only", async () => {
     backend();
-    renderPage();
-    const search = screen.getByRole("searchbox", { name: "Search" });
-    expect(search).toBeDisabled();
-    expect(search).toHaveAccessibleDescription("Coming soon");
+    const user = userEvent.setup();
+    const { router } = renderPage();
+    // The home area is text, not a control (owner, 2026-12-16: changing it waits for T-W1.07).
     await screen.findByText("Selangor · Petaling Jaya");
+    expect(screen.queryByRole("button", { name: /Selangor/ })).not.toBeInTheDocument();
+
+    const search = screen.getByRole("searchbox", { name: "Search" });
+    expect(search).toBeEnabled();
+    expect(search).toHaveAttribute("enterkeyhint", "search");
+    expect(search).toHaveAttribute("maxlength", "80");
+    expect(search).toHaveAttribute("placeholder", "Search activities");
+    // Ctrl/Cmd+K focuses it.
+    await user.keyboard("{Control>}k{/Control}");
+    expect(search).toHaveFocus();
+    // Typing sends nothing; Enter navigates.
+    await user.type(search, "  doubles night  ");
+    expect(router.state.location.pathname).toBe("/");
+    await user.keyboard("{Enter}");
+    expect(router.state.location.pathname).toBe("/search");
+    expect(router.state.location.search).toBe("?q=doubles+night");
   });
 
   it("is translated into Chinese", async () => {
