@@ -1,5 +1,5 @@
-import { MapPin } from "lucide-react";
-import { useEffect, useId, type ReactNode } from "react";
+import { MapPin, Plus } from "lucide-react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
 import { Button } from "../components/ui/button";
@@ -10,6 +10,7 @@ import {
   useActivityFeed,
   useCategories,
   useCategoryPrefs,
+  useSaveCategoryPrefs,
   type Category,
 } from "../features/activities/api";
 import {
@@ -35,6 +36,11 @@ import { useAppTranslation } from "../lib/i18n";
  * it records no impressions and sends no recommendation events. The area is read-only until the
  * picker arrives with T-W2.05.
  */
+
+// The dialog loads on first open.
+const PinsDialog = lazy(async () => ({
+  default: (await import("../features/activities/components/PinsDialog")).PinsDialog,
+}));
 
 const PAGE = 20;
 const ALL = "all";
@@ -171,6 +177,11 @@ export function ExploreRoute() {
   const categories = useCategories();
   const prefs = useCategoryPrefs();
   const regions = useRegions();
+  const savePins = useSaveCategoryPrefs();
+  const [pinsOpen, setPinsOpen] = useState(false);
+  // Mounted from the first open on, so it can animate closed.
+  const [pinsLoaded, setPinsLoaded] = useState(false);
+  const plusRef = useRef<HTMLButtonElement>(null);
   const now = new Date();
 
   // `cat` and `area` must name an active category and a known region; unknown ones leave the URL.
@@ -223,7 +234,8 @@ export function ExploreRoute() {
   const pinned = (prefs.data?.category_ids ?? []).flatMap((id) => byId.get(id) ?? []);
   // A category from the URL that is not pinned shows as a temporary tab; it is not saved.
   const tabs = category && !pinned.includes(category) ? [...pinned, category] : pinned;
-  const tab = read.cat ?? ALL;
+  // An unknown `cat` shows All at once, before it leaves the URL.
+  const tab = category?.code ?? (read.cat && categories.isPending ? read.cat : ALL);
   const when = presetOf(read.from, read.to, now);
 
   const selectTab = (value: string) =>
@@ -260,19 +272,42 @@ export function ExploreRoute() {
       </h1>
 
       <Tabs value={tab} onValueChange={selectTab}>
-        <TabsList
-          aria-label={t("explore:tabs.label")}
-          className="flex w-full gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0"
-        >
-          <TabsTrigger value={ALL} className={TAB}>
-            {t("explore:tabs.all")}
-          </TabsTrigger>
-          {tabs.map((item) => (
-            <TabsTrigger key={item.id} value={item.code} className={TAB}>
-              {name(item)}
+        <div className="flex items-center gap-2 border-b border-border">
+          <TabsList
+            aria-label={t("explore:tabs.label")}
+            className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-none bg-transparent p-0"
+          >
+            <TabsTrigger value={ALL} className={TAB}>
+              {t("explore:tabs.all")}
             </TabsTrigger>
-          ))}
-        </TabsList>
+            {tabs.map((item) => (
+              <TabsTrigger key={item.id} value={item.code} className={TAB}>
+                {name(item)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t("explore:pins.edit")}
+            aria-haspopup="dialog"
+            disabled={!categories.isSuccess || !prefs.isSuccess}
+            ref={plusRef}
+            onClick={() => {
+              setPinsLoaded(true);
+              setPinsOpen(true);
+            }}
+            className="shrink-0"
+          >
+            <Plus aria-hidden="true" className="size-5" />
+          </Button>
+        </div>
+        {savePins.isError && (
+          <p role="alert" className="mt-3 text-sm text-danger">
+            {t("errors:explore.pinsFailed")}
+          </p>
+        )}
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           {/* Read-only until the area picker (T-W2.05). */}
@@ -310,6 +345,22 @@ export function ExploreRoute() {
           />
         </TabsContent>
       </Tabs>
+
+      {pinsLoaded && categories.data && prefs.data && (
+        <Suspense fallback={null}>
+          <PinsDialog
+            open={pinsOpen}
+            onOpenChange={setPinsOpen}
+            returnFocus={() => plusRef.current?.focus()}
+            categories={categories.data}
+            pinned={prefs.data.category_ids}
+            onSave={(ids) => {
+              setPinsOpen(false);
+              savePins.mutate(ids);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
