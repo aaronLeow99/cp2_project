@@ -21,8 +21,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   T-W2.07 hardening and its follow-up checks are complete ([ExecPlan](docs/plans/t-w2.07.md)).
   T-W2.06 activity page is complete (PR #8, [ExecPlan](docs/plans/t-w2.06.md)).
   T-W2.04 Explore is complete (PR #9, [ExecPlan](docs/plans/t-w2.04.md)). The system CJK fonts
-  task is in review. Next after merge: inactive categories, then T-W2.05 (owner order,
-  2026-12-16).
+  task is complete (PR #10). Next: T-W2.05 ([plan](docs/plans/t-w2.05.md), waiting for owner
+  answers). Inactive categories is in the backlog (owner, 2026-12-16).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -224,17 +224,24 @@ A1 Android      frozen until W8 done (rebuild from finished web)
 
 Small tasks (owner, 2026-12-16)
 
-- System CJK fonts, after T-W2.04 (before T-W2.05): review. Remove the Noto Sans SC web font; Chinese uses system
+- System CJK fonts, after T-W2.04 (before T-W2.05): done (PR #10). Remove the Noto Sans SC web font; Chinese uses system
   fonts (PingFang SC, Noto Sans CJK SC, Microsoft YaHei); update the type line in ui-spec to match.
   Acceptance: the Chinese sign-in page and the signed-in home download no CJK font; the PR states
   the CSS size reduction and has screenshots in en, zh-CN and ms at iPhone, Android and Windows
   widths.
-- Inactive categories, after the CJK fonts task (before T-W2.05): todo.
+
+Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
+
+- Inactive categories: todo. Must be done before any category is set inactive (for example,
+  limiting the pilot to the 3 pilot categories).
   - An inactive category cannot be used for a new activity or pinned (pins: done in T-W2.04).
+    Today `POST /activities` checks only that the category exists, not that it is active.
   - Pins of an inactive category are ignored in recommendation candidates, For You sections and
     Explore tabs. When every pin is inactive, the user is treated as new and gets the default pins.
   - Existing activities in an inactive category stay listed, and their cards still show the
-    category name.
+    category name. Today `GET /categories` returns active categories only, so the web cannot name
+    an inactive one: the API has to expose it (for example the category on the activity, or
+    inactive categories in the list with their flag).
   - The recommendation candidate rule changes: bump the ranker version or record the change, and
     say which in the PR.
 
