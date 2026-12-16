@@ -19,6 +19,7 @@ from gatherx.modules.activities.schemas import (
     EffectiveCategoryPrefs,
     VersionRequest,
 )
+from gatherx.modules.users.schemas import CategoryPrefs
 
 # Public reference data (no auth): signup, onboarding and logged-out browsing need it.
 catalog_router = APIRouter(prefix="/api/v1", tags=["activities"])
@@ -51,6 +52,16 @@ def get_category_prefs(
     """The 1 to 3 pinned categories in effect; `is_default` when derived from interests."""
     response.headers["Cache-Control"] = "no-store"
     return service.get_category_prefs(session, user_id)
+
+
+@me_router.put("/users/me/category-prefs")
+def replace_category_prefs(
+    prefs: CategoryPrefs,
+    session: Annotated[Session, Depends(get_session)],
+    user_id: Annotated[UUID, Depends(require_user_id)],
+) -> CategoryPrefs:
+    """Pin one to three active categories, in display order (T-W2.02, T-W2.04)."""
+    return service.set_category_prefs(session, user_id, prefs)
 
 
 router = APIRouter(

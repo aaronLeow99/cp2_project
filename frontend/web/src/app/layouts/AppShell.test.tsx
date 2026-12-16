@@ -44,7 +44,15 @@ function renderShell(me = profile) {
       { path: "/login", element: <p>Login page</p> },
       {
         element: <RequireAuth />,
-        children: [{ element: <AppShell />, children: [{ path: "/", element: <h1>Feed</h1> }] }],
+        children: [
+          {
+            element: <AppShell />,
+            children: [
+              { path: "/", element: <h1>Feed</h1> },
+              { path: "/explore", element: <h1>Explore page</h1> },
+            ],
+          },
+        ],
       },
     ],
     { initialEntries: ["/"] },
@@ -98,7 +106,7 @@ describe("AppShell", () => {
     return { bar, side };
   }
 
-  it("lists the eight sidebar destinations; only For You is a link, marked current", async () => {
+  it("lists the eight sidebar destinations; For You and Explore are links", async () => {
     renderShell();
     const { side } = await navigations();
     const forYou = within(side).getByRole("link", { name: "For You" });
@@ -106,7 +114,10 @@ describe("AppShell", () => {
     expect(forYou).toHaveAttribute("aria-current", "page");
     // Regression: function className through the tooltip's Slot rendered as literal text.
     expect(forYou).toHaveClass("bg-glass-fill", "font-semibold", "rounded-full");
-    const soon = ["Explore", "Notifications", "Chat", "History", "Calendar", "Profile", "Settings"];
+    const explore = within(side).getByRole("link", { name: "Explore" });
+    expect(explore).toHaveAttribute("href", "/explore");
+    expect(explore).not.toHaveAttribute("aria-current");
+    const soon = ["Notifications", "Chat", "History", "Calendar", "Profile", "Settings"];
     for (const name of soon) {
       expect(within(side).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
       const item = within(side).getByRole("button", { name: `${name} Coming soon` });
@@ -120,7 +131,7 @@ describe("AppShell", () => {
     const items = within(bar).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
       "For You",
-      "Explore Coming soon",
+      "Explore",
       "Create Coming soon",
       "Chat Coming soon",
       "Notifications Coming soon",
@@ -135,8 +146,21 @@ describe("AppShell", () => {
     renderShell();
     const user = userEvent.setup();
     const { side } = await navigations();
-    await user.click(within(side).getByRole("button", { name: "Explore Coming soon" }));
+    await user.click(within(side).getByRole("button", { name: "Chat Coming soon" }));
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Coming soon");
+  });
+
+  it("opens Explore from the phone bar and marks it current", async () => {
+    renderShell();
+    const user = userEvent.setup();
+    const { bar } = await navigations();
+    await user.click(within(bar).getByRole("link", { name: "Explore" }));
+    expect(await screen.findByRole("heading", { name: "Explore page" })).toBeInTheDocument();
+    expect(within(bar).getByRole("link", { name: "Explore" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(bar).getByRole("link", { name: "For You" })).not.toHaveAttribute("aria-current");
   });
 
   it("signs out from the account card menu", async () => {
@@ -183,7 +207,7 @@ describe("AppShell", () => {
       renderShell();
       const { side } = await navigations("主导航");
       expect(within(side).getByRole("link", { name: "为你推荐" })).toBeInTheDocument();
-      expect(within(side).getByRole("button", { name: "探索 即将推出" })).toBeInTheDocument();
+      expect(within(side).getByRole("link", { name: "探索" })).toBeInTheDocument();
       expect(within(side).getByRole("button", { name: "通知 即将推出" })).toBeInTheDocument();
     } finally {
       initI18n("en");

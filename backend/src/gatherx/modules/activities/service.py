@@ -40,10 +40,13 @@ from gatherx.modules.activities.schemas import (
 )
 from gatherx.modules.regions import service as regions
 from gatherx.modules.regions.exceptions import RegionNotFound
+from gatherx.modules.users.schemas import CategoryPrefs
 from gatherx.modules.users.service import (
+    InvalidCategoryPrefs,
     get_account_roles,
     get_display_names,
     ranking_profile,
+    replace_category_prefs,
     require_verified_email,
 )
 from gatherx.outbox.repository import enqueue_activity_update
@@ -456,6 +459,18 @@ def effective_pins(
         return EffectiveCategoryPrefs(category_ids=list(explicit), is_default=False)
     ordered = repository.pin_order(session, interests)[:DEFAULT_PINS] if interests else []
     return EffectiveCategoryPrefs(category_ids=ordered, is_default=True)
+
+
+def set_category_prefs(session: Session, user_id: UUID, prefs: CategoryPrefs) -> CategoryPrefs:
+    """Replace the pins, in order (T-W2.02). Each must be a distinct, active category: inactive
+    and unknown ones are refused with 422 (T-W2.04)."""
+    ids = prefs.category_ids
+    if len(set(ids)) != len(ids):
+        raise InvalidCategoryPrefs
+    with session.begin():
+        if repository.lock_active_categories(session, ids) != len(ids):
+            raise InvalidCategoryPrefs
+        return replace_category_prefs(session, user_id, ids)
 
 
 def get_category_prefs(session: Session, user_id: UUID) -> EffectiveCategoryPrefs:

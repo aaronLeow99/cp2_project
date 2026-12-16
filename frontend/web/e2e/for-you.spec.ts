@@ -136,7 +136,13 @@ test("For You shows picks and a pinned section, and reports views", async ({ pag
   await expect(picked.getByRole("link", { name: /Doubles night/ })).toContainText(
     "Full · Waitlist 2",
   );
-  await expect(page.getByRole("region", { name: "Badminton" }).getByRole("link")).toHaveCount(1);
+  // One card, plus "See all" (T-W2.04).
+  const badminton = page.getByRole("region", { name: "Badminton" });
+  await expect(badminton.getByRole("link", { name: "See all Badminton" })).toHaveAttribute(
+    "href",
+    "/explore?cat=badminton",
+  );
+  await expect(badminton.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
   await expect(page.getByText("Kuala Lumpur · Cheras")).toBeVisible();
 
   // Views are sent on the 5 s flush; each request carries the CSRF header.
@@ -213,9 +219,13 @@ for (const width of [375, 768, 1440]) {
       await expect(
         page.getByRole("region", { name: "Picked for you" }).getByRole("link"),
       ).toHaveCount(3);
-      await expect(page.getByRole("region", { name: "Badminton" }).getByRole("link")).toHaveCount(
-        1,
+      // One card, plus "See all" (T-W2.04).
+      const badminton = page.getByRole("region", { name: "Badminton" });
+      await expect(badminton.getByRole("link", { name: "See all Badminton" })).toHaveAttribute(
+        "href",
+        "/explore?cat=badminton",
       );
+      await expect(badminton.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
@@ -255,9 +265,13 @@ for (const width of [375, 1440]) {
       const picked = page.getByRole("region", { name: "Picked for you" });
       await expect(picked.getByRole("alert")).toHaveText("Could not load your picks.");
       await expect(picked.getByRole("button", { name: "Retry" })).toBeVisible();
-      await expect(page.getByRole("region", { name: "Badminton" }).getByRole("link")).toHaveCount(
-        1,
+      // One card, plus "See all" (T-W2.04).
+      const badminton = page.getByRole("region", { name: "Badminton" });
+      await expect(badminton.getByRole("link", { name: "See all Badminton" })).toHaveAttribute(
+        "href",
+        "/explore?cat=badminton",
       );
+      await expect(badminton.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
       if (width === 1440) {
         await expect(page.getByRole("link", { name: /Upcoming board games/ })).toBeVisible();
       }

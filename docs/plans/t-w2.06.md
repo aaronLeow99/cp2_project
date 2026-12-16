@@ -1,6 +1,6 @@
 # T-W2.06 Activity page
 
-**Approved by the owner on 2026-12-16; built, in review.** Scope: Web roadmap T-W2.06 (`/a/:slug`:
+**Approved by the owner on 2026-12-16; done, merged in PR #8.** Scope: Web roadmap T-W2.06 (`/a/:slug`:
 time, area, venue with address and Maps link for members only, price, slots, waitlist, host), the
 375 px tab fix, INV-20 and ADR 0013, web_architecture §4, §10 and §11, ui-spec §3 and §4 and the
 "Prototype reference: refined-mono" section. Plan written 2026-12-11 and updated after T-W2.07

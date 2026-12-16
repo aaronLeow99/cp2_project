@@ -1,0 +1,369 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page, type Request } from "@playwright/test";
+
+/*
+ * Explore (T-W2.04) with a mocked backend (page.route). The browser runs in New York and the
+ * clock is fixed at Friday 18 Dec 2026, 23:30 in Kuala Lumpur (10:30 on Friday in New York): every
+ * day boundary must come from Kuala Lumpur, not the browser.
+ */
+test.use({ timezoneId: "America/New_York" });
+const NOW = new Date("2026-12-18T15:30:00Z");
+
+const SELANGOR = "00000000-0000-4000-8000-000000000021";
+const PJ = "00000000-0000-4000-8000-000000000020";
+const CHERAS = "00000000-0000-4000-8000-000000000022";
+const VIEWER = "00000000-0000-4000-8000-000000000001";
+const profile = {
+  id: VIEWER,
+  email: "ada@example.com",
+  email_verified: true,
+  username: "ada",
+  display_name: "Ada Lovelace",
+  bio: null,
+  home_area_id: CHERAS,
+  roles: ["participant"],
+  interests: [],
+  home_point: null,
+  consents: [],
+};
+const regions = [
+  { id: SELANGOR, parent_id: null, level: "state", code: "sgr", name: "Selangor", sort_order: 0 },
+  {
+    id: PJ,
+    parent_id: SELANGOR,
+    level: "area",
+    code: "pj",
+    name: "Petaling Jaya",
+    sort_order: 0,
+  },
+  { id: CHERAS, parent_id: null, level: "area", code: "cheras", name: "Cheras", sort_order: 1 },
+];
+const category = (n: number, code: string, icon: string, cover: string) => ({
+  id: `00000000-0000-4000-8000-00000000003${n}`,
+  code,
+  name: code,
+  icon,
+  cover_color_key: cover,
+  is_pilot: n < 3,
+  is_outdoor: false,
+  is_team_based: false,
+  sort_order: n,
+});
+const categories = [
+  category(0, "futsal", "goal", "orange"),
+  category(1, "badminton", "feather", "green"),
+  category(2, "board-games", "dices", "violet"),
+  category(3, "mahjong", "grid-3x3", "red"),
+];
+const id = (code: string) => categories.find((item) => item.code === code)?.id ?? "";
+
+function activity(n: number, title: string, code: string, overrides: object = {}) {
+  return {
+    id: `00000000-0000-4000-8000-00000000010${n}`,
+    public_slug: `Game${n}abcde`,
+    title,
+    description: "Bring water.",
+    category_id: id(code),
+    organiser_id: "00000000-0000-4000-8000-000000000099",
+    organiser_name: "Mei Ling",
+    status: "published",
+    starts_at: "2026-12-19T12:00:00Z",
+    ends_at: "2026-12-19T14:00:00Z",
+    min_players: 4,
+    max_players: 8,
+    skill_min: null,
+    skill_max: null,
+    fee_minor_units: n % 2 ? 1200 : 0,
+    currency: "MYR",
+    waitlist_capacity: 4,
+    confirmed_count: 3,
+    waitlist_count: 0,
+    cancelled_at: null,
+    version: 1,
+    venue: {
+      id: "00000000-0000-4000-8000-000000000050",
+      name: "SS3 community hall courts",
+      address: null,
+      area_id: PJ,
+      latitude: 3.1,
+      longitude: 101.6,
+      location_precision: "area",
+      maps_url: null,
+    },
+    ...overrides,
+  };
+}
+const ACTIVITIES = [
+  activity(1, "Doubles night, intermediate", "badminton"),
+  activity(2, "Sunday social badminton", "badminton", { organiser_id: VIEWER }),
+  activity(3, "Friday night futsal", "futsal"),
+  activity(4, "Catan and Avalon", "board-games"),
+];
+
+type Backend = { lists: URLSearchParams[]; saves: unknown[]; recommendations: Request[] };
+
+async function mockBackend(page: Page): Promise<Backend> {
+  const calls: Backend = { lists: [], saves: [], recommendations: [] };
+  let pins = [id("futsal"), id("badminton"), id("board-games")];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/v1/recommendations")) calls.recommendations.push(request);
+  });
+  await page.clock.setFixedTime(NOW);
+  await page.route("**/api/v1/**", (route) =>
+    route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "x" } } }),
+  );
+  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: profile }));
+  await page.route("**/api/v1/regions", (route) => route.fulfill({ json: { items: regions } }));
+  await page.route("**/api/v1/categories", (route) =>
+    route.fulfill({ json: { items: categories } }),
+  );
+  await page.route("**/api/v1/users/me/category-prefs", async (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { category_ids: string[] };
+      calls.saves.push(body);
+      pins = body.category_ids;
+      return route.fulfill({ json: { category_ids: pins } });
+    }
+    return route.fulfill({ json: { category_ids: pins, is_default: false } });
+  });
+  await page.route("**/api/v1/users/me/rsvps?*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const items = query.has("activity_id")
+      ? []
+      : [
+          {
+            id: "00000000-0000-4000-8000-000000000201",
+            activity_id: ACTIVITIES[0].id,
+            status: "confirmed",
+            version: 1,
+            queued_at: "2026-12-01T00:00:00Z",
+            offer_expires_at: null,
+            activity_title: ACTIVITIES[0].title,
+            activity_starts_at: ACTIVITIES[0].starts_at,
+          },
+        ];
+    return route.fulfill({ json: { items, next_cursor: null } });
+  });
+  await page.route("**/api/v1/activities?*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    calls.lists.push(query);
+    const wanted = query.get("category_id");
+    const items = ACTIVITIES.filter((item) => !wanted || item.category_id === wanted);
+    return route.fulfill({ json: { items, next_cursor: null } });
+  });
+  await page.route("**/api/v1/activities/Game*", (route) => {
+    const slug = new URL(route.request().url()).pathname.split("/").pop();
+    const found = ACTIVITIES.find((item) => item.public_slug === slug);
+    return found
+      ? route.fulfill({ json: found })
+      : route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "x" } } });
+  });
+  await page.route("**/api/v1/recommendations", (route) =>
+    route.fulfill({
+      json: { recommendation_id: "00000000-0000-4000-8000-000000000060", items: [] },
+    }),
+  );
+  await page.route("**/api/v1/auth/csrf", (route) =>
+    route.fulfill({
+      status: 204,
+      headers: { "Set-Cookie": "__Host-gatherx-csrf=e2e; Path=/; Secure; SameSite=Lax" },
+    }),
+  );
+  return calls;
+}
+
+const heading = (page: Page) => page.getByRole("heading", { level: 1, name: "Explore" });
+const tabs = (page: Page) => page.getByRole("tablist", { name: "Activity types" }).getByRole("tab");
+
+test("W2 exit: Badminton in Petaling Jaya this weekend, open one, back and reload keep the filters", async ({
+  page,
+}) => {
+  const calls = await mockBackend(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  // The area picker is T-W2.05; until then the area comes from the URL.
+  await page.goto(`/explore?area=${PJ}`);
+  await expect(heading(page)).toBeVisible();
+  await expect(page.getByText("Selangor · Petaling Jaya")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Badminton" }).click();
+  // Below 768 px the day filter is in the Filters sheet.
+  const filters = page.getByRole("button", { name: "Filters" });
+  await filters.click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByRole("button", { name: "This weekend" }).click();
+  await sheet.getByRole("button", { name: "Apply" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: "Filters (1 selected)" })).toBeFocused();
+  const filtered = `/explore?area=${PJ}&cat=badminton&from=2026-12-19&to=2026-12-20`;
+  await expect(page).toHaveURL(filtered);
+  await expect
+    .poll(() => Object.fromEntries(calls.lists.at(-1) ?? []))
+    .toMatchObject({
+      area_id: PJ,
+      category_id: id("badminton"),
+      // Saturday 00:00 to Monday 00:00 in Kuala Lumpur.
+      from_at: "2026-12-18T16:00:00.000Z",
+      until_at: "2026-12-20T16:00:00.000Z",
+    });
+  // Joined and hosted cards are tagged; no other participant is shown.
+  await expect(page.getByRole("link", { name: /Doubles night/ })).toContainText("Joined");
+  await expect(page.getByRole("link", { name: /Sunday social badminton/ })).toContainText(
+    "Hosting",
+  );
+
+  await page.getByRole("link", { name: /Doubles night/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Doubles night/ })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(filtered);
+  await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.reload();
+  await expect(page).toHaveURL(filtered);
+  await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.getByRole("button", { name: "Filters (1 selected)" }).click();
+  await expect(sheet.getByRole("button", { name: "This weekend" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // Explore is a browse list: nothing is sent to the recommender.
+  expect(calls.recommendations).toEqual([]);
+});
+
+test("pins are reordered with the keyboard and saved", async ({ page }) => {
+  const calls = await mockBackend(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/explore");
+  await expect(tabs(page)).toHaveText(["All", "Futsal", "Badminton", "Board games"]);
+
+  const plus = page.getByRole("button", { name: "Edit pinned activity types" });
+  await plus.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Pinned activity types" });
+  await expect(dialog).toBeVisible();
+  const up = dialog.getByRole("button", { name: "Move Board games up" });
+  await up.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(up).toBeFocused();
+  await expect(dialog.getByRole("status")).toHaveText("Board games is now number 1 of 3.");
+  await dialog.getByRole("checkbox", { name: "Futsal" }).focus();
+  await page.keyboard.press("Space");
+  await dialog.getByRole("checkbox", { name: "Mahjong" }).focus();
+  await page.keyboard.press("Space");
+  await dialog.getByRole("button", { name: "Save" }).focus();
+  await page.keyboard.press("Enter");
+
+  await expect(dialog).toBeHidden();
+  await expect(plus).toBeFocused();
+  await expect(tabs(page)).toHaveText(["All", "Board games", "Badminton", "Mahjong"]);
+  expect(calls.saves).toEqual([
+    { category_ids: [id("board-games"), id("badminton"), id("mahjong")] },
+  ]);
+});
+
+test("See all on For You opens Explore on that category", async ({ page }) => {
+  await mockBackend(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page
+    .getByRole("region", { name: "Badminton" })
+    .getByRole("link", { name: "See all Badminton" })
+    .click();
+  await expect(page).toHaveURL("/explore?cat=badminton");
+  await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Explore" }),
+  ).toHaveAttribute("aria-current", "page");
+});
+
+test("an unknown category in a link falls back to All and leaves the URL", async ({ page }) => {
+  await mockBackend(page);
+  await page.goto("/explore?cat=curling&price=free");
+  await expect(page).toHaveURL("/explore?price=free");
+  await expect(page.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("at 375 px the first Explore card starts within 60 px of the first For You card", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  // For You with picks, its usual state (with none, an empty box comes first).
+  await page.route("**/api/v1/recommendations", (route) =>
+    route.fulfill({
+      json: {
+        recommendation_id: "00000000-0000-4000-8000-000000000060",
+        items: ACTIVITIES.slice(0, 2).map((activity, index) => ({
+          impression_id: `00000000-0000-4000-8000-00000000007${index}`,
+          position: index + 1,
+          activity,
+        })),
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  const firstCard = page.getByRole("main").locator('a[href^="/a/"]').first();
+  await page.goto("/");
+  await expect(firstCard).toBeVisible();
+  const forYou = (await firstCard.boundingBox())!.y;
+  await page.goto("/explore");
+  await expect(firstCard).toBeVisible();
+  const explore = (await firstCard.boundingBox())!.y;
+  test.info().annotations.push({
+    type: "first card top at 375 px",
+    description: `For You ${forYou}px, Explore ${explore}px`,
+  });
+  expect(Math.abs(explore - forYou)).toBeLessThanOrEqual(60);
+});
+
+for (const width of [375, 768, 1440]) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`Explore has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
+      await mockBackend(page);
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      // Days that match no preset show as custom dates. (page.clock makes date-fns format in the
+      // browser zone, so the exact days are checked in the unit tests.)
+      await page.goto(`/explore?area=${PJ}&cat=mahjong&price=paid&from=2026-12-21&to=2026-12-23`);
+      await expect(page.getByRole("tab", { name: "Mahjong" })).toBeVisible();
+      const check = async () => {
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+      };
+      // The empty state, then a list with cards.
+      await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
+      if (width >= 768) await expect(page.getByText(/^Custom dates: /)).toBeVisible();
+      await check();
+      await page.getByRole("tab", { name: "All" }).click();
+      await expect(page.getByRole("link", { name: /Doubles night/ })).toBeVisible();
+      await check();
+      // Nothing on the page is wider than the window.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+
+      await page.getByRole("button", { name: "Edit pinned activity types" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await check();
+
+      // Below 768 px, the Filters sheet.
+      if (width < 768) {
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toBeHidden();
+        await page.getByRole("button", { name: "Filters (2 selected)" }).click();
+        const sheet = page.getByRole("dialog", { name: "Filters" });
+        await expect(sheet.getByText(/^Custom dates: /)).toBeVisible();
+        await check();
+      }
+    });
+  }
+}

@@ -190,7 +190,12 @@ describe("ForYouRoute", () => {
     ).toHaveAttribute("href", expect.stringMatching(/^\/a\/slug-\d+$/));
     const badminton = await screen.findByRole("region", { name: "Badminton" });
     expect(await within(badminton).findByRole("link", { name: /Doubles night/ })).toBeVisible();
-    expect(screen.queryByRole("link", { name: /see all/i })).not.toBeInTheDocument();
+    // "See all" opens Explore on that category; the picks have no "See all".
+    expect(within(badminton).getByRole("link", { name: "See all Badminton" })).toHaveAttribute(
+      "href",
+      "/explore?cat=badminton",
+    );
+    expect(within(picked).queryByRole("link", { name: /See all/ })).not.toBeInTheDocument();
 
     const next = await screen.findByRole("link", { name: /Sunday board games/ });
     expect(next).toHaveAttribute("href", "/a/fixture-joined");

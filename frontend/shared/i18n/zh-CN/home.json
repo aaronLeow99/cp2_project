@@ -23,7 +23,9 @@
     "free": "免费",
     "joined": "已报名 {{confirmed}}/{{max}}",
     "full": "已满",
-    "waitlist": "候补 {{count}}"
+    "waitlist": "候补 {{count}}",
+    "hosting": "我主办",
+    "member": "已加入"
   },
   "regionLabel": "你的地区",
   "sections": {
@@ -42,5 +44,7 @@
     "confirmed": "已确认",
     "offered": "名额待确认",
     "waitlisted": "候补中"
-  }
+  },
+  "seeAll": "查看全部",
+  "seeAllIn": "查看全部{{category}}"
 }

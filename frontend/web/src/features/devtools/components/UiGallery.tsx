@@ -38,6 +38,7 @@ import { Input, Textarea } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { ListGroup, ListRow } from "../../../components/ui/list-group";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../components/ui/popover";
+import { PinsDialog } from "../../activities/components/PinsDialog";
 import { Separator } from "../../../components/ui/separator";
 import {
   Sheet,
@@ -180,6 +181,31 @@ function CardSamples({ theme }: { theme: "light" | "dark" }) {
         ))}
       </div>
     </div>
+  );
+}
+
+// Explore's pins dialog with the sample categories; Save only closes it here.
+function PinsSample() {
+  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(CARD_SAMPLES.slice(0, 3).map(({ category }) => category.id));
+  const opener = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Button ref={opener} variant="outline" onClick={() => setOpen(true)}>
+        <Plus aria-hidden="true" /> Open pins dialog
+      </Button>
+      <PinsDialog
+        open={open}
+        onOpenChange={setOpen}
+        categories={CARD_SAMPLES.map(({ category }) => category)}
+        pinned={pinned}
+        onSave={(ids) => {
+          setPinned(ids);
+          setOpen(false);
+        }}
+        returnFocus={() => opener.current?.focus()}
+      />
+    </>
   );
 }
 
@@ -592,6 +618,16 @@ export function UiGallery() {
             link (INV-20). Switch the language above to check zh-CN and ms.
           </p>
           <PageSamples />
+        </Section>
+
+        <Section title="Explore pins">
+          <p className="text-sm text-text-muted">
+            Pick 1 to 3 and order them with Move up and Move down. Switch the language above to
+            check zh-CN and ms.
+          </p>
+          <div>
+            <PinsSample />
+          </div>
         </Section>
 
         <Section title="Overlays">

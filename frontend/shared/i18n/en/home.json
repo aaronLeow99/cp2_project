@@ -23,7 +23,9 @@
     "free": "FREE",
     "joined": "{{confirmed}}/{{max}} joined",
     "full": "Full",
-    "waitlist": "Waitlist {{count}}"
+    "waitlist": "Waitlist {{count}}",
+    "hosting": "Hosting",
+    "member": "Joined"
   },
   "regionLabel": "Your area",
   "sections": {
@@ -42,5 +44,7 @@
     "confirmed": "Going",
     "offered": "Seat offered",
     "waitlisted": "Waitlist"
-  }
+  },
+  "seeAll": "See all",
+  "seeAllIn": "See all {{category}}"
 }

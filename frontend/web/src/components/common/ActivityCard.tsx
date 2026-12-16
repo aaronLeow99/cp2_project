@@ -16,17 +16,20 @@ type Category = Schemas["CategoryView"];
  * ActivityCard (web_architecture section 10, layout sample For You). A 16:10 cover in the
  * category's tint with the category icon and name (D-14: the tint never identifies a category
  * alone), the price, seats and start time; title and day below. The whole card is one link to
- * /a/:slug; its accessible name is its visible text, in reading order (WCAG 2.5.3). `onOpen` runs when the link is activated (For You records the click).
+ * /a/:slug; its accessible name is its visible text, in reading order (WCAG 2.5.3). `onOpen` runs when the link is activated (For You records the click). `tag` marks an activity the
+ * viewer hosts or has joined (Explore).
  */
 export function ActivityCard({
   activity,
   category,
   onOpen,
+  tag,
   className,
 }: {
   activity: Activity;
   category: Category | undefined;
   onOpen?: () => void;
+  tag?: "hosting" | "member";
   className?: string;
 }) {
   const { t, i18n } = useAppTranslation();
@@ -71,6 +74,11 @@ export function ActivityCard({
         >
           {price}
         </div>
+        {tag && (
+          <div className="absolute top-2 right-2 rounded-sm bg-text px-2 py-0.5 text-2xs font-bold text-surface">
+            {t(`home:card.${tag}`)}
+          </div>
+        )}
         <div className="absolute inset-x-0 bottom-0 flex justify-between gap-2 bg-surface/85 px-2.5 py-1.5 text-2xs font-semibold text-text backdrop-blur-sm">
           <div className={cn(full && "text-danger")}>{slots}</div>
           <div>{time}</div>

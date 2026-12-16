@@ -43,5 +43,8 @@
   },
   "activity": {
     "loadFailed": "Could not load this activity."
+  },
+  "explore": {
+    "pinsFailed": "Could not save your pinned activity types."
   }
 }

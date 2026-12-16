@@ -146,6 +146,17 @@ def recommendation_candidates(
     return list(session.execute(query.order_by(start, Activity.id)).tuples())
 
 
+def lock_active_categories(session: Session, category_ids: Sequence[UUID]) -> int:
+    """How many of these categories are active, held FOR SHARE so none is retired before commit."""
+    return len(
+        session.scalars(
+            select(Category.id)
+            .where(Category.id.in_(category_ids), Category.is_active.is_(True))
+            .with_for_update(read=True)
+        ).all()
+    )
+
+
 def pin_order(session: Session, category_ids: Sequence[UUID]) -> list[UUID]:
     """Active categories of those given: pilot categories first, then catalogue order."""
     return list(

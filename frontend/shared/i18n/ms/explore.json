@@ -1,0 +1,49 @@
+{
+  "tabs": {
+    "label": "Jenis aktiviti",
+    "all": "Semua"
+  },
+  "area": {
+    "label": "Kawasan",
+    "all": "Semua kawasan"
+  },
+  "when": {
+    "label": "Bila",
+    "any": "Bila-bila masa",
+    "today": "Hari ini",
+    "weekend": "Hujung minggu ini",
+    "week": "7 hari akan datang",
+    "custom": "Tarikh tersuai: {{range}}",
+    "clearCustom": "Kosongkan tarikh tersuai {{range}}"
+  },
+  "price": {
+    "label": "Harga",
+    "any": "Sebarang harga",
+    "free": "Percuma",
+    "paid": "Berbayar"
+  },
+  "empty": "Tiada aktiviti yang sepadan dengan penapis ini.",
+  "clear": "Kosongkan penapis",
+  "filters": {
+    "open": "Penapis",
+    "selected": "({{count}} dipilih)",
+    "title": "Penapis",
+    "apply": "Guna",
+    "clear": "Kosongkan"
+  },
+  "pins": {
+    "edit": "Sunting jenis aktiviti yang disematkan",
+    "title": "Jenis aktiviti disematkan",
+    "description": "Pilih 1 hingga 3. Ia dipaparkan sebagai tab di sini dan sebagai bahagian dalam Untuk Anda.",
+    "order": "Susunan",
+    "pick": "Jenis aktiviti",
+    "hint": "Pilih sehingga 3.",
+    "max": "Anda boleh sematkan sehingga 3. Nyahtanda satu untuk memilih yang lain.",
+    "min": "Sematkan sekurang-kurangnya 1 untuk menyimpan.",
+    "up": "Alihkan {{name}} ke atas",
+    "down": "Alihkan {{name}} ke bawah",
+    "moved": "{{name}} kini nombor {{position}} daripada {{count}}.",
+    "save": "Simpan",
+    "cancel": "Batal"
+  }
+}

@@ -6,6 +6,7 @@ import {
   test,
   type Browser,
   type BrowserContext,
+  type Page,
   type Route,
 } from "@playwright/test";
 
@@ -37,6 +38,9 @@ let session: Awaited<ReturnType<BrowserContext["storageState"]>>;
 // Activity pages (T-W2.06): one the account joined, one it has not, one that is full.
 const ACTIVITY_VIEWS = ["member", "visitor", "full"] as const;
 const activitySlugs: Partial<Record<(typeof ACTIVITY_VIEWS)[number], string>> = {};
+// Explore (T-W2.04): Petaling Jaya for the W2 exit, and a filter set with no results.
+let pjAreaId: string | undefined;
+let emptyExplore: string | undefined;
 
 /** Sends the page's API calls to DEMO_API_ORIGIN when set (cookies are not port-specific). */
 async function forward(context: BrowserContext) {
@@ -164,6 +168,18 @@ test.beforeAll(async ({ browser }) => {
     (item) => !joined.has(item.id) && !full(item),
   )?.public_slug;
   activitySlugs.full = listed.items.find((item) => !joined.has(item.id) && full(item))?.public_slug;
+  pjAreaId = regions.items.find((region) => region.code === "my-sgr-petaling-jaya")?.id;
+  for (const { id, code } of categories.items) {
+    const page = (await (
+      await reader.get("/api/v1/activities", {
+        params: { category_id: id, area_id: area ?? "", price: "paid", limit: "1" },
+      })
+    ).json()) as { items: unknown[] };
+    if (page.items.length === 0) {
+      emptyExplore = `/explore?cat=${code}&price=paid`;
+      break;
+    }
+  }
   await reader.dispose();
 
   // Sign in through the real page once; every test reuses the session cookies.
@@ -226,6 +242,38 @@ for (const scheme of SCHEMES) {
       });
     }
 
+    for (const view of ["all", "filtered", "empty", "pins", "filters"] as const) {
+      test(`explore ${view} ${width} ${scheme}`, async ({ browser }) => {
+        test.skip(view === "empty" && !emptyExplore, "Every category has a paid activity");
+        test.skip(view === "filters" && width >= 768, "The Filters sheet is below 768 px only");
+        const context = await newContext(browser, width, scheme);
+        const page = await context.newPage();
+        if (view === "filtered" || view === "filters") {
+          await page.goto(`/explore?area=${pjAreaId ?? ""}&cat=badminton`);
+          await pickWeekend(page, width);
+        } else {
+          await page.goto(view === "empty" ? (emptyExplore ?? "") : "/explore");
+        }
+        await expect(page.getByRole("heading", { level: 1, name: "Explore" })).toBeVisible();
+        await expect(page.getByRole("tabpanel").locator("a, p").first()).toBeVisible();
+        if (view === "pins") {
+          await page.getByRole("button", { name: "Edit pinned activity types" }).click();
+          await expect(page.getByRole("dialog")).toBeVisible();
+        }
+        if (view === "filters") {
+          await page.getByRole("button", { name: "Filters (1 selected)" }).click();
+          await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+        }
+        await page.waitForLoadState("networkidle");
+        await page.screenshot({
+          path: path.join(dir, `demo-explore-${view}-${width}-${scheme}.png`),
+          fullPage: view !== "pins" && view !== "filters",
+        });
+        await context.unrouteAll({ behavior: "ignoreErrors" });
+        await context.close();
+      });
+    }
+
     test(`card gallery ${width} ${scheme}`, async ({ browser }) => {
       const context = await newContext(browser, width, scheme);
       const page = await context.newPage();
@@ -238,3 +286,53 @@ for (const scheme of SCHEMES) {
     });
   }
 }
+
+/** This weekend: in the Filters sheet below 768 px, a chip from there up. */
+async function pickWeekend(page: Page, width: number) {
+  if (width >= 768) {
+    await page.getByRole("button", { name: "This weekend" }).click();
+    return;
+  }
+  await page.getByRole("button", { name: "Filters" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByRole("button", { name: "This weekend" }).click();
+  await sheet.getByRole("button", { name: "Apply" }).click();
+  await expect(sheet).toBeHidden();
+}
+
+// The W2 exit journey (web-roadmap) against the real API and the demo data. The area picker is
+// T-W2.05, so Petaling Jaya comes from the URL.
+test("W2 exit: Badminton in Petaling Jaya this weekend, open one, reload keeps the filters", async ({
+  browser,
+}) => {
+  test.skip(!pjAreaId, "No Petaling Jaya region");
+  const context = await newContext(browser, 375, "light");
+  const page = await context.newPage();
+  await page.goto(`/explore?area=${pjAreaId ?? ""}`);
+  await expect(page.getByText("Selangor · Petaling Jaya")).toBeVisible();
+  await page.getByRole("tab", { name: "Badminton" }).click();
+  await pickWeekend(page, 375);
+  await expect(page).toHaveURL(/cat=badminton&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);
+  const filtered = page.url();
+  const card = page.getByRole("tabpanel").getByRole("link").first();
+  await expect(card.or(page.getByText("No activities match these filters."))).toBeVisible();
+  test.skip(!(await card.isVisible()), "No demo badminton in Petaling Jaya this weekend");
+  await card.click();
+  await expect(page).toHaveURL(/\/a\//);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(filtered);
+  await page.reload();
+  await expect(page).toHaveURL(filtered);
+  await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("tabpanel").getByRole("link").first()).toBeVisible();
+  await page.getByRole("button", { name: "Filters (1 selected)" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Filters" }).getByRole("button", { name: "This weekend" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await context.unrouteAll({ behavior: "ignoreErrors" });
+  await context.close();
+});

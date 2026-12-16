@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key
 from gatherx.main import app
-from gatherx.modules.users import service
+from gatherx.modules.activities import service
 from gatherx.modules.users.models import User, UserCategoryPref
 from gatherx.modules.users.schemas import CategoryPrefs
 
@@ -113,6 +113,44 @@ def test_put_rejects_bad_lists_and_keeps_the_stored_pins(accounts: Accounts) -> 
         assert response.json()["error"]["code"] == "VALIDATION_FAILED"
     assert _stored(owner_id) == [(a, 1), (b, 2)]
     assert client.put(PREFS, json={"category_ids": [a]}).status_code == 401
+
+
+@pytest.fixture
+def retired_category() -> Iterator[str]:
+    """A category that is no longer active (categories.is_active false)."""
+    category_id = uuid4()
+    with Session(get_engine()) as session, session.begin():
+        session.execute(
+            text(
+                "INSERT INTO categories (id, code, name, is_team_based, is_outdoor, sort_order,"
+                " is_active) VALUES (:id, :code, 'Retired', false, false, 999, false)"
+            ),
+            {"id": category_id, "code": f"retired-{category_id.hex[:8]}"},
+        )
+    try:
+        yield str(category_id)
+    finally:
+        with Session(get_engine()) as session, session.begin():
+            session.execute(
+                text("DELETE FROM user_category_prefs WHERE category_id = :id"), {"id": category_id}
+            )
+            session.execute(text("DELETE FROM categories WHERE id = :id"), {"id": category_id})
+
+
+def test_put_rejects_an_inactive_category_and_keeps_the_stored_pins(
+    accounts: Accounts, retired_category: str
+) -> None:
+    client, (owner, _), (owner_id, _) = accounts
+    a, b = _categories(2)
+    assert client.put(PREFS, headers=owner, json={"category_ids": [a, b]}).status_code == 200
+
+    for ids in ([retired_category], [a, retired_category], [retired_category, b]):
+        response = client.put(PREFS, headers=owner, json={"category_ids": ids})
+        assert response.status_code == 422, ids
+        error = response.json()["error"]
+        assert error["code"] == "VALIDATION_FAILED"
+        assert error["message"] == "Pin one to three distinct, active categories"
+    assert _stored(owner_id) == [(a, 1), (b, 2)]
 
 
 def test_interest_changes_keep_explicit_pins(accounts: Accounts) -> None:

@@ -485,7 +485,7 @@ export interface paths {
         get: operations["get_category_prefs_api_v1_users_me_category_prefs_get"];
         /**
          * Replace Category Prefs
-         * @description Pin one to three categories, in display order (T-W2.02).
+         * @description Pin one to three active categories, in display order (T-W2.02, T-W2.04).
          */
         put: operations["replace_category_prefs_api_v1_users_me_category_prefs_put"];
         post?: never;
