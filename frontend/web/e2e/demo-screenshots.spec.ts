@@ -278,12 +278,12 @@ for (const scheme of SCHEMES) {
       });
     }
 
-    // Search (T-W2.05): results for a word in the demo titles, then the area picker open on it.
+    // Search (T-W2.05): results for a word in the demo titles near the home area, then the area picker open on it.
     for (const view of ["results", "picker"] as const) {
       test(`search ${view} ${width} ${scheme}`, async ({ browser }) => {
         const context = await newContext(browser, width, scheme);
         const page = await context.newPage();
-        await page.goto("/search?q=rally");
+        await page.goto("/search?q=mahjong");
         await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
         await expect(page.getByRole("main").locator("a[href^='/a/'], p").first()).toBeVisible();
         if (view === "picker") {
