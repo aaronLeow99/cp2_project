@@ -160,3 +160,65 @@ After the work, state briefly:
 - What could not be verified in this environment.
 
 With screenshot capability, include representative page and interaction-state screenshots.
+
+## Prototype reference: refined-mono (Dec 2026)
+
+Reference: `docs/design/refs/GatherX_Refined_mono.html` (open in a browser). Use it for layout,
+interaction and copy tone only. Do not port its code. If it conflicts with PLAN.md, an ADR, an
+invariant or the rules below, those win.
+
+### Design language
+- Type: Inter (400, 500, 600, 700) and Noto Sans SC (400; bold Chinese is synthesised), both
+  self-hosted with @fontsource and split by unicode-range, so a page downloads only the subsets
+  its text uses. Stack: "Inter", "Noto Sans SC", ui-sans-serif, system-ui. Space Grotesk (500, 700;
+  `font-display`) only for the GatherX wordmark, page and section headings, card and dialog
+  titles, the category name on the activity card cover and the day in the For You date badge.
+  Scale: body 14, small 12, label 13, h3 17, h2 22, h1 32 (27 on phone). Headings 600-650,
+  letter-spacing -0.04em. Inputs 16 px on phone.
+- Numbers: `font-variant-numeric: tabular-nums` for time, counts and price. Never a monospace font.
+- Shape: cards 19-22 px radius, dialogs 26-28, pills fully round. Controls min 40 px, 44 px on touch.
+- Glass only on floating layers (search bar, popovers, composer, phone bar, toasts). Content surfaces
+  are solid. Respect reduced transparency.
+- Motion: ease cubic-bezier(.2,.8,.2,1). Page enter 240 ms (5 px rise + fade), popover 220 ms
+  (scale .96 to 1), dialog 260 ms, toast 250 ms, press scale(.975), card hover lift 3 px and cover
+  scale(1.035) on pointer devices only. All off under reduced motion. CSS and Radix data-state only.
+- Icons: one set, 1.75 stroke, round caps and joins. No hand-drawn icons.
+- States: every list has an empty state with one action; pending buttons show a spinner and block
+  double submit; errors use a toast with role="alert"; race losses say the next step.
+- Keyboard: focus returns to the trigger after a dialog, Esc closes popovers first, arrow keys move
+  through menus, aria-current on nav, aria-pressed on toggles, Ctrl/Cmd+K focuses search.
+- Copy: short, warm, plain. Malay strings need a native check.
+
+### Screen patterns
+- Activity card: category badge on cover, date and start time, title (max 2 lines), area (never the
+  address), `6/8` and price. No participant avatars.
+- Activity page footer, one state at a time: not joined, full (waitlist), waitlisted (position),
+  offered (reserved until), member (open chat), closed, cancelled (host's reason).
+- Leave and cancel: confirm dialog listing consequences. A host must transfer or cancel; cancel needs
+  a reason shown to members.
+- Create: numbered sections (idea; time and place; spots and fee), shared-gear toggle, sticky live
+  preview on desktop, local draft autosave, review dialog before publish, focus the first invalid field.
+  Capacity includes the host. Region from the regions module; venue name and address, no coordinates.
+- Chat: list / room / drawer on desktop, list then room with Back on phone. Header card with date,
+  time, venue, price. Poll card (single or multi, anonymous, host ends). Composer with a + menu,
+  Enter sends, Shift+Enter new line, keyboard-safe on phone. Waitlisted activities appear locked.
+  Drawer: Overview (plan, notifications, members with Host badge) and Gear (private checklist;
+  shared items with one claimant each, INV-28).
+- Calendar: Monday-first month grid plus agenda, Today button, .ics per event, venue time zone.
+- Notifications: All / Unread / Activities / Chats / Reminders, archive, mark all read.
+- History: month groups, filters, "Host again" makes a new draft with a new date and no guests.
+- Profile: own view and public preview; public view hides history, stats and upcoming plans by default.
+- Badges: medal grid, locked and unlocked, tap shows the rule. Rules from ADR 0011 only.
+
+### Never
+- Orange or any accent picker; glass blur slider (D-14).
+- A centre circular Create button on the phone bar.
+- Photos as covers or login art.
+- Address, meeting details, participant names or avatars shown to non-members (INV-20). Share copies
+  only the /a/:slug link.
+- Categories outside the repo's 12; countries or currencies outside the regions module.
+- Calling an unranked list "For you".
+- A public attendance rate or any badge based on no-shows.
+- Self-reported arrival counting as attendance (INV-26).
+- Chat image upload, 2FA or device-session screens, a host dashboard in Settings.
+- Front-end permission logic: use the role and allowed actions returned by the API.
