@@ -12,6 +12,16 @@ export const schemaMessages = {
   area: "errors:validation.area",
   interests: "errors:validation.interests",
   skill: "errors:validation.skill",
+
+  createTitle: "activity:create.titleLimit",
+  createStart: "activity:create.startLimit",
+  createEnd: "activity:create.endLimit",
+  createSpots: "activity:create.spotsLimit",
+  createMin: "activity:create.minLimit",
+  createWaitlist: "activity:create.waitlistLimit",
+  createLevel: "activity:create.levelLimit",
+  createFee: "activity:create.feeLimit",
 } as const;
 
-export type SchemaMessage = (typeof schemaMessages)[keyof typeof schemaMessages];
+export type SchemaMessage =
+  (typeof schemaMessages)[keyof typeof schemaMessages];
