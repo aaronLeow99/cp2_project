@@ -1,0 +1,52 @@
+{
+  "notFound": {
+    "title": "Aktiviti ini tidak tersedia",
+    "body": "Ia mungkin telah dibuang, atau pautan itu salah.",
+    "home": "Kembali ke Untuk Anda"
+  },
+  "status": {
+    "full": "Penuh",
+    "cancelled": "Dibatalkan",
+    "ended": "Tamat"
+  },
+  "facts": {
+    "label": "Butiran",
+    "timeZone": "Waktu Malaysia",
+    "approximate": "Kawasan anggaran",
+    "addressHidden": "Alamat dipaparkan sebaik sahaja anda mendapat tempat.",
+    "openMaps": "Buka dalam Peta",
+    "allLevels": "Semua tahap",
+    "levelOne": "Tahap {{level}}",
+    "levelRange": "Tahap {{min}} hingga {{max}}",
+    "levelHint": "Bawa apa yang anda perlukan, dan tanya penganjur jika tidak pasti."
+  },
+  "about": "Perihal",
+  "host": {
+    "by": "Dianjurkan oleh {{name}}",
+    "role": "Penganjur aktiviti ini"
+  },
+  "side": {
+    "label": "Tempat dan harga",
+    "free": "Percuma",
+    "perPerson": "seorang",
+    "going": "{{confirmed}} / {{max}} hadir",
+    "spotsLeft": "Tempat tinggal: {{count}}",
+    "noSpots": "Tiada tempat lagi",
+    "moreNeeded": "Perlu {{count}} lagi untuk diteruskan",
+    "waitlistOpen": "Senarai menunggu: {{count}} daripada {{capacity}}",
+    "waitlistFull": "Senarai menunggu penuh",
+    "noWaitlist": "Tiada senarai menunggu"
+  },
+  "place": {
+    "label": "Tempat anda",
+    "host": "Anda penganjur",
+    "member": "Anda sudah menyertai",
+    "offered": "Satu tempat disimpan untuk anda sehingga {{time}}",
+    "offeredNoTime": "Satu tempat disimpan untuk anda",
+    "waitlisted": "Anda dalam senarai menunggu",
+    "cancelled": "Aktiviti ini telah dibatalkan",
+    "ended": "Aktiviti ini telah tamat",
+    "started": "Aktiviti ini telah bermula",
+    "full": "Penuh buat masa ini"
+  }
+}

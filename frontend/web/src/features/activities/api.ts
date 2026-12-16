@@ -39,7 +39,30 @@ export interface ActivityFilters {
 export const activityKeys = {
   categoryPrefs: ["category-prefs"] as const,
   list: (filters: ActivityFilters, limit: number) => ["activities", filters, limit] as const,
+  detail: (reference: string) => ["activity", reference] as const,
 };
+
+/**
+ * One activity by its public slug (or UUID), projected for the viewer (INV-20). Null when it does
+ * not exist or the viewer may not see it (404): the page shows "not found", not an error.
+ */
+export async function getActivity(reference: string): Promise<Activity | null> {
+  const { data, response } = await api.GET("/api/v1/activities/{activity_id}", {
+    params: { path: { activity_id: reference } },
+  });
+  if (response.status === 404) return null;
+  if (!data) throw new AppError("errors:activity.loadFailed");
+  return data;
+}
+
+/** The activity page reads one row and writes nothing, so it may refetch on focus. */
+export function useActivity(reference: string) {
+  return useQuery({
+    queryKey: activityKeys.detail(reference),
+    queryFn: () => getActivity(reference),
+    staleTime: 30_000,
+  });
+}
 
 /** One page of published, not yet started activities, soonest first. */
 export async function listActivities(
