@@ -5,12 +5,13 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete
+from sqlalchemy.orm import Session
+
 from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key
 from gatherx.main import app
 from gatherx.modules.users.models import User
-from sqlalchemy import delete
-from sqlalchemy.orm import Session
 
 pytestmark = [
     pytest.mark.integration,
@@ -39,9 +40,7 @@ def accounts() -> Iterator[Accounts]:
                 )
                 assert registered.status_code == 202
                 token = client.post("/api/v1/auth/login", json=data)
-                headers.append(
-                    {"Authorization": f"Bearer {token.json()['access_token']}"}
-                )
+                headers.append({"Authorization": f"Bearer {token.json()['access_token']}"})
             yield client, headers
     finally:
         app.dependency_overrides.pop(get_signing_key)
@@ -61,9 +60,7 @@ def test_patch_creates_the_row_then_changes_only_the_fields_sent(
     accounts: Accounts,
 ) -> None:
     client, (owner, other) = accounts
-    first = client.patch(
-        SETTINGS, headers=owner, json={"theme": "dark", "locale": "zh-CN"}
-    )
+    first = client.patch(SETTINGS, headers=owner, json={"theme": "dark", "locale": "zh-CN"})
     assert first.status_code == 200
     assert first.json() == {"locale": "zh-CN", "theme": "dark"}
 
@@ -110,9 +107,7 @@ def test_an_empty_patch_creates_the_defaults(accounts: Accounts) -> None:
         {"profile_visibility": "private"},
     ],
 )
-def test_invalid_settings_are_rejected(
-    accounts: Accounts, body: dict[str, object]
-) -> None:
+def test_invalid_settings_are_rejected(accounts: Accounts, body: dict[str, object]) -> None:
     client, (owner, _) = accounts
     response = client.patch(SETTINGS, headers=owner, json=body)
     assert response.status_code == 422
