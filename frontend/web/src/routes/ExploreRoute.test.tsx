@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../app/providers";
 import { sessionKeys } from "../features/auth/api";
 import { initI18n } from "../lib/i18n";
@@ -145,8 +145,14 @@ function renderPage(url = "/explore", user = profile) {
 const tabNames = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
 const areaChip = () => screen.getByText("Area:", { exact: false }).parentElement!;
 
+const CSRF = "fixture-csrf";
+
 describe("ExploreRoute", () => {
+  beforeEach(() => {
+    document.cookie = `__Host-gatherx-csrf=${CSRF}; Path=/; Secure`;
+  });
   afterEach(() => {
+    document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
     initI18n("en");
     vi.useRealTimers();
   });
@@ -213,9 +219,8 @@ describe("ExploreRoute", () => {
       "/explore?cat=curling&area=nowhere&price=cheap&from=2026-12-20&to=2026-12-19",
     );
     await waitFor(() => expect(search().toString()).toBe(""));
-    expect(await screen.findByRole("tab", { name: "All" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true"),
     );
     await waitFor(() => expect(calls.lists.length).toBeGreaterThan(0));
     // No request ever carried the bad values.
@@ -262,6 +267,65 @@ describe("ExploreRoute", () => {
     // A waitlisted place and an open activity get no tag.
     expect(screen.getAllByText("Joined")).toHaveLength(1);
     expect(screen.getAllByText("Hosting")).toHaveLength(1);
+  });
+
+  it("saves new pins from the + dialog and shows them as tabs at once", async () => {
+    backend();
+    const saves: unknown[] = [];
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.put("*/api/v1/users/me/category-prefs", async ({ request }) => {
+        saves.push({ body: await request.json(), csrf: request.headers.get("X-CSRF-Token") });
+        await held;
+        return HttpResponse.json({ category_ids: ["cat-mahjong", "cat-futsal"] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const plus = await screen.findByRole("button", { name: "Edit pinned activity types" });
+    await waitFor(() => expect(plus).toBeEnabled());
+    await user.click(plus);
+    const dialog = await screen.findByRole("dialog", { name: "Pinned activity types" });
+    for (const name of ["Badminton", "Board games", "Mahjong"])
+      await user.click(within(dialog).getByRole("checkbox", { name }));
+    await user.click(within(dialog).getByRole("button", { name: "Move Mahjong up" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    // Optimistic: the tabs change before the server answers.
+    await waitFor(() => expect(tabNames()).toEqual(["All", "Mahjong", "Futsal"]));
+    expect(plus).toHaveFocus();
+    expect(saves).toEqual([{ body: { category_ids: ["cat-mahjong", "cat-futsal"] }, csrf: CSRF }]);
+    release();
+    await waitFor(() => expect(tabNames()).toEqual(["All", "Mahjong", "Futsal"]));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("puts the pins back and says so when saving fails", async () => {
+    backend();
+    server.use(
+      http.put("*/api/v1/users/me/category-prefs", () =>
+        HttpResponse.json(
+          { error: { code: "INVALID_CATEGORY_PREFS", message: "x" } },
+          { status: 422 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const plus = await screen.findByRole("button", { name: "Edit pinned activity types" });
+    await waitFor(() => expect(plus).toBeEnabled());
+    await user.click(plus);
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Futsal" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not save your pinned activity types.",
+    );
+    expect(tabNames()).toEqual(["All", "Futsal", "Badminton", "Board games"]);
   });
 
   it("loads more with the cursor", async () => {
