@@ -16,6 +16,8 @@ from gatherx.modules.users.schemas import (
     Interest,
     Profile,
     ProfilePatch,
+    Settings,
+    SettingsPatch,
 )
 
 router = APIRouter(
@@ -53,6 +55,19 @@ def get_profile(response: Response, session: SessionDep, user_id: CurrentUserId)
 @router.patch("/users/me", responses={409: {"model": ErrorEnvelope}})
 def patch_profile(patch: ProfilePatch, session: SessionDep, user_id: CurrentUserId) -> Profile:
     return service.patch_profile(session, user_id, patch)
+
+
+@router.get("/users/me/settings")
+def get_settings(response: Response, session: SessionDep, user_id: CurrentUserId) -> Settings:
+    """The user's display settings; `locale` is null until one is saved (follow the browser)."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.get_settings(session, user_id)
+
+
+@router.patch("/users/me/settings")
+def patch_settings(patch: SettingsPatch, session: SessionDep, user_id: CurrentUserId) -> Settings:
+    """Change the fields sent. The first change creates the row; send the locale shown with it."""
+    return service.patch_settings(session, user_id, patch)
 
 
 @router.put("/users/me/interests")

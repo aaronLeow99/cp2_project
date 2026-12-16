@@ -84,6 +84,22 @@ class DeviceToken(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class UserSettings(Base):
+    """One row from the user's first settings change (T-W1.07); no row means the defaults.
+
+    Only the columns the API serves are mapped; the others (0013) keep their server defaults until
+    their tasks use them.
+    """
+
+    __tablename__ = "user_settings"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    locale: Mapped[str] = mapped_column(String(5), server_default="en")
+    theme: Mapped[str] = mapped_column(String(6), server_default="system")
+
+
 class UsernameHistory(Base):
     """Old usernames stay reserved (and redirect, T-W6.05) after a change."""
 

@@ -24,6 +24,9 @@ from gatherx.modules.users.schemas import (
     ProfilePatch,
     RankingProfile,
     Role,
+    Settings,
+    SettingsPatch,
+    Theme,
 )
 
 
@@ -287,6 +290,22 @@ def patch_profile(session: Session, user_id: UUID, patch: ProfilePatch) -> Profi
         ):
             raise UsernameTaken from exc
         raise
+
+
+def get_settings(session: Session, user_id: UUID) -> Settings:
+    with session.begin():
+        _active_user(session, user_id)
+        row = repository.read_settings(session, user_id)
+        if row is None:
+            return Settings(locale=None, theme=Theme.SYSTEM)
+        return Settings.model_validate(row, from_attributes=True)
+
+
+def patch_settings(session: Session, user_id: UUID, patch: SettingsPatch) -> Settings:
+    with session.begin():
+        _active_user(session, user_id, lock=True)
+        row = repository.write_settings(session, user_id, patch)
+        return Settings.model_validate(row, from_attributes=True)
 
 
 def set_interests(session: Session, user_id: UUID, interests: list[Interest]) -> list[Interest]:
