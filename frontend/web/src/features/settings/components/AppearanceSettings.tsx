@@ -61,7 +61,7 @@ export function AppearanceSettings() {
                 >
                   <span
                     aria-hidden="true"
-                    className="flex h-16 overflow-hidden rounded-xl border border-border"
+                    className="flex h-16 overflow-hidden rounded-md border border-border"
                   >
                     {value === "system" ? (
                       <>

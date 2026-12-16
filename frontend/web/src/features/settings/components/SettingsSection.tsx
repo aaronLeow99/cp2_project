@@ -18,7 +18,7 @@ export function SettingsSection({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-5 rounded-3xl border border-border bg-surface p-5 md:p-7"
+      className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-5 md:p-7"
     >
       <div className="flex flex-col gap-1">
         <h2 id={headingId} className="font-display text-xl font-bold tracking-tight">
@@ -38,9 +38,9 @@ export function WithSettings({ children }: { children: (settings: Settings) => R
   if (settings.isPending) {
     return (
       <div role="status" aria-label={t("common:loading")} className="grid gap-3 sm:grid-cols-3">
-        <Skeleton className="h-28 rounded-2xl" />
-        <Skeleton className="h-28 rounded-2xl" />
-        <Skeleton className="h-28 rounded-2xl" />
+        <Skeleton className="h-28 rounded-lg" />
+        <Skeleton className="h-28 rounded-lg" />
+        <Skeleton className="h-28 rounded-lg" />
       </div>
     );
   }
@@ -61,4 +61,4 @@ export function WithSettings({ children }: { children: (settings: Settings) => R
 
 /** A choice card: a toggle with `aria-pressed` (ui-spec), 44 px or taller. */
 export const OPTION =
-  "pressable flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-text aria-pressed:shadow-control aria-disabled:cursor-progress";
+  "pressable flex w-full items-center gap-3 rounded-lg border border-border bg-surface p-3 text-left text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-text aria-pressed:shadow-control aria-disabled:cursor-progress";

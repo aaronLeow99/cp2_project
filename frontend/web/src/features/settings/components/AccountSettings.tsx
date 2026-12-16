@@ -20,12 +20,12 @@ export function AccountSettings() {
   const [saved, setSaved] = useState(false);
   return (
     <SettingsSection title={t("settings:sections.account")} intro={t("settings:account.intro")}>
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border p-4">
+      <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border p-4">
         <MapPin aria-hidden="true" className="size-5 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 className="text-sm font-semibold">{t("settings:account.homeArea")}</h3>
           {home.label ? (
-            <p className="truncate text-base">
+            <p className="text-base break-words">
               {home.areaId ? home.label.full : t("settings:account.none")}
             </p>
           ) : (

@@ -51,7 +51,7 @@ export function LanguageSettings() {
                   >
                     <span
                       aria-hidden="true"
-                      className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-sm font-semibold"
+                      className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface-muted text-sm font-semibold"
                     >
                       {mark}
                     </span>
@@ -74,7 +74,7 @@ export function LanguageSettings() {
           {t("errors:settings.saveFailed")}
         </p>
       )}
-      <p className="flex items-start gap-3 rounded-2xl bg-surface-muted p-4 text-sm text-text-muted">
+      <p className="flex items-start gap-3 rounded-lg bg-surface-muted p-4 text-sm text-text-muted">
         <Globe aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         {t("settings:language.timeNote")}
       </p>

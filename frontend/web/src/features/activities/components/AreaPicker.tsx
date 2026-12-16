@@ -281,13 +281,21 @@ export function HomeAreaPicker({
         side="bottom"
         closeLabel={t("common:close")}
         aria-describedby={undefined}
-        className="overflow-y-auto md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[85dvh] md:w-full md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:pb-6 md:data-[state=closed]:animate-zoom-out md:data-[state=open]:animate-zoom-in"
+        className="overflow-hidden md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[85dvh] md:w-full md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:pb-6 md:data-[state=closed]:animate-zoom-out md:data-[state=open]:animate-zoom-in"
       >
         <SheetTitle>{t("settings:account.choose")}</SheetTitle>
-        {regions.data && (
-          <AreaLists regions={regions.data} selected={pick ?? ""} onSelect={setChosen} areasOnly />
-        )}
-        <div className="sticky bottom-0 -mx-1 flex flex-col gap-2 bg-surface px-1 pt-3">
+        {/* Only the lists scroll, so Save stays in view below them. */}
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+          {regions.data && (
+            <AreaLists
+              regions={regions.data}
+              selected={pick ?? ""}
+              onSelect={setChosen}
+              areasOnly
+            />
+          )}
+        </div>
+        <div className="flex flex-col gap-2">
           {error && (
             <p id={errorId} role="alert" className="text-sm text-danger">
               {error}
