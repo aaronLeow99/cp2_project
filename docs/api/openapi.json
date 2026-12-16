@@ -393,6 +393,10 @@
             "title": "Organiser Id",
             "type": "string"
           },
+          "organiser_name": {
+            "title": "Organiser Name",
+            "type": "string"
+          },
           "public_slug": {
             "title": "Public Slug",
             "type": "string"
@@ -455,6 +459,7 @@
           "confirmed_count",
           "waitlist_count",
           "organiser_id",
+          "organiser_name",
           "venue",
           "status",
           "version",
@@ -1849,6 +1854,17 @@
             "title": "Longitude",
             "type": "number"
           },
+          "maps_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maps Url"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -1862,7 +1878,8 @@
           "address",
           "latitude",
           "longitude",
-          "location_precision"
+          "location_precision",
+          "maps_url"
         ],
         "title": "VenueView",
         "type": "object"

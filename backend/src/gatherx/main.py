@@ -44,6 +44,7 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     attendance=attendance_service.schedule_activity,
     seat_counts=rsvp_service.seat_counts,
     seated_in=rsvp_service.seated_in,
+    held_rsvp=rsvp_service.held_rsvp,
 )
 app.state.consent_hooks = ConsentHooks(research_withdrawn=recommend_service.forget_user)
 app.include_router(health_router)

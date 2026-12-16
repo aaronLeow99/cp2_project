@@ -134,6 +134,7 @@ const CARD_SAMPLES = (
     id: `sample-activity-${index}`,
     public_slug: `Sample0${index}xy`.slice(0, 10),
     organiser_id: "fixture-1",
+    organiser_name: "Mei Ling",
     category_id: category.id,
     title,
     description: "",
@@ -159,6 +160,7 @@ const CARD_SAMPLES = (
       latitude: 3.1,
       longitude: 101.6,
       location_precision: "area",
+      maps_url: null,
     },
   };
   return { activity, category };

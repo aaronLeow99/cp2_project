@@ -45,6 +45,7 @@ function activity(index: number, title: string, category = 0, full = false) {
     description: "",
     category_id: categories[category].id,
     organiser_id: "00000000-0000-4000-8000-000000000099",
+    organiser_name: "Mei Ling",
     status: "published",
     starts_at: "2026-12-19T12:00:00Z",
     ends_at: "2026-12-19T14:00:00Z",
@@ -67,6 +68,7 @@ function activity(index: number, title: string, category = 0, full = false) {
       latitude: 3.1,
       longitude: 101.7,
       location_precision: "area",
+      maps_url: null,
     },
   };
 }

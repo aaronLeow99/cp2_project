@@ -67,6 +67,8 @@ class VenueView(BaseModel):
     latitude: Latitude
     longitude: Longitude
     location_precision: Literal["exact", "area"]
+    # A Google Maps search for name and address, only alongside the address (INV-20, T-W2.06).
+    maps_url: str | None
 
 
 class ActivityFields(BaseModel):
@@ -147,6 +149,8 @@ class ActivityView(ActivityFields):
     confirmed_count: int
     waitlist_count: int
     organiser_id: UUID
+    # The host's display name (T-W2.06).
+    organiser_name: str
     venue: VenueView
     status: ActivityStatus
     version: int

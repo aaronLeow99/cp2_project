@@ -408,10 +408,14 @@ def test_inv20_non_member_sees_no_address(world: World, status: str | None, memb
             assert venue["address"] == "Jalan SS 2/24, Petaling Jaya"
             assert venue["latitude"] == pytest.approx(3.11)
             assert venue["longitude"] == pytest.approx(101.62)
+            assert venue["maps_url"] == activity_service.maps_url(
+                str(venue["name"]), "Jalan SS 2/24, Petaling Jaya"
+            )
         else:
             assert venue["address"] is None
             assert venue["latitude"] == pytest.approx(3.1073)
             assert venue["longitude"] == pytest.approx(101.6067)
+            assert venue["maps_url"] is None
 
 
 def test_inv20_host_sees_the_address(world: World) -> None:
@@ -429,6 +433,7 @@ def test_inv20_host_sees_the_address(world: World) -> None:
     for view in (listed, _get(world, str(activity.id), world.host)):
         assert _venue(view)["address"] == "Jalan SS 2/24, Petaling Jaya"
         assert _venue(view)["location_precision"] == "exact"
+        assert str(_venue(view)["maps_url"]).startswith("https://www.google.com/maps/search/")
 
 
 def test_inv20_host_and_member_get_area_precision_for_a_venue_without_a_point(world: World) -> None:
@@ -443,3 +448,70 @@ def test_inv20_host_and_member_get_area_precision_for_a_venue_without_a_point(wo
         assert venue["address"] == "Jalan SS 2/24, Petaling Jaya"
         assert venue["latitude"] == pytest.approx(3.1073)
         assert venue["longitude"] == pytest.approx(101.6067)
+
+
+# Activity page fields (T-W2.06)
+
+
+def test_maps_url_is_one_search_query_for_name_and_address() -> None:
+    url = activity_service.maps_url("Dewan SS2 & Court 3", "Jalan SS 2/24, Petaling Jaya")
+
+    assert url == (
+        "https://www.google.com/maps/search/?api=1&query="
+        "Dewan+SS2+%26+Court+3%2C+Jalan+SS+2%2F24%2C+Petaling+Jaya"
+    )
+
+
+def test_organiser_name_is_the_hosts_display_name_on_detail_and_list(world: World) -> None:
+    with Session(get_engine()) as session, session.begin():
+        session.get_one(User, world.host_id).display_name = "Nurul Aisyah binti Rahman"
+    activity = world.activity(day=1)
+
+    listed = next(item for item in world.search() if item["id"] == str(activity.id))
+    detail = _get(world, activity.public_slug)
+
+    assert listed["organiser_name"] == detail["organiser_name"] == "Nurul Aisyah binti Rahman"
+
+
+@pytest.mark.parametrize(
+    ("activity_status", "rsvp_status", "member"),
+    [
+        ("cancelled", "withdrawn", False),
+        ("cancelled", "cancelled", False),
+        ("completed", "confirmed", True),
+        ("completed", "waitlisted", False),
+    ],
+)
+def test_a_former_participant_reads_a_past_activity_with_the_same_inv20_limits(
+    world: World, activity_status: str, rsvp_status: str, member: bool
+) -> None:
+    activity = world.activity(day=1, status=activity_status)
+    world.rsvp(activity, world.viewer_id, rsvp_status)
+
+    detail = _get(world, activity.public_slug)
+
+    assert detail["status"] == activity_status
+    venue = _venue(detail)
+    assert (venue["address"] is not None) is member
+    assert (venue["maps_url"] is not None) is member
+
+
+@pytest.mark.parametrize("activity_status", ["cancelled", "completed"])
+def test_a_past_activity_stays_hidden_from_users_who_never_joined(
+    world: World, activity_status: str
+) -> None:
+    activity = world.activity(day=1, status=activity_status)
+
+    response = world.client.get(f"{PATH}/{activity.public_slug}", headers=world.viewer)
+
+    assert response.status_code == 404
+    assert _get(world, activity.public_slug, world.host)["status"] == activity_status
+
+
+def test_a_draft_stays_hidden_even_from_a_user_with_an_rsvp(world: World) -> None:
+    draft = world.activity(day=1, status="draft")
+    world.rsvp(draft, world.viewer_id, "cancelled")
+
+    response = world.client.get(f"{PATH}/{draft.public_slug}", headers=world.viewer)
+
+    assert response.status_code == 404
