@@ -508,5 +508,6 @@ def test_share_clicks_only_keep_daily_ref_buckets(world: World) -> None:
             text("SELECT * FROM share_clicks WHERE target_id = :id"), {"id": activity_id}
         )
         assert set(rows.keys()) == {"link_type", "target_id", "ref_user_id", "day", "count"}
-        assert {str(row.ref_user_id): row.count for row in rows} == {ref: 4, str(UUID(int=0)): 3}
+        counts = {str(row["ref_user_id"]): row["count"] for row in rows.mappings()}
+        assert counts == {ref: 4, str(UUID(int=0)): 3}
         session.execute(text("DELETE FROM share_clicks WHERE target_id = :id"), {"id": activity_id})
