@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterAll, afterEach } from "vitest";
 import { initI18n } from "../lib/i18n";
 import { FakeIntersectionObserver } from "./intersection";
@@ -32,6 +33,8 @@ initI18n("en");
 server.listen({ onUnhandledFrame: "error" });
 afterEach(() => {
   cleanup();
+  // sonner keeps toasts in module state; clear them so one test's toast never reaches the next.
+  toast.dismiss();
   server.resetHandlers();
 });
 afterAll(() => server.close());
