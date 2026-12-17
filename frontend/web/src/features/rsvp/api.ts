@@ -56,6 +56,7 @@ const KEYS: Record<string, TranslationKey> = {
   ACTIVITY_CANCELLED: "errors:rsvp.cancelled",
   EMAIL_NOT_VERIFIED: "errors:rsvp.verify",
   HOST_CANNOT_LEAVE: "errors:activity.hostCannotLeave",
+  RSVP_BLOCKED_BY_ORGANISER: "activity:manage.blocked",
   RSVP_INVALID_TRANSITION: "errors:rsvp.changed",
   STALE_ACTIVITY_VERSION: "errors:rsvp.stale",
   PERMISSION_DENIED: "errors:rsvp.denied",

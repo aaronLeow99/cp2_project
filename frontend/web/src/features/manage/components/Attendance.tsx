@@ -1,0 +1,201 @@
+import { matchLocale } from "@gatherx/i18n";
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { Button } from "../../../components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../../components/ui/dialog";
+import { Textarea } from "../../../components/ui/input";
+import { Label } from "../../../components/ui/label";
+import { notify } from "../../../components/ui/toast";
+import { errorKey } from "../../../lib/errors";
+import { useAppTranslation } from "../../../lib/i18n";
+import { formatDateTime } from "../../../lib/time";
+import type { Activity } from "../../activities/api";
+import { useAttendance, useManagement, type AttendanceEntry, type AttendanceUpdate } from "../api";
+
+type Result = "attended" | "no_show";
+type Correction = { row: AttendanceEntry; label: Result };
+
+export function Attendance({ activity, account }: { activity: Activity; account: string }) {
+  const { t, i18n } = useAppTranslation();
+  const [correction, setCorrection] = useState<Correction | null>(null);
+  const [reason, setReason] = useState("");
+  const attendance = useAttendance(account, activity.id);
+  const manage = useManagement(account, activity);
+  const save = useMutation({
+    mutationFn: (body: AttendanceUpdate) => manage.verify(body),
+    onSuccess: async () => {
+      setCorrection(null);
+      notify("success", t("activity:manage.attendanceSaved"));
+      await manage.refresh();
+    },
+    onError: () => manage.refresh(),
+  });
+
+  if (attendance.isPending) return <p role="status">{t("common:loading")}</p>;
+  if (attendance.isError)
+    return <p role="alert">{t(errorKey(attendance.error, "activity:manage.failed"))}</p>;
+  const [page] = attendance.data.pages;
+  const rows = attendance.data.pages.flatMap(({ items }) => items);
+  const deadline = formatDateTime(page.verification_deadline, matchLocale(i18n.languages));
+  const send = (row: AttendanceEntry, label: Result, correction_reason?: string) =>
+    save.mutate({
+      action: "verify",
+      activity_version: page.activity_version,
+      rsvp_id: row.rsvp_id,
+      label_version: row.label_version,
+      label,
+      correction_reason,
+    });
+
+  function choose(row: AttendanceEntry, label: Result) {
+    save.reset();
+    if (row.label_version === 0) send(row, label);
+    else {
+      setCorrection({ row, label });
+      setReason("");
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm">{t("activity:manage.deadline", { date: deadline })}</p>
+        {page.verification_open && rows.length > 0 && (
+          <Button
+            variant="outline"
+            disabled={save.isPending}
+            onClick={() =>
+              save.mutate({
+                action: "mark_remaining_present",
+                activity_version: page.activity_version,
+              })
+            }
+          >
+            {t("activity:manage.markRemaining")}
+          </Button>
+        )}
+      </div>
+      {!page.verification_open && (
+        <p className="text-sm text-text-muted">{t("activity:manage.attendanceClosed")}</p>
+      )}
+      {save.error && !correction && (
+        <p role="alert" className="text-danger">
+          {t(errorKey(save.error, "activity:manage.failed"))}
+        </p>
+      )}
+      {!rows.length && <p>{t("activity:manage.emptyAttendance")}</p>}
+      {rows.length > 0 && (
+        <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+          {rows.map((row) => (
+            <li
+              key={row.rsvp_id}
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+            >
+              <div className="min-w-0">
+                <p className="font-medium break-words">{row.display_name}</p>
+                <p className="text-sm text-text-muted">
+                  {t(
+                    row.source === "checkin"
+                      ? "activity:manage.checkedIn"
+                      : `activity:manage.attendance.${row.label}`,
+                  )}
+                </p>
+              </div>
+              {page.verification_open && row.source !== "checkin" && (
+                <div className="flex flex-wrap gap-2">
+                  {(["attended", "no_show"] as const).map((label) => (
+                    <Button
+                      type="button"
+                      key={label}
+                      size="sm"
+                      variant="outline"
+                      disabled={save.isPending || row.label === label}
+                      aria-label={t(
+                        label === "attended"
+                          ? "activity:manage.presentName"
+                          : "activity:manage.absentName",
+                        { name: row.display_name },
+                      )}
+                      onClick={() => choose(row, label)}
+                    >
+                      {t(`activity:manage.attendance.${label}`)}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {attendance.hasNextPage && (
+        <Button variant="outline" onClick={() => void attendance.fetchNextPage()}>
+          {t("activity:manage.more")}
+        </Button>
+      )}
+      <Dialog
+        open={correction !== null}
+        onOpenChange={(open) => {
+          if (!open && !save.isPending) {
+            setCorrection(null);
+            save.reset();
+          }
+        }}
+      >
+        {correction && (
+          <DialogContent closeLabel={t("common:close")}>
+            <DialogHeader>
+              <DialogTitle>
+                {t("activity:manage.correct", { name: correction.row.display_name })}
+              </DialogTitle>
+              <DialogDescription>{t("activity:manage.correctHint")}</DialogDescription>
+            </DialogHeader>
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (reason.trim() && !save.isPending)
+                  send(correction.row, correction.label, reason.trim());
+              }}
+            >
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="attendance-reason">{t("activity:manage.reason")}</Label>
+                <Textarea
+                  id="attendance-reason"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  required
+                  maxLength={1000}
+                />
+              </div>
+              {save.error && (
+                <p role="alert" className="text-danger">
+                  {t(errorKey(save.error, "activity:manage.failed"))}
+                </p>
+              )}
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCorrection(null)}
+                  disabled={save.isPending}
+                >
+                  {t("common:close")}
+                </Button>
+                <Button type="submit" disabled={!reason.trim() || save.isPending}>
+                  {t("activity:manage.save")}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        )}
+      </Dialog>
+    </section>
+  );
+}

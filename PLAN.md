@@ -16,8 +16,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 - Track: Web (ADR 0010). W0, W1 and W2 are done. T-W3.01, T-W3.02 and
   [W3 review fixes](docs/plans/fix-review-w3.md) are done (PRs #13, #14 and #15).
-  [Categories, levels and pins](docs/plans/categories-levels-pins.md) is in review.
-  T-W3.03 starts after review with a plan and the owner's answers.
+  [Categories, levels and pins](docs/plans/categories-levels-pins.md) is done (PR #16).
+  [T-W3.03 host management](docs/plans/t-w3.03.md) is in review.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -50,12 +50,11 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Known issues
 
 - W3 review follow-ups still open: immediate token revocation for disabled or deleted accounts
-  (T-W7.02), a single database snapshot for address visibility on venue edits (T-W3.03), and
-  server-approved research consent versions (T-W8.08). The other findings are assigned in the
+  (T-W7.02), and server-approved research consent versions (T-W8.08). The other findings are assigned in the
   web roadmap's task acceptance criteria.
 
 - T-W3.02 leftovers, each with its task: no join sends `share_link` until T-W3.05 marks share
-  links; the cancelled bar shows no reason until T-W3.03 stores one; "Open chat" joins the member
+  links; "Open chat" joins the member
   bar in W4. The toast chunk (sonner, 10.31 kB gzip) loads lazily after the first screen.
 
 - Venue IDs are creator-specific (T-W3.01). If research or reporting needs to group records for
@@ -122,75 +121,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
   (10 Dec 2026, 20:00, 24-hour).
 - No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
   fallback) or routes such as `/login` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
-- ADR 0011 order: T-W3.03's verification reminders need T-W5.01's `in_app` channel; if T-W3.03
-  comes first they wait for T-W5.01 (track it then). Badges (T-W6.06) need T-W3.03, T-W5.01,
-  T-W5.02 and must be done before T-W8.06. `docs/api/websocket.md` and `openapi.json` gain the
-  new events and endpoints in T-W4.05, T-W3.07 and T-W6.06, not in the design commit.
-- Roadmap gaps found in T-W0.02: `pg_trgm` and `pg_stat_statements` extensions missing;
-  `notifications.device_id` NOT NULL and channel CHECK block email/in-app (T-W5.01).
-- Android (frozen) has no verify screen: since 2026-12-11 an unverified account gets 403
-  `EMAIL_NOT_VERIFIED` on join and create, which the app shows as a generic error (accepted by
-  the owner, web first). The web shows the join prompt with the W3 RSVP button.
-- T-W1.05 notes: verification and reset emails are English plain text (no stored locale until
-  T-W1.06/T-W1.07). Mail leaves only through the delivery drain (`gatherx.push.dispatch`,
-  notifications queue). `make dev` builds `backend/Dockerfile` and starts the Celery worker and
-  Beat (compose), which send through Mailpit; Beat runs each drain every 60 s with 25 jobs per
-  run, so a backlog delays new mail by a minute per 25 queued events.
-  `/auth/register` now needs `JWT_SECRET` (the link key is derived from it), as login already
-  did. Forgot and resend answer identically, but an existing account does two more inserts (a
-  small timing difference; no password hashing on either path). A reset revokes refresh sessions;
-  access tokens already issued live up to 15 min (T-W7.02). The daily cleanup of expired
-  `email_tokens` (§10) is not built, as for `refresh_tokens`. On `/create` an
-  unverified account sees a verify note and cannot open the review (T-W3.01).
-- **Todo, blocks T-W8.06:** decide the RQ1 exploration scheme before the pilot freeze (§14.5);
-  leaning to (c) epsilon exploration with logged propensities (owner and supervisor, 2026-12-11).
-  v0 is deterministic, so offline replay sees labels only for served items and cannot reweight.
-  Options (a) to (e) are in `docs/plans/t-w2.02.md`. Nothing is randomised now (D-19).
-- `recommendation_requests.experiment_assignment_id` gets its FK when T-W8.01 builds experiments;
-  the §11.1 exclusions other than hosted and joined (T-W2.03) also wait for T-W8.01.
-- For You (T-W2.03) never refetches recommendations on focus, reconnect or a timer and keeps the
-  list 10 minutes. Only "Picked for you" cards that have an impression ID send view and click
-  events (ADR 0015).
-- New recommendation snapshots wait for active research consent. The consent flow (T-W8.08)
-  awaits ethics-approved text and blocks pilot readiness (T-W8.06).
-- `e2e/demo-screenshots.spec.ts` (`DEMO_SCREENSHOTS=1`, never in CI) registers a `shot_*@example.com`
-  account each run and leaves it, with its verification token, in the local database (owner
-  approved). `DEMO_API_ORIGIN` points the page at another local API (used when port 8000 runs
-  old code).
-- Demo data: `make seed-demo` / `pnpm seed:demo` (local only; `--join-as`, `--reset`). The worker
-  and Beat containers run the image built before 0014: rebuild them with `make dev` after pulling.
-- Initial JS budget 250 kB gzip (WA §14); 218.44 kB after T-W3.01. For You is eager as the
-  signed-in landing page. CI's web job runs `pnpm --filter web size`; every new page is a lazy route.
-- T-W1.06 notes: `username_changed_at` stays NULL on the first set (T-W6.05 decides the 30-day rule).
-  Shared schema tests live in `frontend/web/src/lib/schemas.test.ts`, like the
-  i18n guards. Sign-up, verification in Mailpit and onboarding on the real stack: T-W8.07.
-- T-W1.10 notes: contracts live in `backend/pyproject.toml` `[tool.importlinter]`; a new module
-  or top-level package fails `lint-imports` until it is placed in a layer. The network contract
-  does not list `urllib` or `http` (import-linter accepts only top-level external names and
-  `auth/service.py` uses `urllib.parse`); the owner kept it so on 2026-12-11.
-  `tests/backend/unit/test_network_submodules.py` scans `backend/src` instead: `urllib.request`,
-  `http.client` and `http.server` only in `integrations`.
-- Backend tests (`tests/backend/conftest.py`): with `GATHERX_RUN_INTEGRATION=1` a session fixture
-  creates `<database>_test_<hex>` on the server of `DATABASE_URL`, migrates it and drops it at the
-  end, so the dev database is never read or written (checked: its row counts are identical after a
-  run). The user needs CREATEDB and the extensions (superuser, as in CI and compose). Assertions
-  that read a shared table still filter to the test's own user or activity, so a run against any
-  database with data also passes (checked on a copy of the dev database with demo data and
-  screenshot-account tokens). Extra cost: about 3 s to create and migrate the database.
-- Environment: Windows 11, Python 3.14.6, uv 0.13.12, Node 26.14, pnpm 12.25.1, Docker 29.10 /
-  Compose 5.8.1. pnpm store `C:\Users\User\AppData\Local\pnpm\store\v11`. Celery only in Docker.
-- T-W2.06: `/a/:slug` is signed-in only until T-W3.05 (owner, Q1; web AGENTS rule 13).
-  web_architecture §11 still describes it as a public page; T-W3.05 makes that true.
-- T-W2.05: `GET /recommendations` takes no area parameter; it always uses the stored home area.
-  So For You shows the home area read-only; it is changed in Settings › Account (T-W1.07).
-- T-W1.07: no CSP is deployed yet (T-W7.05). `public/theme-init.js` must stay a same-origin file:
-  the planned `default-src 'self'` refuses inline scripts. A session that expires (rather than a
-  sign-out) keeps the cached theme and language on the sign-in page until the next sign-in.
-- T-W7.05: When deploying CSP, investigate the out-of-app `eval` violation reported during the
-  T-W1.07 production-build check (PR #12). Repeat the check in a clean browser profile and
-  verify the violation's source before changing the policy.
-- T-W2.05: `GET /regions` returns no area centroids (the database has them), so the web cannot
-  fall back to an area centroid without an API change.
+- T-W3.03 follow-ups: verification reminders wait for the T-W5.01 in-app channel.
+  T-W6.06 owns attendance.verified production, consumption and backfill. Share/OG and iCalendar
+  renderer tests for the cancellation reason belong to T-W3.05 and T-W5.04. T-W8.02 owns the
+  research extraction of cancelled_after_start and exclusion of host removals.
 
 ## Later (after the web and the app are done)
 
@@ -201,7 +135,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 to W2       done (T-W0.01 to T-W0.06, T-W1.01 to T-W1.10, T-W2.01 to T-W2.07)
-W3 create+RSVP  T-W3.01 done | T-W3.02 done | W3 review fixes done | categories, levels and pins review | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
+W3 create+RSVP  T-W3.01 done | T-W3.02 done | W3 review fixes done | categories, levels and pins done | T-W3.03 review | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
@@ -215,7 +149,7 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 - W3 review fixes precede Categories, levels and pins. The remaining review findings are tracked
   under T-W3.03 through T-W8.08 in the web roadmap.
 
-- Categories, levels and pins: review. A shared Explore and For You dialog lists active
+- Categories, levels and pins: done. A shared Explore and For You dialog lists active
   categories. Keep at least one interest (levels 1 to 5) and one to three ordered pins from those
   interests. `PUT /users/me/categories` saves both lists in one transaction. The legacy Android
   writes and the onboarding limit of five interests are unchanged.
@@ -300,7 +234,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-13 | T-W2.07 follow-up | Fixed Retry timing exposed by main CI on PR #4. Recorded iCalendar privacy and legacy retention. 377 web tests and 207.04 kB gzip | Owner merge, then T-W2.06
 2026-12-16 | T-W2.06 | Activity page, organiser_name, members-only maps_url, past activities for participants, tab fix, ui-spec decisions; 302 backend, 410 web, 85 e2e; 209.32 kB | Owner merge, then CJK fonts
 2026-12-16 | T-W2.04 | Explore: All and pinned tabs, URL filters in Kuala Lumpur days, Hosting/Joined tags, pins dialog (Move up/down), See all; 449 web, 95 e2e; 211.18 kB | Owner merge, then CJK fonts
 2026-12-16 | CJK fonts | Noto Sans SC removed, system CJK fonts; zh-CN pages download no CJK font, CSS 61.20 -> 10.34 kB gzip; 453 web, 96 e2e; 211.44 kB | Owner merge, then inactive categories
@@ -310,4 +243,5 @@ date       | task    | result                                                   
 2026-12-17 | T-W3.02 | Join, waitlist, leave, offers from the activity page; bottom bar after the refined-mono Detail footer, toasts, waitlist position, join attribution (0020), ActivityView.viewer; 340 backend, 530 web, 140 e2e; 221.03 kB | Owner merge, then categories, levels and pins
 2026-12-17 | W3 review fixes | Live offer access, account-scoped Web caches, idempotent create, API error contract and Ruff CI (0021). 346 backend, 531 web, 142 e2e, 7 isolated cases passed 20/20 each, 221.37 kB gzip | Owner review, then categories, levels and pins
 2026-12-17 | Categories, levels and pins | Shared dialog, atomic save, legacy pin notice, cross-tab refresh and UTF-8 CI gate. 350 backend, 533 web, 149 e2e, 222.59 kB gzip | Owner review, then T-W3.03
+2026-12-17 | T-W3.03 | Host management, cancellation safeguards (0022), single-snapshot address access, versioned finalisation, roster removal and attendance. 367 backend tests, 533 Vitest tests and 42 review screenshots | Owner review, then T-W3.04
 ```

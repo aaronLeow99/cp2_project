@@ -88,17 +88,23 @@ export function feeMinorUnits(
 }
 
 /** The form schema, with the rules that need the clock and the venue's time zone. */
-export function createSchema(now: () => Date, toInstant: ToInstant) {
+export function createSchema(
+  now: () => Date,
+  toInstant: ToInstant,
+  original?: Pick<CreateValues, "date" | "start" | "end">,
+) {
   return createValues.superRefine((values, ctx) => {
     const issue = (path: keyof CreateValues, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
-    if (values.date && values.start && values.end) {
+    const timeChanged = !original || values.date !== original.date ||
+      values.start !== original.start || values.end !== original.end;
+    if (timeChanged && values.date && values.start && values.end) {
       const times = activityTimes(values, toInstant);
       if (!times) {
         issue("start", m.required);
       } else {
         const starts = Date.parse(times.starts_at);
-        if (starts < now().getTime() + L.leadMinutes * 60_000)
+        if (starts < now().getTime() + (original ? 0 : L.leadMinutes) * 60_000)
           issue("start", m.createStart);
         if (Date.parse(times.ends_at) - starts > L.maxHours * 3_600_000)
           issue("end", m.createEnd);

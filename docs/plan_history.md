@@ -52,6 +52,7 @@
 | 2026-12-11 | fix | INV-03: per-user advisory lock in join, 50/50 runs; 273 backend | T-W2.06 plan |
 | 2026-12-11 | tests | Throwaway test database, scoped assertions, spec stops deleting tokens; 273 backend | T-W2.06 plan |
 | 2026-12-13 | T-W2.07 | ADR 0015, L1, consent and reuse, mail queue, retention and For You guard. 293 backend, 150 stress executions, 377 web, 73 e2e | Owner merge, then T-W2.06 |
+| 2026-12-13 | T-W2.07 follow-up | Fixed Retry timing exposed by main CI on PR #4. Recorded iCalendar privacy and legacy retention. 377 web tests and 207.04 kB gzip | Owner merge, then T-W2.06 |
 
 ## Moved from PLAN.md on 2026-12-17 (finished items)
 

@@ -1,0 +1,92 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+import { Button } from "../components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { useActivity, type Activity } from "../features/activities/api";
+import { useSession } from "../features/auth/api";
+import { ActivityEditor } from "../features/manage/components/ActivityEditor";
+import { Attendance } from "../features/manage/components/Attendance";
+import { CancelActivity, Roster } from "../features/manage/components/HostActions";
+import { useAppTranslation } from "../lib/i18n";
+
+export function ManageActivityRoute() {
+  const { t } = useAppTranslation();
+  const { slug = "" } = useParams();
+  const account = useSession().data?.id;
+  const activity = useActivity(slug);
+  if (activity.isPending) return <p role="status">{t("common:loading")}</p>;
+  if (activity.isError)
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p role="alert">{t("activity:manage.failed")}</p>
+        <Button variant="outline" onClick={() => void activity.refetch()}>
+          {t("common:retry")}
+        </Button>
+      </div>
+    );
+  if (!activity.data) return <h1 className="text-xl font-bold">{t("activity:notFound.title")}</h1>;
+  if (!account || !activity.data.viewer?.actions.includes("manage"))
+    return <h1 className="text-xl font-bold">{t("common:forbidden.title")}</h1>;
+  return <ManagePage key={account + activity.data.id} account={account} activity={activity.data} />;
+}
+
+function ManagePage({ activity, account }: { activity: Activity; account: string }) {
+  const { t } = useAppTranslation();
+  const [now, setNow] = useState(() => Date.now());
+  const start = Date.parse(activity.starts_at);
+  const deadline = Date.parse(activity.ends_at) + 86_400_000;
+  useEffect(() => {
+    const next = [start, deadline].find((time) => time > now);
+    if (!next) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(next - now, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [start, deadline, now]);
+  const published = activity.status === "published";
+  const started = published && now >= start;
+  const canEdit = activity.status === "draft" || (published && !started);
+  const canCancel = canEdit || (published && now < deadline);
+  const [tab, setTab] = useState(canEdit ? "edit" : started ? "attendance" : "roster");
+  const visibleTab = !canEdit && tab === "edit" ? "attendance" : tab;
+  return (
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="ghost">
+          <Link to="/hosted">{t("activity:manage.hosted")}</Link>
+        </Button>
+        <Button asChild variant="ghost">
+          <Link to={"/a/" + activity.public_slug}>{t("activity:manage.viewActivity")}</Link>
+        </Button>
+      </div>
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5">
+        <div>
+          <p className="text-sm text-text-muted">{t("activity:manage.action")}</p>
+          <h1 className="font-display text-2xl font-semibold break-words">{activity.title}</h1>
+        </div>
+        {canCancel && <CancelActivity account={account} activity={activity} afterStart={started} />}
+      </header>
+      {activity.status === "cancelled" && (
+        <p className="rounded-xl border border-border bg-surface p-4">
+          {activity.cancellation_reason ?? t("activity:bar.cancelledLine")}
+        </p>
+      )}
+      <Tabs value={visibleTab} onValueChange={setTab}>
+        <TabsList className="mb-4 w-fit max-w-full">
+          {canEdit && <TabsTrigger value="edit">{t("activity:manage.edit")}</TabsTrigger>}
+          <TabsTrigger value="roster">{t("activity:manage.roster")}</TabsTrigger>
+          <TabsTrigger value="attendance">{t("activity:manage.attendanceTab")}</TabsTrigger>
+        </TabsList>
+        {canEdit && (
+          <TabsContent value="edit">
+            <ActivityEditor activity={activity} account={account} />
+          </TabsContent>
+        )}
+        <TabsContent value="roster">
+          <Roster activity={activity} account={account} canRemove={published && !started} />
+        </TabsContent>
+        <TabsContent value="attendance">
+          <Attendance activity={activity} account={account} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

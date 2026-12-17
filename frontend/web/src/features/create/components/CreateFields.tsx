@@ -98,6 +98,7 @@ export function IdeaAndPlace({
   venues,
   today,
   locked,
+  categoryLocked = false,
 }: {
   form: Form;
   categories: Category[];
@@ -105,6 +106,7 @@ export function IdeaAndPlace({
   venues: Venue[];
   today: string;
   locked: boolean;
+  categoryLocked?: boolean;
 }) {
   const { t } = useAppTranslation();
   const { register, setValue, control } = form;
@@ -135,7 +137,13 @@ export function IdeaAndPlace({
         </Field>
         <Field form={form} name="category_id" label={t("activity:create.category")}>
           {(aria) => (
-            <select {...aria} className={SELECT} required {...register("category_id")}>
+            <select
+              {...aria}
+              className={SELECT}
+              required
+              {...register("category_id")}
+              disabled={categoryLocked}
+            >
               <option value="">{t("activity:create.choose")}</option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
@@ -267,7 +275,15 @@ export function IdeaAndPlace({
 }
 
 /** Section 03: spots, the host's own seat and the price. */
-export function SpotsAndFee({ form, locked }: { form: Form; locked: boolean }) {
+export function SpotsAndFee({
+  form,
+  locked,
+  editing = false,
+}: {
+  form: Form;
+  locked: boolean;
+  editing?: boolean;
+}) {
   const { t } = useAppTranslation();
   const { register, control } = form;
   const paid = useWatch({ control, name: "paid" });
@@ -325,20 +341,22 @@ export function SpotsAndFee({ form, locked }: { form: Form; locked: boolean }) {
         </div>
       </fieldset>
       {/* Outside the lock: the seat is chosen at publish time, so it stays editable. */}
-      <div className="flex flex-col gap-2">
-        <label className="flex min-h-11 items-center gap-3">
-          <input
-            type="checkbox"
-            id="create-host_plays"
-            className="size-5 accent-primary"
-            aria-invalid={playError ? true : undefined}
-            aria-describedby={playError ? "create-host_plays-error" : undefined}
-            {...register("host_plays")}
-          />
-          <span>{t("activity:create.hostPlays")}</span>
-        </label>
-        <FieldError id="create-host_plays-error" message={playError} />
-      </div>
+      {!editing && (
+        <div className="flex flex-col gap-2">
+          <label className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              id="create-host_plays"
+              className="size-5 accent-primary"
+              aria-invalid={playError ? true : undefined}
+              aria-describedby={playError ? "create-host_plays-error" : undefined}
+              {...register("host_plays")}
+            />
+            <span>{t("activity:create.hostPlays")}</span>
+          </label>
+          <FieldError id="create-host_plays-error" message={playError} />
+        </div>
+      )}
       <fieldset disabled={locked} className="flex min-w-0 flex-col gap-5">
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">{t("activity:create.price")}</legend>
@@ -351,7 +369,10 @@ export function SpotsAndFee({ form, locked }: { form: Form; locked: boolean }) {
                   className="size-5 accent-primary"
                   checked={paid === value}
                   onChange={() =>
-                    form.setValue("paid", value, { shouldValidate: form.formState.isSubmitted })
+                    form.setValue("paid", value, {
+                      shouldDirty: true,
+                      shouldValidate: form.formState.isSubmitted,
+                    })
                   }
                 />
                 <span>{t(value ? "activity:create.paid" : "activity:create.free")}</span>
@@ -369,17 +390,19 @@ export function SpotsAndFee({ form, locked }: { form: Form; locked: boolean }) {
             >
               {(aria) => <Input {...aria} inputMode="decimal" {...register("fee")} />}
             </Field>
-            <Field
-              form={form}
-              name="payment_note"
-              label={t("activity:create.paymentNote")}
-              hint={t("activity:create.paymentNoteHint")}
-            >
-              {(aria) => <Textarea {...aria} rows={2} {...register("payment_note")} />}
-            </Field>
+            {!editing && (
+              <Field
+                form={form}
+                name="payment_note"
+                label={t("activity:create.paymentNote")}
+                hint={t("activity:create.paymentNoteHint")}
+              >
+                {(aria) => <Textarea {...aria} rows={2} {...register("payment_note")} />}
+              </Field>
+            )}
           </div>
         )}
-        <p className="text-sm text-text-muted">{t("activity:create.visibility")}</p>
+        {!editing && <p className="text-sm text-text-muted">{t("activity:create.visibility")}</p>}
       </fieldset>
     </Section>
   );

@@ -1,0 +1,330 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { join } from "node:path";
+
+const NOW = new Date("2026-12-18T08:00:00Z");
+const ID = "00000000-0000-4000-8000-000000000110";
+const SLUG = "Manage0012";
+const USER = "00000000-0000-4000-8000-000000000111";
+const STATE = "00000000-0000-4000-8000-000000000112";
+const AREA = "00000000-0000-4000-8000-000000000113";
+const CATEGORY = "00000000-0000-4000-8000-000000000114";
+const VENUE = "00000000-0000-4000-8000-000000000115";
+const RSVP = "00000000-0000-4000-8000-000000000116";
+const PATH = "/a/" + SLUG + "/manage";
+
+async function stub(page: Page, staleFirst = true) {
+  const calls = {
+    patches: [] as object[],
+    cancelled: [] as object[],
+    removes: [] as object[],
+    labels: [] as object[],
+  };
+  const data = {
+    id: ID,
+    public_slug: SLUG,
+    organiser_id: USER,
+    organiser_name: "Mei Tan",
+    title: "Friday badminton",
+    description: "Bring an extra shuttle. All levels welcome.",
+    category_id: CATEGORY,
+    status: "published",
+    visibility: "public",
+    version: 3,
+    starts_at: "2026-12-18T10:00:00Z",
+    ends_at: "2026-12-18T12:00:00Z",
+    min_players: 4,
+    max_players: 8,
+    waitlist_capacity: 3,
+    confirmed_count: 5,
+    waitlist_count: 1,
+    skill_min: 1,
+    skill_max: 5,
+    fee_minor_units: 1200,
+    currency: "MYR",
+    payment_note: null,
+    cancelled_at: null,
+    cancellation_reason: null,
+    venue: {
+      id: VENUE,
+      name: "Community Sports Hall",
+      address: "18 Jalan Sukan",
+      area_id: AREA,
+      location_precision: "area",
+      latitude: 3.1,
+      longitude: 101.6,
+      maps_url: null,
+    },
+    viewer: { role: "host", actions: ["manage"], join_blocked: null, rsvp: null },
+  };
+  const profile = {
+    id: USER,
+    email: "mei@example.com",
+    email_verified: true,
+    display_name: "Mei Tan",
+    username: "mei",
+    bio: null,
+    home_area_id: AREA,
+    roles: ["participant"],
+    interests: [],
+    home_point: null,
+    consents: [],
+  };
+  await page.clock.setFixedTime(NOW);
+  await page.route("**/api/v1/**", (route) => route.fulfill({ status: 404, json: {} }));
+  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: profile }));
+  await page.route("**/api/v1/auth/csrf", (route) =>
+    route.fulfill({
+      status: 204,
+      headers: { "Set-Cookie": "__Host-gatherx-csrf=e2e; Path=/; Secure; SameSite=Lax" },
+    }),
+  );
+  await page.route("**/api/v1/categories", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: CATEGORY,
+            code: "badminton",
+            name: "Badminton",
+            icon: "feather",
+            cover_color_key: "green",
+            is_pilot: true,
+            is_outdoor: false,
+            is_team_based: false,
+            sort_order: 0,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/v1/regions", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { id: STATE, level: "state", name: "Selangor", sort_order: 0, parent_id: null },
+          { id: AREA, level: "area", name: "Petaling Jaya", sort_order: 0, parent_id: STATE },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/v1/venues?*", (route) => route.fulfill({ json: [data.venue] }));
+  await page.route("**/api/v1/activities?mine=true*", (route) =>
+    route.fulfill({
+      json: { items: [data], next_cursor: null },
+    }),
+  );
+  for (const reference of [ID, SLUG]) {
+    await page.route("**/api/v1/activities/" + reference, (route) => {
+      if (route.request().method() === "PATCH") {
+        const patch = route.request().postDataJSON();
+        calls.patches.push(patch);
+        if (staleFirst && calls.patches.length === 1) {
+          data.version += 1;
+          return route.fulfill({
+            status: 409,
+            json: { error: { code: "STALE_ACTIVITY_VERSION" } },
+          });
+        }
+        Object.assign(data, patch, { version: data.version + 1 });
+      }
+      return route.fulfill({ json: data });
+    });
+  }
+  await page.route("**/api/v1/activities/" + ID + "/cancel", (route) => {
+    calls.cancelled.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 409,
+      json: { error: { code: "ACTIVITY_CANCELLATION_NOT_ALLOWED" } },
+    });
+  });
+  let removed = false;
+  await page.route("**/api/v1/activities/" + ID + "/rsvps*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: RSVP,
+            activity_id: ID,
+            status: removed ? "withdrawn" : "confirmed",
+            version: 1,
+            is_organiser: false,
+            display_name: "Sam Lee",
+            queued_at: NOW,
+            offer_expires_at: null,
+          },
+        ],
+        next_cursor: null,
+      },
+    }),
+  );
+  await page.route("**/api/v1/activities/" + ID + "/rsvps/" + RSVP + "/remove", (route) => {
+    calls.removes.push(route.request().postDataJSON());
+    removed = true;
+    return route.fulfill({ json: { id: RSVP, status: "withdrawn", version: 2 } });
+  });
+  let corrected = false;
+  await page.route("**/api/v1/activities/" + ID + "/attendance*", (route) => {
+    if (route.request().method() === "PUT") {
+      calls.labels.push(route.request().postDataJSON());
+      corrected = true;
+      return route.fulfill({ json: { updated: 1 } });
+    }
+    return route.fulfill({
+      json: {
+        activity_version: data.version,
+        activity_status: "published",
+        verification_open: true,
+        verification_opens_at: "2026-12-18T12:00:00Z",
+        verification_deadline: "2026-12-19T12:00:00Z",
+        next_cursor: null,
+        items: [
+          {
+            rsvp_id: RSVP,
+            display_name: "Sam Lee",
+            label: corrected ? "no_show" : "attended",
+            source: "organiser",
+            label_version: corrected ? 2 : 1,
+          },
+          {
+            rsvp_id: ID,
+            display_name: "Nina Lim",
+            label: "attended",
+            source: "checkin",
+            label_version: 1,
+          },
+        ],
+      },
+    });
+  });
+  return calls;
+}
+
+for (const width of [375, 768, 1440]) {
+  for (const theme of ["light", "dark"] as const) {
+    test("host management states " + width + " " + theme, async ({ page }) => {
+      const calls = await stub(page);
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.goto(PATH);
+      const shot = async (state: string) => {
+        if (process.env.MANAGE_SCREENSHOTS)
+          await page.screenshot({
+            path: join(process.env.MANAGE_SCREENSHOTS, [width, theme, state].join("-") + ".png"),
+            animations: "disabled",
+          });
+      };
+      const title = page.getByLabel("Activity name");
+      await expect(title).toHaveValue("Friday badminton");
+      await shot("edit");
+      await title.fill("Friday doubles");
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(page.getByRole("alert")).toHaveText(/The activity changed/);
+      await expect(title).toHaveValue("Friday doubles");
+      await page.getByRole("alert").scrollIntoViewIfNeeded();
+      await shot("conflict");
+      await page.getByRole("button", { name: "Review latest version" }).click();
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(page.getByRole("heading", { name: "Friday doubles" })).toBeVisible();
+      expect(calls.patches).toEqual([
+        { title: "Friday doubles", version: 3 },
+        { title: "Friday doubles", version: 4 },
+      ]);
+
+      const cancel = page.getByRole("button", { name: "Cancel activity" });
+      const dialog = page.getByRole("dialog");
+      await cancel.click();
+      await expect(dialog.getByText(/releases all places/)).toBeVisible();
+      await shot("cancel-before");
+      await dialog.getByRole("button", { name: "Keep activity" }).click();
+
+      await page.getByRole("tab", { name: "RSVPs" }).click();
+      await page.getByRole("button", { name: "Remove Sam Lee" }).click();
+      await expect(dialog.getByRole("heading", { name: "Remove Sam Lee" })).toBeVisible();
+      await shot("remove-confirmation");
+      await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+      await expect(page.getByText("Withdrawn", { exact: true })).toBeVisible();
+      expect(calls.removes).toEqual([{ version: 1 }]);
+
+      await page.clock.setFixedTime(new Date("2026-12-18T13:00:00Z"));
+      await page.reload();
+      await cancel.click();
+      const confirmation = dialog.getByRole("checkbox", {
+        name: "The activity did not take place",
+      });
+      await expect(confirmation).toBeVisible();
+      await shot("cancel-after");
+      await dialog.getByLabel("Reason").fill("Hall was closed");
+      await expect(dialog.getByRole("button", { name: "Cancel for everyone" })).toBeDisabled();
+      await confirmation.check();
+      await dialog.getByRole("button", { name: "Cancel for everyone" }).click();
+      await expect(dialog.getByRole("alert")).toHaveText(
+        "This activity can no longer be cancelled.",
+      );
+      expect(calls.cancelled).toEqual([
+        { version: 5, reason: "Hall was closed", no_activity_held: true },
+      ]);
+      await dialog.getByRole("button", { name: "Keep activity" }).click();
+
+      await expect(page.getByText("Nina Lim")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Absent: Nina Lim" })).toHaveCount(0);
+      await shot("attendance");
+      await page.getByRole("button", { name: "Absent: Sam Lee" }).click();
+      await expect(
+        dialog.getByRole("heading", { name: "Correct attendance for Sam Lee" }),
+      ).toBeVisible();
+      await shot("correction");
+      const results = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+      expect(results.violations.map(({ id }) => id)).toEqual([]);
+      await dialog.getByLabel("Reason").fill("Corrected against the sign-in sheet");
+      await dialog.getByRole("button", { name: "Save changes" }).click();
+      await expect(dialog).toBeHidden();
+      expect(calls.labels).toEqual([
+        {
+          action: "verify",
+          activity_version: 5,
+          label_version: 1,
+          rsvp_id: RSVP,
+          label: "no_show",
+          correction_reason: "Corrected against the sign-in sheet",
+        },
+      ]);
+    });
+  }
+}
+
+test("hosted links to management and a visitor cannot open roster or attendance", async ({
+  page,
+}) => {
+  await stub(page);
+  await page.goto("/hosted");
+  await page.getByRole("link", { name: /Friday badminton/ }).click();
+  await expect(page).toHaveURL(PATH);
+  // Direct access to a missing activity uses the same visibility response as the detail route.
+  await page.route("**/api/v1/activities/" + SLUG, (route) =>
+    route.fulfill({ status: 404, json: {} }),
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "This activity is not available" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "RSVPs" })).toHaveCount(0);
+});
+
+test("venue edits create an authorised venue before patching the activity", async ({ page }) => {
+  const calls = await stub(page, false);
+  const created: object[] = [];
+  const nextId = "00000000-0000-4000-8000-000000000117";
+  await page.route("**/api/v1/venues", (route) => {
+    const venue = route.request().postDataJSON();
+    created.push(venue);
+    return route.fulfill({ status: 201, json: { ...venue, id: nextId } });
+  });
+  await page.goto(PATH);
+  await page.getByLabel("Venue name").fill("New badminton hall");
+  await page.getByLabel("Address").fill("19 Jalan Sukan");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Activity updated.")).toBeVisible();
+  expect(created).toEqual([
+    { name: "New badminton hall", address: "19 Jalan Sukan", area_id: AREA },
+  ]);
+  expect(calls.patches).toEqual([{ version: 3, venue_id: nextId }]);
+});

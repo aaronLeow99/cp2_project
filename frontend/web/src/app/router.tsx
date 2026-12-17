@@ -72,6 +72,19 @@ export const routes: RouteObject[] = [
                 children: [
                   { path: "/", element: <ForYouRoute /> },
                   {
+                    path: "/hosted",
+                    lazy: async () => ({
+                      Component: (await import("../routes/HostedRoute")).HostedRoute,
+                    }),
+                  },
+                  {
+                    path: "/a/:slug/manage",
+                    lazy: async () => ({
+                      Component: (await import("../routes/ManageActivityRoute"))
+                        .ManageActivityRoute,
+                    }),
+                  },
+                  {
                     path: "/create",
                     lazy: async () => ({
                       Component: (await import("../routes/CreateRoute")).CreateRoute,

@@ -559,15 +559,16 @@ test("each error is its own alert toast, and focus stays on the button", async (
   }
 });
 
-test("the host sees no buttons until T-W3.03; an unverified visitor gets the verify link", async ({
-  page,
-}) => {
+test("the host sees Manage; an unverified visitor gets the verify link", async ({ page }) => {
   const world: World = { role: "host", actions: ["manage"], rsvpStatus: "confirmed" };
   await mockBackend(page, world);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/a/Game1abcde");
   await expect(bar(page).getByText("You are hosting")).toBeVisible();
-  await expect(bar(page).getByRole("button")).toHaveCount(0);
+  await expect(bar(page).getByRole("link", { name: "Manage" })).toHaveAttribute(
+    "href",
+    "/a/Game1abcde/manage",
+  );
   // The host's bar is part of the page body on phone, never fixed over it.
   expect(await bar(page).evaluate((el) => getComputedStyle(el).position)).not.toBe("fixed");
 
