@@ -1000,3 +1000,41 @@ def test_0016_upgrades_from_empty_and_downgrades(scratch: tuple[Connection, Conf
     assert conn.execute(text("SELECT to_regclass('recommendation_requests')")).scalar_one() is None
     command.upgrade(config, "head")
     conn.commit()
+
+
+def test_widening_visibility_updates_browse_and_for_you_immediately(world: World) -> None:
+    viewer = world.user()
+    activity_id = world.activities([soon(10)])[0]
+    with Session(get_engine()) as session, session.begin():
+        session.get_one(Activity, activity_id).visibility = "invite_only"
+    assert _ids(world.get(viewer)) == []
+
+    def listed() -> list[str]:
+        return [
+            row["id"]
+            for row in world.client.get(
+                "/api/v1/activities",
+                headers=world.headers(viewer),
+                params={"area_id": world.area_id},
+            ).json()["items"]
+        ]
+
+    assert listed() == []
+    url = f"/api/v1/activities/{activity_id}"
+    headers = world.headers(world.host_id)
+    assert (
+        world.client.patch(
+            url, headers=headers, json={"version": 1, "visibility": "unlisted"}
+        ).status_code
+        == 200
+    )
+    assert listed() == []
+    assert _ids(world.get(viewer)) == []
+    assert (
+        world.client.patch(
+            url, headers=headers, json={"version": 2, "visibility": "public"}
+        ).status_code
+        == 200
+    )
+    assert listed() == [str(activity_id)]
+    assert _ids(world.get(viewer)) == [activity_id]

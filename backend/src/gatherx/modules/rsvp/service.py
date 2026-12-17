@@ -24,8 +24,11 @@ from gatherx.modules.activities.schemas import ActivityStatus, ViewerRsvp
 from gatherx.modules.activities.service import (
     RsvpActivity,
     booked_activities,
+    check_invite,
     is_activity_owner,
     lock_for_rsvp,
+    lock_rsvp_reference,
+    record_invite_use,
     require_roster_access,
 )
 from gatherx.modules.rsvp import repository
@@ -280,17 +283,47 @@ def _promote(
 @retry_on_deadlock
 def join(
     session: Session,
-    activity_id: UUID,
+    activity_id: UUID | str,
     user_id: UUID,
     version: int,
     key: str,
     request_id: str,
     *,
     attribution: JoinAttribution | None = None,
+    invite_token: str | None = None,
 ) -> RsvpView:
     with _transaction(session):
-        activity = lock_for_rsvp(session, activity_id)
+        activity = lock_rsvp_reference(session, activity_id)
+        activity_id = activity.id
         repository.lock_user_joins(session, user_id)
+        rsvp = repository.get_by_activity_user(session, activity_id, user_id)
+        host = is_activity_owner(session, activity_id, user_id)
+        now = datetime.now(UTC)
+        restricted = activity.visibility == "invite_only" and not host
+        invite_id = None
+        if (
+            not host
+            and activity.status != ActivityStatus.PUBLISHED
+            and (activity.status == ActivityStatus.DRAFT or rsvp is None)
+        ):
+            raise ActivityNotFound
+        if restricted and activity.status == ActivityStatus.PUBLISHED:
+            if rsvp is not None and rsvp.cancellation_reason == "removed_by_host":
+                raise ActivityNotFound
+            known = rsvp is not None and (
+                rsvp.status in (RsvpStatus.CONFIRMED, RsvpStatus.WAITLISTED)
+                or (
+                    rsvp.status == RsvpStatus.OFFERED
+                    and rsvp.offer_expires_at is not None
+                    and rsvp.offer_expires_at > now
+                )
+            )
+            if not known:
+                if invite_token is None:
+                    raise ActivityNotFound
+                invite_id = check_invite(
+                    session, activity_id, user_id, invite_token, now, known=False, lock=True
+                )
         _participant(session, user_id)
         # system_design §15.1: joining needs a verified email (EMAIL_NOT_VERIFIED, 403).
         require_verified_email(session, user_id)
@@ -301,14 +334,10 @@ def join(
         _published(activity)
         if activity.version != version:
             raise StaleActivityVersion
-        now = datetime.now(UTC)
         if now >= activity.starts_at:
             raise InvalidRsvpTransition
         _eligible_skill(session, activity, user_id)
         occupied, waiting = repository.counts(session, activity_id)
-        rsvp = repository.get_by_activity_user(session, activity_id, user_id)
-        # The activity's current host always holds a host seat (INV-26), however it was booked.
-        host = is_activity_owner(session, activity.id, user_id)
         if rsvp is not None and rsvp.cancellation_reason == "removed_by_host":
             raise RsvpBlockedByOrganiser
         previous = RsvpStatus(rsvp.status) if rsvp is not None else None
@@ -330,6 +359,9 @@ def join(
         rsvp.confirmed_at = now if status == RsvpStatus.CONFIRMED else None
         rsvp.offer_expires_at = rsvp.cancelled_at = None
         rsvp.cancellation_reason = None
+        rsvp.invite_id = invite_id
+        if invite_id is not None:
+            record_invite_use(session, invite_id, user_id)
         source, impression = _join_attribution(session, activity.id, user_id, attribution)
         _record(
             session,
@@ -414,7 +446,13 @@ def remove_by_host(
 ) -> RsvpView:
     with _transaction(session):
         activity = lock_for_rsvp(session, activity_id)
-        require_roster_access(session, activity_id, host_id, held_rsvp)
+        require_roster_access(
+            session,
+            activity_id,
+            host_id,
+            limited_activities(host_id),
+            historical_activities(host_id),
+        )
         rsvp = session.get(Rsvp, rsvp_id, populate_existing=True)
         if rsvp is None or rsvp.activity_id != activity_id:
             raise RsvpNotFound
@@ -634,6 +672,18 @@ def seat_counts(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tu
     return repository.counts_for(session, activity_ids)
 
 
+def limited_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return repository.limited_activities(user_id)
+
+
+def removed_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return repository.removed_activities(user_id)
+
+
+def historical_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return repository.historical_activities(user_id)
+
+
 def confirmed_activities(user_id: UUID) -> Select[tuple[UUID]]:
     return repository.confirmed_activities(user_id)
 
@@ -687,11 +737,6 @@ def seated_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> 
 def joined_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
     """The activities, of those given, where the user is confirmed, offered or waitlisted."""
     return repository.active_activity_ids(session, user_id, activity_ids)
-
-
-def held_rsvp(session: Session, activity_id: UUID, user_id: UUID) -> bool:
-    """Whether the user holds or held an RSVP for the activity, in any status."""
-    return repository.get_by_activity_user(session, activity_id, user_id) is not None
 
 
 def has_activity_seat(session: Session, activity_id: UUID, user_id: UUID) -> bool:
@@ -768,7 +813,13 @@ def roster(
     limit: int,
 ) -> RosterPage:
     with session.begin():
-        require_roster_access(session, activity_id, user_id, held_rsvp)
+        require_roster_access(
+            session,
+            activity_id,
+            user_id,
+            limited_activities(user_id),
+            historical_activities(user_id),
+        )
         rows = repository.page(session, activity_id=activity_id, cursor=cursor, limit=limit)
         next_cursor = rows[limit - 1].id if len(rows) > limit else None
         rows = rows[:limit]

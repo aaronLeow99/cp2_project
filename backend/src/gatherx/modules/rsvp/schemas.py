@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 # Re-exported: other packages read RsvpStatus from this public file, not from state_machine.
 from gatherx.modules.rsvp.state_machine import RsvpStatus as RsvpStatus
@@ -31,6 +31,7 @@ class JoinRequest(RsvpVersion):
 
     source: JoinSource | None = None
     impression_id: UUID | None = None
+    invite_token: SecretStr | None = None
 
 
 class RsvpView(BaseModel):

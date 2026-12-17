@@ -42,6 +42,9 @@ app = FastAPI(title="GatherX", version="0.1.0")
 app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     reserve_host_seat=rsvp_service.reserve_host_seat,
     confirmed_activities=rsvp_service.confirmed_activities,
+    limited_activities=rsvp_service.limited_activities,
+    historical_activities=rsvp_service.historical_activities,
+    removed_activities=rsvp_service.removed_activities,
     has_confirmed_participant=rsvp_service.has_confirmed_participant,
     can_cancel_after_start=attendance_service.can_cancel_after_start,
     change=rsvp_service.change_activity,
@@ -49,7 +52,6 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     attendance=attendance_service.schedule_activity,
     seat_counts=rsvp_service.seat_counts,
     venue_member_activities=rsvp_service.venue_member_activities,
-    held_rsvp=rsvp_service.held_rsvp,
     viewer_rsvps=rsvp_service.viewer_rsvps,
 )
 app.state.rsvp_hooks = rsvp_service.RsvpHooks(

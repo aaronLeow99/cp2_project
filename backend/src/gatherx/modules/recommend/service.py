@@ -129,14 +129,21 @@ def recommend(
         )
         snapshot_context = _context(profile, pins, pins_source)
         ranker_config_hash = config_hash(RANKER.config)
-        params_hash = config_hash(
-            {
-                **snapshot_context,
-                "ranker_version": RANKER.version,
-                "config_hash": ranker_config_hash,
-                "feature_schema": FEATURE_SCHEMA,
-            }
+        opened = (
+            activities.opened_for_recommendations(session, user_id, pins, areas, now)
+            if has_consent
+            else []
         )
+        # A restricted activity made public changes the discovery scope of stored snapshots.
+        reuse_context = {
+            **snapshot_context,
+            "ranker_version": RANKER.version,
+            "config_hash": ranker_config_hash,
+            "feature_schema": FEATURE_SCHEMA,
+        }
+        if opened:
+            reuse_context["opened_to_public"] = [str(activity_id) for activity_id in opened]
+        params_hash = config_hash(reuse_context)
         if has_consent:
             reused = _reuse(session, user_id, params_hash, now, pins, areas, rsvp_hooks)
             if reused is not None:

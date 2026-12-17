@@ -61,3 +61,30 @@ class CapacityBelowOccupied(InvalidActivityTransition):
 class CapacityBelowWaitlist(InvalidActivityTransition):
     code = "WAITLIST_FULL"
     message = "Waitlist capacity cannot be smaller than the current waitlist"
+
+
+class VisibilityCannotNarrow(ApiError):
+    status = 409
+    code = "ACTIVITY_VISIBILITY_CANNOT_NARROW"
+    message = "Published activity visibility may only be widened"
+
+
+class InviteInvalid(ApiError):
+    status = 422
+    code = "INVITE_INVALID"
+    message = "This invitation is not valid"
+
+
+class InviteExpired(InviteInvalid):
+    code = "INVITE_EXPIRED"
+    message = "This invitation has expired"
+
+
+class InviteRevoked(InviteInvalid):
+    code = "INVITE_REVOKED"
+    message = "This invitation was revoked"
+
+
+class InviteExhausted(InviteInvalid):
+    code = "INVITE_EXHAUSTED"
+    message = "This invitation has no uses left"

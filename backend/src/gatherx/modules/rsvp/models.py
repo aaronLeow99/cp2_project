@@ -64,6 +64,9 @@ class Rsvp(Base):
     offer_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancellation_reason: Mapped[str | None] = mapped_column(Text)
+    invite_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("activity_invites.id", name="fk_rsvps_invite", ondelete="SET NULL")
+    )
     version: Mapped[int] = mapped_column(server_default="1")
 
 

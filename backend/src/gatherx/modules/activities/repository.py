@@ -9,10 +9,18 @@ from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.activities.models import (
+    Activity,
+    ActivityInvite,
+    ActivityInviteRedemption,
+    Category,
+    Venue,
+)
 from gatherx.modules.activities.schemas import ActivitySearch, PriceFilter
 
-type ActivityRecord = tuple[Activity, Venue, float | None, float | None, str | None, str | None]
+type ActivityRecord = tuple[
+    Activity, Venue, float | None, float | None, str | None, str | None, bool, bool, bool
+]
 
 
 @dataclass(frozen=True)
@@ -20,6 +28,9 @@ class ActivityAccess:
     viewer_id: UUID
     live_seats: Select[tuple[UUID]] | None = None
     confirmed_seats: Select[tuple[UUID]] | None = None
+    current_rsvps: Select[tuple[UUID]] | None = None
+    historical_rsvps: Select[tuple[UUID]] | None = None
+    removed_rsvps: Select[tuple[UUID]] | None = None
 
 
 type ActivityCursor = tuple[datetime, UUID]
@@ -154,6 +165,15 @@ def _activity_view(access: ActivityAccess | None = None) -> Select[ActivityRecor
             case((exact, func.ST_X(geometry, type_=Float))),
             case((exact, Venue.address)),
             case((payment, Activity.payment_note)),
+            Activity.id.in_(access.current_rsvps)
+            if access and access.current_rsvps is not None
+            else literal(False),
+            Activity.id.in_(access.historical_rsvps)
+            if access and access.historical_rsvps is not None
+            else literal(False),
+            Activity.id.in_(access.removed_rsvps)
+            if access and access.removed_rsvps is not None
+            else literal(False),
         )
         .join(Venue, Activity.venue_id == Venue.id)
         .execution_options(populate_existing=True)
@@ -178,6 +198,28 @@ def read_activities(
     session: Session, ids: Sequence[UUID], access: ActivityAccess
 ) -> list[ActivityRecord]:
     return list(session.execute(_activity_view(access).where(Activity.id.in_(ids))).tuples())
+
+
+def opened_for_recommendations(
+    session: Session, user_id: UUID, pins: Sequence[UUID], areas: Sequence[UUID], now: datetime
+) -> list[UUID]:
+    """Only activities made public after initial publication affect snapshot reuse."""
+    return list(
+        session.scalars(
+            select(Activity.id)
+            .join(Venue, Activity.venue_id == Venue.id)
+            .where(
+                Activity.opened_to_public,
+                Activity.status == "published",
+                Activity.visibility == "public",
+                func.lower(Activity.time_range) > now,
+                Activity.organiser_id != user_id,
+                Activity.category_id.in_(pins),
+                Venue.area_id.in_(areas),
+            )
+            .order_by(Activity.id)
+        )
+    )
 
 
 def recommendation_candidates(
@@ -259,3 +301,36 @@ def search_activities(
     return list(
         session.execute(query.order_by(start, Activity.id).limit(filters.limit + 1)).tuples()
     )
+
+
+def activity_id_for_slug(session: Session, slug: str) -> UUID | None:
+    return session.scalar(select(Activity.id).where(Activity.public_slug == slug))
+
+
+def find_invite(
+    session: Session, activity_id: UUID, token_hash: str, *, lock: bool
+) -> ActivityInvite | None:
+    query = select(ActivityInvite).where(
+        ActivityInvite.activity_id == activity_id, ActivityInvite.token_hash == token_hash
+    )
+    return session.scalar(query.with_for_update() if lock else query)
+
+
+def has_redeemed(session: Session, invite_id: UUID, user_id: UUID) -> bool:
+    return session.get(ActivityInviteRedemption, (invite_id, user_id)) is not None
+
+
+def record_redemption(session: Session, invite_id: UUID, user_id: UUID) -> None:
+    invite = session.get_one(ActivityInvite, invite_id)
+    if not has_redeemed(session, invite_id, user_id):
+        session.add(ActivityInviteRedemption(invite_id=invite_id, user_id=user_id))
+        invite.use_count += 1
+
+
+def page_invites(
+    session: Session, activity_id: UUID, cursor: UUID | None, limit: int
+) -> list[ActivityInvite]:
+    query = select(ActivityInvite).where(ActivityInvite.activity_id == activity_id)
+    if cursor is not None:
+        query = query.where(ActivityInvite.id > cursor)
+    return list(session.scalars(query.order_by(ActivityInvite.id).limit(limit + 1)))

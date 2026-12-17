@@ -24,7 +24,13 @@ from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.modules.activities import repository as activities_repository
 from gatherx.modules.activities import service as activities_service
-from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.activities.models import (
+    Activity,
+    ActivityInvite,
+    ActivityInviteRedemption,
+    Category,
+    Venue,
+)
 from gatherx.modules.activities.schemas import (
     ActivityPatch,
     ActivityStatus,
@@ -807,3 +813,88 @@ def test_attendance_operations_serialize_on_activity(
         else:
             assert status == "published"
         assert (outcome == "ok") == (second == "finalise")
+
+
+def _invite(activities: Activities, client: TestClient) -> tuple[UUID, str]:
+    activity_id = activities.ids[0]
+    with Session(get_engine()) as session, session.begin():
+        activity = session.get(Activity, activity_id)
+        assert activity is not None
+        activity.visibility = "invite_only"
+    created = client.post(
+        f"/api/v1/activities/{activity_id}/invites",
+        headers=activities.headers(0, "invite"),
+        json={"max_uses": 1},
+    )
+    assert created.status_code == 201, created.text
+    return UUID(created.json()["id"]), str(created.json()["token"])
+
+
+def _invited_join(activities: Activities, actor: int, token: str) -> httpx.Request:
+    return httpx.Request(
+        "POST",
+        f"http://test/api/v1/activities/{activities.ids[0]}/rsvps",
+        headers=activities.headers(actor, "join-by-invite"),
+        json={"version": 1, "invite_token": token},
+    )
+
+
+def _invite_uses(invite_id: UUID) -> list[UUID]:
+    with Session(get_engine()) as session:
+        invite = session.get(ActivityInvite, invite_id)
+        assert invite is not None
+        uses = list(
+            session.scalars(
+                select(ActivityInviteRedemption.user_id).where(
+                    ActivityInviteRedemption.invite_id == invite_id
+                )
+            )
+        )
+        assert invite.use_count == len(uses)
+        return uses
+
+
+def test_last_invite_use_and_retry_race(roomy_activities: Activities) -> None:
+    with TestClient(app) as client:
+        invite_id, token = _invite(roomy_activities, client)
+        first, retry, other = asyncio.run(
+            _race(
+                _invited_join(roomy_activities, 1, token),
+                _invited_join(roomy_activities, 1, token),
+                _invited_join(roomy_activities, 2, token),
+            )
+        )
+    assert first.status_code == retry.status_code
+    assert sorted((first.status_code, other.status_code)) == [201, 404]
+    if first.status_code == 201:
+        assert first.json() == retry.json()
+    winner = 1 if first.status_code == 201 else 2
+    assert _invite_uses(invite_id) == [roomy_activities.users[winner]]
+
+
+def test_revoke_and_join_race(roomy_activities: Activities) -> None:
+    with TestClient(app) as client:
+        invite_id, token = _invite(roomy_activities, client)
+        revoke = httpx.Request(
+            "DELETE",
+            f"http://test/api/v1/activities/{roomy_activities.ids[0]}/invites/{invite_id}",
+            headers=roomy_activities.headers(0, "revoke"),
+        )
+        joined, revoked = asyncio.run(_race(_invited_join(roomy_activities, 1, token), revoke))
+        assert revoked.status_code == 204
+        (after,) = asyncio.run(_race(_invited_join(roomy_activities, 2, token)))
+    assert after.status_code == 404
+    assert joined.status_code in (201, 404)
+    assert _invite_uses(invite_id) == (
+        [roomy_activities.users[1]] if joined.status_code == 201 else []
+    )
+
+
+def test_failed_join_does_not_consume_invite(activities: Activities) -> None:
+    (first,) = asyncio.run(_race(activities.join(1, "fill-seat")))
+    assert first.status_code == 201
+    with TestClient(app) as client:
+        invite_id, token = _invite(activities, client)
+        (failed,) = asyncio.run(_race(_invited_join(activities, 2, token)))
+    assert failed.status_code == 409
+    assert _invite_uses(invite_id) == []

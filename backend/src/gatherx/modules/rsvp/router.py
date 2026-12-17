@@ -57,7 +57,7 @@ def list_roster(
 
 @router.post("/activities/{activity_id}/rsvps", status_code=201)
 def join_activity(
-    activity_id: UUID,
+    activity_id: str,
     data: JoinRequest,
     request: Request,
     response: Response,
@@ -73,6 +73,7 @@ def join_activity(
         data.version,
         key,
         request.state.request_id,
+        invite_token=data.invite_token.get_secret_value() if data.invite_token else None,
         attribution=service.JoinAttribution(
             data.source, data.impression_id, request.app.state.rsvp_hooks
         ),

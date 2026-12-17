@@ -1,7 +1,8 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.9 (T-W3.03, ADR 0016: host management and cancellation). Previous: 3.8 (owner approval 2026-12-17, T-W3.02: join `source` and `impression_id` on the RSVP
+- Version: 3.10 (T-W3.04, ADR 0017: activity visibility and invitations). Previous: 3.9
+  (T-W3.03, ADR 0016: host management and cancellation), 3.8 (owner approval 2026-12-17, T-W3.02: join `source` and `impression_id` on the RSVP
   history row, `ActivityView.viewer`). Previous: 3.7 (owner decisions 2026-12-16 and 2026-12-17,
   T-W3.01: venue names scoped to their creator, nearby search by area centroid, the host-seat
   rule), 3.6 (owner decision
@@ -170,7 +171,7 @@ Simple modules omit unused files.
 | auth | credentials, tokens, sessions, email verification, password reset, MFA |
 | users | profile, usernames, roles, interests, category pins, settings, consent, devices |
 | regions | countries, states and areas: read-only reference data, no maps (ADR 0012) |
-| activities | categories, venues, activities, invites, announcements |
+| activities | categories, venues, activities, activity_invites, activity_invite_redemptions, announcements |
 | rsvp | registrations, capacity, waitlist, offers, user reminders |
 | checkin | check-in evidence, attendance labels, verification, verification reminders |
 | chat | messages, polls and votes, read state, mute, access derivation from RSVP |
@@ -319,6 +320,7 @@ venues             id, name, address, area_id NOT NULL, created_by,
 activities         id, public_slug char(10) UNIQUE NOT NULL (random base62, never sequential),
                    organiser_id, category_id, venue_id, title, description,
                    visibility (public|unlisted|invite_only) DEFAULT 'public',
+                   opened_to_public bool DEFAULT false,
                    time_range tstzrange, min_players, max_players, waitlist_capacity,
                    fee_minor_units int, currency char(3) DEFAULT 'MYR', payment_note NULL,
                    skill_min, skill_max, status (draft|published|cancelled|completed),
@@ -333,6 +335,7 @@ activities         id, public_slug char(10) UNIQUE NOT NULL (random base62, neve
                    trigram INDEX(title)
 activity_invites   id, activity_id, token_hash UNIQUE (SHA-256), created_by, expires_at,
                    max_uses NULL, use_count DEFAULT 0, revoked_at NULL
+activity_invite_redemptions  invite_id, user_id, PRIMARY KEY (invite_id, user_id)
 announcements      id, activity_id, author_id, body, created_at              (P1)
 ```
 
@@ -446,7 +449,8 @@ Candidates are every eligible activity up to 200 in the serving ranker's order; 
 keeps the total when more are eligible. All three tables are research data (§15.4, ADR 0014).
 Requests, including empty ones, are stored only while research consent is active. A request can
 be reused for ten minutes when its inputs match and its served activities are still eligible
-(ADR 0015). Joins are attributed offline (§11.2).
+(ADR 0015). Making a published activity public changes the reuse inputs for matching
+category and area filters. Joins are attributed offline (§11.2).
 
 ### 6.6 Prediction and intervention (P0)
 
@@ -624,8 +628,18 @@ COMMIT
   removed_by_host. Promotion runs and rejoin returns RSVP_BLOCKED_BY_ORGANISER. A host
   removal is not a participant cancellation and must not be used as an RQ2 training
   feature or label.
-- Visibility: `invite_only` join needs a valid invite token (`INVITE_INVALID`, `INVITE_EXPIRED`;
-  `use_count` incremented in the same transaction). `unlisted`: joinable by link, never listed.
+- Visibility may only widen after publication (invite_only, then unlisted, then public).
+  Invite-only joins need a valid token. Charge a use once per invite and account with the
+  RSVP transaction. Preview costs no uses. Unlisted is joinable by direct link and omitted
+  from discovery. UUID and slug apply the same read rules, and a hidden activity returns 404.
+  A waitlisted member sees limited detail. When an offer expires it stops granting current
+  access before the worker updates the RSVP. Historical RSVP access applies to cancelled
+  and completed activities. Only a viewer who already has access gets specific invite errors.
+- Invitation links use /a/{slug}#invite=<token>. A fragment stays in the browser and is
+  not sent in HTTP requests, referrers or reverse-proxy logs. The browser removes it
+  from the address bar and sends its secret only in authenticated request bodies. Pending
+  invites stay in the same tab's session storage for at most one hour. Successful preview
+  clears it and keeps the token in memory for the RSVP. Signing out clears both copies.
 - Leave chat in the UI = RSVP cancel; access ends by INV-19.
 - Time or venue change bumps `schedule_version`, reschedules pending tasks, posts a system chat
   message and notifies participants (in-app and email).
@@ -773,7 +787,10 @@ POST   /venues
 GET    /activities                      POST  /activities
 GET    /activities/{id}                 PATCH /activities/{id}
 POST   /activities/{id}/publish         POST  /activities/{id}/cancel
-POST   /activities/{id}/invites         DELETE /activities/{id}/invites/{invite_id}   (organiser)
+GET    /activities/{id}/invites                           (host-only metadata)
+POST   /activities/{id}/invites                           (host, returns the secret once)
+DELETE /activities/{id}/invites/{invite_id}               (host)
+POST   /activities/{reference}/invites/redeem            (signed-in, UUID or slug, preview)
 GET    /recommendations                 POST  /recommendations/events
 POST   /activities/{id}/rsvps           GET   /activities/{id}/rsvps        (organiser)
 DELETE /activities/{id}/rsvps/{rsvp_id} (organiser removes a participant)
