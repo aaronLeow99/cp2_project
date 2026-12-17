@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { join } from "node:path";
 import { expect, test, type Page, type Request } from "@playwright/test";
 
 /*
@@ -109,9 +110,17 @@ const ACTIVITIES = [
 
 type Backend = { lists: URLSearchParams[]; saves: unknown[]; recommendations: Request[] };
 
-async function mockBackend(page: Page): Promise<Backend> {
+const initialSelection = () => ({
+  interests: categories.map(({ id }) => ({ category_id: id, self_skill: 3 })),
+  pins: [id("futsal"), id("badminton"), id("board-games")],
+});
+type Selection = ReturnType<typeof initialSelection>;
+
+async function mockBackend(
+  page: Page,
+  state = { selection: initialSelection(), fail: false },
+): Promise<Backend> {
   const calls: Backend = { lists: [], saves: [], recommendations: [] };
-  let pins = [id("futsal"), id("badminton"), id("board-games")];
   page.on("request", (request) => {
     if (request.url().includes("/api/v1/recommendations")) calls.recommendations.push(request);
   });
@@ -119,19 +128,26 @@ async function mockBackend(page: Page): Promise<Backend> {
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "x" } } }),
   );
-  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: profile }));
+  await page.route("**/api/v1/users/me", (route) =>
+    route.fulfill({ json: { ...profile, interests: state.selection.interests } }),
+  );
   await page.route("**/api/v1/regions", (route) => route.fulfill({ json: { items: regions } }));
   await page.route("**/api/v1/categories", (route) =>
     route.fulfill({ json: { items: categories } }),
   );
-  await page.route("**/api/v1/users/me/category-prefs", async (route) => {
-    if (route.request().method() === "PUT") {
-      const body = route.request().postDataJSON() as { category_ids: string[] };
-      calls.saves.push(body);
-      pins = body.category_ids;
-      return route.fulfill({ json: { category_ids: pins } });
-    }
-    return route.fulfill({ json: { category_ids: pins, is_default: false } });
+  await page.route("**/api/v1/users/me/category-prefs", (route) =>
+    route.fulfill({ json: { category_ids: state.selection.pins, is_default: false } }),
+  );
+  await page.route("**/api/v1/users/me/categories", (route) => {
+    const selection = route.request().postDataJSON() as Selection;
+    calls.saves.push(selection);
+    if (state.fail)
+      return route.fulfill({
+        status: 422,
+        json: { error: { code: "VALIDATION_FAILED", message: "Could not save" } },
+      });
+    state.selection = selection;
+    return route.fulfill({ json: selection });
   });
   await page.route("**/api/v1/users/me/rsvps?*", (route) => {
     const query = new URL(route.request().url()).searchParams;
@@ -267,9 +283,9 @@ test("pins are reordered with the keyboard and saved", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(up).toBeFocused();
   await expect(dialog.getByRole("status")).toHaveText("Board games is now number 1 of 3.");
-  await dialog.getByRole("checkbox", { name: "Futsal" }).focus();
+  await dialog.getByRole("checkbox", { name: "Pin Futsal" }).focus();
   await page.keyboard.press("Space");
-  await dialog.getByRole("checkbox", { name: "Mahjong" }).focus();
+  await dialog.getByRole("checkbox", { name: "Pin Mahjong" }).focus();
   await page.keyboard.press("Space");
   await dialog.getByRole("button", { name: "Save" }).focus();
   await page.keyboard.press("Enter");
@@ -278,9 +294,113 @@ test("pins are reordered with the keyboard and saved", async ({ page }) => {
   await expect(plus).toBeFocused();
   await expect(tabs(page)).toHaveText(["All", "Board games", "Badminton", "Mahjong"]);
   expect(calls.saves).toEqual([
-    { category_ids: [id("board-games"), id("badminton"), id("mahjong")] },
+    {
+      interests: initialSelection().interests,
+      pins: [id("board-games"), id("badminton"), id("mahjong")],
+    },
   ]);
 });
+
+test("two tabs saving different edits both refresh to the final complete selection", async ({
+  page,
+  context,
+}) => {
+  const state = { selection: initialSelection(), fail: false };
+  const other = await context.newPage();
+  const [firstCalls, secondCalls] = await Promise.all([
+    mockBackend(page, state),
+    mockBackend(other, state),
+  ]);
+  await Promise.all([page.goto("/explore"), other.goto("/")]);
+  const first = page.getByRole("dialog");
+  const second = other.getByRole("dialog");
+  for (const tab of [page, other]) {
+    await tab.getByRole("button", { name: "Edit pinned activity types" }).click();
+  }
+  await first.getByRole("checkbox", { name: "Pin Futsal" }).uncheck();
+  await first.getByRole("checkbox", { name: "Pin Mahjong" }).check();
+  await first.getByRole("combobox", { name: "Level for Mahjong" }).selectOption("5");
+  await second.getByRole("checkbox", { name: "Pin Board games" }).uncheck();
+  await second.getByRole("combobox", { name: "Level for Futsal" }).selectOption("2");
+  const saveButton = (dialog: typeof first) => dialog.getByRole("button", { name: "Save" });
+  await Promise.all([saveButton(first).click(), saveButton(second).click()]);
+  await Promise.all([expect(first).toBeHidden(), expect(second).toBeHidden()]);
+  expect(firstCalls.saves).toHaveLength(1);
+  expect(secondCalls.saves).toHaveLength(1);
+  expect([firstCalls.saves[0], secondCalls.saves[0]]).toContainEqual(state.selection);
+  await expect.poll(() => secondCalls.recommendations.length).toBeGreaterThan(1);
+  if (state.selection.pins.includes(id("mahjong"))) {
+    await expect(tabs(page)).toHaveText(["All", "Badminton", "Board games", "Mahjong"]);
+    await expect(other.getByRole("region", { name: "Mahjong" })).toBeVisible();
+    await expect(other.getByRole("region", { name: "Futsal" })).toHaveCount(0);
+  } else {
+    await expect(tabs(page)).toHaveText(["All", "Futsal", "Badminton"]);
+    await expect(other.getByRole("region", { name: "Futsal" })).toBeVisible();
+    await expect(other.getByRole("region", { name: "Board games" })).toHaveCount(0);
+  }
+  for (const tab of [page, other]) {
+    await tab.getByRole("button", { name: "Edit pinned activity types" }).click();
+    for (const [name, code] of [
+      ["Futsal", "futsal"],
+      ["Mahjong", "mahjong"],
+    ]) {
+      const level = state.selection.interests.find(
+        (item) => item.category_id === id(code),
+      )!.self_skill;
+      await expect(tab.getByRole("combobox", { name: `Level for ${name}` })).toHaveValue(
+        String(level),
+      );
+    }
+  }
+});
+
+for (const width of [375, 768, 1440]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`category editor states at ${width}px in ${theme}`, async ({ page }) => {
+      const state = { selection: initialSelection(), fail: false };
+      await mockBackend(page, state);
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      const screenshot = async (name: string) => {
+        if (process.env.CATEGORY_SCREENSHOTS) {
+          await page.screenshot({
+            path: join(process.env.CATEGORY_SCREENSHOTS, `${width}-${theme}-${name}.png`),
+            animations: "disabled",
+          });
+        }
+      };
+      const open = async () =>
+        page.getByRole("button", { name: "Edit pinned activity types" }).click();
+      await page.goto("/explore");
+      await open();
+      const dialog = page.getByRole("dialog", { name: "Pinned activity types" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole("combobox", { name: "Level for Futsal" })).toHaveValue("3");
+      await screenshot("open");
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+
+      state.selection.interests = state.selection.interests.filter(
+        ({ category_id }) => category_id !== id("futsal"),
+      );
+      state.fail = true;
+      await page.reload();
+      await open();
+      const futsalLevel = dialog.getByRole("combobox", { name: "Level for Futsal" });
+      await expect(futsalLevel).toHaveValue("");
+      await expect(futsalLevel.locator("option:checked")).toHaveText("Needs a level");
+      await screenshot("needs-level");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(dialog.getByRole("alert")).toHaveText(
+        "Could not save your pinned activity types.",
+      );
+      await expect(futsalLevel).toHaveValue("");
+      await screenshot("error");
+      const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+      expect(violations).toEqual([]);
+    });
+  }
+}
 
 test("See all on For You opens Explore on that category", async ({ page }) => {
   await mockBackend(page);

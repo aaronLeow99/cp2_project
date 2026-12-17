@@ -22,7 +22,7 @@ from gatherx.modules.activities.schemas import (
     VenueSuggestion,
     VersionRequest,
 )
-from gatherx.modules.users.schemas import CategoryPrefs
+from gatherx.modules.users.schemas import CategoryPrefs, CategorySelection
 
 # Public reference data (no auth): signup, onboarding and logged-out browsing need it.
 catalog_router = APIRouter(prefix="/api/v1", tags=["activities"])
@@ -65,6 +65,18 @@ def replace_category_prefs(
 ) -> CategoryPrefs:
     """Pin one to three active categories, in display order (T-W2.02, T-W2.04)."""
     return service.set_category_prefs(session, user_id, prefs)
+
+
+@me_router.put("/users/me/categories")
+def replace_category_selection(
+    selection: CategorySelection,
+    response: Response,
+    session: Annotated[Session, Depends(get_session)],
+    user_id: Annotated[UUID, Depends(require_user_id)],
+) -> CategorySelection:
+    """Save the user's interests, self-rated levels and ordered pins together."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.set_category_selection(session, user_id, selection)
 
 
 router = APIRouter(

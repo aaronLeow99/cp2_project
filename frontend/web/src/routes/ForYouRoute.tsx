@@ -4,6 +4,7 @@ import { Component, useId, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
 import { Button } from "../components/ui/button";
+import { CategoryEditorButton } from "../features/activities/components/CategoryEditorButton";
 import { SearchField } from "../features/activities/components/SearchField";
 import { Skeleton } from "../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
@@ -466,6 +467,10 @@ export function ForYouRoute() {
           </TabsList>
           <TabsContent value="forYou" className="mt-8 flex flex-col gap-10">
             <PickedSection area={area.full} onSeeNearby={() => selectTab("nearby")} />
+            <div className="flex items-center justify-between border-b border-border">
+              <h2 className="text-base font-semibold">{t("explore:pins.title")}</h2>
+              <CategoryEditorButton />
+            </div>
             <PinnedSections areaId={home.id} />
           </TabsContent>
           {(["nearby", "thisWeekend", "free"] as const).map((key) => (

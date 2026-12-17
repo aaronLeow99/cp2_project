@@ -1,6 +1,7 @@
 root = true
 
 [*]
+# Repository text uses UTF-8. Run pnpm check:encoding to verify.
 charset = utf-8
 end_of_line = lf
 insert_final_newline = true

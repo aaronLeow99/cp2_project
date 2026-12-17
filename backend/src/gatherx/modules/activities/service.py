@@ -50,13 +50,15 @@ from gatherx.modules.activities.schemas import (
 )
 from gatherx.modules.regions import service as regions
 from gatherx.modules.regions.exceptions import RegionNotFound
-from gatherx.modules.users.schemas import CategoryPrefs
+from gatherx.modules.users.schemas import CategoryPrefs, CategorySelection
 from gatherx.modules.users.service import (
     InvalidCategoryPrefs,
+    InvalidInterests,
     get_display_names,
     is_email_verified,
     ranking_profile,
     replace_category_prefs,
+    replace_category_selection,
     require_verified_email,
 )
 from gatherx.outbox.repository import enqueue_activity_update
@@ -675,6 +677,21 @@ def set_category_prefs(session: Session, user_id: UUID, prefs: CategoryPrefs) ->
         if repository.lock_active_categories(session, ids) != len(ids):
             raise InvalidCategoryPrefs
         return replace_category_prefs(session, user_id, ids)
+
+
+def set_category_selection(
+    session: Session, user_id: UUID, selection: CategorySelection
+) -> CategorySelection:
+    ids = {interest.category_id for interest in selection.interests}
+    pins = set(selection.pins)
+    if len(ids) != len(selection.interests):
+        raise InvalidInterests
+    if len(pins) != len(selection.pins) or not pins <= ids:
+        raise InvalidCategoryPrefs
+    with session.begin():
+        if repository.lock_active_categories(session, list(ids)) != len(ids):
+            raise InvalidInterests
+        return replace_category_selection(session, user_id, selection)
 
 
 def get_category_prefs(session: Session, user_id: UUID) -> EffectiveCategoryPrefs:

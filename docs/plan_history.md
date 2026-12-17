@@ -50,6 +50,8 @@
 | 2026-12-11 | T-W2.02 | ADR 0014, pins, v0 ranker, candidate snapshots, events; 266 backend, 340 web, 60 e2e; 189.67 kB | T-W2.03 |
 | 2026-12-11 | T-W2.03 | ActivityCard, For You sections/tabs, next games, view/click events, exclusions (chronological-v1); 268 backend, 373 web, 69 e2e; 206.88 kB | T-W2.06 |
 | 2026-12-11 | fix | INV-03: per-user advisory lock in join, 50/50 runs; 273 backend | T-W2.06 plan |
+| 2026-12-11 | tests | Throwaway test database, scoped assertions, spec stops deleting tokens; 273 backend | T-W2.06 plan |
+| 2026-12-13 | T-W2.07 | ADR 0015, L1, consent and reuse, mail queue, retention and For You guard. 293 backend, 150 stress executions, 377 web, 73 e2e | Owner merge, then T-W2.06 |
 
 ## Moved from PLAN.md on 2026-12-17 (finished items)
 

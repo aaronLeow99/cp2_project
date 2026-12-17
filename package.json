@@ -15,6 +15,7 @@
     "test": "pnpm run test:backend && pnpm run test:web",
     "seed:demo": "uv run --project backend --locked python backend/scripts/seed_demo.py --i-am-on-dev",
     "gen-client": "uv run --project backend --locked python -m gatherx.openapi && pnpm --filter @gatherx/api-client generate",
-    "check": "pnpm run lint && pnpm run test && pnpm run gen-client && git diff --exit-code -- docs/api/openapi.json frontend/shared/api-client"
+    "check:encoding": "node scripts/check-encoding.mjs",
+    "check": "pnpm run check:encoding && pnpm run lint && pnpm run test && pnpm run gen-client && git diff --exit-code -- docs/api/openapi.json frontend/shared/api-client"
   }
 }

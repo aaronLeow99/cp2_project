@@ -189,10 +189,13 @@ function CardSamples({ theme }: { theme: "light" | "dark" }) {
   );
 }
 
-// Explore's pins dialog with the sample categories; Save only closes it here.
+// The category editor with sample preferences kept in memory.
 function PinsSample() {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(CARD_SAMPLES.slice(0, 3).map(({ category }) => category.id));
+  const [interests, setInterests] = useState(() =>
+    CARD_SAMPLES.map(({ category }) => ({ category_id: category.id, self_skill: 3 })),
+  );
   const opener = useRef<HTMLButtonElement>(null);
   return (
     <>
@@ -204,9 +207,10 @@ function PinsSample() {
         onOpenChange={setOpen}
         categories={CARD_SAMPLES.map(({ category }) => category)}
         pinned={pinned}
-        onSave={(ids) => {
-          setPinned(ids);
-          setOpen(false);
+        interests={interests}
+        onSave={async (selection) => {
+          setPinned(selection.pins);
+          setInterests(selection.interests);
         }}
         returnFocus={() => opener.current?.focus()}
       />

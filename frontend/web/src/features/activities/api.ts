@@ -1,9 +1,9 @@
 import { resources } from "@gatherx/i18n";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, browserMutation, type Schemas } from "../../lib/api";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { api, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
 import { useSession } from "../auth/api";
-import { isCurrentAccount, privateKey } from "../auth/session-cache";
+import { privateKey } from "../auth/session-cache";
 
 export type Category = Schemas["CategoryView"];
 /** A category code with a display name in the `categories` i18n namespace. */
@@ -126,46 +126,9 @@ export function useCategoryPrefs() {
   });
 }
 
-type CategoryPrefs = Schemas["EffectiveCategoryPrefs"];
-
-/**
- * Replaces the pins, in order. The API's rules apply as they are: 1 to 3 ids, no duplicates, each
- * an existing category (422 otherwise).
- */
-export function saveCategoryPrefs(ids: string[]): Promise<CategoryPrefs> {
-  return browserMutation(async (headers) => {
-    const { data } = await api.PUT("/api/v1/users/me/category-prefs", {
-      body: { category_ids: ids },
-      headers,
-    });
-    if (!data) throw new AppError("errors:explore.pinsFailed");
-    return { category_ids: data.category_ids, is_default: false };
-  });
-}
-
-/**
- * Saves the pins optimistically (web_architecture section 5): Explore's tabs and For You's sections
- * change at once and go back if the request fails.
- */
-export function useSaveCategoryPrefs() {
-  const account = useSession().data?.id;
-  const client = useQueryClient();
-  const key = privateKey(account, ...activityKeys.categoryPrefs);
-  return useMutation({
-    mutationFn: saveCategoryPrefs,
-    onMutate: async (ids: string[]) => {
-      await client.cancelQueries({ queryKey: key });
-      const previous = client.getQueryData<CategoryPrefs>(key);
-      if (isCurrentAccount(client, account)) {
-        client.setQueryData<CategoryPrefs>(key, { category_ids: ids, is_default: false });
-      }
-      return { previous };
-    },
-    onError: (_error, _ids, context) => {
-      if (isCurrentAccount(client, account)) client.setQueryData(key, context?.previous);
-    },
-    onSuccess: (saved) => {
-      if (isCurrentAccount(client, account)) client.setQueryData(key, saved);
-    },
-  });
+export type CategorySelection = Schemas["CategorySelection"];
+export async function saveCategories(body: CategorySelection, headers: HeadersInit) {
+  const { data } = await api.PUT("/api/v1/users/me/categories", { body, headers });
+  if (!data) throw new AppError("errors:explore.pinsFailed");
+  return data;
 }

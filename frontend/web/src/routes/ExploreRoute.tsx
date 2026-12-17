@@ -1,15 +1,13 @@
-import { Plus } from "lucide-react";
-import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId } from "react";
 import { useSearchParams } from "react-router";
-import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
   isCategoryCode,
   useCategories,
   useCategoryPrefs,
-  useSaveCategoryPrefs,
   type Category,
 } from "../features/activities/api";
+import { CategoryEditorButton } from "../features/activities/components/CategoryEditorButton";
 import { ActivityResults } from "../features/activities/components/ActivityResults";
 import { openedFrom } from "../features/rsvp/attribution";
 import { AreaPicker, useAreaFilter } from "../features/activities/components/AreaPicker";
@@ -31,11 +29,6 @@ import { useAppTranslation } from "../lib/i18n";
  * the filters take one row.
  */
 
-// The dialog loads on first open.
-const PinsDialog = lazy(async () => ({
-  default: (await import("../features/activities/components/PinsDialog")).PinsDialog,
-}));
-
 const ALL = "all";
 
 // Same tab as For You.
@@ -50,12 +43,6 @@ export function ExploreRoute() {
   const categories = useCategories();
   const prefs = useCategoryPrefs();
   const area = useAreaFilter(read.area);
-  const savePins = useSaveCategoryPrefs();
-  const [pinsOpen, setPinsOpen] = useState(false);
-  // Mounted from the first open on, so it can animate closed.
-  const [pinsLoaded, setPinsLoaded] = useState(false);
-  const plusRef = useRef<HTMLButtonElement>(null);
-
   // `cat` and `area` must name an active category and a known region; unknown ones leave the URL.
   const category = read.cat ? categories.data?.find(({ code }) => code === read.cat) : undefined;
   const drop = [
@@ -143,28 +130,8 @@ export function ExploreRoute() {
               </TabsTrigger>
             ))}
           </TabsList>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t("explore:pins.edit")}
-            aria-haspopup="dialog"
-            disabled={!categories.isSuccess || !prefs.isSuccess}
-            ref={plusRef}
-            onClick={() => {
-              setPinsLoaded(true);
-              setPinsOpen(true);
-            }}
-            className="shrink-0"
-          >
-            <Plus aria-hidden="true" className="size-5" />
-          </Button>
+          <CategoryEditorButton className="shrink-0" />
         </div>
-        {savePins.isError && (
-          <p role="alert" className="mt-3 text-sm text-danger">
-            {t("errors:explore.pinsFailed")}
-          </p>
-        )}
 
         {/* One row below 768 px: the area and the Filters button. */}
         <div className="mt-5 flex items-center gap-2 md:flex-wrap">
@@ -192,22 +159,6 @@ export function ExploreRoute() {
           />
         </TabsContent>
       </Tabs>
-
-      {pinsLoaded && categories.data && prefs.data && (
-        <Suspense fallback={null}>
-          <PinsDialog
-            open={pinsOpen}
-            onOpenChange={setPinsOpen}
-            returnFocus={() => plusRef.current?.focus()}
-            categories={categories.data}
-            pinned={prefs.data.category_ids}
-            onSave={(ids) => {
-              setPinsOpen(false);
-              savePins.mutate(ids);
-            }}
-          />
-        </Suspense>
-      )}
     </div>
   );
 }

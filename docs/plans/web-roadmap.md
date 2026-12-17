@@ -92,15 +92,17 @@ API error contracts and the Ruff formatting check.
 
 Small task between T-W3.02 and T-W3.03 (owner, 2026-12-17): **Categories, levels and pins.**
 
-- The "+" dialog (Explore and For You pins) lists every active category. Each row can be added or
-  removed (adding asks for a level, 1 to 5), and pinned or unpinned (at most 3, only rows already
-  added).
-- `PUT /users/me/interests` takes every active category (owner-approved API change). Today the
-  API sets no upper limit at all; the 5 is only the onboarding form's rule (`MAX_INTERESTS` in
-  `shared/schemas`). Onboarding keeps 1 to 5.
-- `params_hash` changes with it: it covers the interests (category and level) and the pins, so
-  any add, remove, level change or pin change makes the next For You request a new snapshot
-  instead of reusing the last 10 minutes' one.
+- The shared Explore and For You dialog lists every active category. Select a level from 1 to 5
+  to add an interest. Keep at least one interest and one to three ordered pins from the interests.
+  The last pin cannot be removed until another interest is pinned. Active legacy pins without a
+  level show a prompt. Saving drops unresolved legacy pins and names them in a toast.
+- `PUT /users/me/categories` replaces both lists in one transaction, using the data owners in
+  system design section 5.4. The legacy `PUT /users/me/interests` and
+  `PUT /users/me/category-prefs` contracts remain available to Android. Onboarding keeps its 1 to 5
+  interest limit. Simultaneous saves leave one complete selection and both browser tabs refresh.
+- Changes to the interests, levels or pins change `params_hash` so the next For You request uses
+  the new selection and creates a new snapshot for a consented user. The existing research
+  consent gate applies.
 
 T-W3.01 venue decisions (owner, 2026-12-10; replaces the cancelled "remove coordinates from the
 console editor" change, because `/organiser` is replaced in this task, D-12):

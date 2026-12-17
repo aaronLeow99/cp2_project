@@ -471,6 +471,26 @@ export interface paths {
         patch: operations["patch_profile_api_v1_users_me_patch"];
         trace?: never;
     };
+    "/api/v1/users/me/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Category Selection
+         * @description Save the user's interests, self-rated levels and ordered pins together.
+         */
+        put: operations["replace_category_selection_api_v1_users_me_categories_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me/category-prefs": {
         parameters: {
             query?: never;
@@ -878,6 +898,16 @@ export interface components {
         CategoryPrefs: {
             /** Category Ids */
             category_ids: string[];
+        };
+        /**
+         * CategorySelection
+         * @description The user's interests with levels and the ordered pin subset.
+         */
+        CategorySelection: {
+            /** Interests */
+            interests: components["schemas"]["Interest"][];
+            /** Pins */
+            pins: string[];
         };
         /**
          * CategoryView
@@ -3539,6 +3569,66 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    replace_category_selection_api_v1_users_me_categories_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategorySelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategorySelection"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -32,6 +32,7 @@ Code, PLAN and design disagree: stop and ask. Read only the sections the task re
 6. Update PLAN.md: status, one Session log line, open items under Known issues.
 7. Open a PR to `main`. The user merges after CI passes, using **Create a merge commit** to
    preserve the branch history.
+   A task is not done until the branch is pushed, the PR is open and CI is green.
 8. Stop and report the result.
 
 Stop and ask for approval before adding anything outside the approved scope, including features,

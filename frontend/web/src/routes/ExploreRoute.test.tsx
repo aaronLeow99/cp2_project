@@ -24,7 +24,10 @@ const profile = {
   bio: null,
   home_area_id: PJ as string | null,
   roles: ["participant"],
-  interests: [],
+  interests: ["futsal", "badminton", "board-games"].map((code) => ({
+    category_id: `cat-${code}`,
+    self_skill: 3,
+  })),
   home_point: null,
   consents: [],
 };
@@ -141,7 +144,8 @@ function renderPage(url = "/explore", user = profile) {
   return { ...view, search };
 }
 
-const tabNames = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+const tabNames = (hidden = false) =>
+  screen.getAllByRole("tab", { hidden }).map((tab) => tab.textContent);
 const areaChip = () => screen.getByRole("button", { name: /^Area: / });
 
 const CSRF = "fixture-csrf";
@@ -310,16 +314,23 @@ describe("ExploreRoute", () => {
     expect(screen.getAllByText("Hosting")).toHaveLength(1);
   });
 
-  it("saves new pins from the + dialog and shows them as tabs at once", async () => {
+  it("saves the interests and pins together, then shows the confirmed tabs", async () => {
     backend();
     const saves: unknown[] = [];
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     server.use(
-      http.put("*/api/v1/users/me/category-prefs", async ({ request }) => {
-        saves.push({ body: await request.json(), csrf: request.headers.get("X-CSRF-Token") });
+      http.get("*/api/v1/users/me", () => HttpResponse.json(profile)),
+      http.put("*/api/v1/users/me/categories", async ({ request }) => {
+        const body = (await request.json()) as { pins: string[] };
+        saves.push({ body, csrf: request.headers.get("X-CSRF-Token") });
         await held;
-        return HttpResponse.json({ category_ids: ["cat-mahjong", "cat-futsal"] });
+        server.use(
+          http.get("*/api/v1/users/me/category-prefs", () =>
+            HttpResponse.json({ category_ids: body.pins }),
+          ),
+        );
+        return HttpResponse.json(body);
       }),
     );
     const user = userEvent.setup();
@@ -329,24 +340,39 @@ describe("ExploreRoute", () => {
     await waitFor(() => expect(plus).toBeEnabled());
     await user.click(plus);
     const dialog = await screen.findByRole("dialog", { name: "Pinned activity types" });
-    for (const name of ["Badminton", "Board games", "Mahjong"])
-      await user.click(within(dialog).getByRole("checkbox", { name }));
+    for (const name of ["Badminton", "Board games"])
+      await user.click(within(dialog).getByRole("checkbox", { name: `Pin ${name}` }));
+    await user.selectOptions(
+      within(dialog).getByRole("combobox", { name: "Level for Mahjong" }),
+      "4",
+    );
+    await user.click(within(dialog).getByRole("checkbox", { name: "Pin Mahjong" }));
     await user.click(within(dialog).getByRole("button", { name: "Move Mahjong up" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    // Optimistic: the tabs change before the server answers.
-    await waitFor(() => expect(tabNames()).toEqual(["All", "Mahjong", "Futsal"]));
-    expect(plus).toHaveFocus();
-    expect(saves).toEqual([{ body: { category_ids: ["cat-mahjong", "cat-futsal"] }, csrf: CSRF }]);
+    await waitFor(() =>
+      expect(saves).toEqual([
+        {
+          body: {
+            interests: [...profile.interests, { category_id: "cat-mahjong", self_skill: 4 }],
+            pins: ["cat-mahjong", "cat-futsal"],
+          },
+          csrf: CSRF,
+        },
+      ]),
+    );
+    expect(tabNames(true)).toEqual(["All", "Futsal", "Badminton", "Board games"]);
+    expect(dialog).toBeVisible();
     release();
     await waitFor(() => expect(tabNames()).toEqual(["All", "Mahjong", "Futsal"]));
+    await waitFor(() => expect(plus).toHaveFocus());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("puts the pins back and says so when saving fails", async () => {
+  it("keeps the pending edit available when saving fails", async () => {
     backend();
     server.use(
-      http.put("*/api/v1/users/me/category-prefs", () =>
+      http.put("*/api/v1/users/me/categories", () =>
         HttpResponse.json(
           { error: { code: "INVALID_CATEGORY_PREFS", message: "x" } },
           { status: 422 },
@@ -360,13 +386,16 @@ describe("ExploreRoute", () => {
     await waitFor(() => expect(plus).toBeEnabled());
     await user.click(plus);
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Futsal" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Pin Futsal" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not save your pinned activity types.",
     );
-    expect(tabNames()).toEqual(["All", "Futsal", "Badminton", "Board games"]);
+    expect(tabNames(true)).toEqual(["All", "Futsal", "Badminton", "Board games"]);
+    expect(dialog).toBeVisible();
+    expect(within(dialog).getByRole("checkbox", { name: "Pin Futsal" })).not.toBeChecked();
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("loads more with the cursor", async () => {
