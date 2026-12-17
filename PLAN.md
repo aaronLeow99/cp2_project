@@ -14,10 +14,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). W0, W1 and W2 are done; T-W3.01 is done (PR #13). T-W3.02 (RSVP on the
-  activity page): review ([ExecPlan](docs/plans/t-w3.02.md)), revised after the refined-mono
-  comparison (owner, 2026-12-17). Next: the small task "Categories, levels and pins", then
-  T-W3.03. Each later task starts with a plan and the owner's answers (owner, 2026-12-17).
+- Track: Web (ADR 0010). W0, W1 and W2 are done. T-W3.01 and T-W3.02 are done (PRs #13 and
+  #14). [W3 review fixes](docs/plans/fix-review-w3.md) are in review. Categories, levels and pins
+  follows this review, then T-W3.03. Each later task starts with a plan and the owner's answers.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -48,6 +47,11 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-21 | T-W2.07 hardening (ADR 0015, system_design 3.5): activity row first, then sorted RSVP user keys, with one deadlock retry. Only active research consent allows recommendation snapshots. Matching snapshots can be reused for ten minutes. Mail has its own queue on the existing worker | accepted 2026-12-13 (owner) |
 
 ## Known issues
+
+- W3 review follow-ups still open: immediate token revocation for disabled or deleted accounts
+  (T-W7.02), a single database snapshot for address visibility on venue edits (T-W3.03), and
+  server-approved research consent versions (T-W8.08). The other findings are assigned in the
+  web roadmap's task acceptance criteria.
 
 - T-W3.02 leftovers, each with its task: no join sends `share_link` until T-W3.05 marks share
   links; the cancelled bar shows no reason until T-W3.03 stores one; "Open chat" joins the member
@@ -193,7 +197,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 to W2       done (T-W0.01 to T-W0.06, T-W1.01 to T-W1.10, T-W2.01 to T-W2.07)
-W3 create+RSVP  T-W3.01 done | T-W3.02 review | categories, levels and pins todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
+W3 create+RSVP  T-W3.01 done | T-W3.02 done | W3 review fixes review | categories, levels and pins todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
@@ -202,7 +206,10 @@ W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8
 A1 Android      frozen until W8 done (rebuild from finished web)
 ```
 
-Small task after T-W3.02, before T-W3.03 (owner, 2026-12-17)
+Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
+
+- W3 review fixes precede Categories, levels and pins. The remaining review findings are tracked
+  under T-W3.03 through T-W8.08 in the web roadmap.
 
 - Categories, levels and pins: todo. The "+" dialog lists every active category; add or remove
   (level 1 to 5), pin or unpin (at most 3, only added ones). `PUT /users/me/interests` takes every
@@ -299,4 +306,5 @@ date       | task    | result                                                   
 2026-12-16 | T-W1.07 | Settings page (Account home area, Appearance, Language), GET/PATCH /users/me/settings, theme-init.js before the first paint, For You area link; 315 backend, 480 web, 116 e2e; 215.03 kB | Owner merge, then W3
 2026-12-17 | T-W3.01 | /create page (one-action publish, kept draft, preview, review), D-12 ownership, creator-scoped venues, nearby by area centroid, public-only discovery, host seat (0018, 0019); 325 backend, 501 web, 126 e2e; 218.44 kB | Owner merge, then T-W3.02
 2026-12-17 | T-W3.02 | Join, waitlist, leave, offers from the activity page; bottom bar after the refined-mono Detail footer, toasts, waitlist position, join attribution (0020), ActivityView.viewer; 340 backend, 530 web, 140 e2e; 221.03 kB | Owner merge, then categories, levels and pins
+2026-12-17 | W3 review fixes | Live offer access, account-scoped Web caches, idempotent create, API error contract and Ruff CI (0021). 346 backend, 531 web, 142 e2e, 7 isolated cases passed 20/20 each, 221.37 kB gzip | Owner review, then categories, levels and pins
 ```

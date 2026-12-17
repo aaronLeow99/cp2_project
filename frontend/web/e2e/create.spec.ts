@@ -48,13 +48,18 @@ const draft = {
   starts_at: "2030-01-10T12:00:00Z",
 };
 
-type Calls = { venues: unknown[]; creates: unknown[]; publishes: unknown[] };
+type Calls = {
+  venues: unknown[];
+  creates: unknown[];
+  keys: (string | undefined)[];
+  publishes: unknown[];
+};
 
 async function mockBackend(
   page: Page,
   { verified = true, create = "ok" }: { verified?: boolean; create?: "ok" | "lost" } = {},
 ) {
-  const calls: Calls = { venues: [], creates: [], publishes: [] };
+  const calls: Calls = { venues: [], creates: [], keys: [], publishes: [] };
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "x" } } }),
   );
@@ -77,7 +82,8 @@ async function mockBackend(
   });
   await page.route("**/api/v1/activities", (route) => {
     calls.creates.push(route.request().postDataJSON());
-    if (create === "lost") return route.abort("connectionreset");
+    calls.keys.push(route.request().headers()["idempotency-key"]);
+    if (create === "lost" && calls.keys.length === 1) return route.abort("connectionreset");
     return route.fulfill({ status: 201, json: draft });
   });
   await page.route("**/api/v1/activities?*", (route) =>
@@ -146,7 +152,7 @@ test("the shell's Create opens the page, and an unverified account is asked to v
   await expect(page.getByRole("button", { name: "Review activity" })).toBeDisabled();
 });
 
-test("the draft survives a reload, and a lost create is checked before creating again", async ({
+test("the draft survives a reload, and a lost create reuses the original request after reload", async ({
   page,
 }) => {
   const calls = await mockBackend(page, { create: "lost" });
@@ -156,24 +162,48 @@ test("the draft survives a reload, and a lost create is checked before creating 
   await page.getByRole("button", { name: "Review activity" }).click();
   await page.getByRole("button", { name: "Publish activity" }).click();
   await expect(page.getByRole("dialog").getByRole("alert").first()).toBeVisible();
+  const screenshots = process.env.REVIEW_W3_SCREENSHOTS_DIR;
+  if (screenshots)
+    await page.screenshot({ path: `${screenshots}/03-create-response-lost.png`, fullPage: true });
 
   await page.reload();
   await expect(page.getByLabel("Activity name")).toHaveValue("Friday doubles");
   await expect(page.getByLabel("Address")).toHaveValue("1 Jalan SS2");
   await page.getByRole("button", { name: "Review activity" }).click();
-  await page.getByRole("button", { name: "Publish activity" }).click();
-  const check = page
-    .getByRole("dialog")
-    .getByRole("alert")
-    .filter({ hasText: "Your drafts with this name" });
-  await expect(check).toBeVisible();
-  expect(calls.creates).toHaveLength(1);
-
-  await check.getByRole("button", { name: "Use this draft" }).click();
+  if (screenshots)
+    await page.screenshot({ path: `${screenshots}/04-create-retry.png`, fullPage: true });
   await page.getByRole("button", { name: "Publish activity" }).click();
   await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
-  expect(calls.creates).toHaveLength(1);
+  expect(calls.creates).toHaveLength(2);
+  expect(calls.creates[0]).toEqual(calls.creates[1]);
+  expect(calls.keys[0]).toBeTruthy();
+  expect(calls.keys[0]).toEqual(calls.keys[1]);
   expect(calls.publishes).toEqual([{ version: 1, host_plays: true }]);
+});
+
+test("two tabs publish the same shared draft only once", async ({ page, context }) => {
+  const first = await mockBackend(page);
+  const other = await context.newPage();
+  const second = await mockBackend(other);
+  for (const tab of [page, other]) {
+    await tab.setViewportSize({ width: 1024, height: 900 });
+    await tab.route(`**/api/v1/activities/${draft.id}`, (route) =>
+      route.fulfill({ json: { ...draft, status: "published", version: 2 } }),
+    );
+  }
+  await page.goto("/create");
+  await fill(page);
+  await other.goto("/create");
+  await expect(other.getByLabel("Activity name")).toHaveValue("Friday doubles");
+  for (const tab of [page, other]) {
+    await tab.getByRole("button", { name: "Review activity" }).click();
+  }
+  await Promise.all(
+    [page, other].map((tab) => tab.getByRole("button", { name: "Publish activity" }).click()),
+  );
+  for (const tab of [page, other]) await expect(tab).toHaveURL(/\/a\/AbCdE12345$/);
+  expect(first.creates.length + second.creates.length).toBe(1);
+  expect(first.publishes.length + second.publishes.length).toBe(1);
 });
 
 test("signing out removes the create draft and the display settings from the device", async ({

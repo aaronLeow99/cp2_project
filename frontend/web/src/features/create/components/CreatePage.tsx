@@ -1,5 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { matchLocale } from "@gatherx/i18n";
 import { createSchema, type CreateValues } from "@gatherx/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -9,13 +8,23 @@ import { Button } from "../../../components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "../../../components/ui/sheet";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
-import { formatDateTime, toLocalInput } from "../../../lib/time";
+import { toLocalInput } from "../../../lib/time";
 import { useCategories } from "../../activities/api";
 import type { Profile } from "../../../lib/api";
 import { useRegions } from "../../onboarding/api";
 import { recommendKeys } from "../../recommend/api";
-import { CreateFailure, useVenues, type Activity } from "../api";
-import { clearDraft, EMPTY_VALUES, readDraft, writeDraft, type LocalDraft } from "../draft";
+import { CreateFailure, useVenues } from "../api";
+import { isCurrentAccount, privateKey } from "../../auth/session-cache";
+import {
+  clearDraft,
+  EMPTY_VALUES,
+  finishDraft,
+  readDraft,
+  readPublishedDraft,
+  withDraftLock,
+  writeDraft,
+  type LocalDraft,
+} from "../draft";
 import { createAndPublish, toInstant } from "../publish";
 import { IdeaAndPlace, SpotsAndFee } from "./CreateFields";
 import { CreatePreview, CreateSummary } from "./CreatePreview";
@@ -30,8 +39,7 @@ const PANEL =
  * form is kept on the device as the host types; one action creates the draft and publishes it.
  */
 export function CreatePage({ profile }: { profile: Profile }) {
-  const { t, i18n } = useAppTranslation();
-  const locale = matchLocale([i18n.language]);
+  const { t } = useAppTranslation();
   const client = useQueryClient();
   const navigate = useNavigate();
   const user = profile.id;
@@ -39,9 +47,10 @@ export function CreatePage({ profile }: { profile: Profile }) {
   const categories = useCategories();
   const regions = useRegions();
   const [stored, setStored] = useState<LocalDraft | null>(() => readDraft(user));
+  const [draftId, setDraftId] = useState(() => stored?.draftId ?? crypto.randomUUID());
   const [review, setReview] = useState(false);
   const [preview, setPreview] = useState(false);
-  const [drafts, setDrafts] = useState<Activity[] | null>(null);
+  const [unresolved, setUnresolved] = useState(false);
 
   const schema = useMemo(() => createSchema(() => new Date(), toInstant), []);
   const form = useForm<CreateValues>({
@@ -49,13 +58,24 @@ export function CreatePage({ profile }: { profile: Profile }) {
     defaultValues: stored?.values ?? EMPTY_VALUES,
   });
   const values = useWatch({ control: form.control }) as CreateValues;
-  const locked = Boolean(stored?.server);
+  const locked = Boolean(stored?.server || stored?.request);
   const venues = useVenues(user, values.area_id);
 
+  const dirty = form.formState.isDirty;
   // Keep the form on the device as the host types (one draft per account).
   useEffect(() => {
-    writeDraft(user, { ...readDraft(user), values });
-  }, [user, values]);
+    const current = readDraft(user);
+    if (
+      !dirty ||
+      current?.server ||
+      current?.pending ||
+      current?.request ||
+      (current?.draftId && current.draftId !== draftId) ||
+      readPublishedDraft(user, draftId)
+    )
+      return;
+    writeDraft(user, { draftId, values });
+  }, [user, values, dirty, draftId]);
 
   const previewButton = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
@@ -71,21 +91,36 @@ export function CreatePage({ profile }: { profile: Profile }) {
   }
 
   const save = (draft: LocalDraft) => {
-    writeDraft(user, draft);
+    if (!isCurrentAccount(client, user)) return;
+    if (draft.published && draft.server) finishDraft(user, draftId, draft.server);
+    else writeDraft(user, { ...draft, draftId });
     setStored(draft);
   };
 
   const publish = useMutation({
-    mutationFn: () => createAndPublish({ ...(stored ?? {}), values: form.getValues() }, save),
+    mutationFn: () =>
+      withDraftLock(user, () => {
+        const values = form.getValues();
+        const completed = readPublishedDraft(user, draftId);
+        if (completed)
+          return createAndPublish({ values, server: completed, published: true }, save);
+        const latest = readDraft(user);
+        const shared = latest && (!latest.draftId || latest.draftId === draftId) ? latest : stored;
+        const draft =
+          shared?.request || shared?.server || shared?.pending
+            ? { ...shared, values: { ...shared.values, host_plays: values.host_plays } }
+            : { values };
+        return createAndPublish(draft, save);
+      }),
     onSuccess: (outcome) => {
-      if (outcome.kind === "check") {
-        setDrafts(outcome.drafts);
+      if (!isCurrentAccount(client, user)) return;
+      if (outcome.kind === "unresolved") {
+        setUnresolved(true);
         return;
       }
-      clearDraft(user);
-      void client.invalidateQueries({ queryKey: ["activities"] });
-      void client.invalidateQueries({ queryKey: recommendKeys.list });
-      void client.invalidateQueries({ queryKey: ["venues"] });
+      void client.invalidateQueries({ queryKey: privateKey(user, "activities") });
+      void client.invalidateQueries({ queryKey: privateKey(user, ...recommendKeys.list) });
+      void client.invalidateQueries({ queryKey: privateKey(user, "venues") });
       void navigate(`/a/${outcome.activity.public_slug}`);
     },
     onError: (cause) => {
@@ -108,25 +143,23 @@ export function CreatePage({ profile }: { profile: Profile }) {
 
   function startOver() {
     clearDraft(user);
+    setDraftId(crypto.randomUUID());
     setStored(null);
-    setDrafts(null);
+    setUnresolved(false);
     publish.reset();
     form.reset(EMPTY_VALUES);
   }
 
-  function adoptDraft(draft: Activity) {
-    save({
-      values: form.getValues(),
-      server: { id: draft.id, version: draft.version, slug: draft.public_slug },
-    });
-    setDrafts(null);
+  function createAnyway() {
+    save({ values: form.getValues() });
+    setUnresolved(false);
+    setReview(false);
     publish.reset();
   }
 
-  function createAnyway() {
-    save({ values: form.getValues() });
-    setDrafts(null);
+  function openReview() {
     publish.reset();
+    setReview(true);
   }
 
   const category = categories.data?.find((item) => item.id === values.category_id);
@@ -166,10 +199,14 @@ export function CreatePage({ profile }: { profile: Profile }) {
           noValidate
           aria-labelledby="create-page-title"
           className="flex min-w-0 flex-col gap-6"
-          onSubmit={form.handleSubmit(() => {
-            publish.reset();
-            setReview(true);
-          })}
+          onSubmit={(event) => {
+            if (locked || stored?.pending) {
+              event.preventDefault();
+              openReview();
+            } else {
+              void form.handleSubmit(openReview)(event);
+            }
+          }}
         >
           <IdeaAndPlace
             form={form}
@@ -261,33 +298,13 @@ export function CreatePage({ profile }: { profile: Profile }) {
               {failure}
             </p>
           )}
-          {drafts && (
-            <section aria-labelledby="create-drafts" className="flex flex-col gap-3" role="alert">
+          {unresolved && (
+            <div className="flex flex-col gap-3" role="alert">
               <p>{t("activity:create.uncertain")}</p>
-              <h3 id="create-drafts" className="font-semibold">
-                {t("activity:create.drafts")}
-              </h3>
-              {drafts.length === 0 && (
-                <p className="text-sm text-text-muted">{t("activity:create.noDrafts")}</p>
-              )}
-              <ul className="flex flex-col gap-2">
-                {drafts.map((draft) => (
-                  <li key={draft.id} className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-sm">
-                      {t("activity:create.draftStarts", {
-                        when: formatDateTime(draft.starts_at, locale),
-                      })}
-                    </span>
-                    <Button variant="outline" size="sm" onClick={() => adoptDraft(draft)}>
-                      {t("activity:create.resume")}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
               <Button variant="ghost" size="sm" className="self-start" onClick={createAnyway}>
                 {t("activity:create.createAnyway")}
               </Button>
-            </section>
+            </div>
           )}
           <div className="flex flex-wrap justify-end gap-3">
             <Button variant="outline" disabled={publish.isPending} onClick={() => setReview(false)}>
@@ -295,7 +312,7 @@ export function CreatePage({ profile }: { profile: Profile }) {
             </Button>
             <Button
               loading={publish.isPending}
-              disabled={Boolean(drafts)}
+              disabled={unresolved}
               onClick={() => publish.mutate()}
             >
               {publish.isPending ? t("activity:create.publishing") : t("activity:create.publish")}

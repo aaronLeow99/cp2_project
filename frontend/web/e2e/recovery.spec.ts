@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { waitForFiniteAnimations } from "./animations";
 
 // Verification and recovery pages and the verification banner (T-W1.05), with a mocked backend.
 const profile = {
@@ -25,14 +26,7 @@ test.beforeEach(async ({ page }) => {
 async function expectNoAxeViolations(page: Page, width: number) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   // Let colour and opacity transitions finish, or axe measures a half-faded control.
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((item) => item.effect?.getComputedTiming().endTime !== Infinity)
-        .map((item) => item.finished),
-    ),
-  );
+  await waitForFiniteAnimations(page);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

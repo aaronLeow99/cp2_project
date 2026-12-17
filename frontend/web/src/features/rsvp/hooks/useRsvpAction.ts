@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
+import { useSession } from "../../auth/api";
+import { privateKey } from "../../auth/session-cache";
 import type { Schemas } from "../../../lib/api";
 import {
   acceptOffer,
@@ -34,6 +36,7 @@ export function useRsvpAction(
   attribution: JoinAttribution,
   newKey: () => string = () => crypto.randomUUID(),
 ) {
+  const account = useSession().data?.id;
   const queryClient = useQueryClient();
   const attempts = useRef<Partial<Record<"join" | "accept", string>>>({});
 
@@ -56,7 +59,11 @@ export function useRsvpAction(
 
   /** Refetches everything an action may have changed (also used when an offer runs out). */
   const refresh = () =>
-    Promise.all(AFFECTED.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    Promise.all(
+      AFFECTED.map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey: privateKey(account, ...queryKey) }),
+      ),
+    );
 
   const mutation = useMutation({
     mutationFn: (action: RsvpAction): Promise<RsvpView> => {

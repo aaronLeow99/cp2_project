@@ -15,7 +15,8 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
-import { register, sessionKeys, signIn, useSession } from "../api";
+import { register, signIn, useSession } from "../api";
+import { setBrowserSession } from "../session-cache";
 import { safeNext } from "../next";
 import { FieldError } from "../../../components/ui/field-error";
 import { AUTH_TITLE, TEXT_LINK } from "../../../components/ui/auth-typography";
@@ -54,7 +55,7 @@ function SignInForm({ carried, sessionPending, onError, onSwitch }: FormProps) {
     onError(null);
     try {
       const profile = await signIn(signInBody(values));
-      client.setQueryData(sessionKeys.session, profile);
+      setBrowserSession(client, profile);
     } catch (cause) {
       onError(errorKey(cause, "auth:error.generic"));
     }

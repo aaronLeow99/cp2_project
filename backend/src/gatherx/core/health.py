@@ -54,7 +54,13 @@ def ready(
         pass
     if db_status == redis_status == "ok":
         return Readiness()
-    return error_response(request, 503, "SERVICE_UNAVAILABLE", "Readiness checks failed", {
-        "db": db_status,
-        "redis": redis_status,
-    })
+    return error_response(
+        request,
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Readiness checks failed",
+        {
+            "db": db_status,
+            "redis": redis_status,
+        },
+    )

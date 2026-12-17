@@ -109,8 +109,9 @@ def test_seed_writes_realistic_rows_without_side_effects_and_reruns_cleanly(
     assert 45 <= first["activities"] <= 75
     assert first["rsvps"] > first["activities"]
     assert (first["outbox"], first["tasks"]) == (0, 0)
-    rows = conn.execute(
-        text("""
+    rows = (
+        conn.execute(
+            text("""
         SELECT a.title, a.fee_minor_units, a.status, lower(a.time_range) AS starts,
             a.max_players, a.public_slug, c.code, r.level,
             (SELECT count(*) FROM rsvps x WHERE x.activity_id = a.id
@@ -120,15 +121,16 @@ def test_seed_writes_realistic_rows_without_side_effects_and_reruns_cleanly(
         JOIN venues v ON v.id = a.venue_id
         JOIN regions r ON r.id = v.area_id
     """)
-    ).mappings().all()
+        )
+        .mappings()
+        .all()
+    )
     assert all(row["status"] == "published" for row in rows)
     assert all(row["level"] == "area" for row in rows)
     assert all(row["taken"] <= row["max_players"] for row in rows)
     assert all(re.fullmatch(r"[0-9A-Za-z]{10}", row["public_slug"]) for row in rows)
     tomorrow = datetime(2026, 12, 12, tzinfo=UTC) - timedelta(hours=8)
-    assert all(
-        tomorrow <= row["starts"] < tomorrow + timedelta(days=22) for row in rows
-    )
+    assert all(tomorrow <= row["starts"] < tomorrow + timedelta(days=22) for row in rows)
     pilot = sum(row["code"] in {"badminton", "futsal", "board-games"} for row in rows)
     assert pilot / len(rows) > 0.45
     assert {row["fee_minor_units"] for row in rows} & {0}
@@ -138,22 +140,28 @@ def test_seed_writes_realistic_rows_without_side_effects_and_reruns_cleanly(
     ).scalar_one()
     assert owner_bookings == 2
     # Every demo account holds `participant`, hosts included (owner, 2026-12-17).
-    assert conn.execute(
-        text("""
+    assert (
+        conn.execute(
+            text("""
         SELECT count(*) FROM users u WHERE u.email LIKE :demo AND NOT EXISTS (
             SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'participant')
     """),
-        {"demo": f"%@{seed_demo.DEMO_DOMAIN}"},
-    ).scalar_one() == 0
+            {"demo": f"%@{seed_demo.DEMO_DOMAIN}"},
+        ).scalar_one()
+        == 0
+    )
     # Each venue's creator is its activities' host (the 0018 rule); unused venues have none.
-    assert conn.execute(
-        text("""
+    assert (
+        conn.execute(
+            text("""
         SELECT count(*) FROM venues v WHERE v.id = ANY(:ids) AND v.created_by IS DISTINCT FROM (
             SELECT a.organiser_id FROM activities a WHERE a.venue_id = v.id
             ORDER BY a.created_at, a.id LIMIT 1)
     """),
-        {"ids": [seed_demo.demo_venue_id(name) for name, *_ in seed_demo.VENUES]},
-    ).scalar_one() == 0
+            {"ids": [seed_demo.demo_venue_id(name) for name, *_ in seed_demo.VENUES]},
+        ).scalar_one()
+        == 0
+    )
     usernames = conn.execute(
         text("SELECT username FROM users WHERE email LIKE :demo"),
         {"demo": f"%@{seed_demo.DEMO_DOMAIN}"},
@@ -163,15 +171,19 @@ def test_seed_writes_realistic_rows_without_side_effects_and_reruns_cleanly(
     _seed(conn)
     second = _counts(conn)
     assert second == {**first, "rsvps": second["rsvps"]}
-    assert conn.execute(
-        text("SELECT count(*) FROM rsvps WHERE user_id = :id"), {"id": owner}
-    ).scalar_one() == 0
+    assert (
+        conn.execute(
+            text("SELECT count(*) FROM rsvps WHERE user_id = :id"), {"id": owner}
+        ).scalar_one()
+        == 0
+    )
 
     with Session(bind=conn) as session:
         seed_demo.reset(session)
         session.commit()
     after = _counts(conn)
     assert (after["users"], after["activities"], after["venues"], after["rsvps"]) == (0, 0, 0, 0)
-    assert conn.execute(
-        text("SELECT count(*) FROM users WHERE id = :id"), {"id": owner}
-    ).scalar_one() == 1
+    assert (
+        conn.execute(text("SELECT count(*) FROM users WHERE id = :id"), {"id": owner}).scalar_one()
+        == 1
+    )

@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
@@ -46,7 +46,9 @@ class RsvpUpdated(_Envelope):
 
 ActivityEvent = ActivityUpdated | ActivityCancelled | RsvpUpdated
 _DiscriminatedEvent = Annotated[ActivityEvent, Field(discriminator="event_type")]
-_event: TypeAdapter[ActivityEvent] = TypeAdapter(_DiscriminatedEvent)
+# Pydantic consumes the discriminator metadata at runtime. The cast only narrows the
+# constructor's static type to the union its validators return.
+_event = TypeAdapter(cast(type[ActivityEvent], _DiscriminatedEvent))
 
 
 def parse_activity_event(raw: object, activity_id: UUID) -> ActivityEvent | None:

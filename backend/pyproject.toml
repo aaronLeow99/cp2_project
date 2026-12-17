@@ -42,6 +42,14 @@ markers = ["integration: requires PostgreSQL and Redis"]
 target-version = "py314"
 line-length = 100
 
+[tool.ruff.format]
+# Already merged migrations are immutable. New revisions remain in the format check.
+exclude = [
+    "database/migrations/versions/000[1-9]_*.py",
+    "database/migrations/versions/001[0-9]_*.py",
+    "database/migrations/versions/0020_*.py",
+]
+
 [tool.ruff.lint]
 select = ["E", "F", "I"]
 

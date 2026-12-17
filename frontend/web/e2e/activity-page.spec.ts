@@ -199,6 +199,106 @@ const bar = (page: Page) => page.getByRole("region", { name: "Your place" });
 const toast = (page: Page, role: "status" | "alert", text: string) =>
   page.locator(`[role="${role}"]`).filter({ hasText: text });
 
+test("switching accounts clears both tabs even when a private response arrives late", async ({
+  page,
+  context,
+}) => {
+  const second = await context.newPage();
+  const visitor = {
+    ...profile,
+    id: "00000000-0000-4000-8000-000000000009",
+    username: "visitor",
+    email: "visitor@example.com",
+    display_name: "Visitor",
+  };
+  let account: typeof profile | null = profile;
+  const member = MEMBER;
+  const note = "Private payment instructions";
+  const lateSlug = "Game2abcde";
+  let finishOld = () => {};
+  const held = new Promise<void>((resolve) => {
+    finishOld = resolve;
+  });
+  for (const tab of [page, second]) {
+    await tab.setViewportSize({ width: 1440, height: 900 });
+    await mockBackend(tab, member);
+    await tab.route("**/api/v1/users/me", (route) =>
+      account ? route.fulfill({ json: account }) : route.fulfill({ status: 401, json: {} }),
+    );
+    await tab.route("**/api/v1/activities/Game*abcde", async (route) => {
+      const isMember = account?.id === profile.id;
+      const response = {
+        ...activity(isMember ? member : VISITOR),
+        payment_note: isMember ? note : null,
+      };
+      if (tab === page && isMember && route.request().url().endsWith(lateSlug)) await held;
+      await route.fulfill({ json: response });
+    });
+    await tab.route("**/api/v1/recommendations", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              impression_id: null,
+              position: 1,
+              activity: {
+                ...activity(VISITOR),
+                public_slug: lateSlug,
+                title: "Late response activity",
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await tab.route("**/api/v1/auth/logout", (route) => {
+      account = null;
+      return route.fulfill({ status: 204 });
+    });
+    await tab.route("**/api/v1/auth/refresh", (route) => route.fulfill({ status: 401 }));
+    await tab.route("**/api/v1/auth/login", (route) => {
+      account = visitor;
+      return route.fulfill({ status: 204 });
+    });
+    await tab.goto("/a/Game1abcde");
+    await expect(tab.getByText(ADDRESS)).toBeVisible();
+    await expect(tab.getByText(note)).toBeVisible();
+  }
+  const screenshots = process.env.REVIEW_W3_SCREENSHOTS_DIR;
+  if (screenshots) await page.screenshot({ path: `${screenshots}/01-member.png`, fullPage: true });
+  await page.getByRole("link", { name: "For You", exact: true }).click();
+  await Promise.all([
+    page.waitForRequest((request) => request.url().endsWith(`/api/v1/activities/${lateSlug}`)),
+    page.getByRole("link", { name: /Late response activity/ }).click(),
+  ]);
+  await second.getByRole("button", { name: /Ada Lovelace/ }).click();
+  await second.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByText(ADDRESS)).toHaveCount(0);
+  await second.getByLabel("Email or username").fill("visitor@example.com");
+  await second.getByLabel("Password").fill("correct horse battery");
+  await second.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/a/${lateSlug}$`));
+  const oldResponse = page.waitForResponse(
+    async (response) =>
+      response.url().endsWith(`/api/v1/activities/${lateSlug}`) &&
+      (await response.json()).payment_note === note,
+  );
+  finishOld();
+  await oldResponse;
+  // The request started under the old account key. Its data must stay invisible.
+  await expect(page.getByText("The address is shown once you have a place.")).toBeVisible();
+  for (const tab of [page, second]) {
+    if (tab === second) await tab.goto("/a/Game1abcde");
+    await expect(tab.getByText(ADDRESS)).toHaveCount(0);
+    await expect(tab.getByRole("link", { name: /Maps/ })).toHaveCount(0);
+    await expect(tab.getByText(note)).toHaveCount(0);
+    await expect(tab.getByText(profile.email)).toHaveCount(0);
+    await expect(tab.getByRole("button", { name: "Leave" })).toHaveCount(0);
+  }
+  if (screenshots) await page.screenshot({ path: `${screenshots}/02-visitor.png`, fullPage: true });
+});
+
 test("a For You card opens the activity page, and a reload keeps it", async ({ page }) => {
   await mockBackend(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -352,11 +452,13 @@ test("a member leaves by keyboard: the dialog asks first and focus comes back", 
 });
 
 test("an offer counts down, and at zero says it ended and refetches", async ({ page }) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
   const world: World = {
     role: "offered",
     actions: ["accept_offer", "decline_offer"],
     rsvpStatus: "offered",
-    offerUntil: new Date(Date.now() + 5_000).toISOString(),
+    offerUntil: new Date(now + 60_000).toISOString(),
   };
   await mockBackend(page, world);
   let reads = 0;
@@ -364,9 +466,10 @@ test("an offer counts down, and at zero says it ended and refetches", async ({ p
     if (request.url().endsWith("/api/v1/activities/Game1abcde")) reads += 1;
   });
   await page.goto("/a/Game1abcde");
-  await expect(page.getByRole("timer")).toHaveText(/^0:0\d left to accept$/);
+  await expect(page.getByRole("timer")).toHaveText(/^[01]:\d{2} left to accept$/);
   await expect(page.getByRole("button", { name: "Accept spot" })).toBeVisible();
   const before = reads;
+  await page.clock.fastForward(60_000);
   // The server's expiry job has not run yet, so the refetch still says "offered": the page says
   // the offer ended and hides its buttons, and never guesses what happened next.
   await expect(page.getByText("This offer has ended. Checking your place…")).toBeVisible({
@@ -475,9 +578,13 @@ test("the host sees no buttons until T-W3.03; an unverified visitor gets the ver
     rsvpStatus: null,
   });
   await page.reload();
-  await expect(bar(page).getByText("Verify your email to join")).toBeVisible();
-  await page.getByRole("link", { name: "Verify your email" }).click();
+  const footer = bar(page);
+  await expect(footer.getByText("Verify your email to join")).toBeVisible();
+  const verify = footer.getByRole("link", { name: "Verify your email" });
+  await expect(verify).toHaveAttribute("href", "/verify-email");
+  await verify.click();
   await expect(page).toHaveURL(/\/verify-email$/);
+  await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible();
 });
 
 test("registration closed, cancelled and full each say so, with no disabled button", async ({

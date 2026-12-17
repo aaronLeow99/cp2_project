@@ -10,17 +10,26 @@ import {
 import { resetDisplay } from "../../lib/display";
 import { AppError } from "../../lib/errors";
 import { clearAllDrafts } from "../create/draft-keys";
+import { clearPrivateQueries, sessionKeys, setBrowserSession } from "./session-cache";
+export { sessionKeys } from "./session-cache";
 
 export { restoreSession, type Profile } from "../../lib/api";
 
 /** The signed-in profile, shared by the guards, the shell and the sign-in page. */
-export const sessionKeys = { session: ["auth", "session"] as const };
 
 /** The signed-in profile, or null when signed out (refreshes the session once if needed). */
 export function useSession() {
+  const client = useQueryClient();
   return useQuery({
     queryKey: sessionKeys.session,
-    queryFn: () => restoreSession(),
+    queryFn: async ({ signal }) => {
+      const profile = await restoreSession();
+      const previous = client.getQueryData<Profile | null>(sessionKeys.session);
+      if (!signal.aborted && previous?.id !== profile?.id) {
+        clearPrivateQueries(client);
+      }
+      return profile;
+    },
     staleTime: 60_000,
   });
 }
@@ -35,9 +44,7 @@ export function useSignOut() {
   return useMutation({
     mutationFn: signOut,
     onSuccess: () => {
-      // Update the session in place: clear() would detach the guards still watching it.
-      client.setQueryData(sessionKeys.session, null);
-      client.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionKeys.session[0] });
+      setBrowserSession(client, null);
       resetDisplay();
       clearAllDrafts();
     },

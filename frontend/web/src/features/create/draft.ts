@@ -1,4 +1,5 @@
 import { createValues, type CreateValues } from "@gatherx/schemas";
+import type { Schemas } from "../../lib/api";
 import { DRAFT_PREFIX } from "./draft-keys";
 
 /** The fields of a fresh form. */
@@ -27,14 +28,18 @@ export const EMPTY_VALUES: CreateValues = {
 /**
  * One create draft per account on this device (T-W3.01). `server` is the draft activity once
  * the API has created it: from then on the page publishes that draft instead of creating another.
- * `pending` marks a create request that got no clear answer, so the next attempt checks the
- * user's drafts first.
+ * An unanswered create preserves its original key and request body for replay.
  */
 export interface LocalDraft {
   values: CreateValues;
-  server?: { id: string; version: number; slug: string };
+  draftId?: string;
+  server?: ServerDraft;
   pending?: boolean;
+  request?: { key: string; body: Schemas["ActivityCreate"] };
+  published?: boolean;
 }
+
+type ServerDraft = { id: string; version: number; slug: string };
 
 const key = (user: string) => `${DRAFT_PREFIX}${user}`;
 
@@ -54,6 +59,10 @@ export function readDraft(user: string): LocalDraft | null {
           ? server
           : undefined,
       pending: saved.pending === true,
+      ...(typeof saved.draftId === "string" ? { draftId: saved.draftId } : {}),
+      ...(typeof saved.request?.key === "string" && saved.request.body
+        ? { request: saved.request }
+        : {}),
     };
   } catch {
     return null;
@@ -63,6 +72,36 @@ export function readDraft(user: string): LocalDraft | null {
 function hasAllFields(values: unknown): boolean {
   if (typeof values !== "object" || values === null) return false;
   return Object.keys(createValues.shape).every((field) => field in values);
+}
+
+const completedKey = (user: string) => `${DRAFT_PREFIX}published.${user}`;
+
+export function readPublishedDraft(user: string, draftId: string): ServerDraft | undefined {
+  try {
+    const raw = localStorage.getItem(completedKey(user));
+    if (!raw) return undefined;
+    const saved = JSON.parse(raw) as { draftId?: string; server?: ServerDraft };
+    return saved.draftId === draftId && typeof saved.server?.id === "string"
+      ? saved.server
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Retain only the last completed draft's identity for a second tab waiting to submit it. */
+export function finishDraft(user: string, draftId: string, server: ServerDraft) {
+  try {
+    localStorage.setItem(completedKey(user), JSON.stringify({ draftId, server }));
+  } catch {
+    // A locally blocked store cannot share the result between tabs.
+  }
+  if (readDraft(user)?.draftId === draftId) clearDraft(user);
+}
+
+/** Serialize submissions of the same account's local draft across tabs. */
+export function withDraftLock<T>(user: string, submit: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request(key(user), submit) : submit();
 }
 
 export function writeDraft(user: string, draft: LocalDraft): void {

@@ -2,7 +2,6 @@ import { activityTimes, createSchema, feeMinorUnits, type CreateValues } from "@
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { server } from "../../test/server";
-import { CreateFailure } from "./api";
 import { clearDraft, EMPTY_VALUES, readDraft, writeDraft, type LocalDraft } from "./draft";
 import { createAndPublish, placeLine, toInstant } from "./publish";
 
@@ -121,7 +120,13 @@ describe("device draft", () => {
   });
 });
 
-type Calls = { venues: unknown[]; creates: unknown[]; publishes: unknown[]; reads: number };
+type Calls = {
+  venues: unknown[];
+  creates: unknown[];
+  keys: (string | null)[];
+  publishes: unknown[];
+  reads: number;
+};
 
 function backend({
   create = "ok",
@@ -132,7 +137,7 @@ function backend({
   publish?: "ok" | "lost" | "stale" | "overlap";
   afterPublish?: "draft" | "published";
 } = {}): Calls {
-  const calls: Calls = { venues: [], creates: [], publishes: [], reads: 0 };
+  const calls: Calls = { venues: [], creates: [], keys: [], publishes: [], reads: 0 };
   const activity = { id: "act-1", version: 1, public_slug: "AbCdE12345", status: "draft" };
   server.use(
     http.post("*/api/v1/venues", async ({ request }) => {
@@ -146,7 +151,8 @@ function backend({
     }),
     http.post("*/api/v1/activities", async ({ request }) => {
       calls.creates.push(await request.json());
-      if (create === "lost") return HttpResponse.error();
+      calls.keys.push(request.headers.get("Idempotency-Key"));
+      if (create === "lost" && calls.keys.length === 1) return HttpResponse.error();
       return HttpResponse.json(activity, { status: 201 });
     }),
     http.post("*/api/v1/activities/act-1/publish", async ({ request }) => {
@@ -166,15 +172,6 @@ function backend({
           : { ...activity, version: 3 },
       );
     }),
-    http.get("*/api/v1/activities", () =>
-      HttpResponse.json({
-        items: [
-          { ...activity, title: "friday doubles ", starts_at: "2026-12-18T12:00:00Z" },
-          { ...activity, id: "other", title: "Other", starts_at: "2026-12-18T12:00:00Z" },
-        ],
-        next_cursor: null,
-      }),
-    ),
   );
   return calls;
 }
@@ -212,6 +209,7 @@ describe("createAndPublish", () => {
     expect(saved.map((draft) => [draft.pending, draft.server?.id])).toEqual([
       [true, undefined],
       [undefined, "act-1"],
+      [undefined, "act-1"],
     ]);
   });
 
@@ -222,17 +220,27 @@ describe("createAndPublish", () => {
     expect(calls.creates[0]).toMatchObject({ venue_id: "venue-mine" });
   });
 
-  it("never creates twice after a create got no answer", async () => {
+  it("replays the exact create request after losing its response", async () => {
     const calls = backend({ create: "lost" });
     const { saved, save } = recorder();
-    const lost = await createAndPublish({ values: VALID }, save).catch((cause: unknown) => cause);
-    expect(lost).toBeInstanceOf(CreateFailure);
-    expect((lost as CreateFailure).uncertain).toBe(true);
-    expect(saved.at(-1)).toEqual({ values: VALID, pending: true });
+    await expect(createAndPublish({ values: VALID }, save)).rejects.toMatchObject({
+      uncertain: true,
+    });
+    const pending = saved.at(-1)!;
+    expect(pending).toMatchObject({ values: VALID, pending: true });
+    expect(await createAndPublish(pending, save)).toMatchObject({ kind: "published" });
+    expect(calls.keys).toEqual([pending.request?.key, pending.request?.key]);
+    expect(calls.creates).toEqual([pending.request?.body, pending.request?.body]);
+    expect(calls.venues).toHaveLength(1);
+  });
 
-    const next = await createAndPublish({ values: VALID, pending: true }, save);
-    expect(calls.creates).toHaveLength(1);
-    expect(next).toMatchObject({ kind: "check", drafts: [{ id: "act-1" }] });
+  it("keeps older unidentifiable submissions for an explicit retry", async () => {
+    const calls = backend();
+    const { save } = recorder();
+    expect(await createAndPublish({ values: VALID, pending: true }, save)).toEqual({
+      kind: "unresolved",
+    });
+    expect(calls.creates).toEqual([]);
   });
 
   it("settles a publish with no answer by reading the draft", async () => {

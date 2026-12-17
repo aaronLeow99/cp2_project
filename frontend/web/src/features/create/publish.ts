@@ -5,7 +5,6 @@ import {
   createDraft,
   CreateFailure,
   createVenue,
-  matchingDrafts,
   publishDraft,
   readActivity,
   type Activity,
@@ -18,7 +17,7 @@ export const toInstant = (date: string, time: string) => fromLocalInput(`${date}
 export type PublishOutcome =
   | { kind: "published"; activity: Activity }
   /** An earlier create got no clear answer: these drafts may be it. Nothing was sent. */
-  | { kind: "check"; drafts: Activity[] };
+  | { kind: "unresolved" };
 
 /** The POST /activities body for valid form values. */
 export function activityBody(values: CreateValues, venueId: string): Schemas["ActivityCreate"] {
@@ -44,49 +43,49 @@ export function activityBody(values: CreateValues, venueId: string): Schemas["Ac
   };
 }
 
-/**
- * Creates the draft if the device has none yet, then publishes it (one UI action, T-W3.01).
- * `save` stores each step on the device first, so a failure can retry the same server draft:
- * - before create, the draft is marked pending; a create with no clear answer stays pending,
- *   and the next attempt lists the user's matching drafts instead of creating a second one;
- * - after create, the server id and version are kept and the form is locked;
- * - a publish that fails for another reason (no clear answer, a stale version) is settled by
- *   reading the draft: published means done; otherwise the current version is kept for a retry.
- */
+/** Persist the exact request before sending it. A retry can outlive this page or tab. */
 export async function createAndPublish(
   draft: LocalDraft,
   save: (draft: LocalDraft) => void,
 ): Promise<PublishOutcome> {
   const { values } = draft;
-  let server = draft.server;
+  let { server, request } = draft;
+  if (server && draft.published) {
+    return { kind: "published", activity: await readActivity(server.id) };
+  }
   if (!server) {
-    if (draft.pending) return { kind: "check", drafts: await matchingDrafts(values.title) };
-    const venueId =
-      values.venue_id ||
-      (
-        await createVenue({
-          area_id: values.area_id,
-          name: values.venue.trim(),
-          address: values.address.trim(),
-        })
-      ).id;
-    const body = activityBody(values, venueId);
-    save({ values, pending: true });
+    if (draft.pending && !request) return { kind: "unresolved" };
+    if (!request) {
+      const venueId =
+        values.venue_id ||
+        (
+          await createVenue({
+            area_id: values.area_id,
+            name: values.venue.trim(),
+            address: values.address.trim(),
+          })
+        ).id;
+      request = { key: crypto.randomUUID(), body: activityBody(values, venueId) };
+    }
+    save({ values, request, pending: true });
     let created: Activity;
     try {
-      created = await createDraft(body);
+      created = await createDraft(request.body, request.key);
     } catch (cause) {
       if (!(cause instanceof CreateFailure && cause.uncertain)) save({ values });
       throw cause;
     }
     server = { id: created.id, version: created.version, slug: created.public_slug };
+    if (created.status === "published") {
+      save({ values, server, published: true });
+      return { kind: "published", activity: created };
+    }
     save({ values, server });
   }
   try {
-    return {
-      kind: "published",
-      activity: await publishDraft(server.id, server.version, values.host_plays),
-    };
+    const activity = await publishDraft(server.id, server.version, values.host_plays);
+    save({ values, server, published: true });
+    return { kind: "published", activity };
   } catch (cause) {
     const settled =
       cause instanceof CreateFailure &&
@@ -94,9 +93,10 @@ export async function createAndPublish(
       cause.code !== "EMAIL_NOT_VERIFIED";
     if (!settled) throw cause;
     const current = await readActivity(server.id);
-    if (current.status === "published") return { kind: "published", activity: current };
-    // Not published: keep the current version, so pressing Publish again sends it.
-    save({ values, server: { ...server, version: current.version } });
+    const latest = { ...server, version: current.version };
+    const published = current.status === "published";
+    save({ values, server: latest, published });
+    if (published) return { kind: "published", activity: current };
     throw cause;
   }
 }
