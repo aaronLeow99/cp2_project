@@ -63,9 +63,9 @@ def _socket_token(socket: WebSocket) -> str:
 def _membership(activity_id: UUID, token: str) -> Member:
     user_id = decode_access_token(token, get_signing_key())
     with Session(get_engine()) as session:
-        roles = get_account_roles(session, user_id)
+        get_account_roles(session, user_id)  # Reject inactive accounts before authorizing a socket.
         organiser = is_activity_owner(session, activity_id, user_id)
-        seat = "participant" in roles and has_activity_seat(session, activity_id, user_id)
+        seat = has_activity_seat(session, activity_id, user_id)
     return Member(user_id, organiser, seat)
 
 

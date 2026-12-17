@@ -468,6 +468,11 @@ def test_websocket_handshake_and_rsvp_privacy(
                 assert delivered["event_type"] == kind
                 assert delivered["event_version"] == 1
 
+    # A legacy organiser account still has access through a live offer on someone else's activity.
+    schedule.conn.execute(
+        text("UPDATE user_roles SET role = 'organiser' WHERE user_id = :id"),
+        {"id": schedule.users[2]},
+    )
     # Do not run expiry. An offer remains in the allocation state but loses access at its deadline.
     headers = schedule.headers(2)
     with schedule.client.websocket_connect(path, headers=headers) as socket:
