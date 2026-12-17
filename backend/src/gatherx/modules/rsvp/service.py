@@ -577,10 +577,19 @@ def reminder_recipient(
 def viewer_rsvps(
     session: Session, user_id: UUID, activity_ids: Sequence[UUID]
 ) -> dict[UUID, ViewerRsvp]:
-    """The user's active RSVP per activity, for `ActivityView.viewer` (T-W3.02)."""
+    """The user's active RSVP per activity, for `ActivityView.viewer` (T-W3.02).
+
+    A waitlisted RSVP carries its queue position, computed now (owner, 2026-12-17).
+    """
+    rsvps = repository.active_rsvps_of(session, user_id, activity_ids)
+    positions = repository.waitlist_positions(
+        session, [rsvp.id for rsvp in rsvps if rsvp.status == RsvpStatus.WAITLISTED]
+    )
     return {
-        rsvp.activity_id: ViewerRsvp.model_validate(rsvp, from_attributes=True)
-        for rsvp in repository.active_rsvps_of(session, user_id, activity_ids)
+        rsvp.activity_id: ViewerRsvp.model_validate(rsvp, from_attributes=True).model_copy(
+            update={"position": positions.get(rsvp.id)}
+        )
+        for rsvp in rsvps
     }
 
 

@@ -1559,6 +1559,8 @@ export interface components {
             id: string;
             /** Offer Expires At */
             offer_expires_at: string | null;
+            /** Position */
+            position?: number | null;
             /**
              * Queued At
              * Format: date-time

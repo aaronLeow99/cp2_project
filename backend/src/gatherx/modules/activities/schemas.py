@@ -199,6 +199,8 @@ class ViewerRsvp(BaseModel):
     version: int
     queued_at: datetime
     offer_expires_at: datetime | None
+    # Place in the waitlist, 1 first, while waitlisted; null otherwise (additive, T-W3.02).
+    position: int | None = None
 
 
 class ActivityViewer(BaseModel):

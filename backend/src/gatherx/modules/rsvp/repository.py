@@ -17,7 +17,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
@@ -399,6 +399,31 @@ def clear_join_attribution(session: Session, user_id: UUID) -> None:
         .values(source=None, impression_id=None)
         .execution_options(synchronize_session=False)
     )
+
+
+def waitlist_positions(session: Session, rsvp_ids: Sequence[UUID]) -> dict[UUID, int]:
+    """Each waitlisted RSVP's place in its queue, 1 first, in offer order (queued_at, id).
+
+    Computed when read, so it moves up as soon as someone ahead leaves or is offered a place.
+    """
+    if not rsvp_ids:
+        return {}
+    ahead = aliased(Rsvp)
+    rows = session.execute(
+        select(Rsvp.id, func.count(ahead.id) + 1)
+        .select_from(Rsvp)
+        .outerjoin(
+            ahead,
+            and_(
+                ahead.activity_id == Rsvp.activity_id,
+                ahead.status == RsvpStatus.WAITLISTED,
+                tuple_(ahead.queued_at, ahead.id) < tuple_(Rsvp.queued_at, Rsvp.id),
+            ),
+        )
+        .where(Rsvp.id.in_(rsvp_ids), Rsvp.status == RsvpStatus.WAITLISTED)
+        .group_by(Rsvp.id)
+    )
+    return {rsvp_id: int(position) for rsvp_id, position in rows.tuples()}
 
 
 def active_rsvps_of(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> list[Rsvp]:

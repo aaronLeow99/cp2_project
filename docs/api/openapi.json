@@ -2358,6 +2358,17 @@
             ],
             "title": "Offer Expires At"
           },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
           "queued_at": {
             "format": "date-time",
             "title": "Queued At",

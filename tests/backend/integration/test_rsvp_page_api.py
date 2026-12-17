@@ -30,7 +30,7 @@ pytestmark = [
     ),
 ]
 
-HOST, ADA, BEN, CAI = range(4)
+HOST, ADA, BEN, CAI, DAN = range(5)
 
 
 @dataclass
@@ -153,7 +153,7 @@ class World:
 @pytest.fixture
 def world() -> Iterator[World]:
     secret = token_urlsafe(48)
-    users = [uuid4() for _ in range(4)]
+    users = [uuid4() for _ in range(5)]
     venue = uuid4()
     with Session(get_engine()) as session, session.begin():
         category = session.scalars(select(Category.id).where(Category.code == "futsal")).one()
@@ -303,6 +303,23 @@ def test_viewer_roles_and_actions_follow_the_booking(world: World) -> None:
     assert viewer["rsvp"]["offer_expires_at"] is not None
     # ADA left; the seat is offered and the waitlist has room again.
     assert world.viewer(ADA, activity)["actions"] == ["join_waitlist"]
+
+
+def test_waitlist_position_is_computed_when_read(world: World) -> None:
+    activity = world.activity(max_players=1, waitlist=3)
+    member = world.join(ADA, activity).json()
+    assert world.viewer(ADA, activity)["rsvp"]["position"] is None
+    first = world.join(BEN, activity).json()
+    world.join(DAN, activity)
+    assert world.viewer(BEN, activity)["rsvp"]["position"] == 1
+    assert world.viewer(DAN, activity)["rsvp"]["position"] == 2
+    # Someone ahead leaves the waitlist: the next read moves DAN up.
+    assert world.leave(BEN, first).status_code == 200
+    assert world.viewer(DAN, activity)["rsvp"]["position"] == 1
+    # The seat frees and DAN is offered it: an offer has no queue position.
+    assert world.leave(ADA, member).status_code == 200
+    viewer = world.viewer(DAN, activity)
+    assert (viewer["role"], viewer["rsvp"]["position"]) == ("offered", None)
 
 
 def test_viewer_is_in_lists_too(world: World) -> None:
