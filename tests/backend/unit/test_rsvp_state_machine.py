@@ -23,14 +23,8 @@ MINUTE = timedelta(minutes=1)
 
 @pytest.mark.parametrize("previous", [None, RsvpStatus.CANCELLED])
 def test_join_uses_a_seat_then_waitlist(previous: RsvpStatus | None) -> None:
-    assert (
-        join_status(previous, seats_remaining=1, waiting=0, waitlist_capacity=1)
-        == "confirmed"
-    )
-    assert (
-        join_status(previous, seats_remaining=0, waiting=0, waitlist_capacity=1)
-        == "waitlisted"
-    )
+    assert join_status(previous, seats_remaining=1, waiting=0, waitlist_capacity=1) == "confirmed"
+    assert join_status(previous, seats_remaining=0, waiting=0, waitlist_capacity=1) == "waitlisted"
     with pytest.raises(ActivityFull):
         join_status(previous, seats_remaining=0, waiting=0, waitlist_capacity=0)
     with pytest.raises(WaitlistFull):
@@ -51,21 +45,14 @@ def test_offer_deadline_uses_two_hours_or_the_activity_cutoff() -> None:
 
 def test_inv05_accepts_only_before_the_offer_deadline() -> None:
     deadline = NOW + MINUTE
-    assert (
-        transition(RsvpStatus.WAITLISTED, RsvpEvent.OFFER, NOW, deadline=deadline)
-        == "offered"
-    )
-    assert (
-        transition(RsvpStatus.OFFERED, RsvpEvent.ACCEPT, NOW, deadline=deadline)
-        == "confirmed"
-    )
+    assert transition(RsvpStatus.WAITLISTED, RsvpEvent.OFFER, NOW, deadline=deadline) == "offered"
+    assert transition(RsvpStatus.OFFERED, RsvpEvent.ACCEPT, NOW, deadline=deadline) == "confirmed"
     with pytest.raises(OfferExpired):
         transition(RsvpStatus.OFFERED, RsvpEvent.ACCEPT, deadline, deadline=deadline)
     with pytest.raises(InvalidRsvpTransition):
         transition(RsvpStatus.OFFERED, RsvpEvent.EXPIRE, NOW, deadline=deadline)
     assert (
-        transition(RsvpStatus.OFFERED, RsvpEvent.EXPIRE, deadline, deadline=deadline)
-        == "expired"
+        transition(RsvpStatus.OFFERED, RsvpEvent.EXPIRE, deadline, deadline=deadline) == "expired"
     )
     with pytest.raises(OfferExpired):
         transition(RsvpStatus.EXPIRED, RsvpEvent.ACCEPT, deadline)

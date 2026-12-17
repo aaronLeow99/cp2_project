@@ -27,7 +27,10 @@ def test_health_and_migrated_database() -> None:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
             ScriptDirectory.from_config(Config("backend/alembic.ini")).get_current_head()
         )
-        extensions = conn.execute(text(
-            "SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'btree_gist', 'pg_trgm')"
-        )).scalars()
+        extensions = conn.execute(
+            text(
+                "SELECT extname FROM pg_extension "
+                "WHERE extname IN ('postgis', 'btree_gist', 'pg_trgm')"
+            )
+        ).scalars()
         assert set(extensions) == {"postgis", "btree_gist", "pg_trgm"}

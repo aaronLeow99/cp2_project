@@ -52,52 +52,119 @@ HOSTS = [
     ("jasmine_lee", "Jasmine Lee", "my-kl-bukit-jalil"),
 ]
 PLAYERS = [
-    "Nur Aina", "Kelvin Chong", "Priya Subramaniam", "Faiz Iskandar", "Wong Mei Ling",
-    "Daniel Chua", "Aisyah Zulkifli", "Vinod Kumar", "Joanne Teh", "Irfan Zakaria",
-    "Samantha Lau", "Muthu Krishnan", "Nadia Ismail", "Brandon Goh", "Chan Hui Min",
-    "Syafiq Rosli", "Deepa Nair", "Marcus Chia", "Farah Hanim", "Lee Jun Hao",
-    "Shalini Devi", "Azri Hamdan", "Rachel Khoo", "Haziq Azman", "Evelyn Ng",
-    "Ganesh Pillai", "Izzati Rahim", "Low Wei Xiang", "Melissa Anthony", "Zul Fikri",
+    "Nur Aina",
+    "Kelvin Chong",
+    "Priya Subramaniam",
+    "Faiz Iskandar",
+    "Wong Mei Ling",
+    "Daniel Chua",
+    "Aisyah Zulkifli",
+    "Vinod Kumar",
+    "Joanne Teh",
+    "Irfan Zakaria",
+    "Samantha Lau",
+    "Muthu Krishnan",
+    "Nadia Ismail",
+    "Brandon Goh",
+    "Chan Hui Min",
+    "Syafiq Rosli",
+    "Deepa Nair",
+    "Marcus Chia",
+    "Farah Hanim",
+    "Lee Jun Hao",
+    "Shalini Devi",
+    "Azri Hamdan",
+    "Rachel Khoo",
+    "Haziq Azman",
+    "Evelyn Ng",
+    "Ganesh Pillai",
+    "Izzati Rahim",
+    "Low Wei Xiang",
+    "Melissa Anthony",
+    "Zul Fikri",
 ]
 AREAS = [
-    "my-sgr-petaling-jaya", "my-sgr-subang-jaya", "my-kl-cheras", "my-kl-bangsar",
-    "my-sgr-puchong", "my-sgr-shah-alam", "my-kl-mont-kiara", "my-kl-kepong",
-    "my-kl-setapak", "my-kl-bukit-jalil",
+    "my-sgr-petaling-jaya",
+    "my-sgr-subang-jaya",
+    "my-kl-cheras",
+    "my-kl-bangsar",
+    "my-sgr-puchong",
+    "my-sgr-shah-alam",
+    "my-kl-mont-kiara",
+    "my-kl-kepong",
+    "my-kl-setapak",
+    "my-kl-bukit-jalil",
 ]
 
 # Place + facility type, never a business name; road-level addresses with no house number.
 # (name, address, area, categories)
 VENUES = [
-    ("SS3 community hall courts", "Jalan SS 3/37, Petaling Jaya", "my-sgr-petaling-jaya",
-     ("badminton", "table-tennis")),
-    ("Seksyen 17 futsal courts", "Jalan 17/45, Petaling Jaya", "my-sgr-petaling-jaya",
-     ("futsal",)),
-    ("SS15 board game cafe", "Jalan SS 15/4, Subang Jaya", "my-sgr-subang-jaya",
-     ("board-games", "mahjong")),
-    ("USJ 4 sports hall", "Jalan USJ 4/1, Subang Jaya", "my-sgr-subang-jaya",
-     ("badminton", "volleyball", "pickleball")),
-    ("Taman Connaught badminton hall", "Jalan Cerdas, Cheras", "my-kl-cheras",
-     ("badminton",)),
-    ("Taman Midah community centre", "Jalan Midah 8, Cheras", "my-kl-cheras",
-     ("mahjong", "board-games")),
-    ("Bangsar community centre", "Jalan Terasek, Bangsar", "my-kl-bangsar",
-     ("board-games", "karaoke")),
+    (
+        "SS3 community hall courts",
+        "Jalan SS 3/37, Petaling Jaya",
+        "my-sgr-petaling-jaya",
+        ("badminton", "table-tennis"),
+    ),
+    ("Seksyen 17 futsal courts", "Jalan 17/45, Petaling Jaya", "my-sgr-petaling-jaya", ("futsal",)),
+    (
+        "SS15 board game cafe",
+        "Jalan SS 15/4, Subang Jaya",
+        "my-sgr-subang-jaya",
+        ("board-games", "mahjong"),
+    ),
+    (
+        "USJ 4 sports hall",
+        "Jalan USJ 4/1, Subang Jaya",
+        "my-sgr-subang-jaya",
+        ("badminton", "volleyball", "pickleball"),
+    ),
+    ("Taman Connaught badminton hall", "Jalan Cerdas, Cheras", "my-kl-cheras", ("badminton",)),
+    (
+        "Taman Midah community centre",
+        "Jalan Midah 8, Cheras",
+        "my-kl-cheras",
+        ("mahjong", "board-games"),
+    ),
+    (
+        "Bangsar community centre",
+        "Jalan Terasek, Bangsar",
+        "my-kl-bangsar",
+        ("board-games", "karaoke"),
+    ),
     ("Bukit Gasing trailhead", "Jalan Gasing, Bangsar", "my-kl-bangsar", ("hiking", "running")),
-    ("Puchong Jaya futsal courts", "Jalan Kenari, Puchong", "my-sgr-puchong",
-     ("futsal",)),
-    ("Bandar Puteri sports hall", "Jalan Puteri 2, Puchong", "my-sgr-puchong",
-     ("pickleball", "badminton")),
-    ("Seksyen 7 sports complex", "Jalan Plumbum 7/102, Shah Alam", "my-sgr-shah-alam",
-     ("futsal", "basketball", "badminton")),
-    ("Shah Alam lake gardens loop", "Persiaran Damai, Shah Alam", "my-sgr-shah-alam",
-     ("running",)),
-    ("Mont Kiara condo clubhouse courts", "Jalan Kiara 3, Mont Kiara", "my-kl-mont-kiara",
-     ("basketball", "volleyball", "table-tennis")),
-    ("Kepong metropolitan park track", "Jalan Metro Prima, Kepong", "my-kl-kepong",
-     ("running", "football")),
+    ("Puchong Jaya futsal courts", "Jalan Kenari, Puchong", "my-sgr-puchong", ("futsal",)),
+    (
+        "Bandar Puteri sports hall",
+        "Jalan Puteri 2, Puchong",
+        "my-sgr-puchong",
+        ("pickleball", "badminton"),
+    ),
+    (
+        "Seksyen 7 sports complex",
+        "Jalan Plumbum 7/102, Shah Alam",
+        "my-sgr-shah-alam",
+        ("futsal", "basketball", "badminton"),
+    ),
+    ("Shah Alam lake gardens loop", "Persiaran Damai, Shah Alam", "my-sgr-shah-alam", ("running",)),
+    (
+        "Mont Kiara condo clubhouse courts",
+        "Jalan Kiara 3, Mont Kiara",
+        "my-kl-mont-kiara",
+        ("basketball", "volleyball", "table-tennis"),
+    ),
+    (
+        "Kepong metropolitan park track",
+        "Jalan Metro Prima, Kepong",
+        "my-kl-kepong",
+        ("running", "football"),
+    ),
     ("Setapak futsal courts", "Jalan Genting Kelang, Setapak", "my-kl-setapak", ("futsal",)),
-    ("Bukit Jalil park track", "Jalan Jalil Perkasa, Bukit Jalil", "my-kl-bukit-jalil",
-     ("running", "hiking", "table-tennis")),
+    (
+        "Bukit Jalil park track",
+        "Jalan Jalil Perkasa, Bukit Jalil",
+        "my-kl-bukit-jalil",
+        ("running", "hiking", "table-tennis"),
+    ),
 ]
 
 
@@ -116,52 +183,137 @@ class Plan:
 
 PLANS: dict[str, Plan] = {
     "badminton": Plan(
-        ("Weeknight doubles, intermediate", "Morning rally, beginners welcome",
-         "Mixed doubles practice", "Casual doubles after work", "Competitive doubles, level 4+",
-         "Sunday social badminton"),
-        (20, 20.5, 21), (8, 9, 16), 2, (4, 6, 8, 8), (800, 1000, 1200, 1500), (1, 5)),
+        (
+            "Weeknight doubles, intermediate",
+            "Morning rally, beginners welcome",
+            "Mixed doubles practice",
+            "Casual doubles after work",
+            "Competitive doubles, level 4+",
+            "Sunday social badminton",
+        ),
+        (20, 20.5, 21),
+        (8, 9, 16),
+        2,
+        (4, 6, 8, 8),
+        (800, 1000, 1200, 1500),
+        (1, 5),
+    ),
     "futsal": Plan(
-        ("5v5 futsal, need 2 more", "Midweek kickabout", "Friendly 5v5, all levels",
-         "Futsal after work", "Ladies futsal session", "Weekend futsal league warm-up"),
-        (21, 21.5, 20), (9, 17, 20), 1.5, (10, 10, 12), (800, 1000, 1200)),
+        (
+            "5v5 futsal, need 2 more",
+            "Midweek kickabout",
+            "Friendly 5v5, all levels",
+            "Futsal after work",
+            "Ladies futsal session",
+            "Weekend futsal league warm-up",
+        ),
+        (21, 21.5, 20),
+        (9, 17, 20),
+        1.5,
+        (10, 10, 12),
+        (800, 1000, 1200),
+    ),
     "board-games": Plan(
-        ("Catan and Splendor, beginners welcome", "Werewolf night, 10 players",
-         "Board game night: Ticket to Ride", "Avalon and Coup evening",
-         "Teach-and-play: Wingspan", "Cosy co-op games: Pandemic"),
-        (19.5, 20), (14, 15, 19.5), 3, (4, 5, 6, 8, 10), (0, 0, 500, 500)),
+        (
+            "Catan and Splendor, beginners welcome",
+            "Werewolf night, 10 players",
+            "Board game night: Ticket to Ride",
+            "Avalon and Coup evening",
+            "Teach-and-play: Wingspan",
+            "Cosy co-op games: Pandemic",
+        ),
+        (19.5, 20),
+        (14, 15, 19.5),
+        3,
+        (4, 5, 6, 8, 10),
+        (0, 0, 500, 500),
+    ),
     "mahjong": Plan(
-        ("Need 1 more for a four", "Weekend mahjong, no stakes",
-         "Teach-and-play mahjong for newcomers", "Afternoon mahjong table"),
-        (20,), (14, 15), 3, (4,), (0,)),
+        (
+            "Need 1 more for a four",
+            "Weekend mahjong, no stakes",
+            "Teach-and-play mahjong for newcomers",
+            "Afternoon mahjong table",
+        ),
+        (20,),
+        (14, 15),
+        3,
+        (4,),
+        (0,),
+    ),
     "basketball": Plan(
         ("3v3 half-court pickup", "Full-court run, intermediate", "Evening shootaround"),
-        (20, 20.5), (9, 17), 2, (6, 10), (0, 500, 800)),
+        (20, 20.5),
+        (9, 17),
+        2,
+        (6, 10),
+        (0, 500, 800),
+    ),
     "volleyball": Plan(
         ("Indoor volleyball, mixed", "Beginner volleyball drills"),
-        (20,), (10, 16), 2, (12,), (800, 1000)),
+        (20,),
+        (10, 16),
+        2,
+        (12,),
+        (800, 1000),
+    ),
     "pickleball": Plan(
         ("Pickleball open play", "Intro to pickleball", "Pickleball doubles ladder"),
-        (19.5, 20), (8, 9), 2, (4, 8), (1000, 1200)),
+        (19.5, 20),
+        (8, 9),
+        2,
+        (4, 8),
+        (1000, 1200),
+    ),
     "table-tennis": Plan(
         ("Table tennis practice night", "Ping pong singles, casual"),
-        (20,), (15,), 2, (4, 6), (0, 500)),
+        (20,),
+        (15,),
+        2,
+        (4, 6),
+        (0, 500),
+    ),
     "football": Plan(
-        ("7-a-side on grass", "Sunday morning football"), (20,), (8,), 2, (14, 16), (1000,)),
+        ("7-a-side on grass", "Sunday morning football"), (20,), (8,), 2, (14, 16), (1000,)
+    ),
     "hiking": Plan(
-        ("Bukit Gasing sunrise hike", "Easy trail walk, newcomers welcome",
-         "Weekend hill hike, moderate pace"),
-        (), (6.5, 7), 3, (8, 12, 15), (0,)),
+        (
+            "Bukit Gasing sunrise hike",
+            "Easy trail walk, newcomers welcome",
+            "Weekend hill hike, moderate pace",
+        ),
+        (),
+        (6.5, 7),
+        3,
+        (8, 12, 15),
+        (0,),
+    ),
     "running": Plan(
         ("Easy 5 km social run", "Tempo run, 8 km", "Saturday long run, 12 km"),
-        (6.5, 20), (6.5, 7), 1.5, (8, 15, 20), (0,)),
+        (6.5, 20),
+        (6.5, 7),
+        1.5,
+        (8, 15, 20),
+        (0,),
+    ),
     "karaoke": Plan(
-        ("Friday karaoke night", "Karaoke after work"), (20.5,), (15, 20), 3, (6, 8), (2000,)),
+        ("Friday karaoke night", "Karaoke after work"), (20.5,), (15, 20), 3, (6, 8), (2000,)
+    ),
 }
 # Pilot categories appear about 60% of the time (system_design §1).
 WEIGHTS = {
-    "badminton": 9, "futsal": 8, "board-games": 7, "mahjong": 3, "basketball": 2,
-    "volleyball": 1, "pickleball": 2, "table-tennis": 1, "football": 1, "hiking": 2,
-    "running": 2, "karaoke": 1,
+    "badminton": 9,
+    "futsal": 8,
+    "board-games": 7,
+    "mahjong": 3,
+    "basketball": 2,
+    "volleyball": 1,
+    "pickleball": 2,
+    "table-tennis": 1,
+    "football": 1,
+    "hiking": 2,
+    "running": 2,
+    "karaoke": 1,
 }
 
 
@@ -209,9 +361,7 @@ def _username(name: str) -> str:
 
 def reset(session: Session) -> int:
     """Delete demo activities, their RSVPs and side rows, demo venues and demo users."""
-    users = list(
-        session.scalars(select(User.id).where(User.email.like(f"%@{DEMO_DOMAIN}")))
-    )
+    users = list(session.scalars(select(User.id).where(User.email.like(f"%@{DEMO_DOMAIN}"))))
     activities = list(session.scalars(select(Activity.id).where(Activity.organiser_id.in_(users))))
     rsvps = list(session.scalars(select(Rsvp.id).where(Rsvp.activity_id.in_(activities))))
     for statement, ids in (
@@ -260,9 +410,7 @@ class _Calendar:
         self.busy.setdefault(user_id, []).append((start, end))
 
 
-def seed(
-    session: Session, *, today: date, rng: Random, join_as: str | None = None
-) -> Summary:
+def seed(session: Session, *, today: date, rng: Random, join_as: str | None = None) -> Summary:
     """Insert the demo rows (call `reset` first). Dates start tomorrow, Malaysia time."""
     summary = Summary()
     point = func.geometry(Region.centroid)
@@ -386,8 +534,10 @@ def seed(
     for activity in created:
         start, end = activity.starts_at, activity.ends_at
         full = rng.random() < 0.15
-        seats = activity.max_players if full else rng.randint(
-            max(1, activity.max_players // 5), activity.max_players
+        seats = (
+            activity.max_players
+            if full
+            else rng.randint(max(1, activity.max_players // 5), activity.max_players)
         )
         waiting = rng.randint(1, 3) if full else 0
         pool = players[:]

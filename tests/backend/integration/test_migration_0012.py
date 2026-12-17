@@ -103,9 +103,12 @@ def test_0012_backfills_existing_users_and_constrains_tokens(
 
     command.upgrade(config, "head")
     conn.commit()
-    assert conn.execute(
-        text("SELECT email_verified_at FROM users WHERE id = :id"), {"id": existing}
-    ).scalar_one() == CREATED
+    assert (
+        conn.execute(
+            text("SELECT email_verified_at FROM users WHERE id = :id"), {"id": existing}
+        ).scalar_one()
+        == CREATED
+    )
 
 
 def test_0012_upgrades_an_empty_database(scratch: tuple[Connection, Config]) -> None:

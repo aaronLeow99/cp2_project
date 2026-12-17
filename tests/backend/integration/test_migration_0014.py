@@ -70,15 +70,13 @@ def test_0014_backfills_unique_slugs_and_adds_the_title_index(
     command.upgrade(config, "0014_activity_slug_search")
     conn.commit()
 
-    slugs = dict(
-        conn.execute(text("SELECT id, public_slug FROM activities")).tuples().all()
-    )
+    slugs = dict(conn.execute(text("SELECT id, public_slug FROM activities")).tuples().all())
     assert set(slugs) == set(ids)
     assert len(set(slugs.values())) == len(ids)
     assert all(re.fullmatch(r"[0-9A-Za-z]{10}", slug) for slug in slugs.values())
-    assert conn.execute(
-        text("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
-    ).scalar_one() == 1
+    assert (
+        conn.execute(text("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")).scalar_one() == 1
+    )
     index = conn.execute(
         text("SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_activities_title_trgm'")
     ).scalar_one()
@@ -118,12 +116,13 @@ def test_0014_upgrades_from_empty_and_downgrades(scratch: tuple[Connection, Conf
     """)
     ).all()
     assert columns == []
-    assert conn.execute(
-        text("SELECT to_regclass('ix_activities_title_trgm')")
-    ).scalar_one() is None
+    assert conn.execute(text("SELECT to_regclass('ix_activities_title_trgm')")).scalar_one() is None
 
     command.upgrade(config, "0014_activity_slug_search")
     conn.commit()
-    assert conn.execute(
-        text("SELECT count(*) FROM activities WHERE public_slug IS NOT NULL")
-    ).scalar_one() == 1
+    assert (
+        conn.execute(
+            text("SELECT count(*) FROM activities WHERE public_slug IS NOT NULL")
+        ).scalar_one()
+        == 1
+    )
