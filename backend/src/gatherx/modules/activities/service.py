@@ -10,10 +10,11 @@ from urllib.parse import quote_plus
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
-from sqlalchemy import Select
+from sqlalchemy import Select, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
+from gatherx.core.gear import GearItemInput
 from gatherx.core.transactions import retry_on_deadlock
 from gatherx.modules.activities import repository
 from gatherx.modules.activities.exceptions import (
@@ -241,6 +242,35 @@ def _rsvp_activity(activity: Activity) -> RsvpActivity:
     )
 
 
+@dataclass(frozen=True)
+class GearActivity:
+    id: UUID
+    host_id: UUID
+    status: str
+    starts_at: datetime
+    ends_at: datetime
+
+
+def gear_activity(session: Session, activity_id: UUID, *, write: bool) -> GearActivity | None:
+    """Hold the activity row across membership and the private gear projection."""
+    activity = session.scalar(
+        select(Activity).where(Activity.id == activity_id).with_for_update(read=not write)
+    )
+    if activity is None:
+        return None
+    return GearActivity(
+        activity.id, activity.organiser_id, activity.status, activity.starts_at, activity.ends_at
+    )
+
+
+def gear_retention_activities(cutoff: datetime) -> Select[tuple[UUID]]:
+    from sqlalchemy import func
+
+    return select(Activity.id).where(
+        func.coalesce(Activity.cancelled_at, func.upper(Activity.time_range)) <= cutoff
+    )
+
+
 def _visible(status: str, visibility: str, *, owner: bool, current: bool, historical: bool) -> bool:
     if owner:
         return True
@@ -436,18 +466,23 @@ def _add_venue(session: Session, creator: UUID, data: VenueInput) -> UUID:
     return repository.add_venue(session, creator, area_id, data.name, data.address, point)
 
 
+CreateGear = Callable[[Session, UUID, UUID, list[GearItemInput]], None]
+
+
 def create_activity(
     session: Session,
     user_id: UUID,
     data: ActivityCreate,
     hooks: ActivityRsvpHooks,
     create_key: str | None = None,
+    create_gear: CreateGear | None = None,
 ) -> ActivityView:
     with session.begin():
         require_verified_email(session, user_id)
         fingerprint = None
         if create_key is not None:
-            fingerprint = sha256(data.model_dump_json().encode()).hexdigest()
+            payload = data.model_dump_json(exclude=set() if data.gear_items else {"gear_items"})
+            fingerprint = sha256(payload.encode()).hexdigest()
             existing = repository.find_create_replay(session, user_id, create_key)
             if existing is not None:
                 if existing.create_fingerprint != fingerprint:
@@ -465,9 +500,12 @@ def create_activity(
             create_fingerprint=fingerprint,
             venue_id=venue_id,
             time_range=Range(data.starts_at, data.ends_at),
-            **data.model_dump(exclude={"venue_id", "venue", "starts_at", "ends_at"}),
+            **data.model_dump(exclude={"venue_id", "venue", "starts_at", "ends_at", "gear_items"}),
         )
         repository.add_with_new_slug(session, activity, new_public_slug)
+        if data.gear_items:
+            assert create_gear is not None
+            create_gear(session, activity.id, user_id, data.gear_items)
         return _view_by_id(session, activity.id, user_id, None)
 
 

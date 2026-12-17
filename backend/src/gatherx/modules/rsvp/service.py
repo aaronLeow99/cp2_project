@@ -738,6 +738,10 @@ def joined_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> 
     return repository.active_activity_ids(session, user_id, activity_ids)
 
 
+def gear_seats(session: Session, activity_id: UUID, now: datetime) -> dict[UUID, datetime]:
+    return repository.gear_seats(session, activity_id, now)
+
+
 def has_activity_seat(session: Session, activity_id: UUID, user_id: UUID) -> bool:
     return bool(seated_in(session, user_id, [activity_id]))
 

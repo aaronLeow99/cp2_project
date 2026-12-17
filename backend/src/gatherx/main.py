@@ -18,6 +18,8 @@ from gatherx.modules.activities.service import ActivityRsvpHooks
 from gatherx.modules.auth.router import router as auth_router
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.router import router as attendance_router
+from gatherx.modules.gear import service as gear_service
+from gatherx.modules.gear.router import router as gear_router
 from gatherx.modules.recommend import service as recommend_service
 from gatherx.modules.recommend.router import router as recommend_router
 from gatherx.modules.regions.router import router as regions_router
@@ -55,6 +57,7 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     venue_member_activities=rsvp_service.venue_member_activities,
     viewer_rsvps=rsvp_service.viewer_rsvps,
 )
+app.state.create_gear = gear_service.create_initial
 app.state.rsvp_hooks = rsvp_service.RsvpHooks(
     impression_belongs=recommend_service.impression_belongs
 )
@@ -76,6 +79,7 @@ app.include_router(me_router)
 app.include_router(activities_router)
 app.include_router(rsvp_router)
 app.include_router(attendance_router)
+app.include_router(gear_router)
 app.include_router(recommend_router)
 app.include_router(share_router)
 app.include_router(realtime_router)

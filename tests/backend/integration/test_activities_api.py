@@ -557,3 +557,30 @@ def _publish_as(
         json={"version": activity["version"]},
     )
     return response
+
+
+def test_create_gear_is_atomic_and_replayed_with_the_activity(actors: Actors) -> None:
+    client = actors.client
+    headers = actors.owner | {"Idempotency-Key": "activity-with-gear"}
+    gear = [{"kind": "personal", "label": "Shoes"}, {"kind": "shared", "label": "Net"}]
+    body = _draft(actors) | {"gear_items": gear}
+    for bad in (
+        [{"kind": "shared", "label": f"Shared {i}"} for i in range(21)],
+        [{"kind": "personal", "label": "Net"}, {"kind": "shared", "label": " net "}],
+        [{"kind": "personal", "label": " "}, {"kind": "shared", "label": "Net"}],
+    ):
+        denied = client.post(PATH, headers=headers, json=body | {"gear_items": bad})
+        assert denied.status_code == 422
+    valid = client.post(PATH, headers=headers, json=body)
+    assert valid.status_code == 201, valid.text
+    replay = client.post(PATH, headers=headers, json=body)
+    assert replay.status_code == 201 and replay.json()["id"] == valid.json()["id"]
+    root = f"{PATH}/{valid.json()['id']}/gear"
+    draft = client.get(root, headers=headers).json()
+    assert draft["can_manage"] and not draft["can_use"]
+    assert [item["label"] for item in draft["items"]] == ["Shoes", "Net"]
+    changed = client.post(PATH, headers=headers, json=body | {"gear_items": gear[:1]})
+    assert changed.status_code == 422
+    removed = client.delete(f"{root}/{draft['items'][1]['id']}", headers=headers)
+    assert removed.status_code == 204
+    assert len(client.get(root, headers=headers).json()["items"]) == 1

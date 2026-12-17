@@ -27,6 +27,7 @@ from gatherx.modules.activities.schemas import ActivityStatus
 from gatherx.modules.checkin import repository as attendance_repository
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
+from gatherx.modules.gear import service as gear_service
 from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.notifications.models import Notification
 from gatherx.modules.regions.models import Region
@@ -2097,3 +2098,167 @@ def test_w3_foreign_rsvp_actions_hide_live_offer_from_host_and_admin(schedule: S
         json={"version": 2},
     )
     assert accepted.status_code == 200 and accepted.json()["status"] == "confirmed"
+
+
+def test_inv19_gear_lifecycle_and_rename_receipts(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gear_service, "datetime", Clock)
+    activity_id = schedule.activities[0]
+    root = f"/api/v1/activities/{activity_id}/gear"
+    owner, member, other = (schedule.headers(index) for index in range(3))
+    assert schedule.client.get(root).status_code == 401
+    assert schedule.client.get(root, headers=member).status_code == 403
+    assert (
+        schedule.client.post(
+            root, headers=owner, json={"kind": "shared", "label": " Cooler "}
+        ).status_code
+        == 201
+    )
+    item_id = schedule.client.get(root, headers=owner).json()["items"][0]["id"]
+    item = f"{root}/{item_id}"
+    assert (
+        schedule.client.post(
+            root, headers=owner, json={"kind": "personal", "label": "cooler"}
+        ).status_code
+        == 422
+    )
+    assert (
+        schedule.client.post(
+            root, headers=owner, json={"kind": "personal", "label": "x" * 61}
+        ).status_code
+        == 422
+    )
+    assert (
+        schedule.client.post(
+            root, headers=owner, json={"kind": "personal", "label": "Own shoes"}
+        ).status_code
+        == 201
+    )
+    check_id = schedule.client.get(root, headers=owner).json()["items"][1]["id"]
+    booking = schedule.join(1, "member")
+    waiting = schedule.join(2, "waiting")
+    assert booking.status == "confirmed" and waiting.status == "waitlisted"
+    assert schedule.client.get(root, headers=other).status_code == 403
+    assert (
+        schedule.client.post(
+            root, headers=member, json={"kind": "personal", "label": "No access"}
+        ).status_code
+        == 403
+    )
+    assert schedule.client.put(f"{root}/{check_id}/check", headers=member).status_code == 204
+    assert not schedule.client.get(root, headers=owner).json()["items"][1]["checked"]
+    assert schedule.client.put(f"{item}/claim", headers=member).status_code == 204
+    assert schedule.client.put(f"{item}/claim", headers=member).status_code == 204
+    conflict = schedule.client.put(f"{item}/claim", headers=owner)
+    assert (
+        conflict.status_code == 409 and conflict.json()["error"]["code"] == "GEAR_ALREADY_CLAIMED"
+    )
+    assert schedule.client.delete(f"{item}/claim", headers=owner).status_code == 403
+    for label in ("Ice box", "Cool bag 🧊"):
+        assert schedule.client.patch(item, headers=owner, json={"label": label}).status_code == 204
+    current = schedule.client.get(root, headers=member).json()["items"][0]
+    assert current["modified"] and current["claimed_by_me"] and current["label_version"] == 3
+    assert not schedule.client.get(root, headers=owner).json()["items"][0]["modified"]
+    for version, shown in ((2, True), (3, False)):
+        assert (
+            schedule.client.patch(
+                f"{item}/claim", headers=member, json={"label_version": version}
+            ).status_code
+            == 204
+        )
+        assert schedule.client.get(root, headers=member).json()["items"][0]["modified"] is shown
+    assert (
+        schedule.client.patch(
+            f"/api/v1/activities/{schedule.activities[1]}/gear/{item_id}",
+            headers=owner,
+            json={"label": "Wrong activity"},
+        ).status_code
+        == 404
+    )
+
+    Clock.current = NOW + timedelta(hours=4)
+    live = schedule.client.get(root, headers=owner).json()
+    assert not live["can_manage"] and live["can_use"]
+    assert schedule.client.delete(item, headers=owner).status_code == 409
+    assert schedule.client.delete(f"{item}/claim", headers=member).status_code == 204
+    assert schedule.client.put(f"{item}/claim", headers=owner).status_code == 204
+    Clock.current = NOW + timedelta(hours=5)
+    ended = schedule.client.get(root, headers=member).json()
+    assert not ended["can_manage"] and not ended["can_use"]
+    assert schedule.client.put(f"{item}/claim", headers=member).status_code == 409
+
+
+def test_inv19_gear_release_without_worker_and_late_cleanup(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gear_service, "datetime", Clock)
+    activity_id = schedule.activities[0]
+    root = f"/api/v1/activities/{activity_id}/gear"
+    owner, member, other = (schedule.headers(index) for index in range(3))
+    added = schedule.client.post(root, headers=owner, json={"kind": "shared", "label": "Net"})
+    assert added.status_code == 201
+    claim = f"{root}/{added.json()}/claim"
+    first = schedule.join(1, "original")
+    waiting = schedule.join(2, "waiting")
+    assert schedule.client.put(claim, headers=member).status_code == 204
+
+    Clock.current += timedelta(seconds=1)
+    removed = schedule.client.post(
+        f"/api/v1/rsvps/{first.id}/cancel", headers=member, json={"version": first.version}
+    )
+    assert removed.status_code == 200
+    assert schedule.client.get(root, headers=member).status_code == 403
+    assert schedule.client.get(root, headers=owner).json()["items"][0]["claimant_name"] is None
+    assert schedule.client.put(claim, headers=other).status_code == 204
+
+    # Expiry closes access while the offer is still recorded as offered.
+    offer = schedule.conn.execute(
+        select(Rsvp.offer_expires_at).where(Rsvp.id == waiting.id)
+    ).scalar_one()
+    assert offer is not None
+    Clock.current = offer
+    assert schedule.client.get(root, headers=other).status_code == 403
+    assert schedule.client.put(claim, headers=owner).status_code == 204
+
+    # A delayed cleanup for the first booking must leave a new claim intact.
+    assert schedule.client.delete(f"{root}/{added.json()}/claim", headers=owner).status_code == 204
+    schedule.conn.execute(
+        text("UPDATE activities SET max_players = 2 WHERE id = :id"), {"id": activity_id}
+    )
+    Clock.current += timedelta(seconds=1)
+    again = schedule.join(1, "rejoined")
+    assert again.status == "confirmed"
+    assert schedule.client.put(claim, headers=member).status_code == 204
+    with Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session:
+        gear_service.clear_after_rsvp_change(session, activity_id, schedule.users[1])
+        gear_service.clear_after_rsvp_change(session, activity_id, schedule.users[2])
+    assert schedule.client.get(root, headers=member).json()["items"][0]["claimed_by_me"]
+
+
+def test_gear_purge_and_cancellation_keep_the_owner_read_only(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gear_service, "datetime", Clock)
+    owner, participant = schedule.headers(0), schedule.headers(1)
+    activity_id = schedule.activities[0]
+    root = f"/api/v1/activities/{activity_id}"
+    path = root + "/gear"
+    added = schedule.client.post(path, headers=owner, json={"kind": "shared", "label": "Net"})
+    assert added.status_code == 201
+    schedule.join(1, "to-be-cancelled")
+    assert (
+        schedule.client.put(f"{path}/{added.json()}/claim", headers=participant).status_code == 204
+    )
+    cancelled = schedule.client.post(
+        root + "/cancel", headers=owner, json={"version": 1, "reason": "Hall closed"}
+    )
+    assert cancelled.status_code == 200
+    assert schedule.client.get(path, headers=participant).status_code == 403
+    host = schedule.client.get(path, headers=owner).json()
+    assert not host["can_manage"] and not host["can_use"]
+    assert host["items"][0]["claimant_name"] is None
+    with Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session:
+        assert gear_service.purge(session, NOW + timedelta(days=30, seconds=-1)) == 0
+        assert gear_service.purge(session, NOW + timedelta(days=30)) == 1
+    assert schedule.client.get(path, headers=owner).json()["items"] == []

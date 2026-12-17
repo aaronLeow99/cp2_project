@@ -8,6 +8,7 @@ from gatherx.core.security import get_signing_key
 from gatherx.integrations.realtime import publish_activity_event
 from gatherx.modules.auth import service as auth_service
 from gatherx.modules.checkin import service as attendance_service
+from gatherx.modules.gear import service as gear_service
 from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.rsvp import service as rsvp_service
 from gatherx.outbox.repository import Claim, Queue
@@ -60,6 +61,7 @@ def purge_infrastructure() -> int:
             auth_service.purge_expired_tokens(session, now)
             + purge_old_work(session, now)
             + rsvp_service.purge_expired_receipts(session, now)
+            + gear_service.purge(session, now)
         )
 
 
@@ -73,6 +75,13 @@ def drain_scheduled() -> int:
 
 def _activity_event(claim: Claim) -> None:
     if claim.kind == "rsvp.updated":
+        if claim.payload["status"] in ("cancelled", "withdrawn", "expired"):
+            with Session(get_engine()) as session:
+                gear_service.clear_after_rsvp_change(
+                    session,
+                    UUID(str(claim.payload["activity_id"])),
+                    UUID(str(claim.payload["user_id"])),
+                )
         notifications_service.enqueue_rsvp_update(claim.id, claim.payload, claim.correlation_id)
     publish_activity_event(claim)
 
