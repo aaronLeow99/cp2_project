@@ -5,6 +5,7 @@ import { DRAFT_PREFIX } from "./draft-keys";
 /** The fields of a fresh form. */
 export const EMPTY_VALUES: CreateValues = {
   title: "",
+  visibility: "public",
   category_id: "",
   description: "",
   date: "",
@@ -53,7 +54,11 @@ export function readDraft(user: string): LocalDraft | null {
     if (!hasAllFields(saved.values)) return null;
     const server = saved.server;
     return {
-      values: saved.values as CreateValues,
+      values: {
+        ...(saved.values as CreateValues),
+        visibility:
+          createValues.shape.visibility.safeParse(saved.values?.visibility).data ?? "public",
+      },
       server:
         server && typeof server.id === "string" && typeof server.version === "number"
           ? server
@@ -71,7 +76,9 @@ export function readDraft(user: string): LocalDraft | null {
 
 function hasAllFields(values: unknown): boolean {
   if (typeof values !== "object" || values === null) return false;
-  return Object.keys(createValues.shape).every((field) => field in values);
+  return Object.keys(createValues.shape).every(
+    (field) => field === "visibility" || field in values,
+  );
 }
 
 const completedKey = (user: string) => `${DRAFT_PREFIX}published.${user}`;

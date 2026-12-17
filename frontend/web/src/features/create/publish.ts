@@ -38,7 +38,7 @@ export function activityBody(values: CreateValues, venueId: string): Schemas["Ac
     skill_min: values.skill_min,
     skill_max: values.skill_max,
     venue_id: venueId,
-    visibility: "public",
+    visibility: values.visibility ?? "public",
     payment_note: values.paid && note ? note : null,
   };
 }

@@ -24,6 +24,23 @@ from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHist
 from gatherx.modules.rsvp.state_machine import ACTIVE, OCCUPIED, RsvpStatus
 
 
+def historical_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return select(Rsvp.activity_id).where(Rsvp.user_id == user_id)
+
+
+def removed_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return historical_activities(user_id).where(Rsvp.cancellation_reason == "removed_by_host")
+
+
+def limited_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return historical_activities(user_id).where(
+        or_(
+            Rsvp.status == RsvpStatus.WAITLISTED,
+            Rsvp.activity_id.in_(venue_member_activities(user_id)),
+        )
+    )
+
+
 def confirmed_activities(user_id: UUID) -> Select[tuple[UUID]]:
     return select(Rsvp.activity_id).where(
         Rsvp.user_id == user_id, Rsvp.status == RsvpStatus.CONFIRMED

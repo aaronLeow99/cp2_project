@@ -25,6 +25,7 @@ const MONEY = /^\d{1,3}(\.\d{1,2})?$/;
 
 /** The create form. Dates and times are the venue's wall clock (Malaysia time). */
 export const createValues = z.object({
+  visibility: z.enum(["public", "unlisted", "invite_only"]).optional(),
   title: z
     .string()
     .trim()

@@ -402,7 +402,6 @@ export function SpotsAndFee({
             )}
           </div>
         )}
-        {!editing && <p className="text-sm text-text-muted">{t("activity:create.visibility")}</p>}
       </fieldset>
     </Section>
   );

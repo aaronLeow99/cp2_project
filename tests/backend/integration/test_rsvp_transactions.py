@@ -1697,3 +1697,243 @@ def test_inv26_host_seat_counts_but_cannot_receive_attendance(
         )
         is None
     )
+
+
+def test_inv20_invite_visibility_by_id_slug_and_direct_join(schedule: Schedule) -> None:
+    activity_id = schedule.activities[0]
+    owner = schedule.headers(0)
+    visitor = schedule.headers(1)
+    url = f"/api/v1/activities/{activity_id}"
+    schedule.conn.execute(
+        text("UPDATE activities SET visibility = 'invite_only' WHERE id = :id"), {"id": activity_id}
+    )
+    slug = schedule.client.get(url, headers=owner).json()["public_slug"]
+    by_slug = f"/api/v1/activities/{slug}"
+    for path in (url, by_slug):
+        denied = schedule.client.get(path, headers=visitor)
+        assert denied.status_code == 404
+        assert denied.json()["error"]["code"] == "ACTIVITY_NOT_FOUND"
+        result = schedule.client.post(
+            f"{path}/rsvps", headers=schedule.headers(1, "hidden"), json={"version": 1}
+        )
+        assert result.status_code == 404
+        assert (
+            schedule.client.post(
+                f"{path}/invites/redeem", headers=visitor, json={"token": "wrong"}
+            ).status_code
+            == 404
+        )
+    absent = f"/api/v1/activities/{uuid4()}"
+    for target in (url, by_slug, absent):
+        for payload in ({}, {"token": "unknown"}):
+            missing = schedule.client.post(
+                f"{target}/invites/redeem", headers=visitor, json=payload
+            )
+            assert missing.status_code == 404
+            assert missing.json()["error"]["code"] == "ACTIVITY_NOT_FOUND"
+    assert schedule.client.get(f"{url}/attendance", headers=visitor).status_code == 404
+    assert schedule.client.get(f"{url}/rsvps", headers=visitor).status_code == 404
+    assert schedule.client.get(f"{url}/invites", headers=visitor).status_code == 404
+    created = schedule.client.post(f"{url}/invites", headers=owner, json={"max_uses": 2})
+    assert created.status_code == 201, created.text
+    token = created.json()["token"]
+    invite_id = created.json()["id"]
+    assert created.json()["expires_at"].startswith("2030-01-01T08:00:00")
+    invitations = schedule.client.get(f"{url}/invites", headers=owner).json()
+    assert "token" not in invitations["items"][0]
+    for path in (url, by_slug):
+        preview = schedule.client.post(
+            f"{path}/invites/redeem", headers=visitor, json={"token": token}
+        )
+        assert preview.status_code == 200
+        assert preview.json()["venue"]["address"] is None
+        assert preview.json()["venue"]["maps_url"] is None
+        assert preview.json()["viewer"]["actions"] == ["join"]
+    assert schedule.client.get(f"{url}/invites", headers=owner).json()["items"][0]["use_count"] == 0
+    joined = schedule.client.post(
+        f"{by_slug}/rsvps",
+        headers=schedule.headers(1, "invited"),
+        json={"version": 1, "invite_token": token},
+    )
+    assert joined.status_code == 201, joined.text
+    waitlisted = schedule.client.post(
+        f"{url}/rsvps",
+        headers=schedule.headers(2, "invited-wait"),
+        json={"version": 1, "invite_token": token},
+    )
+    assert waitlisted.status_code == 201
+    wait_detail = schedule.client.get(url, headers=schedule.headers(2)).json()
+    assert wait_detail["viewer"]["role"] == "waitlisted"
+    assert wait_detail["venue"]["address"] is None
+    assert schedule.client.get(f"{url}/invites", headers=visitor).status_code == 403
+
+    assert (
+        schedule.client.post(
+            f"{url}/invites/redeem", headers=schedule.headers(3), json={"token": token}
+        ).status_code
+        == 404
+    )
+    assert schedule.client.delete(f"{url}/invites/{invite_id}", headers=owner).status_code == 204
+    replay = schedule.client.post(
+        f"{by_slug}/rsvps",
+        headers=schedule.headers(1, "invited"),
+        json={"version": 1, "invite_token": token},
+    )
+    assert replay.status_code == 201
+    assert replay.json() == joined.json()
+    assert (
+        schedule.client.get(by_slug, headers=visitor).json()["venue"]["address"] == "Test address"
+    )
+    expired = schedule.client.post(f"{url}/invites/redeem", headers=visitor, json={"token": token})
+    assert expired.json()["error"]["code"] == "INVITE_REVOKED"
+    assert (
+        schedule.client.post(
+            f"{url}/invites/redeem", headers=schedule.headers(3), json={"token": token}
+        ).status_code
+        == 404
+    )
+
+
+def test_published_visibility_cannot_narrow_and_drafts_can_change(schedule: Schedule) -> None:
+    activity_id = schedule.activities[0]
+    url = f"/api/v1/activities/{activity_id}"
+    owner = schedule.headers(0)
+    schedule.conn.execute(
+        text("UPDATE activities SET status = 'draft' WHERE id = :id"), {"id": activity_id}
+    )
+    for version, visibility in enumerate(("unlisted", "public", "invite_only"), 1):
+        changed = schedule.client.patch(
+            url, headers=owner, json={"version": version, "visibility": visibility}
+        )
+        assert changed.status_code == 200
+        assert changed.json()["visibility"] == visibility
+    assert (
+        schedule.client.post(f"{url}/publish", headers=owner, json={"version": 4}).status_code
+        == 200
+    )
+    assert (
+        schedule.client.patch(
+            url, headers=owner, json={"version": 5, "visibility": "unlisted"}
+        ).status_code
+        == 200
+    )
+    assert schedule.client.get(url, headers=schedule.headers(1)).status_code == 200
+    narrowed = schedule.client.patch(
+        url, headers=owner, json={"version": 6, "visibility": "invite_only"}
+    )
+    assert narrowed.status_code == 409
+    assert narrowed.json()["error"]["code"] == "ACTIVITY_VISIBILITY_CANNOT_NARROW"
+    assert (
+        schedule.client.patch(
+            url, headers=owner, json={"version": 6, "visibility": "public"}
+        ).status_code
+        == 200
+    )
+    assert (
+        schedule.client.patch(
+            url, headers=owner, json={"version": 7, "visibility": "unlisted"}
+        ).status_code
+        == 409
+    )
+
+
+def test_invite_error_for_visible_requester_and_hidden_expired_offer(schedule: Schedule) -> None:
+    activity_id = schedule.activities[0]
+    url = f"/api/v1/activities/{activity_id}"
+    owner = schedule.headers(0)
+    schedule.conn.execute(
+        text("UPDATE activities SET visibility = 'invite_only' WHERE id = :id"), {"id": activity_id}
+    )
+    invite = schedule.client.post(f"{url}/invites", headers=owner, json={"max_uses": 1}).json()
+    token = invite["token"]
+    # Another valid invite keeps its holder in the authorised waitlist state.
+    body = {"version": 1, "invite_token": token}
+    assert (
+        schedule.client.post(
+            f"{url}/rsvps", headers=schedule.headers(1, "first"), json=body
+        ).status_code
+        == 201
+    )
+    exhausted = schedule.client.post(f"{url}/invites/redeem", headers=owner, json={"token": token})
+    # The host did not consume this invitation but may be told why it is unusable.
+    assert exhausted.json()["error"]["code"] == "INVITE_EXHAUSTED"
+    other = schedule.client.post(f"{url}/invites", headers=owner, json={}).json()["token"]
+    waiting = schedule.client.post(
+        f"{url}/rsvps",
+        headers=schedule.headers(2, "waiting"),
+        json={"version": 1, "invite_token": other},
+    ).json()
+    assert schedule.client.get(url, headers=schedule.headers(2)).status_code == 200
+    schedule.conn.execute(
+        text(
+            "UPDATE rsvps SET status='offered', "
+            "offer_expires_at=now() - interval '10 seconds' WHERE id=:id"
+        ),
+        {"id": UUID(waiting["id"])},
+    )
+    assert schedule.client.get(url, headers=schedule.headers(2)).status_code == 404
+    assert (
+        schedule.client.post(
+            f"{url}/invites/redeem", headers=schedule.headers(2), json={"token": token}
+        ).status_code
+        == 404
+    )
+    Clock.current = NOW + timedelta(hours=4)
+    assert (
+        schedule.client.post(f"{url}/invites/redeem", headers=owner, json={"token": other}).json()[
+            "error"
+        ]["code"]
+        == "INVITE_EXPIRED"
+    )
+
+
+def test_invite_same_account_rejoin_and_past_access(schedule: Schedule) -> None:
+    activity_id = schedule.activities[0]
+    url = f"/api/v1/activities/{activity_id}"
+    owner = schedule.headers(0)
+    schedule.conn.execute(
+        text("UPDATE activities SET visibility = 'invite_only' WHERE id = :id"), {"id": activity_id}
+    )
+    issued = schedule.client.post(f"{url}/invites", headers=owner, json={"max_uses": 1})
+    assert issued.status_code == 201
+    token = issued.json()["token"]
+    body = {"version": 1, "invite_token": token}
+    wrong_activity = schedule.client.post(
+        f"/api/v1/activities/{schedule.activities[1]}/invites/redeem",
+        headers=schedule.headers(1),
+        json={"token": token},
+    )
+    assert wrong_activity.json()["error"]["code"] == "INVITE_INVALID"
+    joined = schedule.client.post(f"{url}/rsvps", headers=schedule.headers(1, "join"), json=body)
+    assert joined.status_code == 201
+    duplicate = schedule.client.post(
+        f"{url}/rsvps", headers=schedule.headers(1, "duplicate"), json={"version": 1}
+    )
+    assert duplicate.json()["error"]["code"] == "RSVP_INVALID_TRANSITION"
+    cancel_url = f"/api/v1/rsvps/{joined.json()['id']}/cancel"
+    assert (
+        schedule.client.post(
+            cancel_url, headers=schedule.headers(1), json={"version": 1}
+        ).status_code
+        == 200
+    )
+    assert schedule.client.get(url, headers=schedule.headers(1)).status_code == 404
+    rejoined = schedule.client.post(
+        f"{url}/rsvps", headers=schedule.headers(1, "join-again"), json=body
+    )
+    assert rejoined.status_code == 201
+    assert rejoined.json()["id"] == joined.json()["id"]
+    assert schedule.client.get(f"{url}/invites", headers=owner).json()["items"][0]["use_count"] == 1
+    assert (
+        schedule.client.post(f"{url}/cancel", headers=owner, json={"version": 1}).status_code == 200
+    )
+    historical = schedule.client.get(url, headers=schedule.headers(1))
+    assert historical.status_code == 200
+    assert historical.json()["venue"]["address"] is None
+    assert schedule.client.get(url, headers=schedule.headers(2)).status_code == 404
+    assert (
+        schedule.client.post(
+            f"{url}/invites/redeem", headers=schedule.headers(2), json={"token": token}
+        ).status_code
+        == 404
+    )

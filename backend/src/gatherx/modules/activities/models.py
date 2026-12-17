@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import TSTZRANGE, Range
 from sqlalchemy.orm import Mapped, mapped_column
@@ -83,6 +84,11 @@ class Activity(Base):
         ),
         CheckConstraint("version >= 1", name="ck_activities_version"),
         CheckConstraint("schedule_version >= 1", name="ck_activities_schedule_version"),
+        Index(
+            "ix_activities_opened_to_public",
+            "category_id",
+            postgresql_where=text("opened_to_public"),
+        ),
         Index("ix_activities_time_range", "time_range", postgresql_using="gist"),
         Index("ix_activities_status_organiser_id", "status", "organiser_id"),
         Index(
@@ -105,6 +111,7 @@ class Activity(Base):
     # Public URL id (INV-21): 10 random base62 characters, set by the service (0014).
     public_slug: Mapped[str] = mapped_column(CHAR(10), unique=True, default=new_public_slug)
     visibility: Mapped[str] = mapped_column(String(16), server_default="public")
+    opened_to_public: Mapped[bool] = mapped_column(server_default="false")
     payment_note: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text)
@@ -139,3 +146,27 @@ class Activity(Base):
         end = self.time_range.upper
         assert end is not None
         return end
+
+
+class ActivityInvite(Base):
+    __tablename__ = "activity_invites"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    activity_id: Mapped[UUID] = mapped_column(ForeignKey("activities.id", ondelete="CASCADE"))
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    max_uses: Mapped[int | None]
+    use_count: Mapped[int] = mapped_column(server_default="0")
+
+
+class ActivityInviteRedemption(Base):
+    __tablename__ = "activity_invite_redemptions"
+
+    invite_id: Mapped[UUID] = mapped_column(
+        ForeignKey("activity_invites.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )

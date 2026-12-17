@@ -2,9 +2,10 @@ import re
 from base64 import b64decode, urlsafe_b64encode
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
-from typing import Literal, Never, cast
+from secrets import token_urlsafe
+from typing import Literal, cast
 from urllib.parse import quote_plus
 from uuid import UUID, uuid4
 
@@ -23,9 +24,14 @@ from gatherx.modules.activities.exceptions import (
     CancellationNotAllowed,
     InvalidActivity,
     InvalidActivityTransition,
+    InviteExhausted,
+    InviteExpired,
+    InviteInvalid,
+    InviteRevoked,
     StaleActivityVersion,
+    VisibilityCannotNarrow,
 )
-from gatherx.modules.activities.models import Activity, Venue, new_public_slug
+from gatherx.modules.activities.models import Activity, ActivityInvite, Venue, new_public_slug
 from gatherx.modules.activities.repository import ActivityAccess, ActivityCursor, ActivityRecord
 from gatherx.modules.activities.schemas import (
     ActivityCreate,
@@ -41,6 +47,10 @@ from gatherx.modules.activities.schemas import (
     CategoryList,
     CategoryView,
     EffectiveCategoryPrefs,
+    InviteCreate,
+    InviteCreated,
+    InvitePage,
+    InviteView,
     JoinBlocked,
     VenueCreate,
     VenueInput,
@@ -80,6 +90,7 @@ class RsvpActivity:
     skill_min: int
     skill_max: int
     schedule_version: int
+    visibility: Visibility = "public"
 
     @property
     def ends_at(self) -> datetime:
@@ -92,6 +103,9 @@ class RsvpActivity:
 class ActivityRsvpHooks:
     reserve_host_seat: Callable[[Session, RsvpActivity, UUID, datetime, str], None]
     confirmed_activities: Callable[[UUID], Select[tuple[UUID]]]
+    limited_activities: Callable[[UUID], Select[tuple[UUID]]]
+    historical_activities: Callable[[UUID], Select[tuple[UUID]]]
+    removed_activities: Callable[[UUID], Select[tuple[UUID]]]
     has_confirmed_participant: Callable[[Session, UUID], bool]
     can_cancel_after_start: Callable[[Session, RsvpActivity, datetime], bool]
     change: Callable[[Session, RsvpActivity, RsvpActivity, UUID, str, datetime], None]
@@ -101,8 +115,6 @@ class ActivityRsvpHooks:
     seat_counts: Callable[[Session, Sequence[UUID]], Mapping[UUID, tuple[int, int]]]
     # The ids, of those given, where the user holds a seat (confirmed or offered, INV-19).
     venue_member_activities: Callable[[UUID], Select[tuple[UUID]]]
-    # Whether the user holds or held an RSVP for the activity, in any status (activity, user).
-    held_rsvp: Callable[[Session, UUID, UUID], bool]
     # The user's active RSVP per activity, of the ids given; one query (T-W3.02).
     viewer_rsvps: Callable[[Session, UUID, Sequence[UUID]], Mapping[UUID, ViewerRsvp]]
 
@@ -116,6 +128,7 @@ class _ViewerContext:
     skills: Mapping[UUID, int]
     rsvps: Mapping[UUID, ViewerRsvp]
     now: datetime
+    invited: bool = False
 
 
 def _viewer_context(
@@ -142,6 +155,8 @@ def _join_blocked(
         return JoinBlocked.CANCELLED
     if activity.status != ActivityStatus.PUBLISHED or context.now >= activity.starts_at:
         return JoinBlocked.STARTED
+    if activity.visibility == "invite_only" and not context.invited:
+        return JoinBlocked.INVITE_REQUIRED
     if not context.verified:
         return JoinBlocked.EMAIL_NOT_VERIFIED
     skill = context.skills.get(activity.category_id)
@@ -222,35 +237,41 @@ def _rsvp_activity(activity: Activity) -> RsvpActivity:
         activity.skill_min,
         activity.skill_max,
         activity.schedule_version,
+        cast(Visibility, activity.visibility),
     )
 
 
-def _deny_non_owner(
-    session: Session,
-    activity_id: UUID,
-    user_id: UUID,
-    held_rsvp: Callable[[Session, UUID, UUID], bool],
-) -> Never:
-    activity = repository.find_activity(session, activity_id)
-    if activity is not None and (
-        activity.status == ActivityStatus.PUBLISHED
-        or (
-            activity.status in (ActivityStatus.COMPLETED, ActivityStatus.CANCELLED)
-            and held_rsvp(session, activity_id, user_id)
-        )
-    ):
-        raise ActivityPermissionDenied
-    raise ActivityNotFound
+def _visible(status: str, visibility: str, *, owner: bool, current: bool, historical: bool) -> bool:
+    if owner:
+        return True
+    if status == ActivityStatus.PUBLISHED:
+        return visibility != "invite_only" or current
+    return status in (ActivityStatus.CANCELLED, ActivityStatus.COMPLETED) and historical
 
 
 def require_roster_access(
     session: Session,
     activity_id: UUID,
     user_id: UUID,
-    held_rsvp: Callable[[Session, UUID, UUID], bool],
+    current: Select[tuple[UUID]],
+    historical: Select[tuple[UUID]],
 ) -> None:
-    if not is_activity_owner(session, activity_id, user_id):
-        _deny_non_owner(session, activity_id, user_id, held_rsvp)
+    if is_activity_owner(session, activity_id, user_id):
+        return
+    record = repository.read_activity(
+        session,
+        activity_id,
+        ActivityAccess(user_id, current_rsvps=current, historical_rsvps=historical),
+    )
+    if record and _visible(
+        record[0].status,
+        record[0].visibility,
+        owner=False,
+        current=record[-3],
+        historical=record[-2],
+    ):
+        raise ActivityPermissionDenied
+    raise ActivityNotFound
 
 
 def is_activity_owner(session: Session, activity_id: UUID, user_id: UUID) -> bool:
@@ -281,7 +302,7 @@ def _view(
     viewer: _ViewerContext,
     show_cancellation: bool,
 ) -> ActivityView:
-    activity, venue, latitude, longitude, address, payment_note = record
+    activity, venue, latitude, longitude, address, payment_note, *_ = record
     precision: Literal["exact", "area"] = "exact"
     if latitude is None or longitude is None:
         latitude, longitude = centroids[venue.area_id]
@@ -322,7 +343,7 @@ def _views(
     *,
     show_cancellation: bool = False,
 ) -> list[ActivityView]:
-    areas = {venue.area_id for _, venue, lat, lon, _, _ in records if lat is None or lon is None}
+    areas = {venue.area_id for _, venue, lat, lon, *_ in records if lat is None or lon is None}
     centroids = regions.area_centroids(session, areas)
     # One query for the hosts of the whole page.
     names = get_display_names(session, {row[0].organiser_id for row in records})
@@ -341,7 +362,12 @@ def _views(
 
 def _access(user_id: UUID, hooks: ActivityRsvpHooks) -> ActivityAccess:
     return ActivityAccess(
-        user_id, hooks.venue_member_activities(user_id), hooks.confirmed_activities(user_id)
+        user_id,
+        hooks.venue_member_activities(user_id),
+        hooks.confirmed_activities(user_id),
+        hooks.limited_activities(user_id),
+        hooks.historical_activities(user_id),
+        hooks.removed_activities(user_id),
     )
 
 
@@ -450,7 +476,14 @@ def _lock_current(
 ) -> Activity:
     activity = repository.lock_owned_activity(session, activity_id, user_id)
     if activity is None:
-        _deny_non_owner(session, activity_id, user_id, hooks.held_rsvp)
+        require_roster_access(
+            session,
+            activity_id,
+            user_id,
+            hooks.limited_activities(user_id),
+            hooks.historical_activities(user_id),
+        )
+        raise ActivityNotFound
     if activity.version != version:
         raise StaleActivityVersion
     if activity.status == ActivityStatus.CANCELLED:
@@ -471,7 +504,7 @@ def update_activity(
 ) -> ActivityView:
     with session.begin():
         activity = _lock_current(session, user_id, activity_id, patch.version, rsvp_hooks)
-        edits = patch.model_dump(exclude_unset=True, exclude={"version", "venue_id"})
+        edits = patch.model_dump(exclude_unset=True, exclude={"version", "venue_id", "visibility"})
         try:
             revised = ActivityFields.model_validate(_fields(activity).model_dump() | edits)
         except ValidationError as exc:
@@ -485,6 +518,19 @@ def update_activity(
             and rsvp_hooks.has_confirmed_participant(session, activity.id)
         ):
             raise ActivityFeeIncrease
+        if patch.visibility is not None:
+            openness = ("invite_only", "unlisted", "public")
+            if activity.status == ActivityStatus.PUBLISHED and (
+                openness.index(patch.visibility) < openness.index(activity.visibility)
+            ):
+                raise VisibilityCannotNarrow
+            if (
+                activity.status == ActivityStatus.PUBLISHED
+                and activity.visibility != "public"
+                and patch.visibility == "public"
+            ):
+                activity.opened_to_public = True
+            activity.visibility = patch.visibility
         venue_id = patch.venue_id if patch.venue_id is not None else activity.venue_id
         if patch.venue_id is not None:
             _require_visible_venue(session, user_id, venue_id, rsvp_hooks)
@@ -602,28 +648,185 @@ def _read_by_reference(
 
 
 def get_activity(
-    session: Session, user_id: UUID, reference: str, rsvp_hooks: ActivityRsvpHooks
+    session: Session,
+    user_id: UUID,
+    reference: str,
+    rsvp_hooks: ActivityRsvpHooks,
+    *,
+    token: str | None = None,
 ) -> ActivityView:
     with session.begin():
         record = _read_by_reference(session, reference, _access(user_id, rsvp_hooks))
         if record is None:
             raise ActivityNotFound
         activity = record[0]
-        owner = activity.organiser_id == user_id
-        if activity.status != ActivityStatus.PUBLISHED and not owner:
-            # A cancelled or completed activity stays readable to anyone who holds or held an
-            # RSVP for it (T-W2.06); drafts stay with their host. INV-20 still applies below.
-            past = activity.status in (ActivityStatus.CANCELLED, ActivityStatus.COMPLETED)
-            if not past or not rsvp_hooks.held_rsvp(session, activity.id, user_id):
+        visible = _visible(
+            activity.status,
+            activity.visibility,
+            owner=activity.organiser_id == user_id,
+            current=record[-3],
+            historical=record[-2],
+        )
+        if token is not None:
+            if activity.visibility == "invite_only" and record[-1]:
                 raise ActivityNotFound
+            now = datetime.now(UTC)
+            if activity.status != ActivityStatus.PUBLISHED or now >= activity.starts_at:
+                if visible:
+                    raise InviteExpired
+                raise ActivityNotFound
+            check_invite(session, activity.id, user_id, token, now, known=visible, lock=False)
+        elif not visible:
+            raise ActivityNotFound
         seats = rsvp_hooks.seat_counts(session, [activity.id])
         return _views(
             session,
             [record],
             seats,
-            _viewer_context(session, user_id, [activity.id], rsvp_hooks),
+            replace(
+                _viewer_context(session, user_id, [activity.id], rsvp_hooks),
+                invited=token is not None,
+            ),
             show_cancellation=True,
         )[0]
+
+
+def lock_rsvp_reference(session: Session, reference: UUID | str) -> RsvpActivity:
+    id_: UUID | None
+    try:
+        id_ = UUID(str(reference))
+    except ValueError:
+        id_ = (
+            repository.activity_id_for_slug(session, reference)
+            if isinstance(reference, str)
+            else None
+        )
+        if id_ is None:
+            raise ActivityNotFound from None
+    return lock_for_rsvp(session, id_)
+
+
+def check_invite(
+    session: Session,
+    activity_id: UUID,
+    user_id: UUID,
+    token: str,
+    now: datetime,
+    *,
+    known: bool,
+    lock: bool,
+) -> UUID:
+    invite = (
+        repository.find_invite(session, activity_id, sha256(token.encode()).hexdigest(), lock=lock)
+        if 1 <= len(token) <= 128
+        else None
+    )
+    failure: type[InviteInvalid] | None = None
+    if invite is None:
+        failure = InviteInvalid
+    elif invite.revoked_at is not None:
+        failure = InviteRevoked
+    elif now >= invite.expires_at:
+        failure = InviteExpired
+    elif (
+        invite.max_uses is not None
+        and invite.use_count >= invite.max_uses
+        and not repository.has_redeemed(session, invite.id, user_id)
+    ):
+        failure = InviteExhausted
+    if failure is not None:
+        if known:
+            raise failure
+        raise ActivityNotFound
+    assert invite is not None
+    return invite.id
+
+
+def record_invite_use(session: Session, invite_id: UUID, user_id: UUID) -> None:
+    repository.record_redemption(session, invite_id, user_id)
+
+
+def _host_invites(
+    session: Session, user_id: UUID, activity_id: UUID, hooks: ActivityRsvpHooks, *, lock: bool
+) -> Activity:
+    activity = (
+        repository.lock_owned_activity(session, activity_id, user_id)
+        if lock
+        else repository.find_activity(session, activity_id)
+    )
+    if activity is None or activity.organiser_id != user_id:
+        require_roster_access(
+            session,
+            activity_id,
+            user_id,
+            hooks.limited_activities(user_id),
+            hooks.historical_activities(user_id),
+        )
+        raise ActivityNotFound
+    return activity
+
+
+def create_invite(
+    session: Session, user_id: UUID, activity_id: UUID, data: InviteCreate, hooks: ActivityRsvpHooks
+) -> InviteCreated:
+    with session.begin():
+        activity = _host_invites(session, user_id, activity_id, hooks, lock=True)
+        now = datetime.now(UTC)
+        maximum = min(now + timedelta(days=7), activity.starts_at)
+        expires = data.expires_at or maximum
+        if activity.visibility != "invite_only" or activity.status != ActivityStatus.PUBLISHED:
+            raise InvalidActivityTransition
+        if not now < expires <= maximum:
+            raise InvalidActivity
+        token = token_urlsafe(32)
+        invite = ActivityInvite(
+            id=uuid4(),
+            activity_id=activity_id,
+            created_by=user_id,
+            token_hash=sha256(token.encode()).hexdigest(),
+            expires_at=expires,
+            max_uses=data.max_uses,
+            use_count=0,
+        )
+        session.add(invite)
+        return InviteCreated(**InviteView.model_validate(invite).model_dump(), token=token)
+
+
+def list_invites(
+    session: Session,
+    user_id: UUID,
+    activity_id: UUID,
+    hooks: ActivityRsvpHooks,
+    cursor: UUID | None,
+    limit: int,
+) -> InvitePage:
+    with session.begin():
+        _host_invites(session, user_id, activity_id, hooks, lock=False)
+        rows = repository.page_invites(session, activity_id, cursor, limit)
+        return InvitePage(
+            items=[InviteView.model_validate(row) for row in rows[:limit]],
+            next_cursor=rows[limit - 1].id if len(rows) > limit else None,
+        )
+
+
+def revoke_invite(
+    session: Session, user_id: UUID, activity_id: UUID, invite_id: UUID, hooks: ActivityRsvpHooks
+) -> None:
+    with session.begin():
+        _host_invites(session, user_id, activity_id, hooks, lock=True)
+        invite = session.get(ActivityInvite, invite_id)
+        if invite is None or invite.activity_id != activity_id:
+            raise ActivityNotFound
+        if invite.revoked_at is None:
+            invite.revoked_at = datetime.now(UTC)
+
+
+def opened_for_recommendations(
+    session: Session, user_id: UUID, pins: Sequence[UUID], areas: Sequence[UUID], now: datetime
+) -> list[UUID]:
+    if not pins or not areas:
+        return []
+    return repository.opened_for_recommendations(session, user_id, pins, areas, now)
 
 
 def recommendation_candidates(

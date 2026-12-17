@@ -97,7 +97,13 @@ def read_attendance(
     session: Session, activity_id: UUID, user_id: UUID, cursor: UUID | None, limit: int
 ) -> AttendancePage:
     with session.begin():
-        activities.require_roster_access(session, activity_id, user_id, rsvps.held_rsvp)
+        activities.require_roster_access(
+            session,
+            activity_id,
+            user_id,
+            rsvps.limited_activities(user_id),
+            rsvps.historical_activities(user_id),
+        )
         activity = activities.read_for_rsvp(session, activity_id)
         now = datetime.now(UTC)
         rows = rsvps.attendance_bookings(
@@ -144,7 +150,13 @@ def verify_attendance(
     data: VerifyAttendance | MarkRemainingPresent,
 ) -> AttendanceResult:
     with session.begin():
-        activities.require_roster_access(session, activity_id, user_id, rsvps.held_rsvp)
+        activities.require_roster_access(
+            session,
+            activity_id,
+            user_id,
+            rsvps.limited_activities(user_id),
+            rsvps.historical_activities(user_id),
+        )
         activity = activities.lock_for_rsvp(session, activity_id)
         now = datetime.now(UTC)
         if activity.version != data.activity_version:

@@ -41,15 +41,25 @@ export function RsvpPanel({
   viewer,
   now,
   attribution,
+  inviteToken,
+  onInviteJoined,
 }: {
   activity: Activity;
   viewer: Viewer;
   now: Date;
   attribution: JoinAttribution;
+  inviteToken?: string;
+  onInviteJoined?: () => void;
 }) {
   const { t, i18n } = useAppTranslation();
   const locale = matchLocale([i18n.language]);
-  const { mutation, refresh } = useRsvpAction(activity, viewer.rsvp, attribution);
+  const { mutation, refresh } = useRsvpAction(
+    activity,
+    viewer.rsvp,
+    attribution,
+    undefined,
+    inviteToken,
+  );
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [offerEnded, setOfferEnded] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -68,7 +78,10 @@ export function RsvpPanel({
     if (mutation.isPending) return;
     setJoining(action !== "leave");
     mutation.mutate(action, {
-      onSuccess: (rsvp) => notify("success", t(done(rsvp))),
+      onSuccess: (rsvp) => {
+        notify("success", t(done(rsvp)));
+        if (action === "join") onInviteJoined?.();
+      },
       onError: (cause) => notify("error", t(errorKey(cause, "errors:rsvp.failed"))),
       onSettled: () => setJoining(false),
     });
@@ -216,6 +229,9 @@ export function RsvpPanel({
   } else {
     // A visitor who cannot join: say why, and the way on where there is one.
     switch (viewer.joinBlocked) {
+      case "invite_required":
+        title = t("activity:invites.required");
+        break;
       case "email_not_verified":
         title = t("activity:bar.verify");
         actions = (

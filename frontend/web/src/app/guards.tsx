@@ -1,7 +1,9 @@
+import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
-import { Link, Navigate, Outlet, useLocation } from "react-router";
+import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { Button } from "../components/ui/button";
 import { useSession } from "../features/auth/api";
+import { stashInvite } from "../features/invites/storage";
 import { loginPath } from "../features/auth/next";
 import { useAppTranslation } from "../lib/i18n";
 
@@ -37,6 +39,16 @@ function SessionState() {
 export function RequireAuth({ children }: { children?: ReactNode }) {
   const session = useSession();
   const location = useLocation();
+  const navigate = useNavigate();
+  const slug = /^\/a\/([A-Za-z0-9]{10})$/.exec(location.pathname)?.[1];
+  const token = slug && location.hash.startsWith("#invite=") ? location.hash.slice(8) : undefined;
+  useLayoutEffect(() => {
+    if (slug && token !== undefined) {
+      stashInvite(slug, token);
+      void navigate(location.pathname + location.search, { replace: true, state: location.state });
+    }
+  }, [slug, token, navigate, location.pathname, location.search, location.state]);
+  if (token !== undefined) return <SessionState />;
   if (session.isPending || session.isError) return <SessionState />;
   if (!session.data) {
     return <Navigate replace to={loginPath(location.pathname + location.search)} />;

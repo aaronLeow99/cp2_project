@@ -18,6 +18,10 @@ from gatherx.modules.activities.schemas import (
     CancelRequest,
     CategoryList,
     EffectiveCategoryPrefs,
+    InviteCreate,
+    InviteCreated,
+    InvitePage,
+    InviteToken,
     PublishRequest,
     VenueCreate,
     VenueSuggestion,
@@ -206,3 +210,61 @@ def cancel_activity(
         request.state.request_id,
         cancellation=data,
     )
+
+
+@router.post("/{activity_id}/invites", status_code=201, responses=change_errors)
+def create_invite(
+    activity_id: UUID,
+    data: InviteCreate,
+    response: Response,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+) -> InviteCreated:
+    response.headers["Cache-Control"] = "no-store"
+    return service.create_invite(session, user_id, activity_id, data, hooks)
+
+
+@router.get("/{activity_id}/invites", responses=missing)
+def list_invites(
+    activity_id: UUID,
+    response: Response,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+    cursor: UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> InvitePage:
+    response.headers["Cache-Control"] = "no-store"
+    return service.list_invites(session, user_id, activity_id, hooks, cursor, limit)
+
+
+@router.post("/{activity_id}/invites/redeem", responses=missing)
+def redeem_invite(
+    activity_id: str,
+    data: InviteToken,
+    response: Response,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+) -> ActivityView:
+    response.headers["Cache-Control"] = "no-store"
+    return service.get_activity(
+        session,
+        user_id,
+        activity_id,
+        hooks,
+        token=data.token.get_secret_value() if data.token else "",
+    )
+
+
+@router.delete("/{activity_id}/invites/{invite_id}", status_code=204, responses=missing)
+def revoke_invite(
+    activity_id: UUID,
+    invite_id: UUID,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+) -> Response:
+    service.revoke_invite(session, user_id, activity_id, invite_id, hooks)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})

@@ -55,6 +55,10 @@ const KEYS: Record<string, TranslationKey> = {
   OFFER_EXPIRED: "errors:rsvp.offerExpired",
   ACTIVITY_CANCELLED: "errors:rsvp.cancelled",
   EMAIL_NOT_VERIFIED: "errors:rsvp.verify",
+  INVITE_EXPIRED: "activity:invites.expired",
+  INVITE_EXHAUSTED: "activity:invites.exhausted",
+  INVITE_REVOKED: "activity:invites.revoked",
+  INVITE_INVALID: "activity:invites.invalid",
   HOST_CANNOT_LEAVE: "errors:activity.hostCannotLeave",
   RSVP_BLOCKED_BY_ORGANISER: "activity:manage.blocked",
   RSVP_INVALID_TRANSITION: "errors:rsvp.changed",
@@ -102,9 +106,11 @@ export function joinActivity(
   version: number,
   key: string,
   attribution: JoinAttribution,
+  invitation?: { token: string; checkSession: () => boolean },
 ): Promise<RsvpView> {
-  return browserMutation((headers) =>
-    send(() =>
+  return browserMutation((headers) => {
+    if (invitation && !invitation.checkSession()) throw new RsvpFailure("errors:rsvp.denied");
+    return send(() =>
       api.POST("/api/v1/activities/{activity_id}/rsvps", {
         headers,
         params: { path: { activity_id: activityId }, header: { "Idempotency-Key": key } },
@@ -112,10 +118,11 @@ export function joinActivity(
           version,
           source: attribution.source,
           impression_id: attribution.impressionId ?? null,
+          invite_token: invitation?.token,
         },
       }),
-    ),
-  );
+    );
+  });
 }
 
 /** Takes the place a waitlist offer holds. `version` is the RSVP's; `key` as for a join. */

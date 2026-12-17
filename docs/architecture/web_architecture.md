@@ -213,10 +213,10 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 | Link | Logged out | Logged in, not joined |
 |---|---|---|
 | `/a/{slug}` | name, category, time, area, price, slots left, host, Join | same + Join or Waitlist |
-| `/a/{slug}?invite=<token>` | as above if valid, else invite-only notice | same |
+| `/a/{slug}#invite=<token>` | as above if valid, else invite-only notice | same |
 | `/u/{username}` | per `profile_visibility` | full public profile |
 
-New user: Join -> `/signup?next=...` -> back to activity -> join with token (kept in sessionStorage).
+New user: Join -> `/signup?next=...` -> back to activity -> redeem with a token kept in sessionStorage for up to one hour. Successful redemption removes the stored token and keeps it in memory until the RSVP. The fragment is stripped from the URL and never becomes a query parameter.
 OG: Nginx sends `/a/`, `/u/` to the FastAPI renderer (index.html + `og:*` tags); static per-category
 images `public/og/<code>.png`; never private data (INV-20). `?ref=` counted daily in `share_clicks`.
 

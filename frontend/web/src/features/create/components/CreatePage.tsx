@@ -26,6 +26,7 @@ import {
   type LocalDraft,
 } from "../draft";
 import { createAndPublish, toInstant } from "../publish";
+import { VisibilityField } from "../../invites/VisibilityField";
 import { IdeaAndPlace, SpotsAndFee } from "./CreateFields";
 import { CreatePreview, CreateSummary } from "./CreatePreview";
 
@@ -217,6 +218,11 @@ export function CreatePage({ profile }: { profile: Profile }) {
             locked={locked}
           />
           <SpotsAndFee form={form} locked={locked} />
+          <VisibilityField
+            value={values.visibility ?? "public"}
+            disabled={locked}
+            onChange={(value) => form.setValue("visibility", value, { shouldDirty: true })}
+          />
           {(categories.isError || regions.isError) && (
             <p role="alert" className="text-sm text-danger">
               {t(

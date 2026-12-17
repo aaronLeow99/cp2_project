@@ -8,6 +8,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    SecretStr,
     StringConstraints,
     field_validator,
     model_validator,
@@ -114,8 +115,11 @@ class ActivityFields(BaseModel):
         return self
 
 
+Visibility = Literal["public", "unlisted", "invite_only"]
+
+
 class ActivityCreate(ActivityFields):
-    visibility: Literal["public"] = "public"
+    visibility: Visibility = "public"
     payment_note: str | None = None
     venue_id: UUID | None = None
     venue: VenueInput | None = None
@@ -145,6 +149,7 @@ class PublishRequest(VersionRequest):
 
 
 class ActivityPatch(VersionRequest):
+    visibility: Visibility | None = None
     category_id: UUID | None = None
     venue_id: UUID | None = None
     title: NonBlank | None = None
@@ -167,7 +172,33 @@ class ActivityPatch(VersionRequest):
         return self
 
 
-Visibility = Literal["public", "unlisted", "invite_only"]
+class InviteCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expires_at: AwareDatetime | None = None
+    max_uses: Positive | None = None
+
+
+class InviteToken(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: SecretStr | None = None
+
+
+class InviteView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    expires_at: datetime
+    max_uses: int | None
+    use_count: int
+    revoked_at: datetime | None
+
+
+class InviteCreated(InviteView):
+    token: str
+
+
+class InvitePage(BaseModel):
+    items: list[InviteView]
+    next_cursor: UUID | None
 
 
 class ViewerRole(StrEnum):
@@ -197,6 +228,7 @@ class JoinBlocked(StrEnum):
     FULL = "full"
     STARTED = "started"
     CANCELLED = "cancelled"
+    INVITE_REQUIRED = "invite_required"
 
 
 class ViewerRsvp(BaseModel):

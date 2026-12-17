@@ -1,3 +1,4 @@
+import { clearInvites } from "../invites/storage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
@@ -26,6 +27,7 @@ export function useSession() {
       const profile = await restoreSession();
       const previous = client.getQueryData<Profile | null>(sessionKeys.session);
       if (!signal.aborted && previous?.id !== profile?.id) {
+        if (previous) clearInvites();
         clearPrivateQueries(client);
       }
       return profile;
