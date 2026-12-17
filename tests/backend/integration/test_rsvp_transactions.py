@@ -778,6 +778,42 @@ def test_capacity_increase_offers_seat_and_decreases_preserve_holds(schedule: Sc
     )
 
 
+def test_w3_third_place_goes_to_existing_waitlist_before_a_new_arrival(
+    schedule: Schedule,
+) -> None:
+    activity_id = schedule.activities[0]
+    root = f"/api/v1/activities/{activity_id}"
+    owner = schedule.headers(0)
+    schedule.conn.execute(
+        text("UPDATE activities SET status = 'draft', max_players = 2 WHERE id = :id"),
+        {"id": activity_id},
+    )
+    published = schedule.client.post(
+        f"{root}/publish", headers=owner, json={"version": 1, "host_plays": True}
+    )
+    assert published.status_code == 200, published.text
+    assert published.json()["confirmed_count"] == 1
+    assert schedule.join(1, "fill-second-place", version=2).status == "confirmed"
+    waiting = schedule.join(2, "join-existing-waitlist", version=2)
+    assert waiting.status == "waitlisted"
+
+    expanded = schedule.client.patch(root, headers=owner, json={"version": 2, "max_players": 3})
+    assert expanded.status_code == 200, expanded.text
+    assert expanded.json()["max_players"] == 3
+    held = schedule.conn.execute(
+        select(Rsvp.status, Rsvp.version).where(Rsvp.id == waiting.id)
+    ).one()
+    assert held == ("offered", waiting.version + 1)
+    assert schedule.join(3, "new-arrival-after-expansion", version=3).status == "waitlisted"
+    accepted = schedule.client.post(
+        f"/api/v1/rsvps/{waiting.id}/accept",
+        headers=schedule.headers(2, "claim-third-place"),
+        json={"version": waiting.version + 1},
+    )
+    assert accepted.status_code == 200 and accepted.json()["status"] == "confirmed"
+    assert schedule.client.get(root, headers=owner).json()["confirmed_count"] == 3
+
+
 def test_reschedule_withdraws_conflict_and_emits_reason(schedule: Schedule) -> None:
     def move(activity: int, version: int, starts: datetime) -> None:
         response = schedule.client.patch(
@@ -1937,3 +1973,127 @@ def test_invite_same_account_rejoin_and_past_access(schedule: Schedule) -> None:
         ).status_code
         == 404
     )
+
+
+@pytest.mark.parametrize(
+    ("role", "visibility", "status", "code"),
+    [
+        (None, "public", 401, "AUTH_REQUIRED"),
+        ("participant", "public", 403, "PERMISSION_DENIED"),
+        ("admin", "unlisted", 403, "PERMISSION_DENIED"),
+        ("researcher", "unlisted", 403, "PERMISSION_DENIED"),
+        ("admin", "invite_only", 404, "ACTIVITY_NOT_FOUND"),
+        ("researcher", "invite_only", 404, "ACTIVITY_NOT_FOUND"),
+    ],
+)
+def test_w3_host_routes_require_ownership_and_hide_inaccessible_activities(
+    schedule: Schedule, role: str | None, visibility: str, status: int, code: str
+) -> None:
+    activity_id = schedule.activities[0]
+    root = f"/api/v1/activities/{activity_id}"
+    owner = schedule.headers(0)
+    rsvp = schedule.join(1, "booked")
+    schedule.conn.execute(
+        text("UPDATE activities SET visibility = 'invite_only' WHERE id = :id"),
+        {"id": activity_id},
+    )
+    invite = schedule.client.post(f"{root}/invites", headers=owner, json={"max_uses": 1})
+    assert invite.status_code == 201, invite.text
+    invite_id = invite.json()["id"]
+    schedule.conn.execute(
+        text("UPDATE activities SET visibility = :visibility WHERE id = :id"),
+        {"id": activity_id, "visibility": visibility},
+    )
+    if role in ("admin", "researcher"):
+        schedule.conn.execute(insert(UserRole).values(user_id=schedule.users[3], role=role))
+    headers = schedule.headers(3) if role is not None else {}
+    if role is not None:
+        read = schedule.client.get(root, headers=headers)
+        assert read.status_code == (404 if visibility == "invite_only" else 200)
+    operations = [
+        ("PATCH", "", {"version": 1, "title": "Unauthorized edit"}),
+        ("POST", "/publish", {"version": 1, "host_plays": True}),
+        ("POST", "/cancel", {"version": 1, "reason": "Unauthorized cancellation"}),
+        ("GET", "/rsvps", None),
+        ("POST", f"/rsvps/{rsvp.id}/remove", {"version": rsvp.version}),
+        ("GET", "/attendance", None),
+        (
+            "PUT",
+            "/attendance",
+            {
+                "action": "verify",
+                "activity_version": 1,
+                "rsvp_id": str(rsvp.id),
+                "label_version": 0,
+                "label": "no_show",
+            },
+        ),
+        ("GET", "/invites", None),
+        ("POST", "/invites", {"max_uses": 1}),
+        ("DELETE", f"/invites/{invite_id}", None),
+    ]
+    unknown = f"/api/v1/activities/{uuid4()}"
+    for method, suffix, payload in operations:
+        denied = schedule.client.request(method, root + suffix, headers=headers, json=payload)
+        assert denied.status_code == status, (method, suffix, denied.text)
+        error = denied.json()["error"]
+        assert error.pop("request_id")
+        assert error["code"] == code
+        if status == 404:
+            missing = schedule.client.request(
+                method, unknown + suffix, headers=headers, json=payload
+            )
+            assert missing.status_code == 404, (method, suffix, missing.text)
+            missing_error = missing.json()["error"]
+            assert missing_error.pop("request_id")
+            assert error == missing_error, (method, suffix)
+
+    detail = schedule.client.get(root, headers=owner).json()
+    assert (detail["title"], detail["status"], detail["version"]) == ("Session", "published", 1)
+    seat = schedule.conn.execute(select(Rsvp.status, Rsvp.version).where(Rsvp.id == rsvp.id)).one()
+    assert seat == ("confirmed", rsvp.version)
+    assert (
+        schedule.conn.scalar(select(AttendanceLabel.id).where(AttendanceLabel.rsvp_id == rsvp.id))
+        is None
+    )
+    invitations = schedule.client.get(f"{root}/invites", headers=owner).json()["items"]
+    assert [(item["id"], item["use_count"], item["revoked_at"]) for item in invitations] == [
+        (invite_id, 0, None)
+    ]
+
+
+def test_w3_foreign_rsvp_actions_hide_live_offer_from_host_and_admin(schedule: Schedule) -> None:
+    first = schedule.join(1, "confirmed")
+    waiting = schedule.join(2, "waiting")
+    cancelled = schedule.client.post(
+        f"/api/v1/rsvps/{first.id}/cancel",
+        headers=schedule.headers(1),
+        json={"version": first.version},
+    )
+    assert cancelled.status_code == 200
+    schedule.conn.execute(insert(UserRole).values(user_id=schedule.users[3], role="admin"))
+    for action in ("accept", "cancel"):
+        for actor in (0, 3):
+            headers = schedule.headers(actor, f"foreign-{action}")
+            offered = schedule.client.post(
+                f"/api/v1/rsvps/{waiting.id}/{action}", headers=headers, json={"version": 2}
+            )
+            missing = schedule.client.post(
+                f"/api/v1/rsvps/{uuid4()}/{action}", headers=headers, json={"version": 2}
+            )
+            assert offered.status_code == missing.status_code == 404
+            observed = offered.json()["error"]
+            absent = missing.json()["error"]
+            assert observed.pop("request_id") and absent.pop("request_id")
+            assert observed == absent and observed["code"] == "PERMISSION_DENIED"
+
+    offer = schedule.conn.execute(
+        select(Rsvp.status, Rsvp.version).where(Rsvp.id == waiting.id)
+    ).one()
+    assert offer == ("offered", 2)
+    accepted = schedule.client.post(
+        f"/api/v1/rsvps/{waiting.id}/accept",
+        headers=schedule.headers(2, "owned-offer"),
+        json={"version": 2},
+    )
+    assert accepted.status_code == 200 and accepted.json()["status"] == "confirmed"
