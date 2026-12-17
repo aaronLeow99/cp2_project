@@ -189,7 +189,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 to W2       done (T-W0.01 to T-W0.06, T-W1.01 to T-W1.10, T-W2.01 to T-W2.07)
-W3 create+RSVP  T-W3.01 done | T-W3.02 in_progress | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
+W3 create+RSVP  T-W3.01 done | T-W3.02 in_progress | categories, levels and pins todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
@@ -197,6 +197,13 @@ W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      frozen until W8 done (rebuild from finished web)
 ```
+
+Small task after T-W3.02, before T-W3.03 (owner, 2026-12-17)
+
+- Categories, levels and pins: todo. The "+" dialog lists every active category; add or remove
+  (level 1 to 5), pin or unpin (at most 3, only added ones). `PUT /users/me/interests` takes every
+  active category (approved; today it sets no upper limit, the 5 is the onboarding form's rule);
+  onboarding keeps 1 to 5. Detail in the web roadmap, after the W3 table.
 
 Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
 

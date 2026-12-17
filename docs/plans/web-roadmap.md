@@ -86,6 +86,18 @@ Exit (Playwright): switch theme and language, reload `/settings/appearance`.
 | T-W3.06 | Core loop tests | T-4.03 | Authz matrix for every new endpoint and role; Playwright exit below |
 | T-W3.07 | Gear checklist (ADR 0011) | T-W3.01 dialog, T-W3.03 manage | Migration `gear_items`, `gear_checks`, `gear_claims` (§6.11); `gear` module; `GET/POST /activities/{id}/gear`, `PATCH/DELETE .../gear/{item_id}`, `PUT/DELETE .../check` and `.../claim`; host edits in an optional section of the create dialog and on the manage page; members see personal items with their own tick and shared items with Claim or the claimant; label <= 80 plain text, 30 items, kind fixed; `GEAR_ALREADY_CLAIMED`; claims and ticks released when a member loses access (outbox consumer of the RSVP change); INV-19 and INV-28 tests (concurrent claims leave one claimant, non-members 403); en, zh-CN, ms; runs after T-W3.06, which keeps its number |
 
+Small task between T-W3.02 and T-W3.03 (owner, 2026-12-17): **Categories, levels and pins.**
+
+- The "+" dialog (Explore and For You pins) lists every active category. Each row can be added or
+  removed (adding asks for a level, 1 to 5), and pinned or unpinned (at most 3, only rows already
+  added).
+- `PUT /users/me/interests` takes every active category (owner-approved API change). Today the
+  API sets no upper limit at all; the 5 is only the onboarding form's rule (`MAX_INTERESTS` in
+  `shared/schemas`). Onboarding keeps 1 to 5.
+- `params_hash` changes with it: it covers the interests (category and level) and the pins, so
+  any add, remove, level change or pin change makes the next For You request a new snapshot
+  instead of reusing the last 10 minutes' one.
+
 T-W3.01 venue decisions (owner, 2026-12-10; replaces the cancelled "remove coordinates from the
 console editor" change, because `/organiser` is replaced in this task, D-12):
 
@@ -128,7 +140,7 @@ votes and changes the vote, counts update live in both browsers.
 | ID | Task | Reuse | Acceptance |
 |---|---|---|---|
 | T-W5.01 | Email and in-app | T-5.01 notifications | Channels `email`, `in_app`; templates en, zh-CN, ms; critical kinds never suppressed (INV-24). Test that iCalendar (`.ics`) email attachments omit the exact venue address and coordinates (INV-20). |
-| T-W5.02 | Notification center | | `GET /notifications`, read, read-all; offer card; badge via `notification.created` |
+| T-W5.02 | Notification center | | `GET /notifications`, read, read-all; offer card; badge via `notification.created`; when the user opens the site with a pending waitlist offer or reconfirmation request, a popup shows it and lets them accept or reply there; once closed, it is still in the notification center (owner, 2026-12-17) |
 | T-W5.03 | User reminders | T-5.02 scheduler | `rsvp_reminders` (30, 60, 180 min), `PUT /rsvps/{id}/reminders`, defaults in `user_settings`; rescheduled on `schedule_version` |
 | T-W5.04 | Calendar | | FullCalendar month and week from `GET /users/me/rsvps` + hosted; `.ics` per activity and Google Calendar link. Test that iCalendar files omit the exact venue address and coordinates. Google Calendar links also omit both for non-members (INV-20). |
 
@@ -168,7 +180,7 @@ Exit: W1 to W7 E2E green in CI; no open high findings.
 | T-W8.01 | RQ1 ranker | T-6.08, T-7.01 | Experiments module; weighted + MMR replaces v0 behind `Ranker`; contract unchanged; offline join attribution in the analysis pipeline (24 h after the latest preceding impression, RSVP timestamps and `source`; ADR 0014) |
 | T-W8.02 | RQ2 risk | T-6.03 to T-6.05, T-7.04, T-7.05 | Scheduled predictions, risk, interventions as research notifications; reconfirm button; INV-13; the risk endpoint authorises "is the activity's creator", not `require_roster_access` (D-12) |
 | T-W8.03 | Web check-in | T-5.04 | Host screen shows rotating QR; participant scans, opens `/checkin/:token`; verification reuses T-5.04 |
-| T-W8.04 | RQ3 teams | T-6.06, T-6.07, T-7.06, T-7.07 | Host generates teams; result on activity page and as system message; match results |
+| T-W8.04 | RQ3 teams | T-6.06, T-6.07, T-7.06, T-7.07 | Host generates teams; result on activity page and as system message; match results; before teams are formed, members with no level for the activity's category are handled (asked at join, or the host fills it in): the task's plan decides which, and states the default initial rating when the level is missing (owner, 2026-12-17) |
 | T-W8.05 | `/admin` | T-8.02, T-8.03 | Experiments, freeze, attendance audit, moderation, pseudonymised exports (including `user_badges` and verification-reminder delivery, ADR 0011; recommendation requests, candidates and impressions for users with active research consent, per-export user pseudonyms, no correlation `request_id`, ADR 0014) |
 | T-W8.08 | Research consent flow | Ethics-approved text | Present the approved text, record consent versions and support withdrawal. Blocks T-W8.06. |
 | T-W8.06 | Pilot readiness | T-9.01 to T-9.04, T-W6.06, T-W8.07, T-W8.08 | prod compose, Nginx, TLS; production SMTP for verification and reset mail (moved from T-W1.05; zero budget: compare the free options, e.g. university relay or a free tier, then choose); backup and restore drill; monitoring; runbook; configs frozen, badge catalogue frozen (`badge_catalog_version` in the manifest); the dry run exercises consent and checks that badges and verification reminders behave the same in both arms |
@@ -182,3 +194,5 @@ Exit: dry-run week with 5 to 10 friends. The export contains every label the ana
 
 Rebuild `frontend/mobile` from the finished web: same API, flows, `shared/i18n`, `shared/schemas`,
 tokens; add push, camera QR, GPS check-in, App Links for `/a/` and `/u/`. Detail before starting.
+Push notifications and in-app popups for offers, reminders and reconfirmation (owner, 2026-12-17).
+If the pilot starts before A1, RQ2 messages reach participants by email and in-app only.
