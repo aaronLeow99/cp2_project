@@ -11,6 +11,7 @@ import {
   type Category,
 } from "../features/activities/api";
 import { ActivityResults } from "../features/activities/components/ActivityResults";
+import { openedFrom } from "../features/rsvp/attribution";
 import { AreaPicker, useAreaFilter } from "../features/activities/components/AreaPicker";
 import {
   FiltersSheet,
@@ -187,6 +188,7 @@ export function ExploreRoute() {
             categories={byId}
             canClear={canClear}
             onClear={clear}
+            linkState={openedFrom("explore")}
           />
         </TabsContent>
       </Tabs>

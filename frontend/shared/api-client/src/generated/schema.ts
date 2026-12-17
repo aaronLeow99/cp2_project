@@ -793,6 +793,7 @@ export interface components {
             venue: components["schemas"]["VenueView"];
             /** Version */
             version: number;
+            viewer: components["schemas"]["ActivityViewer"] | null;
             /**
              * Visibility
              * @enum {string}
@@ -805,6 +806,17 @@ export interface components {
             waitlist_capacity: number;
             /** Waitlist Count */
             waitlist_count: number;
+        };
+        /**
+         * ActivityViewer
+         * @description The signed-in viewer's role and allowed actions, decided by the server (T-W3.02).
+         */
+        ActivityViewer: {
+            /** Actions */
+            actions: components["schemas"]["ViewerAction"][];
+            join_blocked: components["schemas"]["JoinBlocked"] | null;
+            role: components["schemas"]["ViewerRole"];
+            rsvp: components["schemas"]["ViewerRsvp"] | null;
         };
         /** AttendanceEntry */
         AttendanceEntry: {
@@ -1025,6 +1037,31 @@ export interface components {
             /** Self Skill */
             self_skill: number;
         };
+        /**
+         * JoinBlocked
+         * @description Why a visitor cannot join. A time clash is not predicted; the join answer reports it.
+         * @enum {string}
+         */
+        JoinBlocked: "email_not_verified" | "level" | "full" | "started" | "cancelled";
+        /**
+         * JoinRequest
+         * @description `version` is the activity's. `source` and `impression_id` are optional (additive): an
+         *     old client sends only `version`. They are stored only with active research consent (O1),
+         *     and `impression_id` only when it was served to this user for this activity.
+         */
+        JoinRequest: {
+            /** Impression Id */
+            impression_id?: string | null;
+            source?: components["schemas"]["JoinSource"] | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * JoinSource
+         * @description Where the join started (T-W3.02), for offline RQ1 attribution (ADR 0014).
+         * @enum {string}
+         */
+        JoinSource: "for_you" | "explore" | "search" | "share_link" | "other";
         /** Liveness */
         Liveness: {
             /**
@@ -1496,6 +1533,44 @@ export interface components {
         };
         /** VersionRequest */
         VersionRequest: {
+            /** Version */
+            version: number;
+        };
+        /**
+         * ViewerAction
+         * @description What the viewer may do now (T-W3.02). Open-ended: new actions are additive.
+         * @enum {string}
+         */
+        ViewerAction: "join" | "join_waitlist" | "accept_offer" | "decline_offer" | "leave" | "manage";
+        /**
+         * ViewerRole
+         * @enum {string}
+         */
+        ViewerRole: "host" | "member" | "offered" | "waitlisted" | "visitor";
+        /**
+         * ViewerRsvp
+         * @description The viewer's active RSVP: the version is what accept and leave send.
+         */
+        ViewerRsvp: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Offer Expires At */
+            offer_expires_at: string | null;
+            /** Position */
+            position?: number | null;
+            /**
+             * Queued At
+             * Format: date-time
+             */
+            queued_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "confirmed" | "offered" | "waitlisted";
             /** Version */
             version: number;
         };
@@ -2196,7 +2271,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RsvpVersion"];
+                "application/json": components["schemas"]["JoinRequest"];
             };
         };
         responses: {

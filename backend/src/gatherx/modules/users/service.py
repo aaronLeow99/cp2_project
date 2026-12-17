@@ -204,6 +204,11 @@ def require_verified_email(session: Session, user_id: UUID) -> None:
         raise EmailNotVerified
 
 
+def is_email_verified(session: Session, user_id: UUID) -> bool:
+    """The same check as `require_verified_email`, as a value (the activity viewer, T-W3.02)."""
+    return _active_user(session, user_id).email_verified_at is not None
+
+
 def get_account_roles(session: Session, user_id: UUID) -> frozenset[Role]:
     _active_user(session, user_id)
     return frozenset(Role(role) for role in repository.read_roles(session, user_id))

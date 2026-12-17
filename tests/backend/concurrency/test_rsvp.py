@@ -58,7 +58,9 @@ class Activities:
         )
 
 
-def _seed(monkeypatch: pytest.MonkeyPatch, max_players: int) -> Iterator[Activities]:
+def _seed(
+    monkeypatch: pytest.MonkeyPatch, max_players: int, waitlist_capacity: int = 0
+) -> Iterator[Activities]:
     ids = (uuid4(), uuid4())
     venue = uuid4()
     users = tuple(uuid4() for _ in range(100))
@@ -105,7 +107,7 @@ def _seed(monkeypatch: pytest.MonkeyPatch, max_players: int) -> Iterator[Activit
                     time_range=Range(starts, starts + timedelta(hours=1)),
                     min_players=1,
                     max_players=max_players,
-                    waitlist_capacity=0,
+                    waitlist_capacity=waitlist_capacity,
                     fee_minor_units=0,
                     skill_min=1,
                     skill_max=5,
@@ -128,6 +130,12 @@ def _seed(monkeypatch: pytest.MonkeyPatch, max_players: int) -> Iterator[Activit
                     text("DELETE FROM outbox_events WHERE payload->>'activity_id' = :id"),
                     {"id": str(id_)},
                 )
+            # A cancellation labels withdrawn bookings (not_applicable, INV-11).
+            for table in ("attendance_events", "attendance_labels"):
+                session.execute(
+                    text(f"DELETE FROM {table} WHERE rsvp_id = ANY(:ids)"),
+                    {"ids": list(session.scalars(booking_ids))},
+                )
             session.execute(
                 delete(RsvpStatusHistory).where(RsvpStatusHistory.rsvp_id.in_(booking_ids))
             )
@@ -148,6 +156,12 @@ def activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
 def roomy_activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
     """The same with a seat for everyone, so only the time overlap can refuse a join."""
     yield from _seed(monkeypatch, max_players=100)
+
+
+@pytest.fixture
+def queued_activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
+    """Two seats and three waitlist places, for promotion order (T-W3.02)."""
+    yield from _seed(monkeypatch, max_players=2, waitlist_capacity=3)
 
 
 async def _race(*requests: httpx.Request) -> list[httpx.Response]:
@@ -492,3 +506,82 @@ def test_inv11_attendance_listing_can_read_an_activity_with_a_held_lock(
         with locked.begin():
             assert activities_repository.lock_activity(locked, activity_id) is not None
             assert pool.submit(read).result(timeout=5) == activity_id
+
+
+def _cancel(activities: Activities, actor: int, rsvp_id: str, version: int) -> httpx.Request:
+    return httpx.Request(
+        "POST",
+        f"http://test/api/v1/rsvps/{rsvp_id}/cancel",
+        headers=activities.headers(actor, f"cancel-{actor}"),
+        json={"version": version},
+    )
+
+
+def test_parallel_duplicate_joins_with_different_keys_book_once(activities: Activities) -> None:
+    """T-W3.02: two join attempts by one user (a double tap with fresh keys) book one seat."""
+    results = asyncio.run(_race(activities.join(1, "tap-1"), activities.join(1, "tap-2")))
+    assert sorted(result.status_code for result in results) == [201, 409]
+    refused = next(result for result in results if result.status_code == 409)
+    assert refused.json()["error"]["code"] == "RSVP_INVALID_TRANSITION"
+    with Session(get_engine()) as session:
+        rsvp = session.scalars(select(Rsvp).where(Rsvp.activity_id == activities.ids[0])).one()
+        assert (rsvp.user_id, rsvp.status) == (activities.users[1], "confirmed")
+        joins = session.scalars(
+            select(RsvpStatusHistory.to_status).where(RsvpStatusHistory.rsvp_id == rsvp.id)
+        ).all()
+        assert joins == ["confirmed"]
+
+
+def test_join_racing_host_cancellation_leaves_no_active_rsvp(activities: Activities) -> None:
+    """T-W3.02: whichever wins, a cancelled activity ends with no seat held."""
+    cancel = httpx.Request(
+        "POST",
+        f"http://test/api/v1/activities/{activities.ids[0]}/cancel",
+        headers=activities.headers(0, "host-cancel"),
+        json={"version": 1},
+    )
+    joined, cancelled = asyncio.run(_race(activities.join(1, "join"), cancel))
+    assert cancelled.status_code == 200, cancelled.text
+    assert joined.status_code in (201, 409)
+    if joined.status_code == 409:
+        assert joined.json()["error"]["code"] == "ACTIVITY_CANCELLED"
+    with Session(get_engine()) as session:
+        statuses = session.scalars(
+            select(Rsvp.status).where(Rsvp.activity_id == activities.ids[0])
+        ).all()
+        # A join that won the race is withdrawn by the cancellation (§7.2).
+        assert statuses == (["withdrawn"] if joined.status_code == 201 else [])
+
+
+def test_simultaneous_leaves_promote_the_waitlist_in_queue_order(
+    queued_activities: Activities,
+) -> None:
+    """T-W3.02: two seats freed at once go to the two oldest waitlisted users, in order."""
+    activities = queued_activities
+    booked: dict[int, dict[str, object]] = {}
+    for actor in range(1, 6):  # 1 and 2 take the seats; 3, 4, 5 queue in that order.
+        (response,) = asyncio.run(_race(activities.join(actor, f"join-{actor}")))
+        assert response.status_code == 201, response.text
+        booked[actor] = response.json()
+    assert [booked[actor]["status"] for actor in range(1, 6)] == [
+        "confirmed",
+        "confirmed",
+        "waitlisted",
+        "waitlisted",
+        "waitlisted",
+    ]
+    results = asyncio.run(
+        _race(*(_cancel(activities, actor, str(booked[actor]["id"]), 1) for actor in (1, 2)))
+    )
+    assert [result.status_code for result in results] == [200, 200]
+    with Session(get_engine()) as session:
+        rows = session.scalars(select(Rsvp).where(Rsvp.activity_id == activities.ids[0])).all()
+        status = {row.user_id: row.status for row in rows}
+    users = activities.users
+    assert [status[users[actor]] for actor in range(1, 6)] == [
+        "cancelled",
+        "cancelled",
+        "offered",
+        "offered",
+        "waitlisted",
+    ]

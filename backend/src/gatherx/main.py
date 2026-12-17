@@ -1,11 +1,12 @@
 import logging
 import re
 from collections.abc import Awaitable, Callable
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
+from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
 from gatherx.core.errors import ApiError, error_response
@@ -48,8 +49,20 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     venue_member_activities=rsvp_service.venue_member_activities,
     seated_in=rsvp_service.seated_in,
     held_rsvp=rsvp_service.held_rsvp,
+    viewer_rsvps=rsvp_service.viewer_rsvps,
 )
-app.state.consent_hooks = ConsentHooks(research_withdrawn=recommend_service.forget_user)
+app.state.rsvp_hooks = rsvp_service.RsvpHooks(
+    impression_belongs=recommend_service.impression_belongs
+)
+
+
+def _research_withdrawn(session: Session, user_id: UUID) -> None:
+    """Withdrawal deletes recommendation data (ADR 0014) and join attribution (T-W3.02)."""
+    rsvp_service.forget_join_sources(session, user_id)
+    recommend_service.forget_user(session, user_id)
+
+
+app.state.consent_hooks = ConsentHooks(research_withdrawn=_research_withdrawn)
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(users_router)

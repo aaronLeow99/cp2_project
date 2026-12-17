@@ -1,4 +1,5 @@
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
@@ -11,6 +12,25 @@ from gatherx.modules.rsvp.state_machine import RsvpStatus as RsvpStatus
 class RsvpVersion(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: Annotated[int, Field(strict=True, ge=1, le=2_147_483_647)]
+
+
+class JoinSource(StrEnum):
+    """Where the join started (T-W3.02), for offline RQ1 attribution (ADR 0014)."""
+
+    FOR_YOU = "for_you"
+    EXPLORE = "explore"
+    SEARCH = "search"
+    SHARE_LINK = "share_link"
+    OTHER = "other"
+
+
+class JoinRequest(RsvpVersion):
+    """`version` is the activity's. `source` and `impression_id` are optional (additive): an
+    old client sends only `version`. They are stored only with active research consent (O1),
+    and `impression_id` only when it was served to this user for this activity."""
+
+    source: JoinSource | None = None
+    impression_id: UUID | None = None
 
 
 class RsvpView(BaseModel):

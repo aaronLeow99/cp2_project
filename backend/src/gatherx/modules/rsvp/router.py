@@ -8,7 +8,13 @@ from gatherx.core.database import get_session
 from gatherx.core.errors import ErrorEnvelope
 from gatherx.core.security import require_user_id
 from gatherx.modules.rsvp import service
-from gatherx.modules.rsvp.schemas import PersonalRsvpPage, RosterPage, RsvpVersion, RsvpView
+from gatherx.modules.rsvp.schemas import (
+    JoinRequest,
+    PersonalRsvpPage,
+    RosterPage,
+    RsvpVersion,
+    RsvpView,
+)
 
 router = APIRouter(
     prefix="/api/v1",
@@ -52,7 +58,7 @@ def list_roster(
 @router.post("/activities/{activity_id}/rsvps", status_code=201)
 def join_activity(
     activity_id: UUID,
-    data: RsvpVersion,
+    data: JoinRequest,
     request: Request,
     response: Response,
     session: SessionDep,
@@ -60,7 +66,17 @@ def join_activity(
     key: RequestKey,
 ) -> RsvpView:
     response.headers["Cache-Control"] = "no-store"
-    return service.join(session, activity_id, user_id, data.version, key, request.state.request_id)
+    return service.join(
+        session,
+        activity_id,
+        user_id,
+        data.version,
+        key,
+        request.state.request_id,
+        attribution=service.JoinAttribution(
+            data.source, data.impression_id, request.app.state.rsvp_hooks
+        ),
+    )
 
 
 @router.post("/rsvps/{rsvp_id}/accept")

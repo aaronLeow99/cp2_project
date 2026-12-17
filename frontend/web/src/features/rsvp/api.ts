@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, type Schemas } from "../../lib/api";
+import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
+import type { TranslationKey } from "../../lib/i18n";
 
 export type MyRsvp = Schemas["PersonalRsvp"];
+export type RsvpView = Schemas["RsvpView"];
+export type JoinSource = Schemas["JoinSource"];
 
 export const rsvpKeys = {
   upcoming: (limit: number) => ["rsvps", "upcoming", limit] as const,
-  forActivity: (activityId: string) => ["rsvps", "activity", activityId] as const,
 };
 
 /** The user's active RSVPs that have not started yet, soonest first. */
@@ -22,21 +24,114 @@ export function useUpcomingRsvps(limit: number) {
   return useQuery({ queryKey: rsvpKeys.upcoming(limit), queryFn: () => listUpcomingRsvps(limit) });
 }
 
-/** The user's RSVP for one activity in any status, or null when there is none. */
-export async function getMyRsvpFor(activityId: string): Promise<MyRsvp | null> {
-  const { data } = await api.GET("/api/v1/users/me/rsvps", {
-    params: { query: { activity_id: activityId, limit: 1 } },
-  });
-  if (!data) throw new AppError("errors:activity.loadFailed");
-  return data.items[0] ?? null;
+/**
+ * A failed join, accept or cancel. `code` is the API error code when there was an answer;
+ * `uncertain` means no clear answer came back (network failure or a 5xx), so a join may have been
+ * applied and its retry reuses the same idempotency key.
+ */
+export class RsvpFailure extends AppError {
+  constructor(
+    key: TranslationKey,
+    readonly code?: string,
+    readonly uncertain = false,
+  ) {
+    super(key);
+    this.name = "RsvpFailure";
+  }
 }
 
-/** Waits for the activity id (the page knows it only after the activity loads). */
-export function useMyRsvpFor(activityId: string | undefined) {
-  return useQuery({
-    queryKey: rsvpKeys.forActivity(activityId ?? ""),
-    queryFn: () => getMyRsvpFor(activityId ?? ""),
-    enabled: activityId !== undefined,
-    staleTime: 30_000,
-  });
+/** One message per API code (T-W3.02 plan, section 6); anything else is the general one. */
+const KEYS: Record<string, TranslationKey> = {
+  ACTIVITY_FULL: "errors:rsvp.full",
+  WAITLIST_FULL: "errors:rsvp.waitlistFull",
+  RSVP_TIME_CONFLICT: "errors:rsvp.timeConflict",
+  OFFER_EXPIRED: "errors:rsvp.offerExpired",
+  ACTIVITY_CANCELLED: "errors:rsvp.cancelled",
+  EMAIL_NOT_VERIFIED: "errors:rsvp.verify",
+  HOST_CANNOT_LEAVE: "errors:activity.hostCannotLeave",
+  RSVP_INVALID_TRANSITION: "errors:rsvp.changed",
+  STALE_ACTIVITY_VERSION: "errors:rsvp.stale",
+  PERMISSION_DENIED: "errors:rsvp.denied",
+};
+
+type Answer<T> = { data?: T; error?: unknown; response: Response };
+
+/** The API error code of a failed answer (core/errors.py shape), if it has one. */
+function codeOf(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("error" in error)) return undefined;
+  const inner = (error as { error: unknown }).error;
+  if (typeof inner !== "object" || inner === null || !("code" in inner)) return undefined;
+  const code = (inner as { code: unknown }).code;
+  return typeof code === "string" ? code : undefined;
+}
+
+async function send<T>(request: () => Promise<Answer<T>>): Promise<T> {
+  let answer: Answer<T>;
+  try {
+    answer = await request();
+  } catch {
+    throw new RsvpFailure("errors:rsvp.failed", undefined, true);
+  }
+  const { data, error, response } = answer;
+  if (data !== undefined) return data;
+  if (response.status >= 500) throw new RsvpFailure("errors:rsvp.failed", undefined, true);
+  const code = codeOf(error);
+  throw new RsvpFailure((code && KEYS[code]) || "errors:rsvp.failed", code);
+}
+
+/** Where the join started, for offline RQ1 attribution (ADR 0014). Never logged. */
+export interface JoinAttribution {
+  source: JoinSource;
+  impressionId?: string | null;
+}
+
+/**
+ * Joins the activity, or its waitlist when it is full (the server decides). `version` is the
+ * activity's; `key` is the attempt's idempotency key, reused only to retry the same attempt.
+ */
+export function joinActivity(
+  activityId: string,
+  version: number,
+  key: string,
+  attribution: JoinAttribution,
+): Promise<RsvpView> {
+  return browserMutation((headers) =>
+    send(() =>
+      api.POST("/api/v1/activities/{activity_id}/rsvps", {
+        headers,
+        params: { path: { activity_id: activityId }, header: { "Idempotency-Key": key } },
+        body: {
+          version,
+          source: attribution.source,
+          impression_id: attribution.impressionId ?? null,
+        },
+      }),
+    ),
+  );
+}
+
+/** Takes the place a waitlist offer holds. `version` is the RSVP's; `key` as for a join. */
+export function acceptOffer(rsvpId: string, version: number, key: string): Promise<RsvpView> {
+  return browserMutation((headers) =>
+    send(() =>
+      api.POST("/api/v1/rsvps/{rsvp_id}/accept", {
+        headers,
+        params: { path: { rsvp_id: rsvpId }, header: { "Idempotency-Key": key } },
+        body: { version },
+      }),
+    ),
+  );
+}
+
+/** Leaves the activity or the waitlist, or declines an offer. `version` is the RSVP's. */
+export function cancelRsvp(rsvpId: string, version: number): Promise<RsvpView> {
+  return browserMutation((headers) =>
+    send(() =>
+      api.POST("/api/v1/rsvps/{rsvp_id}/cancel", {
+        headers,
+        params: { path: { rsvp_id: rsvpId } },
+        body: { version },
+      }),
+    ),
+  );
 }

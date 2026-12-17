@@ -32,14 +32,19 @@ from gatherx.modules.activities.schemas import (
     ActivitySearch,
     ActivityStatus,
     ActivityView,
+    ActivityViewer,
     CandidateActivity,
     CategoryList,
     CategoryView,
     EffectiveCategoryPrefs,
+    JoinBlocked,
     VenueCreate,
     VenueInput,
     VenueSuggestion,
     VenueView,
+    ViewerAction,
+    ViewerRole,
+    ViewerRsvp,
     Visibility,
 )
 from gatherx.modules.regions import service as regions
@@ -48,6 +53,7 @@ from gatherx.modules.users.schemas import CategoryPrefs
 from gatherx.modules.users.service import (
     InvalidCategoryPrefs,
     get_display_names,
+    is_email_verified,
     ranking_profile,
     replace_category_prefs,
     require_verified_email,
@@ -90,6 +96,96 @@ class ActivityRsvpHooks:
     seated_in: Callable[[Session, UUID, Sequence[UUID]], set[UUID]]
     # Whether the user holds or held an RSVP for the activity, in any status (activity, user).
     held_rsvp: Callable[[Session, UUID, UUID], bool]
+    # The user's active RSVP per activity, of the ids given; one query (T-W3.02).
+    viewer_rsvps: Callable[[Session, UUID, Sequence[UUID]], Mapping[UUID, ViewerRsvp]]
+
+
+@dataclass(frozen=True)
+class _ViewerContext:
+    """What deciding `ActivityView.viewer` needs, read once per page (T-W3.02)."""
+
+    user_id: UUID
+    verified: bool
+    skills: Mapping[UUID, int]
+    rsvps: Mapping[UUID, ViewerRsvp]
+    now: datetime
+
+
+def _viewer_context(
+    session: Session,
+    user_id: UUID,
+    activity_ids: Sequence[UUID],
+    rsvp_hooks: ActivityRsvpHooks | None,
+) -> _ViewerContext:
+    profile = ranking_profile(session, user_id)
+    return _ViewerContext(
+        user_id=user_id,
+        verified=is_email_verified(session, user_id),
+        skills={interest.category_id: interest.self_skill for interest in profile.interests},
+        rsvps=rsvp_hooks.viewer_rsvps(session, user_id, activity_ids) if rsvp_hooks else {},
+        now=datetime.now(UTC),
+    )
+
+
+def _join_blocked(
+    activity: Activity, seats: tuple[int, int], context: _ViewerContext
+) -> JoinBlocked | None:
+    """The same checks as `POST /activities/{id}/rsvps`, in the same order of importance."""
+    if activity.status == ActivityStatus.CANCELLED:
+        return JoinBlocked.CANCELLED
+    if activity.status != ActivityStatus.PUBLISHED or context.now >= activity.starts_at:
+        return JoinBlocked.STARTED
+    if not context.verified:
+        return JoinBlocked.EMAIL_NOT_VERIFIED
+    skill = context.skills.get(activity.category_id)
+    if skill is None:
+        # Without a rating the user may join only an open-level activity (rsvp eligibility).
+        if not activity.skill_min <= 1 <= 5 <= activity.skill_max:
+            return JoinBlocked.LEVEL
+    elif not activity.skill_min <= skill <= activity.skill_max:
+        return JoinBlocked.LEVEL
+    taken, waiting = seats
+    if taken >= activity.max_players and waiting >= activity.waitlist_capacity:
+        return JoinBlocked.FULL
+    return None
+
+
+def _viewer(activity: Activity, seats: tuple[int, int], context: _ViewerContext) -> ActivityViewer:
+    """Role and allowed actions, decided here so the web never decides them (T-W3.02)."""
+    rsvp = context.rsvps.get(activity.id)
+    if activity.organiser_id == context.user_id:
+        return ActivityViewer(
+            role=ViewerRole.HOST, rsvp=rsvp, actions=[ViewerAction.MANAGE], join_blocked=None
+        )
+    upcoming = activity.status == ActivityStatus.PUBLISHED and context.now < activity.starts_at
+    if rsvp is None:
+        blocked = _join_blocked(activity, seats, context)
+        actions = []
+        if blocked is None:
+            seat_free = seats[0] < activity.max_players
+            actions = [ViewerAction.JOIN if seat_free else ViewerAction.JOIN_WAITLIST]
+        return ActivityViewer(
+            role=ViewerRole.VISITOR, rsvp=None, actions=actions, join_blocked=blocked
+        )
+    if rsvp.status == "offered":
+        open_offer = (
+            activity.status == ActivityStatus.PUBLISHED
+            and rsvp.offer_expires_at is not None
+            and context.now < rsvp.offer_expires_at
+        )
+        return ActivityViewer(
+            role=ViewerRole.OFFERED,
+            rsvp=rsvp,
+            actions=[ViewerAction.ACCEPT_OFFER, ViewerAction.DECLINE_OFFER] if open_offer else [],
+            join_blocked=None,
+        )
+    role = ViewerRole.MEMBER if rsvp.status == "confirmed" else ViewerRole.WAITLISTED
+    return ActivityViewer(
+        role=role,
+        rsvp=rsvp,
+        actions=[ViewerAction.LEAVE] if upcoming else [],
+        join_blocked=None,
+    )
 
 
 def lock_for_rsvp(session: Session, activity_id: UUID) -> RsvpActivity:
@@ -177,6 +273,7 @@ def _view(
     centroids: Mapping[UUID, tuple[float, float]],
     host_name: str,
     show_payment: bool,
+    viewer: _ViewerContext,
 ) -> ActivityView:
     activity, venue, latitude, longitude = record
     precision: Literal["exact", "area"] = "exact"
@@ -207,6 +304,7 @@ def _view(
         public_slug=activity.public_slug,
         confirmed_count=seats[0],
         waitlist_count=seats[1],
+        viewer=_viewer(activity, seats, viewer),
     )
 
 
@@ -216,6 +314,7 @@ def _views(
     members: set[UUID],
     payment_access: set[UUID],
     seats: Mapping[UUID, tuple[int, int]],
+    viewer: _ViewerContext,
 ) -> list[ActivityView]:
     areas = {
         venue.area_id
@@ -233,6 +332,7 @@ def _views(
             centroids,
             names[row[0].organiser_id],
             row[0].id in payment_access,
+            viewer,
         )
         for row in records
     ]
@@ -246,7 +346,8 @@ def _view_by_id(
     if record is None:
         raise ActivityNotFound
     seats = rsvp_hooks.seat_counts(session, [activity_id]) if rsvp_hooks else {activity_id: (0, 0)}
-    return _views(session, [record], {activity_id}, {activity_id}, seats)[0]
+    host = _viewer_context(session, record[0].organiser_id, [activity_id], rsvp_hooks)
+    return _views(session, [record], {activity_id}, {activity_id}, seats, host)[0]
 
 
 def _check_references(session: Session, category_id: UUID, venue_id: UUID) -> None:
@@ -482,6 +583,7 @@ def get_activity(
             members,
             {activity.id} if owner else rsvp_hooks.confirmed_in(session, user_id, [activity.id]),
             seats,
+            _viewer_context(session, user_id, [activity.id], rsvp_hooks),
         )[0]
 
 
@@ -528,6 +630,7 @@ def activity_views(
         rsvp_hooks.confirmed_in(session, user_id, found)
         | {row[0].id for row in ordered if row[0].organiser_id == user_id},
         seats,
+        _viewer_context(session, user_id, found, rsvp_hooks),
     )
 
 
@@ -611,6 +714,7 @@ def list_activities(
             rsvp_hooks.confirmed_in(session, user_id, ids)
             | {row[0].id for row in page if row[0].organiser_id == user_id},
             seats,
+            _viewer_context(session, user_id, ids, rsvp_hooks),
         )
         cursor = None
         if len(records) > filters.limit:

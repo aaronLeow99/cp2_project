@@ -19,6 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from gatherx.core.database import Base
 
 _RSVP_STATUSES = "('waitlisted', 'offered', 'confirmed', 'cancelled', 'expired', 'withdrawn')"
+_JOIN_SOURCES = "('for_you', 'explore', 'search', 'share_link', 'other')"
 
 
 class Rsvp(Base):
@@ -71,6 +72,12 @@ class RsvpStatusHistory(Base):
     __table_args__ = (
         CheckConstraint(f"from_status IN {_RSVP_STATUSES}", name="ck_rsvp_history_from_status"),
         CheckConstraint(f"to_status IN {_RSVP_STATUSES}", name="ck_rsvp_history_to_status"),
+        CheckConstraint(f"source IN {_JOIN_SOURCES}", name="ck_rsvp_history_source"),
+        Index(
+            "ix_rsvp_history_impression",
+            "impression_id",
+            postgresql_where=text("impression_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -82,6 +89,11 @@ class RsvpStatusHistory(Base):
         ForeignKey("users.id", name="fk_rsvp_history_actor")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Join attribution (T-W3.02): only on join rows, only with active research consent (O1).
+    source: Mapped[str | None] = mapped_column(String(16))
+    # The database holds the foreign key to recommendation_impressions (ON DELETE SET NULL,
+    # migration 0020). It is not declared here: rsvp does not load recommend's models.
+    impression_id: Mapped[UUID | None]
 
 
 class RsvpRequestReceipt(Base):

@@ -1,4 +1,4 @@
-import { matchLocale, type Locale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n";
 import {
   CalendarDays,
   ExternalLink,
@@ -15,8 +15,8 @@ import { Badge } from "../../../components/ui/badge";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { cn } from "../../../lib/cn";
 import { formatPrice } from "../../../lib/format";
-import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
-import { formatDateTime, formatDay } from "../../../lib/time";
+import { useAppTranslation } from "../../../lib/i18n";
+import { formatDay } from "../../../lib/time";
 import { isCategoryCode, type Activity, type Category } from "../api";
 import {
   isFull,
@@ -26,31 +26,32 @@ import {
   seatShare,
   seatsLeft,
   timeSpan,
-  waitlist,
-  type Phase,
 } from "../activity-facts";
-import type { ViewerRole } from "../hooks/useViewerRole";
 
 /**
  * The activity page (T-W2.06), after the refined-mono prototype's "Detail" view: a cover in the
  * category tint, then the title, facts, description and host, and a side panel with price, seats
  * and the viewer's place. Members see the address and a Maps link; everyone else sees that the
  * address comes with a place (INV-20; the server leaves `address` and `maps_url` null for them).
- * Read-only until T-W3.02 adds join, waitlist and cancel where the "place" block is.
+ * The viewer's place and actions (T-W3.02) come in as `footer`: a bar below the content, across
+ * the page, as in the prototype's Detail footer; the side panel holds information only.
  */
 export function ActivityDetails({
   activity,
   category,
   area,
-  role,
+  joined,
+  footer,
   now,
 }: {
   activity: Activity;
   category: Category | undefined;
   /** The area as "State · Area", or null until the regions load. */
   area: string | null;
-  /** Who the viewer is (`useViewerRole`); undefined while it loads. */
-  role: ViewerRole | undefined;
+  /** Whether the viewer hosts or has a confirmed place: they see the payment note. */
+  joined: boolean;
+  /** The viewer's place and actions (`RsvpPanel`), below the content across the page. */
+  footer: ReactNode;
   now: Date;
 }) {
   const { t, i18n } = useAppTranslation();
@@ -169,10 +170,10 @@ export function ActivityDetails({
           aria-label={t("activity:side.label")}
           className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
         >
-          <SidePanel activity={activity} />
-          <Place phase={when} full={full} role={role} locale={locale} />
+          <SidePanel activity={activity} joined={joined} />
         </aside>
       </div>
+      {footer}
     </article>
   );
 }
@@ -205,12 +206,23 @@ function Fact({
   );
 }
 
-function SidePanel({ activity }: { activity: Activity }) {
+/**
+ * Price with its payment note, seats and the progress bar (the prototype's Detail side). The
+ * payment note reaches only the host and confirmed members (the API leaves it null for others).
+ */
+function SidePanel({ activity, joined }: { activity: Activity; joined: boolean }) {
   const { t } = useAppTranslation();
   const price = formatPrice(activity.fee_minor_units, activity.currency);
   const left = seatsLeft(activity);
   const needed = moreNeeded(activity);
-  const queue = waitlist(activity);
+  const note = activity.payment_note?.trim();
+  const fee = note
+    ? note
+    : activity.fee_minor_units <= 0
+      ? t("activity:side.fee.none")
+      : joined
+        ? null
+        : t("activity:side.fee.afterJoin");
   return (
     <div className="flex flex-col gap-3">
       <p className="flex items-baseline gap-1.5">
@@ -219,6 +231,7 @@ function SidePanel({ activity }: { activity: Activity }) {
         </span>
         {price && <span className="text-sm text-text-muted">{t("activity:side.perPerson")}</span>}
       </p>
+      {fee && <p className="text-sm break-words whitespace-pre-line text-text-muted">{fee}</p>}
       <p className="text-lg font-semibold tabular-nums">
         {t("activity:side.going", {
           confirmed: activity.confirmed_count,
@@ -234,59 +247,13 @@ function SidePanel({ activity }: { activity: Activity }) {
       </div>
       <ul className="flex flex-col gap-1 text-sm text-text-muted tabular-nums">
         <li>
-          {left > 0 ? t("activity:side.spotsLeft", { count: left }) : t("activity:side.noSpots")}
+          {activity.waitlist_count > 0
+            ? t("activity:side.seatsWaiting", { count: left, waiting: activity.waitlist_count })
+            : t("activity:side.seats", { count: left })}
         </li>
         {needed > 0 && <li>{t("activity:side.moreNeeded", { count: needed })}</li>}
-        <li>
-          {queue.kind === "none"
-            ? t("activity:side.noWaitlist")
-            : queue.kind === "full"
-              ? t("activity:side.waitlistFull")
-              : t("activity:side.waitlistOpen", { count: queue.count, capacity: queue.capacity })}
-        </li>
       </ul>
     </div>
-  );
-}
-
-/**
- * One state at a time (ui-spec "Activity page footer"). A visitor with seats left sees nothing
- * here: that is where T-W3.02 puts the Join button.
- */
-function Place({
-  phase: when,
-  full,
-  role,
-  locale,
-}: {
-  phase: Phase;
-  full: boolean;
-  role: ViewerRole | undefined;
-  locale: Locale;
-}) {
-  const { t } = useAppTranslation();
-  let text: string | null = null;
-  if (when === "cancelled" || when === "ended") text = t(`activity:place.${when}`);
-  else if (role && role.kind !== "visitor") {
-    if (role.kind === "offered") {
-      text = role.until
-        ? t("activity:place.offered", { time: formatDateTime(role.until, locale) })
-        : t("activity:place.offeredNoTime");
-    } else {
-      const keys: Record<Exclude<ViewerRole["kind"], "visitor" | "offered">, TranslationKey> = {
-        host: "activity:place.host",
-        member: "activity:place.member",
-        waitlisted: "activity:place.waitlisted",
-      };
-      text = t(keys[role.kind]);
-    }
-  } else if (when === "started") text = t("activity:place.started");
-  else if (full && role) text = t("activity:place.full");
-  if (text === null) return null;
-  return (
-    <section aria-label={t("activity:place.label")} className="border-t border-border pt-4">
-      <p className="font-semibold text-text">{text}</p>
-    </section>
   );
 }
 

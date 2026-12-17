@@ -22,6 +22,7 @@ import { useRegions } from "../features/onboarding/api";
 import { useRecommendations } from "../features/recommend/api";
 import { useImpressions } from "../features/recommend/hooks/useImpressions";
 import { useUpcomingRsvps, type MyRsvp } from "../features/rsvp/api";
+import { openedFrom } from "../features/rsvp/attribution";
 import { useAppTranslation } from "../lib/i18n";
 import { formatBadge, formatTime, weekendRange } from "../lib/time";
 
@@ -144,6 +145,7 @@ function CardGrid({ activities }: { activities: Activity[] }) {
           key={activity.id}
           activity={activity}
           category={byId.get(activity.category_id)}
+          state={openedFrom("for_you")}
         />
       ))}
     </div>
@@ -234,6 +236,7 @@ function PickedCards({
               activity={activity}
               category={byId.get(activity.category_id)}
               onOpen={impressionId ? () => impressions.click(impressionId) : undefined}
+              state={openedFrom("for_you", impressionId)}
             />
           </div>
         ))}

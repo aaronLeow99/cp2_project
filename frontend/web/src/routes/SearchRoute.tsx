@@ -2,6 +2,7 @@ import { useEffect, useId } from "react";
 import { useSearchParams } from "react-router";
 import { useCategories } from "../features/activities/api";
 import { ActivityResults } from "../features/activities/components/ActivityResults";
+import { openedFrom } from "../features/rsvp/attribution";
 import { AreaPicker, useAreaFilter } from "../features/activities/components/AreaPicker";
 import {
   FiltersSheet,
@@ -95,6 +96,7 @@ export function SearchRoute() {
         canClear={canClear}
         onClear={clear}
         empty={t("explore:search.empty", { term: search.term })}
+        linkState={openedFrom("search")}
       />
     );
   else

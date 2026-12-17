@@ -3,7 +3,7 @@ import { Button } from "../../../components/ui/button";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
 import { useActivityFeed, type ActivityFilters, type Category } from "../api";
-import { useViewerRoles } from "../hooks/useViewerRole";
+import { viewerOf } from "../hooks/useViewerRole";
 
 /** Cards of a browse list (Explore, Search), soonest first, 20 per page with "Load more". */
 
@@ -19,6 +19,7 @@ export function ActivityResults({
   canClear,
   onClear,
   empty,
+  linkState,
 }: {
   filters: ActivityFilters;
   enabled: boolean;
@@ -27,10 +28,11 @@ export function ActivityResults({
   onClear: () => void;
   /** The empty-state text; Explore's by default. */
   empty?: string;
+  /** History state for each card's link (where the page was opened from). */
+  linkState?: unknown;
 }) {
   const { t } = useAppTranslation();
   const feed = useActivityFeed(filters, PAGE, enabled);
-  const roleOf = useViewerRoles();
   if (feed.isPending)
     return (
       <div className={GRID}>
@@ -66,15 +68,14 @@ export function ActivityResults({
     <div className="flex flex-col items-center gap-8">
       <div className={cn(GRID, "w-full")}>
         {activities.map((activity) => {
-          const role = roleOf(activity);
+          const role = viewerOf(activity).role;
           return (
             <ActivityCard
               key={activity.id}
               activity={activity}
               category={categories.get(activity.category_id)}
-              tag={
-                role?.kind === "host" ? "hosting" : role?.kind === "member" ? "member" : undefined
-              }
+              state={linkState}
+              tag={role.kind === "host" ? "hosting" : role.kind === "member" ? "member" : undefined}
             />
           );
         })}

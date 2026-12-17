@@ -9,6 +9,7 @@ import {
 } from "../../lib/api";
 import { resetDisplay } from "../../lib/display";
 import { AppError } from "../../lib/errors";
+import { clearAllDrafts } from "../create/draft-keys";
 
 export { restoreSession, type Profile } from "../../lib/api";
 
@@ -26,7 +27,8 @@ export function useSession() {
 
 /**
  * Signs out, marks the session signed out (guards then redirect) and drops all other data. The
- * sign-in page goes back to the OS theme and the browser language (owner, T-W1.07).
+ * sign-in page goes back to the OS theme and the browser language (owner, T-W1.07), and the
+ * create drafts kept on this device are removed (owner, 2026-12-17).
  */
 export function useSignOut() {
   const client = useQueryClient();
@@ -37,6 +39,7 @@ export function useSignOut() {
       client.setQueryData(sessionKeys.session, null);
       client.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionKeys.session[0] });
       resetDisplay();
+      clearAllDrafts();
     },
   });
 }

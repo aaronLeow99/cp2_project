@@ -1,4 +1,5 @@
 import { createValues, type CreateValues } from "@gatherx/schemas";
+import { DRAFT_PREFIX } from "./draft-keys";
 
 /** The fields of a fresh form. */
 export const EMPTY_VALUES: CreateValues = {
@@ -35,7 +36,7 @@ export interface LocalDraft {
   pending?: boolean;
 }
 
-const key = (user: string) => `gatherx.create.${user}`;
+const key = (user: string) => `${DRAFT_PREFIX}${user}`;
 
 /** The saved draft, or null when there is none or it no longer matches the form. */
 export function readDraft(user: string): LocalDraft | null {

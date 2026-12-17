@@ -42,7 +42,20 @@
     "nextFailed": "Tidak dapat memuatkan permainan anda yang seterusnya."
   },
   "activity": {
-    "loadFailed": "Tidak dapat memuatkan aktiviti ini."
+    "loadFailed": "Tidak dapat memuatkan aktiviti ini.",
+    "hostCannotLeave": "Anda penganjur aktiviti ini. Untuk keluar, batalkan aktiviti ini."
+  },
+  "rsvp": {
+    "full": "Aktiviti ini baru sahaja penuh.",
+    "waitlistFull": "Senarai menunggu sudah penuh.",
+    "timeConflict": "Anda sudah menyertai aktiviti lain pada masa ini.",
+    "offerExpired": "Tawaran ini telah tamat.",
+    "cancelled": "Aktiviti ini telah dibatalkan.",
+    "verify": "Sahkan e-mel anda sebelum menyertai.",
+    "changed": "Tempat anda telah berubah. Semak halaman dan cuba lagi.",
+    "stale": "Aktiviti ini baru sahaja berubah. Semak butirannya dan cuba lagi.",
+    "denied": "Anda tidak boleh berbuat begitu untuk aktiviti ini.",
+    "failed": "Ada masalah. Cuba lagi."
   },
   "explore": {
     "pinsFailed": "Tidak dapat menyimpan jenis aktiviti yang disematkan."

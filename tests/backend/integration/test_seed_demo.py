@@ -137,6 +137,23 @@ def test_seed_writes_realistic_rows_without_side_effects_and_reruns_cleanly(
         {"id": owner},
     ).scalar_one()
     assert owner_bookings == 2
+    # Every demo account holds `participant`, hosts included (owner, 2026-12-17).
+    assert conn.execute(
+        text("""
+        SELECT count(*) FROM users u WHERE u.email LIKE :demo AND NOT EXISTS (
+            SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'participant')
+    """),
+        {"demo": f"%@{seed_demo.DEMO_DOMAIN}"},
+    ).scalar_one() == 0
+    # Each venue's creator is its activities' host (the 0018 rule); unused venues have none.
+    assert conn.execute(
+        text("""
+        SELECT count(*) FROM venues v WHERE v.id = ANY(:ids) AND v.created_by IS DISTINCT FROM (
+            SELECT a.organiser_id FROM activities a WHERE a.venue_id = v.id
+            ORDER BY a.created_at, a.id LIMIT 1)
+    """),
+        {"ids": [seed_demo.demo_venue_id(name) for name, *_ in seed_demo.VENUES]},
+    ).scalar_one() == 0
     usernames = conn.execute(
         text("SELECT username FROM users WHERE email LIKE :demo"),
         {"demo": f"%@{seed_demo.DEMO_DOMAIN}"},

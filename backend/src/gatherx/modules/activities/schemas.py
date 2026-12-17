@@ -162,6 +162,56 @@ class ActivityPatch(VersionRequest):
 Visibility = Literal["public", "unlisted", "invite_only"]
 
 
+class ViewerRole(StrEnum):
+    HOST = "host"
+    MEMBER = "member"
+    OFFERED = "offered"
+    WAITLISTED = "waitlisted"
+    VISITOR = "visitor"
+
+
+class ViewerAction(StrEnum):
+    """What the viewer may do now (T-W3.02). Open-ended: new actions are additive."""
+
+    JOIN = "join"
+    JOIN_WAITLIST = "join_waitlist"
+    ACCEPT_OFFER = "accept_offer"
+    DECLINE_OFFER = "decline_offer"
+    LEAVE = "leave"
+    MANAGE = "manage"
+
+
+class JoinBlocked(StrEnum):
+    """Why a visitor cannot join. A time clash is not predicted; the join answer reports it."""
+
+    EMAIL_NOT_VERIFIED = "email_not_verified"
+    LEVEL = "level"
+    FULL = "full"
+    STARTED = "started"
+    CANCELLED = "cancelled"
+
+
+class ViewerRsvp(BaseModel):
+    """The viewer's active RSVP: the version is what accept and leave send."""
+
+    id: UUID
+    status: Literal["confirmed", "offered", "waitlisted"]
+    version: int
+    queued_at: datetime
+    offer_expires_at: datetime | None
+    # Place in the waitlist, 1 first, while waitlisted; null otherwise (additive, T-W3.02).
+    position: int | None = None
+
+
+class ActivityViewer(BaseModel):
+    """The signed-in viewer's role and allowed actions, decided by the server (T-W3.02)."""
+
+    role: ViewerRole
+    rsvp: ViewerRsvp | None
+    actions: list[ViewerAction]
+    join_blocked: JoinBlocked | None
+
+
 class ActivityView(ActivityFields):
     visibility: Visibility
     payment_note: str | None
@@ -178,6 +228,8 @@ class ActivityView(ActivityFields):
     status: ActivityStatus
     version: int
     cancelled_at: datetime | None
+    # Null only without a signed-in viewer (T-W3.05's public preview).
+    viewer: ActivityViewer | None
 
 
 class ActivityPage(BaseModel):

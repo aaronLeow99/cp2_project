@@ -3,12 +3,24 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, Select, and_, delete, func, literal, or_, select, text, tuple_
+from sqlalchemy import (
+    BigInteger,
+    Select,
+    and_,
+    delete,
+    func,
+    literal,
+    or_,
+    select,
+    text,
+    tuple_,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS
-from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt
+from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
 from gatherx.modules.rsvp.state_machine import ACTIVE, OCCUPIED, RsvpStatus
 
 
@@ -370,4 +382,60 @@ def enqueue_update(session: Session, rsvp: Rsvp, correlation_id: str, reason: st
             "correlation_id": correlation_id,
             "key": f"{rsvp.id}:rsvp.updated:{rsvp.version}",
         },
+    )
+
+
+def clear_join_attribution(session: Session, user_id: UUID) -> None:
+    """Remove join sources and impression links from the user's RSVP history (O1)."""
+    session.execute(
+        update(RsvpStatusHistory)
+        .where(
+            RsvpStatusHistory.rsvp_id.in_(select(Rsvp.id).where(Rsvp.user_id == user_id)),
+            or_(
+                RsvpStatusHistory.source.is_not(None),
+                RsvpStatusHistory.impression_id.is_not(None),
+            ),
+        )
+        .values(source=None, impression_id=None)
+        .execution_options(synchronize_session=False)
+    )
+
+
+def waitlist_positions(session: Session, rsvp_ids: Sequence[UUID]) -> dict[UUID, int]:
+    """Each waitlisted RSVP's place in its queue, 1 first, in offer order (queued_at, id).
+
+    Computed when read, so it moves up as soon as someone ahead leaves or is offered a place.
+    """
+    if not rsvp_ids:
+        return {}
+    ahead = aliased(Rsvp)
+    rows = session.execute(
+        select(Rsvp.id, func.count(ahead.id) + 1)
+        .select_from(Rsvp)
+        .outerjoin(
+            ahead,
+            and_(
+                ahead.activity_id == Rsvp.activity_id,
+                ahead.status == RsvpStatus.WAITLISTED,
+                tuple_(ahead.queued_at, ahead.id) < tuple_(Rsvp.queued_at, Rsvp.id),
+            ),
+        )
+        .where(Rsvp.id.in_(rsvp_ids), Rsvp.status == RsvpStatus.WAITLISTED)
+        .group_by(Rsvp.id)
+    )
+    return {rsvp_id: int(position) for rsvp_id, position in rows.tuples()}
+
+
+def active_rsvps_of(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> list[Rsvp]:
+    """The user's waitlisted, offered and confirmed RSVPs among these activities."""
+    if not activity_ids:
+        return []
+    return list(
+        session.scalars(
+            select(Rsvp).where(
+                Rsvp.user_id == user_id,
+                Rsvp.activity_id.in_(activity_ids),
+                Rsvp.status.in_(ACTIVE),
+            )
+        )
     )

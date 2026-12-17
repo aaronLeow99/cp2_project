@@ -30,24 +30,68 @@
     "free": "Free",
     "perPerson": "per person",
     "going": "{{confirmed}} / {{max}} going",
-    "spotsLeft": "Spots left: {{count}}",
-    "noSpots": "No spots left",
     "moreNeeded": "Needs {{count}} more to go ahead",
-    "waitlistOpen": "Waitlist: {{count}} of {{capacity}}",
-    "waitlistFull": "Waitlist full",
-    "noWaitlist": "No waitlist"
+    "fee": {
+      "none": "No participation fee.",
+      "afterJoin": "Payment details appear after you join."
+    },
+    "seats": "{{count}} spots left",
+    "seatsWaiting": "{{count}} spots left · {{waiting}} waiting"
   },
-  "place": {
+  "bar": {
     "label": "Your place",
-    "host": "You are hosting",
-    "member": "You're in",
-    "offered": "A place is held for you until {{time}}",
-    "offeredNoTime": "A place is held for you",
-    "waitlisted": "You're on the waitlist",
-    "cancelled": "This activity was cancelled",
+    "perPerson": "{{price}} / person",
+    "free": "Free",
+    "spotsLeft": "{{count}} spots left · You count.",
+    "waitlistOpen": "Full for now · Waitlist available",
+    "join": "Join activity",
+    "joinWaitlist": "Join waitlist",
+    "joining": "Joining…",
+    "full": "Full for now",
+    "fullLine": "The waitlist is full too.",
+    "closed": "Registration has closed",
+    "closedLine": "Find another plan that works for you.",
+    "explore": "See other activities",
+    "cancelled": "Activity cancelled",
+    "cancelledLine": "The host has cancelled this plan.",
     "ended": "This activity has ended",
-    "started": "This activity has started",
-    "full": "Full for now"
+    "verify": "Verify your email to join",
+    "verifyLink": "Verify your email",
+    "level": "This activity is for a different level",
+    "member": "You're in.",
+    "leave": "Leave activity",
+    "offered": "A spot is yours to claim",
+    "reservedUntil": "Reserved until {{time}}",
+    "countdown": "{{time}} left to accept",
+    "offerEnded": "This offer has ended. Checking your place…",
+    "accept": "Accept spot",
+    "decline": "Decline spot",
+    "waitlisted": "You're on the waitlist",
+    "waitlistedAt": "You're on the waitlist · #{{position}}",
+    "leaveWaitlist": "Leave waitlist",
+    "host": "You are hosting",
+    "confirm": {
+      "leave": {
+        "title": "Leave this activity?",
+        "body": "Your spot will be released and your activity reminders will be cancelled.",
+        "stay": "Stay",
+        "action": "Leave activity"
+      },
+      "decline": {
+        "title": "Decline this spot?",
+        "body": "The spot goes to the next person on the waitlist. You can't undo this.",
+        "stay": "Keep the spot",
+        "action": "Decline spot"
+      }
+    },
+    "done": {
+      "joined": "You're in. See you there.",
+      "waitlisted": "You're on the waitlist.",
+      "accepted": "You're in. See you there.",
+      "left": "Your spot has been released.",
+      "leftWaitlist": "You left the waitlist.",
+      "declined": "The spot goes to the next person on the waitlist."
+    }
   },
   "create": {
     "heading": "Create an activity",

@@ -80,6 +80,7 @@ function activity(n: number, title: string, code: string, overrides: object = {}
     waitlist_count: 0,
     cancelled_at: null,
     version: 1,
+    viewer: { role: "visitor", actions: ["join"], join_blocked: null, rsvp: null },
     venue: {
       id: "00000000-0000-4000-8000-000000000050",
       name: "SS3 community hall courts",
@@ -94,8 +95,14 @@ function activity(n: number, title: string, code: string, overrides: object = {}
   };
 }
 const ACTIVITIES = [
-  activity(1, "Doubles night, intermediate", "badminton"),
-  activity(2, "Sunday social badminton", "badminton", { organiser_id: VIEWER }),
+  // The server's viewer (T-W3.02) gives the Joined and Hosting tags.
+  activity(1, "Doubles night, intermediate", "badminton", {
+    viewer: { role: "member", actions: ["leave"], join_blocked: null, rsvp: null },
+  }),
+  activity(2, "Sunday social badminton", "badminton", {
+    organiser_id: VIEWER,
+    viewer: { role: "host", actions: ["manage"], join_blocked: null, rsvp: null },
+  }),
   activity(3, "Friday night futsal", "futsal"),
   activity(4, "Catan and Avalon", "board-games"),
 ];

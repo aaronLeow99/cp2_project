@@ -49,6 +49,7 @@ import {
 } from "../../../components/ui/sheet";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
+import { notify } from "../../../components/ui/toast";
 import {
   Tooltip,
   TooltipContent,
@@ -58,7 +59,8 @@ import {
 import type { Schemas } from "../../../lib/api";
 import { initI18n, useAppTranslation } from "../../../lib/i18n";
 import { ActivityDetails } from "../../activities/components/ActivityDetails";
-import type { ViewerRole } from "../../activities/hooks/useViewerRole";
+import { viewerOf } from "../../activities/hooks/useViewerRole";
+import { RsvpPanel } from "../../rsvp/components/RsvpPanel";
 import { applyTheme, currentTheme, type ThemePreference } from "../../../lib/theme";
 
 const COLORS = [
@@ -140,6 +142,7 @@ const CARD_SAMPLES = (
     organiser_name: "Mei Ling",
     visibility: "public",
     payment_note: null,
+    viewer: null,
     category_id: category.id,
     title,
     description: "",
@@ -215,14 +218,83 @@ function PinsSample() {
 const PAGE_NOW = new Date("2026-12-10T00:00:00Z");
 const PAGE_BASE = CARD_SAMPLES[1];
 const PAGE_ADDRESS = "Dewan Komuniti SS2, Jalan SS 2/24, 47300 Petaling Jaya, Selangor";
-const PAGE_SAMPLES: [string, Partial<Schemas["ActivityView"]>, ViewerRole, boolean][] = [
-  ["Member", {}, { kind: "member" }, true],
-  ["Visitor", {}, { kind: "visitor" }, false],
-  ["Host", { min_players: 8 }, { kind: "host" }, true],
-  ["Offered", {}, { kind: "offered", until: "2026-12-12T10:30:00Z" }, true],
-  ["Full", { confirmed_count: 8, waitlist_count: 4 }, { kind: "visitor" }, false],
-  ["Cancelled", { status: "cancelled" }, { kind: "member" }, false],
-  ["Ended", { status: "completed" }, { kind: "member" }, true],
+type Viewer = Schemas["ActivityViewer"];
+const SAMPLE_RSVP = (status: Schemas["ViewerRsvp"]["status"], until: string | null = null) => ({
+  id: "sample-rsvp",
+  status,
+  version: 1,
+  queued_at: "2026-12-09T02:00:00Z",
+  offer_expires_at: until,
+});
+// The offer runs against the real clock (its countdown ticks), so it ends 90 minutes from load.
+const OFFER_UNTIL = new Date(Date.now() + 90 * 60_000).toISOString();
+const PAGE_SAMPLES: [string, Partial<Schemas["ActivityView"]>, Viewer, boolean][] = [
+  [
+    "Member",
+    {},
+    { role: "member", actions: ["leave"], join_blocked: null, rsvp: SAMPLE_RSVP("confirmed") },
+    true,
+  ],
+  ["Visitor", {}, { role: "visitor", actions: ["join"], join_blocked: null, rsvp: null }, false],
+  [
+    "Unverified",
+    {},
+    { role: "visitor", actions: [], join_blocked: "email_not_verified", rsvp: null },
+    false,
+  ],
+  ["Level", {}, { role: "visitor", actions: [], join_blocked: "level", rsvp: null }, false],
+  [
+    "Host",
+    { min_players: 8 },
+    { role: "host", actions: ["manage"], join_blocked: null, rsvp: SAMPLE_RSVP("confirmed") },
+    true,
+  ],
+  [
+    "Offered",
+    {},
+    {
+      role: "offered",
+      actions: ["accept_offer", "decline_offer"],
+      join_blocked: null,
+      rsvp: SAMPLE_RSVP("offered", OFFER_UNTIL),
+    },
+    true,
+  ],
+  [
+    "Waitlist",
+    { confirmed_count: 8, waitlist_count: 2 },
+    { role: "visitor", actions: ["join_waitlist"], join_blocked: null, rsvp: null },
+    false,
+  ],
+  [
+    "Waitlisted",
+    { confirmed_count: 8, waitlist_count: 3 },
+    {
+      role: "waitlisted",
+      actions: ["leave"],
+      join_blocked: null,
+      rsvp: { ...SAMPLE_RSVP("waitlisted"), position: 3 },
+    },
+    false,
+  ],
+  [
+    "Full",
+    { confirmed_count: 8, waitlist_count: 4 },
+    { role: "visitor", actions: [], join_blocked: "full", rsvp: null },
+    false,
+  ],
+  [
+    "Cancelled",
+    { status: "cancelled" },
+    { role: "member", actions: [], join_blocked: null, rsvp: SAMPLE_RSVP("confirmed") },
+    false,
+  ],
+  [
+    "Ended",
+    { status: "completed" },
+    { role: "member", actions: [], join_blocked: null, rsvp: SAMPLE_RSVP("confirmed") },
+    true,
+  ],
 ];
 
 function PageSamples() {
@@ -235,13 +307,14 @@ function PageSamples() {
           </TabsTrigger>
         ))}
       </TabsList>
-      {PAGE_SAMPLES.map(([name, overrides, role, member]) => {
+      {PAGE_SAMPLES.map(([name, overrides, viewer, member]) => {
         const activity: Schemas["ActivityView"] = {
           ...PAGE_BASE.activity,
           title: "Doubles night for intermediate players, all welcome",
           description: "Shuttles provided.\nBring indoor shoes and water.",
           organiser_name: "Nurul Aisyah binti Abdul Rahman",
           ...overrides,
+          viewer,
           venue: {
             ...PAGE_BASE.activity.venue,
             address: member ? PAGE_ADDRESS : null,
@@ -255,8 +328,16 @@ function PageSamples() {
               activity={activity}
               category={PAGE_BASE.category}
               area="Selangor · Petaling Jaya"
-              role={role}
               now={PAGE_NOW}
+              joined={viewer.role === "host" || viewer.role === "member"}
+              footer={
+                <RsvpPanel
+                  activity={activity}
+                  viewer={viewerOf(activity)}
+                  now={PAGE_NOW}
+                  attribution={{ source: "other" }}
+                />
+              }
             />
           </TabsContent>
         );
@@ -629,6 +710,24 @@ export function UiGallery() {
           </p>
           <div>
             <PinsSample />
+          </div>
+        </Section>
+
+        <Section title="Toasts">
+          {/* Success is role="status", error role="alert"; focus stays on the button. */}
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant="outline"
+              onClick={() => notify("success", "You're in. See you there.")}
+            >
+              Show success toast
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => notify("error", "This activity just filled up.")}
+            >
+              Show error toast
+            </Button>
           </div>
         </Section>
 

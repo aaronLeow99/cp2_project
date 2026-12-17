@@ -1,8 +1,10 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.7 (owner decisions 2026-12-16 and 2026-12-17, T-W3.01: venue names scoped to their
-  creator, nearby search by area centroid, the host-seat rule). Previous: 3.6 (owner decision
+- Version: 3.8 (owner approval 2026-12-17, T-W3.02: join `source` and `impression_id` on the RSVP
+  history row, `ActivityView.viewer`). Previous: 3.7 (owner decisions 2026-12-16 and 2026-12-17,
+  T-W3.01: venue names scoped to their creator, nearby search by area centroid, the host-seat
+  rule), 3.6 (owner decision
   2026-12-16, T-W2.06: no `venues.maps_url` column; the Maps link is built when an activity is
   read), 3.5 (ADR 0015: transaction hardening), 3.4 (ADR 0014: recommendation snapshots and attribution), 3.3 (ADR 0013: limited venue coordinates; 3.2 = ADR 0012: regions module; §5.3 lists auth and notifications. 3.1 = ADR 0011:
   attendance badges, gear checklist, group polls; 3.0 = ADR 0010: web-first client, share
@@ -351,7 +353,13 @@ rsvps              id, activity_id, user_id,
                    EXCLUDE USING gist (user_id WITH =, time_range WITH &&)
                      WHERE (status IN ('confirmed','offered'))
                    INDEX(activity_id, status, queued_at); INDEX(user_id, status)
-rsvp_status_history id, rsvp_id, from_status, to_status, reason, actor_id NULL, created_at
+rsvp_status_history id, rsvp_id, from_status, to_status, reason, actor_id NULL,
+                   source NULL CHECK (for_you|explore|search|share_link|other),
+                   impression_id NULL → recommendation_impressions ON DELETE SET NULL,
+                   created_at
+                   -- source and impression_id: set only on a join's row, only with active
+                   -- research consent (O1); impression_id only when it was served to that user
+                   -- for that activity. Withdrawal clears both (T-W3.02, ADR 0014).
 attendance_events  id, rsvp_id, event_type (checkin_qr|checkin_gps|verified_present|
                    verified_absent|correction), distance_m NULL, accuracy_m NULL,
                    actor_id NULL, correction_reason NULL, recorded_at
@@ -785,6 +793,20 @@ GET    /health/live                     GET   /health/ready
 ```
 
 All web-track endpoints are additive; existing endpoints and the Android contract stay unchanged.
+
+- **Join body (T-W3.02):** `POST /activities/{id}/rsvps` takes `{version, source?, impression_id?}`.
+  Both new fields are optional; an old `{version}` body behaves as before.
+- **`ActivityView.viewer` (T-W3.02):** every activity response for a signed-in viewer carries
+  `{role, actions, join_blocked, rsvp}`, null without a session.
+  - `role`: host | member | offered | waitlisted | visitor.
+  - `actions`: join | join_waitlist | accept_offer | decline_offer | leave | manage (open-ended,
+    additive).
+  - `join_blocked`: why a visitor cannot join (email_not_verified | level | full | started |
+    cancelled), or null. A time clash is not predicted; the join answer reports it.
+  - `rsvp`: the viewer's active RSVP (id, status, version, queued_at, offer_expires_at, and
+    `position` for a waitlisted RSVP: 1 + the waitlisted RSVPs ahead in offer order
+    `(queued_at, id)`, computed when read and never stored).
+  - Clients show actions from this field and hold no permission logic of their own.
 
 ### 9.4 WebSocket
 

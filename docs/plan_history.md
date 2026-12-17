@@ -49,3 +49,95 @@
 | 2026-12-11 | T-W2.01 | INV-20 and lazy auth layout pushed; 189.67 kB gzip | T-W2.02 plan review |
 | 2026-12-11 | T-W2.02 | ADR 0014, pins, v0 ranker, candidate snapshots, events; 266 backend, 340 web, 60 e2e; 189.67 kB | T-W2.03 |
 | 2026-12-11 | T-W2.03 | ActivityCard, For You sections/tabs, next games, view/click events, exclusions (chronological-v1); 268 backend, 373 web, 69 e2e; 206.88 kB | T-W2.06 |
+| 2026-12-11 | fix | INV-03: per-user advisory lock in join, 50/50 runs; 273 backend | T-W2.06 plan |
+
+## Moved from PLAN.md on 2026-12-17 (finished items)
+
+Removed from PLAN.md because they are done or superseded; kept here word for word.
+
+### Current focus (as of 2026-12-17, before T-W3.02)
+
+- Track: Web (ADR 0010). W0 done; T-W1.01 to T-W1.05, T-W1.08, T-W1.09 and T-W1.10 done.
+  T-W1.07 settings page is complete (PR #12, [ExecPlan](docs/plans/t-w1.07.md)), so W1 is done.
+  T-W2.01, T-W2.02 (For You backend) and T-W2.03 (cards and For You page,
+  `docs/plans/t-w2.03.md`) are complete.
+  T-W2.07 hardening and its follow-up checks are complete ([ExecPlan](docs/plans/t-w2.07.md)).
+  T-W2.06 activity page is complete (PR #8, [ExecPlan](docs/plans/t-w2.06.md)).
+  T-W2.04 Explore is complete (PR #9, [ExecPlan](docs/plans/t-w2.04.md)). The system CJK fonts
+  task is complete (PR #10). T-W2.05 Search and area filter is complete (PR #11), so W2 is done.
+  Inactive categories is in the backlog (owner, 2026-12-16).
+  T-W3.01 create page, creator-scoped venues and the host seat is in review
+  ([ExecPlan](docs/plans/t-w3.01.md)). Next after the owner merges it: T-W3.02.
+
+### Known issues
+
+- Baseline PRs #2 and #3 are merged. Both `foundation` and `web` passed on main merge
+  `7b85d9e`. Follow-up task branches target `main`.
+
+- T-W0.02 audit questions (`docs/plans/t-w0.02.md` §9): Q1 to Q3 decided (roadmap; Q3 done in
+  T-W0.05). Q4 decided in T-W1.01 (`/status` kept, web_architecture §4).
+  Q5 decided 2026-12-11 (D-16, built in T-W1.06). Open: Q6 10 error codes outside §9.2, Q7 §7.5
+  wording.
+
+- From "Deferred from T-W0.06": Backend module boundaries with import-linter: done in T-W1.10 (D-17).
+
+- From "Deferred from T-W0.06": Root `package.json` scripts: done in T-W1.01.
+
+- From the T-W1.08 limits note: "… and `@username` (the card shows the email) wait for T-W5, T-W6
+  and T-W1.06 ("Forgot password?" done in T-W1.05). `GET /regions` is not used yet (T-W1.06)."
+
+- Initial JS is 193 kB gzip after T-W1.08 (budget 250 kB, WA §14; 177 kB after T-W1.04): the
+  shell pulls Radix dropdown, sheet and tooltip, and the sign-in page `qrcode.react`, into the
+  first load. Vite warns above 500 kB raw (592 kB); split the signed-in routes and the sign-in
+  QR lazily if a later task pushes it toward the budget.
+
+- Local Vite prebundle cache (`frontend/web/node_modules/.vite`) kept React 19.2.3 after the bump
+  to 19.2.9 ("Invalid hook call" in e2e). `pnpm exec vite --force` once rebuilt it; CI is fresh.
+
+- From the T-W1.05 notes: "The recovery forms follow the existing sign-in form (FormData, no
+  React Hook Form + zod) until T-W1.06 moves them (D-16)."
+
+- T-W2.02 limits: `PUT /users/me/category-prefs` checks categories by FK only, like interests
+  (`users` cannot read `is_active` from activities; inactive pins match nothing). v0 still lists
+  activities the user hosts or has joined; the §11.1 exclusions arrive with T-W8.01.
+  (Superseded: T-W2.03 brought the hosted and joined exclusions forward as `chronological-v1`;
+  the other §11.1 filters stay with T-W8.01. T-W2.04 moved the PUT beside the GET in activities,
+  which refuses an inactive category with 422.)
+  `recommendation_requests.experiment_assignment_id` gets its FK when T-W8.01 builds experiments.
+
+- For You at 375 px: the tab list scrolls sideways, and a tab opened from the URL (for example
+  `?tab=free`) is not scrolled into view. Small fix, not done in T-W2.03.
+
+- Initial JS is 206.88 kB gzip after T-W2.03 (189.67 kB after T-W2.01 lazy-loaded the auth,
+  onboarding and status routes; 241.30 kB before). For You is eager as the signed-in landing page. CI's web job runs `pnpm --filter web size` (fails above 250 kB, WA §14);
+  every new page is a lazy route.
+
+### Small tasks
+
+Small tasks (owner, 2026-12-16)
+
+- System CJK fonts, after T-W2.04 (before T-W2.05): done (PR #10). Remove the Noto Sans SC web font; Chinese uses system
+  fonts (PingFang SC, Noto Sans CJK SC, Microsoft YaHei); update the type line in ui-spec to match.
+  Acceptance: the Chinese sign-in page and the signed-in home download no CJK font; the PR states
+  the CSS size reduction and has screenshots in en, zh-CN and ms at iPhone, Android and Windows
+  widths.
+
+### Web track
+
+```
+W0 contract     T-W0.01 done | T-W0.02 done | T-W0.03 done | T-W0.04 done | T-W0.05 done | T-W0.06 done
+W1 foundation   T-W1.01 done | T-W1.02 done | T-W1.03 done | T-W1.04 done | T-W1.08 done | T-W1.09 done | T-W1.05 done | T-W1.10 done | T-W1.06 done
+W2 discovery    T-W2.01 done | T-W2.02 done | T-W2.03 done | T-W2.07 done | T-W2.06 done | T-W2.04 done | T-W2.05 done
+then            T-W1.07 done (settings page, moved after W2 by the owner 2026-12-11)
+W3 create+RSVP  T-W3.01 review | T-W3.02 todo |
+```
+
+### Backend, research and app tasks
+
+Phase 1 Foundation: done 2026-12-05 (T-1.01 to T-1.07). T-1.08 mobile skeleton: frozen (device install deferred).
+
+- T-2.05 security tests: done
+
+- T-3.01 venues and activities model (migration 0004): done
+
+- T-3.03 web organiser ([plan](docs/plans/t-3.03.md)): removed in T-W1.04 (D-12); see git history

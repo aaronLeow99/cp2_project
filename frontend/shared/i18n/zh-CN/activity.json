@@ -30,24 +30,68 @@
     "free": "免费",
     "perPerson": "每人",
     "going": "{{confirmed}} / {{max}} 人参加",
-    "spotsLeft": "剩余名额：{{count}}",
-    "noSpots": "名额已满",
     "moreNeeded": "还差 {{count}} 人成局",
-    "waitlistOpen": "候补：{{count}} / {{capacity}}",
-    "waitlistFull": "候补已满",
-    "noWaitlist": "不设候补"
+    "fee": {
+      "none": "无需报名费用。",
+      "afterJoin": "付款方式在加入后显示。"
+    },
+    "seats": "{{count}} 个剩余名额",
+    "seatsWaiting": "{{count}} 个剩余名额 · {{waiting}} 人候补"
   },
-  "place": {
+  "bar": {
     "label": "你的状态",
-    "host": "你是发起人",
-    "member": "你已加入",
-    "offered": "已为你保留名额，截至 {{time}}",
-    "offeredNoTime": "已为你保留名额",
-    "waitlisted": "你在候补名单中",
+    "perPerson": "{{price}} / 人",
+    "free": "免费",
+    "spotsLeft": "还有 {{count}} 个空位，等你加入。",
+    "waitlistOpen": "暂时满员 · 可加入候补",
+    "join": "加入活动",
+    "joinWaitlist": "加入候补",
+    "joining": "正在加入…",
+    "full": "暂时满员",
+    "fullLine": "候补也已满。",
+    "closed": "报名已结束",
+    "closedLine": "看看其他适合你的活动。",
+    "explore": "看看其他活动",
     "cancelled": "活动已取消",
+    "cancelledLine": "发起人已取消这场活动。",
     "ended": "活动已结束",
-    "started": "活动已开始",
-    "full": "暂时满员"
+    "verify": "验证邮箱后才能报名",
+    "verifyLink": "验证邮箱",
+    "level": "这场活动的水平要求和你的不符",
+    "member": "你已加入。",
+    "leave": "退出活动",
+    "offered": "有一个位置为你保留",
+    "reservedUntil": "保留至 {{time}}",
+    "countdown": "还剩 {{time}} 可确认",
+    "offerEnded": "这个保留名额已过期，正在确认你的状态…",
+    "accept": "确认参加",
+    "decline": "放弃名额",
+    "waitlisted": "你已加入候补",
+    "waitlistedAt": "你已加入候补 · 第 {{position}} 位",
+    "leaveWaitlist": "退出候补",
+    "host": "你是发起人",
+    "confirm": {
+      "leave": {
+        "title": "确定退出活动？",
+        "body": "你的名额将被释放，活动提醒也会取消。",
+        "stay": "继续参加",
+        "action": "退出活动"
+      },
+      "decline": {
+        "title": "确定放弃这个名额？",
+        "body": "名额会给下一位候补，放弃后不能撤回。",
+        "stay": "保留名额",
+        "action": "放弃名额"
+      }
+    },
+    "done": {
+      "joined": "你已加入，到时见。",
+      "waitlisted": "你已加入候补。",
+      "accepted": "你已加入，到时见。",
+      "left": "你的名额已释放。",
+      "leftWaitlist": "已退出候补。",
+      "declined": "名额已给下一位候补。"
+    }
   },
   "create": {
     "heading": "发起活动",

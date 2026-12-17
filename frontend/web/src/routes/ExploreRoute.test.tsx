@@ -97,24 +97,15 @@ function activity(id: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-function rsvp(activityId: string, status: string) {
-  return {
-    id: `rsvp-${activityId}`,
-    activity_id: activityId,
-    status,
-    version: 1,
-    queued_at: "2099-12-01T00:00:00Z",
-    offer_expires_at: null,
-    activity_title: `Game ${activityId}`,
-    activity_starts_at: "2099-12-19T12:00:00Z",
-  };
+/** The server's `viewer` for a card (T-W3.02); the tags read only its role. */
+function seenAs(role: string) {
+  return { viewer: { role, actions: [], join_blocked: null, rsvp: null } };
 }
 
 type Page = { items: ReturnType<typeof activity>[]; next_cursor: string | null };
 
 function backend({
   pages = [{ items: [activity("a1")], next_cursor: null }] as Page[],
-  rsvps = [] as ReturnType<typeof rsvp>[],
   listStatus = 200,
 } = {}) {
   const calls = { lists: [] as URLSearchParams[], recommendations: 0 };
@@ -123,9 +114,6 @@ function backend({
     http.get("*/api/v1/categories", () => HttpResponse.json({ items: categories })),
     http.get("*/api/v1/users/me/category-prefs", () =>
       HttpResponse.json({ category_ids: ["cat-futsal", "cat-badminton", "cat-board-games"] }),
-    ),
-    http.get("*/api/v1/users/me/rsvps", () =>
-      HttpResponse.json({ items: rsvps, next_cursor: null }),
     ),
     http.get("*/api/v1/activities", ({ request }) => {
       const query = new URL(request.url).searchParams;
@@ -304,15 +292,14 @@ describe("ExploreRoute", () => {
       pages: [
         {
           items: [
-            activity("hosted", { organiser_id: VIEWER }),
-            activity("joined"),
-            activity("waiting"),
-            activity("open"),
+            activity("hosted", seenAs("host")),
+            activity("joined", seenAs("member")),
+            activity("waiting", seenAs("waitlisted")),
+            activity("open", seenAs("visitor")),
           ],
           next_cursor: null,
         },
       ],
-      rsvps: [rsvp("joined", "confirmed"), rsvp("waiting", "waitlisted")],
     });
     renderPage();
     const card = async (title: string) => screen.findByRole("link", { name: new RegExp(title) });

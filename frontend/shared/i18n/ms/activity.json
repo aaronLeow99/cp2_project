@@ -30,24 +30,68 @@
     "free": "Percuma",
     "perPerson": "seorang",
     "going": "{{confirmed}} / {{max}} hadir",
-    "spotsLeft": "Tempat tinggal: {{count}}",
-    "noSpots": "Tiada tempat lagi",
     "moreNeeded": "Perlu {{count}} lagi untuk diteruskan",
-    "waitlistOpen": "Senarai menunggu: {{count}} daripada {{capacity}}",
-    "waitlistFull": "Senarai menunggu penuh",
-    "noWaitlist": "Tiada senarai menunggu"
+    "fee": {
+      "none": "Tiada yuran penyertaan.",
+      "afterJoin": "Butiran bayaran dipaparkan selepas anda menyertai."
+    },
+    "seats": "{{count}} tempat lagi",
+    "seatsWaiting": "{{count}} tempat lagi · {{waiting}} menunggu"
   },
-  "place": {
+  "bar": {
     "label": "Tempat anda",
-    "host": "Anda penganjur",
-    "member": "Anda sudah menyertai",
-    "offered": "Satu tempat disimpan untuk anda sehingga {{time}}",
-    "offeredNoTime": "Satu tempat disimpan untuk anda",
-    "waitlisted": "Anda dalam senarai menunggu",
-    "cancelled": "Aktiviti ini telah dibatalkan",
+    "perPerson": "{{price}} / orang",
+    "free": "Percuma",
+    "spotsLeft": "{{count}} tempat lagi · Anda dialu-alukan.",
+    "waitlistOpen": "Penuh buat masa ini · Senarai menunggu dibuka",
+    "join": "Sertai aktiviti",
+    "joinWaitlist": "Sertai senarai menunggu",
+    "joining": "Sedang menyertai…",
+    "full": "Penuh buat masa ini",
+    "fullLine": "Senarai menunggu juga penuh.",
+    "closed": "Pendaftaran telah ditutup",
+    "closedLine": "Cari aktiviti lain yang sesuai untuk anda.",
+    "explore": "Lihat aktiviti lain",
+    "cancelled": "Aktiviti dibatalkan",
+    "cancelledLine": "Penganjur telah membatalkan aktiviti ini.",
     "ended": "Aktiviti ini telah tamat",
-    "started": "Aktiviti ini telah bermula",
-    "full": "Penuh buat masa ini"
+    "verify": "Sahkan e-mel anda untuk menyertai",
+    "verifyLink": "Sahkan e-mel anda",
+    "level": "Aktiviti ini untuk tahap yang berbeza",
+    "member": "Anda sudah menyertai.",
+    "leave": "Keluar aktiviti",
+    "offered": "Satu tempat disimpan untuk anda",
+    "reservedUntil": "Disimpan sehingga {{time}}",
+    "countdown": "Tinggal {{time}} untuk menerima",
+    "offerEnded": "Tawaran ini telah tamat. Menyemak tempat anda…",
+    "accept": "Terima tempat",
+    "decline": "Tolak tempat",
+    "waitlisted": "Anda dalam senarai menunggu",
+    "waitlistedAt": "Anda dalam senarai menunggu · #{{position}}",
+    "leaveWaitlist": "Keluar senarai menunggu",
+    "host": "Anda penganjur",
+    "confirm": {
+      "leave": {
+        "title": "Keluar daripada aktiviti ini?",
+        "body": "Tempat anda akan dilepaskan dan peringatan aktiviti anda akan dibatalkan.",
+        "stay": "Kekal",
+        "action": "Keluar aktiviti"
+      },
+      "decline": {
+        "title": "Tolak tempat ini?",
+        "body": "Tempat ini akan diberikan kepada orang seterusnya dalam senarai menunggu. Tindakan ini tidak boleh dibatalkan.",
+        "stay": "Simpan tempat",
+        "action": "Tolak tempat"
+      }
+    },
+    "done": {
+      "joined": "Anda sudah menyertai. Jumpa di sana.",
+      "waitlisted": "Anda dalam senarai menunggu.",
+      "accepted": "Anda sudah menyertai. Jumpa di sana.",
+      "left": "Tempat anda telah dilepaskan.",
+      "leftWaitlist": "Anda telah keluar senarai menunggu.",
+      "declined": "Tempat ini diberikan kepada orang seterusnya dalam senarai menunggu."
+    }
   },
   "create": {
     "heading": "Cipta aktiviti",

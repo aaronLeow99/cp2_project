@@ -59,6 +59,19 @@ experiment instrumentation.
 - Joins are measured from timestamps, so a join that was really driven by another surface can
   still fall inside the 24 h window. `source` from T-W3.02 lets the analysis separate them.
 
+## Amendment (2026-12-17, T-W3.02, owner approval)
+
+- `source` and the For You `impression_id` are stored on the join's `rsvp_status_history` row, not
+  on `rsvps`: a re-join reuses the RSVP row and would overwrite the first join's source.
+- Both are stored only with active research consent (O1), and `impression_id` only when it was
+  served to that user for that activity; otherwise it is null and the join still succeeds.
+  Withdrawing research consent clears both, and deleting an impression unlinks it
+  (`ON DELETE SET NULL`).
+- The client passes the source as history state, never in the URL, so a shared link carries no
+  impression. Joins from the Android app store `source = null` (unknown).
+- Decision 2 still holds: `recommend` writes nothing at join time; `rsvp` only checks that the
+  impression belongs to the user through a hook wired in `main.py`.
+
 ## Alternatives considered
 
 - **Served lists only (§6.5 as it was).** Smaller, but rules out replaying any other ranker.

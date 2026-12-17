@@ -107,6 +107,17 @@ map venue picker -> removed (area + venue fields).
   in `index.html`, set them before the first paint (T-W1.07).
 - Invalidate on RSVP change: activity detail, lists, calendar, chats. On activity edit: detail,
   calendar, chat header.
+- Role and actions (T-W3.02): `ActivityView.viewer` from the API; `useViewerRole` only reshapes
+  it, and a button shows only for an action the server listed. Join and accept send one
+  `Idempotency-Key` per attempt (`crypto.randomUUID()`), reused only after no clear answer.
+- Activity page place state (T-W3.02): one bottom bar after the refined-mono Detail footer. Desktop:
+  below the content, full width. Phone: fixed above the bottom nav, clear of the safe area; the
+  host's bar stays in the page. The side panel holds information only.
+- Results and errors are toasts (`components/ui/toast.tsx` on sonner): success `role="status"`,
+  error `role="alert"`, focus never moves. Busy buttons use `aria-disabled`, not `disabled`, so
+  focus is not dropped mid-request.
+- Join attribution: cards open `/a/:slug` with history state `{source, impressionId}` (For You,
+  Explore, Search); without state the join sends `other`. Never in the URL, never logged.
 - Impressions: discovery cards report view (50% visible 1 s) and click in batches to
   `POST /recommendations/events`. Explore tabs and search are not impressions.
 
