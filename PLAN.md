@@ -19,7 +19,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   [Categories, levels and pins](docs/plans/categories-levels-pins.md) is done (PR #16).
   [T-W3.03 host management](docs/plans/t-w3.03.md) is done (PR #17).
   [T-W3.04 visibility and invitations](docs/plans/t-w3.04.md) is done (PR #18).
-  UI alignment 1 is in review before T-W3.05.
+  UI alignment 1 is done (PR #19).
+  [T-W3.05 activity sharing](docs/plans/t-w3.05.md) is in review.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -34,7 +35,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-05 | Ethics approval route and timeline | pending |
 | D-06 | Primary metric per RQ, fixed before pilot (§14.3) | pending |
 | D-07 | Web first; Android frozen and rebuilt from the finished web (ADR 0010) | accepted 2026-12-10 |
-| D-08 | Share previews hide address, payment note, participants, chat (INV-20) | default, confirm with supervisor |
+| D-08 | Share previews hide addresses, coordinates, payment notes, participants, chat and cancellation reasons (INV-20) | default, confirm with supervisor |
 | D-09 | Show-up rate visible only to the user | default, confirm with supervisor |
 | D-10 | Fees are information only; no payment processing | default, confirm with supervisor |
 | D-11 | Python 3.14 + uv (resolves review R01) | accepted |
@@ -55,9 +56,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   (T-W7.02), and server-approved research consent versions (T-W8.08). The other findings are assigned in the
   web roadmap's task acceptance criteria.
 
-- T-W3.02 leftovers, each with its task: no join sends `share_link` until T-W3.05 marks share
-  links; "Open chat" joins the member
-  bar in W4. The toast chunk (sonner, 10.31 kB gzip) loads lazily after the first screen.
+- T-W3.02 follow-up: "Open chat" joins the member bar in W4. The toast chunk (sonner,
+  10.31 kB gzip) loads lazily after the first screen.
 
 - Venue IDs are creator-specific (T-W3.01). If research or reporting needs to group records for
   the same physical place, evaluate area plus normalized venue name; T-W3.01 does not merge them.
@@ -122,11 +122,12 @@ Status board for GatherX. Agents read it at session start and update it at task 
   (`frontend/web/eslint.config.js`): tests and `/dev/ui` (permanent). `lib/time.ts` shows Asia/Kuala_Lumpur; en uses en-GB patterns
   (10 Dec 2026, 20:00, 24-hour).
 - No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
-  fallback) or routes such as `/login` and `/status` 404 on reload. Vite dev already does. Owner: T-W8.06.
+  fallback) or routes such as `/login` and `/status` 404 on reload. Vite dev already does.
+  T-W8.06 also forwards `/share/` to the API and verifies a real share preview.
 - T-W3.03 follow-ups: verification reminders wait for the T-W5.01 in-app channel.
-  T-W6.06 owns attendance.verified production, consumption and backfill. Share/OG and iCalendar
-  renderer tests for the cancellation reason belong to T-W3.05 and T-W5.04. T-W8.02 owns the
-  research extraction of cancelled_after_start and exclusion of host removals.
+  T-W6.06 owns `attendance.verified` production, consumption and backfill. Web share previews and
+  Open Graph omit the cancellation reason. T-W5.04 owns the equivalent iCalendar test.
+  T-W8.02 owns research extraction of `cancelled_after_start` and exclusion of host removals.
 
 ## Later (after the web and the app are done)
 
@@ -137,7 +138,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 to W2       done (T-W0.01 to T-W0.06, T-W1.01 to T-W1.10, T-W2.01 to T-W2.07)
-W3 create+RSVP  T-W3.01 done | T-W3.02 done | W3 review fixes done | categories, levels and pins done | T-W3.03 done | T-W3.04 done | UI alignment 1 review | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
+W3 create+RSVP  T-W3.01 done | T-W3.02 done | W3 review fixes done | categories, levels and pins done | T-W3.03 done | T-W3.04 done | UI alignment 1 done | T-W3.05 review | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
@@ -236,7 +237,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-16 | CJK fonts | Noto Sans SC removed, system CJK fonts; zh-CN pages download no CJK font, CSS 61.20 -> 10.34 kB gzip; 453 web, 96 e2e; 211.44 kB | Owner merge, then inactive categories
 2026-12-16 | T-W2.05 | Search (titles, Enter only, 2-80 chars), area picker (state, whole state, area) on Explore and Search, shared filter row, search-term log tests; 304 backend, 460 web, 105 e2e; 212.70 kB | Owner merge, then T-W1.07
 2026-12-16 | T-W1.07 | Settings page (Account home area, Appearance, Language), GET/PATCH /users/me/settings, theme-init.js before the first paint, For You area link; 315 backend, 480 web, 116 e2e; 215.03 kB | Owner merge, then W3
 2026-12-17 | T-W3.01 | /create page (one-action publish, kept draft, preview, review), D-12 ownership, creator-scoped venues, nearby by area centroid, public-only discovery, host seat (0018, 0019); 325 backend, 501 web, 126 e2e; 218.44 kB | Owner merge, then T-W3.02
@@ -245,5 +245,6 @@ date       | task    | result                                                   
 2026-12-17 | Categories, levels and pins | Shared dialog, atomic save, legacy pin notice, cross-tab refresh and UTF-8 CI gate. 350 backend, 533 web, 149 e2e, 222.59 kB gzip | Owner review, then T-W3.03
 2026-12-17 | T-W3.03 | Host management, cancellation safeguards (0022), single-snapshot address access, versioned finalisation, roster removal and attendance. 367 backend tests, 533 Vitest tests and 42 review screenshots | Merged in PR #17, then T-W3.04
 2026-12-17 | T-W3.04 | Visibility widening, uniform authorization, invite management, atomic use accounting (0023) and sign-in continuation; 533 Web unit tests, 164 Chromium checks, 226.71 kB gzip | Merged in PR #18, then UI alignment 1
-2026-12-17 | UI alignment 1 | Equal phone navigation items, compact RSVP and measured clearance, one-row phone search, area-only cards; 8 prototype comparisons | Owner review, then T-W3.05
+2026-12-17 | UI alignment 1 | Equal phone navigation items, compact RSVP and measured clearance, one-row phone search, area-only cards; 8 prototype comparisons | Merged in PR #19, then T-W3.05
+2026-12-17 | T-W3.05 | Activity shares, safe OG and preview, click counts (0024), join attribution and two RSVP/invite follow-ups; 391 backend, 535 Web unit, 42 review screenshots, 227.63 kB gzip | Owner review
 ```

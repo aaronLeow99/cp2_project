@@ -634,6 +634,62 @@ def complete_attendance(
     enqueue_activity_update(session, activity.id, activity.status, activity.version, request_id)
 
 
+@dataclass(frozen=True)
+class ShareActivity:
+    id: UUID
+    title: str
+    unlisted: bool
+    starts_at: datetime
+    ends_at: datetime
+    fee_minor_units: int
+    currency: str
+    max_players: int
+    category_code: str
+    category_name: str
+    category_icon: str
+    cover_color_key: str
+    area_name: str | None
+
+
+def public_for_share(session: Session, slug: str, now: datetime) -> ShareActivity | None:
+    """Read only the fields used by share previews in the caller's transaction."""
+    if not _SLUG_PATTERN.fullmatch(slug):
+        return None
+    fields = repository.public_share_fields(session, slug, now)
+    if fields is None:
+        return None
+    (
+        activity_id,
+        title,
+        visibility,
+        times,
+        fee,
+        currency,
+        capacity,
+        code,
+        name,
+        icon,
+        cover,
+        area,
+    ) = fields
+    assert times.lower is not None and times.upper is not None
+    return ShareActivity(
+        activity_id,
+        title,
+        visibility == "unlisted",
+        times.lower,
+        times.upper,
+        fee,
+        currency,
+        capacity,
+        code,
+        name,
+        icon,
+        cover,
+        regions.area_name(session, area),
+    )
+
+
 def _read_by_reference(
     session: Session, reference: str, access: ActivityAccess
 ) -> ActivityRecord | None:

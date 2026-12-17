@@ -2280,6 +2280,107 @@
         "title": "SettingsPatch",
         "type": "object"
       },
+      "ShareClickRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          }
+        },
+        "title": "ShareClickRequest",
+        "type": "object"
+      },
+      "SharePreview": {
+        "description": "Public fields only, irrespective of the viewer's account or role (INV-20).",
+        "properties": {
+          "area_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Name"
+          },
+          "category_code": {
+            "title": "Category Code",
+            "type": "string"
+          },
+          "category_icon": {
+            "title": "Category Icon",
+            "type": "string"
+          },
+          "category_name": {
+            "title": "Category Name",
+            "type": "string"
+          },
+          "cover_color_key": {
+            "title": "Cover Color Key",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "fee_minor_units": {
+            "title": "Fee Minor Units",
+            "type": "integer"
+          },
+          "max_players": {
+            "title": "Max Players",
+            "type": "integer"
+          },
+          "occupied": {
+            "title": "Occupied",
+            "type": "integer"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unlisted": {
+            "title": "Unlisted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title",
+          "unlisted",
+          "starts_at",
+          "ends_at",
+          "fee_minor_units",
+          "currency",
+          "occupied",
+          "max_players",
+          "category_code",
+          "category_name",
+          "category_icon",
+          "cover_color_key",
+          "area_name"
+        ],
+        "title": "SharePreview",
+        "type": "object"
+      },
       "Theme": {
         "enum": [
           "system",
@@ -5934,6 +6035,103 @@
         ]
       }
     },
+    "/api/v1/share/activity/{slug}": {
+      "get": {
+        "operationId": "share_preview_api_v1_share_activity__slug__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Share Preview",
+        "tags": [
+          "share"
+        ]
+      }
+    },
+    "/api/v1/share/activity/{slug}/click": {
+      "post": {
+        "operationId": "share_click_api_v1_share_activity__slug__click_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareClickRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Share Click",
+        "tags": [
+          "share"
+        ]
+      }
+    },
     "/api/v1/users/me": {
       "get": {
         "operationId": "get_profile_api_v1_users_me_get",
@@ -6879,6 +7077,49 @@
         "summary": "Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/share/activity/{slug}": {
+      "get": {
+        "description": "The crawler and browser both receive the same metadata page.",
+        "operationId": "share_page_share_activity__slug__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "summary": "Share Page",
+        "tags": [
+          "share"
         ]
       }
     }

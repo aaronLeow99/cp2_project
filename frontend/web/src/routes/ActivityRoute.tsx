@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { RequireAuth, RequireOnboarded } from "../app/guards";
+import { AppShell } from "../app/layouts/AppShell";
 import { Button } from "../components/ui/button";
 import { useActivity, useCategories } from "../features/activities/api";
 import {
@@ -14,12 +16,29 @@ import { errorKey } from "../lib/errors";
 import { useRegions } from "../features/onboarding/api";
 import { attributionFrom } from "../features/rsvp/attribution";
 import { RsvpPanel } from "../features/rsvp/components/RsvpPanel";
+import { ShareDialog } from "../features/share/components/ShareDialog";
+import { SharePreviewPage } from "../features/share/components/SharePreviewPage";
 import { useAppTranslation } from "../lib/i18n";
 
 /**
  * `/a/:slug` (T-W2.06): reads the slug and composes the activity page and its states. The
  * history state says where the page was opened from, for join attribution (T-W3.02).
  */
+export function ActivityEntryRoute() {
+  const [search] = useSearchParams();
+  const { slug = "" } = useParams();
+  if (search.get("preview") === "share") return <SharePreviewPage slug={slug} />;
+  return (
+    <RequireAuth>
+      <RequireOnboarded>
+        <AppShell>
+          <ActivityRoute />
+        </AppShell>
+      </RequireOnboarded>
+    </RequireAuth>
+  );
+}
+
 export function ActivityRoute() {
   const { slug = "" } = useParams();
   const account = useSession().data?.id;
@@ -29,6 +48,7 @@ export function ActivityRoute() {
 function ActivityContent({ slug, account }: { slug: string; account?: string }) {
   const { t } = useAppTranslation();
   const { state } = useLocation();
+  const [search] = useSearchParams();
   const [entry, setEntry] = useState(() => currentInvite(slug, account));
   const invite = useInvitePreview(account, entry);
   const detail = useActivity(slug, !entry);
@@ -103,13 +123,24 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
         area={areaLabel}
         now={now}
         joined={viewer?.role.kind === "host" || viewer?.role.kind === "member"}
+        titleAction={
+          data.status === "published" &&
+          data.visibility !== "invite_only" &&
+          now.getTime() < Date.parse(data.ends_at) && (
+            <ShareDialog slug={data.public_slug} title={data.title} />
+          )
+        }
         footer={
           viewer && (
             <RsvpPanel
               activity={data}
               viewer={viewer}
               now={now}
-              attribution={attributionFrom(state)}
+              attribution={
+                entry || search.get("from") === "share"
+                  ? { source: "share_link" }
+                  : attributionFrom(state)
+              }
               inviteToken={entry?.token}
               onInviteJoined={entry ? finishInvite : undefined}
             />

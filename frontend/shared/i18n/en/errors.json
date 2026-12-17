@@ -51,6 +51,7 @@
     "timeConflict": "You're already in another activity at this time.",
     "offerExpired": "This offer has ended.",
     "cancelled": "This activity was cancelled.",
+    "joinUnavailable": "This activity was cancelled or is no longer open for sign-up.",
     "verify": "Verify your email before joining.",
     "changed": "Your place changed. Check the page and try again.",
     "stale": "This activity just changed. Check the details and try again.",

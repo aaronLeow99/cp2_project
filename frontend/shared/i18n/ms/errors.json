@@ -51,6 +51,7 @@
     "timeConflict": "Anda sudah menyertai aktiviti lain pada masa ini.",
     "offerExpired": "Tawaran ini telah tamat.",
     "cancelled": "Aktiviti ini telah dibatalkan.",
+    "joinUnavailable": "Aktiviti ini telah dibatalkan atau pendaftarannya sudah ditutup.",
     "verify": "Sahkan e-mel anda sebelum menyertai.",
     "changed": "Tempat anda telah berubah. Semak halaman dan cuba lagi.",
     "stale": "Aktiviti ini baru sahaja berubah. Semak butirannya dan cuba lagi.",

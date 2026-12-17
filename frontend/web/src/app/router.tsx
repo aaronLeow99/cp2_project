@@ -60,6 +60,12 @@ export const routes: RouteObject[] = [
         path: "/status",
         lazy: async () => ({ Component: (await import("../routes/StatusRoute")).StatusRoute }),
       },
+      {
+        path: "/a/:slug",
+        lazy: async () => ({
+          Component: (await import("../routes/ActivityRoute")).ActivityEntryRoute,
+        }),
+      },
       // Signed-in pages; the app itself only after onboarding (T-W1.06).
       {
         element: <RequireAuth />,
@@ -106,12 +112,6 @@ export const routes: RouteObject[] = [
                     path: "/settings/:section?",
                     lazy: async () => ({
                       Component: (await import("../routes/SettingsRoute")).SettingsRoute,
-                    }),
-                  },
-                  {
-                    path: "/a/:slug",
-                    lazy: async () => ({
-                      Component: (await import("../routes/ActivityRoute")).ActivityRoute,
                     }),
                   },
                 ],

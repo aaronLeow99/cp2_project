@@ -23,6 +23,7 @@ from gatherx.modules.recommend.router import router as recommend_router
 from gatherx.modules.regions.router import router as regions_router
 from gatherx.modules.rsvp import service as rsvp_service
 from gatherx.modules.rsvp.router import router as rsvp_router
+from gatherx.modules.share.router import router as share_router
 from gatherx.modules.users.router import router as users_router
 from gatherx.modules.users.service import ConsentHooks
 from gatherx.realtime.router import router as realtime_router
@@ -76,6 +77,7 @@ app.include_router(activities_router)
 app.include_router(rsvp_router)
 app.include_router(attendance_router)
 app.include_router(recommend_router)
+app.include_router(share_router)
 app.include_router(realtime_router)
 
 

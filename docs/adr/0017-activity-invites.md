@@ -15,4 +15,5 @@ Status: accepted for T-W3.04.
 - Use a fragment in new links so the invite secret does not travel in URL queries,
   proxy logs or referrers. The browser sends it in an authenticated request body.
   Before sign-in, retain it only in the originating tab for at most one hour. On
-  preview success retain it in memory only for the subsequent RSVP.
+  preview success bind it to the account. Retain it in that tab until RSVP success,
+  sign-out, an account change or the original one-hour deadline.

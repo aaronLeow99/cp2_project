@@ -141,17 +141,16 @@ def _join_attribution(
     impression is kept only when it was served to this user for this activity; otherwise it is
     dropped and the join still succeeds.
     """
-    if attribution is None or (attribution.source is None and attribution.impression_id is None):
+    if attribution is None or attribution.source is None:
         return None, None
     if not lock_research_consent(session, user_id):
         return None, None
-    impression = attribution.impression_id
+    impression = attribution.impression_id if attribution.source == JoinSource.FOR_YOU else None
     if impression is not None and not attribution.hooks.impression_belongs(
         session, user_id, activity_id, impression
     ):
         impression = None
-    source = attribution.source.value if attribution.source is not None else None
-    return source, impression
+    return attribution.source.value, impression
 
 
 def forget_join_sources(session: Session, user_id: UUID) -> None:

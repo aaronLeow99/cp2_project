@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
@@ -382,3 +383,131 @@ def test_a_withdrawn_member_sees_why_a_cancelled_activity_cannot_be_joined(world
         "actions": [],
         "join_blocked": "cancelled",
     }
+
+
+@pytest.mark.parametrize("source", ["share_link", "explore", "search", "other", None])
+def test_only_for_you_accepts_even_an_owned_impression(world: World, source: str | None) -> None:
+    activity = world.activity()
+    world.consent(ADA)
+    impression = world.impression(ADA, activity)
+    joined = world.join(ADA, activity, source=source, impression_id=str(impression))
+    assert joined.status_code == 201
+    assert world.join_rows(joined.json()["id"]) == [(source, None)]
+
+
+def test_legacy_join_without_attribution_stores_nulls(world: World) -> None:
+    activity = world.activity()
+    world.consent(ADA)
+    joined = world.join(ADA, activity)
+    assert joined.status_code == 201
+    assert world.join_rows(joined.json()["id"]) == [(None, None)]
+
+
+def _share_refs(world: World, activity_id: UUID, visibility: str) -> tuple[str, str]:
+    with Session(get_engine()) as session, session.begin():
+        activity = session.get(Activity, activity_id)
+        assert activity is not None
+        activity.visibility = visibility
+        activity.title = 'A <game> & "friends"'
+        activity.description = "private activity details"
+        activity.payment_note = "private bank account"
+        activity.cancellation_reason = "private cancellation reason"
+        slug = activity.public_slug
+    return f"/share/activity/{slug}", f"/api/v1/share/activity/{slug}"
+
+
+@pytest.mark.parametrize("visibility", ["public", "unlisted", "invite_only"])
+def test_inv20_share_preview_and_og_whitelist(world: World, visibility: str) -> None:
+    html_path, api_path = _share_refs(world, world.activity(), visibility)
+    crawler = world.client.get(html_path, headers={"User-Agent": "Chat preview crawler"})
+    browser = world.client.get(
+        html_path + f"?ref={world.users[ADA]}",
+        headers={"User-Agent": "Web browser", **world.headers(HOST)},
+    )
+    assert crawler.status_code == browser.status_code == 200
+    assert crawler.text == browser.text
+    assert crawler.headers["referrer-policy"] == "no-referrer"
+    assert str(world.users[ADA]) not in crawler.text
+    assert ('<meta name="robots" content="noindex">' in browser.text) == (visibility != "public")
+    api = world.client.get(api_path, headers=world.headers(HOST))
+    if visibility == "invite_only":
+        different = world.client.get("/share/activity/not-a-slug")
+        assert crawler.text == different.text
+        assert api.status_code == 404
+        assert api.headers["cache-control"] == "no-store"
+        assert api.json()["error"]["code"] == "ACTIVITY_NOT_FOUND"
+    else:
+        assert api.status_code == 200
+        assert "A &lt;game&gt; &amp; &quot;friends&quot;" in browser.text
+        assert "/og/futsal.png" in browser.text
+        assert set(api.json()) == {
+            "title",
+            "unlisted",
+            "starts_at",
+            "ends_at",
+            "fee_minor_units",
+            "currency",
+            "occupied",
+            "max_players",
+            "category_code",
+            "category_name",
+            "category_icon",
+            "cover_color_key",
+            "area_name",
+        }
+    for private in (
+        "1 Test Road",
+        "Viewer venue",
+        "private bank account",
+        "private activity details",
+        "private cancellation reason",
+        "payment_note",
+        "latitude",
+        "participant",
+    ):
+        assert private not in browser.text
+        assert private not in api.text
+
+
+@pytest.mark.parametrize("status", ["cancelled", "completed", "draft"])
+def test_closed_share_urls_return_the_generic_html(world: World, status: str) -> None:
+    activity_id = world.activity()
+    html_path, api_path = _share_refs(world, activity_id, "public")
+    with Session(get_engine()) as session, session.begin():
+        activity = session.get(Activity, activity_id)
+        assert activity is not None
+        activity.status = status
+    assert world.client.get(html_path).text == world.client.get("/share/activity/not-a-slug").text
+    assert world.client.get(api_path).status_code == 404
+
+
+def test_share_clicks_only_keep_daily_ref_buckets(world: World) -> None:
+    activity_id = world.activity()
+    html_path, api_path = _share_refs(world, activity_id, "unlisted")
+    ref = str(world.users[ADA])
+    assert world.client.get(html_path + "?ref=" + ref).status_code == 200
+    assert world.client.get(api_path).status_code == 200
+    endpoint = api_path + "/click"
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        responses = list(
+            pool.map(
+                lambda _: world.client.post(
+                    endpoint, json={"ref": ref}, headers={"User-Agent": "sentinel"}
+                ),
+                range(4),
+            )
+        )
+    assert all(response.status_code == 204 for response in responses)
+    assert world.client.post(endpoint, json={"ref": "invalid"}).status_code == 204
+    assert world.client.post(endpoint, json={"ref": str(uuid4())}).status_code == 204
+    assert world.client.post(endpoint, json={}).status_code == 204
+    _, hidden = _share_refs(world, activity_id, "invite_only")
+    assert world.client.post(hidden + "/click", json={"ref": ref}).status_code == 204
+    with Session(get_engine()) as session, session.begin():
+        rows = session.execute(
+            text("SELECT * FROM share_clicks WHERE target_id = :id"), {"id": activity_id}
+        )
+        assert set(rows.keys()) == {"link_type", "target_id", "ref_user_id", "day", "count"}
+        counts = {str(row["ref_user_id"]): row["count"] for row in rows.mappings()}
+        assert counts == {ref: 4, str(UUID(int=0)): 3}
+        session.execute(text("DELETE FROM share_clicks WHERE target_id = :id"), {"id": activity_id})
