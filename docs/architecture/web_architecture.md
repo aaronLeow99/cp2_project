@@ -77,7 +77,7 @@ frontend/shared/
 | For You (logo) | `/` | W2 |
 | Explore | `/explore?cat=&area=&from=&to=&price=` | W2 |
 | Search | `/search?q=` | W2 |
-| Activity (share URL) | `/a/:slug` | W2, W3 |
+| Activity and public share preview | `/a/:slug`; `/share/activity/:slug` | W2, W3 |
 | Host manage | `/a/:slug/manage` | W3 |
 | Create (page), edit | `/create`, `/a/:slug/edit` | W3 |
 | Chat | `/chat`, `/chat/:slug` | W4 |
@@ -212,13 +212,22 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 
 | Link | Logged out | Logged in, not joined |
 |---|---|---|
-| `/a/{slug}` | name, category, time, area, price, slots left, host, Join | same + Join or Waitlist |
-| `/a/{slug}#invite=<token>` | as above if valid, else invite-only notice | same |
-| `/u/{username}` | per `profile_visibility` | full public profile |
+| `/share/activity/{slug}` | Title, category, time, area, price and occupancy for public or unlisted activities | Same preview, with a link to the signed-in activity |
+| `/share/activity/{slug}#invite=<token>` | Generic for invite-only activities, with sign-in and registration | Generic preview, with access via the authenticated invitation |
+| `/u/{username}` (W6) | Per profile visibility | Full public profile |
 
-New user: Join -> `/signup?next=...` -> back to activity -> redeem with a token kept in sessionStorage for up to one hour. Preview binds the token to the account. RSVP success, sign-out, an account change or the original one-hour deadline clears it. The fragment is stripped from the URL and never becomes a query parameter.
-OG: Nginx sends `/a/`, `/u/` to the FastAPI renderer (index.html + `og:*` tags); static per-category
-images `public/og/<code>.png`; never private data (INV-20). `?ref=` counted daily in `share_clicks`.
+FastAPI serves the same Open Graph HTML to crawlers and browsers. A static script hands off
+to the SPA at `/a/{slug}?preview=share`. Unlisted and generic HTML carry `noindex`. Vite proxies
+`/share/` in development. The production proxy and a live preview test belong to T-W8.06.
+Static product images are in `public/og/`. The preview API uses the same metadata allowlist
+for guests, hosts and members (INV-20, D-08). The browser counts each interactive share entry by
+day using the nil-ref bucket or an explicit valid ref. Share buttons and QR codes use clean URLs.
+
+The browser carries the activity link through registration, sign-in and onboarding and sends
+`source=share_link` on RSVP. Invitation secrets stay in sessionStorage for one hour from capture.
+Preview binds the secret to the account. RSVP success, sign-out, an account change or the original
+deadline clears it. Both share and direct activity links support the invitation fragment, and the
+SPA removes it before authentication. The fragment never becomes a query parameter.
 
 ## 12. Notifications, reminders, calendar
 

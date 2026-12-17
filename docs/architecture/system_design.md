@@ -1,7 +1,8 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.10 (T-W3.04, ADR 0017: activity visibility and invitations). Previous: 3.9
+- Version: 3.11 (T-W3.05, ADR 0018: activity sharing and join attribution). Previous: 3.10
+  (T-W3.04, ADR 0017: activity visibility and invitations), 3.9
   (T-W3.03, ADR 0016: host management and cancellation), 3.8 (owner approval 2026-12-17, T-W3.02: join `source` and `impression_id` on the RSVP
   history row, `ActivityView.viewer`). Previous: 3.7 (owner decisions 2026-12-16 and 2026-12-17,
   T-W3.01: venue names scoped to their creator, nearby search by area centroid, the host-seat
@@ -97,7 +98,7 @@ Correctness-critical logic is test-driven (concurrency, state machines, algorith
   +----------------------------------------------------------+
   | Nginx: TLS, HSTS, CSP, limit_req, X-Request-ID, WS upgrade|
   |   /            static web app (SPA fallback)              |
-  |   /a/ /u/      share renderer (index.html + Open Graph)   |
+  |   /share/      activity share renderer (Open Graph)        |
   |   /media/      processed images (read-only volume)        |
   |   /api/v1 /ws  FastAPI                                    |
   |   /sqladmin/   SQLAdmin (admin only)   /download/ APK     |
@@ -521,7 +522,7 @@ outbox_events      id, event_type, event_version, aggregate_type, aggregate_id,
 audit_logs         id, actor_id, action, entity_type, entity_id, request_id,
                    metadata jsonb, created_at                                   (P1)
 share_clicks       link_type (activity|profile), target_id, ref_user_id (nil UUID when none),
-                   day date, count int   PK(link_type, target_id, ref_user_id, day)    (P1)
+                   day date (UTC), count int   PK(link_type, target_id, ref_user_id, day)    (P1)
 reports            id, reporter_id, target_type, target_id, reason, status, created_at  (P1)
 blocks             blocker_id, blocked_id, created_at   PK(both)               (P2)
 ```
@@ -635,11 +636,15 @@ COMMIT
   A waitlisted member sees limited detail. When an offer expires it stops granting current
   access before the worker updates the RSVP. Historical RSVP access applies to cancelled
   and completed activities. Only a viewer who already has access gets specific invite errors.
-- Invitation links use /a/{slug}#invite=<token>. A fragment stays in the browser and is
+- Invitation links use `/share/activity/{slug}#invite=<token>`. Direct `/a/{slug}` fragments
+  remain supported. A fragment stays in the browser and is
   not sent in HTTP requests, referrers or reverse-proxy logs. The browser removes it
   from the address bar and sends its secret only in authenticated request bodies. Pending
   invites stay in the same tab's session storage for at most one hour. Preview binds the
   token to the signed-in account. Successful RSVP, sign-out or an account change clears it.
+- Joins from a share link send `source=share_link`. With research consent, a join stores an
+  impression ID only when the source is `for_you` and the impression belongs to the same account
+  and activity. Other supported sources have a null impression. Without consent both fields stay null (ADR 0018).
 - Leave chat in the UI = RSVP cancel; access ends by INV-19.
 - Time or venue change bumps `schedule_version`, reschedules pending tasks, posts a system chat
   message and notifies participants (in-app and email).
@@ -720,7 +725,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-17 | Losing Redis loses no business data |
 | INV-18 | Money is stored as integer minor units |
 | INV-19 | Chat access is derived from RSVP state on every request: confirmed or offered RSVP, or organiser. No separate membership table exists; revoked access ends live subscriptions. Polls and the gear list follow the same rule |
-| INV-20 | Nearby searches use the venue area centroid for radius membership for every viewer, including the host. Android results near the radius boundary may change. Venue IDs remain visible in activity responses. Activity list and detail return a null venue address and the venue area's centroid (numeric latitude and longitude) to non-members, including waitlisted users. Hosts and confirmed or offered participants receive the venue address and coordinates. Public preview endpoints never return the exact address, `payment_note`, participant identities or chat for a viewer who has not joined, nor profile fields hidden by `profile_visibility`. Invite tokens are stored only as SHA-256 hashes |
+| INV-20 | Nearby searches use the venue area centroid for radius membership for every viewer, including the host. Android results near the radius boundary may change. Venue IDs remain visible in activity responses. Activity list and detail return a null venue address and the venue area's centroid (numeric latitude and longitude) to non-members, including waitlisted users. Hosts and confirmed or offered participants receive the venue address and coordinates. Activity share previews and Open Graph use a dedicated allowlist for every viewer and omit addresses, venue and area coordinates, payment notes, participant identities, chat and cancellation reasons (D-08). Profile previews respect profile visibility. Invite tokens are stored only as SHA-256 hashes |
 | INV-21 | Public URLs use `public_slug` or `username`, never internal ids |
 | INV-22 | Chat bodies, poll questions and poll options are plain text on every client; no HTML or markdown rendering. A poll is a message of kind `poll`; its options and counts render from structured fields, never parsed from text |
 | INV-23 | Every uploaded image is decoded and re-encoded server-side (WebP), EXIF removed, size and dimensions capped; original bytes are never served |
@@ -740,7 +745,7 @@ Each invariant has a test named `test_invXX_*`.
 - Auth: mobile `Authorization: Bearer`; web httpOnly cookies (access and refresh) + CSRF token
   header + Origin check (§15.1). The same endpoints serve both clients.
 - `{id}` for activities accepts the UUID or the `public_slug`; web URLs always use the slug (INV-21).
-- Public share endpoints (`/share/*`) need no authentication and are rate limited per IP (§15.2).
+- Share HTML and its public API need no authentication. Deployment rate limits them per IP (T-W8.06).
 - Uploads are `multipart/form-data` to `/users/me/avatar` and `/users/me/banner` only (INV-23).
 - Lists: keyset pagination `?cursor=<opaque>&limit=20` (max 100), response has `next_cursor`.
 - Clients send `Idempotency-Key` on RSVP creation and accept; chat uses `client_message_id`.
@@ -810,8 +815,10 @@ PATCH  /activities/{id}/gear/{item_id}  DELETE /activities/{id}/gear/{item_id}  
 PUT    /activities/{id}/gear/{item_id}/check | /claim   DELETE .../check | .../claim (members)
 GET    /notifications                   POST  /notifications/{id}/opened   POST /notifications/read-all
 POST   /ws-tickets                      (short-lived WebSocket ticket)
-GET    /share/activity/{slug}           GET /share/profile/{username}      (public, no auth)
-POST   /share/click                     (public, aggregated count only)
+GET    /share/activity/{slug}           (public HTML with Open Graph and browser handoff)
+GET    /api/v1/share/activity/{slug}    (public activity preview)
+POST   /api/v1/share/activity/{slug}/click  (public daily aggregate)
+GET    /share/profile/{username}        (public, W6)
 POST   /activities/{id}/grouping-runs   GET   /grouping-runs/{id}
 POST   /formations/{id}/select          POST  /formations/{id}/results
 GET    /activities/{id}/risk            (organiser, treatment arm only, aggregate only)
@@ -1272,8 +1279,8 @@ pinned images, volumes, healthchecks, restart policies, resource limits.
 
 ```
 /            web app static files (SPA fallback)
-/a/{slug}    share renderer: FastAPI returns index.html with Open Graph tags (crawlers and browsers)
-/u/{name}    share renderer for profiles
+/share/activity/{slug}  FastAPI Open Graph HTML; browser handoff to /a/{slug}?preview=share
+/u/{name}    share renderer for profiles (W6)
 /api/v1/     FastAPI
 /ws/         WebSocket (/ws/me, 1 h read timeout)
 /media/      processed avatars and banners (read-only volume, long cache, no script execution)
@@ -1345,7 +1352,7 @@ Designing a test is not passing it. A requirement is met only when its test is g
 | Size vector | number of players per team for a given N and K |
 | ITT | intention-to-treat: analyse by assigned arm regardless of delivery |
 | Host | the user who created an activity (`organiser_id`); may or may not hold a seat (`host_plays`) |
-| Share link | public URL `/a/{slug}` or `/u/{username}` showing a limited preview; optional `?ref=` records who shared it |
+| Share link | Public URL /share/activity/{slug} or /u/{username} (W6). Activity links show a limited preview. An explicit active-account ref gets a daily count. |
 | Invite token | random secret for `invite_only` activities, stored only as a SHA-256 hash |
 | Area | a `regions` row of level `area` (for example Bangsar); the smallest location unit users pick |
 | Pilot category | category with `is_pilot = true`; only these enter experiments |
