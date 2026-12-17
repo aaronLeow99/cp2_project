@@ -1,4 +1,4 @@
-import { matchLocale, type Locale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n";
 import {
   CalendarDays,
   ExternalLink,
@@ -15,8 +15,8 @@ import { Badge } from "../../../components/ui/badge";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { cn } from "../../../lib/cn";
 import { formatPrice } from "../../../lib/format";
-import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
-import { formatDateTime, formatDay } from "../../../lib/time";
+import { useAppTranslation } from "../../../lib/i18n";
+import { formatDay } from "../../../lib/time";
 import { isCategoryCode, type Activity, type Category } from "../api";
 import {
   isFull,
@@ -27,30 +27,28 @@ import {
   seatsLeft,
   timeSpan,
   waitlist,
-  type Phase,
 } from "../activity-facts";
-import type { ViewerRole } from "../hooks/useViewerRole";
 
 /**
  * The activity page (T-W2.06), after the refined-mono prototype's "Detail" view: a cover in the
  * category tint, then the title, facts, description and host, and a side panel with price, seats
  * and the viewer's place. Members see the address and a Maps link; everyone else sees that the
  * address comes with a place (INV-20; the server leaves `address` and `maps_url` null for them).
- * Read-only until T-W3.02 adds join, waitlist and cancel where the "place" block is.
+ * The viewer's place and actions (T-W3.02) come in as `panel`, below the price and seats.
  */
 export function ActivityDetails({
   activity,
   category,
   area,
-  role,
+  panel,
   now,
 }: {
   activity: Activity;
   category: Category | undefined;
   /** The area as "State · Area", or null until the regions load. */
   area: string | null;
-  /** Who the viewer is (`useViewerRole`); undefined while it loads. */
-  role: ViewerRole | undefined;
+  /** The viewer's place and actions (`RsvpPanel`), under the price and seats. */
+  panel: ReactNode;
   now: Date;
 }) {
   const { t, i18n } = useAppTranslation();
@@ -170,7 +168,7 @@ export function ActivityDetails({
           className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
         >
           <SidePanel activity={activity} />
-          <Place phase={when} full={full} role={role} locale={locale} />
+          {panel}
         </aside>
       </div>
     </article>
@@ -246,47 +244,6 @@ function SidePanel({ activity }: { activity: Activity }) {
         </li>
       </ul>
     </div>
-  );
-}
-
-/**
- * One state at a time (ui-spec "Activity page footer"). A visitor with seats left sees nothing
- * here: that is where T-W3.02 puts the Join button.
- */
-function Place({
-  phase: when,
-  full,
-  role,
-  locale,
-}: {
-  phase: Phase;
-  full: boolean;
-  role: ViewerRole | undefined;
-  locale: Locale;
-}) {
-  const { t } = useAppTranslation();
-  let text: string | null = null;
-  if (when === "cancelled" || when === "ended") text = t(`activity:place.${when}`);
-  else if (role && role.kind !== "visitor") {
-    if (role.kind === "offered") {
-      text = role.until
-        ? t("activity:place.offered", { time: formatDateTime(role.until, locale) })
-        : t("activity:place.offeredNoTime");
-    } else {
-      const keys: Record<Exclude<ViewerRole["kind"], "visitor" | "offered">, TranslationKey> = {
-        host: "activity:place.host",
-        member: "activity:place.member",
-        waitlisted: "activity:place.waitlisted",
-      };
-      text = t(keys[role.kind]);
-    }
-  } else if (when === "started") text = t("activity:place.started");
-  else if (full && role) text = t("activity:place.full");
-  if (text === null) return null;
-  return (
-    <section aria-label={t("activity:place.label")} className="border-t border-border pt-4">
-      <p className="font-semibold text-text">{text}</p>
-    </section>
   );
 }
 
