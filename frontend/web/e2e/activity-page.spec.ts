@@ -43,6 +43,10 @@ type World = {
   joinBlocked?: string | null;
   rsvpStatus?: string | null;
   offerUntil?: string | null;
+  position?: number | null;
+  status?: string;
+  startsAt?: string;
+  fee?: number;
   confirmed?: number;
   waiting?: number;
   /** The answer to each join, accept or cancel. */
@@ -65,19 +69,19 @@ function activity(world: World) {
     category_id: badminton.id,
     organiser_id: "00000000-0000-4000-8000-000000000099",
     organiser_name: "Mei Ling",
-    status: "published",
-    starts_at: "2099-12-19T12:00:00Z",
+    status: world.status ?? "published",
+    starts_at: world.startsAt ?? "2099-12-19T12:00:00Z",
     ends_at: "2099-12-19T14:00:00Z",
     min_players: 4,
     max_players: 8,
     skill_min: 2,
     skill_max: 4,
-    fee_minor_units: 1200,
+    fee_minor_units: world.fee ?? 1200,
     currency: "MYR",
     waitlist_capacity: 4,
     confirmed_count: world.confirmed ?? 3,
     waitlist_count: world.waiting ?? 0,
-    cancelled_at: null,
+    cancelled_at: world.status === "cancelled" ? "2099-12-10T00:00:00Z" : null,
     version: 1,
     viewer: {
       role: world.role,
@@ -90,6 +94,7 @@ function activity(world: World) {
             version: 2,
             queued_at: "2099-12-01T00:00:00Z",
             offer_expires_at: world.offerUntil ?? null,
+            position: world.position ?? null,
           }
         : null,
     },
@@ -188,6 +193,11 @@ async function mockBackend(page: Page, world: World = VISITOR, { signedIn = true
 
 const title = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "Doubles night, intermediate" });
+/** The bottom bar: the activity page's one place state (ui-spec Screen patterns). */
+const bar = (page: Page) => page.getByRole("region", { name: "Your place" });
+/** A toast (sonner): a success is a status, an error an alert. */
+const toast = (page: Page, role: "status" | "alert", text: string) =>
+  page.locator(`[role="${role}"]`).filter({ hasText: text });
 
 test("a For You card opens the activity page, and a reload keeps it", async ({ page }) => {
   await mockBackend(page);
@@ -219,7 +229,7 @@ test("a member sees the address and reaches the Maps link by keyboard", async ({
   await page.goto("/a/Game1abcde");
   await expect(title(page)).toBeVisible();
   await expect(page.getByText(ADDRESS)).toBeVisible();
-  await expect(page.getByText("You're in")).toBeVisible();
+  await expect(bar(page).getByText("You're in.")).toBeVisible();
 
   const maps = page.getByRole("link", { name: "Open in Maps" });
   await expect(maps).toHaveAttribute("href", MAPS);
@@ -250,13 +260,15 @@ test("a visitor joins from For You with the source, the impression and a key", a
     .getByRole("region", { name: "Picked for you" })
     .getByRole("link", { name: /Doubles night/ })
     .click();
-  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Join activity" }).click();
 
-  const message = page.getByRole("status").filter({ hasText: "You're in. See you there." });
-  await expect(message).toBeFocused();
+  // A toast says so and takes no focus.
+  const message = toast(page, "status", "You're in. See you there.");
+  await expect(message).toBeVisible();
+  await expect(message).not.toBeFocused();
   // The page shows the server's state after a refetch, never an optimistic one.
   await expect(page.getByText(ADDRESS)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Leave" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave activity" })).toBeVisible();
   expect(sent).toHaveLength(1);
   expect(sent[0]?.body).toEqual({ version: 1, source: "for_you", impression_id: IMPRESSION });
   expect(sent[0]?.key).toMatch(KEY);
@@ -280,11 +292,32 @@ test("a typed link joins as `other`, and the waitlist shows how many wait", asyn
   world.after = { role: "waitlisted", actions: ["leave"], rsvpStatus: "waitlisted", waiting: 3 };
   const sent = await mockBackend(page, world);
   await page.goto("/a/Game1abcde");
-  await expect(page.getByText("2 waiting")).toBeVisible();
-  await page.getByRole("button", { name: "Join the waitlist" }).click();
-  await expect(page.getByText("You're on the waitlist.")).toBeFocused();
-  await expect(page.getByRole("button", { name: "Leave the waitlist" })).toBeVisible();
+  await expect(page.getByText("0 spots left · 2 waiting")).toBeVisible();
+  await page.getByRole("button", { name: "Join waitlist" }).click();
+  await expect(toast(page, "status", "You're on the waitlist.")).toBeVisible();
   expect(sent[0]?.body).toEqual({ version: 1, source: "other", impression_id: null });
+});
+
+test("the waitlist shows its position, and leaving it asks nothing", async ({ page }) => {
+  const world: World = {
+    role: "waitlisted",
+    actions: ["leave"],
+    rsvpStatus: "waitlisted",
+    position: 3,
+    confirmed: 8,
+    waiting: 3,
+  };
+  world.after = { ...VISITOR, actions: ["join_waitlist"], rsvpStatus: null, waiting: 2 };
+  const sent = await mockBackend(page, world);
+  await page.goto("/a/Game1abcde");
+  await expect(bar(page).getByText("You're on the waitlist · #3")).toBeVisible();
+  await page.getByRole("button", { name: "Leave waitlist" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(toast(page, "status", "You left the waitlist.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Join waitlist" })).toBeVisible();
+  expect(sent).toEqual([
+    { path: `/api/v1/rsvps/${RSVP_ID}/cancel`, body: { version: 2 }, key: null },
+  ]);
 });
 
 test("a member leaves by keyboard: the dialog asks first and focus comes back", async ({
@@ -294,21 +327,25 @@ test("a member leaves by keyboard: the dialog asks first and focus comes back", 
   const sent = await mockBackend(page, world);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/a/Game1abcde");
-  const leave = page.getByRole("button", { name: "Leave" });
+  const leave = page.getByRole("button", { name: "Leave activity" });
   await leave.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Leave this activity?" });
   await expect(dialog).toBeVisible();
+  // Only the consequences that exist today: the spot and the reminders.
+  await expect(dialog).toContainText(
+    "Your spot will be released and your activity reminders will be cancelled.",
+  );
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(leave).toBeFocused();
   expect(sent).toHaveLength(0);
 
   await page.keyboard.press("Enter");
-  await dialog.getByRole("button", { name: "Leave" }).focus();
+  await dialog.getByRole("button", { name: "Leave activity" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("You left this activity.")).toBeFocused();
-  await expect(page.getByRole("button", { name: "Join" })).toBeVisible();
+  await expect(toast(page, "status", "Your spot has been released.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Join activity" })).toBeVisible();
   expect(sent).toEqual([
     { path: `/api/v1/rsvps/${RSVP_ID}/cancel`, body: { version: 2 }, key: null },
   ]);
@@ -328,19 +365,21 @@ test("an offer counts down, and at zero says it ended and refetches", async ({ p
   });
   await page.goto("/a/Game1abcde");
   await expect(page.getByRole("timer")).toHaveText(/^0:0\d left to accept$/);
-  await expect(page.getByRole("button", { name: "Accept the place" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Accept spot" })).toBeVisible();
   const before = reads;
   // The server's expiry job has not run yet, so the refetch still says "offered": the page says
   // the offer ended and hides its buttons, and never guesses what happened next.
   await expect(page.getByText("This offer has ended. Checking your place…")).toBeVisible({
     timeout: 10_000,
   });
-  await expect(page.getByRole("button", { name: "Accept the place" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Decline" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Accept spot" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Decline spot" })).toHaveCount(0);
   await expect.poll(() => reads).toBeGreaterThan(before);
 });
 
-test("accepting an offer sends a key; declining asks first", async ({ page }) => {
+test("accepting an offer sends a key; declining asks first and says who gets it", async ({
+  page,
+}) => {
   const world: World = {
     role: "offered",
     actions: ["accept_offer", "decline_offer"],
@@ -349,37 +388,50 @@ test("accepting an offer sends a key; declining asks first", async ({ page }) =>
   };
   const sent = await mockBackend(page, world);
   await page.goto("/a/Game1abcde");
-  await page.getByRole("button", { name: "Decline" }).click();
-  await expect(page.getByRole("dialog", { name: "Decline this place?" })).toBeVisible();
-  await page.getByRole("button", { name: "Keep my place" }).click();
-  await page.getByRole("button", { name: "Accept the place" }).click();
-  await expect(page.getByText("You're in. See you there.")).toBeFocused();
+  const decline = page.getByRole("button", { name: "Decline spot" });
+  await decline.click();
+  const dialog = page.getByRole("dialog", { name: "Decline this spot?" });
+  await expect(dialog).toContainText("The spot goes to the next person on the waitlist.");
+  await dialog.getByRole("button", { name: "Keep the spot" }).click();
+  await expect(decline).toBeFocused();
+  await page.getByRole("button", { name: "Accept spot" }).click();
+  await expect(toast(page, "status", "You're in. See you there.")).toBeVisible();
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ path: `/api/v1/rsvps/${RSVP_ID}/accept`, body: { version: 2 } });
   expect(sent[0]?.key).toMatch(KEY);
 });
 
-test("each error is its own message and takes focus", async ({ page }) => {
+test("each error is its own alert toast, and focus stays on the button", async ({ page }) => {
   const world: World = { ...VISITOR };
   await mockBackend(page, world);
   const cases: [World, string, { status: number; json: unknown }, string][] = [
-    [VISITOR, "Join", failed(409, "ACTIVITY_FULL"), "This activity just filled up."],
-    [VISITOR, "Join", failed(409, "WAITLIST_FULL"), "The waitlist is full."],
+    [VISITOR, "Join activity", failed(409, "ACTIVITY_FULL"), "This activity just filled up."],
+    [VISITOR, "Join activity", failed(409, "WAITLIST_FULL"), "The waitlist is full."],
     [
       VISITOR,
-      "Join",
+      "Join activity",
       failed(409, "RSVP_TIME_CONFLICT"),
       "You're already in another activity at this time.",
     ],
-    [VISITOR, "Join", failed(409, "ACTIVITY_CANCELLED"), "This activity was cancelled."],
-    [VISITOR, "Join", failed(403, "EMAIL_NOT_VERIFIED"), "Verify your email before joining."],
+    [VISITOR, "Join activity", failed(409, "ACTIVITY_CANCELLED"), "This activity was cancelled."],
     [
       VISITOR,
-      "Join",
+      "Join activity",
+      failed(403, "EMAIL_NOT_VERIFIED"),
+      "Verify your email before joining.",
+    ],
+    [
+      VISITOR,
+      "Join activity",
       failed(409, "STALE_ACTIVITY_VERSION"),
       "This activity just changed. Check the details and try again.",
     ],
-    [VISITOR, "Join", failed(403, "PERMISSION_DENIED"), "You can't do that for this activity."],
+    [
+      VISITOR,
+      "Join activity",
+      failed(403, "PERMISSION_DENIED"),
+      "You can't do that for this activity.",
+    ],
     [
       {
         role: "offered",
@@ -387,7 +439,7 @@ test("each error is its own message and takes focus", async ({ page }) => {
         rsvpStatus: "offered",
         offerUntil: "2099-12-19T11:00:00Z",
       },
-      "Accept the place",
+      "Accept spot",
       failed(409, "OFFER_EXPIRED"),
       "This offer has ended.",
     ],
@@ -397,20 +449,24 @@ test("each error is its own message and takes focus", async ({ page }) => {
       answer,
     });
     await page.goto("/a/Game1abcde");
-    await page.getByRole("button", { name: button, exact: true }).click();
-    await expect(page.getByText(text, { exact: true })).toBeFocused();
+    const trigger = page.getByRole("button", { name: button, exact: true });
+    await trigger.click();
+    await expect(toast(page, "alert", text)).toBeVisible();
+    await expect(trigger).toBeFocused();
   }
 });
 
-test("the host gets Manage, disabled; an unverified visitor gets the verify link", async ({
+test("the host sees no buttons until T-W3.03; an unverified visitor gets the verify link", async ({
   page,
 }) => {
   const world: World = { role: "host", actions: ["manage"], rsvpStatus: "confirmed" };
   await mockBackend(page, world);
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/a/Game1abcde");
-  await expect(page.getByText("You are hosting")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Manage" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: /Leave/ })).toHaveCount(0);
+  await expect(bar(page).getByText("You are hosting")).toBeVisible();
+  await expect(bar(page).getByRole("button")).toHaveCount(0);
+  // The host's bar is part of the page body on phone, never fixed over it.
+  expect(await bar(page).evaluate((el) => getComputedStyle(el).position)).not.toBe("fixed");
 
   Object.assign(world, {
     role: "visitor",
@@ -419,9 +475,62 @@ test("the host gets Manage, disabled; an unverified visitor gets the verify link
     rsvpStatus: null,
   });
   await page.reload();
-  await expect(page.getByText("Verify your email to join.")).toBeVisible();
+  await expect(bar(page).getByText("Verify your email to join")).toBeVisible();
   await page.getByRole("link", { name: "Verify your email" }).click();
   await expect(page).toHaveURL(/\/verify-email$/);
+});
+
+test("registration closed, cancelled and full each say so, with no disabled button", async ({
+  page,
+}) => {
+  const world: World = { ...VISITOR, actions: [], startsAt: "2000-01-01T12:00:00Z" };
+  world.status = "published";
+  await mockBackend(page, world);
+  await page.goto("/a/Game1abcde");
+  // Started, so registration has closed; "See other activities" goes to Explore.
+  await expect(bar(page).getByText("Registration has closed")).toBeVisible();
+  await expect(bar(page).getByRole("button")).toHaveCount(0);
+  await bar(page).getByRole("link", { name: "See other activities" }).click();
+  await expect(page).toHaveURL(/\/explore/);
+
+  Object.assign(world, { startsAt: "2099-12-19T12:00:00Z", status: "cancelled" });
+  await page.goto("/a/Game1abcde");
+  await expect(bar(page).getByText("Activity cancelled")).toBeVisible();
+  await expect(bar(page).getByRole("button")).toHaveCount(0);
+
+  Object.assign(world, { status: "published", confirmed: 8, waiting: 4, actions: [] });
+  Object.assign(world, { joinBlocked: "full" });
+  await page.goto("/a/Game1abcde");
+  await expect(bar(page).getByText("The waitlist is full too.")).toBeVisible();
+  await expect(bar(page).getByRole("button")).toHaveCount(0);
+});
+
+test("the fee line: paid shows it after joining, free says no fee", async ({ page }) => {
+  const world: World = { ...VISITOR };
+  await mockBackend(page, world);
+  await page.goto("/a/Game1abcde");
+  await expect(page.getByText("Payment details appear after you join.")).toBeVisible();
+  Object.assign(world, { fee: 0 });
+  await page.reload();
+  await expect(page.getByText("No participation fee.")).toBeVisible();
+  await expect(bar(page).getByText("Free", { exact: true })).toBeVisible();
+});
+
+test("on phone the bar floats above the nav and the page can scroll clear of it", async ({
+  page,
+}) => {
+  await mockBackend(page, VISITOR);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/a/Game1abcde");
+  const box = await bar(page).boundingBox();
+  const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  expect(box && nav).toBeTruthy();
+  // Above the bottom nav, not over it.
+  expect(box!.y + box!.height).toBeLessThanOrEqual(nav!.y + 1);
+  // Scrolled to the end, the host line (the last of the page) sits above the bar.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const host = await page.getByText("Mei Ling").boundingBox();
+  expect(host!.y + host!.height).toBeLessThanOrEqual(box!.y);
 });
 
 const OFFERED: World = {
@@ -448,23 +557,44 @@ for (const width of [375, 768, 1440]) {
       // Member, then the leave dialog open.
       await page.goto("/a/Game1abcde");
       await expect(title(page)).toBeVisible();
-      await expect(page.getByText("You're in")).toBeVisible();
+      await expect(bar(page).getByText("You're in.")).toBeVisible();
       await axe();
-      await page.getByRole("button", { name: "Leave" }).click();
+      await page.getByRole("button", { name: "Leave activity" }).click();
       await expect(page.getByRole("dialog", { name: "Leave this activity?" })).toBeVisible();
       await axe();
 
       // An offer with its countdown.
       Object.assign(world, OFFERED);
       await page.reload();
-      await expect(page.getByRole("button", { name: "Accept the place" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Accept spot" })).toBeVisible();
       await axe();
 
-      // A visitor after a failed join: the error message has focus.
-      Object.assign(world, VISITOR, { rsvpStatus: null, answer: failed(409, "ACTIVITY_FULL") });
+      // The waitlist with its position.
+      Object.assign(world, {
+        role: "waitlisted",
+        actions: ["leave"],
+        rsvpStatus: "waitlisted",
+        position: 2,
+      });
       await page.reload();
-      await page.getByRole("button", { name: "Join" }).click();
-      await expect(page.getByText("This activity just filled up.")).toBeFocused();
+      await expect(page.getByRole("button", { name: "Leave waitlist" })).toBeVisible();
+      await axe();
+
+      // The host: a bar with no buttons.
+      Object.assign(world, { role: "host", actions: ["manage"], rsvpStatus: "confirmed" });
+      await page.reload();
+      await expect(bar(page).getByText("You are hosting")).toBeVisible();
+      await axe();
+
+      // A visitor after a failed join: an alert toast, focus stays on the button.
+      Object.assign(world, VISITOR, {
+        rsvpStatus: null,
+        position: null,
+        answer: failed(409, "ACTIVITY_FULL"),
+      });
+      await page.reload();
+      await page.getByRole("button", { name: "Join activity" }).click();
+      await expect(toast(page, "alert", "This activity just filled up.")).toBeVisible();
       await axe();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,

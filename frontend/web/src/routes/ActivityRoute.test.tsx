@@ -53,7 +53,7 @@ function viewer(
   role: string,
   actions: string[] = [],
   rsvpStatus: string | null = null,
-  extra: { join_blocked?: string | null; offer_expires_at?: string | null } = {},
+  extra: { join_blocked?: string | null; offer_expires_at?: string | null; position?: number } = {},
 ) {
   return {
     role,
@@ -66,6 +66,7 @@ function viewer(
           version: 2,
           queued_at: "2099-12-01T00:00:00Z",
           offer_expires_at: extra.offer_expires_at ?? null,
+          position: extra.position ?? null,
         }
       : null,
   };
@@ -171,24 +172,35 @@ describe("ActivityRoute", () => {
     expect(screen.queryByText(ADDRESS)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Open in Maps/ })).not.toBeInTheDocument();
 
+    // The side panel holds information only (refined-mono Detail side).
     const side = screen.getByRole("complementary", { name: "Spots and price" });
     expect(within(side).getByText("RM 12")).toBeInTheDocument();
+    expect(within(side).getByText("Payment details appear after you join.")).toBeInTheDocument();
     expect(within(side).getByText("3 / 8 going")).toBeInTheDocument();
-    expect(within(side).getByText("Spots left: 5")).toBeInTheDocument();
+    expect(within(side).getByText("5 spots left")).toBeInTheDocument();
     expect(within(side).getByText("Needs 1 more to go ahead")).toBeInTheDocument();
-    expect(within(side).getByText("Waitlist: 0 of 4")).toBeInTheDocument();
+    expect(within(side).queryByRole("button")).not.toBeInTheDocument();
 
     expect(screen.getByText("Hosted by Mei Ling")).toBeInTheDocument();
     expect(screen.getByText(/Shuttles provided\.\s+Bring indoor shoes\./)).toBeInTheDocument();
-    // A visitor with seats left gets Join, and no headline (T-W3.02).
-    expect(within(place() as HTMLElement).getByRole("button", { name: "Join" })).toBeEnabled();
+    // The bottom bar: price per person, spots left, and Join (refined-mono Detail footer).
+    const bar = place() as HTMLElement;
+    expect(within(bar).getByText("RM 12 / person")).toBeInTheDocument();
+    expect(within(bar).getByText("5 spots left · You count.")).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Join activity" })).toBeEnabled();
     expect(screen.getAllByRole("button")).toHaveLength(1);
     // The role comes from the activity itself: no request for the viewer's RSVPs.
     expect(calls.rsvpQueries).toHaveLength(0);
   });
 
-  it("shows a confirmed member the address and a Maps link that opens in a new tab", async () => {
-    backend({ body: activity({ member: true, viewer: viewer("member", ["leave"], "confirmed") }) });
+  it("shows a confirmed member the address, the payment note and Leave", async () => {
+    backend({
+      body: activity({
+        member: true,
+        payment_note: "Pay Mei Ling by DuitNow on the day.",
+        viewer: viewer("member", ["leave"], "confirmed"),
+      }),
+    });
     renderPage();
 
     expect(await screen.findByText(ADDRESS)).toBeInTheDocument();
@@ -197,22 +209,27 @@ describe("ActivityRoute", () => {
     expect(maps).toHaveAttribute("target", "_blank");
     expect(maps).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.queryByText("Approximate area", { exact: false })).not.toBeInTheDocument();
-    expect(await screen.findByText("You're in")).toBeInTheDocument();
+    expect(screen.getByText("Pay Mei Ling by DuitNow on the day.")).toBeInTheDocument();
+    const bar = place() as HTMLElement;
+    expect(within(bar).getByText("You're in.")).toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Leave activity" })).toBeInTheDocument();
   });
 
-  it("tells the host they are hosting", async () => {
+  it("tells the host they are hosting, with no action and the bar kept in the page", async () => {
     backend({
       body: activity({ member: true, viewer: viewer("host", ["manage"], "confirmed") }),
     });
     renderPage();
-    expect(
-      await within(await screen.findByRole("region", { name: "Your place" })).findByText(
-        "You are hosting",
-      ),
-    ).toBeInTheDocument();
+    const bar = await screen.findByRole("region", { name: "Your place" });
+    expect(await within(bar).findByText("You are hosting")).toBeInTheDocument();
+    // Manage is hidden until T-W3.03; the host's bar never floats on phones.
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(bar.className).not.toMatch(/fixed/);
+    // A host with no payment note gets no "after you join" hint.
+    expect(screen.queryByText("Payment details appear after you join.")).not.toBeInTheDocument();
   });
 
-  it("shows an offered place with its deadline and a waitlisted place", async () => {
+  it("shows an offer with its deadline, and a waitlisted place with its position", async () => {
     backend({
       body: activity({
         member: true,
@@ -222,18 +239,25 @@ describe("ActivityRoute", () => {
       }),
     });
     const first = renderPage();
-    expect(
-      await screen.findByText("A place is held for you until 18 Dec 2099, 18:30"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("A spot is yours to claim")).toBeInTheDocument();
+    expect(screen.getByText("Reserved until 18 Dec 2099, 18:30")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Accept spot" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Decline spot" })).toBeInTheDocument();
     first.unmount();
 
-    backend({ body: activity({ viewer: viewer("waitlisted", ["leave"], "waitlisted") }) });
+    backend({
+      body: activity({
+        waitlist_count: 3,
+        viewer: viewer("waitlisted", ["leave"], "waitlisted", { position: 3 }),
+      }),
+    });
     renderPage();
-    expect(await screen.findByText("You're on the waitlist")).toBeInTheDocument();
+    expect(await screen.findByText("You're on the waitlist · #3")).toBeInTheDocument();
+    expect(screen.getByText("5 spots left · 3 waiting")).toBeInTheDocument();
     expect(screen.queryByText(ADDRESS)).not.toBeInTheDocument();
   });
 
-  it("marks a full activity and its full waitlist", async () => {
+  it("says a full activity with a full waitlist is full, with text and no disabled button", async () => {
     backend({
       body: activity({
         confirmed_count: 8,
@@ -242,11 +266,11 @@ describe("ActivityRoute", () => {
       }),
     });
     renderPage();
-    expect(await screen.findByText("Full, and the waitlist is full too.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Join/ })).not.toBeInTheDocument();
+    expect(await screen.findByText("Full for now")).toBeInTheDocument();
+    expect(screen.getByText("The waitlist is full too.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByText("Full")).toBeInTheDocument();
-    expect(screen.getByText("No spots left")).toBeInTheDocument();
-    expect(screen.getByText("Waitlist full")).toBeInTheDocument();
+    expect(screen.getByText("0 spots left · 4 waiting")).toBeInTheDocument();
     expect(screen.queryByText(/more to go ahead/)).not.toBeInTheDocument();
   });
 
@@ -259,8 +283,22 @@ describe("ActivityRoute", () => {
       }),
     });
     renderPage();
-    expect(await screen.findByText("This activity was cancelled")).toBeInTheDocument();
+    expect(await screen.findByText("Activity cancelled")).toBeInTheDocument();
+    expect(screen.getByText("The host has cancelled this plan.")).toBeInTheDocument();
     expect(screen.getByText("Cancelled")).toBeInTheDocument();
+  });
+
+  it("says registration has closed once it started, with a way to Explore", async () => {
+    backend({
+      body: activity({ viewer: viewer("visitor", [], null, { join_blocked: "started" }) }),
+    });
+    renderPage();
+    expect(await screen.findByText("Registration has closed")).toBeInTheDocument();
+    expect(screen.getByText("Find another plan that works for you.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See other activities" })).toHaveAttribute(
+      "href",
+      "/explore",
+    );
   });
 
   it("says the activity has ended once its end time has passed", async () => {
@@ -274,17 +312,17 @@ describe("ActivityRoute", () => {
     renderPage();
     expect(await screen.findByText("This activity has ended")).toBeInTheDocument();
     expect(screen.getByText("Ended")).toBeInTheDocument();
-    expect(screen.queryByText("You're in")).not.toBeInTheDocument();
+    expect(screen.queryByText("You're in.")).not.toBeInTheDocument();
   });
 
-  it("shows a free activity with no waitlist and all levels", async () => {
+  it("shows a free activity with no fee and all levels", async () => {
     backend({
       body: activity({ fee_minor_units: 0, waitlist_capacity: 0, skill_min: 1, skill_max: 5 }),
     });
     renderPage();
-    expect(await screen.findByText("Free")).toBeInTheDocument();
+    expect(await screen.findByText("No participation fee.")).toBeInTheDocument();
     expect(screen.queryByText("per person")).not.toBeInTheDocument();
-    expect(screen.getByText("No waitlist")).toBeInTheDocument();
+    expect(within(place() as HTMLElement).getByText("Free")).toBeInTheDocument();
     expect(screen.getByText("All levels")).toBeInTheDocument();
   });
 
@@ -400,16 +438,23 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     initI18n("en");
   });
 
+  /** A toast (T-W3.02): success is a status, an error an alert, and neither takes focus. */
+  async function toast(role: "status" | "alert", text: string) {
+    const found = await screen.findByText(text, { selector: `[role="${role}"] p` });
+    expect(found.closest(`[role="${role}"]`)).not.toContainElement(
+      document.activeElement as HTMLElement,
+    );
+    return found;
+  }
+
   it("joins with where the page was opened from and a fresh key, then refetches", async () => {
     const user = userEvent.setup();
     const calls = backend();
     const sent = rsvpBackend([booked("confirmed")]);
     renderPage("Ab3dE5gH7j", { source: "for_you", impressionId: "fixture-impression" });
 
-    await user.click(await screen.findByRole("button", { name: "Join" }));
-    const message = await screen.findByRole("status", { name: "" });
-    await waitFor(() => expect(message).toHaveTextContent("You're in. See you there."));
-    expect(message).toHaveFocus();
+    await user.click(await screen.findByRole("button", { name: "Join activity" }));
+    await toast("status", "You're in. See you there.");
     expect(sent).toEqual([
       {
         path: "/api/v1/activities/fixture-activity/rsvps",
@@ -421,18 +466,44 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     await waitFor(() => expect(calls.activity).toBe(2));
   });
 
+  it("shows Joining… with a spinner while the join is on its way", async () => {
+    const user = userEvent.setup();
+    backend();
+    let release = () => {};
+    let posts = 0;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.post("*/api/v1/activities/:id/rsvps", async () => {
+        posts += 1;
+        await held;
+        return HttpResponse.json(booked("confirmed").body, { status: 201 });
+      }),
+    );
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Join activity" }));
+    const busy = await screen.findByRole("button", { name: "Joining…" });
+    // Stays focusable so focus is not dropped to <body>; a second click sends nothing.
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(busy).toHaveAttribute("aria-busy", "true");
+    expect(busy).toHaveFocus();
+    await user.click(busy);
+    expect(posts).toBe(1);
+    release();
+    await toast("status", "You're in. See you there.");
+  });
+
   it("sends `other` and no impression when the page was opened without history state", async () => {
     const user = userEvent.setup();
     backend();
     const sent = rsvpBackend([booked("waitlisted")]);
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Join" }));
-    expect(await screen.findByText("You're on the waitlist.")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Join activity" }));
+    await toast("status", "You're on the waitlist.");
     expect(sent[0]?.body).toEqual({ version: 1, source: "other", impression_id: null });
   });
 
-  it("offers the waitlist with its length when the activity is full", async () => {
+  it("offers the waitlist when the activity is full", async () => {
     const user = userEvent.setup();
     backend({
       body: activity({
@@ -444,9 +515,10 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     const sent = rsvpBackend([booked("waitlisted")]);
     renderPage("Ab3dE5gH7j", { source: "explore" });
 
-    expect(await screen.findByText("2 waiting")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Join the waitlist" }));
-    expect(await screen.findByText("You're on the waitlist.")).toBeInTheDocument();
+    expect(await screen.findByText("Full for now · Waitlist available")).toBeInTheDocument();
+    expect(screen.getByText("0 spots left · 2 waiting")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Join waitlist" }));
+    await toast("status", "You're on the waitlist.");
     expect(sent[0]?.body).toEqual({ version: 1, source: "explore", impression_id: null });
   });
 
@@ -459,15 +531,16 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     ["STALE_ACTIVITY_VERSION", 409, "This activity just changed. Check the details and try again."],
     ["PERMISSION_DENIED", 403, "You can't do that for this activity."],
     ["SOMETHING_NEW", 409, "Something went wrong. Try again."],
-  ])("shows %s as its own message and moves focus to it", async (code, status, text) => {
+  ])("shows %s as its own alert toast, without moving focus", async (code, status, text) => {
     const user = userEvent.setup();
     const calls = backend();
     rsvpBackend([failure(status, code)]);
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Join" }));
-    const message = await screen.findByText(text);
-    expect(message).toHaveFocus();
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", text);
+    expect(join).toHaveFocus();
     // Never optimistic: the page refetches and shows the server's state.
     await waitFor(() => expect(calls.activity).toBe(2));
   });
@@ -478,8 +551,8 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     const sent = rsvpBackend([failure(422, "VALIDATION_FAILED"), booked("confirmed")]);
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Join" }));
-    expect(await screen.findByText("You're in. See you there.")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Join activity" }));
+    await toast("status", "You're in. See you there.");
     expect(sent).toHaveLength(2);
     expect(sent[1]?.key).not.toBe(sent[0]?.key);
   });
@@ -490,10 +563,10 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     const sent = rsvpBackend([failure(503, "UNAVAILABLE"), booked("confirmed")]);
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Join" }));
-    expect(await screen.findByText("Something went wrong. Try again.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Join" }));
-    expect(await screen.findByText("You're in. See you there.")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Join activity" }));
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(screen.getByRole("button", { name: "Join activity" }));
+    await toast("status", "You're in. See you there.");
     expect(sent.map((request) => request.key)).toEqual([sent[0]?.key, sent[0]?.key]);
   });
 
@@ -503,35 +576,42 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     const sent = rsvpBackend([{ status: 200, body: { ...booked("cancelled").body } }]);
     renderPage();
 
-    const leave = await screen.findByRole("button", { name: "Leave" });
+    const leave = await screen.findByRole("button", { name: "Leave activity" });
     await user.click(leave);
     let dialog = await screen.findByRole("dialog", { name: "Leave this activity?" });
-    await user.click(within(dialog).getByRole("button", { name: "Keep my place" }));
+    expect(
+      within(dialog).getByText(
+        "Your spot will be released and your activity reminders will be cancelled.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Stay" }));
     await waitFor(() => expect(leave).toHaveFocus());
     expect(sent).toHaveLength(0);
 
     await user.click(leave);
     dialog = await screen.findByRole("dialog", { name: "Leave this activity?" });
-    await user.click(within(dialog).getByRole("button", { name: "Leave" }));
-    expect(await screen.findByText("You left this activity.")).toHaveFocus();
+    await user.click(within(dialog).getByRole("button", { name: "Leave activity" }));
+    await toast("status", "Your spot has been released.");
     expect(sent).toEqual([
       { path: "/api/v1/rsvps/fixture-rsvp/cancel", body: { version: 2 }, key: null, csrf: CSRF },
     ]);
   });
 
-  it("leaves the waitlist after its own confirmation", async () => {
+  it("leaves the waitlist at once, without a dialog", async () => {
     const user = userEvent.setup();
-    backend({ body: activity({ viewer: viewer("waitlisted", ["leave"], "waitlisted") }) });
-    rsvpBackend([{ status: 200, body: { ...booked("cancelled").body } }]);
+    backend({
+      body: activity({ viewer: viewer("waitlisted", ["leave"], "waitlisted", { position: 1 }) }),
+    });
+    const sent = rsvpBackend([{ status: 200, body: { ...booked("cancelled").body } }]);
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Leave the waitlist" }));
-    const dialog = await screen.findByRole("dialog", { name: "Leave the waitlist?" });
-    await user.click(within(dialog).getByRole("button", { name: "Leave the waitlist" }));
-    expect(await screen.findByText("You left the waitlist.")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Leave waitlist" }));
+    await toast("status", "You left the waitlist.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(sent[0]).toMatchObject({ path: "/api/v1/rsvps/fixture-rsvp/cancel" });
   });
 
-  it("accepts an offer with a key, and declines one after confirming", async () => {
+  it("accepts an offer with a key, and declines one only after confirming", async () => {
     const user = userEvent.setup();
     const until = new Date(Date.now() + 2 * 3_600_000).toISOString();
     backend({
@@ -546,8 +626,8 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     const first = renderPage();
 
     expect(await screen.findByRole("timer")).toHaveTextContent(/^\d:\d{2}:\d{2} left to accept$/);
-    await user.click(screen.getByRole("button", { name: "Accept the place" }));
-    expect(await screen.findByText("You're in. See you there.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Accept spot" }));
+    await toast("status", "You're in. See you there.");
     expect(sent[0]).toMatchObject({
       path: "/api/v1/rsvps/fixture-rsvp/accept",
       body: { version: 2 },
@@ -556,10 +636,22 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     first.unmount();
 
     renderPage();
-    await user.click(await screen.findByRole("button", { name: "Decline" }));
-    const dialog = await screen.findByRole("dialog", { name: "Decline this place?" });
-    await user.click(within(dialog).getByRole("button", { name: "Decline" }));
-    expect(await screen.findByText("You declined the place.")).toBeInTheDocument();
+    const decline = await screen.findByRole("button", { name: "Decline spot" });
+    await user.click(decline);
+    let dialog = await screen.findByRole("dialog", { name: "Decline this spot?" });
+    expect(
+      within(dialog).getByText(
+        "The spot goes to the next person on the waitlist. You can't undo this.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Keep the spot" }));
+    await waitFor(() => expect(decline).toHaveFocus());
+    expect(sent).toHaveLength(1);
+
+    await user.click(decline);
+    dialog = await screen.findByRole("dialog", { name: "Decline this spot?" });
+    await user.click(within(dialog).getByRole("button", { name: "Decline spot" }));
+    await toast("status", "The spot goes to the next person on the waitlist.");
     expect(sent[1]).toMatchObject({ path: "/api/v1/rsvps/fixture-rsvp/cancel", key: null });
   });
 
@@ -575,12 +667,12 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     });
     renderPage();
 
-    expect(await screen.findByRole("button", { name: "Accept the place" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Accept spot" })).toBeInTheDocument();
     expect(
       await screen.findByText("This offer has ended. Checking your place…", {}, { timeout: 8_000 }),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Accept the place" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("button", { name: /spot/ })).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(calls.activity).toBeGreaterThan(1));
   });
@@ -592,45 +684,32 @@ describe("ActivityRoute actions (T-W3.02)", () => {
       }),
     });
     renderPage();
-    expect(await screen.findByText("Verify your email to join.")).toBeInTheDocument();
+    expect(await screen.findByText("Verify your email to join")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Verify your email" })).toHaveAttribute(
       "href",
       "/verify-email",
     );
-    expect(screen.queryByRole("button", { name: "Join" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Join/ })).not.toBeInTheDocument();
   });
 
   it("explains a level outside the range", async () => {
     backend({ body: activity({ viewer: viewer("visitor", [], null, { join_blocked: "level" }) }) });
     renderPage();
-    expect(
-      await screen.findByText("This activity is for a different level than yours."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("This activity is for a different level")).toBeInTheDocument();
   });
 
-  it("gives the host Manage, disabled and explained, and no Leave", async () => {
-    backend({
-      body: activity({ member: true, viewer: viewer("host", ["manage"], "confirmed") }),
-    });
-    renderPage();
-    const manage = await screen.findByRole("button", { name: "Manage" });
-    expect(manage).toBeDisabled();
-    expect(manage).toHaveAccessibleDescription(
-      "Host tools for this activity arrive in a later update.",
-    );
-    expect(screen.queryByRole("button", { name: /Leave/ })).not.toBeInTheDocument();
-  });
-
-  it("shows the buttons in Chinese and Malay", async () => {
+  it("shows the bar in Chinese and Malay", async () => {
     initI18n("zh-CN");
     backend();
     const chinese = renderPage();
-    expect(await screen.findByRole("button", { name: "加入" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "加入活动" })).toBeInTheDocument();
+    expect(screen.getByText("RM 12 / 人")).toBeInTheDocument();
     chinese.unmount();
 
     initI18n("ms");
     backend();
     renderPage();
-    expect(await screen.findByRole("button", { name: "Sertai" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Sertai aktiviti" })).toBeInTheDocument();
+    expect(screen.getByText("RM 12 / orang")).toBeInTheDocument();
   });
 });
