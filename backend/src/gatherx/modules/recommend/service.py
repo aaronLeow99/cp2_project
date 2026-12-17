@@ -245,3 +245,11 @@ def record_events(session: Session, user_id: UUID, batch: RecommendationEvents) 
 def forget_user(session: Session, user_id: UUID) -> None:
     """Research consent withdrawn: delete the user's recommendation data (ADR 0014)."""
     repository.delete_for_user(session, user_id)
+
+
+def impression_belongs(
+    session: Session, user_id: UUID, activity_id: UUID, impression_id: UUID
+) -> bool:
+    """For `rsvp` (T-W3.02): keep a join's impression only when it was served to this user for
+    this activity. A read, in the join transaction; `recommend` still writes nothing on a join."""
+    return repository.impression_served(session, impression_id, user_id, activity_id)

@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -20,7 +20,7 @@ from gatherx.modules.activities.exceptions import (
     CapacityBelowWaitlist,
     StaleActivityVersion,
 )
-from gatherx.modules.activities.schemas import ActivityStatus
+from gatherx.modules.activities.schemas import ActivityStatus, ViewerRsvp
 from gatherx.modules.activities.service import (
     RsvpActivity,
     booked_activities,
@@ -39,6 +39,7 @@ from gatherx.modules.rsvp.exceptions import (
 )
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
 from gatherx.modules.rsvp.schemas import (
+    JoinSource,
     PersonalRsvp,
     PersonalRsvpPage,
     RosterEntry,
@@ -58,6 +59,7 @@ from gatherx.modules.users.service import (
     get_account_roles,
     get_category_skill,
     get_display_names,
+    lock_research_consent,
     require_verified_email,
 )
 
@@ -108,6 +110,56 @@ def _replay(receipt: RsvpRequestReceipt, target: UUID, version: int) -> RsvpView
     return RsvpView.model_validate(receipt.response) if receipt.response is not None else None
 
 
+@dataclass(frozen=True)
+class RsvpHooks:
+    """What `rsvp` needs from modules above it; `main` wires them (module layers, D-17)."""
+
+    # Whether this impression was served to this user for this activity (`recommend`).
+    impression_belongs: Callable[[Session, UUID, UUID, UUID], bool]
+
+
+@dataclass(frozen=True)
+class JoinAttribution:
+    """Where a join came from (T-W3.02, ADR 0014). Kept only with active research consent."""
+
+    source: JoinSource | None
+    impression_id: UUID | None
+    hooks: RsvpHooks
+
+
+def _join_attribution(
+    session: Session, activity_id: UUID, user_id: UUID, attribution: JoinAttribution | None
+) -> tuple[str | None, UUID | None]:
+    """The source and impression to store on the join's history row, or nothing.
+
+    Only with active research consent (O1). The consent lock is held until commit, so a
+    withdrawal waits for this join and then clears what it stored (`forget_join_sources`). An
+    impression is kept only when it was served to this user for this activity; otherwise it is
+    dropped and the join still succeeds.
+    """
+    if attribution is None or (attribution.source is None and attribution.impression_id is None):
+        return None, None
+    if not lock_research_consent(session, user_id):
+        return None, None
+    impression = attribution.impression_id
+    if impression is not None and not attribution.hooks.impression_belongs(
+        session, user_id, activity_id, impression
+    ):
+        impression = None
+    source = attribution.source.value if attribution.source is not None else None
+    return source, impression
+
+
+def forget_join_sources(session: Session, user_id: UUID) -> None:
+    """Research consent withdrawn: clear the user's join attribution (O1, T-W3.02).
+
+    Runs in the withdrawal transaction. The impression links also go when `recommend` deletes
+    the impressions (ON DELETE SET NULL); clearing them here keeps the result independent of
+    the order of the two steps.
+    """
+    repository.clear_join_attribution(session, user_id)
+
+
 def _record(
     session: Session,
     rsvp: Rsvp,
@@ -115,6 +167,9 @@ def _record(
     reason: str,
     actor_id: UUID | None,
     request_id: str,
+    *,
+    source: str | None = None,
+    impression_id: UUID | None = None,
 ) -> None:
     session.flush()
     session.add(
@@ -125,6 +180,8 @@ def _record(
             to_status=rsvp.status,
             reason=reason,
             actor_id=actor_id,
+            source=source,
+            impression_id=impression_id,
         )
     )
     repository.enqueue_update(session, rsvp, request_id, reason)
@@ -227,6 +284,8 @@ def join(
     version: int,
     key: str,
     request_id: str,
+    *,
+    attribution: JoinAttribution | None = None,
 ) -> RsvpView:
     with _transaction(session):
         activity = lock_for_rsvp(session, activity_id)
@@ -268,7 +327,17 @@ def join(
         rsvp.confirmed_at = now if status == RsvpStatus.CONFIRMED else None
         rsvp.offer_expires_at = rsvp.cancelled_at = None
         rsvp.cancellation_reason = None
-        _record(session, rsvp, previous, "join", user_id, request_id)
+        source, impression = _join_attribution(session, activity.id, user_id, attribution)
+        _record(
+            session,
+            rsvp,
+            previous,
+            "join",
+            user_id,
+            request_id,
+            source=source,
+            impression_id=impression,
+        )
         if status == RsvpStatus.CONFIRMED:
             repository.schedule_reminders(session, rsvp, activity.schedule_version, now)
         result = RsvpView.model_validate(rsvp)
@@ -503,6 +572,16 @@ def reminder_recipient(
     ):
         return None
     return rsvp.user_id
+
+
+def viewer_rsvps(
+    session: Session, user_id: UUID, activity_ids: Sequence[UUID]
+) -> dict[UUID, ViewerRsvp]:
+    """The user's active RSVP per activity, for `ActivityView.viewer` (T-W3.02)."""
+    return {
+        rsvp.activity_id: ViewerRsvp.model_validate(rsvp, from_attributes=True)
+        for rsvp in repository.active_rsvps_of(session, user_id, activity_ids)
+    }
 
 
 def seat_counts(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tuple[int, int]]:

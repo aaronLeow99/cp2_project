@@ -149,3 +149,22 @@ def delete_for_user(session: Session, user_id: UUID) -> None:
     """Requests cascade to their candidates and impressions."""
     session.execute(delete(RecommendationRequest).where(RecommendationRequest.user_id == user_id))
     session.flush()
+
+
+def impression_served(
+    session: Session, impression_id: UUID, user_id: UUID, activity_id: UUID
+) -> bool:
+    """Whether this impression showed this activity to this user."""
+    found = session.scalar(
+        select(RecommendationImpression.id)
+        .join(
+            RecommendationRequest,
+            RecommendationRequest.id == RecommendationImpression.recommendation_request_id,
+        )
+        .where(
+            RecommendationImpression.id == impression_id,
+            RecommendationImpression.activity_id == activity_id,
+            RecommendationRequest.user_id == user_id,
+        )
+    )
+    return found is not None
