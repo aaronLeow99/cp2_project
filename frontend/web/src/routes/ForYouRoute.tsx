@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs"
 import {
   isCategoryCode,
   useActivities,
+  useActivityAreaNames,
   useActivityFeed,
   useCategories,
   useCategoryPrefs,
@@ -139,6 +140,7 @@ function Empty({ children }: { children: ReactNode }) {
 
 function CardGrid({ activities }: { activities: Activity[] }) {
   const { byId } = useCategoryLookup();
+  const areas = useActivityAreaNames();
   return (
     <div className={GRID}>
       {activities.map((activity) => (
@@ -146,6 +148,7 @@ function CardGrid({ activities }: { activities: Activity[] }) {
           key={activity.id}
           activity={activity}
           category={byId.get(activity.category_id)}
+          areaName={areas.get(activity.venue.area_id)}
           state={openedFrom("for_you")}
         />
       ))}
@@ -210,6 +213,7 @@ function PickedCards({
   const { t } = useAppTranslation();
   const impressions = useImpressions();
   const { byId } = useCategoryLookup();
+  const areas = useActivityAreaNames();
   let body: ReactNode;
   if (picks.isPending) body = <CardSkeletons count={SECTION_SIZE} />;
   else if (picks.isError)
@@ -236,6 +240,7 @@ function PickedCards({
             <ActivityCard
               activity={activity}
               category={byId.get(activity.category_id)}
+              areaName={areas.get(activity.venue.area_id)}
               onOpen={impressionId ? () => impressions.click(impressionId) : undefined}
               state={openedFrom("for_you", impressionId)}
             />
@@ -430,10 +435,10 @@ export function ForYouRoute() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">{t("nav:forYou")}</h1>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-center gap-2 md:gap-3">
         {/* Enter opens /search with the term (T-W2.05). */}
         <SearchField
-          className="flex-[1_1_320px]"
+          className="min-w-0 flex-1 max-md:[&_input]:pr-2 max-md:[&_input]:pl-10 max-md:[&_svg]:left-3"
           onSearch={(term) =>
             void navigate(term ? `/search?${new URLSearchParams({ q: term })}` : "/search")
           }
@@ -442,7 +447,7 @@ export function ForYouRoute() {
         <Link
           to="/settings/account"
           aria-label={t("home:areaLink", { label: t("home:regionLabel"), area: area.full })}
-          className="flex h-12 min-w-0 items-center gap-2 rounded-full border border-input bg-surface px-5 text-sm font-semibold text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-11"
+          className="flex h-12 min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-input bg-surface px-3 text-sm font-semibold text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:max-w-[44%] md:h-11 md:gap-2 md:px-5"
         >
           <MapPin aria-hidden="true" className="size-4 shrink-0" />
           <span className="truncate md:hidden">{area.short}</span>

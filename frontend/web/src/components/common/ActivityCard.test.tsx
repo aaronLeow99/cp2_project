@@ -90,6 +90,20 @@ describe("ActivityCard", () => {
     );
   });
 
+  it("shows the supplied area without the venue name or address", () => {
+    const item = activity();
+    item.venue.address = "17 Private Lane";
+    render(
+      <MemoryRouter>
+        <ActivityCard activity={item} category={category} areaName="Petaling Jaya" />
+      </MemoryRouter>,
+    );
+    const card = screen.getByRole("link");
+    expect(card).toHaveTextContent(/Sat, 12 Dec.*Petaling Jaya/);
+    expect(card).not.toHaveTextContent(item.venue.name);
+    expect(card).not.toHaveTextContent(item.venue.address);
+  });
+
   it("shows FREE, and Full with the waitlist count when every seat is taken", () => {
     renderCard(activity({ fee_minor_units: 0, confirmed_count: 8, waitlist_count: 2 }));
     expect(screen.getByText("FREE")).toBeInTheDocument();

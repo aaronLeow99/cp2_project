@@ -2,7 +2,7 @@ import { ActivityCard, ActivityCardSkeleton } from "../../../components/common/A
 import { Button } from "../../../components/ui/button";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
-import { useActivityFeed, type ActivityFilters, type Category } from "../api";
+import { useActivityAreaNames, useActivityFeed, type ActivityFilters, type Category } from "../api";
 import { viewerOf } from "../hooks/useViewerRole";
 
 /** Cards of a browse list (Explore, Search), soonest first, 20 per page with "Load more". */
@@ -32,6 +32,7 @@ export function ActivityResults({
   linkState?: unknown;
 }) {
   const { t } = useAppTranslation();
+  const areas = useActivityAreaNames();
   const feed = useActivityFeed(filters, PAGE, enabled);
   if (feed.isPending)
     return (
@@ -74,6 +75,7 @@ export function ActivityResults({
               key={activity.id}
               activity={activity}
               category={categories.get(activity.category_id)}
+              areaName={areas.get(activity.venue.area_id)}
               state={linkState}
               tag={role.kind === "host" ? "hosting" : role.kind === "member" ? "member" : undefined}
             />

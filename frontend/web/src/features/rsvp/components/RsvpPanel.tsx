@@ -1,6 +1,6 @@
 import { matchLocale } from "@gatherx/i18n";
 import { ArrowRight, LoaderCircle } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "../../../components/ui/button";
 import {
@@ -89,6 +89,23 @@ export function RsvpPanel({
 
   const when = phase(activity, now);
   const role = viewer.role;
+  // The host's state stays in the page. Match the phone spacer to the bar as its text wraps.
+  const floating = role.kind !== "host";
+  const barRef = useRef<HTMLElement>(null);
+  const spacerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!floating || !barRef.current || !spacerRef.current) return;
+    const bar = barRef.current;
+    const spacer = spacerRef.current;
+    const resize = () => {
+      spacer.style.height = `${bar.offsetHeight}px`;
+    };
+    resize();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(resize);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [floating]);
   const price = formatPrice(activity.fee_minor_units, activity.currency);
   const priceLine = price ? t("activity:bar.perPerson", { price }) : t("activity:bar.free");
   const spinner = (label: string) => (
@@ -271,28 +288,26 @@ export function RsvpPanel({
     );
   }
 
-  // The host's state is part of the page, never a floating bar (owner, 2026-12-17).
-  const floating = role.kind !== "host";
   return (
     <>
       <section
+        ref={barRef}
         aria-label={t("activity:bar.label")}
         className={cn(
           "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl px-5 py-4",
           floating
             ? // Phone: a glass bar above the navigation bar. From 768 px: a solid bar in the page.
-              "max-md:glass max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.5rem)] max-md:z-30 max-md:shadow-float md:border md:border-border md:bg-surface-muted"
+              "max-md:glass max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.5rem)] max-md:z-30 max-md:gap-x-2 max-md:px-3.5 max-md:py-3 max-md:shadow-float md:border md:border-border md:bg-surface-muted"
             : "border border-border bg-surface-muted",
         )}
       >
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-auto flex-col gap-0.5">
           <p className="font-semibold break-words text-text">{title}</p>
           {line && <div className="text-sm break-words text-text-muted">{line}</div>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
       </section>
-      {/* Room at the end of the page, so the floating bar never covers the last content. */}
-      {floating && <div aria-hidden="true" className="h-32 md:hidden" />}
+      {floating && <div ref={spacerRef} aria-hidden="true" className="md:hidden" />}
 
       <ConfirmDialog
         kind={confirm}

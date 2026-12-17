@@ -54,7 +54,42 @@ for (const { width, shape, navWidth } of SHAPES) {
       await expect(nav.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/explore");
       await expect(nav.getByRole("button", { name: "Chat Coming soon" })).toBeVisible();
       if (shape === "bottom bar") {
-        await expect(nav.getByRole("listitem")).toHaveCount(5);
+        const controls = [
+          nav.getByRole("link", { name: "For You" }),
+          nav.getByRole("link", { name: "Explore" }),
+          nav.getByRole("link", { name: "Create" }),
+          nav.getByRole("button", { name: "Chat Coming soon" }),
+          nav.getByRole("button", { name: "Notifications Coming soon" }),
+        ];
+        await expect(nav.getByRole("listitem")).toHaveCount(controls.length);
+        const styles = await Promise.all(
+          controls.map((control) =>
+            control.evaluate((element) => {
+              const { x, width, height } = element.getBoundingClientRect();
+              const style = getComputedStyle(element);
+              const icon = element.querySelector("svg")!.getBoundingClientRect();
+              return {
+                x,
+                width,
+                height,
+                icon: icon.width,
+                radius: style.borderRadius,
+                background: style.backgroundColor,
+                shadow: style.boxShadow,
+              };
+            }),
+          ),
+        );
+        expect(styles.map(({ x }) => x)).toEqual(styles.map(({ x }) => x).sort((a, b) => a - b));
+        expect(
+          new Set(
+            styles.map(({ width, height, radius, icon }) =>
+              JSON.stringify({ width: width.toFixed(1), height, radius, icon }),
+            ),
+          ).size,
+        ).toBe(1);
+        expect(styles[2].background).toBe(styles[1].background);
+        expect(styles[2].shadow).toBe(styles[1].shadow);
         await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
       } else {
         await expect(nav.getByRole("listitem")).toHaveCount(8);

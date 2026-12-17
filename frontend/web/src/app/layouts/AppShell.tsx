@@ -55,7 +55,15 @@ import { useAppTranslation } from "../../lib/i18n";
  */
 
 type NavKey =
-  "forYou" | "explore" | "notifications" | "chat" | "history" | "calendar" | "profile" | "settings";
+  | "forYou"
+  | "explore"
+  | "create"
+  | "notifications"
+  | "chat"
+  | "history"
+  | "calendar"
+  | "profile"
+  | "settings";
 
 /** `prefix`: also current on the pages below it (`/settings/appearance`). */
 type NavItem = { key: NavKey; icon: LucideIcon; to?: string; prefix?: boolean };
@@ -74,8 +82,8 @@ const NAV: NavItem[] = [
 
 const byKey = (key: NavKey) => NAV.find((item) => item.key === key) as NavItem;
 /** Phone bottom bar: For You, Explore, Create (in the middle), Chat, Notifications. */
-const BAR_START = [byKey("forYou"), byKey("explore")];
-const BAR_END = [byKey("chat"), byKey("notifications")];
+const CREATE = { key: "create", icon: Plus, to: "/create" } satisfies NavItem;
+const BAR = [byKey("forYou"), byKey("explore"), CREATE, byKey("chat"), byKey("notifications")];
 /** Phone account drawer: the destinations the bottom bar leaves out. */
 const DRAWER = [byKey("profile"), byKey("history"), byKey("calendar"), byKey("settings")];
 
@@ -86,7 +94,7 @@ const SIDE_ITEM = cn(
   FOCUS,
 );
 const BAR_ITEM = cn(
-  "pressable flex min-h-12 flex-1 items-center justify-center rounded-full text-text [&_svg]:size-6 [&_svg]:shrink-0",
+  "pressable flex min-h-12 w-full items-center justify-center rounded-full text-text [&_svg]:size-6 [&_svg]:shrink-0",
   FOCUS,
 );
 const SIDE_LABEL = "sr-only xl:not-sr-only";
@@ -151,7 +159,7 @@ function Destination({ item, place }: { item: NavItem; place: "side" | "bar" }) 
   );
 }
 
-function CreateButton({ place }: { place: "side" | "bar" }) {
+function SidebarCreateButton() {
   const { t } = useAppTranslation();
   return (
     <NavLink
@@ -160,11 +168,11 @@ function CreateButton({ place }: { place: "side" | "bar" }) {
       className={cn(
         "pressable flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-fg hover:bg-primary-hover",
         FOCUS,
-        place === "side" ? "mt-4 size-12 self-center xl:h-12 xl:w-full" : "size-11",
+        "mt-4 size-12 self-center xl:h-12 xl:w-full",
       )}
     >
       <Plus aria-hidden="true" strokeWidth={2.4} />
-      <span className={place === "side" ? SIDE_LABEL : "sr-only"}>{t("nav:create")}</span>
+      <span className={SIDE_LABEL}>{t("nav:create")}</span>
     </NavLink>
   );
 }
@@ -351,17 +359,9 @@ export function AppShell() {
             aria-label={t("nav:main")}
             className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-full p-1 md:hidden"
           >
-            <ul className="flex items-center gap-1">
-              {BAR_START.map((item) => (
-                <li key={item.key} className="flex flex-1">
-                  <Destination item={item} place="bar" />
-                </li>
-              ))}
-              <li className="flex flex-1 justify-center">
-                <CreateButton place="bar" />
-              </li>
-              {BAR_END.map((item) => (
-                <li key={item.key} className="flex flex-1">
+            <ul className="grid grid-cols-5 items-center gap-1">
+              {BAR.map((item) => (
+                <li key={item.key}>
                   <Destination item={item} place="bar" />
                 </li>
               ))}
@@ -383,7 +383,7 @@ export function AppShell() {
               ))}
             </ul>
           </nav>
-          <CreateButton place="side" />
+          <SidebarCreateButton />
           <div className="mt-auto flex flex-col pt-4">
             <AccountMenu {...account} />
           </div>
