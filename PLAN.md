@@ -71,6 +71,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   the job (`tests/backend/conftest.py`). 147 backend tests pass with integration on.
 - uv warns that `VIRTUAL_ENV=C:\Users\User\sklearn-env` is ignored (harmless; project uses
   `backend/.venv`). No `.gitattributes`; `core.autocrlf=true` gives LF/CRLF warnings.
+  Consider `.gitattributes` in a separate normalization change to store text as LF consistently.
+  Check Windows-only scripts for CRLF requirements before applying the policy. The UTF-8
+  encoding gate is independent of line endings.
 - Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
 - Device checks deferred: Android install, SecureStore, push delivery (frozen with the app).
 - Android non-members (D-20, ADR 0013): the venue address is empty and directions point to the

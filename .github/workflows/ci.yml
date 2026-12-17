@@ -59,6 +59,7 @@ jobs:
           cache: pnpm
       - run: uv sync --project backend --locked
       - run: pnpm install --frozen-lockfile
+      - run: pnpm check:encoding
       - name: Initialise database extensions
         run: docker exec -i ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U gatherx -d gatherx < database/init/01_extensions.sql
       - run: make migrate
