@@ -1,6 +1,7 @@
 # T-W3.02 RSVP on the activity page
 
-**Waiting for owner approval.** Base: main `a10c428` (PR #13). Follows T-W3.02 in the web
+**Approved, 2026-12-17: the owner accepted every recommendation below (questions 1 to 8),
+including the additive API changes and migration 0020.** Base: main `a10c428` (PR #13). Follows T-W3.02 in the web
 roadmap, ADRs 0014 and 0015 (O1), system design §§6.3, 7.2, 9 and 11.2, and the T-W2.06
 `useViewerRole` hook. Questions for the owner are at the end.
 
