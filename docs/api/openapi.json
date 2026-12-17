@@ -463,6 +463,16 @@
             "title": "Version",
             "type": "integer"
           },
+          "viewer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityViewer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "visibility": {
             "enum": [
               "public",
@@ -502,9 +512,53 @@
           "venue",
           "status",
           "version",
-          "cancelled_at"
+          "cancelled_at",
+          "viewer"
         ],
         "title": "ActivityView",
+        "type": "object"
+      },
+      "ActivityViewer": {
+        "description": "The signed-in viewer's role and allowed actions, decided by the server (T-W3.02).",
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ViewerAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "join_blocked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JoinBlocked"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/ViewerRole"
+          },
+          "rsvp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViewerRsvp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "rsvp",
+          "actions",
+          "join_blocked"
+        ],
+        "title": "ActivityViewer",
         "type": "object"
       },
       "AttendanceEntry": {
@@ -1044,6 +1098,69 @@
         ],
         "title": "Interest",
         "type": "object"
+      },
+      "JoinBlocked": {
+        "description": "Why a visitor cannot join. A time clash is not predicted; the join answer reports it.",
+        "enum": [
+          "email_not_verified",
+          "level",
+          "full",
+          "started",
+          "cancelled"
+        ],
+        "title": "JoinBlocked",
+        "type": "string"
+      },
+      "JoinRequest": {
+        "additionalProperties": false,
+        "description": "`version` is the activity's. `source` and `impression_id` are optional (additive): an\nold client sends only `version`. They are stored only with active research consent (O1),\nand `impression_id` only when it was served to this user for this activity.",
+        "properties": {
+          "impression_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impression Id"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JoinSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "JoinRequest",
+        "type": "object"
+      },
+      "JoinSource": {
+        "description": "Where the join started (T-W3.02), for offline RQ1 attribution (ADR 0014).",
+        "enum": [
+          "for_you",
+          "explore",
+          "search",
+          "share_link",
+          "other"
+        ],
+        "title": "JoinSource",
+        "type": "string"
       },
       "Liveness": {
         "properties": {
@@ -2195,6 +2312,79 @@
           "version"
         ],
         "title": "VersionRequest",
+        "type": "object"
+      },
+      "ViewerAction": {
+        "description": "What the viewer may do now (T-W3.02). Open-ended: new actions are additive.",
+        "enum": [
+          "join",
+          "join_waitlist",
+          "accept_offer",
+          "decline_offer",
+          "leave",
+          "manage"
+        ],
+        "title": "ViewerAction",
+        "type": "string"
+      },
+      "ViewerRole": {
+        "enum": [
+          "host",
+          "member",
+          "offered",
+          "waitlisted",
+          "visitor"
+        ],
+        "title": "ViewerRole",
+        "type": "string"
+      },
+      "ViewerRsvp": {
+        "description": "The viewer's active RSVP: the version is what accept and leave send.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "offer_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Expires At"
+          },
+          "queued_at": {
+            "format": "date-time",
+            "title": "Queued At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "offered",
+              "waitlisted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "version",
+          "queued_at",
+          "offer_expires_at"
+        ],
+        "title": "ViewerRsvp",
         "type": "object"
       }
     },
@@ -3361,7 +3551,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RsvpVersion"
+                "$ref": "#/components/schemas/JoinRequest"
               }
             }
           },
