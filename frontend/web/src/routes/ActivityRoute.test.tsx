@@ -544,6 +544,23 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     await waitFor(() => expect(calls.activity).toBe(2));
   });
 
+  it("keeps the join-specific 404 toast visible when the detail disappears", async () => {
+    const user = userEvent.setup();
+    backend();
+    rsvpBackend([failure(404, "ACTIVITY_NOT_FOUND")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    server.use(
+      http.get("*/api/v1/activities/:reference", () =>
+        HttpResponse.json({ error: { code: "ACTIVITY_NOT_FOUND" } }, { status: 404 }),
+      ),
+    );
+    await user.click(join);
+    await screen.findByRole("heading", { name: "This activity is not available" });
+    await toast("alert", "This activity was cancelled or is no longer open for sign-up.");
+  });
+
   it("starts a new attempt once when the server already saw the key", async () => {
     const user = userEvent.setup();
     backend();

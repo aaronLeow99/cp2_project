@@ -77,7 +77,7 @@ function codeOf(error: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
-async function send<T>(request: () => Promise<Answer<T>>): Promise<T> {
+async function send<T>(request: () => Promise<Answer<T>>, notFound?: TranslationKey): Promise<T> {
   let answer: Answer<T>;
   try {
     answer = await request();
@@ -88,7 +88,8 @@ async function send<T>(request: () => Promise<Answer<T>>): Promise<T> {
   if (data !== undefined) return data;
   if (response.status >= 500) throw new RsvpFailure("errors:rsvp.failed", undefined, true);
   const code = codeOf(error);
-  throw new RsvpFailure((code && KEYS[code]) || "errors:rsvp.failed", code);
+  const key = response.status === 404 && code === "ACTIVITY_NOT_FOUND" ? notFound : undefined;
+  throw new RsvpFailure(key || (code && KEYS[code]) || "errors:rsvp.failed", code);
 }
 
 /** Where the join started, for offline RQ1 attribution (ADR 0014). Never logged. */
@@ -110,17 +111,19 @@ export function joinActivity(
 ): Promise<RsvpView> {
   return browserMutation((headers) => {
     if (invitation && !invitation.checkSession()) throw new RsvpFailure("errors:rsvp.denied");
-    return send(() =>
-      api.POST("/api/v1/activities/{activity_id}/rsvps", {
-        headers,
-        params: { path: { activity_id: activityId }, header: { "Idempotency-Key": key } },
-        body: {
-          version,
-          source: attribution.source,
-          impression_id: attribution.impressionId ?? null,
-          invite_token: invitation?.token,
-        },
-      }),
+    return send(
+      () =>
+        api.POST("/api/v1/activities/{activity_id}/rsvps", {
+          headers,
+          params: { path: { activity_id: activityId }, header: { "Idempotency-Key": key } },
+          body: {
+            version,
+            source: attribution.source,
+            impression_id: attribution.impressionId ?? null,
+            invite_token: invitation?.token,
+          },
+        }),
+      "errors:rsvp.joinUnavailable",
     );
   });
 }

@@ -51,6 +51,7 @@
     "timeConflict": "你在这个时间已经参加了另一个活动。",
     "offerExpired": "这个名额已过期。",
     "cancelled": "活动已取消。",
+    "joinUnavailable": "此活动已取消或不再开放报名。",
     "verify": "请先验证邮箱再报名。",
     "changed": "你的状态有变化，请查看页面后再试。",
     "stale": "活动信息刚刚有变化，请查看详情后再试。",

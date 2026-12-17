@@ -329,6 +329,7 @@
     "errors:onboarding.saveFailed",
     "errors:onboarding.usernameTaken",
     "errors:rsvp.cancelled",
+    "errors:rsvp.joinUnavailable",
     "errors:rsvp.changed",
     "errors:rsvp.denied",
     "errors:rsvp.failed",
