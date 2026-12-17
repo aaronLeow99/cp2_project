@@ -10,8 +10,9 @@ Close security review item 6 before either restricted visibility option is enabl
 
 Before this task, activity creation accepted public only. Browse, search and recommendation
 candidates already selected public activities. Activity detail by UUID or slug and direct
-RSVP creation lacked restricted visibility rules. The database already stored visibility. The management page and REST writes use the same activity
-model. Preserve bearer auth and the legacy public create and join request bodies.
+RSVP creation lacked restricted visibility rules. The database already stored visibility.
+The management page and REST writes use the same activity model. Preserve bearer auth and
+the legacy public create and join request bodies.
 
 ## Approved authorization matrix
 

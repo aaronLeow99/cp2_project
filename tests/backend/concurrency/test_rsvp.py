@@ -556,9 +556,10 @@ def test_join_racing_host_cancellation_leaves_no_active_rsvp(activities: Activit
     )
     joined, cancelled = asyncio.run(_race(activities.join(1, "join"), cancel))
     assert cancelled.status_code == 200, cancelled.text
-    assert joined.status_code in (201, 409)
-    if joined.status_code == 409:
-        assert joined.json()["error"]["code"] == "ACTIVITY_CANCELLED"
+    assert joined.status_code in (201, 404)
+    if joined.status_code == 404:
+        # Cancellation won before this account had any RSVP, so the activity is hidden.
+        assert joined.json()["error"]["code"] == "ACTIVITY_NOT_FOUND"
     with Session(get_engine()) as session:
         statuses = session.scalars(
             select(Rsvp.status).where(Rsvp.activity_id == activities.ids[0])
