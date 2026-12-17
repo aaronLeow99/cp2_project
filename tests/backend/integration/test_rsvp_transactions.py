@@ -1,7 +1,7 @@
 import json
 import os
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, tzinfo
 from secrets import token_urlsafe
 from uuid import UUID, uuid4
@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi import Response
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, select, text
+from sqlalchemy import Connection, insert, select, text
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 from starlette.websockets import WebSocketDisconnect
@@ -23,6 +23,7 @@ from gatherx.integrations import expo_push, realtime
 from gatherx.main import app
 from gatherx.modules.activities import service as activity_service
 from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.activities.schemas import ActivityStatus
 from gatherx.modules.checkin import repository as attendance_repository
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
@@ -283,7 +284,7 @@ def test_inv11_attendance_finalisation_uses_latest_deadline_and_unknown(
     assert rows[0].status == "cancelled" and rows[1].status == "pending"
     Clock.current = old_due
     with Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session:
-        attendance_service.finalise(session, activity_id, old_due, "stale")
+        attendance_service.finalise(session, activity_id, old_due, "stale", schedule_version=1)
     assert schedule.conn.scalar(select(Activity.status).where(Activity.id == activity_id)) == (
         "published"
     )
@@ -361,10 +362,28 @@ def test_inv11_attendance_cancellation_supersedes_verified_label(
         ).json()["error"]["code"]
         == "ATTENDANCE_ALREADY_RECORDED"
     )
-    assert (
-        schedule.client.post(f"{activity}/cancel", headers=owner, json={"version": 2}).status_code
-        == 200
+    rejected = schedule.client.post(
+        f"{activity}/cancel",
+        headers=owner,
+        json={"version": 2, "reason": "No game", "no_activity_held": True},
     )
+    assert rejected.status_code == 409
+    assert rejected.json()["error"]["code"] == "ACTIVITY_CANCELLATION_NOT_ALLOWED"
+    assert (
+        schedule.conn.scalar(
+            select(AttendanceLabel.label).where(AttendanceLabel.rsvp_id == booking.id)
+        )
+        == "attended"
+    )
+    # Exercise the defensive internal path with an existing label independently of the API guard.
+    with (
+        Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session,
+        session.begin(),
+    ):
+        previous = activity_service.lock_for_rsvp(session, activity_id)
+        attendance_service.schedule_activity(
+            session, previous, replace(previous, status=ActivityStatus.CANCELLED), Clock.current
+        )
     old, new = schedule.conn.execute(
         select(
             AttendanceLabel.id,
@@ -1418,11 +1437,15 @@ def test_label_finalise_follows_schedule_version(schedule: Schedule) -> None:
 
     _patch(schedule, {"version": 1, "venue_id": str(_second_venue(schedule))})
     assert _schedule_version(schedule) == 2
-    assert tasks() == [(f"{activity_id}:label_finalise:v1", "pending")]
+    assert tasks() == [
+        (f"{activity_id}:label_finalise:v1", "cancelled"),
+        (f"{activity_id}:label_finalise:v2", "pending"),
+    ]
     _move(schedule, 2, NOW + timedelta(hours=6))
     assert _schedule_version(schedule) == 3
     assert tasks() == [
         (f"{activity_id}:label_finalise:v1", "cancelled"),
+        (f"{activity_id}:label_finalise:v2", "cancelled"),
         (f"{activity_id}:label_finalise:v3", "pending"),
     ]
     unfinished = schedule.conn.execute(
@@ -1432,3 +1455,245 @@ def test_label_finalise_follows_schedule_version(schedule: Schedule) -> None:
     """)
     ).scalar_one()
     assert unfinished == 1
+
+
+def test_cancellation_reason_is_for_signed_in_detail_only(schedule: Schedule) -> None:
+    activity_id = schedule.activities[0]
+    activity = f"/api/v1/activities/{activity_id}"
+    booking = schedule.join(1, "former")
+    assert (
+        schedule.client.post(
+            f"/api/v1/rsvps/{booking.id}/cancel",
+            headers=schedule.headers(1),
+            json={"version": booking.version},
+        ).status_code
+        == 200
+    )
+    reason = "Court closed for repairs"
+    cancelled = schedule.client.post(
+        f"{activity}/cancel", headers=schedule.headers(0), json={"version": 1, "reason": reason}
+    )
+    assert cancelled.status_code == 200
+    assert (
+        schedule.client.get(activity, headers=schedule.headers(1)).json()["cancellation_reason"]
+        == reason
+    )
+    assert schedule.client.get(activity, headers=schedule.headers(2)).status_code == 404
+    assert schedule.client.get(activity).status_code == 401
+    assert (
+        reason
+        not in schedule.client.get("/api/v1/activities?mine=true", headers=schedule.headers(0)).text
+    )
+    with (
+        Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session,
+        session.begin(),
+    ):
+        projected = activity_service.activity_views(
+            session, schedule.users[1], [activity_id], app.state.activity_rsvp_hooks
+        )
+        assert projected[0].cancellation_reason is None
+    assert (
+        schedule.conn.scalar(
+            select(Activity.cancelled_after_start).where(Activity.id == activity_id)
+        )
+        is False
+    )
+    assert (
+        schedule.conn.scalar(
+            text("SELECT count(*) FROM outbox_events WHERE payload::text LIKE :reason"),
+            {"reason": f"%{reason}%"},
+        )
+        == 0
+    )
+
+
+@pytest.mark.parametrize("offset", [timedelta(hours=4), timedelta(hours=10)])
+def test_cancellation_after_start_requires_declaration_and_records_outcome(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch, offset: timedelta
+) -> None:
+    monkeypatch.setattr(attendance_service, "datetime", Clock)
+    activity_id = schedule.activities[0]
+    url = f"/api/v1/activities/{activity_id}/cancel"
+    owner = schedule.headers(0)
+    schedule.join(1, "cancel-late")
+    Clock.current = NOW + offset
+    assert schedule.client.post(url, headers=owner, json={"version": 1}).status_code == 422
+    assert (
+        schedule.client.post(
+            url, headers=owner, json={"version": 1, "reason": "Closed", "no_activity_held": True}
+        ).status_code
+        == 200
+    )
+    assert (
+        schedule.conn.scalar(
+            select(Activity.cancelled_after_start).where(Activity.id == activity_id)
+        )
+        is True
+    )
+
+
+@pytest.mark.parametrize("evidence", [True, False])
+def test_cancellation_rejected_after_checkin_or_at_deadline(
+    schedule: Schedule, evidence: bool
+) -> None:
+    activity_id = schedule.activities[0]
+    booking = schedule.join(1, "checkin")
+    if evidence:
+        schedule.conn.execute(
+            insert(AttendanceEvent).values(
+                id=uuid4(),
+                rsvp_id=booking.id,
+                event_type="checkin_qr",
+                recorded_at=NOW + timedelta(hours=4),
+            )
+        )
+    Clock.current = NOW + timedelta(hours=5 if evidence else 29)
+    rejected = schedule.client.post(
+        f"/api/v1/activities/{activity_id}/cancel",
+        headers=schedule.headers(0),
+        json={"version": 1, "reason": "Not held", "no_activity_held": True},
+    )
+    assert rejected.status_code == 409
+    assert rejected.json()["error"]["code"] == "ACTIVITY_CANCELLATION_NOT_ALLOWED"
+
+
+def test_fee_cannot_increase_after_a_participant_confirms(schedule: Schedule) -> None:
+    url = f"/api/v1/activities/{schedule.activities[0]}"
+    owner = schedule.headers(0)
+    assert (
+        schedule.client.patch(
+            url,
+            headers=owner,
+            json={
+                "version": 1,
+                "fee_minor_units": 1000,
+            },
+        ).status_code
+        == 200
+    )
+    booking = schedule.join(1, "paid", version=2)
+    for value in (1000, 500):
+        activity = schedule.client.get(url, headers=owner).json()
+        assert (
+            schedule.client.patch(
+                url,
+                headers=owner,
+                json={
+                    "version": activity["version"],
+                    "fee_minor_units": value,
+                },
+            ).status_code
+            == 200
+        )
+    assert (
+        schedule.client.post(
+            f"/api/v1/rsvps/{booking.id}/cancel",
+            headers=schedule.headers(1),
+            json={"version": booking.version},
+        ).status_code
+        == 200
+    )
+    rejected = schedule.client.patch(
+        url, headers=owner, json={"version": 4, "fee_minor_units": 600}
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "ACTIVITY_FEE_INCREASE"
+
+
+def test_host_removal_is_pre_start_and_blocks_rejoin(schedule: Schedule) -> None:
+    activity_id = schedule.activities[0]
+    url = f"/api/v1/activities/{activity_id}/rsvps"
+    removed = schedule.join(1, "remove")
+    waiting = schedule.join(2, "wait")
+    owner = schedule.headers(0)
+    assert (
+        schedule.client.post(
+            f"{url}/{removed.id}/remove",
+            headers=schedule.headers(2),
+            json={"version": removed.version},
+        ).status_code
+        == 403
+    )
+    result = schedule.client.post(
+        f"{url}/{removed.id}/remove", headers=owner, json={"version": removed.version}
+    )
+    assert result.status_code == 200
+    assert result.json()["status"] == "withdrawn"
+    assert (
+        schedule.conn.scalar(select(Rsvp.cancellation_reason).where(Rsvp.id == removed.id))
+        == "removed_by_host"
+    )
+    rejected = schedule.client.post(
+        url, headers=schedule.headers(1, "rejoin-removed"), json={"version": 1}
+    )
+    assert rejected.json()["error"]["code"] == "RSVP_BLOCKED_BY_ORGANISER"
+    with Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session:
+        assert removed.id not in {
+            row.id for row in service.attendance_bookings(session, activity_id)
+        }
+    Clock.current = NOW + timedelta(hours=4)
+    assert (
+        schedule.client.post(
+            f"{url}/{waiting.id}/remove", headers=owner, json={"version": waiting.version + 1}
+        ).status_code
+        == 409
+    )
+
+
+def test_inv26_host_seat_counts_but_cannot_receive_attendance(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(attendance_service, "datetime", Clock)
+    activity_id = schedule.activities[0]
+    activity = f"/api/v1/activities/{activity_id}"
+    owner = schedule.headers(0)
+    assert (
+        schedule.client.patch(
+            activity, headers=owner, json={"version": 1, "max_players": 2}
+        ).status_code
+        == 200
+    )
+    with Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session:
+        with session.begin():
+            current = activity_service.lock_for_rsvp(session, activity_id)
+            service.reserve_host_seat(session, current, schedule.users[0], NOW, "host-seat")
+        host_rsvp = session.scalar(
+            select(Rsvp.id).where(
+                Rsvp.activity_id == activity_id,
+                Rsvp.is_organiser.is_(True),
+            )
+        )
+    guest = schedule.join(1, "guest", version=2)
+    assert schedule.client.get(activity, headers=owner).json()["confirmed_count"] == 2
+    Clock.current = NOW + timedelta(hours=5)
+    roster = schedule.client.get(f"{activity}/attendance?limit=1", headers=owner).json()
+    assert [row["rsvp_id"] for row in roster["items"]] == [str(guest.id)]
+    assert roster["next_cursor"] is None
+    result = schedule.client.put(
+        f"{activity}/attendance",
+        headers=owner,
+        json={
+            "action": "verify",
+            "activity_version": 2,
+            "rsvp_id": str(host_rsvp),
+            "label_version": 0,
+            "label": "attended",
+        },
+    )
+    assert result.status_code == 404
+    assert schedule.client.put(
+        f"{activity}/attendance",
+        headers=owner,
+        json={
+            "action": "mark_remaining_present",
+            "activity_version": 2,
+        },
+    ).json() == {"updated": 1}
+    assert (
+        schedule.conn.scalar(
+            select(AttendanceLabel.id).where(
+                AttendanceLabel.rsvp_id == host_rsvp,
+            )
+        )
+        is None
+    )

@@ -1,6 +1,12 @@
 from gatherx.core.errors import ApiError
 
 
+class RsvpBlockedByOrganiser(ApiError):
+    status = 409
+    code = "RSVP_BLOCKED_BY_ORGANISER"
+    message = "The host removed you from this activity"
+
+
 class HostCannotLeave(ApiError):
     status = 409
     code = "HOST_CANNOT_LEAVE"

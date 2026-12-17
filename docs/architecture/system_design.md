@@ -1,7 +1,7 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.8 (owner approval 2026-12-17, T-W3.02: join `source` and `impression_id` on the RSVP
+- Version: 3.9 (T-W3.03, ADR 0016: host management and cancellation). Previous: 3.8 (owner approval 2026-12-17, T-W3.02: join `source` and `impression_id` on the RSVP
   history row, `ActivityView.viewer`). Previous: 3.7 (owner decisions 2026-12-16 and 2026-12-17,
   T-W3.01: venue names scoped to their creator, nearby search by area centroid, the host-seat
   rule), 3.6 (owner decision
@@ -323,6 +323,7 @@ activities         id, public_slug char(10) UNIQUE NOT NULL (random base62, neve
                    fee_minor_units int, currency char(3) DEFAULT 'MYR', payment_note NULL,
                    skill_min, skill_max, status (draft|published|cancelled|completed),
                    version int,           -- optimistic concurrency, bumped on every edit
+                   cancellation_reason text NULL, cancelled_after_start bool DEFAULT false,
                    schedule_version int DEFAULT 1,   -- bumped when time_range or venue changes
                    created_at, updated_at, cancelled_at NULL
                    CHECK min_players > 0; CHECK max_players >= min_players;
@@ -336,7 +337,15 @@ announcements      id, activity_id, author_id, body, created_at              (P1
 ```
 
 - Slots = `max_players`; fee 0 = free; waitlist exists when `waitlist_capacity > 0`.
-- Price is information only; `payment_note` is visible to confirmed participants and host (INV-20).
+- Price is information only. After a participant confirms, the fee may stay the same or decrease.
+  Category and currency are fixed after publication. Payment notes are visible to confirmed
+  participants and the host (INV-20).
+- Persist cancellation_reason and cancelled_after_start in the activity cancellation transaction.
+  A host may cancel before the start. Between the start and the verification deadline, cancel
+  only with a reason and a declaration that the activity did not take place, and only before
+  any check-in or host verification. The signed-in cancelled detail may show the reason to
+  everyone who can open it. Share previews, Open Graph and iCalendar omit it (D-08). The
+  research export distinguishes cancelled_after_start and omits the free-text reason.
 - Venue names are unique per creator and area, case-insensitively. Suggest venues in the selected area only if the viewer created them or they were used in an activity the viewer hosted or participated in as a confirmed or offered member. Apply the same permission to explicit venue IDs on create and edit.
 
 ### 6.3 Participation and attendance (P0)
@@ -611,8 +620,10 @@ COMMIT
   seat, chat access as organiser; the web sends the choice explicitly, ticked by default.
   A booking is a host seat exactly when the booker is the activity's current host, however it
   was made (the publish choice or an ordinary join); a change of host recomputes it.
-- Removal: organiser cancels a participant (`cancellation_reason = 'removed_by_organiser'`,
-  promotion runs); rejoin returns `RSVP_BLOCKED_BY_ORGANISER`.
+- Before the start, the host can withdraw a participant with cancellation_reason
+  removed_by_host. Promotion runs and rejoin returns RSVP_BLOCKED_BY_ORGANISER. A host
+  removal is not a participant cancellation and must not be used as an RQ2 training
+  feature or label.
 - Visibility: `invite_only` join needs a valid invite token (`INVITE_INVALID`, `INVITE_EXPIRED`;
   `use_count` incremented in the same transaction). `unlisted`: joinable by link, never listed.
 - Leave chat in the UI = RSVP cancel; access ends by INV-19.

@@ -1,10 +1,19 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, text
+from sqlalchemy import Select, select, text
 from sqlalchemy.orm import Session
 
-from gatherx.modules.checkin.models import AttendanceLabel
+from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
+
+
+def has_evidence(session: Session, booking_ids: Select[tuple[UUID]]) -> bool:
+    events = select(AttendanceEvent.id).where(AttendanceEvent.rsvp_id.in_(booking_ids))
+    labels = select(AttendanceLabel.id).where(
+        AttendanceLabel.rsvp_id.in_(booking_ids),
+        AttendanceLabel.source.in_(("checkin", "organiser")),
+    )
+    return bool(session.scalar(select(events.exists() | labels.exists())))
 
 
 def latest_labels(session: Session, ids: set[UUID]) -> dict[UUID, AttendanceLabel]:

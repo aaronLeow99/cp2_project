@@ -15,12 +15,12 @@ from gatherx.modules.activities.schemas import (
     ActivitySearch,
     ActivityStatus,
     ActivityView,
+    CancelRequest,
     CategoryList,
     EffectiveCategoryPrefs,
     PublishRequest,
     VenueCreate,
     VenueSuggestion,
-    VersionRequest,
 )
 from gatherx.modules.users.schemas import CategoryPrefs, CategorySelection
 
@@ -190,7 +190,7 @@ def publish_activity(
 @router.post("/{activity_id}/cancel", responses=change_errors)
 def cancel_activity(
     activity_id: UUID,
-    data: VersionRequest,
+    data: CancelRequest,
     request: Request,
     session: SessionDep,
     user_id: CurrentUserId,
@@ -204,4 +204,5 @@ def cancel_activity(
         ActivityStatus.CANCELLED,
         hooks,
         request.state.request_id,
+        cancellation=data,
     )

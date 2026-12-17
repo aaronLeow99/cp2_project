@@ -344,6 +344,17 @@
       "ActivityView": {
         "additionalProperties": false,
         "properties": {
+          "cancellation_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellation Reason"
+          },
           "cancelled_at": {
             "anyOf": [
               {
@@ -695,6 +706,40 @@
           "updated"
         ],
         "title": "AttendanceResult",
+        "type": "object"
+      },
+      "CancelRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "no_activity_held": {
+            "default": false,
+            "title": "No Activity Held",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "version": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "CancelRequest",
         "type": "object"
       },
       "CategoryList": {
@@ -1817,6 +1862,11 @@
             "title": "Id",
             "type": "string"
           },
+          "is_organiser": {
+            "default": false,
+            "title": "Is Organiser",
+            "type": "boolean"
+          },
           "offer_expires_at": {
             "anyOf": [
               {
@@ -2273,22 +2323,6 @@
           "label"
         ],
         "title": "VerifyAttendance",
-        "type": "object"
-      },
-      "VersionRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "version": {
-            "maximum": 2147483647.0,
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version"
-        ],
-        "title": "VersionRequest",
         "type": "object"
       },
       "ViewerAction": {
@@ -3217,7 +3251,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VersionRequest"
+                "$ref": "#/components/schemas/CancelRequest"
               }
             }
           },
@@ -3652,6 +3686,124 @@
           }
         ],
         "summary": "Join Activity",
+        "tags": [
+          "rsvp"
+        ]
+      }
+    },
+    "/api/v1/activities/{activity_id}/rsvps/{rsvp_id}/remove": {
+      "post": {
+        "operationId": "remove_rsvp_api_v1_activities__activity_id__rsvps__rsvp_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "activity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Activity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rsvp_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rsvp Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RsvpVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RsvpView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Rsvp",
         "tags": [
           "rsvp"
         ]
