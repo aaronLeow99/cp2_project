@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, browserMutation, type Schemas } from "../../lib/api";
+import { privateKey } from "../auth/session-cache";
 import { AppError } from "../../lib/errors";
 import type { TranslationKey } from "../../lib/i18n";
 
@@ -7,7 +8,7 @@ export type Activity = Schemas["ActivityView"];
 export type Venue = Schemas["VenueSuggestion"];
 
 export const venueKeys = {
-  area: (user: string, area: string) => ["venues", user, area] as const,
+  area: (user: string, area: string) => privateKey(user, "venues", area),
 };
 
 /**
@@ -77,9 +78,11 @@ export function createVenue(body: Schemas["VenueCreate"]): Promise<Venue> {
   return browserMutation((headers) => send(() => api.POST("/api/v1/venues", { headers, body })));
 }
 
-export function createDraft(body: Schemas["ActivityCreate"]): Promise<Activity> {
+export function createDraft(body: Schemas["ActivityCreate"], key: string): Promise<Activity> {
   return browserMutation((headers) =>
-    send(() => api.POST("/api/v1/activities", { headers, body })),
+    send(() =>
+      api.POST("/api/v1/activities", { headers: { ...headers, "Idempotency-Key": key }, body }),
+    ),
   );
 }
 
@@ -99,19 +102,5 @@ export function publishDraft(id: string, version: number, hostPlays: boolean): P
 export function readActivity(id: string): Promise<Activity> {
   return send(() =>
     api.GET("/api/v1/activities/{activity_id}", { params: { path: { activity_id: id } } }),
-  );
-}
-
-/**
- * The user's drafts with this title. After a create got no clear answer, the page offers these
- * instead of creating a second copy.
- */
-export async function matchingDrafts(title: string): Promise<Activity[]> {
-  const page = await send(() =>
-    api.GET("/api/v1/activities", { params: { query: { mine: true, limit: 50 } } }),
-  );
-  const wanted = title.trim().toLowerCase();
-  return page.items.filter(
-    (item) => item.status === "draft" && item.title.trim().toLowerCase() === wanted,
   );
 }

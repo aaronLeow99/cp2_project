@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
+import { useSession } from "../auth/api";
+import { privateKey } from "../auth/session-cache";
 import type { TranslationKey } from "../../lib/i18n";
 
 export type MyRsvp = Schemas["PersonalRsvp"];
@@ -21,7 +23,12 @@ export async function listUpcomingRsvps(limit: number): Promise<MyRsvp[]> {
 }
 
 export function useUpcomingRsvps(limit: number) {
-  return useQuery({ queryKey: rsvpKeys.upcoming(limit), queryFn: () => listUpcomingRsvps(limit) });
+  const account = useSession().data?.id;
+  return useQuery({
+    queryKey: privateKey(account, ...rsvpKeys.upcoming(limit)),
+    queryFn: () => listUpcomingRsvps(limit),
+    enabled: Boolean(account),
+  });
 }
 
 /**

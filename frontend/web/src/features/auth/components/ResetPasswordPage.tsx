@@ -8,7 +8,8 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { AppError, errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
-import { resetPassword, sessionKeys } from "../api";
+import { resetPassword } from "../api";
+import { setBrowserSession } from "../session-cache";
 import { useLinkToken } from "../hooks/useLinkToken";
 import { FieldError } from "../../../components/ui/field-error";
 import { AUTH_TITLE, TEXT_LINK } from "../../../components/ui/auth-typography";
@@ -36,7 +37,7 @@ export function ResetPasswordPage() {
   const reset = useMutation({
     mutationFn: (password: string) => resetPassword(token ?? "", password),
     // The backend revoked every session and cleared this browser's cookies.
-    onSuccess: () => client.setQueryData(sessionKeys.session, null),
+    onSuccess: () => setBrowserSession(client, null),
   });
   const unusable =
     !token || (reset.error instanceof AppError && reset.error.key === "errors:auth.linkUnusable");

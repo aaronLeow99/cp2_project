@@ -54,9 +54,13 @@ export async function getProfile(): Promise<Profile | null> {
 }
 
 /** Loads the profile, refreshing the session once if needed. Concurrent callers share one run. */
+export function discardSessionRead() {
+  refreshInFlight = undefined;
+}
+
 export function restoreSession(): Promise<Profile | null> {
   if (!refreshInFlight) {
-    refreshInFlight = withSessionLock(async () => {
+    const refresh = withSessionLock(async () => {
       const profile = await getProfile();
       if (profile || !readCsrf()) return profile;
       // Without cross-tab locking, a second rotation can revoke the entire session.
@@ -68,8 +72,9 @@ export function restoreSession(): Promise<Profile | null> {
       if (response.status !== 204) throw new AppError("errors:session.refreshFailed");
       return getProfile();
     }).finally(() => {
-      refreshInFlight = undefined;
+      if (refreshInFlight === refresh) refreshInFlight = undefined;
     });
+    refreshInFlight = refresh;
   }
   return refreshInFlight;
 }

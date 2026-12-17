@@ -167,7 +167,7 @@
     "overlap": "You already have a booking at this time. Untick \"I will play\", or start a new draft with another time.",
     "verify": "Verify your email to publish an activity.",
     "locked": "This draft is saved on GatherX. Review and publish it, or start a new draft.",
-    "uncertain": "We could not confirm whether your draft was created. Check your drafts before creating it again.",
+    "uncertain": "We could not confirm the earlier submission. Your form is saved. Choose Create a new draft to submit again.",
     "drafts": "Your drafts with this name",
     "noDrafts": "No draft with this name was found.",
     "resume": "Use this draft",

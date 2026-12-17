@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
+import { useSession } from "../auth/api";
+import { privateKey } from "../auth/session-cache";
 
 export type Recommendation = Schemas["RecommendationItem"];
 export type RecommendationEvent = Schemas["RecommendationEvent"];
@@ -19,8 +21,10 @@ export async function getRecommendations(): Promise<Schemas["RecommendationList"
  * replace the list while someone is browsing (T-W2.03 fetch policy).
  */
 export function useRecommendations() {
+  const account = useSession().data?.id;
   return useQuery({
-    queryKey: recommendKeys.list,
+    queryKey: privateKey(account, ...recommendKeys.list),
+    enabled: Boolean(account),
     queryFn: getRecommendations,
     staleTime: 600_000,
     gcTime: 1_800_000,

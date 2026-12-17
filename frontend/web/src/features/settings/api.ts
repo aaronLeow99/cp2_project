@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { api, browserMutation, type Profile, type Schemas } from "../../lib/api";
 import { applyDisplay } from "../../lib/display";
 import { AppError } from "../../lib/errors";
-import { sessionKeys } from "../auth/api";
+import { sessionKeys, useSession } from "../auth/api";
+import { isCurrentAccount, privateKey } from "../auth/session-cache";
 import { recommendKeys } from "../recommend/api";
 
 export type Settings = Schemas["Settings"];
@@ -24,7 +25,13 @@ export async function getSettings(): Promise<Settings> {
 }
 
 export function useSettings() {
-  return useQuery({ queryKey: settingsKeys.mine, queryFn: getSettings, staleTime: 300_000 });
+  const account = useSession().data?.id;
+  return useQuery({
+    queryKey: privateKey(account, ...settingsKeys.mine),
+    queryFn: getSettings,
+    staleTime: 300_000,
+    enabled: Boolean(account),
+  });
 }
 
 /**
@@ -52,23 +59,30 @@ export function saveSettings(patch: SettingsPatch): Promise<Settings> {
  * changes the theme keeps their language (Q3).
  */
 export function useSaveSettings() {
+  const account = useSession().data?.id;
+  const settingsKey = privateKey(account, ...settingsKeys.mine);
   const client = useQueryClient();
   const { i18n } = useTranslation();
   const mutation = useMutation({
     mutationFn: saveSettings,
     onMutate: async (patch: SettingsPatch) => {
-      await client.cancelQueries({ queryKey: settingsKeys.mine });
-      const previous = client.getQueryData<Settings>(settingsKeys.mine);
-      if (previous) client.setQueryData<Settings>(settingsKeys.mine, { ...previous, ...patch });
+      await client.cancelQueries({ queryKey: settingsKey });
+      const previous = client.getQueryData<Settings>(settingsKey);
+      if (previous && isCurrentAccount(client, account)) {
+        client.setQueryData<Settings>(settingsKey, { ...previous, ...patch });
+      }
       return { previous };
     },
     onError: (_error, _patch, context) => {
-      if (context?.previous) client.setQueryData(settingsKeys.mine, context.previous);
+      if (context?.previous && isCurrentAccount(client, account))
+        client.setQueryData(settingsKey, context.previous);
     },
-    onSuccess: (saved) => client.setQueryData(settingsKeys.mine, saved),
+    onSuccess: (saved) => {
+      if (isCurrentAccount(client, account)) client.setQueryData(settingsKey, saved);
+    },
   });
   const save = (patch: SettingsPatch) => {
-    const current = client.getQueryData<Settings>(settingsKeys.mine);
+    const current = client.getQueryData<Settings>(settingsKey);
     const first = !current?.locale && !patch.locale;
     mutation.mutate(first ? { locale: matchLocale([i18n.language]), ...patch } : patch);
   };
@@ -97,8 +111,9 @@ export function useSaveHomeArea() {
   return useMutation({
     mutationFn: saveHomeArea,
     onSuccess: async (profile) => {
+      if (client.getQueryData<Profile>(sessionKeys.session)?.id !== profile.id) return;
       client.setQueryData(sessionKeys.session, profile);
-      await client.invalidateQueries({ queryKey: recommendKeys.list });
+      await client.invalidateQueries({ queryKey: privateKey(profile.id, ...recommendKeys.list) });
     },
   });
 }

@@ -2,6 +2,8 @@ import { resources } from "@gatherx/i18n";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
+import { useSession } from "../auth/api";
+import { isCurrentAccount, privateKey } from "../auth/session-cache";
 
 export type Category = Schemas["CategoryView"];
 /** A category code with a display name in the `categories` i18n namespace. */
@@ -63,9 +65,11 @@ export async function getActivity(reference: string): Promise<Activity | null> {
  * focus (T-W3.02).
  */
 export function useActivity(reference: string) {
+  const account = useSession().data?.id;
   return useQuery({
-    queryKey: activityKeys.detail(reference),
+    queryKey: privateKey(account, ...activityKeys.detail(reference)),
     queryFn: () => getActivity(reference),
+    enabled: Boolean(account),
     staleTime: 30_000,
     refetchOnWindowFocus: "always",
   });
@@ -86,21 +90,23 @@ export async function listActivities(
 
 /** The first `limit` activities matching the filters (For You category sections). */
 export function useActivities(filters: ActivityFilters, limit: number, enabled = true) {
+  const account = useSession().data?.id;
   return useQuery({
-    queryKey: activityKeys.list(filters, limit),
+    queryKey: privateKey(account, ...activityKeys.list(filters, limit)),
     queryFn: () => listActivities(filters, limit),
-    enabled,
+    enabled: enabled && Boolean(account),
   });
 }
 
 /** A paged feed with "Load more" (For You list tabs). */
 export function useActivityFeed(filters: ActivityFilters, limit: number, enabled = true) {
+  const account = useSession().data?.id;
   return useInfiniteQuery({
-    queryKey: activityKeys.list(filters, limit),
+    queryKey: privateKey(account, ...activityKeys.list(filters, limit)),
     queryFn: ({ pageParam }) => listActivities(filters, limit, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
-    enabled,
+    enabled: enabled && Boolean(account),
   });
 }
 
@@ -112,7 +118,12 @@ export async function getCategoryPrefs(): Promise<Schemas["EffectiveCategoryPref
 }
 
 export function useCategoryPrefs() {
-  return useQuery({ queryKey: activityKeys.categoryPrefs, queryFn: getCategoryPrefs });
+  const account = useSession().data?.id;
+  return useQuery({
+    queryKey: privateKey(account, ...activityKeys.categoryPrefs),
+    queryFn: getCategoryPrefs,
+    enabled: Boolean(account),
+  });
 }
 
 type CategoryPrefs = Schemas["EffectiveCategoryPrefs"];
@@ -137,20 +148,24 @@ export function saveCategoryPrefs(ids: string[]): Promise<CategoryPrefs> {
  * change at once and go back if the request fails.
  */
 export function useSaveCategoryPrefs() {
+  const account = useSession().data?.id;
   const client = useQueryClient();
+  const key = privateKey(account, ...activityKeys.categoryPrefs);
   return useMutation({
     mutationFn: saveCategoryPrefs,
     onMutate: async (ids: string[]) => {
-      await client.cancelQueries({ queryKey: activityKeys.categoryPrefs });
-      const previous = client.getQueryData<CategoryPrefs>(activityKeys.categoryPrefs);
-      client.setQueryData<CategoryPrefs>(activityKeys.categoryPrefs, {
-        category_ids: ids,
-        is_default: false,
-      });
+      await client.cancelQueries({ queryKey: key });
+      const previous = client.getQueryData<CategoryPrefs>(key);
+      if (isCurrentAccount(client, account)) {
+        client.setQueryData<CategoryPrefs>(key, { category_ids: ids, is_default: false });
+      }
       return { previous };
     },
-    onError: (_error, _ids, context) =>
-      client.setQueryData(activityKeys.categoryPrefs, context?.previous),
-    onSuccess: (saved) => client.setQueryData(activityKeys.categoryPrefs, saved),
+    onError: (_error, _ids, context) => {
+      if (isCurrentAccount(client, account)) client.setQueryData(key, context?.previous);
+    },
+    onSuccess: (saved) => {
+      if (isCurrentAccount(client, account)) client.setQueryData(key, saved);
+    },
   });
 }

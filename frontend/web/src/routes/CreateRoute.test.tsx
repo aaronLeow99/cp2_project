@@ -198,7 +198,7 @@ describe("CreateRoute", () => {
   });
 
   it("returns to the form with the error on I will play when the host seat overlaps", async () => {
-    backend({ publish: "overlap" });
+    const calls = backend({ publish: "overlap" });
     renderPage();
     const user = await fill();
     await user.type(screen.getByLabelText("Venue name"), "Court One");
@@ -213,6 +213,12 @@ describe("CreateRoute", () => {
     expect(screen.getByLabelText("Activity name")).toBeDisabled();
     expect(play).toBeEnabled();
     expect(screen.getByText(/This draft is saved on GatherX/)).toBeVisible();
+    await user.click(play);
+    await user.click(screen.getByRole("button", { name: "Review activity" }));
+    await user.click(await screen.findByRole("button", { name: "Publish activity" }));
+    await waitFor(() => expect(calls.publishes).toHaveLength(2));
+    expect(calls.publishes[1]).toEqual({ version: 1, host_plays: false });
+    expect(calls.creates).toHaveLength(1);
   });
 
   it("keeps the draft on the device and starts over on request", async () => {
