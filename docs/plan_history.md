@@ -49,6 +49,7 @@
 | 2026-12-11 | T-W2.01 | INV-20 and lazy auth layout pushed; 189.67 kB gzip | T-W2.02 plan review |
 | 2026-12-11 | T-W2.02 | ADR 0014, pins, v0 ranker, candidate snapshots, events; 266 backend, 340 web, 60 e2e; 189.67 kB | T-W2.03 |
 | 2026-12-11 | T-W2.03 | ActivityCard, For You sections/tabs, next games, view/click events, exclusions (chronological-v1); 268 backend, 373 web, 69 e2e; 206.88 kB | T-W2.06 |
+| 2026-12-11 | fix | INV-03: per-user advisory lock in join, 50/50 runs; 273 backend | T-W2.06 plan |
 
 ## Moved from PLAN.md on 2026-12-17 (finished items)
 

@@ -15,9 +15,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). W0, W1 and W2 are done; T-W3.01 is done (PR #13). T-W3.02 (RSVP on the
-  activity page): in progress, plan approved 2026-12-17 ([ExecPlan](docs/plans/t-w3.02.md)).
-  The rest of W3 follows one task per PR; each later task starts with a plan and the owner's
-  answers (owner, 2026-12-17).
+  activity page): review ([ExecPlan](docs/plans/t-w3.02.md)), revised after the refined-mono
+  comparison (owner, 2026-12-17). Next: the small task "Categories, levels and pins", then
+  T-W3.03. Each later task starts with a plan and the owner's answers (owner, 2026-12-17).
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -48,6 +48,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-21 | T-W2.07 hardening (ADR 0015, system_design 3.5): activity row first, then sorted RSVP user keys, with one deadlock retry. Only active research consent allows recommendation snapshots. Matching snapshots can be reused for ten minutes. Mail has its own queue on the existing worker | accepted 2026-12-13 (owner) |
 
 ## Known issues
+
+- T-W3.02 leftovers, each with its task: no join sends `share_link` until T-W3.05 marks share
+  links; the cancelled bar shows no reason until T-W3.03 stores one; "Open chat" joins the member
+  bar in W4. The toast chunk (sonner, 10.31 kB gzip) loads lazily after the first screen.
 
 - Venue IDs are creator-specific (T-W3.01). If research or reporting needs to group records for
   the same physical place, evaluate area plus normalized venue name; T-W3.01 does not merge them.
@@ -189,7 +193,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 to W2       done (T-W0.01 to T-W0.06, T-W1.01 to T-W1.10, T-W2.01 to T-W2.07)
-W3 create+RSVP  T-W3.01 done | T-W3.02 in_progress | categories, levels and pins todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
+W3 create+RSVP  T-W3.01 done | T-W3.02 review | categories, levels and pins todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
@@ -285,7 +289,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-11 | fix     | INV-03: per-user advisory lock in join, 50/50 runs; 273 backend | T-W2.06 plan
 2026-12-11 | tests   | Throwaway test database, scoped assertions, spec stops deleting tokens; 273 backend | T-W2.06 plan
 2026-12-13 | T-W2.07 | ADR 0015, L1, consent and reuse, mail queue, retention and For You guard. 293 backend, 150 stress executions, 377 web, 73 e2e | Owner merge, then T-W2.06
 2026-12-13 | T-W2.07 follow-up | Fixed Retry timing exposed by main CI on PR #4. Recorded iCalendar privacy and legacy retention. 377 web tests and 207.04 kB gzip | Owner merge, then T-W2.06
@@ -295,4 +298,5 @@ date       | task    | result                                                   
 2026-12-16 | T-W2.05 | Search (titles, Enter only, 2-80 chars), area picker (state, whole state, area) on Explore and Search, shared filter row, search-term log tests; 304 backend, 460 web, 105 e2e; 212.70 kB | Owner merge, then T-W1.07
 2026-12-16 | T-W1.07 | Settings page (Account home area, Appearance, Language), GET/PATCH /users/me/settings, theme-init.js before the first paint, For You area link; 315 backend, 480 web, 116 e2e; 215.03 kB | Owner merge, then W3
 2026-12-17 | T-W3.01 | /create page (one-action publish, kept draft, preview, review), D-12 ownership, creator-scoped venues, nearby by area centroid, public-only discovery, host seat (0018, 0019); 325 backend, 501 web, 126 e2e; 218.44 kB | Owner merge, then T-W3.02
+2026-12-17 | T-W3.02 | Join, waitlist, leave, offers from the activity page; bottom bar after the refined-mono Detail footer, toasts, waitlist position, join attribution (0020), ActivityView.viewer; 340 backend, 530 web, 140 e2e; 221.03 kB | Owner merge, then categories, levels and pins
 ```
