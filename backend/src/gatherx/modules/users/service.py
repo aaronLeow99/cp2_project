@@ -187,6 +187,11 @@ def mail_recipient(session: Session, user_id: UUID, *, unverified_only: bool) ->
     return user.email
 
 
+def is_active_account(session: Session, user_id: UUID) -> bool:
+    user = repository.get_user(session, user_id)
+    return user is not None and user.account_status == "active"
+
+
 def lock_account(session: Session, user_id: UUID) -> bool | None:
     user = repository.get_user(session, user_id, lock=True)
     return user.account_status == "active" if user is not None else None

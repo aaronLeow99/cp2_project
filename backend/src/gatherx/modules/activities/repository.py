@@ -303,6 +303,37 @@ def search_activities(
     )
 
 
+def public_share_fields(
+    session: Session, slug: str, now: datetime
+) -> tuple[UUID, str, str, Range[datetime], int, str, int, str, str, str, str, UUID] | None:
+    """Scalar fields for share previews, with a deliberately limited projection (INV-20)."""
+    query = (
+        select(
+            Activity.id,
+            Activity.title,
+            Activity.visibility,
+            Activity.time_range,
+            Activity.fee_minor_units,
+            Activity.currency,
+            Activity.max_players,
+            Category.code,
+            Category.name,
+            Category.icon,
+            Category.cover_color_key,
+            Venue.area_id,
+        )
+        .join(Category, Activity.category_id == Category.id)
+        .join(Venue, Activity.venue_id == Venue.id)
+        .where(
+            Activity.public_slug == slug,
+            Activity.status == "published",
+            Activity.visibility.in_(("public", "unlisted")),
+            func.upper(Activity.time_range) > now,
+        )
+    )
+    return session.execute(query).tuples().one_or_none()
+
+
 def activity_id_for_slug(session: Session, slug: str) -> UUID | None:
     return session.scalar(select(Activity.id).where(Activity.public_slug == slug))
 

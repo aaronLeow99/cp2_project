@@ -12,6 +12,10 @@ def list_regions(session: Session) -> list[Region]:
     )
 
 
+def area_name(session: Session, region_id: UUID) -> str | None:
+    return session.scalar(select(Region.name).where(Region.id == region_id, Region.level == "area"))
+
+
 def level_of(session: Session, region_id: UUID) -> str | None:
     return session.scalar(select(Region.level).where(Region.id == region_id))
 
