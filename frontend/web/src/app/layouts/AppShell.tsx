@@ -37,6 +37,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "../../components/ui/tooltip";
+import { useCategorySelectionSync } from "../../features/activities/hooks/useCategorySelection";
 import { useSession, useSignOut } from "../../features/auth/api";
 import { VerifyEmailBanner } from "../../features/auth/components/VerifyEmailBanner";
 import { useApplySettings } from "../../features/settings/api";
@@ -299,6 +300,7 @@ function Logo({ place }: { place: "panel" | "bar" }) {
 }
 
 export function AppShell() {
+  useCategorySelectionSync();
   const { t } = useAppTranslation();
   const session = useSession();
   const signOut = useSignOut();

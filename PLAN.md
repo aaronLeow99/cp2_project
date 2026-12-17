@@ -14,9 +14,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). W0, W1 and W2 are done. T-W3.01 and T-W3.02 are done (PRs #13 and
-  #14). [W3 review fixes](docs/plans/fix-review-w3.md) are in review. Categories, levels and pins
-  follows this review, then T-W3.03. Each later task starts with a plan and the owner's answers.
+- Track: Web (ADR 0010). W0, W1 and W2 are done. T-W3.01, T-W3.02 and
+  [W3 review fixes](docs/plans/fix-review-w3.md) are done (PRs #13, #14 and #15).
+  [Categories, levels and pins](docs/plans/categories-levels-pins.md) is in review.
+  T-W3.03 starts after review with a plan and the owner's answers.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -200,7 +201,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 to W2       done (T-W0.01 to T-W0.06, T-W1.01 to T-W1.10, T-W2.01 to T-W2.07)
-W3 create+RSVP  T-W3.01 done | T-W3.02 done | W3 review fixes review | categories, levels and pins todo | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
+W3 create+RSVP  T-W3.01 done | T-W3.02 done | W3 review fixes done | categories, levels and pins review | T-W3.03 todo | T-W3.04 todo | T-W3.05 todo | T-W3.06 todo | T-W3.07 todo
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
@@ -214,10 +215,10 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 - W3 review fixes precede Categories, levels and pins. The remaining review findings are tracked
   under T-W3.03 through T-W8.08 in the web roadmap.
 
-- Categories, levels and pins: todo. The "+" dialog lists every active category; add or remove
-  (level 1 to 5), pin or unpin (at most 3, only added ones). `PUT /users/me/interests` takes every
-  active category (approved; today it sets no upper limit, the 5 is the onboarding form's rule);
-  onboarding keeps 1 to 5. Detail in the web roadmap, after the W3 table.
+- Categories, levels and pins: review. A shared Explore and For You dialog lists active
+  categories. Keep at least one interest (levels 1 to 5) and one to three ordered pins from those
+  interests. `PUT /users/me/categories` saves both lists in one transaction. The legacy Android
+  writes and the onboarding limit of five interests are unchanged.
 
 Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
 
@@ -299,8 +300,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-11 | tests   | Throwaway test database, scoped assertions, spec stops deleting tokens; 273 backend | T-W2.06 plan
-2026-12-13 | T-W2.07 | ADR 0015, L1, consent and reuse, mail queue, retention and For You guard. 293 backend, 150 stress executions, 377 web, 73 e2e | Owner merge, then T-W2.06
 2026-12-13 | T-W2.07 follow-up | Fixed Retry timing exposed by main CI on PR #4. Recorded iCalendar privacy and legacy retention. 377 web tests and 207.04 kB gzip | Owner merge, then T-W2.06
 2026-12-16 | T-W2.06 | Activity page, organiser_name, members-only maps_url, past activities for participants, tab fix, ui-spec decisions; 302 backend, 410 web, 85 e2e; 209.32 kB | Owner merge, then CJK fonts
 2026-12-16 | T-W2.04 | Explore: All and pinned tabs, URL filters in Kuala Lumpur days, Hosting/Joined tags, pins dialog (Move up/down), See all; 449 web, 95 e2e; 211.18 kB | Owner merge, then CJK fonts
@@ -310,4 +309,5 @@ date       | task    | result                                                   
 2026-12-17 | T-W3.01 | /create page (one-action publish, kept draft, preview, review), D-12 ownership, creator-scoped venues, nearby by area centroid, public-only discovery, host seat (0018, 0019); 325 backend, 501 web, 126 e2e; 218.44 kB | Owner merge, then T-W3.02
 2026-12-17 | T-W3.02 | Join, waitlist, leave, offers from the activity page; bottom bar after the refined-mono Detail footer, toasts, waitlist position, join attribution (0020), ActivityView.viewer; 340 backend, 530 web, 140 e2e; 221.03 kB | Owner merge, then categories, levels and pins
 2026-12-17 | W3 review fixes | Live offer access, account-scoped Web caches, idempotent create, API error contract and Ruff CI (0021). 346 backend, 531 web, 142 e2e, 7 isolated cases passed 20/20 each, 221.37 kB gzip | Owner review, then categories, levels and pins
+2026-12-17 | Categories, levels and pins | Shared dialog, atomic save, legacy pin notice, cross-tab refresh and UTF-8 CI gate. 350 backend, 533 web, 149 e2e, 222.59 kB gzip | Owner review, then T-W3.03
 ```

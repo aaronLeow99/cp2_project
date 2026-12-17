@@ -580,6 +580,35 @@ def test_consented_requests_reuse_snapshot_until_ten_minutes(
     assert _request_count(viewer) == 2
 
 
+@pytest.mark.parametrize("consented", [True, False])
+def test_category_save_refreshes_next_snapshot_respecting_consent(
+    world: World, consented: bool
+) -> None:
+    viewer = world.user(pins=("badminton",), research=consented)
+    first_game = world.activities([soon(10)])
+    next_game = world.activities([soon(11)], category="futsal")
+    first = world.get(viewer)
+    assert _ids(first) == first_game
+    futsal = str(_category("futsal"))
+    saved = world.client.put(
+        "/api/v1/users/me/categories",
+        headers=world.headers(viewer),
+        json={"interests": [{"category_id": futsal, "self_skill": 5}], "pins": [futsal]},
+    )
+    assert saved.status_code == 200, saved.text
+    next_result = world.get(viewer)
+    assert _ids(next_result) == next_game
+    assert next_result["recommendation_id"] != first["recommendation_id"]
+    if consented:
+        assert world.get(viewer) == next_result
+        assert _request_count(viewer) == 2
+        assert len(_candidates(next_result["recommendation_id"])) == 1
+        assert len(_impressions(next_result["recommendation_id"])) == 1
+    else:
+        assert _request_count(viewer) == 0
+        assert next_result["items"][0]["impression_id"] is None
+
+
 def test_concurrent_recommendations_write_one_snapshot(world: World) -> None:
     viewer = world.user()
     world.activities([soon(10), soon(11)])

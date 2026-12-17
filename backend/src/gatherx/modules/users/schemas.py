@@ -133,6 +133,14 @@ class CategoryPrefs(BaseModel):
     category_ids: list[UUID] = Field(min_length=1, max_length=3)
 
 
+class CategorySelection(BaseModel):
+    """The user's interests with levels and the ordered pin subset."""
+
+    model_config = ConfigDict(extra="forbid")
+    interests: list[Interest] = Field(min_length=1)
+    pins: list[UUID] = Field(min_length=1, max_length=3)
+
+
 class RankingProfile(BaseModel):
     """The user's inputs to For You, read in the caller's transaction (T-W2.02)."""
 

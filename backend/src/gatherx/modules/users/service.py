@@ -15,6 +15,7 @@ from gatherx.modules.users.models import User
 from gatherx.modules.users.reserved import RESERVED_USERNAMES
 from gatherx.modules.users.schemas import (
     CategoryPrefs,
+    CategorySelection,
     Consent,
     ConsentGrant,
     DeviceRegistration,
@@ -337,6 +338,16 @@ def replace_category_prefs(
     _active_user(session, user_id, lock=True)
     repository.replace_category_prefs(session, user_id, category_ids)
     return CategoryPrefs(category_ids=repository.read_category_prefs(session, user_id))
+
+
+def replace_category_selection(
+    session: Session, user_id: UUID, selection: CategorySelection
+) -> CategorySelection:
+    """Write both user-owned lists under one account lock in the caller's transaction."""
+    _active_user(session, user_id, lock=True)
+    repository.replace_interests(session, user_id, selection.interests)
+    repository.replace_category_prefs(session, user_id, selection.pins)
+    return selection
 
 
 def lock_research_consent(session: Session, user_id: UUID) -> bool:

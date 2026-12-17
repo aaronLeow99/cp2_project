@@ -29,6 +29,7 @@ pytestmark = [
 ]
 ROOT = "/api/v1"
 PREFS = f"{ROOT}/users/me/category-prefs"
+SELECTION = f"{ROOT}/users/me/categories"
 
 Accounts = tuple[TestClient, list[dict[str, str]], list[UUID]]
 
@@ -258,3 +259,70 @@ def test_get_returns_the_pins_in_effect(accounts: Accounts) -> None:
     }
     assert client.get(PREFS, headers=other).json()["category_ids"] == []
     assert client.get(PREFS).status_code == 401
+
+
+def _selection(ids: list[str], pins: list[str], level: int = 3) -> dict[str, object]:
+    return {
+        "interests": [{"category_id": id_, "self_skill": level} for id_ in ids],
+        "pins": pins,
+    }
+
+
+def _effective_selection(client: TestClient, headers: dict[str, str]) -> dict[str, object]:
+    profile = client.get(f"{ROOT}/users/me", headers=headers)
+    prefs = client.get(PREFS, headers=headers)
+    return {
+        "interests": sorted(profile.json()["interests"], key=lambda item: item["category_id"]),
+        "pins": prefs.json()["category_ids"],
+    }
+
+
+def test_combined_save_validates_both_lists_and_keeps_original_on_failure(
+    accounts: Accounts, retired_category: str
+) -> None:
+    client, (owner, other), _ = accounts
+    ids = sorted(_categories(6))
+    a, b, c, d, *_ = ids
+    original = _selection(ids, [b, a, c])
+    saved = client.put(SELECTION, headers=owner, json=original)
+    assert saved.status_code == 200
+    assert saved.headers["Cache-Control"] == "no-store"
+    assert saved.json() == original
+    assert _effective_selection(client, owner) == original
+    assert _effective_selection(client, other) == _selection([], [])
+
+    invalid = [
+        _selection([a], [b]),
+        _selection([a], [a, a]),
+        _selection([a, a], [a]),
+        _selection([a], []),
+        _selection([], [a]),
+        _selection([a, b, c, d], [a, b, c, d]),
+        _selection([a, retired_category], [a]),
+        _selection([a, str(uuid4())], [a]),
+        _selection([a], [a], level=6),
+    ]
+    for body in invalid:
+        response = client.put(SELECTION, headers=owner, json=body)
+        assert response.status_code == 422, (body, response.text)
+        assert response.json()["error"]["code"] == "VALIDATION_FAILED"
+    assert _effective_selection(client, owner) == original
+    assert client.put(SELECTION, json=original).status_code == 401
+
+
+def test_concurrent_combined_saves_leave_one_complete_selection(accounts: Accounts) -> None:
+    client, (owner, _), _ = accounts
+    a, b, c = sorted(_categories(3))
+    selections = [_selection([a, b], [b, a], 2), _selection([b, c], [c], 5)]
+    barrier = Barrier(len(selections))
+
+    def save(selection: dict[str, object]) -> dict[str, object]:
+        barrier.wait(timeout=10)
+        response = client.put(SELECTION, headers=owner, json=selection)
+        assert response.status_code == 200, response.text
+        result: dict[str, object] = response.json()
+        return result
+
+    with ThreadPoolExecutor(len(selections)) as pool:
+        assert list(pool.map(save, selections)) == selections
+    assert _effective_selection(client, owner) in selections

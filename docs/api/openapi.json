@@ -734,6 +734,36 @@
         "title": "CategoryPrefs",
         "type": "object"
       },
+      "CategorySelection": {
+        "additionalProperties": false,
+        "description": "The user's interests with levels and the ordered pin subset.",
+        "properties": {
+          "interests": {
+            "items": {
+              "$ref": "#/components/schemas/Interest"
+            },
+            "minItems": 1,
+            "title": "Interests",
+            "type": "array"
+          },
+          "pins": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Pins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "interests",
+          "pins"
+        ],
+        "title": "CategorySelection",
+        "type": "object"
+      },
       "CategoryView": {
         "description": "`name` is the English fallback; clients show the i18n name for `code`.",
         "properties": {
@@ -5267,6 +5297,83 @@
           }
         ],
         "summary": "Patch Profile",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/v1/users/me/categories": {
+      "put": {
+        "description": "Save the user's interests, self-rated levels and ordered pins together.",
+        "operationId": "replace_category_selection_api_v1_users_me_categories_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategorySelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategorySelection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replace Category Selection",
         "tags": [
           "users"
         ]
