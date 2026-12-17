@@ -45,6 +45,18 @@
     "loadFailed": "Could not load this activity.",
     "hostCannotLeave": "You host this activity. To leave, cancel the activity."
   },
+  "rsvp": {
+    "full": "This activity just filled up.",
+    "waitlistFull": "The waitlist is full.",
+    "timeConflict": "You're already in another activity at this time.",
+    "offerExpired": "This offer has ended.",
+    "cancelled": "This activity was cancelled.",
+    "verify": "Verify your email before joining.",
+    "changed": "Your place changed. Check the page and try again.",
+    "stale": "This activity just changed. Check the details and try again.",
+    "denied": "You can't do that for this activity.",
+    "failed": "Something went wrong. Try again."
+  },
   "explore": {
     "pinsFailed": "Could not save your pinned activity types."
   },

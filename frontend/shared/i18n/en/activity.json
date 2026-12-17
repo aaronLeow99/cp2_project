@@ -49,6 +49,53 @@
     "started": "This activity has started",
     "full": "Full for now"
   },
+  "rsvp": {
+    "join": "Join",
+    "joinWaitlist": "Join the waitlist",
+    "waiting": "{{count}} waiting",
+    "accept": "Accept the place",
+    "decline": "Decline",
+    "leave": "Leave",
+    "leaveWaitlist": "Leave the waitlist",
+    "manage": "Manage",
+    "manageSoon": "Host tools for this activity arrive in a later update.",
+    "verifyLink": "Verify your email",
+    "countdown": "{{time}} left to accept",
+    "offerEnded": "This offer has ended. Checking your place…",
+    "blocked": {
+      "email_not_verified": "Verify your email to join.",
+      "level": "This activity is for a different level than yours.",
+      "full": "Full, and the waitlist is full too.",
+      "started": "This activity has started.",
+      "cancelled": "This activity was cancelled."
+    },
+    "confirm": {
+      "stay": "Keep my place",
+      "leave": {
+        "title": "Leave this activity?",
+        "body": "Your seat goes to someone else.",
+        "action": "Leave"
+      },
+      "waitlist": {
+        "title": "Leave the waitlist?",
+        "body": "You lose your place in the queue.",
+        "action": "Leave the waitlist"
+      },
+      "decline": {
+        "title": "Decline this place?",
+        "body": "The place goes to the next person waiting.",
+        "action": "Decline"
+      }
+    },
+    "done": {
+      "joined": "You're in. See you there.",
+      "waitlisted": "You're on the waitlist.",
+      "accepted": "You're in. See you there.",
+      "left": "You left this activity.",
+      "leftWaitlist": "You left the waitlist.",
+      "declined": "You declined the place."
+    }
+  },
   "create": {
     "heading": "Create an activity",
     "intro": "Your draft is saved on this device as you type.",

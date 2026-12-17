@@ -49,6 +49,53 @@
     "started": "活动已开始",
     "full": "暂时满员"
   },
+  "rsvp": {
+    "join": "加入",
+    "joinWaitlist": "加入候补",
+    "waiting": "{{count}} 人候补中",
+    "accept": "接受名额",
+    "decline": "放弃",
+    "leave": "退出",
+    "leaveWaitlist": "退出候补",
+    "manage": "管理",
+    "manageSoon": "活动管理功能将在后续更新中推出。",
+    "verifyLink": "验证邮箱",
+    "countdown": "还剩 {{time}} 可接受",
+    "offerEnded": "这个名额已过期，正在确认你的状态…",
+    "blocked": {
+      "email_not_verified": "验证邮箱后才能报名。",
+      "level": "这场活动的水平要求和你的不符。",
+      "full": "已满员，候补也已满。",
+      "started": "活动已开始。",
+      "cancelled": "活动已取消。"
+    },
+    "confirm": {
+      "stay": "保留名额",
+      "leave": {
+        "title": "要退出这个活动吗？",
+        "body": "你的名额会让给其他人。",
+        "action": "退出"
+      },
+      "waitlist": {
+        "title": "要退出候补吗？",
+        "body": "你会失去候补顺位。",
+        "action": "退出候补"
+      },
+      "decline": {
+        "title": "要放弃这个名额吗？",
+        "body": "名额会让给下一位候补。",
+        "action": "放弃"
+      }
+    },
+    "done": {
+      "joined": "你已加入，到时见。",
+      "waitlisted": "你已加入候补名单。",
+      "accepted": "你已加入，到时见。",
+      "left": "你已退出这个活动。",
+      "leftWaitlist": "你已退出候补。",
+      "declined": "你已放弃这个名额。"
+    }
+  },
   "create": {
     "heading": "发起活动",
     "intro": "草稿会在你输入时保存在此设备上。",

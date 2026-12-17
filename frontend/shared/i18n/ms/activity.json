@@ -49,6 +49,53 @@
     "started": "Aktiviti ini telah bermula",
     "full": "Penuh buat masa ini"
   },
+  "rsvp": {
+    "join": "Sertai",
+    "joinWaitlist": "Sertai senarai menunggu",
+    "waiting": "{{count}} menunggu",
+    "accept": "Terima tempat",
+    "decline": "Tolak",
+    "leave": "Keluar",
+    "leaveWaitlist": "Keluar senarai menunggu",
+    "manage": "Urus",
+    "manageSoon": "Alat penganjur untuk aktiviti ini akan tiba dalam kemas kini akan datang.",
+    "verifyLink": "Sahkan e-mel anda",
+    "countdown": "Tinggal {{time}} untuk menerima",
+    "offerEnded": "Tawaran ini telah tamat. Menyemak tempat anda…",
+    "blocked": {
+      "email_not_verified": "Sahkan e-mel anda untuk menyertai.",
+      "level": "Aktiviti ini untuk tahap yang berbeza daripada tahap anda.",
+      "full": "Penuh, dan senarai menunggu juga penuh.",
+      "started": "Aktiviti ini telah bermula.",
+      "cancelled": "Aktiviti ini telah dibatalkan."
+    },
+    "confirm": {
+      "stay": "Kekalkan tempat saya",
+      "leave": {
+        "title": "Keluar daripada aktiviti ini?",
+        "body": "Tempat anda akan diberikan kepada orang lain.",
+        "action": "Keluar"
+      },
+      "waitlist": {
+        "title": "Keluar senarai menunggu?",
+        "body": "Anda akan kehilangan giliran anda.",
+        "action": "Keluar senarai menunggu"
+      },
+      "decline": {
+        "title": "Tolak tempat ini?",
+        "body": "Tempat ini akan diberikan kepada orang seterusnya yang menunggu.",
+        "action": "Tolak"
+      }
+    },
+    "done": {
+      "joined": "Anda sudah menyertai. Jumpa di sana.",
+      "waitlisted": "Anda dalam senarai menunggu.",
+      "accepted": "Anda sudah menyertai. Jumpa di sana.",
+      "left": "Anda telah keluar daripada aktiviti ini.",
+      "leftWaitlist": "Anda telah keluar senarai menunggu.",
+      "declined": "Anda telah menolak tempat ini."
+    }
+  },
   "create": {
     "heading": "Cipta aktiviti",
     "intro": "Draf anda disimpan pada peranti ini semasa anda menaip.",
