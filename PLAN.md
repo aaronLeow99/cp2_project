@@ -21,7 +21,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   [T-W3.04 visibility and invitations](docs/plans/t-w3.04.md) is done (PR #18).
   UI alignment 1 is done (PR #19).
   [T-W3.05 activity sharing](docs/plans/t-w3.05.md) is done (PR #20).
-  [T-W3.06 core loop tests](docs/plans/t-w3.06.md) is in review.
+  [T-W3.06 core loop tests](docs/plans/t-w3.06.md) is done (PR #21).
+  [T-W3.07 gear checklist](docs/plans/t-w3.07.md) is in review.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
 - Frozen: all Android work (`frontend/mobile/`).
 
@@ -143,7 +144,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W0 to W2       done (T-W0.01 to T-W0.06, T-W1.01 to T-W1.10, T-W2.01 to T-W2.07)
-W3 create+RSVP  T-W3.01 done | T-W3.02 done | W3 review fixes done | categories, levels and pins done | T-W3.03 done | T-W3.04 done | UI alignment 1 done | T-W3.05 done | T-W3.06 review | T-W3.07 todo
+W3 create+RSVP  T-W3.01 done | T-W3.02 done | W3 review fixes done | categories, levels and pins done | T-W3.03 done | T-W3.04 done | UI alignment 1 done | T-W3.05 done | T-W3.06 done | T-W3.07 review
 W4 chat         T-W4.01 todo | T-W4.02 todo | T-W4.03 todo | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
@@ -242,7 +243,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-16 | T-W1.07 | Settings page (Account home area, Appearance, Language), GET/PATCH /users/me/settings, theme-init.js before the first paint, For You area link; 315 backend, 480 web, 116 e2e; 215.03 kB | Owner merge, then W3
 2026-12-17 | T-W3.01 | /create page (one-action publish, kept draft, preview, review), D-12 ownership, creator-scoped venues, nearby by area centroid, public-only discovery, host seat (0018, 0019); 325 backend, 501 web, 126 e2e; 218.44 kB | Owner merge, then T-W3.02
 2026-12-17 | T-W3.02 | Join, waitlist, leave, offers from the activity page; bottom bar after the refined-mono Detail footer, toasts, waitlist position, join attribution (0020), ActivityView.viewer; 340 backend, 530 web, 140 e2e; 221.03 kB | Owner merge, then categories, levels and pins
 2026-12-17 | W3 review fixes | Live offer access, account-scoped Web caches, idempotent create, API error contract and Ruff CI (0021). 346 backend, 531 web, 142 e2e, 7 isolated cases passed 20/20 each, 221.37 kB gzip | Owner review, then categories, levels and pins
@@ -251,5 +251,6 @@ date       | task    | result                                                   
 2026-12-17 | T-W3.04 | Visibility widening, uniform authorization, invite management, atomic use accounting (0023) and sign-in continuation; 533 Web unit tests, 164 Chromium checks, 226.71 kB gzip | Merged in PR #18, then UI alignment 1
 2026-12-17 | UI alignment 1 | Equal phone navigation items, compact RSVP and measured clearance, one-row phone search, area-only cards; 8 prototype comparisons | Merged in PR #19, then T-W3.05
 2026-12-17 | T-W3.05 | Activity shares, safe OG and preview, click counts (0024), join attribution and two RSVP/invite follow-ups; 391 backend, 535 Web unit, 42 review screenshots, 227.63 kB gzip | Merged in PR #20, then T-W3.06
-2026-12-18 | T-W3.06 | PostgreSQL authorization, waitlist priority on expansion and a local real-stack W3 exit with Mailpit and attendance | Owner review, then T-W3.07
+2026-12-18 | T-W3.06 | PostgreSQL authorization, waitlist priority on expansion and a local real-stack W3 exit with Mailpit and attendance | Merged in PR #21, then T-W3.07
+2026-12-18 | T-W3.07 | Atomic gear creation, private ticks and exclusive claims, claimant rename receipt, cleanup and W3 real-stack extension (0025) | Owner review, then W4
 ```
