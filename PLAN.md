@@ -48,6 +48,11 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Known issues
 
+- W3 review follow-ups still open: immediate token revocation for disabled or deleted accounts
+  (T-W7.02), a single database snapshot for address visibility on venue edits (T-W3.03), and
+  server-approved research consent versions (T-W8.08). The other findings are assigned in the
+  web roadmap's task acceptance criteria.
+
 - T-W3.02 leftovers, each with its task: no join sends `share_link` until T-W3.05 marks share
   links; the cancelled bar shows no reason until T-W3.03 stores one; "Open chat" joins the member
   bar in W4. The toast chunk (sonner, 10.31 kB gzip) loads lazily after the first screen.
@@ -301,5 +306,5 @@ date       | task    | result                                                   
 2026-12-16 | T-W1.07 | Settings page (Account home area, Appearance, Language), GET/PATCH /users/me/settings, theme-init.js before the first paint, For You area link; 315 backend, 480 web, 116 e2e; 215.03 kB | Owner merge, then W3
 2026-12-17 | T-W3.01 | /create page (one-action publish, kept draft, preview, review), D-12 ownership, creator-scoped venues, nearby by area centroid, public-only discovery, host seat (0018, 0019); 325 backend, 501 web, 126 e2e; 218.44 kB | Owner merge, then T-W3.02
 2026-12-17 | T-W3.02 | Join, waitlist, leave, offers from the activity page; bottom bar after the refined-mono Detail footer, toasts, waitlist position, join attribution (0020), ActivityView.viewer; 340 backend, 530 web, 140 e2e; 221.03 kB | Owner merge, then categories, levels and pins
-2026-12-17 | W3 review fixes | Live offer access, account-scoped Web caches, idempotent create, API error contract and Ruff CI (0021). 346 backend, 531 web, 142 e2e, 221.36 kB gzip | Owner review, then categories, levels and pins
+2026-12-17 | W3 review fixes | Live offer access, account-scoped Web caches, idempotent create, API error contract and Ruff CI (0021). 346 backend, 531 web, 142 e2e, 7 isolated cases passed 20/20 each, 221.37 kB gzip | Owner review, then categories, levels and pins
 ```

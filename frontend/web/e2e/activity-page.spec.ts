@@ -216,12 +216,8 @@ test("switching accounts clears both tabs even when a private response arrives l
   const note = "Private payment instructions";
   const lateSlug = "Game2abcde";
   let finishOld = () => {};
-  let requestStarted = () => {};
   const held = new Promise<void>((resolve) => {
     finishOld = resolve;
-  });
-  const started = new Promise<void>((resolve) => {
-    requestStarted = resolve;
   });
   for (const tab of [page, second]) {
     await tab.setViewportSize({ width: 1440, height: 900 });
@@ -235,10 +231,7 @@ test("switching accounts clears both tabs even when a private response arrives l
         ...activity(isMember ? member : VISITOR),
         payment_note: isMember ? note : null,
       };
-      if (tab === page && isMember && route.request().url().endsWith(lateSlug)) {
-        requestStarted();
-        await held;
-      }
+      if (tab === page && isMember && route.request().url().endsWith(lateSlug)) await held;
       await route.fulfill({ json: response });
     });
     await tab.route("**/api/v1/recommendations", (route) =>
@@ -274,8 +267,10 @@ test("switching accounts clears both tabs even when a private response arrives l
   const screenshots = process.env.REVIEW_W3_SCREENSHOTS_DIR;
   if (screenshots) await page.screenshot({ path: `${screenshots}/01-member.png`, fullPage: true });
   await page.getByRole("link", { name: "For You", exact: true }).click();
-  await page.getByRole("link", { name: /Late response activity/ }).click();
-  await started;
+  await Promise.all([
+    page.waitForRequest((request) => request.url().endsWith(`/api/v1/activities/${lateSlug}`)),
+    page.getByRole("link", { name: /Late response activity/ }).click(),
+  ]);
   await second.getByRole("button", { name: /Ada Lovelace/ }).click();
   await second.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -457,11 +452,13 @@ test("a member leaves by keyboard: the dialog asks first and focus comes back", 
 });
 
 test("an offer counts down, and at zero says it ended and refetches", async ({ page }) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
   const world: World = {
     role: "offered",
     actions: ["accept_offer", "decline_offer"],
     rsvpStatus: "offered",
-    offerUntil: new Date(Date.now() + 5_000).toISOString(),
+    offerUntil: new Date(now + 60_000).toISOString(),
   };
   await mockBackend(page, world);
   let reads = 0;
@@ -469,9 +466,10 @@ test("an offer counts down, and at zero says it ended and refetches", async ({ p
     if (request.url().endsWith("/api/v1/activities/Game1abcde")) reads += 1;
   });
   await page.goto("/a/Game1abcde");
-  await expect(page.getByRole("timer")).toHaveText(/^0:0\d left to accept$/);
+  await expect(page.getByRole("timer")).toHaveText(/^[01]:\d{2} left to accept$/);
   await expect(page.getByRole("button", { name: "Accept spot" })).toBeVisible();
   const before = reads;
+  await page.clock.fastForward(60_000);
   // The server's expiry job has not run yet, so the refetch still says "offered": the page says
   // the offer ended and hides its buttons, and never guesses what happened next.
   await expect(page.getByText("This offer has ended. Checking your place…")).toBeVisible({
@@ -580,9 +578,13 @@ test("the host sees no buttons until T-W3.03; an unverified visitor gets the ver
     rsvpStatus: null,
   });
   await page.reload();
-  await expect(bar(page).getByText("Verify your email to join")).toBeVisible();
-  await page.getByRole("link", { name: "Verify your email" }).click();
+  const footer = bar(page);
+  await expect(footer.getByText("Verify your email to join")).toBeVisible();
+  const verify = footer.getByRole("link", { name: "Verify your email" });
+  await expect(verify).toHaveAttribute("href", "/verify-email");
+  await verify.click();
   await expect(page).toHaveURL(/\/verify-email$/);
+  await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible();
 });
 
 test("registration closed, cancelled and full each say so, with no disabled button", async ({

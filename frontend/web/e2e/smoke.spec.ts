@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { waitForFiniteAnimations } from "./animations";
 
 // Smoke test only: every API call is answered by page.route, so no backend is needed. Phase exit
 // journeys in docs/plans/web-roadmap.md run against the real backend (`make dev`).
@@ -48,14 +49,7 @@ for (const width of [375, 768, 1440]) {
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       // Let colour and opacity transitions finish, or axe measures a half-faded control.
-      await page.evaluate(() =>
-        Promise.all(
-          document
-            .getAnimations()
-            .filter((item) => item.effect?.getComputedTiming().endTime !== Infinity)
-            .map((item) => item.finished),
-        ),
-      );
+      await waitForFiniteAnimations(page);
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();

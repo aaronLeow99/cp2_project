@@ -89,3 +89,22 @@ formatter in CI. Carry the other review findings into the existing roadmap tasks
   scheduled acceptance changes.
 - Owner approved the create-replay policy: activity-lifetime key, 422 for a mismatched payload, and explicit
   handling of older local attempts whose original request has no recoverable identifier.
+
+## Browser regression follow-up
+
+- An early full run had seven failures. The account-switch test timed out while relying on a
+  browser history traversal and the stale cache window to trigger the old request. The current
+  test loads a different activity by link and waits for the intercepted request. Three failures
+  were incorrect literal assertions after a Windows encoding round trip changed the two middle
+  dots and the ellipsis.
+- The unverified visitor's verify link stayed on the activity URL. The 768 px login audit lost
+  its execution context during navigation. That run overlapped with source edits and used a
+  watched development server. The exact interruption for the verify link was not retained.
+  Playwright now owns an unwatched test server, and the verify test checks the scoped link
+  destination and the heading after navigation.
+- The 375 px sign-in errors audit rejected with AbortError because the animation wait required
+  each captured animation to finish. The wait now checks for running finite animations, including
+  when a transition is replaced or cancelled. The offer countdown test advances a browser clock.
+- Ran only those seven cases with one worker, `--repeat-each=20` and `--retries=0`.
+  Each passed 20/20. The test-only follow-up measured 221.37 kB gzip, compared with 221.36 kB
+  before the follow-up and 221.03 kB on main.

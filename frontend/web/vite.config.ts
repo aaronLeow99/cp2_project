@@ -10,6 +10,13 @@ const proxy = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { proxy, host: "localhost", port: 5173, strictPort: true },
+  server: {
+    proxy,
+    host: "localhost",
+    port: 5173,
+    strictPort: true,
+    // Browser tests need a stable page even when a local development file changes.
+    ...(process.env.GATHERX_E2E === "1" ? { watch: null, hmr: false } : {}),
+  },
   preview: { proxy },
 });
