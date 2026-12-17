@@ -53,6 +53,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Known issues
 
+- Until T-W8.07 adds the real-stack workflow to CI, rerun the [W3 real-stack journey](docs/plans/t-w3.06.md#run-the-local-browser-exit)
+  locally for every PR that changes RSVP, waitlisting, sharing or attendance, and record the
+  result in the PR description.
+
 - W3 review follow-ups still open: immediate token revocation for disabled or deleted accounts
   (T-W7.02), and server-approved research consent versions (T-W8.08). The other findings are assigned in the
   web roadmap's task acceptance criteria.
