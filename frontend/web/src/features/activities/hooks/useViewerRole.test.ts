@@ -1,31 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { viewerRole } from "./useViewerRole";
+import type { Schemas } from "../../../lib/api";
+import { viewerOf } from "./useViewerRole";
 
-const activity = { id: "activity-1", organiser_id: "host-1" };
-const rsvp = (status: string, offer_expires_at: string | null = null) =>
-  ({ status, offer_expires_at }) as Parameters<typeof viewerRole>[2];
+const rsvp = (status: Schemas["ViewerRsvp"]["status"], offer_expires_at: string | null = null) => ({
+  id: "rsvp-1",
+  status,
+  version: 3,
+  queued_at: "2026-12-18T02:00:00Z",
+  offer_expires_at,
+});
 
-describe("viewerRole", () => {
-  it("is the host when the session user created the activity, whatever the RSVP", () => {
-    expect(viewerRole(activity, "host-1", null)).toEqual({ kind: "host" });
-    expect(viewerRole(activity, "host-1", rsvp("confirmed"))).toEqual({ kind: "host" });
-  });
-
-  it("follows the viewer's own RSVP", () => {
-    expect(viewerRole(activity, "user-1", rsvp("confirmed"))).toEqual({ kind: "member" });
-    expect(viewerRole(activity, "user-1", rsvp("waitlisted"))).toEqual({ kind: "waitlisted" });
-    expect(viewerRole(activity, "user-1", rsvp("offered", "2026-12-19T10:30:00Z"))).toEqual({
-      kind: "offered",
-      until: "2026-12-19T10:30:00Z",
+describe("viewerOf", () => {
+  it("passes the server's role, actions and reason through", () => {
+    expect(
+      viewerOf({
+        viewer: { role: "host", actions: ["manage"], join_blocked: null, rsvp: rsvp("confirmed") },
+      }),
+    ).toEqual({
+      role: { kind: "host" },
+      actions: ["manage"],
+      joinBlocked: null,
+      rsvp: rsvp("confirmed"),
     });
+    expect(
+      viewerOf({
+        viewer: { role: "visitor", actions: [], join_blocked: "level", rsvp: null },
+      }),
+    ).toMatchObject({ role: { kind: "visitor" }, actions: [], joinBlocked: "level" });
   });
 
-  it.each(["cancelled", "expired", "withdrawn"])("a %s RSVP is a visitor", (status) => {
-    expect(viewerRole(activity, "user-1", rsvp(status))).toEqual({ kind: "visitor" });
+  it("an offer carries its deadline from the RSVP", () => {
+    const viewer = viewerOf({
+      viewer: {
+        role: "offered",
+        actions: ["accept_offer", "decline_offer"],
+        join_blocked: null,
+        rsvp: rsvp("offered", "2026-12-19T10:30:00Z"),
+      },
+    });
+    expect(viewer.role).toEqual({ kind: "offered", until: "2026-12-19T10:30:00Z" });
   });
 
-  it("is a visitor without an RSVP or a session", () => {
-    expect(viewerRole(activity, "user-1", null)).toEqual({ kind: "visitor" });
-    expect(viewerRole(activity, undefined, undefined)).toEqual({ kind: "visitor" });
+  it("without a viewer (no session) is a visitor who may do nothing", () => {
+    expect(viewerOf({ viewer: null })).toEqual({
+      role: { kind: "visitor" },
+      actions: [],
+      joinBlocked: null,
+      rsvp: null,
+    });
   });
 });

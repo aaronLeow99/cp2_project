@@ -57,12 +57,17 @@ export async function getActivity(reference: string): Promise<Activity | null> {
   return data;
 }
 
-/** The activity page reads one row and writes nothing, so it may refetch on focus. */
+/**
+ * One activity for its page. Seats and the viewer's place change while the page is open, and
+ * realtime updates arrive only in T-W4.02, so the page refetches whenever the window regains
+ * focus (T-W3.02).
+ */
 export function useActivity(reference: string) {
   return useQuery({
     queryKey: activityKeys.detail(reference),
     queryFn: () => getActivity(reference),
     staleTime: 30_000,
+    refetchOnWindowFocus: "always",
   });
 }
 
