@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 import { useSession } from "../../auth/api";
-import { privateKey } from "../../auth/session-cache";
+import { isCurrentAccount, privateKey } from "../../auth/session-cache";
 import type { Schemas } from "../../../lib/api";
 import {
   acceptOffer,
@@ -35,6 +35,7 @@ export function useRsvpAction(
   rsvp: Rsvp | null,
   attribution: JoinAttribution,
   newKey: () => string = () => crypto.randomUUID(),
+  inviteToken?: string,
 ) {
   const account = useSession().data?.id;
   const queryClient = useQueryClient();
@@ -69,7 +70,12 @@ export function useRsvpAction(
     mutationFn: (action: RsvpAction): Promise<RsvpView> => {
       if (action === "join")
         return keyed("join", (key) =>
-          joinActivity(activity.id, activity.version, key, attribution),
+          inviteToken
+            ? joinActivity(activity.id, activity.version, key, attribution, {
+                token: inviteToken,
+                checkSession: () => isCurrentAccount(queryClient, account),
+              })
+            : joinActivity(activity.id, activity.version, key, attribution),
         );
       if (!rsvp) return Promise.reject(new RsvpFailure("errors:rsvp.changed"));
       if (action === "accept")

@@ -159,6 +159,7 @@ test("the draft survives a reload, and a lost create reuses the original request
   await page.setViewportSize({ width: 768, height: 900 });
   await page.goto("/create");
   await fill(page);
+  await page.getByLabel("Visibility").selectOption("unlisted");
   await page.getByRole("button", { name: "Review activity" }).click();
   await page.getByRole("button", { name: "Publish activity" }).click();
   await expect(page.getByRole("dialog").getByRole("alert").first()).toBeVisible();
@@ -169,12 +170,14 @@ test("the draft survives a reload, and a lost create reuses the original request
   await page.reload();
   await expect(page.getByLabel("Activity name")).toHaveValue("Friday doubles");
   await expect(page.getByLabel("Address")).toHaveValue("1 Jalan SS2");
+  await expect(page.getByLabel("Visibility")).toHaveValue("unlisted");
   await page.getByRole("button", { name: "Review activity" }).click();
   if (screenshots)
     await page.screenshot({ path: `${screenshots}/04-create-retry.png`, fullPage: true });
   await page.getByRole("button", { name: "Publish activity" }).click();
   await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
   expect(calls.creates).toHaveLength(2);
+  expect(calls.creates[0]).toMatchObject({ visibility: "unlisted" });
   expect(calls.creates[0]).toEqual(calls.creates[1]);
   expect(calls.keys[0]).toBeTruthy();
   expect(calls.keys[0]).toEqual(calls.keys[1]);

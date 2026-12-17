@@ -4,6 +4,7 @@ import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useActivity, type Activity } from "../features/activities/api";
 import { useSession } from "../features/auth/api";
+import { InviteManager } from "../features/invites/InviteManager";
 import { ActivityEditor } from "../features/manage/components/ActivityEditor";
 import { Attendance } from "../features/manage/components/Attendance";
 import { CancelActivity, Roster } from "../features/manage/components/HostActions";
@@ -74,6 +75,7 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
           {canEdit && <TabsTrigger value="edit">{t("activity:manage.edit")}</TabsTrigger>}
           <TabsTrigger value="roster">{t("activity:manage.roster")}</TabsTrigger>
           <TabsTrigger value="attendance">{t("activity:manage.attendanceTab")}</TabsTrigger>
+          <TabsTrigger value="invites">{t("activity:invites.tab")}</TabsTrigger>
         </TabsList>
         {canEdit && (
           <TabsContent value="edit">
@@ -85,6 +87,13 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
         </TabsContent>
         <TabsContent value="attendance">
           <Attendance activity={activity} account={account} />
+        </TabsContent>
+        <TabsContent value="invites">
+          <InviteManager
+            activity={activity}
+            account={account}
+            beforeStart={published && !started}
+          />
         </TabsContent>
       </Tabs>
     </div>

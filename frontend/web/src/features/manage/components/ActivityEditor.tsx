@@ -12,6 +12,7 @@ import { useCategories, type Activity } from "../../activities/api";
 import { useVenues } from "../../create/api";
 import { IdeaAndPlace, SpotsAndFee } from "../../create/components/CreateFields";
 import { toInstant } from "../../create/publish";
+import { VisibilityField, VISIBILITIES } from "../../invites/VisibilityField";
 import { useRegions } from "../../onboarding/api";
 import { ManagementError, useManagement, type ActivityPatch } from "../api";
 
@@ -21,6 +22,7 @@ function valuesFor(activity: Activity): CreateValues {
     title: activity.title,
     description: activity.description ?? "",
     category_id: activity.category_id,
+    visibility: activity.visibility,
     date: start.slice(0, 10),
     start: start.slice(11),
     end: toLocalInput(activity.ends_at).slice(11),
@@ -49,7 +51,7 @@ export function ActivityEditor({ account, activity }: { account: string; activit
     defaultValues: defaults,
     resolver: zodResolver(createSchema(() => new Date(), toInstant, defaults)),
   });
-  const area = useWatch({ control: form.control, name: "area_id" });
+  const [area, visibility] = useWatch({ control: form.control, name: ["area_id", "visibility"] });
   const categories = useCategories();
   const regions = useRegions();
   const venues = useVenues(account, area);
@@ -77,6 +79,8 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         fee_minor_units: feeMinorUnits(values),
       };
       const patch: ActivityPatch = { version: base.version };
+      if (values.visibility && values.visibility !== base.visibility)
+        patch.visibility = values.visibility;
       for (const key of [
         "category_id",
         "title",
@@ -170,6 +174,16 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         categoryLocked={activity.status === "published"}
       />
       <SpotsAndFee form={form} locked={save.isPending} editing />
+      <VisibilityField
+        value={visibility ?? base.visibility}
+        disabled={save.isPending}
+        floor={
+          base.status === "draft"
+            ? 0
+            : VISIBILITIES.length - VISIBILITIES.indexOf(activity.visibility) - 1
+        }
+        onChange={(value) => form.setValue("visibility", value, { shouldDirty: true })}
+      />
       {save.error && !stale && (
         <p role="alert" className="text-sm text-danger">
           {t(errorKey(save.error, "activity:manage.failed"))}

@@ -17,6 +17,7 @@ const keys = {
 };
 
 const codes = {
+  ACTIVITY_VISIBILITY_CANNOT_NARROW: "activity:invites.widenOnly",
   STALE_ACTIVITY_VERSION: "activity:manage.stale",
   STALE_ATTENDANCE_VERSION: "activity:manage.staleAttendance",
   ACTIVITY_FEE_INCREASE: "activity:manage.noFeeIncrease",

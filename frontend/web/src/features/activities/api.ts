@@ -65,12 +65,12 @@ export async function getActivity(reference: string): Promise<Activity | null> {
  * realtime updates arrive only in T-W4.02, so the page refetches whenever the window regains
  * focus (T-W3.02).
  */
-export function useActivity(reference: string) {
+export function useActivity(reference: string, enabled = true) {
   const account = useSession().data?.id;
   return useQuery({
     queryKey: privateKey(account, ...activityKeys.detail(reference)),
     queryFn: () => getActivity(reference),
-    enabled: Boolean(account),
+    enabled: enabled && Boolean(account),
     staleTime: 30_000,
     refetchOnWindowFocus: "always",
   });

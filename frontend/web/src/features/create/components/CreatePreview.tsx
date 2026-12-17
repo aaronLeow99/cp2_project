@@ -131,7 +131,9 @@ export function CreateSummary({
           </div>
         ))}
       </dl>
-      <p className="text-sm text-text-muted">{t("activity:create.visibility")}</p>
+      <p className="text-sm text-text-muted">
+        {t(`activity:invites.${values.visibility ?? "public"}Hint`)}
+      </p>
     </div>
   );
 }
