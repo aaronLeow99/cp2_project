@@ -42,6 +42,7 @@ export function ActivityDetails({
   area,
   joined,
   titleAction,
+  memberContent,
   footer,
   now,
 }: {
@@ -53,6 +54,7 @@ export function ActivityDetails({
   joined: boolean;
   /** The viewer's place and actions (`RsvpPanel`), below the content across the page. */
   titleAction?: ReactNode;
+  memberContent?: ReactNode;
   footer: ReactNode;
   now: Date;
 }) {
@@ -178,6 +180,7 @@ export function ActivityDetails({
           <SidePanel activity={activity} joined={joined} />
         </aside>
       </div>
+      {memberContent}
       {footer}
     </article>
   );

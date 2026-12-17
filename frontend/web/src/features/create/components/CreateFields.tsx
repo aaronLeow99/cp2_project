@@ -33,7 +33,7 @@ function Field({
   children,
 }: {
   form: Form;
-  name: FieldPath<CreateValues>;
+  name: Extract<FieldPath<CreateValues>, keyof CreateValues>;
   label: string;
   hint?: string;
   className?: string;

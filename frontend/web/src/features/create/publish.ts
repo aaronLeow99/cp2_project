@@ -40,6 +40,7 @@ export function activityBody(values: CreateValues, venueId: string): Schemas["Ac
     venue_id: venueId,
     visibility: values.visibility ?? "public",
     payment_note: values.paid && note ? note : null,
+    ...(values.gear_items?.length ? { gear_items: values.gear_items } : {}),
   };
 }
 

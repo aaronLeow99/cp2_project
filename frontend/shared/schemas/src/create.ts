@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gearInputs } from "./gear";
 import { schemaMessages as m } from "./messages";
 
 /**
@@ -53,6 +54,7 @@ export const createValues = z.object({
   fee: z.string(),
   payment_note: z.string(),
   host_plays: z.boolean(),
+  gear_items: gearInputs.optional(),
 });
 export type CreateValues = z.infer<typeof createValues>;
 

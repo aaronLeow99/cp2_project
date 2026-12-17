@@ -1,4 +1,4 @@
-import { createValues, type CreateValues } from "@gatherx/schemas";
+import { createValues, gearInputs, type CreateValues } from "@gatherx/schemas";
 import type { Schemas } from "../../lib/api";
 import { DRAFT_PREFIX } from "./draft-keys";
 
@@ -24,6 +24,7 @@ export const EMPTY_VALUES: CreateValues = {
   fee: "",
   payment_note: "",
   host_plays: true,
+  gear_items: [],
 };
 
 /**
@@ -56,6 +57,7 @@ export function readDraft(user: string): LocalDraft | null {
     return {
       values: {
         ...(saved.values as CreateValues),
+        gear_items: gearInputs.safeParse(saved.values?.gear_items).data ?? [],
         visibility:
           createValues.shape.visibility.safeParse(saved.values?.visibility).data ?? "public",
       },
@@ -77,7 +79,7 @@ export function readDraft(user: string): LocalDraft | null {
 function hasAllFields(values: unknown): boolean {
   if (typeof values !== "object" || values === null) return false;
   return Object.keys(createValues.shape).every(
-    (field) => field === "visibility" || field in values,
+    (field) => field === "visibility" || field === "gear_items" || field in values,
   );
 }
 

@@ -94,6 +94,13 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
         await host.getByRole("radio", { name: "Paid", exact: true }).check();
         await host.getByLabel("Fee per person (RM)").fill("15");
         await host.getByLabel("Payment note", { exact: true }).fill(paymentNote);
+        const gear = host.getByRole("region", { name: "Gear checklist" });
+        await gear.getByLabel("Item name").fill("Indoor shoes");
+        await gear.getByRole("button", { name: "Add item" }).click();
+        await gear.getByLabel("Item name").fill("Spare net");
+        await gear.getByLabel("Item type").selectOption("shared");
+        await gear.getByRole("button", { name: "Add item" }).click();
+        await expect(gear.getByText("Spare net")).toBeVisible();
         await expect(host.getByRole("checkbox", { name: /I will play/ })).toBeChecked();
         await host.getByRole("button", { name: "Review activity" }).click();
         await host.getByRole("dialog").getByRole("button", { name: "Publish activity" }).click();
@@ -116,6 +123,14 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
       await expect(a.getByText(paymentNote, { exact: true })).toBeVisible();
     });
 
+    await test.step("A checks personal gear and claims the shared net", async () => {
+      const gear = a.getByRole("region", { name: "Gear checklist" });
+      await gear.getByRole("checkbox", { name: "Check Indoor shoes", exact: true }).click();
+      await expect(gear.getByRole("checkbox", { name: "Uncheck Indoor shoes" })).toBeChecked();
+      await gear.getByRole("button", { name: "Claim", exact: true }).click();
+      await expect(gear.getByText("Claimed by W3 Player A")).toBeVisible();
+    });
+
     await test.step("B sees a full activity, joins the waitlist and gets position one", async () => {
       await b.goto(activityPath);
       await signIn(b, email("b"), password);
@@ -124,6 +139,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
       await place(b).getByRole("button", { name: "Join waitlist" }).click();
       await expect(place(b).getByText(/You're on the waitlist . #1/)).toBeVisible();
       await expectPrivateFieldsHidden(b);
+      await expect(b.getByRole("region", { name: "Gear checklist" })).toHaveCount(0);
     });
 
     await test.step("A withdraws and B receives the offered seat", async () => {
@@ -132,6 +148,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
       await leave.getByRole("button", { name: "Leave activity" }).click();
       await expect(place(a).getByRole("button", { name: "Join waitlist" })).toBeVisible();
       await expectPrivateFieldsHidden(a);
+      await expect(a.getByRole("region", { name: "Gear checklist" })).toHaveCount(0);
       await b.reload();
       await expect(place(b).getByText("A spot is yours to claim")).toBeVisible();
       await expect(b.getByText(address, { exact: true })).toBeVisible();
@@ -143,6 +160,13 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
       await expect(place(b).getByRole("button", { name: "Leave activity" })).toBeVisible();
       await expect(b.getByText("2 / 2 going")).toBeVisible();
       await expect(b.getByText(paymentNote, { exact: true })).toBeVisible();
+    });
+
+    await test.step("B reclaims the net before the RSVP cleanup worker runs", async () => {
+      const gear = b.getByRole("region", { name: "Gear checklist" });
+      await expect(gear.getByRole("checkbox", { name: "Check Indoor shoes" })).not.toBeChecked();
+      await gear.getByRole("button", { name: "Claim", exact: true }).click();
+      await expect(gear.getByText("Claimed by W3 Player B")).toBeVisible();
     });
 
     const shareUrl =
@@ -165,6 +189,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
       await expect(guest.getByRole("heading", { name: title })).toBeVisible();
       await expect(guest.getByText("2 / 3 going")).toBeVisible();
       await expectPrivateFieldsHidden(guest);
+      await expect(guest.getByText("Spare net")).toHaveCount(0);
       await guest.getByRole("link", { name: "Create an account" }).click();
       await expect(guest.getByRole("heading", { name: "Create your account" })).toBeVisible();
       await guest.getByLabel("Display name").fill(guestName);
