@@ -182,7 +182,12 @@ function CardSamples({ theme }: { theme: "light" | "dark" }) {
       <h3 className="font-display text-lg font-semibold">{theme}</h3>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-4">
         {CARD_SAMPLES.map(({ activity, category }) => (
-          <ActivityCard key={activity.id} activity={activity} category={category} />
+          <ActivityCard
+            key={activity.id}
+            activity={activity}
+            category={category}
+            areaName="Cheras"
+          />
         ))}
       </div>
     </div>

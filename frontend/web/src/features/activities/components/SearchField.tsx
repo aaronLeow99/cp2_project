@@ -18,7 +18,7 @@ export function SearchField({
   defaultValue?: string;
   /** The trimmed term; may be empty or too short, the search page explains. */
   onSearch: (term: string) => void;
-  /** Sizing from the caller's layout (For You sits it in a wrapping row). */
+  /** Sizing from the caller's layout. */
   className?: string;
 }) {
   const { t } = useAppTranslation();

@@ -151,6 +151,27 @@ test("For You shows picks and a pinned section, and reports views", async ({ pag
   expect(events[0].headers()["x-csrf-token"]).toBe("e2e");
 });
 
+test("phone search and home area are in one row, and cards show their own area", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const homeArea = page.getByRole("link", { name: /Kuala Lumpur.*Cheras/ });
+  await expect(homeArea.getByText("Cheras", { exact: true })).toBeVisible();
+  const input = page.getByRole("searchbox", { name: "Search", exact: true });
+  await expect(input).toBeVisible();
+  const inputBox = (await input.boundingBox())!;
+  const areaBox = (await homeArea.boundingBox())!;
+  expect(inputBox.x + inputBox.width).toBeLessThan(areaBox.x);
+  expect(inputBox.y).toBe(areaBox.y);
+  await expect(
+    page
+      .getByRole("region", { name: "Picked for you" })
+      .getByRole("link", { name: /Friday night futsal/ }),
+  ).toContainText("Cheras");
+});
+
 test("a click on a picked card is sent before the page moves on", async ({ page }) => {
   const events = await mockBackend(page);
   await page.goto("/");

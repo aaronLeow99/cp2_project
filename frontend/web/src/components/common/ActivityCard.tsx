@@ -15,7 +15,7 @@ type Category = Schemas["CategoryView"];
 /**
  * ActivityCard (web_architecture section 10, layout sample For You). A 16:10 cover in the
  * category's tint with the category icon and name (D-14: the tint never identifies a category
- * alone), the price, seats and start time; title and day below. The whole card is one link to
+ * alone), the price, seats and start time; title, day and area below. The whole card is one link to
  * /a/:slug; its accessible name is its visible text, in reading order (WCAG 2.5.3). `onOpen` runs
  * when the link is activated (For You records the click). `state` is the link's history state
  * (where the page was opened from, for join attribution). `tag` marks an activity the viewer hosts
@@ -24,6 +24,7 @@ type Category = Schemas["CategoryView"];
 export function ActivityCard({
   activity,
   category,
+  areaName,
   onOpen,
   state,
   tag,
@@ -31,6 +32,7 @@ export function ActivityCard({
 }: {
   activity: Activity;
   category: Category | undefined;
+  areaName?: string;
   onOpen?: () => void;
   state?: unknown;
   tag?: "hosting" | "member";
@@ -93,7 +95,10 @@ export function ActivityCard({
         <h3 className="line-clamp-2 text-base leading-snug font-semibold text-text">
           {activity.title}
         </h3>
-        <div className="text-sm text-text-muted">{day}</div>
+        <div className="text-sm text-text-muted">
+          <div>{day}</div>
+          {areaName && <div className="break-words">{areaName}</div>}
+        </div>
       </div>
     </Link>
   );

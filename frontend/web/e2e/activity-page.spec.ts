@@ -624,22 +624,35 @@ test("the fee line: paid shows it after joining, free says no fee", async ({ pag
   await expect(bar(page).getByText("Free", { exact: true })).toBeVisible();
 });
 
-test("on phone the bar floats above the nav and the page can scroll clear of it", async ({
-  page,
-}) => {
+test("the 375px RSVP bar sits in one row and leaves the final fact clear", async ({ page }) => {
   await mockBackend(page, VISITOR);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/a/Game1abcde");
-  const box = await bar(page).boundingBox();
-  const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
-  expect(box && nav).toBeTruthy();
-  // Above the bottom nav, not over it.
-  expect(box!.y + box!.height).toBeLessThanOrEqual(nav!.y + 1);
-  // Scrolled to the end, the host line (the last of the page) sits above the bar.
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const host = await page.getByText("Mei Ling").boundingBox();
-  expect(host!.y + host!.height).toBeLessThanOrEqual(box!.y);
+
+  const summary = bar(page).getByText("5 spots left", { exact: false });
+  const join = bar(page).getByRole("button", { name: "Join activity" });
+  await expect(join).toBeVisible();
+  const summaryBox = (await summary.boundingBox())!;
+  const buttonBox = (await join.boundingBox())!;
+  expect(summaryBox.x + summaryBox.width).toBeLessThan(buttonBox.x);
+  expect(summaryBox.y).toBeLessThan(buttonBox.y + buttonBox.height);
+  expect(summaryBox.y + summaryBox.height).toBeGreaterThan(buttonBox.y);
+
+  const actualBar = (await bar(page).boundingBox())!;
+  const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+  expect(actualBar.y + actualBar.height).toBeLessThanOrEqual(nav.y);
+  await expectFinalFactAboveBar(page);
 });
+
+async function expectFinalFactAboveBar(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const lastFact = page.getByText("Needs 1 more to go ahead", { exact: true });
+  const box = (await lastFact.boundingBox())!;
+  const actualBar = (await bar(page).boundingBox())!;
+  const header = (await page.getByRole("banner").boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+  expect(box.y + box.height).toBeLessThanOrEqual(actualBar.y);
+}
 
 const OFFERED: World = {
   role: "offered",
@@ -647,6 +660,20 @@ const OFFERED: World = {
   rsvpStatus: "offered",
   offerUntil: "2099-12-19T11:00:00Z",
 };
+
+test("the two offer actions wrap and the last fact still scrolls above the bar", async ({
+  page,
+}) => {
+  await mockBackend(page, OFFERED);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/a/Game1abcde");
+  const summary = bar(page).getByText("A spot is yours to claim", { exact: true });
+  const accept = bar(page).getByRole("button", { name: "Accept spot" });
+  await expect(accept).toBeVisible();
+  const summaryBox = (await summary.boundingBox())!;
+  expect((await accept.boundingBox())!.y).toBeGreaterThan(summaryBox.y + summaryBox.height);
+  await expectFinalFactAboveBar(page);
+});
 
 for (const width of [375, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {

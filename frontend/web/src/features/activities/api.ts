@@ -1,9 +1,11 @@
 import { resources } from "@gatherx/i18n";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { api, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
 import { useSession } from "../auth/api";
 import { privateKey } from "../auth/session-cache";
+import { useRegions } from "../onboarding/api";
 
 export type Category = Schemas["CategoryView"];
 /** A category code with a display name in the `categories` i18n namespace. */
@@ -21,6 +23,15 @@ export async function listCategories(): Promise<Category[]> {
 /** Categories rarely change: one fetch per hour is enough (the API caches for an hour too). */
 export function useCategories() {
   return useQuery({ queryKey: categoryKeys.all, queryFn: listCategories, staleTime: 3_600_000 });
+}
+
+/** Resolve a card's area ID using the public region catalogue (INV-20). */
+export function useActivityAreaNames() {
+  const { data } = useRegions();
+  return useMemo(
+    () => new Map(data?.filter(({ level }) => level === "area").map(({ id, name }) => [id, name])),
+    [data],
+  );
 }
 
 /** Whether the code has a translated display name; otherwise show the API's English `name`. */
