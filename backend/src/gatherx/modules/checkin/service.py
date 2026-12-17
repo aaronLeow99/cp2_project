@@ -34,10 +34,20 @@ def _deadline(activity: activities.RsvpActivity) -> datetime:
     return activity.ends_at + _VERIFICATION_WINDOW
 
 
-def _verification_open(activity: activities.RsvpActivity, now: datetime) -> bool:
-    return activity.status == ActivityStatus.PUBLISHED and activity.ends_at <= now < _deadline(
-        activity
+def can_cancel_after_start(
+    session: Session, activity: activities.RsvpActivity, now: datetime
+) -> bool:
+    return _verification_open_at_deadline(activity, now) and not repository.has_evidence(
+        session, rsvps.booking_ids(activity.id)
     )
+
+
+def _verification_open_at_deadline(activity: activities.RsvpActivity, now: datetime) -> bool:
+    return activity.status == ActivityStatus.PUBLISHED and now < _deadline(activity)
+
+
+def _verification_open(activity: activities.RsvpActivity, now: datetime) -> bool:
+    return activity.ends_at <= now and _verification_open_at_deadline(activity, now)
 
 
 def _record_labels(
@@ -187,24 +197,35 @@ def schedule_activity(
     if current.status != ActivityStatus.PUBLISHED:
         return
     if previous.status == ActivityStatus.PUBLISHED:
-        if previous.time_range == current.time_range:
+        if previous.schedule_version == current.schedule_version:
             return
-        ids = {row.id for row in rsvps.attendance_bookings(session, current.id)}
-        if repository.latest_labels(session, ids):
-            raise AttendanceAlreadyRecorded
+        if previous.time_range != current.time_range:
+            ids = {row.id for row in rsvps.attendance_bookings(session, current.id)}
+            if repository.latest_labels(session, ids):
+                raise AttendanceAlreadyRecorded
         repository.cancel_finalisation(session, current.id)
     repository.schedule_finalisation(
         session, current.id, current.schedule_version, _deadline(current)
     )
 
 
-def finalise(session: Session, activity_id: UUID, scheduled_for: datetime, request_id: str) -> None:
+def finalise(
+    session: Session,
+    activity_id: UUID,
+    scheduled_for: datetime,
+    request_id: str,
+    *,
+    schedule_version: int,
+) -> None:
     with session.begin():
         activity = activities.lock_for_rsvp(session, activity_id)
         now = datetime.now(UTC)
-        if activity.status != ActivityStatus.PUBLISHED or scheduled_for != _deadline(activity):
-            return
-        if now < scheduled_for:
+        if (
+            activity.status != ActivityStatus.PUBLISHED
+            or activity.schedule_version != schedule_version
+            or scheduled_for != _deadline(activity)
+            or now < scheduled_for
+        ):
             return
         ids = {
             row.id

@@ -215,15 +215,14 @@ describe("ActivityRoute", () => {
     expect(within(bar).getByRole("button", { name: "Leave activity" })).toBeInTheDocument();
   });
 
-  it("tells the host they are hosting, with no action and the bar kept in the page", async () => {
+  it("shows Manage to the host and keeps the bar in the page", async () => {
     backend({
       body: activity({ member: true, viewer: viewer("host", ["manage"], "confirmed") }),
     });
     renderPage();
     const bar = await screen.findByRole("region", { name: "Your place" });
     expect(await within(bar).findByText("You are hosting")).toBeInTheDocument();
-    // Manage is hidden until T-W3.03; the host's bar never floats on phones.
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(within(bar).getByRole("link", { name: "Manage" })).toBeInTheDocument();
     expect(bar.className).not.toMatch(/fixed/);
     // A host with no payment note gets no "after you join" hint.
     expect(screen.queryByText("Payment details appear after you join.")).not.toBeInTheDocument();

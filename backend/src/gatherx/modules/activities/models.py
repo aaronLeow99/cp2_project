@@ -125,6 +125,8 @@ class Activity(Base):
     create_key: Mapped[str | None] = mapped_column(String(128))
     create_fingerprint: Mapped[str | None] = mapped_column(CHAR(64))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancellation_reason: Mapped[str | None] = mapped_column(Text)
+    cancelled_after_start: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
     @property
     def starts_at(self) -> datetime:

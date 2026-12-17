@@ -74,8 +74,11 @@ export function useVenues(user: string, area: string) {
 }
 
 /** Returns the user's venue with this name in the area, or a new one (owner decision 1). */
-export function createVenue(body: Schemas["VenueCreate"]): Promise<Venue> {
-  return browserMutation((headers) => send(() => api.POST("/api/v1/venues", { headers, body })));
+export function createVenue(body: Schemas["VenueCreate"], canSend?: () => boolean): Promise<Venue> {
+  return browserMutation((headers) => {
+    if (canSend && !canSend()) throw new CreateFailure("activity:create.failed");
+    return send(() => api.POST("/api/v1/venues", { headers, body }));
+  });
 }
 
 export function createDraft(body: Schemas["ActivityCreate"], key: string): Promise<Activity> {

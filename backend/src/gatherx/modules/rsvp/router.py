@@ -104,3 +104,19 @@ def cancel_rsvp(
 ) -> RsvpView:
     response.headers["Cache-Control"] = "no-store"
     return service.cancel(session, rsvp_id, user_id, data.version, request.state.request_id)
+
+
+@router.post("/activities/{activity_id}/rsvps/{rsvp_id}/remove")
+def remove_rsvp(
+    activity_id: UUID,
+    rsvp_id: UUID,
+    data: RsvpVersion,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    user_id: UserId,
+) -> RsvpView:
+    response.headers["Cache-Control"] = "no-store"
+    return service.remove_by_host(
+        session, activity_id, rsvp_id, user_id, data.version, request.state.request_id
+    )

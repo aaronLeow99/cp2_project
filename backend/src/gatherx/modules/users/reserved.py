@@ -30,6 +30,7 @@ RESERVED_USERNAMES = frozenset(
         "explore",
         "forgot_password",
         "history",
+        "hosted",
         "login",
         "media",
         "notifications",

@@ -55,6 +55,7 @@ class PersonalRsvpPage(BaseModel):
 
 class RosterEntry(RsvpView):
     display_name: str
+    is_organiser: bool = False
 
 
 class RosterPage(BaseModel):

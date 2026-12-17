@@ -38,9 +38,16 @@ def _scheduled_rsvp_job(claim: Claim) -> None:
 def _scheduled_job(claim: Claim) -> None:
     if claim.kind == "label_finalise":
         activity_id = UUID(str(claim.payload["activity_id"]))
+        key_activity, kind, version = claim.key.split(":")
+        if UUID(key_activity) != activity_id or kind != claim.kind or not version.startswith("v"):
+            raise ValueError("Unexpected attendance task key")
         with Session(get_engine()) as session:
             attendance_service.finalise(
-                session, activity_id, claim.occurred_at, claim.correlation_id
+                session,
+                activity_id,
+                claim.occurred_at,
+                claim.correlation_id,
+                schedule_version=int(version[1:]),
             )
     else:
         _scheduled_rsvp_job(claim)

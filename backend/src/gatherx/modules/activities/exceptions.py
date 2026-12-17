@@ -25,6 +25,17 @@ class StaleActivityVersion(ApiError):
     message = "The activity changed. Reload it before trying again."
 
 
+class ActivityFeeIncrease(InvalidActivity):
+    code = "ACTIVITY_FEE_INCREASE"
+    message = "The fee cannot increase after a participant confirms."
+
+
+class CancellationNotAllowed(ApiError):
+    status = 409
+    code = "ACTIVITY_CANCELLATION_NOT_ALLOWED"
+    message = "This activity can no longer be cancelled."
+
+
 class ActivityCancelled(ApiError):
     status = 409
     code = "ACTIVITY_CANCELLED"

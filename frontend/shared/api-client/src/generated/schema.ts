@@ -110,6 +110,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activities/{activity_id}/rsvps/{rsvp_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Rsvp */
+        post: operations["remove_rsvp_api_v1_activities__activity_id__rsvps__rsvp_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -743,6 +760,8 @@ export interface components {
         ActivityStatus: "draft" | "published" | "cancelled" | "completed";
         /** ActivityView */
         ActivityView: {
+            /** Cancellation Reason */
+            cancellation_reason?: string | null;
             /** Cancelled At */
             cancelled_at: string | null;
             /**
@@ -885,6 +904,18 @@ export interface components {
         AttendanceResult: {
             /** Updated */
             updated: number;
+        };
+        /** CancelRequest */
+        CancelRequest: {
+            /**
+             * No Activity Held
+             * @default false
+             */
+            no_activity_held: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Version */
+            version: number;
         };
         /** CategoryList */
         CategoryList: {
@@ -1360,6 +1391,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Organiser
+             * @default false
+             */
+            is_organiser: boolean;
             /** Offer Expires At */
             offer_expires_at: string | null;
             /**
@@ -1542,11 +1578,6 @@ export interface components {
              * Format: uuid
              */
             rsvp_id: string;
-        };
-        /** VersionRequest */
-        VersionRequest: {
-            /** Version */
-            version: number;
         };
         /**
          * ViewerAction
@@ -2053,7 +2084,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VersionRequest"];
+                "application/json": components["schemas"]["CancelRequest"];
             };
         };
         responses: {
@@ -2300,6 +2331,87 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RsvpView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    remove_rsvp_api_v1_activities__activity_id__rsvps__rsvp_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+                rsvp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RsvpVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

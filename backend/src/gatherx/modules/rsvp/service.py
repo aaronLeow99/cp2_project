@@ -33,6 +33,7 @@ from gatherx.modules.rsvp.exceptions import (
     HostCannotLeave,
     IdempotencyConflict,
     InvalidRsvpTransition,
+    RsvpBlockedByOrganiser,
     RsvpNotEligible,
     RsvpNotFound,
     RsvpTimeConflict,
@@ -308,6 +309,8 @@ def join(
         rsvp = repository.get_by_activity_user(session, activity_id, user_id)
         # The activity's current host always holds a host seat (INV-26), however it was booked.
         host = is_activity_owner(session, activity.id, user_id)
+        if rsvp is not None and rsvp.cancellation_reason == "removed_by_host":
+            raise RsvpBlockedByOrganiser
         previous = RsvpStatus(rsvp.status) if rsvp is not None else None
         status = join_status(
             previous,
@@ -400,6 +403,39 @@ def cancel(
         if promote:
             _lock_waitlist(session, activity)
         _change(session, rsvp, RsvpEvent.CANCEL, now, request_id, actor=user_id)
+        if promote:
+            _promote(session, activity, now, request_id)
+        return RsvpView.model_validate(rsvp)
+
+
+@retry_on_deadlock
+def remove_by_host(
+    session: Session, activity_id: UUID, rsvp_id: UUID, host_id: UUID, version: int, request_id: str
+) -> RsvpView:
+    with _transaction(session):
+        activity = lock_for_rsvp(session, activity_id)
+        require_roster_access(session, activity_id, host_id, held_rsvp)
+        rsvp = session.get(Rsvp, rsvp_id, populate_existing=True)
+        if rsvp is None or rsvp.activity_id != activity_id:
+            raise RsvpNotFound
+        if rsvp.is_organiser or rsvp.user_id == host_id:
+            raise HostCannotLeave
+        _published(activity)
+        now = datetime.now(UTC)
+        if now >= activity.starts_at or rsvp.version != version:
+            raise InvalidRsvpTransition
+        promote = rsvp.status in OCCUPIED
+        if promote:
+            _lock_waitlist(session, activity)
+        _change(
+            session,
+            rsvp,
+            RsvpEvent.WITHDRAW,
+            now,
+            request_id,
+            actor=host_id,
+            reason="removed_by_host",
+        )
         if promote:
             _promote(session, activity, now, request_id)
         return RsvpView.model_validate(rsvp)
@@ -598,6 +634,18 @@ def seat_counts(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tu
     return repository.counts_for(session, activity_ids)
 
 
+def confirmed_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return repository.confirmed_activities(user_id)
+
+
+def booking_ids(activity_id: UUID) -> Select[tuple[UUID]]:
+    return repository.booking_ids(activity_id)
+
+
+def has_confirmed_participant(session: Session, activity_id: UUID) -> bool:
+    return repository.has_confirmed_participant(session, activity_id)
+
+
 def venue_member_activities(user_id: UUID) -> Select[tuple[UUID]]:
     return repository.venue_member_activities(user_id)
 
@@ -727,7 +775,9 @@ def roster(
         names = get_display_names(session, {row.user_id for row in rows})
         items = [
             RosterEntry(
-                **RsvpView.model_validate(row).model_dump(), display_name=names[row.user_id]
+                **RsvpView.model_validate(row).model_dump(),
+                display_name=names[row.user_id],
+                is_organiser=row.is_organiser,
             )
             for row in rows
         ]

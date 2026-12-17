@@ -24,6 +24,34 @@ from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHist
 from gatherx.modules.rsvp.state_machine import ACTIVE, OCCUPIED, RsvpStatus
 
 
+def confirmed_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return select(Rsvp.activity_id).where(
+        Rsvp.user_id == user_id, Rsvp.status == RsvpStatus.CONFIRMED
+    )
+
+
+def booking_ids(activity_id: UUID) -> Select[tuple[UUID]]:
+    return select(Rsvp.id).where(Rsvp.activity_id == activity_id)
+
+
+def has_confirmed_participant(session: Session, activity_id: UUID) -> bool:
+    confirmed = select(Rsvp.id).where(
+        Rsvp.activity_id == activity_id,
+        Rsvp.is_organiser.is_(False),
+        or_(
+            Rsvp.status == RsvpStatus.CONFIRMED,
+            Rsvp.confirmed_at.is_not(None),
+            select(RsvpStatusHistory.id)
+            .where(
+                RsvpStatusHistory.rsvp_id == Rsvp.id,
+                RsvpStatusHistory.to_status == RsvpStatus.CONFIRMED,
+            )
+            .exists(),
+        ),
+    )
+    return bool(session.scalar(select(confirmed.exists())))
+
+
 def venue_member_activities(user_id: UUID) -> Select[tuple[UUID]]:
     """Access ends at the offer deadline, independently of the expiry worker."""
     return select(Rsvp.activity_id).where(
@@ -205,7 +233,11 @@ def attendance_bookings(
 ) -> list[tuple[UUID, UUID]]:
     query = (
         select(Rsvp.id, Rsvp.user_id)
-        .where(Rsvp.activity_id == activity_id, Rsvp.is_organiser.is_(False))
+        .where(
+            Rsvp.activity_id == activity_id,
+            Rsvp.is_organiser.is_(False),
+            Rsvp.cancellation_reason.is_distinct_from("removed_by_host"),
+        )
         .order_by(Rsvp.id)
     )
     if cutoff is not None:

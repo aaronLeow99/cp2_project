@@ -31,6 +31,7 @@ export function isCategoryCode(code: string): code is CategoryCode {
 export type Activity = Schemas["ActivityView"];
 /** The filters a For You list sends; the cursor and page size are added per page. */
 export interface ActivityFilters {
+  mine?: boolean;
   category_id?: string;
   area_id?: string;
   /** Title search (Search page); 2 to 80 characters. */

@@ -95,7 +95,20 @@ export function formatTimeRange(
 
 /** The value for an <input type="datetime-local"> showing `value` in `zone`. */
 export function toLocalInput(value: Instant, zone = APP_TIME_ZONE): string {
-  return show(value, "yyyy-MM-dd'T'HH:mm", "en", zone);
+  const date = typeof value === "string" ? parseISO(value) : value;
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const { year, month, day, hour, minute } = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
+  return `${year}-${month}-${day}T${hour}:${minute}`;
 }
 
 const LOCAL_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;

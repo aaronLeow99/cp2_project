@@ -1,9 +1,10 @@
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, Float, Select, func, literal, select, tuple_
+from sqlalchemy import BigInteger, DateTime, Float, Select, case, func, literal, select, tuple_
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -11,7 +12,16 @@ from sqlalchemy.orm import Session
 from gatherx.modules.activities.models import Activity, Category, Venue
 from gatherx.modules.activities.schemas import ActivitySearch, PriceFilter
 
-type ActivityRecord = tuple[Activity, Venue, float, float]
+type ActivityRecord = tuple[Activity, Venue, float | None, float | None, str | None, str | None]
+
+
+@dataclass(frozen=True)
+class ActivityAccess:
+    viewer_id: UUID
+    live_seats: Select[tuple[UUID]] | None = None
+    confirmed_seats: Select[tuple[UUID]] | None = None
+
+
 type ActivityCursor = tuple[datetime, UUID]
 
 _VENUE_NAME_INDEX = "uq_venues_creator_area_name"
@@ -127,27 +137,47 @@ def booking_details(session: Session, ids: set[UUID]) -> dict[UUID, tuple[str, d
     return {activity.id: (activity.title, activity.starts_at) for activity in activities}
 
 
-def _activity_view() -> Select[ActivityRecord]:
+def _activity_view(access: ActivityAccess | None = None) -> Select[ActivityRecord]:
+    host = Activity.organiser_id == access.viewer_id if access else literal(False)
+    exact = host
+    payment = host
+    if access and access.live_seats is not None:
+        exact = host | Activity.id.in_(access.live_seats)
+    if access and access.confirmed_seats is not None:
+        payment = host | Activity.id.in_(access.confirmed_seats)
     geometry = func.geometry(Venue.location)
-    latitude = func.ST_Y(geometry, type_=Float)
-    longitude = func.ST_X(geometry, type_=Float)
-    return select(Activity, Venue, latitude, longitude).join(Venue, Activity.venue_id == Venue.id)
-
-
-def read_activity(session: Session, activity_id: UUID) -> ActivityRecord | None:
     return (
-        session.execute(_activity_view().where(Activity.id == activity_id)).tuples().one_or_none()
+        select(
+            Activity,
+            Venue,
+            case((exact, func.ST_Y(geometry, type_=Float))),
+            case((exact, func.ST_X(geometry, type_=Float))),
+            case((exact, Venue.address)),
+            case((payment, Activity.payment_note)),
+        )
+        .join(Venue, Activity.venue_id == Venue.id)
+        .execution_options(populate_existing=True)
     )
 
 
-def read_activity_by_slug(session: Session, slug: str) -> ActivityRecord | None:
-    return (
-        session.execute(_activity_view().where(Activity.public_slug == slug)).tuples().one_or_none()
-    )
+def read_activity(
+    session: Session, activity_id: UUID, access: ActivityAccess
+) -> ActivityRecord | None:
+    query = _activity_view(access).where(Activity.id == activity_id)
+    return session.execute(query).tuples().one_or_none()
 
 
-def read_activities(session: Session, ids: Sequence[UUID]) -> list[ActivityRecord]:
-    return list(session.execute(_activity_view().where(Activity.id.in_(ids))).tuples())
+def read_activity_by_slug(
+    session: Session, slug: str, access: ActivityAccess
+) -> ActivityRecord | None:
+    query = _activity_view(access).where(Activity.public_slug == slug)
+    return session.execute(query).tuples().one_or_none()
+
+
+def read_activities(
+    session: Session, ids: Sequence[UUID], access: ActivityAccess
+) -> list[ActivityRecord]:
+    return list(session.execute(_activity_view(access).where(Activity.id.in_(ids))).tuples())
 
 
 def recommendation_candidates(
@@ -195,20 +225,20 @@ def _escape_like(text: str) -> str:
 def search_activities(
     session: Session,
     filters: ActivitySearch,
-    owner_id: UUID | None,
+    access: ActivityAccess,
     after: ActivityCursor | None,
     area_ids: list[UUID] | None = None,
 ) -> list[ActivityRecord]:
     start = func.lower(Activity.time_range)
-    query = _activity_view()
-    if owner_id is None:
+    query = _activity_view(access)
+    if not filters.mine:
         query = query.where(
             Activity.status == "published",
             Activity.visibility == "public",
             start > datetime.now(UTC),
         )
     else:
-        query = query.where(Activity.organiser_id == owner_id)
+        query = query.where(Activity.organiser_id == access.viewer_id)
     if filters.category_id is not None:
         query = query.where(Activity.category_id == filters.category_id)
     if area_ids is not None:

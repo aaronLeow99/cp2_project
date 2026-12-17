@@ -3,7 +3,7 @@ import os
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from secrets import token_urlsafe
 from threading import Event, local
 from uuid import UUID, uuid4
@@ -19,13 +19,21 @@ from sqlalchemy.orm import Session
 from structlog.testing import capture_logs
 
 from gatherx.core.database import get_engine
+from gatherx.core.errors import ApiError
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.modules.activities import repository as activities_repository
 from gatherx.modules.activities import service as activities_service
 from gatherx.modules.activities.models import Activity, Category, Venue
-from gatherx.modules.activities.schemas import ActivityPatch
+from gatherx.modules.activities.schemas import (
+    ActivityPatch,
+    ActivityStatus,
+    ActivityView,
+    CancelRequest,
+)
 from gatherx.modules.checkin import service as checkin_service
+from gatherx.modules.checkin.models import AttendanceLabel
+from gatherx.modules.checkin.schemas import MarkRemainingPresent
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp import repository, service
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
@@ -585,3 +593,217 @@ def test_simultaneous_leaves_promote_the_waitlist_in_queue_order(
         "offered",
         "waitlisted",
     ]
+
+
+@pytest.mark.parametrize("grant", [True, False])
+def test_inv20_venue_and_address_permission_share_a_snapshot(
+    activities: Activities, monkeypatch: pytest.MonkeyPatch, grant: bool
+) -> None:
+    activity_id = activities.ids[0]
+    user_id = activities.users[1]
+    next_venue = uuid4()
+    with Session(get_engine()) as session, session.begin():
+        current = session.get_one(Activity, activity_id)
+        original = current.venue_id
+        area = session.get_one(Venue, original).area_id
+        session.add(
+            Venue(
+                id=next_venue,
+                name="Changed venue",
+                address="New private address",
+                area_id=area,
+                location="SRID=4326;POINT(102 4)",
+                created_by=activities.users[0],
+            )
+        )
+
+    if not grant:
+        with Session(get_engine()) as session:
+            service.join(session, activity_id, user_id, 1, "before-revoke", "snapshot")
+
+    selected, committed = Event(), Event()
+    read_activity = activities_repository.read_activity
+
+    def pause(
+        session: Session, id_: UUID, access: activities_repository.ActivityAccess
+    ) -> activities_repository.ActivityRecord | None:
+        record = read_activity(session, id_, access)
+        if access.viewer_id == user_id:
+            selected.set()
+            assert committed.wait(10)
+        return record
+
+    def detail() -> ActivityView:
+        with Session(get_engine()) as session:
+            return activities_service.get_activity(
+                session, user_id, str(activity_id), app.state.activity_rsvp_hooks
+            )
+
+    monkeypatch.setattr(activities_repository, "read_activity", pause)
+    try:
+        with ThreadPoolExecutor(1) as pool:
+            before = pool.submit(detail)
+            try:
+                assert selected.wait(10)
+                with Session(get_engine()) as session, session.begin():
+                    current = session.get_one(Activity, activity_id)
+                    current.venue_id = next_venue
+                    seat = repository.get_by_activity_user(session, activity_id, user_id)
+                    if grant:
+                        now = datetime.now(UTC)
+                        session.add(
+                            Rsvp(
+                                id=uuid4(),
+                                activity_id=activity_id,
+                                user_id=user_id,
+                                status="confirmed",
+                                version=1,
+                                time_range=current.time_range,
+                                confirmed_at=now,
+                                queued_at=now,
+                            )
+                        )
+                    else:
+                        assert seat is not None
+                        seat.status = "withdrawn"
+            finally:
+                committed.set()
+            old = before.result(10).venue
+        new = detail().venue
+        assert (old.id, old.address, old.location_precision) == (
+            original,
+            None if grant else "Test",
+            "area" if grant else "exact",
+        )
+        assert (new.id, new.address, new.location_precision) == (
+            next_venue,
+            "New private address" if grant else None,
+            "exact" if grant else "area",
+        )
+        assert bool(old.maps_url) is not grant
+        assert bool(new.maps_url) is grant
+        assert ((new.latitude, new.longitude) == (4.0, 102.0)) is grant
+    finally:
+        with Session(get_engine()) as session, session.begin():
+            session.get_one(Activity, activity_id).venue_id = original
+            session.flush()
+            session.execute(delete(Venue).where(Venue.id == next_venue))
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("verify", "cancel"),
+        ("cancel", "verify"),
+        ("verify", "finalise"),
+        ("finalise", "verify"),
+        ("cancel", "finalise"),
+        ("finalise", "cancel"),
+    ],
+)
+def test_attendance_operations_serialize_on_activity(
+    activities: Activities, monkeypatch: pytest.MonkeyPatch, first: str, second: str
+) -> None:
+    activity_id = activities.ids[0]
+    host, participant = activities.users[:2]
+    with Session(get_engine()) as session:
+        booking = service.join(session, activity_id, participant, 1, "label-race", "test")
+    ended = datetime.now(UTC) - timedelta(hours=1)
+    deadline = ended + timedelta(hours=24)
+    with Session(get_engine()) as session, session.begin():
+        activity = session.get_one(Activity, activity_id)
+        activity.time_range = Range(ended - timedelta(hours=1), ended)
+        session.get_one(Rsvp, booking.id).confirmed_at = ended - timedelta(hours=2)
+
+    context = local()
+    locked, waiting, release = Event(), Event(), Event()
+    lock = activities_repository.lock_activity
+    lock_owned = activities_repository.lock_owned_activity
+
+    class Clock:
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            value = deadline if context.operation == "finalise" else ended + timedelta(minutes=5)
+            return value.astimezone(tz) if tz else value.replace(tzinfo=None)
+
+    def pause_lock(read: Callable[[], Activity | None]) -> Activity | None:
+        if getattr(context, "opening", False):
+            context.opening = False
+            if context.operation == second:
+                waiting.set()
+            row = read()
+            if context.operation == first:
+                locked.set()
+                assert release.wait(10)
+            return row
+        return read()
+
+    def acquire(session: Session, id_: UUID) -> Activity | None:
+        return pause_lock(lambda: lock(session, id_))
+
+    def acquire_owned(session: Session, id_: UUID, owner: UUID) -> Activity | None:
+        return pause_lock(lambda: lock_owned(session, id_, owner))
+
+    def run(operation: str) -> str:
+        context.operation, context.opening = operation, True
+        with Session(get_engine()) as session:
+            try:
+                if operation == "verify":
+                    checkin_service.verify_attendance(
+                        session,
+                        activity_id,
+                        host,
+                        MarkRemainingPresent(action="mark_remaining_present", activity_version=1),
+                    )
+                elif operation == "cancel":
+                    activities_service.transition_activity(
+                        session,
+                        host,
+                        activity_id,
+                        1,
+                        ActivityStatus.CANCELLED,
+                        app.state.activity_rsvp_hooks,
+                        "cancel-race",
+                        cancellation=CancelRequest(
+                            version=1, reason="Not held", no_activity_held=True
+                        ),
+                    )
+                else:
+                    checkin_service.finalise(
+                        session, activity_id, deadline, "task", schedule_version=1
+                    )
+                return "ok"
+            except ApiError as exc:
+                assert exc.status == 409
+                return exc.code
+
+    monkeypatch.setattr(checkin_service, "datetime", Clock)
+    monkeypatch.setattr(activities_service, "datetime", Clock)
+    monkeypatch.setattr(activities_repository, "lock_activity", acquire)
+    monkeypatch.setattr(activities_repository, "lock_owned_activity", acquire_owned)
+    with ThreadPoolExecutor(2) as pool:
+        winner = pool.submit(run, first)
+        try:
+            assert locked.wait(10)
+            follower = pool.submit(run, second)
+            assert waiting.wait(10)
+        finally:
+            release.set()
+        assert winner.result(10) == "ok"
+        outcome = follower.result(10)
+    with Session(get_engine()) as session:
+        labels = list(
+            session.scalars(
+                select(AttendanceLabel.label).where(AttendanceLabel.rsvp_id == booking.id)
+            )
+        )
+        status = session.get_one(Activity, activity_id).status
+        expected = {"verify": "attended", "cancel": "not_applicable", "finalise": "unknown"}[first]
+        assert labels == [expected]
+        if "finalise" in (first, second) and first != "cancel":
+            assert status == "completed"
+        elif first == "cancel":
+            assert status == "cancelled"
+        else:
+            assert status == "published"
+        assert (outcome == "ok") == (second == "finalise")

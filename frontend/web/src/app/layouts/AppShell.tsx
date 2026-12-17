@@ -1,5 +1,6 @@
 import {
   Bell,
+  CalendarCheck,
   CalendarDays,
   Compass,
   History,
@@ -12,7 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { Link, NavLink, Outlet, useMatch } from "react-router";
+import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router";
 import { Avatar } from "../../components/ui/avatar";
 import {
   DropdownMenu,
@@ -171,6 +172,7 @@ function CreateButton({ place }: { place: "side" | "bar" }) {
 /** Profile (no page yet) and Sign out, under the account card or the rail avatar. */
 function AccountMenu({ name, email, onSignOut, signingOut }: AccountProps) {
   const { t } = useAppTranslation();
+  const navigate = useNavigate();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -208,6 +210,9 @@ function AccountMenu({ name, email, onSignOut, signingOut }: AccountProps) {
           chevron
         >
           <DropdownMenuRowItem disabled />
+        </ListRow>
+        <ListRow asChild icon={CalendarCheck} label={t("activity:manage.hosted")} chevron>
+          <DropdownMenuRowItem onSelect={() => void navigate("/hosted")} />
         </ListRow>
         <ListRow
           asChild
@@ -250,6 +255,9 @@ function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
         </div>
         {/* Links close the drawer; destinations without a page yet still read "Coming soon". */}
         <ListGroup>
+          <ListRow asChild icon={CalendarCheck} label={t("activity:manage.hosted")} chevron>
+            <Link to="/hosted" onClick={() => setOpen(false)} />
+          </ListRow>
           {DRAWER.map((item) =>
             item.to ? (
               <ListRow key={item.key} asChild icon={item.icon} label={t(`nav:${item.key}`)} chevron>

@@ -132,6 +132,14 @@ class VersionRequest(BaseModel):
     version: Positive
 
 
+class CancelRequest(VersionRequest):
+    reason: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+        | None
+    ) = None
+    no_activity_held: bool = False
+
+
 class PublishRequest(VersionRequest):
     host_plays: bool = False
 
@@ -228,6 +236,7 @@ class ActivityView(ActivityFields):
     status: ActivityStatus
     version: int
     cancelled_at: datetime | None
+    cancellation_reason: str | None = None
     # Null only without a signed-in viewer (T-W3.05's public preview).
     viewer: ActivityViewer | None
 

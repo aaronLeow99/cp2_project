@@ -100,7 +100,7 @@ export function RsvpPanel({
 
   if (when === "cancelled") {
     title = t("activity:bar.cancelled");
-    line = t("activity:bar.cancelledLine");
+    line = activity.cancellation_reason ?? t("activity:bar.cancelledLine");
   } else if (when === "ended") {
     title = t("activity:bar.ended");
   } else if (role.kind === "host") {
@@ -233,7 +233,7 @@ export function RsvpPanel({
         break;
       case "cancelled":
         title = t("activity:bar.cancelled");
-        line = t("activity:bar.cancelledLine");
+        line = activity.cancellation_reason ?? t("activity:bar.cancelledLine");
         break;
       default:
         // Started, or a viewer with no action at all: registration is over for them.
@@ -245,6 +245,14 @@ export function RsvpPanel({
           </Button>
         );
     }
+  }
+
+  if (can("manage")) {
+    actions = (
+      <Button asChild variant="outline">
+        <Link to={`/a/${activity.public_slug}/manage`}>{t("activity:manage.action")}</Link>
+      </Button>
+    );
   }
 
   // The host's state is part of the page, never a floating bar (owner, 2026-12-17).
