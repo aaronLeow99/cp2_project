@@ -1,7 +1,11 @@
 # T-W3.02 RSVP on the activity page
 
 **Approved, 2026-12-17: the owner accepted every recommendation below (questions 1 to 8),
-including the additive API changes and migration 0020.** Base: main `a10c428` (PR #13). Follows T-W3.02 in the web
+including the additive API changes and migration 0020.** **Revised 2026-12-17 after the
+refined-mono comparison:** question 6 is now *show the position* (below); the place state is a
+bottom bar after the prototype's Detail footer, results are toasts (sonner), declining an offer
+asks first, leaving the waitlist does not, and the host's Manage stays hidden until T-W3.03.
+Base: main `a10c428` (PR #13). Follows T-W3.02 in the web
 roadmap, ADRs 0014 and 0015 (O1), system design §§6.3, 7.2, 9 and 11.2, and the T-W2.06
 `useViewerRole` hook. Questions for the owner are at the end.
 
@@ -261,6 +265,9 @@ The side panel of the activity page gets the actions:
 6. **Waitlist position:** show "You're number 3 on the waitlist"? That adds
    `viewer.rsvp.position`, one count per detail request. I recommend not now: it changes as
    people leave, and nothing in the roadmap asks for it.
+   **Owner, 2026-12-17: show it**, as ui-spec and the prototype do ("You're on the waitlist ·
+   #3"). `viewer.rsvp.position` (additive, approved) is computed when read, in offer order
+   `(queued_at, id)`, so it moves up when someone ahead leaves.
 7. **Leave confirmation wording:** a plain "Leave this activity?" with no warning about late
    cancellation (there is no penalty or no-show rule yet). OK?
 8. **Unverified users:** show Join disabled with "Verify your email to join" and a link to
