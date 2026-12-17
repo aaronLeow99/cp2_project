@@ -28,3 +28,27 @@ test("dev ui language switch shows zh-CN and ms text", async ({ page }) => {
   await expect(page.getByRole("cell", { name: "Log masuk ke GatherX" })).toBeVisible();
   await expect(page.getByText("pending").first()).toBeVisible();
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`dev ui toasts are a status and an alert, take no focus and pass axe in ${theme}`, async ({
+    page,
+  }) => {
+    await page.goto("/dev/ui");
+    await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
+    const success = page.getByRole("button", { name: "Show success toast" });
+    await success.click();
+    await page.getByRole("button", { name: "Show error toast" }).click();
+    await expect(
+      page.locator('[role="status"]').filter({ hasText: "You're in. See you there." }),
+    ).toBeVisible();
+    const alert = page.locator('[role="alert"]').filter({ hasText: "filled up" });
+    await expect(alert).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show error toast" })).toBeFocused();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations.map((violation) => `${violation.impact}: ${violation.id}`)).toEqual(
+      [],
+    );
+  });
+}

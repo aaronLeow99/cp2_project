@@ -49,6 +49,7 @@ import {
 } from "../../../components/ui/sheet";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
+import { notify } from "../../../components/ui/toast";
 import {
   Tooltip,
   TooltipContent,
@@ -268,7 +269,12 @@ const PAGE_SAMPLES: [string, Partial<Schemas["ActivityView"]>, Viewer, boolean][
   [
     "Waitlisted",
     { confirmed_count: 8, waitlist_count: 3 },
-    { role: "waitlisted", actions: ["leave"], join_blocked: null, rsvp: SAMPLE_RSVP("waitlisted") },
+    {
+      role: "waitlisted",
+      actions: ["leave"],
+      join_blocked: null,
+      rsvp: { ...SAMPLE_RSVP("waitlisted"), position: 3 },
+    },
     false,
   ],
   [
@@ -323,7 +329,8 @@ function PageSamples() {
               category={PAGE_BASE.category}
               area="Selangor · Petaling Jaya"
               now={PAGE_NOW}
-              panel={
+              joined={viewer.role === "host" || viewer.role === "member"}
+              footer={
                 <RsvpPanel
                   activity={activity}
                   viewer={viewerOf(activity)}
@@ -703,6 +710,24 @@ export function UiGallery() {
           </p>
           <div>
             <PinsSample />
+          </div>
+        </Section>
+
+        <Section title="Toasts">
+          {/* Success is role="status", error role="alert"; focus stays on the button. */}
+          <div className="flex flex-wrap gap-3">
+            <Button
+              variant="outline"
+              onClick={() => notify("success", "You're in. See you there.")}
+            >
+              Show success toast
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => notify("error", "This activity just filled up.")}
+            >
+              Show error toast
+            </Button>
           </div>
         </Section>
 

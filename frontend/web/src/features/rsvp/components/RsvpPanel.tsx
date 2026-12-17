@@ -1,5 +1,6 @@
 import { matchLocale } from "@gatherx/i18n";
-import { useEffect, useId, useRef, useState } from "react";
+import { ArrowRight, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "../../../components/ui/button";
 import {
@@ -10,24 +11,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../../components/ui/dialog";
+import { notify } from "../../../components/ui/toast";
 import type { Schemas } from "../../../lib/api";
 import { cn } from "../../../lib/cn";
 import { errorKey } from "../../../lib/errors";
+import { formatPrice } from "../../../lib/format";
 import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
 import { formatDateTime } from "../../../lib/time";
-import { phase } from "../../activities/activity-facts";
+import { phase, seatsLeft } from "../../activities/activity-facts";
 import type { Viewer } from "../../activities/hooks/useViewerRole";
 import type { JoinAttribution, RsvpView } from "../api";
 import { useRsvpAction, type RsvpAction } from "../hooks/useRsvpAction";
 
 type Activity = Schemas["ActivityView"];
-type Leave = "leave" | "waitlist" | "decline";
+type Confirm = "leave" | "decline";
 
 /**
- * The viewer's place on the activity page and what they can do about it (T-W3.02 plan, section
- * 6). One state at a time; a button shows only for an action the server listed in
- * `viewer.actions`, so this component decides nothing about permissions. Results go to a message
- * that takes focus (a live region), and a confirmation dialog returns focus to its trigger.
+ * The activity page's bottom bar (T-W3.02), after the refined-mono Detail footer: one state at a
+ * time (ui-spec Screen patterns), a bold line and a muted line on the left, the action on the
+ * right. Below 768 px it floats above the phone navigation bar, clear of the home indicator; the
+ * host's state stays in the page instead (owner, 2026-12-17).
+ *
+ * A button shows only for an action the server listed in `viewer.actions`, so nothing here decides
+ * a permission. Results are toasts (success role="status", error role="alert"); focus stays where
+ * it is. Leaving a confirmed place and declining an offer ask first; leaving the waitlist does not.
  */
 export function RsvpPanel({
   activity,
@@ -43,219 +50,283 @@ export function RsvpPanel({
   const { t, i18n } = useAppTranslation();
   const locale = matchLocale([i18n.language]);
   const { mutation, refresh } = useRsvpAction(activity, viewer.rsvp, attribution);
-  const [message, setMessage] = useState<{ key: TranslationKey; error: boolean } | null>(null);
-  const [confirm, setConfirm] = useState<Leave | null>(null);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [offerEnded, setOfferEnded] = useState(false);
-  const messageRef = useRef<HTMLParagraphElement>(null);
-  const leaveRef = useRef<HTMLButtonElement>(null);
-  const manageHint = useId();
-
-  useEffect(() => {
-    if (message) messageRef.current?.focus();
-  }, [message]);
+  const [joining, setJoining] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
 
   const can = (action: Schemas["ViewerAction"]) => viewer.actions.includes(action);
   const busy = mutation.isPending;
 
+  // Busy buttons stay enabled (aria-disabled) so focus is not dropped to <body> mid-request;
+  // run() and ask() ignore clicks until the request settles.
+  function ask(kind: "leave" | "decline") {
+    if (!busy) setConfirm(kind);
+  }
+
   function run(action: RsvpAction, done: (rsvp: RsvpView) => TranslationKey) {
-    setMessage(null);
+    if (mutation.isPending) return;
+    setJoining(action !== "leave");
     mutation.mutate(action, {
-      onSuccess: (rsvp) => setMessage({ key: done(rsvp), error: false }),
-      onError: (cause) => setMessage({ key: errorKey(cause, "errors:rsvp.failed"), error: true }),
+      onSuccess: (rsvp) => notify("success", t(done(rsvp))),
+      onError: (cause) => notify("error", t(errorKey(cause, "errors:rsvp.failed"))),
+      onSettled: () => setJoining(false),
     });
   }
 
   const when = phase(activity, now);
   const role = viewer.role;
-  let headline: string | null = null;
-  if (when === "cancelled" || when === "ended") headline = t(`activity:place.${when}`);
-  else if (role.kind === "host") headline = t("activity:place.host");
-  else if (role.kind === "member") headline = t("activity:place.member");
-  else if (role.kind === "waitlisted") headline = t("activity:place.waitlisted");
-  else if (role.kind === "offered")
-    headline = role.until
-      ? t("activity:place.offered", { time: formatDateTime(role.until, locale) })
-      : t("activity:place.offeredNoTime");
-  else if (viewer.joinBlocked) headline = t(`activity:rsvp.blocked.${viewer.joinBlocked}`);
+  const price = formatPrice(activity.fee_minor_units, activity.currency);
+  const priceLine = price ? t("activity:bar.perPerson", { price }) : t("activity:bar.free");
+  const spinner = (label: string) => (
+    <>
+      <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+      {label}
+    </>
+  );
+  const joinLabel = (label: string) =>
+    busy && joining ? (
+      spinner(t("activity:bar.joining"))
+    ) : (
+      <>
+        {label}
+        <ArrowRight aria-hidden="true" />
+      </>
+    );
 
-  const closed = when === "cancelled" || when === "ended";
-  const offerOpen = role.kind === "offered" && !offerEnded && !closed;
+  let title: string;
+  let line: ReactNode = null;
+  let actions: ReactNode = null;
 
-  return (
-    <section
-      aria-label={t("activity:place.label")}
-      className="flex flex-col gap-3 border-t border-border pt-4"
-    >
-      {headline && <p className="font-semibold text-text">{headline}</p>}
-
-      {!closed && role.kind === "visitor" && viewer.joinBlocked === "email_not_verified" && (
-        <Link
-          to="/verify-email"
-          className="inline-flex min-h-11 items-center font-medium text-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+  if (when === "cancelled") {
+    title = t("activity:bar.cancelled");
+    line = t("activity:bar.cancelledLine");
+  } else if (when === "ended") {
+    title = t("activity:bar.ended");
+  } else if (role.kind === "host") {
+    title = t("activity:bar.host");
+  } else if (role.kind === "member") {
+    title = t("activity:bar.member");
+    if (can("leave"))
+      actions = (
+        <Button
+          ref={confirmRef}
+          variant="outline"
+          aria-disabled={busy || undefined}
+          onClick={() => ask("leave")}
         >
-          {t("activity:rsvp.verifyLink")}
-        </Link>
-      )}
-
-      {role.kind === "offered" && role.until && !closed && (
-        <OfferCountdown
-          until={role.until}
-          onEnd={() => {
-            setOfferEnded(true);
-            void refresh();
-          }}
-        />
-      )}
-
-      {!closed && (
-        <div className="flex flex-col gap-2">
-          {can("join") && (
+          {t("activity:bar.leave")}
+        </Button>
+      );
+  } else if (role.kind === "offered") {
+    title = t("activity:bar.offered");
+    const open = !offerEnded;
+    line = (
+      <>
+        {role.until && (
+          <span className="block">
+            {t("activity:bar.reservedUntil", { time: formatDateTime(role.until, locale) })}
+          </span>
+        )}
+        {role.until && (
+          <OfferCountdown
+            until={role.until}
+            onEnd={() => {
+              setOfferEnded(true);
+              void refresh();
+            }}
+          />
+        )}
+      </>
+    );
+    if (open)
+      actions = (
+        <>
+          {can("decline_offer") && (
+            <Button
+              ref={confirmRef}
+              variant="outline"
+              aria-disabled={busy || undefined}
+              onClick={() => ask("decline")}
+            >
+              {t("activity:bar.decline")}
+            </Button>
+          )}
+          {can("accept_offer") && (
             <Button
               aria-busy={busy}
-              disabled={busy}
-              onClick={() =>
-                run("join", (rsvp) =>
-                  rsvp.status === "waitlisted"
-                    ? "activity:rsvp.done.waitlisted"
-                    : "activity:rsvp.done.joined",
-                )
-              }
+              aria-disabled={busy || undefined}
+              onClick={() => run("accept", () => "activity:bar.done.accepted")}
             >
-              {t("activity:rsvp.join")}
+              {joinLabel(t("activity:bar.accept"))}
             </Button>
           )}
-          {can("join_waitlist") && (
-            <>
-              <Button
-                aria-busy={busy}
-                disabled={busy}
-                onClick={() =>
-                  run("join", (rsvp) =>
-                    rsvp.status === "confirmed"
-                      ? "activity:rsvp.done.joined"
-                      : "activity:rsvp.done.waitlisted",
-                  )
-                }
-              >
-                {t("activity:rsvp.joinWaitlist")}
-              </Button>
-              <p className="text-sm text-text-muted tabular-nums">
-                {t("activity:rsvp.waiting", { count: activity.waitlist_count })}
-              </p>
-            </>
-          )}
-          {offerOpen && can("accept_offer") && (
-            <Button
-              aria-busy={busy}
-              disabled={busy}
-              onClick={() => run("accept", () => "activity:rsvp.done.accepted")}
-            >
-              {t("activity:rsvp.accept")}
-            </Button>
-          )}
-          {offerOpen && can("decline_offer") && (
-            <Button
-              ref={leaveRef}
-              variant="outline"
-              disabled={busy}
-              onClick={() => setConfirm("decline")}
-            >
-              {t("activity:rsvp.decline")}
-            </Button>
-          )}
-          {can("leave") && (role.kind === "member" || role.kind === "waitlisted") && (
-            <Button
-              ref={leaveRef}
-              variant="outline"
-              disabled={busy}
-              onClick={() => setConfirm(role.kind === "member" ? "leave" : "waitlist")}
-            >
-              {t(role.kind === "member" ? "activity:rsvp.leave" : "activity:rsvp.leaveWaitlist")}
-            </Button>
-          )}
-          {can("manage") && (
-            <>
-              <Button variant="outline" disabled aria-describedby={manageHint}>
-                {t("activity:rsvp.manage")}
-              </Button>
-              <p id={manageHint} className="text-sm text-text-muted">
-                {t("activity:rsvp.manageSoon")}
-              </p>
-            </>
-          )}
-        </div>
-      )}
+        </>
+      );
+  } else if (role.kind === "waitlisted") {
+    const position = viewer.rsvp?.position;
+    title = position ? t("activity:bar.waitlistedAt", { position }) : t("activity:bar.waitlisted");
+    if (can("leave"))
+      actions = (
+        <Button
+          variant="outline"
+          aria-busy={busy}
+          aria-disabled={busy || undefined}
+          onClick={() => run("leave", () => "activity:bar.done.leftWaitlist")}
+        >
+          {busy ? spinner(t("activity:bar.leaveWaitlist")) : t("activity:bar.leaveWaitlist")}
+        </Button>
+      );
+  } else if (can("join")) {
+    title = priceLine;
+    line = t("activity:bar.spotsLeft", { count: seatsLeft(activity) });
+    actions = (
+      <Button
+        aria-busy={busy}
+        aria-disabled={busy || undefined}
+        onClick={() =>
+          run("join", (rsvp) =>
+            rsvp.status === "waitlisted"
+              ? "activity:bar.done.waitlisted"
+              : "activity:bar.done.joined",
+          )
+        }
+      >
+        {joinLabel(t("activity:bar.join"))}
+      </Button>
+    );
+  } else if (can("join_waitlist")) {
+    title = priceLine;
+    line = t("activity:bar.waitlistOpen");
+    actions = (
+      <Button
+        aria-busy={busy}
+        aria-disabled={busy || undefined}
+        onClick={() =>
+          run("join", (rsvp) =>
+            rsvp.status === "confirmed"
+              ? "activity:bar.done.joined"
+              : "activity:bar.done.waitlisted",
+          )
+        }
+      >
+        {joinLabel(t("activity:bar.joinWaitlist"))}
+      </Button>
+    );
+  } else {
+    // A visitor who cannot join: say why, and the way on where there is one.
+    switch (viewer.joinBlocked) {
+      case "email_not_verified":
+        title = t("activity:bar.verify");
+        actions = (
+          <Button asChild variant="outline">
+            <Link to="/verify-email">{t("activity:bar.verifyLink")}</Link>
+          </Button>
+        );
+        break;
+      case "level":
+        title = t("activity:bar.level");
+        break;
+      case "full":
+        title = t("activity:bar.full");
+        line = t("activity:bar.fullLine");
+        break;
+      case "cancelled":
+        title = t("activity:bar.cancelled");
+        line = t("activity:bar.cancelledLine");
+        break;
+      default:
+        // Started, or a viewer with no action at all: registration is over for them.
+        title = t("activity:bar.closed");
+        line = t("activity:bar.closedLine");
+        actions = (
+          <Button asChild variant="outline">
+            <Link to="/explore">{t("activity:bar.explore")}</Link>
+          </Button>
+        );
+    }
+  }
 
-      <p
-        ref={messageRef}
-        role="status"
-        tabIndex={-1}
+  // The host's state is part of the page, never a floating bar (owner, 2026-12-17).
+  const floating = role.kind !== "host";
+  return (
+    <>
+      <section
+        aria-label={t("activity:bar.label")}
         className={cn(
-          "text-sm empty:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          message?.error ? "text-danger" : "text-text",
+          "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl px-5 py-4",
+          floating
+            ? // Phone: a glass bar above the navigation bar. From 768 px: a solid bar in the page.
+              "max-md:glass max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.5rem)] max-md:z-30 max-md:shadow-float md:border md:border-border md:bg-surface-muted"
+            : "border border-border bg-surface-muted",
         )}
       >
-        {message ? t(message.key) : ""}
-      </p>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="font-semibold break-words text-text">{title}</p>
+          {line && <div className="text-sm break-words text-text-muted">{line}</div>}
+        </div>
+        {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      </section>
+      {/* Room at the end of the page, so the floating bar never covers the last content. */}
+      {floating && <div aria-hidden="true" className="h-32 md:hidden" />}
 
-      <LeaveDialog
+      <ConfirmDialog
         kind={confirm}
         busy={busy}
         onCancel={() => setConfirm(null)}
         onConfirm={(kind) => {
           setConfirm(null);
-          run("leave", () => LEFT[kind]);
+          run("leave", () =>
+            kind === "leave" ? "activity:bar.done.left" : "activity:bar.done.declined",
+          );
         }}
-        returnFocus={() => leaveRef.current?.focus()}
+        returnFocus={() => confirmRef.current?.focus()}
       />
-    </section>
+    </>
   );
 }
 
-const LEFT: Record<Leave, TranslationKey> = {
-  leave: "activity:rsvp.done.left",
-  waitlist: "activity:rsvp.done.leftWaitlist",
-  decline: "activity:rsvp.done.declined",
-};
-
-/** "Leave this activity?" and its waitlist and offer variants. Nothing is sent until confirmed. */
-function LeaveDialog({
+/**
+ * "Leave this activity?" and "Decline this spot?": both cannot be undone, so nothing is sent until
+ * confirmed. The body lists only consequences that exist today (ui-spec: confirm dialog listing
+ * consequences). Closing returns focus to the button that opened it.
+ */
+function ConfirmDialog({
   kind,
   busy,
   onCancel,
   onConfirm,
   returnFocus,
 }: {
-  kind: Leave | null;
+  kind: Confirm | null;
   busy: boolean;
   onCancel: () => void;
-  onConfirm: (kind: Leave) => void;
+  onConfirm: (kind: Confirm) => void;
   returnFocus: () => void;
 }) {
   const { t } = useAppTranslation();
   // Keep the last kind while the dialog closes, so its text does not change mid-animation.
-  const [shown, setShown] = useState<Leave>("leave");
+  const [shown, setShown] = useState<Confirm>("leave");
   if (kind && kind !== shown) setShown(kind);
   return (
     <Dialog open={kind !== null} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
         closeLabel={t("common:close")}
         onCloseAutoFocus={(event) => {
-          // The result message takes focus after a confirmed leave; otherwise the trigger does.
           event.preventDefault();
           returnFocus();
         }}
       >
         <DialogHeader>
-          <DialogTitle>{t(`activity:rsvp.confirm.${shown}.title`)}</DialogTitle>
-          <DialogDescription>{t(`activity:rsvp.confirm.${shown}.body`)}</DialogDescription>
+          <DialogTitle>{t(`activity:bar.confirm.${shown}.title`)}</DialogTitle>
+          <DialogDescription>{t(`activity:bar.confirm.${shown}.body`)}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            {t("activity:rsvp.confirm.stay")}
+            {t(`activity:bar.confirm.${shown}.stay`)}
           </Button>
           <Button variant="danger" disabled={busy} onClick={() => onConfirm(shown)}>
-            {t(`activity:rsvp.confirm.${shown}.action`)}
+            {t(`activity:bar.confirm.${shown}.action`)}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -297,10 +368,10 @@ function OfferCountdown({ until, onEnd }: { until: string; onEnd: () => void }) 
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [ended]);
-  if (ended) return <p className="text-sm text-text-muted">{t("activity:rsvp.offerEnded")}</p>;
+  if (ended) return <span className="block">{t("activity:bar.offerEnded")}</span>;
   return (
-    <p role="timer" className="text-sm text-text-muted tabular-nums">
-      {t("activity:rsvp.countdown", { time: clock(left) })}
-    </p>
+    <span role="timer" className="block tabular-nums">
+      {t("activity:bar.countdown", { time: clock(left) })}
+    </span>
   );
 }

@@ -26,7 +26,6 @@ import {
   seatShare,
   seatsLeft,
   timeSpan,
-  waitlist,
 } from "../activity-facts";
 
 /**
@@ -34,21 +33,25 @@ import {
  * category tint, then the title, facts, description and host, and a side panel with price, seats
  * and the viewer's place. Members see the address and a Maps link; everyone else sees that the
  * address comes with a place (INV-20; the server leaves `address` and `maps_url` null for them).
- * The viewer's place and actions (T-W3.02) come in as `panel`, below the price and seats.
+ * The viewer's place and actions (T-W3.02) come in as `footer`: a bar below the content, across
+ * the page, as in the prototype's Detail footer; the side panel holds information only.
  */
 export function ActivityDetails({
   activity,
   category,
   area,
-  panel,
+  joined,
+  footer,
   now,
 }: {
   activity: Activity;
   category: Category | undefined;
   /** The area as "State · Area", or null until the regions load. */
   area: string | null;
-  /** The viewer's place and actions (`RsvpPanel`), under the price and seats. */
-  panel: ReactNode;
+  /** Whether the viewer hosts or has a confirmed place: they see the payment note. */
+  joined: boolean;
+  /** The viewer's place and actions (`RsvpPanel`), below the content across the page. */
+  footer: ReactNode;
   now: Date;
 }) {
   const { t, i18n } = useAppTranslation();
@@ -167,10 +170,10 @@ export function ActivityDetails({
           aria-label={t("activity:side.label")}
           className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
         >
-          <SidePanel activity={activity} />
-          {panel}
+          <SidePanel activity={activity} joined={joined} />
         </aside>
       </div>
+      {footer}
     </article>
   );
 }
@@ -203,12 +206,23 @@ function Fact({
   );
 }
 
-function SidePanel({ activity }: { activity: Activity }) {
+/**
+ * Price with its payment note, seats and the progress bar (the prototype's Detail side). The
+ * payment note reaches only the host and confirmed members (the API leaves it null for others).
+ */
+function SidePanel({ activity, joined }: { activity: Activity; joined: boolean }) {
   const { t } = useAppTranslation();
   const price = formatPrice(activity.fee_minor_units, activity.currency);
   const left = seatsLeft(activity);
   const needed = moreNeeded(activity);
-  const queue = waitlist(activity);
+  const note = activity.payment_note?.trim();
+  const fee = note
+    ? note
+    : activity.fee_minor_units <= 0
+      ? t("activity:side.fee.none")
+      : joined
+        ? null
+        : t("activity:side.fee.afterJoin");
   return (
     <div className="flex flex-col gap-3">
       <p className="flex items-baseline gap-1.5">
@@ -217,6 +231,7 @@ function SidePanel({ activity }: { activity: Activity }) {
         </span>
         {price && <span className="text-sm text-text-muted">{t("activity:side.perPerson")}</span>}
       </p>
+      {fee && <p className="text-sm break-words whitespace-pre-line text-text-muted">{fee}</p>}
       <p className="text-lg font-semibold tabular-nums">
         {t("activity:side.going", {
           confirmed: activity.confirmed_count,
@@ -232,16 +247,11 @@ function SidePanel({ activity }: { activity: Activity }) {
       </div>
       <ul className="flex flex-col gap-1 text-sm text-text-muted tabular-nums">
         <li>
-          {left > 0 ? t("activity:side.spotsLeft", { count: left }) : t("activity:side.noSpots")}
+          {activity.waitlist_count > 0
+            ? t("activity:side.seatsWaiting", { count: left, waiting: activity.waitlist_count })
+            : t("activity:side.seats", { count: left })}
         </li>
         {needed > 0 && <li>{t("activity:side.moreNeeded", { count: needed })}</li>}
-        <li>
-          {queue.kind === "none"
-            ? t("activity:side.noWaitlist")
-            : queue.kind === "full"
-              ? t("activity:side.waitlistFull")
-              : t("activity:side.waitlistOpen", { count: queue.count, capacity: queue.capacity })}
-        </li>
       </ul>
     </div>
   );

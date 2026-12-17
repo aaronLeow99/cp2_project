@@ -70,7 +70,8 @@ export function ActivityRoute() {
       category={category}
       area={areaLabel}
       now={now}
-      panel={
+      joined={viewer?.role.kind === "host" || viewer?.role.kind === "member"}
+      footer={
         viewer && (
           <RsvpPanel
             activity={data}
