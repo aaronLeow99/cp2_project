@@ -216,7 +216,7 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 | `/a/{slug}#invite=<token>` | as above if valid, else invite-only notice | same |
 | `/u/{username}` | per `profile_visibility` | full public profile |
 
-New user: Join -> `/signup?next=...` -> back to activity -> redeem with a token kept in sessionStorage for up to one hour. Successful redemption removes the stored token and keeps it in memory until the RSVP. The fragment is stripped from the URL and never becomes a query parameter.
+New user: Join -> `/signup?next=...` -> back to activity -> redeem with a token kept in sessionStorage for up to one hour. Preview binds the token to the account. RSVP success, sign-out, an account change or the original one-hour deadline clears it. The fragment is stripped from the URL and never becomes a query parameter.
 OG: Nginx sends `/a/`, `/u/` to the FastAPI renderer (index.html + `og:*` tags); static per-category
 images `public/og/<code>.png`; never private data (INV-20). `?ref=` counted daily in `share_clicks`.
 

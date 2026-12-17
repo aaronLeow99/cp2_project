@@ -75,6 +75,7 @@ async function stub(page: Page, fixedNow = true) {
       }
     | undefined;
   const calls = { create: [] as unknown[], redeem: [] as unknown[], join: [] as unknown[] };
+  let failNextJoin = false;
   if (fixedNow)
     await page.addInitScript((instant) => {
       Date.now = () => instant;
@@ -208,11 +209,18 @@ async function stub(page: Page, fixedNow = true) {
   });
   await page.route("**/api/v1/activities/" + id + "/rsvps", (route) => {
     calls.join.push(route.request().postDataJSON());
+    if (failNextJoin) {
+      failNextJoin = false;
+      return route.fulfill({ status: 409, json: { error: { code: "ACTIVITY_FULL" } } });
+    }
     joined = true;
     return route.fulfill({ status: 201, json: rsvp });
   });
   return {
     calls,
+    failJoin: () => {
+      failNextJoin = true;
+    },
     signedOut: () => {
       account = null;
     },
@@ -287,14 +295,19 @@ for (const width of [375, 768, 1440]) {
       await expect(page).toHaveURL(new RegExp(path + "$"));
       await expect(page.getByText("Invitation preview")).toBeVisible();
       await expect(page.getByText("The address is shown once you have a place.")).toBeVisible();
-      await expect.poll(() => stored(page)).toBeNull();
-      expect(calls.redeem).toEqual([{ token }]);
+      await expect.poll(async () => JSON.parse((await stored(page)) ?? "{}").account).toBe(visitor);
+      const deadline = JSON.parse((await stored(page)) ?? "{}").deadline;
+      await page.reload();
+      await expect(page.getByText("Invitation preview")).toBeVisible();
+      expect(await stored(page)).toContain(String(deadline));
+      expect(calls.redeem).toEqual([{ token }, { token }]);
       expect(
         await page.evaluate((secret) => Object.values(localStorage).includes(secret), token),
       ).toBe(false);
       await shot("06-preview");
       await page.getByRole("button", { name: "Join activity" }).click();
       await expect(page.getByText("18 Jalan Sukan")).toBeVisible();
+      expect(await stored(page)).toBeNull();
       expect(calls.join).toEqual([expect.objectContaining({ version: 3, invite_token: token })]);
       await shot("07-joined");
 
@@ -330,5 +343,30 @@ test("the pending invitation expires on the sign-in page", async ({ page }) => {
   await expect(page).toHaveURL(/\/login\?next=/);
   expect(await stored(page)).toContain(token);
   await page.clock.fastForward(3_600_001);
+  expect(await stored(page)).toBeNull();
+});
+
+test("a failed RSVP keeps the invitation and sign-out in another tab clears it", async ({
+  page,
+  context,
+}) => {
+  const fixtures = await stub(page);
+  fixtures.failJoin();
+  fixtures.signedOut();
+  await page.goto(link(token));
+  await page.getByLabel("Email or username").fill("member@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Join activity" }).click();
+  await expect(page.getByText("This activity just filled up.")).toBeVisible();
+  expect(await stored(page)).toContain(token);
+
+  const other = await context.newPage();
+  await stub(other);
+  await other.goto("/a/" + slug + "/manage");
+  await other.getByRole("button", { name: /Mei Tan/ }).click();
+  fixtures.signedOut();
+  await other.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login\?next=/);
   expect(await stored(page)).toBeNull();
 });

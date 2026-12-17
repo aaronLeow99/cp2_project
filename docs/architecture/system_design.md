@@ -638,8 +638,8 @@ COMMIT
 - Invitation links use /a/{slug}#invite=<token>. A fragment stays in the browser and is
   not sent in HTTP requests, referrers or reverse-proxy logs. The browser removes it
   from the address bar and sends its secret only in authenticated request bodies. Pending
-  invites stay in the same tab's session storage for at most one hour. Successful preview
-  clears it and keeps the token in memory for the RSVP. Signing out clears both copies.
+  invites stay in the same tab's session storage for at most one hour. Preview binds the
+  token to the signed-in account. Successful RSVP, sign-out or an account change clears it.
 - Leave chat in the UI = RSVP cancel; access ends by INV-19.
 - Time or venue change bumps `schedule_version`, reschedules pending tasks, posts a system chat
   message and notifies participants (in-app and email).
