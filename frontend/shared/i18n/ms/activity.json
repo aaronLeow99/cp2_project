@@ -271,5 +271,27 @@
     "exhausted": "Jemputan ini tiada baki penggunaan.",
     "invalid": "Jemputan ini tidak sah.",
     "failed": "Permintaan jemputan tidak dapat diselesaikan."
+  },
+  "share": {
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram",
+    "open": "Kongsi",
+    "title": "Kongsi aktiviti",
+    "link": "Pautan aktiviti",
+    "copy": "Salin pautan",
+    "copied": "Pautan disalin.",
+    "copyFailed": "Pilih dan salin pautan.",
+    "native": "Lagi pilihan perkongsian",
+    "nativeFailed": "Menu perkongsian tidak dapat dibuka. Gunakan pautan.",
+    "qr": "Kod QR untuk aktiviti ini",
+    "scan": "Imbas untuk membuka aktiviti.",
+    "failed": "Pratonton aktiviti tidak dapat dimuatkan.",
+    "preview": "Pratonton aktiviti",
+    "unavailable": "Pratonton aktiviti ini tidak tersedia.",
+    "unavailableHint": "Jika anda menerima jemputan, buka pautan asal.",
+    "pending": "Daftar masuk atau cipta akaun untuk menggunakan jemputan anda.",
+    "create": "Cipta akaun",
+    "signIn": "Daftar masuk untuk sertai",
+    "continue": "Buka aktiviti"
   }
 }

@@ -9,6 +9,7 @@ import { useAppTranslation } from "../../lib/i18n";
 import { formatDateTime, fromLocalInput, toLocalInput } from "../../lib/time";
 import type { Activity } from "../activities/api";
 import { isCurrentAccount } from "../auth/session-cache";
+import { activitySharePath } from "../share/links";
 import { createInvite, inviteListKey, revokeInvite, useInviteList } from "./api";
 
 export function InviteManager({
@@ -43,7 +44,12 @@ export function InviteManager({
         checkSession,
       );
       if (!checkSession()) return;
-      setLink(window.location.origin + "/a/" + activity.public_slug + "#invite=" + invite.token);
+      setLink(
+        window.location.origin +
+          activitySharePath(activity.public_slug) +
+          "#invite=" +
+          invite.token,
+      );
       setCreatedId(invite.id);
       setCopied(false);
     },

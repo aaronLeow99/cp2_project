@@ -261,7 +261,7 @@ for (const width of [375, 768, 1440]) {
       await page.getByRole("spinbutton", { name: "Maximum uses (optional)" }).fill("2");
       await create.click();
       await expect(page.getByLabel("Invite link. Copy it now.")).toHaveValue(
-        new RegExp(path + "#invite=" + token + "$"),
+        new RegExp("/share/activity/" + slug + "#invite=" + token + "$"),
       );
       await expect(page.getByText("0 of 2 uses")).toBeVisible();
       await page

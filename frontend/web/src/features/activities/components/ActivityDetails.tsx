@@ -41,6 +41,7 @@ export function ActivityDetails({
   category,
   area,
   joined,
+  titleAction,
   footer,
   now,
 }: {
@@ -51,6 +52,7 @@ export function ActivityDetails({
   /** Whether the viewer hosts or has a confirmed place: they see the payment note. */
   joined: boolean;
   /** The viewer's place and actions (`RsvpPanel`), below the content across the page. */
+  titleAction?: ReactNode;
   footer: ReactNode;
   now: Date;
 }) {
@@ -93,9 +95,12 @@ export function ActivityDetails({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
-          <h1 className="font-display text-3xl font-bold tracking-tight break-words sm:text-4xl">
-            {activity.title}
-          </h1>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h1 className="min-w-0 flex-1 font-display text-3xl font-bold tracking-tight break-words sm:text-4xl">
+              {activity.title}
+            </h1>
+            {titleAction}
+          </div>
 
           <ul
             aria-label={t("activity:facts.label")}

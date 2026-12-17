@@ -271,5 +271,27 @@
     "exhausted": "This invitation has no uses left.",
     "invalid": "This invitation is not valid.",
     "failed": "Could not complete the invitation request."
+  },
+  "share": {
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram",
+    "open": "Share",
+    "title": "Share activity",
+    "link": "Activity link",
+    "copy": "Copy link",
+    "copied": "Link copied.",
+    "copyFailed": "Select and copy the link.",
+    "native": "More sharing options",
+    "nativeFailed": "Could not open the share menu. Use the link instead.",
+    "qr": "QR code for this activity",
+    "scan": "Scan to open the activity.",
+    "failed": "Could not load the activity preview.",
+    "preview": "Activity preview",
+    "unavailable": "This activity preview is unavailable.",
+    "unavailableHint": "If you received an invitation, open the original link.",
+    "pending": "Sign in or create an account to use your invitation.",
+    "create": "Create an account",
+    "signIn": "Sign in to join",
+    "continue": "Open activity"
   }
 }

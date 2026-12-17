@@ -17,7 +17,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: `pnpm exec vite --port ${port}`,
-    env: { GATHERX_E2E: "1" },
+    env: { GATHERX_E2E: "1", GATHERX_E2E_SHARE_ORIGIN: "http://127.0.0.1:4176" },
     url: baseURL,
     reuseExistingServer: demo,
   },

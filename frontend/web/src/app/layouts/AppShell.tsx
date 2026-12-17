@@ -12,7 +12,7 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router";
 import { Avatar } from "../../components/ui/avatar";
 import {
@@ -315,7 +315,7 @@ function Logo({ place }: { place: "panel" | "bar" }) {
   );
 }
 
-export function AppShell() {
+export function AppShell({ children }: { children?: ReactNode }) {
   useCategorySelectionSync();
   const { t } = useAppTranslation();
   const session = useSession();
@@ -396,7 +396,7 @@ export function AppShell() {
             </p>
           )}
           {session.data?.email_verified === false && <VerifyEmailBanner email={email} />}
-          <Outlet />
+          {children ?? <Outlet />}
         </main>
       </div>
     </TooltipProvider>
