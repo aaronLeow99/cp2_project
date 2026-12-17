@@ -9,7 +9,7 @@ import {
 } from "../../lib/api";
 import { resetDisplay } from "../../lib/display";
 import { AppError } from "../../lib/errors";
-import { clearAllDrafts } from "../create/draft";
+import { clearAllDrafts } from "../create/draft-keys";
 
 export { restoreSession, type Profile } from "../../lib/api";
 
