@@ -2,6 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 
+test.use({ timezoneId: "UTC" });
+
 const NOW = new Date("2026-12-18T08:00:00Z");
 const ID = "00000000-0000-4000-8000-000000000110";
 const SLUG = "Manage0012";
@@ -216,6 +218,7 @@ for (const width of [375, 768, 1440]) {
       };
       const title = page.getByLabel("Activity name");
       await expect(title).toHaveValue("Friday badminton");
+      await expect(page.getByLabel("Starts")).toHaveValue("18:00");
       await shot("edit");
       await title.fill("Friday doubles");
       await page.getByRole("button", { name: "Save changes" }).click();
@@ -321,10 +324,18 @@ test("venue edits create an authorised venue before patching the activity", asyn
   await page.goto(PATH);
   await page.getByLabel("Venue name").fill("New badminton hall");
   await page.getByLabel("Address").fill("19 Jalan Sukan");
+  await page.getByLabel("Starts").fill("18:30");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Activity updated.")).toBeVisible();
   expect(created).toEqual([
     { name: "New badminton hall", address: "19 Jalan Sukan", area_id: AREA },
   ]);
-  expect(calls.patches).toEqual([{ version: 3, venue_id: nextId }]);
+  expect(calls.patches).toEqual([
+    {
+      version: 3,
+      venue_id: nextId,
+      starts_at: "2026-12-18T10:30:00.000Z",
+      ends_at: "2026-12-18T12:00:00.000Z",
+    },
+  ]);
 });

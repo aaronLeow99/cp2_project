@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createSchema, type CreateValues } from "@gatherx/schemas";
+import { activityTimes, createSchema, feeMinorUnits, type CreateValues } from "@gatherx/schemas";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -11,7 +11,7 @@ import { toLocalInput } from "../../../lib/time";
 import { useCategories, type Activity } from "../../activities/api";
 import { useVenues } from "../../create/api";
 import { IdeaAndPlace, SpotsAndFee } from "../../create/components/CreateFields";
-import { activityBody, toInstant } from "../../create/publish";
+import { toInstant } from "../../create/publish";
 import { useRegions } from "../../onboarding/api";
 import { ManagementError, useManagement, type ActivityPatch } from "../api";
 
@@ -64,7 +64,18 @@ export function ActivityEditor({ account, activity }: { account: string; activit
             area_id: values.area_id,
           })
         ).id;
-      const body = activityBody(values, venue);
+      const body = {
+        title: values.title.trim(),
+        description: values.description.trim(),
+        venue_id: venue,
+        category_id: values.category_id,
+        min_players: values.min_players,
+        max_players: values.max_players,
+        waitlist_capacity: values.waitlist,
+        skill_min: values.skill_min,
+        skill_max: values.skill_max,
+        fee_minor_units: feeMinorUnits(values),
+      };
       const patch: ActivityPatch = { version: base.version };
       for (const key of [
         "category_id",
@@ -83,14 +94,12 @@ export function ActivityEditor({ account, activity }: { account: string; activit
           Object.assign(patch, { [key]: body[key] });
         }
       }
-      if (values.date !== defaults.date || values.start !== defaults.start)
-        patch.starts_at = body.starts_at;
-      if (
-        values.date !== defaults.date ||
-        values.start !== defaults.start ||
-        values.end !== defaults.end
-      ) {
-        patch.ends_at = body.ends_at;
+      const startChanged = values.date !== defaults.date || values.start !== defaults.start;
+      if (startChanged || values.end !== defaults.end) {
+        const times = activityTimes(values, toInstant);
+        if (!times) throw new ManagementError(undefined);
+        if (startChanged) patch.starts_at = times.starts_at;
+        patch.ends_at = times.ends_at;
       }
       return Object.keys(patch).length > 1 ? operations.save(patch) : base;
     },
