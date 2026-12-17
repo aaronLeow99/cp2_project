@@ -468,6 +468,24 @@ def test_websocket_handshake_and_rsvp_privacy(
                 assert delivered["event_type"] == kind
                 assert delivered["event_version"] == 1
 
+    # Do not run expiry. An offer remains in the allocation state but loses access at its deadline.
+    headers = schedule.headers(2)
+    with schedule.client.websocket_connect(path, headers=headers) as socket:
+        schedule.conn.execute(
+            text(
+                "UPDATE rsvps SET offer_expires_at = now() "
+                "WHERE activity_id = :id AND status = 'offered'"
+            ),
+            {"id": activity},
+        )
+        assert socket.receive()["code"] == 1008
+    with (
+        pytest.raises(WebSocketDisconnect) as denied,
+        schedule.client.websocket_connect(path, headers=headers),
+    ):
+        pytest.fail("An expired offer must not grant WebSocket access")
+    assert denied.value.code == 1008
+
 
 def test_inv04_fifo_offer_accept_history_and_idempotent_replay(
     schedule: Schedule,

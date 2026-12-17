@@ -1,8 +1,9 @@
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
+from hashlib import sha256
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, Float, Select, func, literal, select, tuple_
+from sqlalchemy import BigInteger, DateTime, Float, Select, func, literal, select, tuple_
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -60,6 +61,17 @@ def list_categories(session: Session) -> list[Category]:
 def references_exist(session: Session, category_id: UUID, venue_id: UUID) -> bool:
     return (
         session.get(Category, category_id) is not None and session.get(Venue, venue_id) is not None
+    )
+
+
+def find_create_replay(session: Session, organiser_id: UUID, key: str) -> Activity | None:
+    # Serialize retries before any venue or activity writes. The unique constraint is
+    # the persistence guarantee, and the advisory lock keeps replay on the normal read path.
+    digest = sha256(b"gatherx:activity-create:" + organiser_id.bytes + key.encode()).digest()
+    lock_key = int.from_bytes(digest[:8], "big", signed=True)
+    session.execute(select(func.pg_advisory_xact_lock(literal(lock_key, BigInteger))))
+    return session.scalar(
+        select(Activity).where(Activity.organiser_id == organiser_id, Activity.create_key == key)
     )
 
 

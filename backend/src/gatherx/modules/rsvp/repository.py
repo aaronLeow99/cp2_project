@@ -25,7 +25,14 @@ from gatherx.modules.rsvp.state_machine import ACTIVE, OCCUPIED, RsvpStatus
 
 
 def venue_member_activities(user_id: UUID) -> Select[tuple[UUID]]:
-    return select(Rsvp.activity_id).where(Rsvp.user_id == user_id, Rsvp.status.in_(OCCUPIED))
+    """Access ends at the offer deadline, independently of the expiry worker."""
+    return select(Rsvp.activity_id).where(
+        Rsvp.user_id == user_id,
+        or_(
+            Rsvp.status == RsvpStatus.CONFIRMED,
+            and_(Rsvp.status == RsvpStatus.OFFERED, Rsvp.offer_expires_at > func.now()),
+        ),
+    )
 
 
 def join_lock_key(user_id: UUID) -> int:
@@ -128,13 +135,7 @@ def occupied_activity_ids(
     if not activity_ids:
         return set()
     return set(
-        session.scalars(
-            select(Rsvp.activity_id).where(
-                Rsvp.user_id == user_id,
-                Rsvp.activity_id.in_(activity_ids),
-                Rsvp.status.in_(OCCUPIED),
-            )
-        )
+        session.scalars(venue_member_activities(user_id).where(Rsvp.activity_id.in_(activity_ids)))
     )
 
 

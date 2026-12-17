@@ -647,8 +647,7 @@ def held_rsvp(session: Session, activity_id: UUID, user_id: UUID) -> bool:
 
 
 def has_activity_seat(session: Session, activity_id: UUID, user_id: UUID) -> bool:
-    rsvp = repository.get_by_activity_user(session, activity_id, user_id)
-    return rsvp is not None and rsvp.status in OCCUPIED
+    return bool(seated_in(session, user_id, [activity_id]))
 
 
 @dataclass(frozen=True)

@@ -117,7 +117,9 @@ class World:
             session.add(activity)
         return activity
 
-    def rsvp(self, activity: Activity, user_id: UUID, status: str) -> None:
+    def rsvp(
+        self, activity: Activity, user_id: UUID, status: str, *, expires: datetime | None = None
+    ) -> None:
         with Session(get_engine()) as session, session.begin():
             session.add(
                 Rsvp(
@@ -127,7 +129,9 @@ class World:
                     status=status,
                     time_range=activity.time_range,
                     offer_expires_at=(
-                        datetime.now(UTC) + timedelta(hours=1) if status == "offered" else None
+                        (expires or datetime.now(UTC) + timedelta(hours=1))
+                        if status == "offered"
+                        else None
                     ),
                 )
             )
@@ -451,6 +455,37 @@ def test_inv20_nearby_membership_depends_only_on_area_centroid(world: World, as_
             session.get_one(Venue, activity.venue_id).location = point
         assert includes(3.1073, 101.6067)
         assert not includes(3.11, 101.62)
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_inv20_offer_address_access_without_expiry_worker(world: World, expired: bool) -> None:
+    activity = world.activity(day=1)
+    world.rsvp(
+        activity,
+        world.viewer_id,
+        "offered",
+        expires=datetime.now(UTC) + timedelta(minutes=-1 if expired else 1),
+    )
+    detail = _venue(_get(world, activity.public_slug))
+    listing = _venue(next(item for item in world.search() if item["id"] == str(activity.id)))
+    suggestions = world.client.get(
+        "/api/v1/venues",
+        headers=world.viewer,
+        params={
+            "area_id": str(detail["area_id"]),
+        },
+    )
+    assert suggestions.status_code == 200
+    assert bool(suggestions.json()) is not expired
+    for venue in (detail, listing):
+        assert (venue["address"] is None) is expired
+        assert (venue["maps_url"] is None) is expired
+    assert detail["id"] == str(activity.venue_id)
+    with Session(get_engine()) as session, session.begin():
+        (projected,) = activity_service.activity_views(
+            session, world.viewer_id, [activity.id], app.state.activity_rsvp_hooks
+        )
+        assert (projected.venue.address is None) is expired
 
 
 def test_inv20_host_sees_the_address(world: World) -> None:

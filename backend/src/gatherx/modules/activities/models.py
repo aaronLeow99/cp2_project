@@ -12,6 +12,7 @@ from sqlalchemy import (
     Index,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import TSTZRANGE, Range
@@ -75,6 +76,11 @@ class Activity(Base):
             "status IN ('draft', 'published', 'cancelled', 'completed')",
             name="ck_activities_status",
         ),
+        UniqueConstraint("organiser_id", "create_key", name="uq_activities_create_key"),
+        CheckConstraint(
+            "(create_key IS NULL) = (create_fingerprint IS NULL)",
+            name="ck_activities_create_fingerprint",
+        ),
         CheckConstraint("version >= 1", name="ck_activities_version"),
         CheckConstraint("schedule_version >= 1", name="ck_activities_schedule_version"),
         Index("ix_activities_time_range", "time_range", postgresql_using="gist"),
@@ -116,6 +122,8 @@ class Activity(Base):
     schedule_version: Mapped[int] = mapped_column(server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    create_key: Mapped[str | None] = mapped_column(String(128))
+    create_fingerprint: Mapped[str | None] = mapped_column(CHAR(64))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property

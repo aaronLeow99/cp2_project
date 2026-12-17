@@ -3,6 +3,7 @@ from base64 import b64decode, urlsafe_b64encode
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Literal, Never, cast
 from urllib.parse import quote_plus
 from uuid import UUID, uuid4
@@ -404,10 +405,22 @@ def _add_venue(session: Session, creator: UUID, data: VenueInput) -> UUID:
 
 
 def create_activity(
-    session: Session, user_id: UUID, data: ActivityCreate, hooks: ActivityRsvpHooks
+    session: Session,
+    user_id: UUID,
+    data: ActivityCreate,
+    hooks: ActivityRsvpHooks,
+    create_key: str | None = None,
 ) -> ActivityView:
     with session.begin():
         require_verified_email(session, user_id)
+        fingerprint = None
+        if create_key is not None:
+            fingerprint = sha256(data.model_dump_json().encode()).hexdigest()
+            existing = repository.find_create_replay(session, user_id, create_key)
+            if existing is not None:
+                if existing.create_fingerprint != fingerprint:
+                    raise InvalidActivity
+                return _view_by_id(session, existing.id, hooks)
         venue_id = _add_venue(session, user_id, data.venue) if data.venue else data.venue_id
         assert venue_id is not None
         if data.venue_id is not None:
@@ -416,6 +429,8 @@ def create_activity(
         activity = Activity(
             id=uuid4(),
             organiser_id=user_id,
+            create_key=create_key,
+            create_fingerprint=fingerprint,
             venue_id=venue_id,
             time_range=Range(data.starts_at, data.ends_at),
             **data.model_dump(exclude={"venue_id", "venue", "starts_at", "ends_at"}),

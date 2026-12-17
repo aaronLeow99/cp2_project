@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 from threading import Barrier
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,6 +17,7 @@ from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Venue
+from gatherx.modules.rsvp.models import Rsvp
 from gatherx.modules.users.models import User, UserRole
 
 pytestmark = [
@@ -39,6 +40,7 @@ class Actors:
     other: dict[str, str]
     participant: dict[str, str]
     venue_name: str
+    other_id: UUID
 
 
 @pytest.fixture
@@ -66,7 +68,7 @@ def actors() -> Iterator[Actors]:
     ]
     try:
         with TestClient(app) as client:
-            yield Actors(client, headers[0], headers[1], headers[2], venue_name)
+            yield Actors(client, headers[0], headers[1], headers[2], venue_name, user_ids[1])
     finally:
         app.dependency_overrides.pop(get_signing_key)
         with Session(get_engine()) as session, session.begin():
@@ -175,6 +177,83 @@ def test_creator_scoped_venues_do_not_disclose_other_hosts(actors: Actors) -> No
         json={"venue_id": original["id"], "version": 1},
     )
     assert rejected.status_code == 404
+
+
+def test_expired_offer_cannot_authorize_venue_writes(actors: Actors) -> None:
+    original = _create(actors, _draft(actors))
+    venue = original["venue"]
+    assert isinstance(venue, dict)
+    with Session(get_engine()) as session, session.begin():
+        activity = session.get_one(Activity, UUID(str(original["id"])))
+        session.add(
+            Rsvp(
+                id=uuid4(),
+                activity_id=activity.id,
+                user_id=actors.other_id,
+                status="offered",
+                time_range=activity.time_range,
+                offer_expires_at=datetime.now(UTC) - timedelta(minutes=1),
+            )
+        )
+    payload = _draft(actors)
+    own = actors.client.post(PATH, headers=actors.other, json=payload)
+    assert own.status_code == 201
+    payload.pop("venue")
+    create = actors.client.post(
+        PATH, headers=actors.other, json=payload | {"venue_id": venue["id"]}
+    )
+    patch = actors.client.patch(
+        f"{PATH}/{own.json()['id']}",
+        headers=actors.other,
+        json={"venue_id": venue["id"], "version": 1},
+    )
+    assert create.status_code == patch.status_code == 404
+
+
+def test_create_key_is_atomic_and_account_scoped(actors: Actors) -> None:
+    headers = {**actors.owner, "Idempotency-Key": str(uuid4())}
+    payload = _draft(actors)
+    barrier = Barrier(2)
+
+    def create() -> str:
+        barrier.wait()
+        response = actors.client.post(PATH, headers=headers, json=payload)
+        assert response.status_code == 201, response.text
+        return str(response.json()["id"])
+
+    with ThreadPoolExecutor(2) as pool:
+        first, second = list(pool.map(lambda _: create(), range(2)))
+    assert first == second
+    conflict = actors.client.post(PATH, headers=headers, json={**payload, "title": "Changed"})
+    assert conflict.status_code == 422
+    assert conflict.json()["error"]["code"] == "VALIDATION_FAILED"
+    another_key = actors.client.post(
+        PATH, headers={**headers, "Idempotency-Key": str(uuid4())}, json=payload
+    )
+    other_account = actors.client.post(PATH, headers={**headers, **actors.other}, json=payload)
+    assert another_key.status_code == other_account.status_code == 201
+    assert len({first, another_key.json()["id"], other_account.json()["id"]}) == 3
+    published = actors.client.post(f"{PATH}/{first}/publish", headers=headers, json={"version": 1})
+    assert published.status_code == 200
+    replay = actors.client.post(PATH, headers=headers, json=payload)
+    assert replay.status_code == 201
+    assert replay.json()["id"] == first
+    assert replay.json()["status"] == "published"
+
+
+def test_create_and_venue_error_contract() -> None:
+    documents = app.openapi()["paths"]
+    create = documents[PATH]["post"]
+    header = next(p for p in create["parameters"] if p["name"] == "Idempotency-Key")
+    assert header["in"] == "header" and not header["required"]
+    for operation, statuses in (
+        (create, ("401", "403", "404", "422", "503")),
+        (documents["/api/v1/venues"]["get"], ("401", "403", "422", "503")),
+        (documents["/api/v1/venues"]["post"], ("401", "403", "422", "503")),
+    ):
+        for status in statuses:
+            schema = operation["responses"][status]["content"]["application/json"]["schema"]
+            assert schema["$ref"] == "#/components/schemas/ErrorEnvelope"
 
 
 def test_activity_lifecycle_checks_ownership_and_version(actors: Actors) -> None:

@@ -1,7 +1,7 @@
 from typing import Annotated, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_session
@@ -85,7 +85,12 @@ def rsvp_hooks(request: Request) -> service.ActivityRsvpHooks:
 RsvpHooks = Annotated[service.ActivityRsvpHooks, Depends(rsvp_hooks)]
 
 
-@catalog_router.get("/venues")
+venue_errors: dict[int | str, dict[str, object]] = {
+    code: {"model": ErrorEnvelope} for code in (401, 403, 422, 503)
+}
+
+
+@catalog_router.get("/venues", responses=venue_errors)
 def list_venues(
     area_id: UUID, response: Response, session: SessionDep, user_id: CurrentUserId, hooks: RsvpHooks
 ) -> list[VenueSuggestion]:
@@ -93,16 +98,22 @@ def list_venues(
     return service.list_venues(session, user_id, area_id, hooks)
 
 
-@catalog_router.post("/venues")
+@catalog_router.post("/venues", responses=venue_errors)
 def create_venue(data: VenueCreate, session: SessionDep, user_id: CurrentUserId) -> VenueSuggestion:
     return service.create_venue(session, user_id, data)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=missing)
 def create_activity(
-    data: ActivityCreate, session: SessionDep, user_id: CurrentUserId, hooks: RsvpHooks
+    data: ActivityCreate,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+    key: Annotated[
+        str | None, Header(alias="Idempotency-Key", pattern=r"^[A-Za-z0-9._:-]{1,128}$")
+    ] = None,
 ) -> ActivityView:
-    return service.create_activity(session, user_id, data, hooks)
+    return service.create_activity(session, user_id, data, hooks, key)
 
 
 @router.get("")
