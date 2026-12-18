@@ -10,7 +10,7 @@ from urllib.parse import quote_plus
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
-from sqlalchemy import Select, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
@@ -112,6 +112,7 @@ class ActivityRsvpHooks:
     change: Callable[[Session, RsvpActivity, RsvpActivity, UUID, str, datetime], None]
     withdraw: Callable[[Session, UUID, UUID, str, datetime], None]
     attendance: Callable[[Session, RsvpActivity, RsvpActivity, datetime], None]
+    record_chat_cancellation: Callable[[Session, UUID, datetime, str | None], None]
     # (seats taken, waitlisted) per activity id, for the ids given; one query.
     seat_counts: Callable[[Session, Sequence[UUID]], Mapping[UUID, tuple[int, int]]]
     # The ids, of those given, where the user holds a seat (confirmed or offered, INV-19).
@@ -263,11 +264,44 @@ def gear_activity(session: Session, activity_id: UUID, *, write: bool) -> GearAc
     )
 
 
-def gear_retention_activities(cutoff: datetime) -> Select[tuple[UUID]]:
-    from sqlalchemy import func
-
+def finished_activities(cutoff: datetime) -> Select[tuple[UUID]]:
     return select(Activity.id).where(
         func.coalesce(Activity.cancelled_at, func.upper(Activity.time_range)) <= cutoff
+    )
+
+
+def chat_anchor(session: Session, activity_id: UUID, *, write: bool) -> datetime | None:
+    """Lock lifecycle and RSVP membership before reading a private conversation."""
+    return session.scalar(
+        select(func.coalesce(Activity.cancelled_at, func.upper(Activity.time_range)))
+        .where(Activity.id == activity_id)
+        .with_for_update(read=not write)
+    )
+
+
+def chat_activities(
+    user_id: UUID, membership: Select[tuple[UUID, datetime, bool, bool]], cutoff: datetime
+) -> Select[tuple[UUID, str, str, datetime, datetime, str]]:
+    seats = membership.subquery()
+    return (
+        select(
+            Activity.id.label("activity_id"),
+            Activity.public_slug,
+            Activity.title,
+            func.coalesce(seats.c.joined_at, Activity.created_at).label("joined_at"),
+            func.upper(Activity.time_range).label("ends_at"),
+            Activity.status,
+        )
+        .outerjoin(seats, seats.c.activity_id == Activity.id)
+        .where(
+            Activity.status.in_(("published", "completed", "cancelled")),
+            func.coalesce(Activity.cancelled_at, func.upper(Activity.time_range)) > cutoff,
+            or_(
+                Activity.organiser_id == user_id,
+                and_(Activity.status != "cancelled", seats.c.live),
+                and_(Activity.status == "cancelled", seats.c.withdrawn_on_cancel),
+            ),
+        )
     )
 
 
@@ -652,6 +686,9 @@ def transition_activity(
             activity.cancelled_after_start = after_start
             rsvp_hooks.withdraw(session, activity.id, user_id, request_id, now)
             activity.cancelled_at = now
+            rsvp_hooks.record_chat_cancellation(
+                session, activity.id, now, activity.cancellation_reason
+            )
         activity.status = target
         activity.updated_at = now
         activity.version += 1

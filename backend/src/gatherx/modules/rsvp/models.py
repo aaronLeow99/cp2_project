@@ -56,6 +56,8 @@ class Rsvp(Base):
     activity_id: Mapped[UUID] = mapped_column(ForeignKey("activities.id", name="fk_rsvps_activity"))
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", name="fk_rsvps_user"))
     status: Mapped[str] = mapped_column(String(16))
+    first_chat_access_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_with_seat: Mapped[bool] = mapped_column(Boolean, server_default="false")
     is_organiser: Mapped[bool] = mapped_column(Boolean, server_default="false")
     attendance_status: Mapped[str] = mapped_column(String(16), server_default="pending")
     time_range: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)
