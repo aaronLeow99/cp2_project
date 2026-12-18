@@ -14,6 +14,8 @@ from pydantic import (
     model_validator,
 )
 
+from gatherx.core.gear import MAX_GEAR, GearItemInput, valid_checklist
+
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Latitude = Annotated[float, Field(ge=-90, le=90)]
 Longitude = Annotated[float, Field(ge=-180, le=180)]
@@ -119,6 +121,7 @@ Visibility = Literal["public", "unlisted", "invite_only"]
 
 
 class ActivityCreate(ActivityFields):
+    gear_items: list[GearItemInput] = Field(default_factory=list, max_length=MAX_GEAR)
     visibility: Visibility = "public"
     payment_note: str | None = None
     venue_id: UUID | None = None
@@ -126,6 +129,8 @@ class ActivityCreate(ActivityFields):
 
     @model_validator(mode="after")
     def validate_venue(self) -> Self:
+        if not valid_checklist(self.gear_items):
+            raise ValueError("Duplicate gear name or too many shared items")
         if (self.venue_id is None) == (self.venue is None):
             raise ValueError("Supply a venue_id or a new venue")
         return self

@@ -1,7 +1,8 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.11 (T-W3.05, ADR 0018: activity sharing and join attribution). Previous: 3.10
+- Version: 3.12 (T-W3.07, ADR 0019: gear checklist). Previous: 3.11
+  (T-W3.05, ADR 0018: activity sharing and join attribution), 3.10
   (T-W3.04, ADR 0017: activity visibility and invitations), 3.9
   (T-W3.03, ADR 0016: host management and cancellation), 3.8 (owner approval 2026-12-17, T-W3.02: join `source` and `impression_id` on the RSVP
   history row, `ActivityView.viewer`). Previous: 3.7 (owner decisions 2026-12-16 and 2026-12-17,
@@ -248,6 +249,7 @@ A module writes its own tables. Cross-module writes go through the owning servic
 | activities | activities, categories, venues |
 | auth | email_tokens, refresh_tokens |
 | checkin | attendance_events, attendance_labels |
+| gear | gear_items, gear_checks, gear_claims |
 | notifications | notifications |
 | outbox | outbox_events, scheduled_tasks |
 | recommend | recommendation_requests, recommendation_candidates, recommendation_impressions |
@@ -536,16 +538,21 @@ The research dashboard reads only these views.
 ### 6.11 Gear checklist (P1, ADR 0011)
 
 ```
-gear_items         id, activity_id, kind (personal|shared), label (<= 80 chars, plain text),
-                   position, created_by, created_at, updated_at
-                   -- host-only edits; at most 30 per activity; kind fixed once created
+gear_items         id, activity_id, kind (personal|shared), label (1 to 60 chars, plain text),
+                   label_key, label_version, position, created_by, created_at, updated_at
+                   UNIQUE(activity_id, label_key)  -- case-insensitive name
+                   -- at most 30 items and 20 shared items; kind fixed after creation
 gear_checks        item_id, user_id, checked_at   PK(item_id, user_id)   -- personal items only
-gear_claims        item_id PK, user_id, claimed_at                       -- shared items only (INV-28)
+gear_claims        item_id PK, user_id, claimed_at, seen_label_version  -- shared only (INV-28)
 ```
 
-Members only (INV-19 rule). A member who loses access (RSVP cancelled, withdrawn, expired, removed)
-loses their checks and claims through an outbox consumer of the RSVP change. Deleted with the chat
-30 days after the activity (§15.4).
+Members only (INV-19). Definitions freeze at kickoff. Members can tick personal items and
+claim or release shared items from publication until the activity ends or is cancelled.
+A rename preserves the claim and marks the new version unread for its claimant. Reading
+the badge acknowledges that version. Revoked membership releases access and the logical
+claim immediately. An idempotent RSVP outbox consumer clears stale ticks and claims
+while preserving a later booking's state. The daily job deletes gear 30 days after end
+or cancellation (§15.4; ADR 0019).
 
 ### 6.12 Attendance badges (P1, ADR 0011)
 
@@ -813,6 +820,7 @@ POST   /activities/{id}/polls           PUT   /activities/{id}/polls/{message_id
 GET    /activities/{id}/gear            POST  /activities/{id}/gear        (members; POST host)
 PATCH  /activities/{id}/gear/{item_id}  DELETE /activities/{id}/gear/{item_id}   (host)
 PUT    /activities/{id}/gear/{item_id}/check | /claim   DELETE .../check | .../claim (members)
+PATCH  /activities/{id}/gear/{item_id}/claim           (claimant acknowledges the displayed label version)
 GET    /notifications                   POST  /notifications/{id}/opened   POST /notifications/read-all
 POST   /ws-tickets                      (short-lived WebSocket ticket)
 GET    /share/activity/{slug}           (public HTML with Open Graph and browser handoff)

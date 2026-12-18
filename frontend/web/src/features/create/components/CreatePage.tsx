@@ -7,6 +7,7 @@ import { useNavigate } from "react-router";
 import { Button } from "../../../components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "../../../components/ui/sheet";
 import { errorKey } from "../../../lib/errors";
+import { CreateGear } from "../../gear/components/GearInputs";
 import { useAppTranslation } from "../../../lib/i18n";
 import { toLocalInput } from "../../../lib/time";
 import { useCategories } from "../../activities/api";
@@ -218,6 +219,11 @@ export function CreatePage({ profile }: { profile: Profile }) {
             locked={locked}
           />
           <SpotsAndFee form={form} locked={locked} />
+          <CreateGear
+            items={values.gear_items ?? []}
+            disabled={locked}
+            onChange={(items) => form.setValue("gear_items", items, { shouldDirty: true })}
+          />
           <VisibilityField
             value={values.visibility ?? "public"}
             disabled={locked}

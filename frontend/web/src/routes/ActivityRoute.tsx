@@ -10,6 +10,7 @@ import {
 } from "../features/activities/components/ActivityDetails";
 import { useViewerRole } from "../features/activities/hooks/useViewerRole";
 import { useSession } from "../features/auth/api";
+import { GearListPanel } from "../features/gear/components/GearListPanel";
 import { useInvitePreview } from "../features/invites/api";
 import { clearInvites, currentInvite, rememberRedeemed } from "../features/invites/storage";
 import { errorKey } from "../lib/errors";
@@ -128,6 +129,17 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
           data.visibility !== "invite_only" &&
           now.getTime() < Date.parse(data.ends_at) && (
             <ShareDialog slug={data.public_slug} title={data.title} />
+          )
+        }
+        memberContent={
+          account &&
+          viewer &&
+          ["host", "member", "offered"].includes(viewer.role.kind) && (
+            <GearListPanel
+              account={account}
+              activity={data}
+              offerUntil={viewer.role.kind === "offered" ? viewer.role.until : undefined}
+            />
           )
         }
         footer={

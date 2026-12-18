@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     BigInteger,
+    ColumnElement,
     Select,
     and_,
     delete,
@@ -41,6 +42,23 @@ def limited_activities(user_id: UUID) -> Select[tuple[UUID]]:
     )
 
 
+def _live_seat(now: datetime | ColumnElement[datetime]) -> ColumnElement[bool]:
+    return or_(
+        Rsvp.status == RsvpStatus.CONFIRMED,
+        and_(Rsvp.status == RsvpStatus.OFFERED, Rsvp.offer_expires_at > now),
+    )
+
+
+def gear_seats(session: Session, activity_id: UUID, now: datetime) -> dict[UUID, datetime]:
+    seats = session.execute(
+        select(Rsvp.user_id, Rsvp.queued_at).where(
+            Rsvp.activity_id == activity_id,
+            _live_seat(now),
+        )
+    )
+    return {user_id: queued_at for user_id, queued_at in seats}
+
+
 def confirmed_activities(user_id: UUID) -> Select[tuple[UUID]]:
     return select(Rsvp.activity_id).where(
         Rsvp.user_id == user_id, Rsvp.status == RsvpStatus.CONFIRMED
@@ -73,10 +91,7 @@ def venue_member_activities(user_id: UUID) -> Select[tuple[UUID]]:
     """Access ends at the offer deadline, independently of the expiry worker."""
     return select(Rsvp.activity_id).where(
         Rsvp.user_id == user_id,
-        or_(
-            Rsvp.status == RsvpStatus.CONFIRMED,
-            and_(Rsvp.status == RsvpStatus.OFFERED, Rsvp.offer_expires_at > func.now()),
-        ),
+        _live_seat(func.now()),
     )
 
 

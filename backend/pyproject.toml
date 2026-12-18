@@ -96,7 +96,7 @@ containers = ["gatherx.modules"]
 # regions is read-only reference data at the bottom (ADR 0012).
 layers = [
     # recommend reads users, activities, rsvp and regions; nothing imports it (ADR 0014).
-    "checkin | notifications | recommend | share",
+    "checkin | gear | notifications | recommend | share",
     "rsvp",
     "activities | auth",
     "users",

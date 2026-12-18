@@ -899,3 +899,82 @@ def test_failed_join_does_not_consume_invite(activities: Activities) -> None:
         (failed,) = asyncio.run(_race(_invited_join(activities, 2, token)))
     assert failed.status_code == 409
     assert _invite_uses(invite_id) == []
+
+
+def test_inv28_two_members_can_claim_only_one_item(roomy_activities: Activities) -> None:
+    world = roomy_activities
+    root = f"http://test/api/v1/activities/{world.ids[0]}/gear"
+    assert [
+        result.status_code
+        for result in asyncio.run(
+            _race(world.join(1, "first-gear-member"), world.join(2, "second-gear-member"))
+        )
+    ] == [201, 201]
+    (added,) = asyncio.run(
+        _race(
+            httpx.Request(
+                "POST",
+                root,
+                headers=world.headers(0, "add-gear"),
+                json={"kind": "shared", "label": "Net"},
+            )
+        )
+    )
+    assert added.status_code == 201
+    url = f"{root}/{added.json()}/claim"
+    results = asyncio.run(
+        _race(
+            *(
+                httpx.Request("PUT", url, headers=world.headers(actor, f"claim-{actor}"))
+                for actor in (1, 2)
+            )
+        )
+    )
+    assert sorted(row.status_code for row in results) == [204, 409]
+    assert next(row for row in results if row.status_code == 409).json()["error"]["code"] == (
+        "GEAR_ALREADY_CLAIMED"
+    )
+    listings = asyncio.run(
+        _race(
+            *(
+                httpx.Request("GET", root, headers=world.headers(actor, f"read-{actor}"))
+                for actor in (1, 2)
+            )
+        )
+    )
+    assert sum(row.json()["items"][0]["claimed_by_me"] for row in listings) == 1
+
+
+def test_shared_gear_limit_holds_for_concurrent_host_additions(
+    roomy_activities: Activities,
+) -> None:
+    world = roomy_activities
+    root = f"http://test/api/v1/activities/{world.ids[0]}/gear"
+    first = asyncio.run(
+        _race(
+            *(
+                httpx.Request(
+                    "POST",
+                    root,
+                    headers=world.headers(0, f"gear-{i}"),
+                    json={"kind": "shared", "label": f"Shared {i}"},
+                )
+                for i in range(19)
+            )
+        )
+    )
+    assert all(row.status_code == 201 for row in first)
+    last = asyncio.run(
+        _race(
+            *(
+                httpx.Request(
+                    "POST",
+                    root,
+                    headers=world.headers(0, f"gear-{i}"),
+                    json={"kind": "shared", "label": f"Shared {i}"},
+                )
+                for i in (19, 20)
+            )
+        )
+    )
+    assert sorted(row.status_code for row in last) == [201, 422]

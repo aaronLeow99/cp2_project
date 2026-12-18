@@ -122,6 +122,7 @@ def create_venue(data: VenueCreate, session: SessionDep, user_id: CurrentUserId)
 @router.post("", status_code=201, responses=missing)
 def create_activity(
     data: ActivityCreate,
+    request: Request,
     session: SessionDep,
     user_id: CurrentUserId,
     hooks: RsvpHooks,
@@ -129,7 +130,8 @@ def create_activity(
         str | None, Header(alias="Idempotency-Key", pattern=r"^[A-Za-z0-9._:-]{1,128}$")
     ] = None,
 ) -> ActivityView:
-    return service.create_activity(session, user_id, data, hooks, key)
+    create_gear = cast(service.CreateGear, request.app.state.create_gear)
+    return service.create_activity(session, user_id, data, hooks, key, create_gear)
 
 
 @router.get("")

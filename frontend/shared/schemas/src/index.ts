@@ -4,5 +4,6 @@ export * from "./auth";
 export * from "./category-selection";
 export * from "./create";
 export * from "./fields";
+export * from "./gear";
 export * from "./messages";
 export * from "./onboarding";

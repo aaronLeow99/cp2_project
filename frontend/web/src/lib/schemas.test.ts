@@ -3,6 +3,8 @@
 import { defaultLocale, localeEntries } from "@gatherx/i18n";
 import {
   emailOnlySchema,
+  gearInputs,
+  gearLabel,
   onboardingSchema,
   registerSchema,
   resetPasswordSchema,
@@ -132,5 +134,37 @@ describe("shared form schemas", () => {
         ),
       ).toEqual({ "interests.0.self_skill": schemaMessages.skill });
     }
+  });
+});
+
+describe("gear form validation", () => {
+  it("uses character counts and accepts only a trimmed single line", () => {
+    const symbol = String.fromCodePoint(0x1f3be);
+    expect(gearLabel.parse(" " + symbol.repeat(60) + " ")).toBe(symbol.repeat(60));
+    for (const label of ["", " ", "Two" + String.fromCharCode(10) + "lines", symbol.repeat(61)]) {
+      expect(errors(gearLabel.safeParse(label))).toEqual({ "": schemaMessages.gearLabel });
+    }
+  });
+
+  it("enforces the shared and total caps and case-insensitive uniqueness", () => {
+    const shared = Array.from({ length: 20 }, (_, i) => ({ kind: "shared", label: "Shared " + i }));
+    const personal = Array.from({ length: 10 }, (_, i) => ({
+      kind: "personal",
+      label: "Personal " + i,
+    }));
+    expect(gearInputs.safeParse([...shared, ...personal]).success).toBe(true);
+    expect(errors(gearInputs.safeParse([...shared, { kind: "shared", label: "Extra" }]))).toEqual({
+      "": schemaMessages.gearLimit,
+    });
+    expect(
+      errors(gearInputs.safeParse([...shared, ...personal, { kind: "personal", label: "Extra" }])),
+    ).toEqual({
+      "": schemaMessages.gearLimit,
+    });
+    expect(
+      errors(gearInputs.safeParse([shared[0], { kind: "personal", label: " SHARED 0 " }])),
+    ).toEqual({
+      "": schemaMessages.gearDuplicate,
+    });
   });
 });

@@ -21,6 +21,9 @@ export const schemaMessages = {
   createWaitlist: "activity:create.waitlistLimit",
   createLevel: "activity:create.levelLimit",
   createFee: "activity:create.feeLimit",
+  gearLabel: "activity:gear.required",
+  gearDuplicate: "activity:gear.duplicate",
+  gearLimit: "activity:gear.limit",
 } as const;
 
 export type SchemaMessage =
