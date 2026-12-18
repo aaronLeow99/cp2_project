@@ -1782,6 +1782,28 @@
             "title": "Kind",
             "type": "string"
           },
+          "sender_is_organiser": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Is Organiser"
+          },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Name"
+          },
           "system_code": {
             "anyOf": [
               {

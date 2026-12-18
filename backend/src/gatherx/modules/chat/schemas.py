@@ -45,6 +45,10 @@ class Message(BaseModel):
     system_code: str | None
     system_params: dict[str, str] | None
     created_at: datetime
+    # Read from the user's profile when a page is read (never stored), for text messages only.
+    # sender_name is null for a system message and for a sender whose account no longer exists.
+    sender_name: str | None = None
+    sender_is_organiser: bool | None = None
 
 
 class MessagePage(BaseModel):

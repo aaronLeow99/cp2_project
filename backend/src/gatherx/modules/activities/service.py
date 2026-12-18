@@ -391,6 +391,11 @@ def require_roster_access(
     raise ActivityNotFound
 
 
+def organiser_ids(session: Session, ids: set[UUID]) -> dict[UUID, UUID]:
+    """The host of each activity given, in one query."""
+    return repository.organiser_ids(session, ids) if ids else {}
+
+
 def is_activity_owner(session: Session, activity_id: UUID, user_id: UUID) -> bool:
     return repository.is_owned(session, activity_id, user_id)
 

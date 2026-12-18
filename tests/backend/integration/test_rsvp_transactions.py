@@ -11,7 +11,7 @@ import pytest
 from fastapi import Response
 from fastapi.testclient import TestClient
 from httpx import Response as ClientResponse
-from sqlalchemy import Connection, func, insert, select, text
+from sqlalchemy import Connection, event, func, insert, select, text
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 from starlette.websockets import WebSocketDisconnect
@@ -2885,6 +2885,141 @@ def test_chat_list_ignores_gear_renames_in_order_and_preview(
     )
     assert drain() == 1
     assert [r[1] for r in rooms()] == ["time_changed", "Second room"]
+
+
+def _name_users(s: Schedule, *names: str) -> None:
+    for user, name in zip(s.users, names, strict=False):
+        s.conn.execute(
+            text("UPDATE users SET display_name = :name WHERE id = :id"), {"name": name, "id": user}
+        )
+
+
+def _senders(s: Schedule, actor: int = 0) -> list[tuple[str, object, object]]:
+    items = s.client.get(_chat_root(s) + "/messages", headers=s.headers(actor)).json()["items"]
+    return [(m["body"], m["sender_name"], m["sender_is_organiser"]) for m in items]
+
+
+def test_chat_messages_name_the_sender_and_mark_the_host(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    _name_users(s, "Hana Host", "Mei Member")
+    joined = s.join(1, "member")
+    Clock.current = NOW + timedelta(minutes=1)
+    assert _chat_send(s, 0, body="From the host").status_code == 201
+    Clock.current = NOW + timedelta(minutes=2)
+    sent = _chat_send(s, 1, body="From a member")
+    assert sent.status_code == 201
+    # The sender's own reply and both readers see the same names and the host mark.
+    assert (sent.json()["sender_name"], sent.json()["sender_is_organiser"]) == ("Mei Member", False)
+    expected = [("From the host", "Hana Host", True), ("From a member", "Mei Member", False)]
+    assert _senders(s, 0) == expected
+    assert _senders(s, 1) == expected
+    listed = s.client.get("/api/v1/chats", headers=s.headers(1)).json()["items"][0]["last_message"]
+    assert (listed["sender_name"], listed["sender_is_organiser"]) == ("Mei Member", False)
+
+    # A rename shows on the old messages: the name is read, not stored.
+    _name_users(s, "Hana H.", "Mei M.")
+    assert _senders(s, 0) == [
+        ("From the host", "Hana H.", True),
+        ("From a member", "Mei M.", False),
+    ]
+
+    # A member who left keeps the name on their old messages for those still in the room.
+    left = s.client.post(
+        f"/api/v1/rsvps/{joined.id}/cancel", headers=s.headers(1), json={"version": joined.version}
+    )
+    assert left.status_code == 200, left.text
+    assert _senders(s, 0)[-1] == ("From a member", "Mei M.", False)
+    # ...and the person who left no longer reads the room, so there is nothing to name.
+    gone = s.client.get(_chat_root(s) + "/messages", headers=s.headers(1))
+    assert gone.status_code in (403, 404)
+    assert "sender_name" not in gone.text
+
+
+def test_chat_stranger_reads_neither_messages_nor_names(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    _name_users(s, "Hana Host", "Mei Member", "Sam Stranger")
+    s.join(1, "member")
+    assert _chat_send(s, 0, body="Members only").status_code == 201
+    for actor in (2,):
+        response = s.client.get(_chat_root(s) + "/messages", headers=s.headers(actor))
+        assert response.status_code in (403, 404)
+        assert "Hana" not in response.text and "Members only" not in response.text
+    chats = s.client.get("/api/v1/chats", headers=s.headers(2)).json()["items"]
+    assert chats == []
+
+
+def test_chat_system_messages_have_no_sender_fields(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    _name_users(s, "Hana Host", "Mei Member")
+    drain = _chat_notices(s, monkeypatch)
+    Clock.current = NOW + timedelta(minutes=1)
+    start = NOW + timedelta(hours=6)
+    patched = s.client.patch(
+        _chat_root(s),
+        headers=s.headers(0),
+        json={
+            "version": 1,
+            "starts_at": start.isoformat(),
+            "ends_at": (start + timedelta(hours=1)).isoformat(),
+        },
+    )
+    assert patched.status_code == 200
+    assert drain() == 1
+    items = s.client.get(_chat_root(s) + "/messages", headers=s.headers(0)).json()["items"]
+    assert [(m["system_code"], m["sender_name"], m["sender_is_organiser"]) for m in items] == [
+        ("time_changed", None, None)
+    ]
+
+
+def test_chat_history_queries_do_not_grow_with_the_page(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    _name_users(s, "Hana Host", "Mei Member")
+    s.join(1, "member")
+
+    def add(count: int) -> None:
+        s.conn.execute(
+            text("""
+            INSERT INTO chat_messages
+                (id, activity_id, user_id, kind, client_message_id, body, created_at)
+            SELECT gen_random_uuid(), :activity,
+                   (ARRAY[CAST(:a AS uuid), CAST(:b AS uuid)])[1 + n % 2],
+                   'text', gen_random_uuid(), 'Message ' || n,
+                   :now - make_interval(secs => n)
+            FROM generate_series(1, :count) AS n
+        """),
+            {
+                "activity": s.activities[0],
+                "a": s.users[0],
+                "b": s.users[1],
+                "now": NOW,
+                "count": count,
+            },
+        )
+
+    def statements() -> int:
+        seen: list[str] = []
+
+        def record(*args: object) -> None:
+            seen.append(str(args[2]))
+
+        event.listen(s.conn, "before_cursor_execute", record)
+        try:
+            response = s.client.get(_chat_root(s) + "/messages?limit=50", headers=s.headers(0))
+        finally:
+            event.remove(s.conn, "before_cursor_execute", record)
+        assert response.status_code == 200
+        return len(seen)
+
+    add(2)
+    small = statements()
+    add(38)
+    page = s.client.get(_chat_root(s) + "/messages?limit=50", headers=s.headers(0)).json()["items"]
+    assert len(page) == 40 and {m["sender_name"] for m in page} == {"Hana Host", "Mei Member"}
+    assert statements() == small
 
 
 def test_chat_cancel_notice_is_unread_and_purge_runs_daily(

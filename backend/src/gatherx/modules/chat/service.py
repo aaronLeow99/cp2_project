@@ -13,6 +13,7 @@ from gatherx.modules.chat.exceptions import ChatNotAllowed, ChatReadOnly, Invali
 from gatherx.modules.chat.models import ChatMessage
 from gatherx.modules.chat.schemas import ChatPage, Message, MessagePage, SendMessage
 from gatherx.modules.rsvp import service as rsvp
+from gatherx.modules.users import service as users
 from gatherx.outbox.service import enqueue
 
 _RETENTION = timedelta(days=30)
@@ -54,6 +55,27 @@ def _access(
     return now, room.status == "cancelled" or room.ends_at <= now - _WRITE_GRACE
 
 
+def _with_senders(session: Session, messages: list[Message]) -> list[Message]:
+    """Name each text message's sender and mark the host: two queries for any page size."""
+    texts = [message for message in messages if message.kind == "text"]
+    if not texts:
+        return messages
+    names = users.get_display_names(session, {m.user_id for m in texts if m.user_id})
+    hosts = activities.organiser_ids(session, {m.activity_id for m in texts})
+    return [
+        message.model_copy(
+            update={
+                "sender_name": names.get(message.user_id) if message.user_id else None,
+                "sender_is_organiser": message.user_id is not None
+                and hosts.get(message.activity_id) == message.user_id,
+            }
+        )
+        if message.kind == "text"
+        else message
+        for message in messages
+    ]
+
+
 def list_chats(session: Session, user_id: UUID, limit: int, cursor: str | None) -> ChatPage:
     now = _now()
     boundary: tuple[datetime, UUID] | None = None
@@ -70,6 +92,16 @@ def list_chats(session: Session, user_id: UUID, limit: int, cursor: str | None) 
         items = repository.summaries(
             session, _rooms(user_id, now), user_id, now - _WRITE_GRACE, limit + 1, boundary
         )
+        previews = _with_senders(
+            session, [item.last_message for item in items if item.last_message]
+        )
+        by_id = {message.id: message for message in previews}
+        items = [
+            item.model_copy(update={"last_message": by_id[item.last_message.id]})
+            if item.last_message
+            else item
+            for item in items
+        ]
     next_cursor = None
     if len(items) > limit:
         last = items[limit - 1]
@@ -98,7 +130,7 @@ def history(
             session, activity_id, cursor, limit + 1, forward=after is not None
         )
         next_cursor = rows[limit - 1].id if len(rows) > limit else None
-        items = [Message.model_validate(row) for row in rows[:limit]]
+        items = _with_senders(session, [Message.model_validate(row) for row in rows[:limit]])
         if after is None:
             items.reverse()
         return MessagePage(items=items, next_cursor=next_cursor, read_only=read_only)
@@ -112,7 +144,7 @@ def _replay(
         return None
     if existing.activity_id != activity_id or existing.body != data.body or existing.deleted_at:
         raise InvalidChat
-    return Message.model_validate(existing)
+    return _with_senders(session, [Message.model_validate(existing)])[0]
 
 
 def send(
@@ -152,7 +184,7 @@ def send(
             request_id=request_id,
             key=f"{row.id}:chat.message_created",
         )
-        message = Message.model_validate(row)
+        message = _with_senders(session, [Message.model_validate(row)])[0]
     kick_activity_events(request_id)
     return message
 
