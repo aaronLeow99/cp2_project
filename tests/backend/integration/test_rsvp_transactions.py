@@ -2467,10 +2467,24 @@ def test_chat_cancel_notice_preserves_only_current_seats(
         assert history.status_code == 200
         data = history.json()
         assert data["read_only"]
+        # The chat notice is generic. The reason lives on the activity alone (ADR 0020).
         assert [(m["kind"], m["system_code"], m["system_params"]) for m in data["items"]] == [
-            ("system", "cancelled", {"reason": reason}),
+            ("system", "cancelled", None),
         ]
+        assert reason not in history.text
         assert _chat_send(s, actor).json()["error"]["code"] == "CHAT_READ_ONLY"
+    assert s.client.get(root, headers=s.headers(0)).json()["cancellation_reason"] == reason
+    notice_id = s.client.get(root + "/messages", headers=s.headers(0)).json()["items"][0]["id"]
+    assert (
+        s.conn.scalar(
+            text(
+                "SELECT count(*) FROM outbox_events WHERE idempotency_key = :key "
+                "AND event_type = 'chat.message_created'"
+            ),
+            {"key": f"{notice_id}:chat.message_created"},
+        )
+        == 1
+    )
     assert (
         s.client.post(root + "/cancel", headers=s.headers(0), json={"version": 2}).status_code
         == 409

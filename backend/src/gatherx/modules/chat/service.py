@@ -179,21 +179,37 @@ def mute(session: Session, activity_id: UUID, user_id: UUID, muted_until: dateti
         repository.state(session, activity_id, user_id).muted_until = muted_until
 
 
-def record_cancellation(
-    session: Session, activity_id: UUID, now: datetime, reason: str | None
-) -> None:
-    """Called only by the activity cancellation transaction after the state transition."""
-    session.add(
-        ChatMessage(
-            id=uuid7(),
-            activity_id=activity_id,
-            kind="system",
-            body="",
-            system_code="cancelled",
-            system_params={"reason": reason} if reason else None,
-            created_at=now,
-        )
+def _announce(session: Session, message: ChatMessage, request_id: str) -> None:
+    enqueue(
+        session,
+        event_type="chat.message_created",
+        aggregate_type="chat_message",
+        aggregate_id=message.id,
+        payload={"activity_id": str(message.activity_id), "message_id": str(message.id)},
+        request_id=request_id,
+        key=f"{message.id}:chat.message_created",
     )
+
+
+def record_cancellation(
+    session: Session, activity_id: UUID, now: datetime, request_id: str
+) -> None:
+    """Called only by the activity cancellation transaction after the state transition.
+
+    The notice is generic. The reason lives on the activity alone and is read from the activity
+    detail under its own authorisation (ADR 0020, amended in T-W4.03).
+    """
+    message = ChatMessage(
+        id=uuid7(),
+        activity_id=activity_id,
+        kind="system",
+        body="",
+        system_code="cancelled",
+        system_params=None,
+        created_at=now,
+    )
+    session.add(message)
+    _announce(session, message, request_id)
 
 
 def purge_expired(session: Session, now: datetime, batch_size: int = 200) -> int:

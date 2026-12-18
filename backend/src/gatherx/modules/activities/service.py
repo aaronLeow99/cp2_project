@@ -112,7 +112,7 @@ class ActivityRsvpHooks:
     change: Callable[[Session, RsvpActivity, RsvpActivity, UUID, str, datetime], None]
     withdraw: Callable[[Session, UUID, UUID, str, datetime], None]
     attendance: Callable[[Session, RsvpActivity, RsvpActivity, datetime], None]
-    record_chat_cancellation: Callable[[Session, UUID, datetime, str | None], None]
+    record_chat_cancellation: Callable[[Session, UUID, datetime, str], None]
     # (seats taken, waitlisted) per activity id, for the ids given; one query.
     seat_counts: Callable[[Session, Sequence[UUID]], Mapping[UUID, tuple[int, int]]]
     # The ids, of those given, where the user holds a seat (confirmed or offered, INV-19).
@@ -718,9 +718,7 @@ def transition_activity(
             activity.cancelled_after_start = after_start
             rsvp_hooks.withdraw(session, activity.id, user_id, request_id, now)
             activity.cancelled_at = now
-            rsvp_hooks.record_chat_cancellation(
-                session, activity.id, now, activity.cancellation_reason
-            )
+            rsvp_hooks.record_chat_cancellation(session, activity.id, now, request_id)
         activity.status = target
         activity.updated_at = now
         activity.version += 1
