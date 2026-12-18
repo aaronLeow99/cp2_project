@@ -335,6 +335,8 @@ test.describe("English", () => {
   });
 
   test("room: names, host tag, deleted user, notices, plain text", async ({ page }) => {
+    // Tall enough to hold the whole room: the list only renders what is in view.
+    await page.setViewportSize({ width: 1440, height: 1500 });
     await mock(page, newWorld());
     await page.goto("/chat/Chat1abcde");
     const log = page.getByRole("log", { name: "Conversation" });
@@ -356,6 +358,14 @@ test.describe("English", () => {
     await expect(log.getByText("The venue changed. Check the activity page.")).toBeVisible();
     await expect(log.getByText("<i>Cooler</i> was renamed to Ice box.")).toBeVisible();
     await expect(log.locator("i")).toHaveCount(0);
+    // The room opens at its end: the last message is fully inside the log, above the composer.
+    await expect
+      .poll(async () => {
+        const last = await log.getByText("<i>Cooler</i> was renamed to Ice box.").boundingBox();
+        const box = await log.boundingBox();
+        return last && box ? last.y + last.height <= box.y + box.height + 1 : false;
+      })
+      .toBe(true);
   });
 
   test("send: pending, then confirmed; markup stays text; Enter and Shift+Enter", async ({
@@ -690,6 +700,7 @@ for (const locale of ["en", "zh-CN", "ms"] as const) {
           await shot("1-list");
           await page.goto("/chat/Chat1abcde");
           await expect(page.getByRole("log").getByRole("separator").first()).toBeVisible();
+          await page.waitForTimeout(500);
           await shot("2-room");
           await page.getByRole("button", { name: /Group details|群资料|Butiran kumpulan/ }).click();
           await page.waitForTimeout(400);

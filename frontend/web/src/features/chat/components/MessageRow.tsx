@@ -138,7 +138,8 @@ export function MessageRow({
         ? row.message.createdAt
         : row.message.created_at;
   return (
-    <div>
+    // flow-root: a notice's vertical margin stays inside the row, so the list measures its height.
+    <div className="flow-root">
       {row.day && <DayHeading instant={instant} now={now} />}
       {row.kind === "notice" ? <Notice row={row} /> : <Bubble row={row} onRetry={onRetry} />}
     </div>
