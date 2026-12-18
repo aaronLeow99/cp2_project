@@ -143,14 +143,19 @@ export function noticeText(message: ChatMessage, locale: Locale, zone = APP_TIME
 }
 
 /** The one-line preview of a conversation: the sender and text, or what the notice says. */
-export function previewParts(summary: ChatSummary, viewerId: string | undefined) {
+export type Preview =
+  | { kind: "notice"; notice: ChatMessage }
+  | { kind: "text"; text: string; own: boolean; sender: string | null };
+
+export function previewParts(summary: ChatSummary, viewerId: string | undefined): Preview | null {
   const last = summary.last_message;
   if (!last) return null;
-  if (last.kind === "system") return { notice: last };
+  if (last.kind === "system") return { kind: "notice", notice: last };
   return {
+    kind: "text",
     text: last.body,
     own: last.user_id !== null && last.user_id === viewerId,
-    sender: last.sender_name,
+    sender: last.sender_name ?? null,
   };
 }
 

@@ -145,7 +145,9 @@ describe("AppShell", () => {
       "href",
       "/settings",
     );
-    const soon = ["Notifications", "Chat", "History", "Calendar", "Profile"];
+    // T-W4.04: Chat is a page now.
+    expect(within(side).getByRole("link", { name: "Chat" })).toHaveAttribute("href", "/chat");
+    const soon = ["Notifications", "History", "Calendar", "Profile"];
     for (const name of soon) {
       expect(within(side).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
       const item = within(side).getByRole("button", { name: `${name} Coming soon` });
@@ -161,7 +163,7 @@ describe("AppShell", () => {
       "For You",
       "Explore",
       "Create",
-      "Chat Coming soon",
+      "Chat",
       "Notifications Coming soon",
     ]);
     // T-W3.01: Create opens the create page.
@@ -172,7 +174,7 @@ describe("AppShell", () => {
     renderShell();
     const user = userEvent.setup();
     const { side } = await navigations();
-    await user.click(within(side).getByRole("button", { name: "Chat Coming soon" }));
+    await user.click(within(side).getByRole("button", { name: "Notifications Coming soon" }));
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Coming soon");
   });
 
