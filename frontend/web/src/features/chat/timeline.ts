@@ -1,0 +1,178 @@
+import type { Locale } from "@gatherx/i18n";
+import type { TranslationKey } from "../../lib/i18n";
+import { APP_TIME_ZONE, formatDateTime, formatDate } from "../../lib/time";
+import type { ChatMessage, ChatSummary } from "./api";
+
+/** A message the viewer sent that the server has not confirmed yet. */
+export interface PendingMessage {
+  /** The `client_message_id`: the same one is sent again on Retry, so the server replays it. */
+  clientId: string;
+  body: string;
+  status: "sending" | "failed";
+  createdAt: string;
+}
+
+export interface TextRow {
+  kind: "text";
+  key: string;
+  message: ChatMessage | PendingMessage;
+  own: boolean;
+  pending: boolean;
+  /** The sender's name line shows only at the start of a run of messages from one person. */
+  showSender: boolean;
+  /** The day heading before this row, when it is the first of its day. */
+  day: string | null;
+}
+
+export interface NoticeRow {
+  kind: "notice";
+  key: string;
+  message: ChatMessage;
+  day: string | null;
+}
+
+export type TimelineRow = TextRow | NoticeRow;
+
+/** The Kuala Lumpur calendar day of an instant, "2026-12-18". */
+export function dayKey(value: string | Date, zone = APP_TIME_ZONE): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
+}
+
+const RUN_MS = 5 * 60_000;
+
+function isPending(message: ChatMessage | PendingMessage): message is PendingMessage {
+  return "clientId" in message;
+}
+
+/**
+ * The rows of a room: history, then the viewer's pending sends. A day heading precedes the first
+ * row of each Kuala Lumpur day; a run of messages by the same person within 5 minutes shows the
+ * sender once. A notice breaks a run. The server's order is kept.
+ */
+export function buildRows(
+  messages: readonly ChatMessage[],
+  pending: readonly PendingMessage[],
+  viewerId: string | undefined,
+  zone = APP_TIME_ZONE,
+): TimelineRow[] {
+  const rows: TimelineRow[] = [];
+  let lastDay: string | null = null;
+  let previous: { sender: string | null; at: number } | null = null;
+  const all: (ChatMessage | PendingMessage)[] = [...messages, ...pending];
+  for (const message of all) {
+    const createdAt = isPending(message) ? message.createdAt : message.created_at;
+    const day = dayKey(createdAt, zone);
+    const heading = day === lastDay ? null : createdAt;
+    lastDay = day;
+    if (!isPending(message) && message.kind === "system") {
+      rows.push({ kind: "notice", key: message.id, message, day: heading });
+      previous = null;
+      continue;
+    }
+    const sender = isPending(message) ? (viewerId ?? null) : message.user_id;
+    const at = Date.parse(createdAt);
+    const sameRun =
+      previous !== null &&
+      heading === null &&
+      previous.sender === sender &&
+      at - previous.at < RUN_MS;
+    previous = { sender, at };
+    rows.push({
+      kind: "text",
+      key: isPending(message) ? `pending:${message.clientId}` : message.id,
+      message,
+      own: sender !== null && sender === viewerId,
+      pending: isPending(message),
+      showSender: !sameRun,
+      day: heading,
+    });
+  }
+  return rows;
+}
+
+/** "Today", "Yesterday" or the date, by Kuala Lumpur days; `instant` is any time within the day. */
+export function dayLabel(
+  instant: string,
+  now: Date,
+  locale: Locale,
+  labels: { today: string; yesterday: string },
+  zone = APP_TIME_ZONE,
+): string {
+  const day = dayKey(instant, zone);
+  if (day === dayKey(now, zone)) return labels.today;
+  if (day === dayKey(new Date(now.getTime() - 86_400_000), zone)) return labels.yesterday;
+  return formatDate(instant, locale, zone);
+}
+
+export interface NoticeText {
+  key: TranslationKey;
+  values: Record<string, string>;
+}
+
+/**
+ * What a system notice says. All values are plain strings from the server, shown as text. An
+ * unknown code (a later notice type) reads as a generic update instead of failing.
+ */
+export function noticeText(message: ChatMessage, locale: Locale, zone = APP_TIME_ZONE): NoticeText {
+  const params = message.system_params ?? {};
+  switch (message.system_code) {
+    case "cancelled":
+      return { key: "chat:notice.cancelled", values: {} };
+    case "time_changed":
+      return {
+        key: "chat:notice.timeChanged",
+        values: {
+          start: params.starts_at ? formatDateTime(params.starts_at, locale, zone) : "",
+          end: params.ends_at ? formatDateTime(params.ends_at, locale, zone) : "",
+        },
+      };
+    case "venue_changed":
+      return { key: "chat:notice.venueChanged", values: {} };
+    case "gear_renamed":
+      return params.from && params.to
+        ? { key: "chat:notice.gearRenamed", values: { from: params.from, to: params.to } }
+        : { key: "chat:notice.gearRenamedUnknown", values: {} };
+    default:
+      return { key: "chat:notice.other", values: {} };
+  }
+}
+
+/** The one-line preview of a conversation: the sender and text, or what the notice says. */
+export type Preview =
+  | { kind: "notice"; notice: ChatMessage }
+  | { kind: "text"; text: string; own: boolean; sender: string | null };
+
+export function previewParts(summary: ChatSummary, viewerId: string | undefined): Preview | null {
+  const last = summary.last_message;
+  if (!last) return null;
+  if (last.kind === "system") return { kind: "notice", notice: last };
+  return {
+    kind: "text",
+    text: last.body,
+    own: last.user_id !== null && last.user_id === viewerId,
+    sender: last.sender_name ?? null,
+  };
+}
+
+/** Whether the nav shows its dot: an unmuted conversation with unread messages. */
+export function hasUnreadDot(chats: readonly ChatSummary[], now: Date): boolean {
+  return chats.some(
+    (chat) =>
+      chat.unread_count > 0 &&
+      (chat.muted_until === null || Date.parse(chat.muted_until) <= now.getTime()),
+  );
+}
+
+/** Until when "Mute" mutes: far enough that it reads as "until I turn it back on". */
+export function mutedForever(now: Date): string {
+  return new Date(now.getTime() + 100 * 365 * 86_400_000).toISOString();
+}
+
+export function isMuted(mutedUntil: string | null, now: Date): boolean {
+  return mutedUntil !== null && Date.parse(mutedUntil) > now.getTime();
+}

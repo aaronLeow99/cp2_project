@@ -1,0 +1,71 @@
+{
+  "list": {
+    "title": "Mesej",
+    "search": "Cari perbualan",
+    "empty": {
+      "title": "Orang anda akan berada di sini.",
+      "body": "Sertai satu aktiviti untuk membuka sembang kumpulannya. Tempat dalam senarai menunggu membuka sembang selepas disahkan.",
+      "cta": "Cari aktiviti"
+    },
+    "pick": "Pilih satu perbualan untuk membacanya.",
+    "failed": "Kami tidak dapat memuatkan sembang anda.",
+    "ready": "Kumpulan anda sudah sedia",
+    "unread": "{{count}} belum dibaca",
+    "muted": "Disenyapkan",
+    "you": "Anda",
+    "noMatch": "Tiada perbualan sepadan dengan nama itu.",
+    "more": "Tunjuk lebih banyak perbualan"
+  },
+  "room": {
+    "back": "Kembali ke mesej",
+    "info": "Butiran kumpulan",
+    "members": "Kumpulan {{count}} orang",
+    "hostedBy": "Dianjurkan oleh {{name}}",
+    "youHost": "Anda penganjur",
+    "conversation": "Perbualan",
+    "start": "Rancangan yang baik bermula dengan ucapan salam.",
+    "loadingOlder": "Memuatkan mesej lebih awal…",
+    "loadOlder": "Tunjuk mesej lebih awal",
+    "failed": "Kami tidak dapat memuatkan sembang ini.",
+    "hostTag": "Penganjur",
+    "deletedUser": "Pengguna dipadam",
+    "sending": "Menghantar…",
+    "notSent": "Tidak dihantar",
+    "retry": "Cuba lagi",
+    "messageLabel": "Mesej",
+    "placeholder": "Mesej kumpulan anda…",
+    "send": "Hantar mesej",
+    "help": "Enter untuk hantar · Shift + Enter untuk baris baharu",
+    "readOnly": "Aktiviti ini sudah tamat atau dibatalkan. Sejarahnya kekal di sini.",
+    "reason": "Sebab: {{reason}}",
+    "gone": "Anda tidak lagi boleh membuka sembang ini.",
+    "goBack": "Kembali ke mesej",
+    "today": "Hari ini",
+    "yesterday": "Semalam"
+  },
+  "notice": {
+    "cancelled": "Aktiviti ini dibatalkan.",
+    "timeChanged": "Masa ditukar kepada {{start}} – {{end}}.",
+    "venueChanged": "Tempat ditukar. Semak halaman aktiviti.",
+    "gearRenamed": "{{from}} dinamakan semula kepada {{to}}.",
+    "gearRenamedUnknown": "Satu barang kongsi dinamakan semula.",
+    "other": "Kumpulan dikemas kini."
+  },
+  "panel": {
+    "title": "Butiran kumpulan",
+    "close": "Tutup butiran kumpulan",
+    "invite": "Jemput",
+    "mute": "Senyapkan",
+    "unmute": "Nyahsenyap",
+    "leave": "Tinggalkan aktiviti",
+    "details": "Butiran aktiviti",
+    "plan": "Rancangan",
+    "muted": "Kumpulan disenyapkan. Peringatan aktiviti kekal berasingan.",
+    "unmuted": "Pemberitahuan kumpulan dihidupkan semula.",
+    "muteFailed": "Tidak dapat menukar tetapan senyap. Cuba lagi.",
+    "actions": "Tindakan kumpulan"
+  },
+  "nav": {
+    "newMessages": "mesej baharu"
+  }
+}

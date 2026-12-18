@@ -103,6 +103,12 @@ export const routes: RouteObject[] = [
                     }),
                   },
                   {
+                    path: "/chat/:slug?",
+                    lazy: async () => ({
+                      Component: (await import("../routes/ChatRoute")).ChatRoute,
+                    }),
+                  },
+                  {
                     path: "/search",
                     lazy: async () => ({
                       Component: (await import("../routes/SearchRoute")).SearchRoute,

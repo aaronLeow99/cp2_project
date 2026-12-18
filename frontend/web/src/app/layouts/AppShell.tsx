@@ -12,7 +12,8 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router";
 import { Avatar } from "../../components/ui/avatar";
 import {
@@ -73,7 +74,7 @@ const NAV: NavItem[] = [
   { key: "forYou", icon: House, to: "/" },
   { key: "explore", icon: Compass, to: "/explore" },
   { key: "notifications", icon: Bell },
-  { key: "chat", icon: MessageCircle },
+  { key: "chat", icon: MessageCircle, to: "/chat", prefix: true },
   { key: "history", icon: History },
   { key: "calendar", icon: CalendarDays },
   { key: "profile", icon: User },
@@ -100,7 +101,15 @@ const BAR_ITEM = cn(
 const SIDE_LABEL = "sr-only xl:not-sr-only";
 
 /** One destination: a link when its page exists, otherwise a focusable "Coming soon" button. */
-function Destination({ item, place }: { item: NavItem; place: "side" | "bar" }) {
+function Destination({
+  item,
+  place,
+  dot = false,
+}: {
+  item: NavItem;
+  place: "side" | "bar";
+  dot?: boolean;
+}) {
   const { t } = useAppTranslation();
   const [hint, setHint] = useState(false);
   // The tooltip trigger (Radix Slot) turns function props into strings, so NavLink gets plain
@@ -123,8 +132,17 @@ function Destination({ item, place }: { item: NavItem; place: "side" | "bar" }) 
               active && "bg-glass-fill font-semibold",
             )}
           >
-            <Icon aria-hidden="true" strokeWidth={active ? 2.4 : 1.8} />
+            <span className="relative inline-flex">
+              <Icon aria-hidden="true" strokeWidth={active ? 2.4 : 1.8} />
+              {dot && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-danger"
+                />
+              )}
+            </span>
             <span className={side ? SIDE_LABEL : "sr-only"}>{label}</span>
+            {dot && <span className="sr-only">{t("chat:nav.newMessages")}</span>}
           </NavLink>
         </TooltipTrigger>
         {/* Only the rail hides a visible label, so only the rail shows it as a tooltip. */}
@@ -318,6 +336,37 @@ function Logo({ place }: { place: "panel" | "bar" }) {
   );
 }
 
+/**
+ * The nav's "new messages" dot. The first request for chats waits until the first screen has
+ * rendered and the browser is idle; the code that makes it loads then too (T-W4.04).
+ */
+function useChatDot(account: string | undefined): boolean {
+  const client = useQueryClient();
+  const [dot, setDot] = useState(false);
+  useEffect(() => {
+    if (!account) return;
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    const start = () => {
+      void import("../../features/chat/unread").then(({ watchUnread }) => {
+        if (!cancelled) stop = watchUnread(client, account, setDot);
+      });
+    };
+    const handle =
+      typeof requestIdleCallback === "function"
+        ? requestIdleCallback(start, { timeout: 3_000 })
+        : window.setTimeout(start, 1_500);
+    return () => {
+      cancelled = true;
+      if (typeof requestIdleCallback === "function") cancelIdleCallback(handle);
+      else window.clearTimeout(handle);
+      stop?.();
+      setDot(false);
+    };
+  }, [account, client]);
+  return dot;
+}
+
 export function AppShell({ children }: { children?: ReactNode }) {
   useCategorySelectionSync();
   const { t } = useAppTranslation();
@@ -326,6 +375,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
   // The saved theme and language, on every signed-in page (T-W1.07).
   useApplySettings();
   const email = session.data?.email ?? "";
+  const chatDot = useChatDot(session.data?.id);
+  // A chat room fills a phone screen: no top bar, no bottom bar (T-W4.04).
+  const inRoom = useMatch("/chat/:slug") !== null;
   const account: AccountProps = {
     name: session.data?.display_name || email,
     email,
@@ -336,7 +388,12 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
   return (
     <TooltipProvider>
-      <div className="min-h-dvh bg-bg pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] text-text md:pt-0 md:pb-0 md:pl-26 xl:pl-72">
+      <div
+        className={cn(
+          "min-h-dvh bg-bg pt-[calc(3.5rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] text-text md:pt-0 md:pb-0 md:pl-26 xl:pl-72",
+          inRoom && "max-md:pt-0 max-md:pb-0",
+        )}
+      >
         <a
           href="#main"
           className="sr-only z-50 rounded-full bg-surface px-4 py-2 text-text focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -346,7 +403,12 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
         {/* Phone: top bar with the account drawer and the wordmark. */}
         <GlassSurface asChild elevation="control">
-          <header className="fixed inset-x-0 top-0 z-40 grid grid-cols-3 items-center px-3 pt-[env(safe-area-inset-top)] md:hidden">
+          <header
+            className={cn(
+              "fixed inset-x-0 top-0 z-40 grid grid-cols-3 items-center px-3 pt-[env(safe-area-inset-top)] md:hidden",
+              inRoom && "hidden",
+            )}
+          >
             <div className="flex h-14 items-center">
               <AccountDrawer {...account} />
             </div>
@@ -360,12 +422,15 @@ export function AppShell({ children }: { children?: ReactNode }) {
         <GlassSurface asChild>
           <nav
             aria-label={t("nav:main")}
-            className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-full p-1 md:hidden"
+            className={cn(
+              "fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 rounded-full p-1 md:hidden",
+              inRoom && "hidden",
+            )}
           >
             <ul className="grid grid-cols-5 items-center gap-1">
               {BAR.map((item) => (
                 <li key={item.key}>
-                  <Destination item={item} place="bar" />
+                  <Destination item={item} place="bar" dot={item.key === "chat" && chatDot} />
                 </li>
               ))}
             </ul>
@@ -381,7 +446,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
             <ul className="flex flex-col gap-1">
               {NAV.map((item) => (
                 <li key={item.key} className="flex flex-col">
-                  <Destination item={item} place="side" />
+                  <Destination item={item} place="side" dot={item.key === "chat" && chatDot} />
                 </li>
               ))}
             </ul>
@@ -392,7 +457,11 @@ export function AppShell({ children }: { children?: ReactNode }) {
           </div>
         </GlassSurface>
 
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-300 p-6 focus:outline-none">
+        <main
+          id="main"
+          tabIndex={-1}
+          className={cn("mx-auto w-full max-w-300 p-6 focus:outline-none", inRoom && "max-md:p-0")}
+        >
           {signOut.isError && (
             <p role="alert" className="mb-4 text-danger">
               {t(errorKey(signOut.error, "errors:auth.signOutFailed"))}
