@@ -169,7 +169,7 @@ export function ChatRoom({ slug }: { slug: string }) {
               style={{ height: "100%" }}
               data={rows}
               firstItemIndex={FIRST_INDEX - room.olderCount}
-              initialTopMostItemIndex={Math.max(0, rows.length - 1)}
+              initialTopMostItemIndex={{ index: "LAST", align: "end" }}
               followOutput={(bottom) => (bottom ? "smooth" : false)}
               atBottomStateChange={setAtBottom}
               atBottomThreshold={96}

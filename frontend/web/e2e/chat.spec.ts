@@ -657,3 +657,58 @@ for (const [name, viewport] of [
     });
   }
 }
+
+/*
+ * Review screenshots (SCREENSHOTS=1), phone 390 and desktop 1440 px, light and dark, in all three
+ * languages: the list, an open room, the details, and a cancelled room with its reason and all four
+ * notices. Files go to frontend/web/screenshots/<short commit hash>/chat-* (git-ignored).
+ */
+for (const locale of ["en", "zh-CN", "ms"] as const) {
+  test.describe(`screenshots ${locale}`, () => {
+    test.skip(process.env.SCREENSHOTS !== "1", "Set SCREENSHOTS=1 to capture review screenshots");
+    test.use({ locale });
+    for (const [name, viewport] of [
+      ["phone", { width: 390, height: 844 }],
+      ["desktop", { width: 1440, height: 900 }],
+    ] as const) {
+      for (const scheme of ["light", "dark"] as const) {
+        test(`${name} ${scheme}`, async ({ page }) => {
+          const { execSync } = await import("node:child_process");
+          const path = await import("node:path");
+          const commit = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+          const dir = path.join(import.meta.dirname, "..", "screenshots", commit);
+          const shot = (label: string) =>
+            page.screenshot({
+              path: path.join(dir, `chat-${locale}-${name}-${scheme}-${label}.png`),
+            });
+          const world = newWorld({ unread: 2 });
+          await page.setViewportSize(viewport);
+          await page.emulateMedia({ colorScheme: scheme });
+          await mock(page, world);
+          await page.goto("/chat");
+          await expect(page.getByRole("link", { name: /Doubles night/ })).toBeVisible();
+          await shot("1-list");
+          await page.goto("/chat/Chat1abcde");
+          await expect(page.getByRole("log").getByRole("separator").first()).toBeVisible();
+          await shot("2-room");
+          await page.getByRole("button", { name: /Group details|群资料|Butiran kumpulan/ }).click();
+          await page.waitForTimeout(400);
+          await shot("3-details");
+          await page.keyboard.press("Escape");
+          world.readOnly = true;
+          world.status = "cancelled";
+          world.reason =
+            locale === "en"
+              ? "Court flooded"
+              : locale === "zh-CN"
+                ? "场地被淹"
+                : "Gelanggang banjir";
+          world.messages.push(notice("cancelled", "2026-12-12T00:00:00Z"));
+          await page.reload();
+          await expect(page.getByRole("log").getByRole("separator").first()).toBeVisible();
+          await shot("4-read-only");
+        });
+      }
+    }
+  });
+}
