@@ -584,7 +584,8 @@ for (const [locale, words] of [
   ],
 ] as const) {
   test.describe(locale, () => {
-    test.use({ locale });
+    // Virtuoso renders only the rows in view; a tall viewport keeps the whole history in it.
+    test.use({ locale, viewport: { width: 1440, height: 1500 } });
     test(`room and read-only note in ${locale}`, async ({ page }) => {
       const world = newWorld();
       await mock(page, world);
