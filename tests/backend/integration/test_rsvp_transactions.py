@@ -1,6 +1,6 @@
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, tzinfo
 from secrets import token_urlsafe
@@ -11,7 +11,7 @@ import pytest
 from fastapi import Response
 from fastapi.testclient import TestClient
 from httpx import Response as ClientResponse
-from sqlalchemy import Connection, insert, select, text
+from sqlalchemy import Connection, func, insert, select, text
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 from starlette.websockets import WebSocketDisconnect
@@ -2467,10 +2467,24 @@ def test_chat_cancel_notice_preserves_only_current_seats(
         assert history.status_code == 200
         data = history.json()
         assert data["read_only"]
+        # The chat notice is generic. The reason lives on the activity alone (ADR 0020).
         assert [(m["kind"], m["system_code"], m["system_params"]) for m in data["items"]] == [
-            ("system", "cancelled", {"reason": reason}),
+            ("system", "cancelled", None),
         ]
+        assert reason not in history.text
         assert _chat_send(s, actor).json()["error"]["code"] == "CHAT_READ_ONLY"
+    assert s.client.get(root, headers=s.headers(0)).json()["cancellation_reason"] == reason
+    notice_id = s.client.get(root + "/messages", headers=s.headers(0)).json()["items"][0]["id"]
+    assert (
+        s.conn.scalar(
+            text(
+                "SELECT count(*) FROM outbox_events WHERE idempotency_key = :key "
+                "AND event_type = 'chat.message_created'"
+            ),
+            {"key": f"{notice_id}:chat.message_created"},
+        )
+        == 1
+    )
     assert (
         s.client.post(root + "/cancel", headers=s.headers(0), json={"version": 2}).status_code
         == 409
@@ -2486,6 +2500,214 @@ def test_chat_cancel_notice_preserves_only_current_seats(
         assert chat_service.purge_expired(session, Clock.current) == 1
         assert chat_service.purge_expired(session, Clock.current) == 0
         assert session.scalar(notice) is None
+
+
+def _chat_notices(schedule: Schedule, monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
+    """Post the queued chat notices as the worker would; each call stamps them `Clock.current`."""
+    monkeypatch.setattr(outbox_service, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(worker, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(
+        worker,
+        "dispatch",
+        lambda queue, consume: outbox_service.dispatch(
+            queue, consume, kind="chat.system_message", now=lambda: Clock.current
+        ),
+    )
+
+    def drain() -> int:
+        schedule.conn.execute(
+            text(
+                "UPDATE outbox_events SET created_at = :now "
+                "WHERE event_type = 'chat.system_message' AND status = 'pending'"
+            ),
+            {"now": Clock.current},
+        )
+        return worker.drain_outbox()
+
+    return drain
+
+
+def _chat_timeline(schedule: Schedule, actor: int = 0) -> list[tuple[object, ...]]:
+    items = schedule.client.get(
+        _chat_root(schedule) + "/messages", headers=schedule.headers(actor)
+    ).json()["items"]
+    return [(m["kind"], m["system_code"], m["system_params"]) for m in items]
+
+
+def _unread(schedule: Schedule, actor: int) -> int:
+    rooms = schedule.client.get("/api/v1/chats", headers=schedule.headers(actor)).json()["items"]
+    return int(rooms[0]["unread_count"])
+
+
+def test_chat_time_and_venue_notices_are_idempotent_and_unread(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    drain = _chat_notices(s, monkeypatch)
+    root = _chat_root(s)
+    owner = s.headers(0)
+    joined = s.join(1, "member")
+    other_venue = s.conn.scalar(
+        text("""
+        INSERT INTO venues (id, name, address, area_id, created_by, location)
+        SELECT gen_random_uuid(), 'Second venue', 'Second address', v.area_id, :owner, v.location
+        FROM venues v JOIN activities a ON a.venue_id = v.id WHERE a.id = :activity
+        RETURNING id
+    """),
+        {"owner": s.users[0], "activity": s.activities[0]},
+    )
+    # Joining posts nothing: the room starts empty and the roster tells who is in.
+    assert _chat_timeline(s) == []
+    assert drain() == 0
+
+    Clock.current = NOW + timedelta(minutes=1)
+    start, end = NOW + timedelta(hours=6), NOW + timedelta(hours=7)
+    assert (
+        s.client.patch(
+            root,
+            headers=owner,
+            json={"version": 1, "starts_at": start.isoformat(), "ends_at": end.isoformat()},
+        ).status_code
+        == 200
+    )
+    assert drain() == 1
+    Clock.current = NOW + timedelta(minutes=2)
+    assert (
+        s.client.patch(
+            root, headers=owner, json={"version": 2, "venue_id": str(other_venue)}
+        ).status_code
+        == 200
+    )
+    assert drain() == 1
+    assert drain() == 0
+    # The venue notice carries no address, and neither notice carries anything else.
+    assert _chat_timeline(s) == [
+        ("system", "time_changed", {"starts_at": start.isoformat(), "ends_at": end.isoformat()}),
+        ("system", "venue_changed", None),
+    ]
+    assert "Second address" not in s.client.get(root + "/messages", headers=owner).text
+    # Both count as unread for a member.
+    assert _unread(s, 1) == 2
+
+    # A redelivered request does not post twice, and every notice is announced once.
+    keys = (
+        s.conn.execute(
+            text(
+                "SELECT idempotency_key FROM outbox_events "
+                "WHERE event_type = 'chat.system_message' AND aggregate_id = :activity"
+            ),
+            {"activity": s.activities[0]},
+        )
+        .scalars()
+        .all()
+    )
+    assert len(keys) == 2
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        chat_service.compose_notice(
+            session, keys[0], s.activities[0], "venue_changed", None, Clock.current, "again"
+        )
+    assert len(_chat_timeline(s)) == 2
+    assert (
+        s.conn.scalar(
+            text(
+                "SELECT count(*) FROM outbox_events WHERE event_type = 'chat.message_created' "
+                "AND payload->>'activity_id' = :activity"
+            ),
+            {"activity": str(s.activities[0])},
+        )
+        == 2
+    )
+
+    # Leaving posts nothing either. The schedule change moved the RSVP's version on.
+    current = s.client.get(root, headers=s.headers(1)).json()["viewer"]["rsvp"]["version"]
+    left = s.client.post(
+        f"/api/v1/rsvps/{joined.id}/cancel", headers=s.headers(1), json={"version": current}
+    )
+    assert left.status_code == 200
+    assert drain() == 0
+    assert len(_chat_timeline(s)) == 2
+
+
+def test_chat_gear_rename_notice_only_for_claimed_items_and_not_unread(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    monkeypatch.setattr(gear_service, "datetime", Clock)
+    drain = _chat_notices(s, monkeypatch)
+    root = f"/api/v1/activities/{s.activities[0]}/gear"
+    owner, member = s.headers(0), s.headers(1)
+    for label in ("Cooler", "Spare net"):
+        assert (
+            s.client.post(root, headers=owner, json={"kind": "shared", "label": label}).status_code
+            == 201
+        )
+    items = {i["label"]: i["id"] for i in s.client.get(root, headers=owner).json()["items"]}
+    s.join(1, "member")
+    assert s.client.put(f"{root}/{items['Cooler']}/claim", headers=member).status_code == 204
+
+    Clock.current = NOW + timedelta(minutes=1)
+    # An unclaimed item is renamed silently; a claimed one is announced, once per rename.
+    assert (
+        s.client.patch(
+            f"{root}/{items['Spare net']}", headers=owner, json={"label": "Net"}
+        ).status_code
+        == 204
+    )
+    assert (
+        s.client.patch(
+            f"{root}/{items['Cooler']}", headers=owner, json={"label": "Ice box"}
+        ).status_code
+        == 204
+    )
+    assert (
+        s.client.patch(
+            f"{root}/{items['Cooler']}", headers=owner, json={"label": "Ice box"}
+        ).status_code
+        == 204
+    )
+    assert drain() == 1
+    assert _chat_timeline(s) == [("system", "gear_renamed", {"from": "Cooler", "to": "Ice box"})]
+    # It sits in the timeline but is not unread (the others are).
+    assert _unread(s, 1) == 0
+    Clock.current = NOW + timedelta(minutes=2)
+    assert (
+        s.client.patch(
+            _chat_root(s), headers=owner, json={"version": 1, "title": "Renamed session"}
+        ).status_code
+        == 200
+    )
+    assert drain() == 0
+    assert _unread(s, 1) == 0
+    assert _chat_send(s, 0, body="Bring it").status_code == 201
+    assert _unread(s, 1) == 1
+
+
+def test_chat_cancel_notice_is_unread_and_purge_runs_daily(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    s.join(1, "member")
+    Clock.current = NOW + timedelta(minutes=1)
+    assert (
+        s.client.post(
+            _chat_root(s) + "/cancel", headers=s.headers(0), json={"version": 1, "reason": "Rain"}
+        ).status_code
+        == 200
+    )
+    assert _unread(s, 1) == 1
+    # The daily purge job removes the chat at the 30-day cutoff, as in ADR 0020.
+    monkeypatch.setattr(worker, "get_engine", lambda: s.conn)
+    monkeypatch.setattr(worker, "datetime", Clock)
+    Clock.current = NOW + timedelta(days=30, minutes=1)
+    worker.purge_infrastructure()
+    assert (
+        s.conn.scalar(
+            select(func.count())
+            .select_from(ChatMessage)
+            .where(ChatMessage.activity_id == s.activities[0])
+        )
+        == 0
+    )
 
 
 def test_chat_finished_boundaries_and_rate_limit(chat_schedule: Schedule) -> None:

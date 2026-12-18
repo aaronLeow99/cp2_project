@@ -19,6 +19,7 @@ from gatherx.modules.gear.models import GearCheck, GearClaim, GearItem
 from gatherx.modules.gear.schemas import GearItemView, GearList
 from gatherx.modules.rsvp import service as rsvp
 from gatherx.modules.users.service import get_display_names
+from gatherx.outbox.repository import enqueue_chat_notice
 
 
 @dataclass(frozen=True)
@@ -161,7 +162,14 @@ def add(session: Session, activity_id: UUID, user_id: UUID, data: GearItemInput)
         return item.id
 
 
-def rename(session: Session, activity_id: UUID, user_id: UUID, item_id: UUID, label: str) -> None:
+def rename(
+    session: Session,
+    activity_id: UUID,
+    user_id: UUID,
+    item_id: UUID,
+    label: str,
+    request_id: str,
+) -> None:
     with session.begin():
         access = _access(session, activity_id, user_id, write=True)
         _require_manage(access)
@@ -174,10 +182,22 @@ def rename(session: Session, activity_id: UUID, user_id: UUID, item_id: UUID, la
             for row in repository.items(session, activity_id)
         ):
             raise InvalidGear
+        previous = item.label
         item.label = label
         item.label_key = key
         item.label_version += 1
         item.updated_at = access.now
+        claim = session.get(GearClaim, item_id)
+        if claim is not None and access.active(claim.user_id, claim.claimed_at):
+            # A live claim means someone promised to bring the old name (ADR 0019): tell the chat.
+            enqueue_chat_notice(
+                session,
+                activity_id,
+                "gear_renamed",
+                {"from": previous, "to": label},
+                f"{item_id}:chat.gear_renamed:{item.label_version}",
+                request_id,
+            )
 
 
 def remove(session: Session, activity_id: UUID, user_id: UUID, item_id: UUID) -> None:

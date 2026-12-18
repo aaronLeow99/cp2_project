@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_session
@@ -35,9 +35,14 @@ def add_gear(activity_id: UUID, data: GearItemInput, session: SessionDep, user_i
 
 @router.patch("/{item_id}", status_code=204)
 def rename_gear(
-    activity_id: UUID, item_id: UUID, data: GearRename, session: SessionDep, user_id: UserId
+    activity_id: UUID,
+    item_id: UUID,
+    data: GearRename,
+    request: Request,
+    session: SessionDep,
+    user_id: UserId,
 ) -> None:
-    service.rename(session, activity_id, user_id, item_id, data.label)
+    service.rename(session, activity_id, user_id, item_id, data.label, request.state.request_id)
 
 
 @router.delete("/{item_id}", status_code=204)

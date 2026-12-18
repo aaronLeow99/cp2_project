@@ -28,3 +28,28 @@ Access is rechecked under the write lock after Redis returns.
 T-W4.02 connects real-time delivery to the authorization policy. T-W4.03 adds other
 outbox-backed system notices, including the rename of claimed gear. T-W4.04 displays
 literal text and localizes system messages and send errors.
+
+## Amendment (T-W4.03, owner decisions 2026-12-18)
+
+- **Cancellation notice is generic.** The chat shows only that the activity was cancelled. The
+  reason is stored on the activity alone and is read from the activity detail under ADR 0016's
+  authorisation. This replaces "if present, the reason uses the activity detail's plain-text
+  contract" above. Migration 0027 removes the reason copies already stored in chat messages.
+- **Four system notices, no more:** `cancelled`, `time_changed`, `venue_changed` and
+  `gear_renamed`. There is no join or leave notice: an anonymous "someone joined" says nothing,
+  floods the room, and the roster already shows who is in.
+- **How they are posted.** `cancelled` is inserted in the cancellation transaction and announced
+  with `chat.message_created`. The other three are requested through an outbox event,
+  `chat.system_message`, in the transaction that causes them. The worker posts each once: the
+  message ID derives from the event's idempotency key, so a redelivery changes nothing, and the
+  message takes the event's time. A published activity only; a draft has no chat.
+  - `time_changed` carries the new `starts_at` and `ends_at` (UTC).
+  - `venue_changed` carries nothing. The address is read from the activity under INV-20, so a
+    notice never keeps an address after a member loses access.
+  - `gear_renamed` carries the old and new label, and is posted only when the item has a live
+    claim (ADR 0019).
+- **Unread.** Member text and the notices `cancelled`, `time_changed` and `venue_changed` count.
+  `gear_renamed` stays in the timeline and is never unread. A member's own text never counts.
+- **Purge.** The daily infrastructure job deletes chats past their 30-day cutoff in bounded
+  batches.
+

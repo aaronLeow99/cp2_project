@@ -75,7 +75,7 @@ from gatherx.modules.users.service import (
     replace_category_selection,
     require_verified_email,
 )
-from gatherx.outbox.repository import enqueue_activity_update
+from gatherx.outbox.repository import enqueue_activity_update, enqueue_chat_notice
 
 
 @dataclass(frozen=True)
@@ -112,7 +112,7 @@ class ActivityRsvpHooks:
     change: Callable[[Session, RsvpActivity, RsvpActivity, UUID, str, datetime], None]
     withdraw: Callable[[Session, UUID, UUID, str, datetime], None]
     attendance: Callable[[Session, RsvpActivity, RsvpActivity, datetime], None]
-    record_chat_cancellation: Callable[[Session, UUID, datetime, str | None], None]
+    record_chat_cancellation: Callable[[Session, UUID, datetime, str], None]
     # (seats taken, waitlisted) per activity id, for the ids given; one query.
     seat_counts: Callable[[Session, Sequence[UUID]], Mapping[UUID, tuple[int, int]]]
     # The ids, of those given, where the user holds a seat (confirmed or offered, INV-19).
@@ -671,6 +671,8 @@ def update_activity(
             rsvp_hooks.change(session, previous, proposed, user_id, request_id, now)
         for key, value in revised.model_dump(exclude={"starts_at", "ends_at"}).items():
             setattr(activity, key, value)
+        time_changed = proposed_range != activity.time_range
+        venue_changed = venue_id != activity.venue_id
         activity.time_range = proposed_range
         activity.venue_id = venue_id
         activity.schedule_version = schedule_version
@@ -678,6 +680,30 @@ def update_activity(
         activity.version += 1
         rsvp_hooks.attendance(session, previous, _rsvp_activity(activity), now)
         enqueue_activity_update(session, activity.id, activity.status, activity.version, request_id)
+        if activity.status == ActivityStatus.PUBLISHED:
+            # A draft has no chat. The venue notice carries no address: members read it from the
+            # activity under INV-20, and the notice must not outlive their access.
+            if time_changed:
+                enqueue_chat_notice(
+                    session,
+                    activity.id,
+                    "time_changed",
+                    {
+                        "starts_at": revised.starts_at.astimezone(UTC).isoformat(),
+                        "ends_at": revised.ends_at.astimezone(UTC).isoformat(),
+                    },
+                    f"{activity.id}:chat.time_changed:{activity.version}",
+                    request_id,
+                )
+            if venue_changed:
+                enqueue_chat_notice(
+                    session,
+                    activity.id,
+                    "venue_changed",
+                    None,
+                    f"{activity.id}:chat.venue_changed:{activity.version}",
+                    request_id,
+                )
         return _view_by_id(session, activity.id, user_id, rsvp_hooks)
 
 
@@ -718,9 +744,7 @@ def transition_activity(
             activity.cancelled_after_start = after_start
             rsvp_hooks.withdraw(session, activity.id, user_id, request_id, now)
             activity.cancelled_at = now
-            rsvp_hooks.record_chat_cancellation(
-                session, activity.id, now, activity.cancellation_reason
-            )
+            rsvp_hooks.record_chat_cancellation(session, activity.id, now, request_id)
         activity.status = target
         activity.updated_at = now
         activity.version += 1

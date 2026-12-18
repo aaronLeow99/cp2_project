@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid7
+from uuid import NAMESPACE_URL, UUID, uuid5, uuid7
 
 from redis import Redis
 from sqlalchemy import Select
@@ -17,6 +17,9 @@ from gatherx.outbox.service import enqueue
 
 _RETENTION = timedelta(days=30)
 _WRITE_GRACE = timedelta(days=7)
+# The notices other modules ask for through the outbox. `cancelled` is recorded by the
+# cancellation transaction itself. There is no join or leave notice (owner, T-W4.03).
+NOTICE_CODES = frozenset({"time_changed", "venue_changed", "gear_renamed"})
 
 
 def _now() -> datetime:
@@ -179,21 +182,64 @@ def mute(session: Session, activity_id: UUID, user_id: UUID, muted_until: dateti
         repository.state(session, activity_id, user_id).muted_until = muted_until
 
 
-def record_cancellation(
-    session: Session, activity_id: UUID, now: datetime, reason: str | None
-) -> None:
-    """Called only by the activity cancellation transaction after the state transition."""
-    session.add(
-        ChatMessage(
-            id=uuid7(),
-            activity_id=activity_id,
-            kind="system",
-            body="",
-            system_code="cancelled",
-            system_params={"reason": reason} if reason else None,
-            created_at=now,
-        )
+def _announce(session: Session, message: ChatMessage, request_id: str) -> None:
+    enqueue(
+        session,
+        event_type="chat.message_created",
+        aggregate_type="chat_message",
+        aggregate_id=message.id,
+        payload={"activity_id": str(message.activity_id), "message_id": str(message.id)},
+        request_id=request_id,
+        key=f"{message.id}:chat.message_created",
     )
+
+
+def record_cancellation(
+    session: Session, activity_id: UUID, now: datetime, request_id: str
+) -> None:
+    """Called only by the activity cancellation transaction after the state transition.
+
+    The notice is generic. The reason lives on the activity alone and is read from the activity
+    detail under its own authorisation (ADR 0020, amended in T-W4.03).
+    """
+    message = ChatMessage(
+        id=uuid7(),
+        activity_id=activity_id,
+        kind="system",
+        body="",
+        system_code="cancelled",
+        system_params=None,
+        created_at=now,
+    )
+    session.add(message)
+    _announce(session, message, request_id)
+
+
+def compose_notice(
+    session: Session,
+    key: str,
+    activity_id: UUID,
+    code: str,
+    params: dict[str, str] | None,
+    occurred_at: datetime,
+    request_id: str,
+) -> None:
+    """Post one system notice for an outbox event. Idempotent: `key` fixes the message ID."""
+    if code not in NOTICE_CODES:
+        raise ValueError("Unknown chat notice")
+    with session.begin():
+        if activities.chat_anchor(session, activity_id, write=False) is None:
+            return
+        message = repository.insert_system(
+            session,
+            uuid5(NAMESPACE_URL, f"gatherx:chat-notice:{key}"),
+            activity_id,
+            code,
+            params or None,
+            occurred_at,
+        )
+        if message is not None:
+            _announce(session, message, request_id)
 
 
 def purge_expired(session: Session, now: datetime, batch_size: int = 200) -> int:
