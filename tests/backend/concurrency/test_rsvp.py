@@ -1008,6 +1008,89 @@ def test_shared_gear_limit_holds_for_concurrent_host_additions(
     assert sorted(row.status_code for row in last) == [201, 422]
 
 
+def _create_poll_request(world: Activities, actor: int, key: str) -> httpx.Request:
+    return httpx.Request(
+        "POST",
+        f"http://test/api/v1/activities/{world.ids[0]}/polls",
+        headers=world.headers(actor, key),
+        json={
+            "client_message_id": str(uuid4()),
+            "question": f"Poll {key}?",
+            "options": ["Court A", "Court B"],
+        },
+    )
+
+
+def test_inv27_concurrent_votes_by_one_member_leave_one_vote(roomy_activities: Activities) -> None:
+    world = roomy_activities
+    assert asyncio.run(_race(world.join(1, "poll-member")))[0].status_code == 201
+    (created,) = asyncio.run(_race(_create_poll_request(world, 0, "vote-race")))
+    assert created.status_code == 201, created.text
+    poll = created.json()
+    options = [option["id"] for option in poll["poll"]["options"]]
+    url = f"http://test/api/v1/activities/{world.ids[0]}/polls/{poll['id']}/vote"
+    results = asyncio.run(
+        _race(
+            *(
+                httpx.Request(
+                    "PUT",
+                    url,
+                    headers=world.headers(1, f"vote-{index}"),
+                    json={"option_id": options[index % 2]},
+                )
+                for index in range(8)
+            )
+        )
+    )
+    assert {row.status_code for row in results} == {200}
+    with Session(get_engine()) as session:
+        votes = session.execute(
+            text("SELECT user_id, option_id FROM chat_poll_votes WHERE message_id = :id"),
+            {"id": UUID(poll["id"])},
+        ).all()
+        revision = session.scalar(
+            text("SELECT revision FROM chat_polls WHERE message_id = :id"), {"id": UUID(poll["id"])}
+        )
+    assert len(votes) == 1 and votes[0].user_id == world.users[1]
+    # Each change was counted once, in the order the activity lock allowed.
+    assert 1 <= revision <= 8
+    final = [row.json() for row in results if row.json()["revision"] == revision]
+    assert final and {tuple(o["votes"] for o in row["options"]) for row in final} <= {
+        (1, 0),
+        (0, 1),
+    }
+
+
+def test_poll_limit_holds_for_concurrent_creations(roomy_activities: Activities) -> None:
+    world = roomy_activities
+    for index in range(4):
+        (created,) = asyncio.run(_race(_create_poll_request(world, 0, f"open-{index}")))
+        assert created.status_code == 201, created.text
+    joined = asyncio.run(_race(world.join(1, "limit-first"), world.join(2, "limit-second")))
+    assert [row.status_code for row in joined] == [201, 201]
+    # Three members compete for the fifth place: one wins, the others see the limit.
+    results = asyncio.run(
+        _race(*(_create_poll_request(world, actor, f"last-{actor}") for actor in (0, 1, 2)))
+    )
+    assert sorted(row.status_code for row in results) == [201, 409, 409]
+    assert {row.json()["error"]["code"] for row in results if row.status_code == 409} == {
+        "POLL_LIMIT_REACHED"
+    }
+    results = asyncio.run(
+        _race(*(_create_poll_request(world, 0, f"over-{index}") for index in range(3)))
+    )
+    assert {row.status_code for row in results} == {409}
+    assert {row.json()["error"]["code"] for row in results} == {"POLL_LIMIT_REACHED"}
+    with Session(get_engine()) as session:
+        assert (
+            session.scalar(
+                text("SELECT count(*) FROM chat_polls WHERE activity_id = :id"),
+                {"id": world.ids[0]},
+            )
+            == 5
+        )
+
+
 def test_chat_concurrent_duplicate_send_returns_one_message(activities: Activities) -> None:
     activity_id = activities.ids[0]
     path = f"http://test/api/v1/activities/{activity_id}/messages"
@@ -1597,6 +1680,41 @@ def test_websocket_real_processes_ticket_privacy_and_revocation(
                 payload = _receive(peer, "chat.message_created", room)
                 assert payload == {"activity_id": str(room), "message_id": message_id}
 
+            # A poll is announced like a message; a vote sends counts only, muted or not.
+            poll = client.post(
+                first + f"/api/v1/activities/{room}/polls",
+                headers=host,
+                json={
+                    "client_message_id": str(uuid4()),
+                    "question": "Which court?",
+                    "options": ["Court A", "Court B"],
+                },
+            )
+            assert poll.status_code == 201, poll.text
+            poll_id = str(poll.json()["id"])
+            court_a = poll.json()["poll"]["options"][0]["id"]
+            court_b = poll.json()["poll"]["options"][1]["id"]
+            ballot = client.put(
+                first + f"/api/v1/activities/{room}/polls/{poll_id}/vote",
+                headers=member,
+                json={"option_id": court_a},
+            )
+            assert ballot.status_code == 200, ballot.text
+            outbox_service.dispatch(
+                Queue.OUTBOX, publish_activity_event, kind="chat.message_created"
+            )
+            outbox_service.dispatch(Queue.OUTBOX, publish_activity_event, kind="chat.poll_updated")
+            for peer in [host_socket, *member_tabs, other_session]:
+                created = _receive(peer, "chat.message_created", room)
+                assert created["message_id"] == poll_id
+                assert _receive(peer, "chat.poll_updated", room) == {
+                    "activity_id": str(room),
+                    "message_id": poll_id,
+                    "revision": 1,
+                    "voters": 1,
+                    "options": [{"id": court_a, "votes": 1}, {"id": court_b, "votes": 0}],
+                }
+
             left = client.post(
                 first + f"/api/v1/rsvps/{booking['id']}/cancel",
                 headers=member,
@@ -1619,6 +1737,21 @@ def test_websocket_real_processes_ticket_privacy_and_revocation(
 
             next_message = send(room)
             assert _receive(host_socket, "chat.message_created", room)["message_id"] == next_message
+            # The removed member's vote no longer counts, and the poll event no longer reaches them.
+            hosted = client.put(
+                first + f"/api/v1/activities/{room}/polls/{poll_id}/vote",
+                headers=host,
+                json={"option_id": court_b},
+            )
+            assert hosted.status_code == 200, hosted.text
+            outbox_service.dispatch(Queue.OUTBOX, publish_activity_event, kind="chat.poll_updated")
+            assert _receive(host_socket, "chat.poll_updated", room) == {
+                "activity_id": str(room),
+                "message_id": poll_id,
+                "revision": 2,
+                "voters": 1,
+                "options": [{"id": court_a, "votes": 0}, {"id": court_b, "votes": 1}],
+            }
             for peer in [*member_tabs, other_session]:
                 peer.send("ping")
                 assert peer.recv(timeout=5) == '{"type":"pong"}'

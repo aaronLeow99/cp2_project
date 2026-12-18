@@ -2,16 +2,30 @@ from datetime import UTC, datetime, timedelta
 from uuid import NAMESPACE_URL, UUID, uuid5, uuid7
 
 from redis import Redis
-from sqlalchemy import Select
+from sqlalchemy import Row, Select
 from sqlalchemy.orm import Session
 
 from gatherx.integrations.task_queue import kick_activity_events
 from gatherx.modules.activities import service as activities
 from gatherx.modules.activities.exceptions import ActivityNotFound, ActivityPermissionDenied
-from gatherx.modules.chat import limits, repository
-from gatherx.modules.chat.exceptions import ChatNotAllowed, ChatReadOnly, InvalidChat
+from gatherx.modules.chat import limits, polls, repository
+from gatherx.modules.chat.exceptions import (
+    ChatNotAllowed,
+    ChatReadOnly,
+    InvalidChat,
+    InvalidPollDeadline,
+    PollClosed,
+    PollLimitReached,
+)
 from gatherx.modules.chat.models import ChatMessage
-from gatherx.modules.chat.schemas import ChatPage, Message, MessagePage, SendMessage
+from gatherx.modules.chat.schemas import (
+    ChatPage,
+    CreatePoll,
+    Message,
+    MessagePage,
+    Poll,
+    SendMessage,
+)
 from gatherx.modules.rsvp import service as rsvp
 from gatherx.modules.users import service as users
 from gatherx.outbox.service import enqueue
@@ -21,6 +35,7 @@ _WRITE_GRACE = timedelta(days=7)
 # The notices other modules ask for through the outbox. `cancelled` is recorded by the
 # cancellation transaction itself. There is no join or leave notice (owner, T-W4.03).
 NOTICE_CODES = frozenset({"time_changed", "venue_changed", "gear_renamed"})
+_MEMBER_KINDS = ("text", "poll")
 
 
 def _now() -> datetime:
@@ -31,9 +46,9 @@ def _rooms(user_id: UUID, now: datetime) -> Select[tuple[UUID, str, str, datetim
     return activities.chat_activities(user_id, rsvp.chat_access(user_id, now), now - _RETENTION)
 
 
-def _access(
+def _enter(
     session: Session, activity_id: UUID, user_id: UUID, *, write: bool
-) -> tuple[datetime, bool]:
+) -> tuple[datetime, Row[tuple[UUID, str, str, datetime, datetime, str]]]:
     anchor = activities.chat_anchor(session, activity_id, write=write)
     now = _now()
     if anchor is None or anchor <= now - _RETENTION:
@@ -52,12 +67,23 @@ def _access(
         except ActivityPermissionDenied as error:
             raise ChatNotAllowed from error
         raise ChatNotAllowed
-    return now, room.status == "cancelled" or room.ends_at <= now - _WRITE_GRACE
+    return now, room
+
+
+def _read_only(room: Row[tuple[UUID, str, str, datetime, datetime, str]], now: datetime) -> bool:
+    return bool(room.status == "cancelled" or room.ends_at <= now - _WRITE_GRACE)
+
+
+def _access(
+    session: Session, activity_id: UUID, user_id: UUID, *, write: bool
+) -> tuple[datetime, bool]:
+    now, room = _enter(session, activity_id, user_id, write=write)
+    return now, _read_only(room, now)
 
 
 def _with_senders(session: Session, messages: list[Message]) -> list[Message]:
-    """Name each text message's sender and mark the host: two queries for any page size."""
-    texts = [message for message in messages if message.kind == "text"]
+    """Name each member's sender and mark the host: two queries for any page size."""
+    texts = [message for message in messages if message.kind in _MEMBER_KINDS]
     if not texts:
         return messages
     names = users.get_display_names(session, {m.user_id for m in texts if m.user_id})
@@ -70,10 +96,33 @@ def _with_senders(session: Session, messages: list[Message]) -> list[Message]:
                 and hosts.get(message.activity_id) == message.user_id,
             }
         )
-        if message.kind == "text"
+        if message.kind in _MEMBER_KINDS
         else message
         for message in messages
     ]
+
+
+def _with_polls(
+    session: Session,
+    messages: list[Message],
+    activity_id: UUID,
+    viewer: UUID,
+    now: datetime,
+    read_only: bool,
+) -> list[Message]:
+    """Attach each poll's result for the viewer: a fixed number of queries for any page size."""
+    ids = [message.id for message in messages if message.kind == "poll"]
+    if not ids:
+        return messages
+    views = polls.build(
+        session,
+        polls.load(session, ids),
+        viewer,
+        now,
+        read_only=read_only,
+        group=lambda: polls.host_standing(session, activity_id, now),
+    )
+    return [message.model_copy(update={"poll": views.get(message.id)}) for message in messages]
 
 
 def list_chats(session: Session, user_id: UUID, limit: int, cursor: str | None) -> ChatPage:
@@ -119,7 +168,7 @@ def history(
     after: UUID | None,
 ) -> MessagePage:
     with session.begin():
-        _, read_only = _access(session, activity_id, user_id, write=False)
+        now, read_only = _access(session, activity_id, user_id, write=False)
         if before and after:
             raise InvalidChat
         cursor_id = before or after
@@ -131,6 +180,7 @@ def history(
         )
         next_cursor = rows[limit - 1].id if len(rows) > limit else None
         items = _with_senders(session, [Message.model_validate(row) for row in rows[:limit]])
+        items = _with_polls(session, items, activity_id, user_id, now, read_only)
         if after is None:
             items.reverse()
         return MessagePage(items=items, next_cursor=next_cursor, read_only=read_only)
@@ -142,7 +192,12 @@ def _replay(
     existing = repository.find_sent(session, user_id, data.client_message_id)
     if existing is None:
         return None
-    if existing.activity_id != activity_id or existing.body != data.body or existing.deleted_at:
+    if (
+        existing.kind != "text"
+        or existing.activity_id != activity_id
+        or existing.body != data.body
+        or existing.deleted_at
+    ):
         raise InvalidChat
     return _with_senders(session, [Message.model_validate(existing)])[0]
 
@@ -187,6 +242,162 @@ def send(
         message = _with_senders(session, [Message.model_validate(row)])[0]
     kick_activity_events(request_id)
     return message
+
+
+def _poll_message(
+    session: Session, message: ChatMessage, viewer: UUID, now: datetime, read_only: bool
+) -> Message:
+    shown = _with_senders(session, [Message.model_validate(message)])
+    return _with_polls(session, shown, message.activity_id, viewer, now, read_only)[0]
+
+
+def _replay_poll(
+    session: Session,
+    activity_id: UUID,
+    user_id: UUID,
+    data: CreatePoll,
+    now: datetime,
+    read_only: bool,
+) -> Message | None:
+    existing = repository.find_sent(session, user_id, data.client_message_id)
+    if existing is None:
+        return None
+    if (
+        existing.activity_id != activity_id
+        or existing.deleted_at
+        or not polls.same_poll(session, existing, data.question, data.options, data.closes_at)
+    ):
+        raise InvalidChat
+    return _poll_message(session, existing, user_id, now, read_only)
+
+
+def _check_deadline(closes_at: datetime | None, now: datetime, ends_at: datetime) -> None:
+    if closes_at is not None and not (
+        now + polls.MIN_DEADLINE <= closes_at <= ends_at + _WRITE_GRACE
+    ):
+        raise InvalidPollDeadline
+
+
+def create_poll(
+    session: Session,
+    redis: Redis,
+    activity_id: UUID,
+    user_id: UUID,
+    data: CreatePoll,
+    request_id: str,
+) -> Message:
+    """Start a poll: access and limits as for text, at most five polls open at once."""
+    with session.begin():
+        now, room = _enter(session, activity_id, user_id, write=False)
+        read_only = _read_only(room, now)
+        if read_only:
+            raise ChatReadOnly
+        existing = _replay_poll(session, activity_id, user_id, data, now, read_only)
+        if existing is not None:
+            return existing
+    limits.reserve(redis, user_id, activity_id, data.client_message_id)
+    with session.begin():
+        now, room = _enter(session, activity_id, user_id, write=True)
+        read_only = _read_only(room, now)
+        if read_only:
+            raise ChatReadOnly
+        existing = _replay_poll(session, activity_id, user_id, data, now, read_only)
+        if existing is not None:
+            return existing
+        _check_deadline(data.closes_at, now, room.ends_at)
+        if polls.open_count(session, activity_id, now) >= polls.OPEN_LIMIT:
+            raise PollLimitReached
+        row = repository.insert_poll(
+            session, activity_id, user_id, data.client_message_id, data.question, uuid7(), now
+        )
+        if row is None:
+            existing = _replay_poll(session, activity_id, user_id, data, now, read_only)
+            if existing is None:
+                raise InvalidChat
+            return existing
+        polls.insert(session, activity_id, row.id, data.options, data.closes_at)
+        _announce(session, row, request_id)
+        message = _poll_message(session, row, user_id, now, read_only)
+    kick_activity_events(request_id)
+    return message
+
+
+def _ballot(
+    session: Session,
+    activity_id: UUID,
+    message_id: UUID,
+    user_id: UUID,
+    option_id: UUID | None,
+    request_id: str,
+) -> Poll:
+    """Cast (an option) or withdraw (None) the member's one vote, then report the result."""
+    with session.begin():
+        now, room = _enter(session, activity_id, user_id, write=True)
+        if _read_only(room, now):
+            raise ChatReadOnly
+        poll = polls.find(session, activity_id, message_id)
+        if poll is None:
+            raise InvalidChat
+        if polls.ended(poll, now, read_only=False):
+            raise PollClosed
+        group = polls.host_standing(session, activity_id, now)
+        if option_id is None:
+            changed = polls.withdraw(session, poll, user_id, group)
+        else:
+            if option_id not in {o.id for o in polls.options_of(session, [message_id])[message_id]}:
+                raise InvalidChat
+            changed = polls.cast(session, poll, user_id, option_id, now, group)
+        if changed:
+            polls.announce(session, activity_id, message_id, group, request_id)
+            session.refresh(poll)
+        result = polls.build(session, [poll], user_id, now, read_only=False, group=lambda: group)[
+            message_id
+        ]
+    if changed:
+        kick_activity_events(request_id)
+    return result
+
+
+def cast_vote(
+    session: Session,
+    activity_id: UUID,
+    message_id: UUID,
+    user_id: UUID,
+    option_id: UUID,
+    request_id: str,
+) -> Poll:
+    return _ballot(session, activity_id, message_id, user_id, option_id, request_id)
+
+
+def withdraw_vote(
+    session: Session, activity_id: UUID, message_id: UUID, user_id: UUID, request_id: str
+) -> Poll:
+    return _ballot(session, activity_id, message_id, user_id, None, request_id)
+
+
+def drop_votes_after_rsvp_change(
+    session: Session, activity_id: UUID, user_id: UUID, request_id: str
+) -> None:
+    """A member whose seat ended loses their votes in polls that have not ended (ADR 0011).
+
+    Called by the outbox consumer of `rsvp.updated` for cancelled, withdrawn and expired RSVPs.
+    Safe to repeat: a second run finds no vote to delete, so it changes no revision.
+    """
+    with session.begin():
+        activity = activities.gear_activity(session, activity_id, write=True)
+        now = _now()
+        if (
+            activity is None
+            or user_id == activity.host_id
+            or activity.status == "cancelled"
+            or activity.ends_at <= now - _WRITE_GRACE
+        ):
+            return
+        group = polls.standing(session, activity_id, activity.host_id, now)
+        for message_id in polls.drop_votes(
+            session, activity_id, user_id, group.seats.get(user_id), now
+        ):
+            polls.announce(session, activity_id, message_id, group, request_id)
 
 
 def read_through(session: Session, activity_id: UUID, user_id: UUID, message_id: UUID) -> None:

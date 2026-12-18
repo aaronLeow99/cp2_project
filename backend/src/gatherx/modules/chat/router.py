@@ -11,10 +11,13 @@ from gatherx.core.redis_client import get_redis
 from gatherx.core.security import require_user_id
 from gatherx.modules.chat import service
 from gatherx.modules.chat.schemas import (
+    CastVote,
     ChatPage,
+    CreatePoll,
     Message,
     MessagePage,
     MuteChat,
+    Poll,
     ReadChat,
     SendMessage,
 )
@@ -87,3 +90,55 @@ def mark_chat_read(activity_id: UUID, data: ReadChat, session: SessionDep, user_
 @router.put("/activities/{activity_id}/chat/mute", status_code=204, responses=ActivityErrors)
 def mute_chat(activity_id: UUID, data: MuteChat, session: SessionDep, user_id: UserId) -> None:
     service.mute(session, activity_id, user_id, data.muted_until)
+
+
+@router.post(
+    "/activities/{activity_id}/polls",
+    status_code=201,
+    responses={
+        **ActivityErrors,
+        **{code: {"model": ErrorEnvelope} for code in (409, 429, 503)},
+    },
+)
+def create_poll(
+    activity_id: UUID,
+    data: CreatePoll,
+    request: Request,
+    session: SessionDep,
+    redis: RedisDep,
+    user_id: UserId,
+) -> Message:
+    return service.create_poll(session, redis, activity_id, user_id, data, request.state.request_id)
+
+
+@router.put(
+    "/activities/{activity_id}/polls/{message_id}/vote",
+    responses={**ActivityErrors, 409: {"model": ErrorEnvelope}},
+)
+def vote_in_poll(
+    activity_id: UUID,
+    message_id: UUID,
+    data: CastVote,
+    request: Request,
+    session: SessionDep,
+    user_id: UserId,
+) -> Poll:
+    return service.cast_vote(
+        session, activity_id, message_id, user_id, data.option_id, request.state.request_id
+    )
+
+
+@router.delete(
+    "/activities/{activity_id}/polls/{message_id}/vote",
+    responses={**ActivityErrors, 409: {"model": ErrorEnvelope}},
+)
+def withdraw_poll_vote(
+    activity_id: UUID,
+    message_id: UUID,
+    request: Request,
+    session: SessionDep,
+    user_id: UserId,
+) -> Poll:
+    return service.withdraw_vote(
+        session, activity_id, message_id, user_id, request.state.request_id
+    )

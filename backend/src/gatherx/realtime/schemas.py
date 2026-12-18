@@ -54,12 +54,33 @@ class ChatMessageCreated(_Envelope):
     payload: _ChatPayload
 
 
+class _PollOptionVotes(BaseModel):
+    id: UUID
+    votes: Annotated[int, Field(strict=True, ge=0)]
+
+
+class _PollPayload(BaseModel):
+    """Counts only (ADR 0011): never who voted. A client ignores a revision older than its own."""
+
+    activity_id: UUID
+    message_id: UUID
+    revision: Annotated[int, Field(strict=True, ge=1)]
+    voters: Annotated[int, Field(strict=True, ge=0)]
+    options: list[_PollOptionVotes]
+
+
+class ChatPollUpdated(_Envelope):
+    event_type: Literal["chat.poll_updated"]
+    payload: _PollPayload
+
+
 class WebSocketTicket(BaseModel):
     ticket: str
     expires_in: Literal[30] = 30
 
 
 ActivityEvent = ActivityUpdated | ActivityCancelled | RsvpUpdated
+ChatEvent = ChatMessageCreated | ChatPollUpdated
 _DiscriminatedEvent = Annotated[ActivityEvent, Field(discriminator="event_type")]
 # Pydantic consumes the discriminator metadata at runtime. The cast only narrows the
 # constructor's static type to the union its validators return.
@@ -78,5 +99,21 @@ def parse_activity_event(raw: object, activity_id: UUID) -> ActivityEvent | None
     if isinstance(event, ActivityCancelled) and event.payload.status != ActivityStatus.CANCELLED:
         return None
     if isinstance(event, ActivityUpdated) and event.payload.status == ActivityStatus.CANCELLED:
+        return None
+    return event
+
+
+_DiscriminatedChat = Annotated[ChatEvent, Field(discriminator="event_type")]
+_chat_event = TypeAdapter(cast(type[ChatEvent], _DiscriminatedChat))
+
+
+def parse_chat_event(raw: object, activity_id: UUID) -> ChatEvent | None:
+    if not isinstance(raw, (str, bytes)):
+        return None
+    try:
+        event = _chat_event.validate_json(raw)
+    except ValidationError:
+        return None
+    if event.activity_id != activity_id or event.payload.activity_id != activity_id:
         return None
     return event

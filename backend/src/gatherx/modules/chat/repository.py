@@ -9,13 +9,15 @@ from gatherx.modules.activities import service as activities
 from gatherx.modules.chat.models import ChatMessage, ChatUserState
 from gatherx.modules.chat.schemas import ChatSummary, Message
 
-# Only these system notices count as unread and show in the chat list (order and preview); the
-# others (a gear rename) stay in the timeline.
+# Member text, polls and only these system notices count as unread and show in the chat list
+# (order and preview); the others (a gear rename) stay in the timeline.
 UNREAD_SYSTEM_CODES = ("cancelled", "time_changed", "venue_changed")
 
 
 def _listed() -> ColumnElement[bool]:
-    return or_(ChatMessage.kind == "text", ChatMessage.system_code.in_(UNREAD_SYSTEM_CODES))
+    return or_(
+        ChatMessage.kind.in_(("text", "poll")), ChatMessage.system_code.in_(UNREAD_SYSTEM_CODES)
+    )
 
 
 def locate(
@@ -73,6 +75,31 @@ def insert_text(
             client_message_id=key,
             kind="text",
             body=body,
+            created_at=now,
+        )
+        .on_conflict_do_nothing(constraint="uq_chat_messages_client")
+        .returning(ChatMessage)
+    )
+
+
+def insert_poll(
+    session: Session,
+    activity_id: UUID,
+    user_id: UUID,
+    key: UUID,
+    question: str,
+    message_id: UUID,
+    now: datetime,
+) -> ChatMessage | None:
+    return session.scalar(
+        insert(ChatMessage)
+        .values(
+            id=message_id,
+            activity_id=activity_id,
+            user_id=user_id,
+            client_message_id=key,
+            kind="poll",
+            body=question,
             created_at=now,
         )
         .on_conflict_do_nothing(constraint="uq_chat_messages_client")

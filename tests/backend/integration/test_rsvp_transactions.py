@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, tzinfo
 from secrets import token_urlsafe
-from typing import cast
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
@@ -3105,3 +3105,547 @@ def test_chat_finished_boundaries_and_rate_limit(chat_schedule: Schedule) -> Non
             is None
         )
     assert s.conn.scalar(select(Rsvp.id).where(Rsvp.activity_id == s.activities[0]))
+
+
+# T-W4.05 group polls (ADR 0011, INV-22, INV-27)
+
+
+def _seats(s: Schedule, count: int) -> None:
+    s.conn.execute(
+        text("UPDATE activities SET max_players = :n WHERE id = :id"),
+        {"n": count, "id": s.activities[0]},
+    )
+
+
+def _poll(
+    s: Schedule,
+    actor: int = 0,
+    *,
+    question: str = "Which court?",
+    options: tuple[str, ...] = ("Court A", "Court B"),
+    closes_at: datetime | None = None,
+    key: UUID | None = None,
+    index: int = 0,
+) -> ClientResponse:
+    body: dict[str, object] = {
+        "client_message_id": str(key or uuid4()),
+        "question": question,
+        "options": list(options),
+    }
+    if closes_at is not None:
+        body["closes_at"] = closes_at.isoformat()
+    return cast(
+        ClientResponse,
+        s.client.post(_chat_root(s, index) + "/polls", headers=s.headers(actor), json=body),
+    )
+
+
+def _ballot(s: Schedule, actor: int, poll_id: str, option: str | None) -> ClientResponse:
+    url = f"{_chat_root(s)}/polls/{poll_id}/vote"
+    if option is None:
+        return cast(ClientResponse, s.client.delete(url, headers=s.headers(actor)))
+    return cast(
+        ClientResponse, s.client.put(url, headers=s.headers(actor), json={"option_id": option})
+    )
+
+
+def _result(s: Schedule, actor: int, poll_id: str) -> dict[str, Any]:
+    items = s.client.get(_chat_root(s) + "/messages", headers=s.headers(actor)).json()["items"]
+    return cast(dict[str, Any], next(m["poll"] for m in items if m["id"] == poll_id))
+
+
+def _tally(poll: dict[str, Any]) -> list[int]:
+    return [option["votes"] for option in poll["options"]]
+
+
+def _options(created: ClientResponse) -> list[str]:
+    return [option["id"] for option in created.json()["poll"]["options"]]
+
+
+def _stored_votes(s: Schedule, poll_id: str) -> int:
+    return int(
+        s.conn.scalar(
+            text("SELECT count(*) FROM chat_poll_votes WHERE message_id = :id"),
+            {"id": UUID(poll_id)},
+        )
+        or 0
+    )
+
+
+def _poll_events(s: Schedule, poll_id: str) -> list[dict[str, Any]]:
+    rows = s.conn.scalars(
+        text(
+            "SELECT payload FROM outbox_events WHERE event_type = 'chat.poll_updated' "
+            "AND aggregate_id = :id ORDER BY (payload->>'revision')::int"
+        ),
+        {"id": UUID(poll_id)},
+    )
+    return [dict(row) for row in rows]
+
+
+def _outbox_worker(s: Schedule, monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
+    """Run the outbox and scheduled workers on the test connection, at `Clock.current`.
+
+    Events committed by other tests would fill the dispatcher's batch, so this test's transaction
+    sets them aside (it is rolled back at the end).
+    """
+    s.conn.execute(
+        text("DELETE FROM outbox_events WHERE payload->>'activity_id' <> ALL(:rooms)"),
+        {"rooms": [str(room) for room in s.activities]},
+    )
+    monkeypatch.setattr(outbox_service, "get_engine", lambda: s.conn)
+    monkeypatch.setattr(worker, "get_engine", lambda: s.conn)
+    monkeypatch.setattr(notifications_service, "get_engine", lambda: s.conn)
+    monkeypatch.setattr(
+        worker,
+        "dispatch",
+        lambda queue, consume, **options: outbox_service.dispatch(
+            queue, consume, now=lambda: Clock.current, **options
+        ),
+    )
+    return worker.drain_outbox
+
+
+def _leave(s: Schedule, actor: int, booking: RsvpViewFixture) -> None:
+    left = s.client.post(
+        f"/api/v1/rsvps/{booking.id}/cancel",
+        headers=s.headers(actor),
+        json={"version": booking.version},
+    )
+    assert left.status_code == 200, left.text
+
+
+def test_inv22_poll_question_and_options_are_literal_plain_text(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    question = "<b>Court?</b> **bold** [link](http://example.test) &amp;"
+    created = _poll(s, question=question, options=("<i>A</i>", "# B", "line\nbreak"))
+    assert created.status_code == 201, created.text
+    data = created.json()
+    assert (data["kind"], data["body"], data["sender_is_organiser"]) == ("poll", question, True)
+    assert [o["label"] for o in data["poll"]["options"]] == ["<i>A</i>", "# B", "line\nbreak"]
+    assert data["poll"]["revision"] == 0 and data["poll"]["closed"] is False
+    for bad in (
+        {"question": "   "},
+        {"question": "x" * 201},
+        {"question": "Hello\x00"},
+        {"options": ("Only one",)},
+        {"options": tuple(f"Option {i}" for i in range(7))},
+        {"options": ("Court", " court")},
+        {"options": ("Court", "")},
+        {"options": ("Court", "x" * 81)},
+        {"options": ("Court", "Bell\x07")},
+        {"options": ("Court", "   ")},
+    ):
+        assert _poll(s, **bad).status_code == 422, bad
+    edge = _poll(s, question="q" * 200, options=("o" * 80, "p" * 80, "c", "d", "e", "f"))
+    assert edge.status_code == 201, edge.text
+    # No markup parsing anywhere: the stored text is what was sent.
+    assert (
+        s.conn.scalar(
+            text("SELECT body FROM chat_messages WHERE id = :id"), {"id": UUID(data["id"])}
+        )
+        == question
+    )
+
+
+def test_inv19_poll_access_follows_chat_membership(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    holder = s.join(1, "holder")
+    s.join(2, "waiting")
+    poll = _poll(s)
+    assert poll.status_code == 201
+    pid, (a, _) = poll.json()["id"], _options(poll)
+    assert s.client.post(_chat_root(s) + "/polls").status_code == 401
+    assert _ballot(s, 1, pid, a).status_code == 200
+    for actor in (2, 3):
+        assert _poll(s, actor).status_code == 403
+        assert _ballot(s, actor, pid, a).status_code == 403
+        assert _ballot(s, actor, pid, None).status_code == 403
+    assert _poll(s, 1).status_code == 201
+    # The leave frees the seat: the waiting user is offered it and may vote while it is live.
+    _leave(s, 1, holder)
+    assert _ballot(s, 1, pid, a).status_code == 403
+    assert _ballot(s, 2, pid, a).status_code == 200
+    offer = s.conn.scalar(select(Rsvp.offer_expires_at).where(Rsvp.user_id == s.users[2]))
+    assert offer is not None
+    Clock.current = offer
+    assert _ballot(s, 2, pid, a).status_code == 403
+    assert _poll(s, 2).status_code == 403
+
+
+def test_poll_creation_is_idempotent_and_the_deadline_has_bounds(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    key = uuid4()
+    first = _poll(s, key=key)
+    assert first.status_code == 201
+    again = _poll(s, key=key)
+    assert again.status_code == 201 and again.json() == first.json()
+    assert _poll(s, key=key, question="Another question?").status_code == 422
+    assert _poll(s, key=key, options=("Court A", "Court C")).status_code == 422
+    assert _poll(s, key=key, closes_at=NOW + timedelta(hours=1)).status_code == 422
+    assert _poll(s, index=1, key=key).status_code == 422
+    # The same key and the same words as text do not turn the poll into a text reply.
+    assert _chat_send(s, body="Which court?", key=key).status_code == 422
+    assert (
+        s.conn.scalar(
+            text("SELECT count(*) FROM chat_polls WHERE activity_id = :id"),
+            {"id": s.activities[0]},
+        )
+        == 1
+    )
+    ends = NOW + timedelta(hours=5)
+    assert _poll(s, closes_at=NOW + timedelta(minutes=5) - timedelta(seconds=1)).status_code == 422
+    assert _poll(s, closes_at=NOW - timedelta(hours=1)).status_code == 422
+    assert _poll(s, closes_at=ends + timedelta(days=7, seconds=1)).status_code == 422
+    assert _poll(s, closes_at=NOW + timedelta(minutes=5)).status_code == 201
+    created = _poll(s, closes_at=ends + timedelta(days=7))
+    assert created.status_code == 201
+    assert created.json()["poll"]["closes_at"].startswith("2030-01-08")
+
+
+def test_poll_open_limit_counts_only_polls_that_have_not_ended(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    short = _poll(s, closes_at=NOW + timedelta(minutes=5))
+    assert short.status_code == 201
+    for _ in range(4):
+        assert _poll(s).status_code == 201
+    limited = _poll(s)
+    assert limited.status_code == 409 and limited.json()["error"]["code"] == "POLL_LIMIT_REACHED"
+    Clock.current = NOW + timedelta(minutes=5)
+    assert _poll(s).status_code == 201
+    assert _poll(s).json()["error"]["code"] == "POLL_LIMIT_REACHED"
+
+
+def test_inv27_vote_change_withdraw_and_anonymous_results(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    _seats(s, 3)
+    s.join(1, "first")
+    s.join(2, "second")
+    Clock.current = NOW + timedelta(minutes=1)
+    created = _poll(s)
+    pid, (a, b) = created.json()["id"], _options(created)
+    assert _unread(s, 1) == 1
+    room = s.client.get("/api/v1/chats", headers=s.headers(1)).json()["items"][0]
+    assert room["last_message"]["kind"] == "poll" and room["last_message"]["poll"] is None
+
+    voted = _ballot(s, 1, pid, a)
+    assert voted.status_code == 200
+    assert (_tally(voted.json()), voted.json()["my_option_id"], voted.json()["revision"]) == (
+        [1, 0],
+        a,
+        1,
+    )
+    # The same vote again changes nothing: no new revision, no new event.
+    assert _ballot(s, 1, pid, a).json()["revision"] == 1
+    assert len(_poll_events(s, pid)) == 1
+    assert _tally(_ballot(s, 1, pid, b).json()) == [0, 1]
+    assert _ballot(s, 2, pid, b).json()["revision"] == 3
+    assert _tally(_ballot(s, 0, pid, a).json()) == [1, 2]
+    seen = {actor: _result(s, actor, pid) for actor in (0, 1, 2)}
+    assert [seen[actor]["my_option_id"] for actor in (0, 1, 2)] == [a, b, b]
+    assert all(_tally(view) == [1, 2] and view["voters"] == 3 for view in seen.values())
+    withdrawn = _ballot(s, 1, pid, None)
+    assert (_tally(withdrawn.json()), withdrawn.json()["my_option_id"]) == ([1, 1], None)
+    assert _ballot(s, 1, pid, None).json()["revision"] == withdrawn.json()["revision"] == 5
+    # Nobody learns who voted for what: not in the page, the replies or the events.
+    page = s.client.get(_chat_root(s) + "/messages", headers=s.headers(0)).text
+    events = _poll_events(s, pid)
+    assert [e["revision"] for e in events] == [1, 2, 3, 4, 5]
+    assert set(events[-1]) == {"activity_id", "message_id", "revision", "voters", "options"}
+    assert events[-1]["options"] == [{"id": a, "votes": 1}, {"id": b, "votes": 1}]
+    everything = page + json.dumps(events) + withdrawn.text + voted.text
+    assert str(s.users[1]) not in everything and str(s.users[2]) not in everything
+    # An option of another poll, and a poll that is not in this chat, are refused.
+    other = _poll(s)
+    assert _ballot(s, 1, pid, _options(other)[0]).status_code == 422
+    assert _ballot(s, 1, str(uuid4()), a).status_code == 422
+    assert (
+        s.client.put(
+            f"{_chat_root(s)}/polls/{pid}/vote", headers=s.headers(1), json={"option_id": "nope"}
+        ).status_code
+        == 422
+    )
+    assert (
+        s.client.put(
+            f"{_chat_root(s, 1)}/polls/{pid}/vote", headers=s.headers(0), json={"option_id": a}
+        ).status_code
+        == 422
+    )
+
+
+def test_poll_ends_at_its_deadline_and_with_the_activity(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    s.join(1, "member")
+    closes = NOW + timedelta(minutes=10)
+    timed, open_ended = _poll(s, closes_at=closes), _poll(s)
+    (a, b), (c, _) = _options(timed), _options(open_ended)
+    tid, oid = timed.json()["id"], open_ended.json()["id"]
+    assert _ballot(s, 1, tid, a).status_code == 200 and _ballot(s, 1, oid, c).status_code == 200
+    Clock.current = closes - timedelta(seconds=1)
+    assert _tally(_ballot(s, 1, tid, b).json()) == [0, 1]
+    Clock.current = closes
+    for call in (_ballot(s, 1, tid, a), _ballot(s, 1, tid, None), _ballot(s, 0, tid, a)):
+        assert call.status_code == 409 and call.json()["error"]["code"] == "POLL_CLOSED"
+    frozen = _result(s, 1, tid)
+    assert (frozen["closed"], _tally(frozen), frozen["my_option_id"]) == (True, [0, 1], b)
+    assert _result(s, 1, oid)["closed"] is False
+    cancel = s.client.post(_chat_root(s) + "/cancel", headers=s.headers(0), json={"version": 1})
+    assert cancel.status_code == 200
+    for actor in (0, 1):
+        stopped = _ballot(s, actor, oid, c)
+        assert stopped.status_code == 409 and stopped.json()["error"]["code"] == "CHAT_READ_ONLY"
+        assert _ballot(s, actor, oid, None).json()["error"]["code"] == "CHAT_READ_ONLY"
+        assert _poll(s, actor).json()["error"]["code"] == "CHAT_READ_ONLY"
+        result = _result(s, actor, oid)
+        assert (result["closed"], _tally(result)) == (True, [1, 0])
+
+
+def test_poll_votes_leave_with_the_member_and_redelivery_changes_nothing(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    drain = _outbox_worker(s, monkeypatch)
+    _seats(s, 3)
+    leaving = s.join(1, "leaving")
+    s.join(2, "staying")
+    created = _poll(s)
+    pid, (a, b) = created.json()["id"], _options(created)
+    for actor, option in ((1, a), (2, a), (0, b)):
+        assert _ballot(s, actor, pid, option).status_code == 200
+    assert (_tally(_result(s, 0, pid)), _result(s, 0, pid)["revision"]) == ([2, 1], 3)
+
+    Clock.current += timedelta(seconds=1)
+    _leave(s, 1, leaving)
+    # Read before the worker: the vote is already gone from the count, nothing else moved.
+    early = _result(s, 0, pid)
+    assert (_tally(early), early["voters"], early["revision"]) == ([1, 1], 2, 3)
+    assert _stored_votes(s, pid) == 3
+    drain()
+    late = _result(s, 0, pid)
+    assert (_tally(late), late["voters"], late["revision"]) == ([1, 1], 2, 4)
+    assert _stored_votes(s, pid) == 2
+    last = _poll_events(s, pid)[-1]
+    assert last["revision"] == 4 and last["voters"] == 2
+    assert last["options"] == [{"id": a, "votes": 1}, {"id": b, "votes": 1}]
+
+    # The same event delivered again, then the consumer called directly: still one deduction.
+    s.conn.execute(
+        text(
+            "UPDATE outbox_events SET status = 'pending', attempts = 0, published_at = NULL "
+            "WHERE event_type = 'rsvp.updated' AND payload->>'status' = 'cancelled'"
+        )
+    )
+    drain()
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        for _ in range(2):
+            chat_service.drop_votes_after_rsvp_change(session, s.activities[0], s.users[1], "again")
+    assert (_result(s, 0, pid)["revision"], _stored_votes(s, pid)) == (4, 2)
+    assert len(_poll_events(s, pid)) == 4
+    # The host never holds a seat to lose, and a member who stays keeps their vote.
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        chat_service.drop_votes_after_rsvp_change(session, s.activities[0], s.users[0], "host")
+        chat_service.drop_votes_after_rsvp_change(session, s.activities[0], s.users[2], "stays")
+    assert _stored_votes(s, pid) == 2
+
+
+def test_poll_votes_of_a_member_removed_by_the_host_are_dropped(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    drain = _outbox_worker(s, monkeypatch)
+    _seats(s, 3)
+    removed = s.join(1, "removed")
+    s.join(2, "kept")
+    created = _poll(s)
+    pid, (a, _) = created.json()["id"], _options(created)
+    assert _ballot(s, 1, pid, a).status_code == 200 and _ballot(s, 2, pid, a).status_code == 200
+    gone = s.client.post(
+        _chat_root(s) + f"/rsvps/{removed.id}/remove",
+        headers=s.headers(0),
+        json={"version": removed.version},
+    )
+    assert gone.status_code == 200
+    assert _tally(_result(s, 0, pid)) == [1, 0]
+    drain()
+    after = _result(s, 0, pid)
+    assert (_tally(after), after["revision"], _stored_votes(s, pid)) == ([1, 0], 3, 1)
+
+
+def test_poll_votes_of_an_expired_offer_are_not_counted_before_the_worker_runs(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    drain = _outbox_worker(s, monkeypatch)
+    holder = s.join(1, "holder")
+    waiting = s.join(2, "waiting")
+    created = _poll(s)
+    pid, (a, b) = created.json()["id"], _options(created)
+    assert _ballot(s, 0, pid, b).status_code == 200
+    _leave(s, 1, holder)
+    assert _ballot(s, 2, pid, a).status_code == 200
+    assert _tally(_result(s, 0, pid)) == [1, 1]
+    offer = s.conn.scalar(select(Rsvp.offer_expires_at).where(Rsvp.id == waiting.id))
+    assert offer is not None
+    s.conn.execute(
+        text("CREATE TEMP TABLE scheduled_tasks (LIKE public.scheduled_tasks INCLUDING ALL)")
+    )
+    s.conn.execute(
+        text(
+            "INSERT INTO pg_temp.scheduled_tasks SELECT * FROM public.scheduled_tasks "
+            "WHERE rsvp_id = :id AND kind = 'offer_expiry'"
+        ),
+        {"id": waiting.id},
+    )
+    Clock.current = offer - timedelta(seconds=1)
+    assert _tally(_result(s, 0, pid)) == [1, 1]
+    Clock.current = offer
+    # The offer has run out but the worker has not: the status is still `offered`.
+    assert s.conn.scalar(select(Rsvp.status).where(Rsvp.id == waiting.id)) == "offered"
+    early = _result(s, 0, pid)
+    assert (_tally(early), early["voters"], early["revision"]) == ([0, 1], 1, 2)
+    assert _stored_votes(s, pid) == 2
+    assert worker.drain_scheduled() == 1
+    assert s.conn.scalar(select(Rsvp.status).where(Rsvp.id == waiting.id)) == "expired"
+    drain()
+    after = _result(s, 0, pid)
+    assert (_tally(after), after["voters"], after["revision"]) == ([0, 1], 1, 3)
+    assert _stored_votes(s, pid) == 1
+    assert _poll_events(s, pid)[-1]["options"] == [{"id": a, "votes": 0}, {"id": b, "votes": 1}]
+
+
+def test_poll_that_has_ended_keeps_its_result_when_a_voter_leaves(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    drain = _outbox_worker(s, monkeypatch)
+    _seats(s, 3)
+    leaving = s.join(1, "leaving")
+    s.join(2, "staying")
+    closes = NOW + timedelta(minutes=10)
+    ended, running = _poll(s, closes_at=closes), _poll(s)
+    ended_id, running_id = ended.json()["id"], running.json()["id"]
+    for actor in (1, 2):
+        assert _ballot(s, actor, ended_id, _options(ended)[0]).status_code == 200
+        assert _ballot(s, actor, running_id, _options(running)[0]).status_code == 200
+    Clock.current = closes
+    _leave(s, 1, leaving)
+    assert _tally(_result(s, 0, ended_id)) == [2, 0]
+    assert _tally(_result(s, 0, running_id)) == [1, 0]
+    drain()
+    kept = _result(s, 0, ended_id)
+    assert (_tally(kept), kept["revision"], _stored_votes(s, ended_id)) == ([2, 0], 2, 2)
+    assert (_result(s, 0, running_id)["revision"], _stored_votes(s, running_id)) == (3, 1)
+
+
+def test_poll_of_a_cancelled_activity_keeps_every_vote(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    _seats(s, 3)
+    s.join(1, "first")
+    s.join(2, "second")
+    created = _poll(s)
+    pid, (a, _) = created.json()["id"], _options(created)
+    assert _ballot(s, 1, pid, a).status_code == 200 and _ballot(s, 2, pid, a).status_code == 200
+    cancel = s.client.post(_chat_root(s) + "/cancel", headers=s.headers(0), json={"version": 1})
+    assert cancel.status_code == 200
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        for user in (1, 2):
+            chat_service.drop_votes_after_rsvp_change(session, s.activities[0], s.users[user], "x")
+    assert _stored_votes(s, pid) == 2
+    for actor in (0, 1, 2):
+        result = _result(s, actor, pid)
+        assert (result["closed"], _tally(result), result["revision"]) == (True, [2, 0], 2)
+
+
+def test_poll_member_who_rejoins_can_vote_again_and_a_late_cleanup_keeps_it(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    drain = _outbox_worker(s, monkeypatch)
+    _seats(s, 2)
+    first = s.join(1, "first")
+    created = _poll(s)
+    pid, (a, b) = created.json()["id"], _options(created)
+    assert _ballot(s, 1, pid, a).status_code == 200
+    Clock.current += timedelta(seconds=1)
+    _leave(s, 1, first)
+    Clock.current += timedelta(seconds=1)
+    assert s.join(1, "again").status == "confirmed"
+    # Back before the worker ran: the old vote is not counted and is not the member's choice.
+    stale = _result(s, 1, pid)
+    assert (_tally(stale), stale["my_option_id"], stale["revision"]) == ([0, 0], None, 1)
+    voted = _ballot(s, 1, pid, b)
+    assert (_tally(voted.json()), voted.json()["my_option_id"], voted.json()["revision"]) == (
+        [0, 1],
+        b,
+        2,
+    )
+    assert _stored_votes(s, pid) == 1
+    drain()
+    # The leave event arrives late and finds only a vote made in the new seat.
+    kept = _result(s, 1, pid)
+    assert (_tally(kept), kept["my_option_id"], kept["revision"]) == ([0, 1], b, 2)
+    assert _stored_votes(s, pid) == 1
+    # A member who left and rejoined once the worker had run votes again as well.
+    Clock.current += timedelta(seconds=1)
+    _leave(s, 1, RsvpViewFixture(first.id, "confirmed", 3))
+    drain()
+    assert _tally(_result(s, 0, pid)) == [0, 0]
+    Clock.current += timedelta(seconds=1)
+    assert s.join(1, "third").status == "confirmed"
+    assert _tally(_ballot(s, 1, pid, a).json()) == [1, 0]
+
+
+def test_poll_pages_cost_the_same_queries_for_any_number_of_polls(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    _seats(s, 3)
+    s.join(1, "member")
+    ended = _poll(s, closes_at=NOW + timedelta(minutes=5))
+    assert _ballot(s, 1, ended.json()["id"], _options(ended)[0]).status_code == 200
+    Clock.current = NOW + timedelta(minutes=6)
+
+    def statements() -> int:
+        seen: list[str] = []
+
+        def record(*args: object) -> None:
+            seen.append(str(args[2]))
+
+        event.listen(s.conn, "before_cursor_execute", record)
+        try:
+            page = s.client.get(_chat_root(s) + "/messages?limit=50", headers=s.headers(1))
+        finally:
+            event.remove(s.conn, "before_cursor_execute", record)
+        assert page.status_code == 200
+        return len(seen)
+
+    one = _poll(s)
+    assert _ballot(s, 1, one.json()["id"], _options(one)[0]).status_code == 200
+    small = statements()
+    for _ in range(3):
+        extra = _poll(s)
+        assert _ballot(s, 0, extra.json()["id"], _options(extra)[1]).status_code == 200
+    polls = [
+        m
+        for m in s.client.get(_chat_root(s) + "/messages", headers=s.headers(1)).json()["items"]
+        if m["kind"] == "poll"
+    ]
+    assert len(polls) == 5 and sum(m["poll"]["closed"] for m in polls) == 1
+    assert statements() == small
+
+
+def test_poll_purge_removes_options_and_votes_with_the_chat(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    s.join(1, "member")
+    created = _poll(s)
+    pid = created.json()["id"]
+    assert _ballot(s, 1, pid, _options(created)[0]).status_code == 200
+    counts = text(
+        "SELECT (SELECT count(*) FROM chat_polls WHERE activity_id = :a), "
+        "(SELECT count(*) FROM chat_poll_options o JOIN chat_polls p USING (message_id) "
+        "WHERE p.activity_id = :a), "
+        "(SELECT count(*) FROM chat_poll_votes v JOIN chat_polls p USING (message_id) "
+        "WHERE p.activity_id = :a)"
+    )
+    assert tuple(s.conn.execute(counts, {"a": s.activities[0]}).one()) == (1, 2, 1)
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        assert chat_service.purge_expired(session, NOW + timedelta(days=30, hours=5)) >= 1
+    assert tuple(s.conn.execute(counts, {"a": s.activities[0]}).one()) == (0, 0, 0)
