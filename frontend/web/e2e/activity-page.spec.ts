@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Page, type Route, type WebSocketRoute } from "@playwright/test";
 
 // The activity page (T-W2.06) and its actions (T-W3.02) with a mocked backend (page.route).
 const AREA = "00000000-0000-4000-8000-000000000020";
@@ -737,3 +737,59 @@ for (const width of [375, 768, 1440]) {
     });
   }
 }
+
+test("realtime reconnects quietly and focus still refreshes while disconnected", async ({
+  page,
+}) => {
+  const world = { ...MEMBER };
+  await mockBackend(page, world);
+  const sockets: WebSocketRoute[] = [];
+  const ticketLog: string[] = [];
+  let releaseRetry: () => void = () => {};
+  const retryGate = new Promise<void>((resolve) => {
+    releaseRetry = resolve;
+  });
+  await page.route("**/api/v1/ws-tickets", async (route) => {
+    const ticket = "one-use-" + (ticketLog.length + 1);
+    ticketLog.push(ticket);
+    if (ticketLog.length === 2) await retryGate;
+    await route.fulfill({ status: 201, json: { ticket, expires_in: 30 } });
+  });
+  await page.routeWebSocket("**/ws/me?ticket=*", (ws) => {
+    sockets.push(ws);
+    ws.onMessage((frame) => {
+      if (frame === "ping") ws.send(JSON.stringify({ type: "pong" }));
+    });
+  });
+  await page.goto("/a/Game1abcde");
+  await expect(page.getByText(ADDRESS)).toBeVisible();
+  await expect.poll(() => sockets.length).toBe(1);
+  await sockets[0].close({ code: 1013 });
+  await expect.poll(() => ticketLog.length).toBe(2);
+  const focused = page.waitForResponse(
+    (response) => response.url().endsWith("/api/v1/activities/Game1abcde") && response.ok(),
+  );
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  });
+  await focused;
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText(ADDRESS)).toBeVisible();
+
+  releaseRetry();
+  await expect.poll(() => sockets.length).toBe(2);
+  expect(new URL(sockets[1].url()).searchParams.get("ticket")).toBe("one-use-2");
+
+  Object.assign(world, VISITOR, { rsvpStatus: null });
+  sockets[1].send(
+    JSON.stringify({
+      event_version: 1,
+      event_id: "seat-lost",
+      activity_id: activity(world).id,
+      event_type: "activity.access_changed",
+      payload: { activity_id: activity(world).id },
+    }),
+  );
+  await expect(page.getByText(ADDRESS)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Join activity" })).toBeVisible();
+});

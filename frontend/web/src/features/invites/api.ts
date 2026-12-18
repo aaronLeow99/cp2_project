@@ -21,10 +21,13 @@ function requireData<T>({ data, error }: { data?: T; error?: Schemas["ErrorEnvel
   throw new AppError(inviteError(error?.error.code));
 }
 
+export const invitePreviewKey = (account: string | undefined, slug: string | undefined) =>
+  privateKey(account, "invite-preview", slug);
+
 export function useInvitePreview(account: string | undefined, entry: PendingInvite | undefined) {
   const queryClient = useQueryClient();
   return useQuery({
-    queryKey: privateKey(account, "invite-preview", entry?.slug, entry?.nonce),
+    queryKey: [...invitePreviewKey(account, entry?.slug), entry?.nonce],
     enabled: Boolean(account && entry),
     retry: false,
     staleTime: Infinity,
