@@ -52,4 +52,9 @@ literal text and localizes system messages and send errors.
   `gear_renamed` stays in the timeline and is never unread. A member's own text never counts.
 - **Purge.** The daily infrastructure job deletes chats past their 30-day cutoff in bounded
   batches.
-
+- **Follow-up (owner, 2026-12-18).** A queued notice for a cancelled chat, or one past its 30-day
+  retention, is dropped without an error. The request that queues a time change, a venue change
+  or a claimed gear rename wakes the outbox dispatcher after its transaction commits, as a sent
+  message does; the minute scan covers a missed wake-up. The chat list orders by, and previews,
+  only text and the three notices that count as unread, so a gear rename never moves a chat or
+  replaces its preview.
