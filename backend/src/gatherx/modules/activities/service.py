@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from gatherx.core.gear import GearItemInput
 from gatherx.core.transactions import retry_on_deadlock
+from gatherx.integrations.task_queue import kick_activity_events
 from gatherx.modules.activities import repository
 from gatherx.modules.activities.exceptions import (
     ActivityCancelled,
@@ -626,6 +627,7 @@ def update_activity(
     rsvp_hooks: ActivityRsvpHooks,
     request_id: str,
 ) -> ActivityView:
+    notice_queued = False
     with session.begin():
         activity = _lock_current(session, user_id, activity_id, patch.version, rsvp_hooks)
         edits = patch.model_dump(exclude_unset=True, exclude={"version", "venue_id", "visibility"})
@@ -703,6 +705,7 @@ def update_activity(
         if activity.status == ActivityStatus.PUBLISHED:
             # A draft has no chat. The venue notice carries no address: members read it from the
             # activity under INV-20, and the notice must not outlive their access.
+            notice_queued = time_changed or venue_changed
             if time_changed:
                 enqueue_chat_notice(
                     session,
@@ -724,7 +727,11 @@ def update_activity(
                     f"{activity.id}:chat.venue_changed:{activity.version}",
                     request_id,
                 )
-        return _view_by_id(session, activity.id, user_id, rsvp_hooks)
+        view = _view_by_id(session, activity.id, user_id, rsvp_hooks)
+    if notice_queued:
+        # After the commit, so the dispatcher finds the event; the minute scan covers a miss.
+        kick_activity_events(request_id)
+    return view
 
 
 @retry_on_deadlock

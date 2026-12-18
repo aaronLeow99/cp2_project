@@ -14,6 +14,7 @@ from pathlib import Path
 from secrets import token_urlsafe
 from threading import Event, local
 from time import monotonic, sleep
+from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
@@ -22,7 +23,7 @@ import uvicorn
 from fastapi.testclient import TestClient
 from psycopg.errors import DeadlockDetected
 from redis import Redis
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
@@ -1214,6 +1215,61 @@ def test_chat_outbox_and_wakeup_require_commit(
         assert client.post(path, headers=headers, json=body).json() == expected.json()
         assert message_count() == (1, 1)
         assert sent == ["chat-outbox-proof"]
+
+
+def test_chat_notice_wakeup_requires_commit(
+    activities: Activities, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    room = activities.ids[0]
+    woken: list[tuple[str, int, bool]] = []
+    real_notice = activities_service.enqueue_chat_notice
+    fail = True
+
+    def committed() -> tuple[int, bool]:
+        with Session(get_engine()) as session:
+            events = session.scalar(
+                text("""
+                SELECT count(*) FROM outbox_events
+                WHERE event_type = 'chat.system_message' AND aggregate_id = :room
+            """),
+                {"room": room},
+            )
+            moved = session.scalar(
+                select(
+                    func.upper(Activity.time_range) > datetime.now(UTC) + timedelta(days=1, hours=2)
+                ).where(Activity.id == room)
+            )
+            assert isinstance(events, int)
+            return events, bool(moved)
+
+    def observe(request_id: str) -> None:
+        # The wake-up is sent from a different connection's point of view: the change and its
+        # notice request must both be committed by now.
+        events, moved = committed()
+        woken.append((request_id, events, moved))
+
+    def fail_after_enqueue(*args: Any, **kwargs: Any) -> None:
+        real_notice(*args, **kwargs)
+        if fail:
+            raise RuntimeError("simulated failure")
+
+    monkeypatch.setattr(activities_service, "kick_activity_events", observe)
+    monkeypatch.setattr(activities_service, "enqueue_chat_notice", fail_after_enqueue)
+    starts = datetime.now(UTC) + timedelta(days=1, hours=3)
+    body = {
+        "version": 1,
+        "starts_at": starts.isoformat(),
+        "ends_at": (starts + timedelta(hours=1)).isoformat(),
+    }
+    headers = activities.headers(0, "notice") | {"X-Request-ID": "notice-wakeup"}
+    path = f"/api/v1/activities/{room}"
+    with TestClient(app, raise_server_exceptions=False) as client:
+        assert client.patch(path, headers=headers, json=body).status_code == 500
+        assert woken == []
+        assert committed() == (0, False)
+        fail = False
+        assert client.patch(path, headers=headers, json=body).status_code == 200
+        assert woken == [("notice-wakeup", 1, True)]
 
 
 _SOCKET_ORIGIN = "https://gatherx.test"
