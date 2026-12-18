@@ -99,6 +99,7 @@ export function IdeaAndPlace({
   today,
   locked,
   categoryLocked = false,
+  compactSkillRange = false,
 }: {
   form: Form;
   categories: Category[];
@@ -107,6 +108,7 @@ export function IdeaAndPlace({
   today: string;
   locked: boolean;
   categoryLocked?: boolean;
+  compactSkillRange?: boolean;
 }) {
   const { t } = useAppTranslation();
   const { register, setValue, control } = form;
@@ -153,7 +155,12 @@ export function IdeaAndPlace({
             </select>
           )}
         </Field>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div
+          className={cn(
+            "grid sm:grid-cols-2",
+            compactSkillRange ? "grid-cols-2 gap-3 sm:gap-5" : "gap-5",
+          )}
+        >
           {(["skill_min", "skill_max"] as const).map((name) => (
             <Field
               key={name}

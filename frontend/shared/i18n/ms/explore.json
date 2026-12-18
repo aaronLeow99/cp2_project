@@ -1,4 +1,10 @@
 {
+  "results": {
+    "showingOne": "Memaparkan {{count}} aktiviti",
+    "showingMany": "Memaparkan {{count}} aktiviti",
+    "totalOne": "Jumlah {{count}} aktiviti",
+    "totalMany": "Jumlah {{count}} aktiviti"
+  },
   "tabs": {
     "label": "Jenis aktiviti",
     "all": "Semua"

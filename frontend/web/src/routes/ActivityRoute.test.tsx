@@ -155,9 +155,11 @@ describe("ActivityRoute", () => {
     const calls = backend();
     renderPage();
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Doubles night, intermediate" }),
-    ).toBeInTheDocument();
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Doubles night, intermediate",
+    });
+    expect(heading.closest("header")).toHaveTextContent("Sat, 19 Dec");
     const facts = screen.getByRole("list", { name: "Details" });
     expect(within(facts).getByText("Sat, 19 Dec")).toBeInTheDocument();
     expect(within(facts).getByText("20:00 – 22:00")).toBeInTheDocument();
@@ -172,13 +174,14 @@ describe("ActivityRoute", () => {
     expect(screen.queryByText(ADDRESS)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Open in Maps/ })).not.toBeInTheDocument();
 
-    // The side panel holds information only (refined-mono Detail side).
-    const side = screen.getByRole("complementary", { name: "Spots and price" });
-    expect(within(side).getByText("RM 12")).toBeInTheDocument();
+    const summary = screen.getByRole("region", { name: "Activity at a glance" });
+    expect(within(summary).getByText("20:00")).toBeInTheDocument();
+    expect(within(summary).getByText("3/8")).toBeInTheDocument();
+    expect(within(summary).getByText("RM 12")).toBeInTheDocument();
+    const side = screen.getByRole("region", { name: "Spots and price" });
     expect(within(side).getByText("Payment details appear after you join.")).toBeInTheDocument();
-    expect(within(side).getByText("3 / 8 going")).toBeInTheDocument();
     expect(within(side).getByText("5 spots left")).toBeInTheDocument();
-    expect(within(side).getByText("Needs 1 more to go ahead")).toBeInTheDocument();
+    expect(screen.getByText("Needs 1 more to go ahead")).toBeInTheDocument();
     expect(within(side).queryByRole("button")).not.toBeInTheDocument();
 
     expect(screen.getByText("Hosted by Mei Ling")).toBeInTheDocument();
@@ -193,6 +196,18 @@ describe("ActivityRoute", () => {
     // The role comes from the activity itself: no request for the viewer's RSVPs.
     expect(calls.rsvpQueries).toHaveLength(0);
   });
+
+  it.each(["draft", "cancelled", "completed"] as const)(
+    "keeps the %s activity's summary without a minimum-headcount prompt",
+    async (status) => {
+      backend({ body: activity({ status, viewer: viewer("host"), fee_minor_units: 0 }) });
+      renderPage();
+      const summary = await screen.findByRole("region", { name: "Activity at a glance" });
+      expect(within(summary).getByText("3/8")).toBeInTheDocument();
+      expect(within(summary).getByText("Free")).toBeInTheDocument();
+      expect(screen.queryByText(/more to go ahead/)).not.toBeInTheDocument();
+    },
+  );
 
   it("shows a confirmed member the address, the payment note and Leave", async () => {
     backend({

@@ -646,7 +646,9 @@ test("the 375px RSVP bar sits in one row and leaves the final fact clear", async
 
 async function expectFinalFactAboveBar(page: Page) {
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const lastFact = page.getByText("Needs 1 more to go ahead", { exact: true });
+  const lastFact = page
+    .getByRole("region", { name: "Spots and price" })
+    .getByText("5 spots left", { exact: true });
   const box = (await lastFact.boundingBox())!;
   const actualBar = (await bar(page).boundingBox())!;
   const header = (await page.getByRole("banner").boundingBox())!;
@@ -675,7 +677,7 @@ test("the two offer actions wrap and the last fact still scrolls above the bar",
   await expectFinalFactAboveBar(page);
 });
 
-for (const width of [375, 768, 1440]) {
+for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`the activity page has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
       const world: World = { ...MEMBER };
@@ -738,6 +740,34 @@ for (const width of [375, 768, 1440]) {
   }
 }
 
+test("the activity card and detail use the same API capacity including the host seat", async ({
+  page,
+}) => {
+  const world: World = { role: "host", actions: ["manage"], rsvpStatus: "confirmed", confirmed: 3 };
+  await mockBackend(page, world);
+  await page.goto("/explore");
+  const card = page.getByRole("link", { name: /Doubles night, intermediate/ });
+  await expect(card).toContainText("3/8 joined");
+  await card.click();
+  const summary = page.getByRole("region", { name: "Activity at a glance" });
+  await expect(summary.getByText("3/8", { exact: true })).toBeVisible();
+  await expect(page.getByText("Needs 1 more to go ahead")).toBeVisible();
+});
+
+test("the minimum headcount warning disappears at the scheduled start", async ({ page }) => {
+  const startsAt = "2099-12-19T12:00:00Z";
+  await page.clock.install({ time: new Date("2099-12-19T11:55:00Z") });
+  await mockBackend(page, { ...VISITOR, confirmed: 3, startsAt });
+
+  await page.goto("/a/Game1abcde");
+  const warning = page.getByText("Needs 1 more to go ahead");
+  await expect(warning).toBeVisible();
+
+  await page.clock.fastForward(5 * 60_000);
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Activity at a glance" })).toContainText("3/8");
+});
+
 test("realtime reconnects quietly and focus still refreshes while disconnected", async ({
   page,
 }) => {
@@ -764,6 +794,24 @@ test("realtime reconnects quietly and focus still refreshes while disconnected",
   await page.goto("/a/Game1abcde");
   await expect(page.getByText(ADDRESS)).toBeVisible();
   await expect.poll(() => sockets.length).toBe(1);
+  const summary = page.getByRole("region", { name: "Activity at a glance" });
+  await expect(summary.getByText("3/8", { exact: true })).toBeVisible();
+  await expect(page.getByText("Needs 1 more to go ahead")).toBeVisible();
+
+  for (const confirmed of [4, 3]) {
+    world.confirmed = confirmed;
+    sockets[0].send(
+      JSON.stringify({
+        event_version: 1,
+        event_id: "count-" + confirmed,
+        activity_id: activity(world).id,
+        event_type: "activity.updated",
+        payload: { activity_id: activity(world).id },
+      }),
+    );
+    await expect(summary.getByText(confirmed + "/8", { exact: true })).toBeVisible();
+    await expect(page.getByText("Needs 1 more to go ahead")).toHaveCount(confirmed === 4 ? 0 : 1);
+  }
   await sockets[0].close({ code: 1013 });
   await expect.poll(() => ticketLog.length).toBe(2);
   const focused = page.waitForResponse(

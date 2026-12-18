@@ -257,7 +257,7 @@ test("the form works with the keyboard alone", async ({ page }) => {
   expect(calls.publishes).toEqual([{ version: 1, host_plays: false }]);
 });
 
-for (const width of [375, 768, 1440]) {
+for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`Create has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
       await mockBackend(page);

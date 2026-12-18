@@ -1,6 +1,6 @@
+import { useRef } from "react";
 import { ActivityCard, ActivityCardSkeleton } from "../../../components/common/ActivityCard";
 import { Button } from "../../../components/ui/button";
-import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
 import { useActivityAreaNames, useActivityFeed, type ActivityFilters, type Category } from "../api";
 import { viewerOf } from "../hooks/useViewerRole";
@@ -8,9 +8,7 @@ import { viewerOf } from "../hooks/useViewerRole";
 /** Cards of a browse list (Explore, Search), soonest first, 20 per page with "Load more". */
 
 const PAGE = 20;
-// Same grid as For You.
-export const GRID =
-  "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]";
+const GRID = "grid w-full max-w-5xl grid-cols-2 gap-x-4 gap-y-6 xl:grid-cols-3";
 
 export function ActivityResults({
   filters,
@@ -32,6 +30,7 @@ export function ActivityResults({
   linkState?: unknown;
 }) {
   const { t } = useAppTranslation();
+  const summaryRef = useRef<HTMLParagraphElement>(null);
   const areas = useActivityAreaNames();
   const feed = useActivityFeed(filters, PAGE, enabled);
   if (feed.isPending)
@@ -42,7 +41,7 @@ export function ActivityResults({
         ))}
       </div>
     );
-  if (feed.isError)
+  if (feed.isError && !feed.data)
     return (
       <div className="flex flex-col items-start gap-3">
         <p role="alert" className="text-text-muted">
@@ -53,7 +52,7 @@ export function ActivityResults({
         </Button>
       </div>
     );
-  const activities = feed.data.pages.flatMap((page) => page.items);
+  const activities = feed.data?.pages.flatMap((page) => page.items) ?? [];
   if (activities.length === 0)
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
@@ -65,9 +64,21 @@ export function ActivityResults({
         )}
       </div>
     );
+  const count = activities.length;
+  const scope = feed.hasNextPage ? "showing" : "total";
+  const quantity = count === 1 ? "One" : "Many";
+  const summary = t(`explore:results.${scope}${quantity}`, { count });
   return (
-    <div className="flex flex-col items-center gap-8">
-      <div className={cn(GRID, "w-full")}>
+    <div className="flex flex-col gap-4">
+      <p
+        ref={summaryRef}
+        role="status"
+        tabIndex={-1}
+        className="text-sm font-medium text-text-muted"
+      >
+        {summary}
+      </p>
+      <div className={GRID}>
         {activities.map((activity) => {
           const role = viewerOf(activity).role;
           return (
@@ -85,9 +96,23 @@ export function ActivityResults({
       {feed.hasNextPage && (
         <Button
           variant="outline"
+          className="self-center"
           aria-busy={feed.isFetchingNextPage}
-          disabled={feed.isFetchingNextPage}
-          onClick={() => void feed.fetchNextPage()}
+          aria-disabled={feed.isFetchingNextPage}
+          onClick={(event) => {
+            if (feed.isFetchingNextPage) return;
+            const button = event.currentTarget;
+            const hadFocus = document.activeElement === button;
+            void feed.fetchNextPage().then((result) => {
+              if (
+                !result.hasNextPage &&
+                hadFocus &&
+                (document.activeElement === button || document.activeElement === document.body)
+              ) {
+                summaryRef.current?.focus({ preventScroll: true });
+              }
+            });
+          }}
         >
           {t("home:loadMore")}
         </Button>

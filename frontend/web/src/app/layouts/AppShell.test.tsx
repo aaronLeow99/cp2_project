@@ -18,6 +18,7 @@ const profile = {
   email: "ada@example.com",
   email_verified: true,
   display_name: "Ada Lovelace",
+  username: "ada" as string | null,
   roles: ["participant"],
   interests: [],
   home_point: null,
@@ -79,6 +80,18 @@ describe("AppShell", () => {
     document.documentElement.classList.remove("dark");
     initI18n("en");
   });
+
+  it.each(["ada", null])(
+    "shows the account name and available handle %s on the sidebar",
+    async (username) => {
+      renderShell({ ...profile, username });
+      const trigger = await screen.findByRole("button", {
+        name: username ? "Ada Lovelace @ada" : "Ada Lovelace",
+      });
+      expect(trigger).not.toHaveTextContent(profile.email);
+      if (username === null) expect(trigger).not.toHaveTextContent("@");
+    },
+  );
 
   it("renders the page in main with a skip link to it", async () => {
     renderShell();
@@ -179,7 +192,7 @@ describe("AppShell", () => {
   it("signs out from the account card menu", async () => {
     const backend = renderShell();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Ada Lovelace ada@example.com" }));
+    await user.click(await screen.findByRole("button", { name: "Ada Lovelace @ada" }));
     const menu = await screen.findByRole("menu");
     expect(menu).toHaveTextContent("Ada Lovelace");
     expect(within(menu).getByRole("menuitem", { name: /Profile/ })).toHaveAttribute(
@@ -257,9 +270,15 @@ describe("AppShell", () => {
 
   it("shows the email when there is no display name", async () => {
     renderShell({ ...profile, display_name: "" });
-    expect(
-      await screen.findByRole("button", { name: "ada@example.com ada@example.com" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "ada@example.com @ada" })).toBeInTheDocument();
+  });
+
+  it("keeps the desktop email private with no username or display name", async () => {
+    renderShell({ ...profile, username: null, display_name: "" });
+    const accounts = await screen.findAllByRole("button", { name: "Account" });
+    const account = accounts.find((button) => button.getAttribute("aria-haspopup") === "menu");
+    expect(account).toHaveTextContent("Account");
+    expect(account).not.toHaveTextContent(profile.email);
   });
 
   it("shows the navigation in Chinese", async () => {

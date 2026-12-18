@@ -1,4 +1,10 @@
 {
+  "summary": {
+    "label": "Activity at a glance",
+    "time": "Start time",
+    "spots": "Confirmed places",
+    "price": "Price"
+  },
   "notFound": {
     "title": "This activity is not available",
     "body": "It may have been removed, or the link may be wrong.",

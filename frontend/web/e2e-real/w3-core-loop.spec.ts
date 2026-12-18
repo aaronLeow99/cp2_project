@@ -44,6 +44,12 @@ async function expectPrivateFieldsHidden(page: Page) {
   await expect(page.getByRole("link", { name: /Open in Maps/ })).toHaveCount(0);
 }
 
+function activityPlaces(page: Page, places: string) {
+  return page
+    .getByRole("region", { name: "Activity at a glance" })
+    .getByText(places, { exact: true });
+}
+
 test("paid activity: publish, waitlist and promote, share and book, verify attendance", async ({
   browser,
   baseURL,
@@ -106,7 +112,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
         await host.getByRole("dialog").getByRole("button", { name: "Publish activity" }).click();
         await expect(host).toHaveURL(/\/a\/[A-Za-z0-9]{10}$/);
         await expect(host.getByRole("heading", { name: title })).toBeVisible();
-        await expect(host.getByText("1 / 2 going")).toBeVisible();
+        await expect(activityPlaces(host, "1/2")).toBeVisible();
         await expect(host.getByText(paymentNote, { exact: true })).toBeVisible();
         return new URL(host.url()).pathname;
       });
@@ -117,7 +123,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
       await expect(place(a).getByRole("button", { name: "Join activity" })).toBeVisible();
       await expectPrivateFieldsHidden(a);
       await place(a).getByRole("button", { name: "Join activity" }).click();
-      await expect(a.getByText("2 / 2 going")).toBeVisible();
+      await expect(activityPlaces(a, "2/2")).toBeVisible();
       await expect(place(a).getByRole("button", { name: "Leave activity" })).toBeVisible();
       await expect(a.getByText(address, { exact: true })).toBeVisible();
       await expect(a.getByText(paymentNote, { exact: true })).toBeVisible();
@@ -134,7 +140,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
     await test.step("B sees a full activity, joins the waitlist and gets position one", async () => {
       await b.goto(activityPath);
       await signIn(b, email("b"), password);
-      await expect(b.getByText("2 / 2 going")).toBeVisible();
+      await expect(activityPlaces(b, "2/2")).toBeVisible();
       await expect(place(b).getByRole("button", { name: "Join activity" })).toHaveCount(0);
       await place(b).getByRole("button", { name: "Join waitlist" }).click();
       await expect(place(b).getByText(/You're on the waitlist . #1/)).toBeVisible();
@@ -158,7 +164,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
     await test.step("B accepts the offer and the activity is full again", async () => {
       await place(b).getByRole("button", { name: "Accept spot" }).click();
       await expect(place(b).getByRole("button", { name: "Leave activity" })).toBeVisible();
-      await expect(b.getByText("2 / 2 going")).toBeVisible();
+      await expect(activityPlaces(b, "2/2")).toBeVisible();
       await expect(b.getByText(paymentNote, { exact: true })).toBeVisible();
     });
 
@@ -177,7 +183,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
         await host.getByRole("button", { name: "Save changes" }).click();
         await expect(host.getByText("Activity updated.")).toBeVisible();
         await host.getByRole("link", { name: "View activity" }).click();
-        await expect(host.getByText("2 / 3 going")).toBeVisible();
+        await expect(activityPlaces(host, "2/3")).toBeVisible();
         await host.getByRole("button", { name: "Share", exact: true }).click();
         const url = await host.getByRole("dialog").getByLabel("Activity link").inputValue();
         expect(new URL(url).pathname).toBe("/share/activity/" + activityPath.slice(3));
@@ -249,7 +255,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
         impression_id: null,
       });
       expect(await response.json()).toMatchObject({ status: "confirmed" });
-      await expect(guest.getByText("3 / 3 going")).toBeVisible();
+      await expect(activityPlaces(guest, "3/3")).toBeVisible();
       await expect(guest.getByText(address, { exact: true })).toBeVisible();
     });
 

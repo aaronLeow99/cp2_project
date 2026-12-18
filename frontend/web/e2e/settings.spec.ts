@@ -285,7 +285,7 @@ const VIEWS: {
   { path: "/settings/language", ready: (page) => page.getByRole("group", { name: "Language" }) },
 ];
 
-for (const width of [375, 768, 1440]) {
+for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`Settings has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
       await mockBackend(page, { theme: scheme, locale: "en" });

@@ -480,7 +480,7 @@ test("at 375 px the first Explore card starts within 60 px of the first For You 
   expect(Math.abs(explore - forYou)).toBeLessThanOrEqual(60);
 });
 
-for (const width of [375, 768, 1440]) {
+for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`Explore has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
       await mockBackend(page);
@@ -570,7 +570,7 @@ test("Ctrl+K focuses the search field on Search", async ({ page }) => {
   await expect(page.getByRole("searchbox", { name: "Search" })).toBeFocused();
 });
 
-for (const width of [375, 768, 1440]) {
+for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`Search has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
       await mockBackend(page);
