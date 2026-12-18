@@ -1,4 +1,4 @@
-"""Test data for the local T-W3.06 browser exit. Run only on a disposable loopback database."""
+"""Test data for the local W3 and W4 browser exits. Run only on a disposable loopback database."""
 
 import argparse
 import json
@@ -18,7 +18,21 @@ from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
 from gatherx.modules.users.models import User, UserInterest, UserRole
-from gatherx.worker.dispatch import drain_email
+from gatherx.worker.dispatch import drain_email, drain_outbox
+
+DISPOSABLE_DATABASES = ("gatherx_w3_exit_", "gatherx_w4_exit_")
+# A chat notice queues its own chat.message_created, so one drain is not always the last one.
+MAX_OUTBOX_PASSES = 10
+
+
+def drain_outbox_fully() -> int:
+    total = 0
+    for _ in range(MAX_OUTBOX_PASSES):
+        processed = drain_outbox()
+        total += processed
+        if processed == 0:
+            break
+    return total
 
 
 def seed(session: Session, run: str, password: str) -> dict[str, str]:
@@ -97,17 +111,23 @@ def main() -> None:
     finish_command.add_argument("slug")
     finish_command.add_argument("checked_in_email")
     subcommands.add_parser("drain-email")
+    subcommands.add_parser("drain-outbox")
     args = parser.parse_args()
 
     loopback = {"127.0.0.1", "localhost", "::1"}
     settings = get_settings()
     url = make_url(settings.database_url)
-    if url.host not in loopback or not (url.database or "").startswith("gatherx_w3_exit_"):
-        parser.error("Use a disposable loopback database named gatherx_w3_exit_*.")
+    if url.host not in loopback or not (url.database or "").startswith(DISPOSABLE_DATABASES):
+        parser.error("Use a disposable loopback database named gatherx_w[34]_exit_*.")
     if args.command == "drain-email":
         if settings.smtp_host not in loopback:
             parser.error("Use the local Mailpit SMTP capture server.")
         assert drain_email() >= 1, "No verification email was sent to Mailpit"
+        return
+    if args.command == "drain-outbox":
+        # Chat messages, notices, poll counts and the RSVP consumer all run from the outbox.
+        # Email and push stay queued. The number of events handled is the output.
+        print(drain_outbox_fully())
         return
     with Session(get_engine()) as session, session.begin():
         if args.command == "seed":
