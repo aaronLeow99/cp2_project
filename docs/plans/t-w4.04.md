@@ -6,8 +6,8 @@ change in this task: the chat API, `/ws/me` and the sender fields (PR #28) are a
 ## Routes and layout
 
 - `/chat` lists conversations; `/chat/:slug` opens one. Both lazy, inside the signed-in shell.
-- Desktop (from 768 px): list 238 px, room, info panel opens from 1200 px; one screen like the
-  Refined Mono prototype. Phone: two levels, list then room with a back button. A room hides the
+- Desktop (from 768 px): list 288 px and the room; the details panel sits beside the room from
+  1280 px and is a side sheet below that. One screen, like the Refined Mono prototype. Phone: two levels, list then room with a back button. A room hides the
   shell's top bar and bottom nav; the composer sits above the keyboard (visual viewport height).
 - Nav "Chat" becomes a link. The nav shows one dot (no number) when any unmuted chat has unread
   messages. `GET /chats` is requested after the first screen has rendered (idle), then kept
