@@ -1,0 +1,71 @@
+{
+  "list": {
+    "title": "消息",
+    "search": "搜索群聊",
+    "empty": {
+      "title": "你的伙伴，会在这里。",
+      "body": "加入活动后即可进入群聊。候补需确认名额后才能进群。",
+      "cta": "找一场活动"
+    },
+    "pick": "选择一个群聊来阅读。",
+    "failed": "无法加载你的群聊。",
+    "ready": "群聊已准备好",
+    "unread": "{{count}} 条未读",
+    "muted": "已静音",
+    "you": "你",
+    "noMatch": "没有符合这个名称的群聊。",
+    "more": "显示更多群聊"
+  },
+  "room": {
+    "back": "返回消息列表",
+    "info": "群资料",
+    "members": "{{count}} 位成员",
+    "hostedBy": "发起人 {{name}}",
+    "youHost": "我发起",
+    "conversation": "聊天内容",
+    "start": "一场好活动，从打个招呼开始。",
+    "loadingOlder": "正在加载更早的消息…",
+    "loadOlder": "显示更早的消息",
+    "failed": "无法加载这个群聊。",
+    "hostTag": "主办",
+    "deletedUser": "已注销用户",
+    "sending": "发送中…",
+    "notSent": "未发送",
+    "retry": "重试",
+    "messageLabel": "消息",
+    "placeholder": "和群里的伙伴聊聊…",
+    "send": "发送消息",
+    "help": "Enter 发送 · Shift + Enter 换行",
+    "readOnly": "活动已结束或取消，聊天记录保留在这里。",
+    "reason": "原因：{{reason}}",
+    "gone": "你已无法打开这个群聊。",
+    "goBack": "返回消息列表",
+    "today": "今天",
+    "yesterday": "昨天"
+  },
+  "notice": {
+    "cancelled": "这场活动已取消。",
+    "timeChanged": "时间已改为 {{start}} – {{end}}。",
+    "venueChanged": "场地已更改，请查看活动页。",
+    "gearRenamed": "{{from}} 已改名为 {{to}}。",
+    "gearRenamedUnknown": "一件共享装备已更名。",
+    "other": "群聊有更新。"
+  },
+  "panel": {
+    "title": "群资料",
+    "close": "关闭群资料",
+    "invite": "邀请",
+    "mute": "静音",
+    "unmute": "取消静音",
+    "leave": "退出活动",
+    "details": "活动详情",
+    "plan": "活动安排",
+    "muted": "群聊已静音，活动提醒不受影响。",
+    "unmuted": "群通知已重新开启。",
+    "muteFailed": "无法更改静音设置，请重试。",
+    "actions": "群操作"
+  },
+  "nav": {
+    "newMessages": "有新消息"
+  }
+}

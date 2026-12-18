@@ -1,0 +1,71 @@
+{
+  "list": {
+    "title": "Messages",
+    "search": "Find a conversation",
+    "empty": {
+      "title": "Your people will be here.",
+      "body": "Join an activity to open its group chat. A spot on the waitlist opens the chat once it is confirmed.",
+      "cta": "Find an activity"
+    },
+    "pick": "Choose a conversation to read it.",
+    "failed": "We couldn't load your chats.",
+    "ready": "Your group is ready",
+    "unread": "{{count}} unread",
+    "muted": "Muted",
+    "you": "You",
+    "noMatch": "No conversation matches that name.",
+    "more": "Show more conversations"
+  },
+  "room": {
+    "back": "Back to messages",
+    "info": "Group details",
+    "members": "Group of {{count}}",
+    "hostedBy": "Hosted by {{name}}",
+    "youHost": "You host",
+    "conversation": "Conversation",
+    "start": "A good plan starts with a hello.",
+    "loadingOlder": "Loading earlier messages…",
+    "loadOlder": "Show earlier messages",
+    "failed": "We couldn't load this chat.",
+    "hostTag": "Host",
+    "deletedUser": "Deleted user",
+    "sending": "Sending…",
+    "notSent": "Not sent",
+    "retry": "Retry",
+    "messageLabel": "Message",
+    "placeholder": "Message your group…",
+    "send": "Send message",
+    "help": "Enter to send · Shift + Enter for a new line",
+    "readOnly": "This activity is over or cancelled. Its history stays here.",
+    "reason": "Reason: {{reason}}",
+    "gone": "You can't open this chat any more.",
+    "goBack": "Back to messages",
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
+  "notice": {
+    "cancelled": "This activity was cancelled.",
+    "timeChanged": "The time changed to {{start}} – {{end}}.",
+    "venueChanged": "The venue changed. Check the activity page.",
+    "gearRenamed": "{{from}} was renamed to {{to}}.",
+    "gearRenamedUnknown": "A shared item was renamed.",
+    "other": "The group was updated."
+  },
+  "panel": {
+    "title": "Group details",
+    "close": "Close group details",
+    "invite": "Invite",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "leave": "Leave activity",
+    "details": "Activity details",
+    "plan": "The plan",
+    "muted": "Group muted. Activity reminders stay separate.",
+    "unmuted": "Group notifications are back on.",
+    "muteFailed": "Could not change the mute setting. Try again.",
+    "actions": "Group actions"
+  },
+  "nav": {
+    "newMessages": "new messages"
+  }
+}
