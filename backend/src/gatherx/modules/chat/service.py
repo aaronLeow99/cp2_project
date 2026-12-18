@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid7
+from uuid import NAMESPACE_URL, UUID, uuid5, uuid7
 
 from redis import Redis
 from sqlalchemy import Select
@@ -17,6 +17,9 @@ from gatherx.outbox.service import enqueue
 
 _RETENTION = timedelta(days=30)
 _WRITE_GRACE = timedelta(days=7)
+# The notices other modules ask for through the outbox. `cancelled` is recorded by the
+# cancellation transaction itself. There is no join or leave notice (owner, T-W4.03).
+NOTICE_CODES = frozenset({"time_changed", "venue_changed", "gear_renamed"})
 
 
 def _now() -> datetime:
@@ -210,6 +213,33 @@ def record_cancellation(
     )
     session.add(message)
     _announce(session, message, request_id)
+
+
+def compose_notice(
+    session: Session,
+    key: str,
+    activity_id: UUID,
+    code: str,
+    params: dict[str, str] | None,
+    occurred_at: datetime,
+    request_id: str,
+) -> None:
+    """Post one system notice for an outbox event. Idempotent: `key` fixes the message ID."""
+    if code not in NOTICE_CODES:
+        raise ValueError("Unknown chat notice")
+    with session.begin():
+        if activities.chat_anchor(session, activity_id, write=False) is None:
+            return
+        message = repository.insert_system(
+            session,
+            uuid5(NAMESPACE_URL, f"gatherx:chat-notice:{key}"),
+            activity_id,
+            code,
+            params or None,
+            occurred_at,
+        )
+        if message is not None:
+            _announce(session, message, request_id)
 
 
 def purge_expired(session: Session, now: datetime, batch_size: int = 200) -> int:

@@ -9,6 +9,9 @@ from gatherx.modules.activities import service as activities
 from gatherx.modules.chat.models import ChatMessage, ChatUserState
 from gatherx.modules.chat.schemas import ChatSummary, Message
 
+# Only these system notices count as unread; the others (a gear rename) stay in the timeline.
+UNREAD_SYSTEM_CODES = ("cancelled", "time_changed", "venue_changed")
+
 
 def locate(
     session: Session, activity_id: UUID, message_id: UUID, *, include_deleted: bool = False
@@ -72,6 +75,32 @@ def insert_text(
     )
 
 
+def insert_system(
+    session: Session,
+    message_id: UUID,
+    activity_id: UUID,
+    code: str,
+    params: dict[str, str] | None,
+    created_at: datetime,
+) -> ChatMessage | None:
+    """Insert a system notice once: the same `message_id` again is a no-op."""
+    return session.scalar(
+        insert(ChatMessage)
+        .values(
+            id=message_id,
+            activity_id=activity_id,
+            user_id=None,
+            kind="system",
+            body="",
+            system_code=code,
+            system_params=params,
+            created_at=created_at,
+        )
+        .on_conflict_do_nothing(index_elements=[ChatMessage.id])
+        .returning(ChatMessage)
+    )
+
+
 def state(session: Session, activity_id: UUID, user_id: UUID) -> ChatUserState:
     session.execute(
         insert(ChatUserState)
@@ -111,6 +140,7 @@ def summaries(
             ChatMessage.activity_id == room.c.activity_id,
             ChatMessage.deleted_at.is_(None),
             ChatMessage.user_id.is_distinct_from(user_id),
+            or_(ChatMessage.kind == "text", ChatMessage.system_code.in_(UNREAD_SYSTEM_CODES)),
             ChatMessage.created_at > room.c.joined_at,
             or_(
                 marker.id.is_(None),

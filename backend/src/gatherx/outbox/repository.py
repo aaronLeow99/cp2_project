@@ -79,6 +79,26 @@ def enqueue_activity_update(
     )
 
 
+def enqueue_chat_notice(
+    session: Session,
+    activity_id: UUID,
+    code: str,
+    params: dict[str, str] | None,
+    key: str,
+    request_id: str,
+) -> None:
+    """Ask the chat to post one system notice; the worker composes it idempotently by `key`."""
+    enqueue(
+        session,
+        event_type="chat.system_message",
+        aggregate_type="activity",
+        aggregate_id=activity_id,
+        payload={"activity_id": str(activity_id), "code": code, "params": params},
+        request_id=request_id,
+        key=key,
+    )
+
+
 def enqueue_email(
     session: Session, user_id: UUID, token_id: UUID, purpose: str, request_id: str
 ) -> None:

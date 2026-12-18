@@ -7,6 +7,7 @@ from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key
 from gatherx.integrations.realtime import publish_activity_event
 from gatherx.modules.auth import service as auth_service
+from gatherx.modules.chat import service as chat_service
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.gear import service as gear_service
 from gatherx.modules.notifications import service as notifications_service
@@ -62,7 +63,16 @@ def purge_infrastructure() -> int:
             + purge_old_work(session, now)
             + rsvp_service.purge_expired_receipts(session, now)
             + gear_service.purge(session, now)
+            + _purge_chats(session, now)
         )
+
+
+def _purge_chats(session: Session, now: datetime) -> int:
+    """Delete chats past their 30-day cutoff, one bounded batch at a time (ADR 0020)."""
+    total = 0
+    while removed := chat_service.purge_expired(session, now):
+        total += removed
+    return total
 
 
 def drain_outbox() -> int:
@@ -73,7 +83,25 @@ def drain_scheduled() -> int:
     return dispatch(Queue.SCHEDULED, _scheduled_job)
 
 
+def _chat_notice(claim: Claim) -> None:
+    params = claim.payload.get("params")
+    with Session(get_engine()) as session:
+        chat_service.compose_notice(
+            session,
+            claim.key,
+            UUID(str(claim.payload["activity_id"])),
+            str(claim.payload["code"]),
+            {str(k): str(v) for k, v in params.items()} if isinstance(params, dict) else None,
+            claim.occurred_at,
+            claim.correlation_id,
+        )
+
+
 def _activity_event(claim: Claim) -> None:
+    if claim.kind == "chat.system_message":
+        # The composer queues its own chat.message_created; this request is not published.
+        _chat_notice(claim)
+        return
     if claim.kind == "rsvp.updated":
         if claim.payload["status"] in ("cancelled", "withdrawn", "expired"):
             with Session(get_engine()) as session:
