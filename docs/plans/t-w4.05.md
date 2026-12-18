@@ -1,6 +1,6 @@
 # T-W4.05 Group polls
 
-Status: PR 1 (backend) in progress. Base: main `c62c6c9` (PR #29). Branch: `web/t-w4.05-backend`.
+Status: PR 1 (backend) in review. Base: main `c62c6c9` (PR #29). Branch: `web/t-w4.05-backend`.
 PR 2 (web: composer entry, `PollDialog`, `PollCard`, list preview, three languages) follows after
 PR 1 is merged, with its own plan section appended here.
 
@@ -98,8 +98,9 @@ API (all additive; the frozen Android app is unaffected because `Message.poll` i
 | WebSocket `chat.poll_updated` | payload `activity_id`, `message_id`, `revision`, `voters`, `options: [{id, votes}]`. Counts only. Delivered to the room like `chat.message_created`; mute has no effect |
 | Error `POLL_LIMIT_REACHED` | 409, the sixth open poll |
 
-Message pages add a fixed number of queries whatever the page size: one for polls and options,
-one for the seats (only when a poll on the page is open) and one for votes. A poll counts as
+Message pages add a fixed number of queries whatever the page size: polls, options, the host and
+the seats (only when a poll on the page is open), and the votes (counted in SQL for a poll that has
+ended). A poll counts as
 unread and as the chat list preview, like text (`_listed`), and its sender is named like a text
 sender.
 
@@ -153,11 +154,11 @@ sender.
 
 ## Checklist
 
-- [ ] Plan saved (this file)
-- [ ] Migration 0028 and models
-- [ ] Create, vote, withdraw, message pages with `poll`
-- [ ] Lost-seat rule: read time and consumer
-- [ ] `chat.poll_updated` through the outbox and the web socket
-- [ ] Docs: system design 3.17, ADR 0011 addendum, websocket.md, roadmap, PLAN.md
-- [ ] OpenAPI and shared client regenerated, web checks still green
+- [x] Plan saved (this file)
+- [x] Migration 0028 and models
+- [x] Create, vote, withdraw, message pages with `poll`
+- [x] Lost-seat rule: read time and consumer
+- [x] `chat.poll_updated` through the outbox and the web socket
+- [x] Docs: system design 3.17, ADR 0011 addendum, websocket.md, roadmap, PLAN.md
+- [x] OpenAPI and shared client regenerated, web checks still green
 - [ ] `make lint test` green, CI green, PR description given to the owner

@@ -56,13 +56,14 @@ The other Web payloads are:
 |---|---|---|
 | `activity.access_changed` | `activity_id` | Invalidate state after leave, removal or offer expiry and drop that live room |
 | `activity.cancelled` | `activity_id`, `status`, `version` | Invalidate state and drop that live room. Eligible viewers can still open the cancelled REST history |
-| `chat.message_created` | `activity_id`, `message_id` | Fetch the message through authenticated REST. Mute has no effect on this event |
+| `chat.message_created` | `activity_id`, `message_id` | Fetch the message through authenticated REST. A poll is announced the same way. Mute has no effect on this event |
+| `chat.poll_updated` | `activity_id`, `message_id`, `revision`, `voters`, `options` (`id`, `votes`) | A poll's counts changed: a vote, a change, a withdrawal, or votes dropped when a member's seat ended. Apply it when `revision` is newer than the one you hold, otherwise ignore it; refetch the message for the viewer's own vote. Counts only, never who voted. Mute has no effect on this event |
 
 Chat creation records its event in the same transaction. The browser can
 receive an event only after commit. Effects such as venue updates are signals
 to refetch. Payloads omit precise addresses, coordinates and directions,
 cancellation reasons and message text. The new Web event types are not part of
-the native route. Polls and other typed messages follow with their producers.
+the native route. Poll text, options and the viewer's own vote are read through REST.
 
 A logout closes sockets for the revoked refresh-token family with 1008. An
 open connection with a broker or database failure closes with 1013. A tab

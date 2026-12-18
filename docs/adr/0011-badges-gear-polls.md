@@ -92,3 +92,40 @@ verifies still leaves no badges; badge farming needs a cooperating host (accepte
 - T-W8.05: research exports include `user_badges` (pseudonymised). T-W8.06: badge catalogue
   frozen with the configs; the dry run checks badges behave the same in both arms.
 - T-0.05: the research protocol restates the badge and reminder conditions.
+
+## Addendum (T-W4.05, owner decisions 2026-12-18)
+
+Decision 5 stands: single choice, always anonymous, no early close, 2 to 6 options. Three things
+are added.
+
+- **A vote can be withdrawn.** `DELETE /activities/{id}/polls/{message_id}/vote` removes the
+  member's vote, with the same limits as voting (not after the deadline, not in a read-only
+  chat). Nothing is recorded. A sixth open poll is refused with `POLL_LIMIT_REACHED` (409).
+- **A vote counts only while its voter holds a seat.** A member who leaves, is removed by the
+  host or whose offer expires loses their vote in every poll that has not ended. A poll that has
+  ended (its deadline has passed, the activity is cancelled, or the chat is read-only) keeps the
+  result it had.
+  - The worker consumes `rsvp.updated` with status `cancelled`, `withdrawn` or `expired` (the
+    consumer that already clears gear claims). In one transaction under the activity lock it
+    deletes that member's votes made before their current seat began, adds 1 to the revision of
+    each poll it changed and queues `chat.poll_updated`. A second delivery finds nothing to delete,
+    so it changes nothing.
+  - Reading does not wait for the worker. In a poll that has not ended a vote is counted only
+    if its voter is the host or holds a live seat now (confirmed, or an offer with
+    `offer_expires_at > now`) that began no later than the vote. So an offer that has just
+    expired is not counted before the worker has run, and a vote left over from an earlier seat
+    is never counted again after a rejoin.
+  - A member who rejoins starts with no vote and can vote again. A delayed worker run never
+    deletes a vote made after the rejoin.
+  - The host's own vote is never dropped: the host does not hold a seat to lose.
+  - Known limit: a poll that ends in the seconds between a seat ending and the worker running
+    keeps that vote, because an ended poll is no longer changed. Closing the gap would need the
+    time the seat ended in the `rsvp.updated` payload.
+- **Revision.** Each poll carries a `revision` that goes up by 1 whenever its counts change.
+  `chat.poll_updated` carries the revision with the counts, and a client ignores an event older
+  than the revision it holds.
+
+Alternatives rejected: keeping a leaver's vote (a person who is no longer coming still decides
+the time and the place); dropping votes from ended polls too (the result a group saw at the
+deadline would change afterwards); counting votes at read time only, without deleting them (the
+vote would return when a member rejoins and could not be told from a new one).
