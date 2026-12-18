@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createQueryClient } from "../../app/providers";
+import { createElement, Fragment } from "react";
+import { renderWithProviders } from "../../test/render";
 import { sessionKeys } from "../auth/session-cache";
 import { sendChatMessage } from "./api";
 
@@ -19,7 +20,7 @@ describe("sendChatMessage", () => {
   const body = { client_message_id: "message-id", body: "<text>" };
 
   it("maps 429 to the localized retry message", async () => {
-    const client = createQueryClient();
+    const { client } = renderWithProviders(createElement(Fragment));
     client.setQueryData(sessionKeys.session, { id: "account" });
     post.mockResolvedValue({ response: new Response(null, { status: 429 }) });
 
@@ -34,7 +35,7 @@ describe("sendChatMessage", () => {
   });
 
   it("keeps a pending send from being sent with another account's session", async () => {
-    const client = createQueryClient();
+    const { client } = renderWithProviders(createElement(Fragment));
     client.setQueryData(sessionKeys.session, { id: "other" });
     await expect(sendChatMessage(client, "account", "activity", body)).rejects.toMatchObject({
       key: "errors:chat.sendFailed",
