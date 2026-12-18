@@ -36,3 +36,37 @@ broker or database outage closes an open connection with code 1013.
 
 The TypeScript envelope lives in `frontend/shared/schemas/src/events/activities.ts`.
 Chat, grouping and announcement event contracts follow with their producers.
+
+
+## Web multiplexing
+
+A signed-in browser posts to `/api/v1/ws-tickets` with its Web CSRF header and
+cookies. The response contains a single-use `ticket` with a 30-second lifetime.
+Connect to `/ws/me?ticket=...` from the configured Origin with the same browser
+session. Keep the ticket in memory until upgrade. Log the URI without arguments.
+The gateway rejects missing, expired, used or mismatched tickets before upgrade.
+
+The socket multiplexes the host's activities and the user's confirmed or live
+offered seats. A text `ping` frame receives `{"type":"pong"}`. Each server event
+has the same version 1 envelope shown above. Activity and RSVP updates retain
+their structured state. RSVP updates go to the relevant host or participant.
+The other Web payloads are:
+
+| Event | Payload | Effect |
+|---|---|---|
+| `activity.access_changed` | `activity_id` | Invalidate state after leave, removal or offer expiry and drop that live room |
+| `activity.cancelled` | `activity_id`, `status`, `version` | Invalidate state and drop that live room. Eligible viewers can still open the cancelled REST history |
+| `chat.message_created` | `activity_id`, `message_id` | Fetch the message through authenticated REST. Mute has no effect on this event |
+
+Chat creation records its event in the same transaction. The browser can
+receive an event only after commit. Effects such as venue updates are signals
+to refetch. Payloads omit precise addresses, coordinates and directions,
+cancellation reasons and message text. The new Web event types are not part of
+the native route. Polls and other typed messages follow with their producers.
+
+A logout closes sockets for the revoked refresh-token family with 1008. An
+open connection with a broker or database failure closes with 1013. A tab
+uses a fresh ticket with exponential backoff and jitter on reconnect, without
+an outage banner. Refetch authoritative REST state after connecting and on
+browser focus. Use the message cursor to catch up when the chat UI subscribes
+in T-W4.04. Redis Pub/Sub offers no replay.

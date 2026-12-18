@@ -6,7 +6,7 @@ const proxy = {
   "/health": "http://127.0.0.1:8000",
   "/api/v1": "http://127.0.0.1:8000",
   "/share/": process.env.GATHERX_E2E_SHARE_ORIGIN ?? "http://127.0.0.1:8000",
-  "/ws/activities": { target: "ws://127.0.0.1:8000", ws: true },
+  "/ws/": { target: "ws://127.0.0.1:8000", ws: true },
 };
 
 export default defineConfig({

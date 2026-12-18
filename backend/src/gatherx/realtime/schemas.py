@@ -44,6 +44,21 @@ class RsvpUpdated(_Envelope):
     payload: _RsvpPayload
 
 
+class _ChatPayload(BaseModel):
+    activity_id: UUID
+    message_id: UUID
+
+
+class ChatMessageCreated(_Envelope):
+    event_type: Literal["chat.message_created"]
+    payload: _ChatPayload
+
+
+class WebSocketTicket(BaseModel):
+    ticket: str
+    expires_in: Literal[30] = 30
+
+
 ActivityEvent = ActivityUpdated | ActivityCancelled | RsvpUpdated
 _DiscriminatedEvent = Annotated[ActivityEvent, Field(discriminator="event_type")]
 # Pydantic consumes the discriminator metadata at runtime. The cast only narrows the

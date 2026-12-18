@@ -22,3 +22,11 @@ export type ActivityEvent = Envelope & (
     payload: StatePayload<RsvpStatus> & { rsvp_id: string; user_id: string; reason: string };
   }
 );
+
+export type RealtimeEvent =
+  | ActivityEvent
+  | (Envelope & { event_type: "activity.access_changed"; payload: { activity_id: string } })
+  | (Envelope & {
+      event_type: "chat.message_created";
+      payload: { activity_id: string; message_id: string };
+    });

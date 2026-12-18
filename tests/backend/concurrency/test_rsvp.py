@@ -1,27 +1,44 @@
 import asyncio
 import os
+import socket
+import subprocess
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, tzinfo
+from hashlib import sha256
+from http.cookies import SimpleCookie
+from multiprocessing import get_context
+from pathlib import Path
 from secrets import token_urlsafe
 from threading import Event, local
+from time import monotonic, sleep
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 from psycopg.errors import DeadlockDetected
 from redis import Redis
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from structlog.testing import capture_logs
+from websockets.exceptions import ConnectionClosedError, InvalidStatus
+from websockets.sync.client import ClientConnection
+from websockets.sync.client import connect as ws_connect
+from websockets.sync.connection import Connection as WebSocketConnection
+from websockets.typing import Origin
 
 from gatherx.core.database import get_engine
 from gatherx.core.errors import ApiError
+from gatherx.core.redis_client import get_redis
 from gatherx.core.security import get_signing_key, issue_access_token
+from gatherx.core.web_session import CSRF_COOKIE, CSRF_HEADER, set_session
+from gatherx.integrations.realtime import publish_activity_event, signal_membership
 from gatherx.main import app
 from gatherx.modules.activities import repository as activities_repository
 from gatherx.modules.activities import service as activities_service
@@ -38,8 +55,11 @@ from gatherx.modules.activities.schemas import (
     ActivityView,
     CancelRequest,
 )
+from gatherx.modules.auth.models import RefreshToken
 from gatherx.modules.chat import limits as chat_limits
-from gatherx.modules.chat.models import ChatMessage
+from gatherx.modules.chat import repository as chat_repository
+from gatherx.modules.chat import service as chat_service
+from gatherx.modules.chat.models import ChatMessage, ChatUserState
 from gatherx.modules.checkin import service as checkin_service
 from gatherx.modules.checkin.models import AttendanceLabel
 from gatherx.modules.checkin.schemas import MarkRemainingPresent
@@ -47,6 +67,10 @@ from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp import repository, service
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
 from gatherx.modules.users.models import User, UserRole
+from gatherx.outbox import service as outbox_service
+from gatherx.outbox.repository import Queue
+from gatherx.outbox.service import enqueue as real_enqueue
+from gatherx.realtime import tickets
 
 pytestmark = [
     pytest.mark.integration,
@@ -1042,3 +1066,516 @@ def test_inv19_chat_send_rechecks_access_after_leave(
             session.scalar(select(ChatMessage.id).where(ChatMessage.activity_id == activity_id))
             is None
         )
+
+
+def test_read_markers_for_two_members_commit_concurrently(
+    roomy_activities: Activities,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    room = roomy_activities.ids[0]
+    path = f"/api/v1/activities/{room}"
+    first_user = roomy_activities.users[1]
+    first_locked, release = Event(), Event()
+    blocker_pid: int | None = None
+    state = chat_repository.state
+
+    def hold_first(session: Session, activity_id: UUID, user_id: UUID) -> ChatUserState:
+        nonlocal blocker_pid
+        row = state(session, activity_id, user_id)
+        if user_id == first_user:
+            blocker_pid = session.scalar(text("SELECT pg_backend_pid()"))
+            first_locked.set()
+            assert release.wait(15), "the first member must hold both locks until the assertion"
+        return row
+
+    monkeypatch.setattr(chat_repository, "state", hold_first)
+    monkeypatch.setattr(chat_service, "kick_activity_events", lambda _: None)
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=2) as pool:
+        for index in (1, 2):
+            assert (
+                client.send(roomy_activities.join(index, f"read-join-{index}")).status_code == 201
+            )
+        host = roomy_activities.headers(0, "read-host")
+        message = client.post(
+            path + "/messages",
+            headers=host,
+            json={"client_message_id": str(uuid4()), "body": "A retained message"},
+        )
+        assert message.status_code == 201
+        body = {"message_id": message.json()["id"]}
+
+        def read(index: int) -> int:
+            response = client.post(
+                path + "/chat/read",
+                headers=roomy_activities.headers(index, f"read-{index}"),
+                json=body,
+            )
+            return int(response.status_code)
+
+        paused = pool.submit(read, 1)
+        try:
+            assert first_locked.wait(10)
+            parallel = pool.submit(read, 2)
+            assert parallel.result(timeout=5) == 204
+            assert not paused.done()
+            cancelling = Event()
+            writer_pid: int | None = None
+            lock_owned = activities_repository.lock_owned_activity
+
+            def capture_writer(
+                session: Session, activity_id: UUID, user_id: UUID
+            ) -> Activity | None:
+                nonlocal writer_pid
+                writer_pid = session.scalar(text("SELECT pg_backend_pid()"))
+                cancelling.set()
+                return lock_owned(session, activity_id, user_id)
+
+            monkeypatch.setattr(activities_repository, "lock_owned_activity", capture_writer)
+            cancellation = pool.submit(
+                client.post, path + "/cancel", headers=host, json={"version": 1}
+            )
+            assert cancelling.wait(5), "cancellation must reach its activity lock"
+            assert blocker_pid is not None and writer_pid is not None
+            blocked = text("SELECT :reader = ANY(pg_blocking_pids(CAST(:writer AS integer)))")
+            with get_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as observer:
+                deadline = monotonic() + 5
+                while not observer.scalar(blocked, {"reader": blocker_pid, "writer": writer_pid}):
+                    assert monotonic() < deadline, "cancellation must wait for the activity lock"
+                    sleep(0.02)
+        finally:
+            release.set()
+        assert paused.result(timeout=10) == 204
+        assert cancellation.result(timeout=10).status_code == 200
+        assert client.get(
+            path + "/messages", headers=roomy_activities.headers(1, "history")
+        ).json()["read_only"]
+        assert read(2) == 204
+        readonly = client.post(
+            path + "/messages",
+            headers=host,
+            json={"client_message_id": str(uuid4()), "body": "Too late"},
+        )
+        assert readonly.status_code == 409
+        assert readonly.json()["error"]["code"] == "CHAT_READ_ONLY"
+
+
+def test_chat_outbox_and_wakeup_require_commit(
+    activities: Activities,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    room = activities.ids[0]
+    key = str(uuid4())
+    sent: list[str] = []
+
+    def message_count() -> tuple[int, int]:
+        with Session(get_engine()) as session:
+            messages = len(
+                list(session.scalars(select(ChatMessage.id).where(ChatMessage.activity_id == room)))
+            )
+            events = session.scalar(
+                text("""
+                SELECT count(*) FROM outbox_events
+                WHERE event_type = 'chat.message_created' AND payload->>'activity_id' = :room
+            """),
+                {"room": str(room)},
+            )
+            assert isinstance(events, int)
+            return messages, events
+
+    def fail_after_enqueue(session: Session, **event: object) -> None:
+        # Write inside the transaction, then trigger rollback before the route can wake the worker.
+        real_enqueue(
+            session,
+            event_type="chat.message_created",
+            aggregate_type="chat_message",
+            aggregate_id=UUID(str(event["aggregate_id"])),
+            payload={"activity_id": str(room)},
+            request_id="rollback",
+            key="rollback:" + str(room),
+        )
+        raise RuntimeError("simulated failure")
+
+    def observe_commit(request_id: str) -> None:
+        assert message_count() == (1, 1)
+        sent.append(request_id)
+
+    monkeypatch.setattr(chat_service, "kick_activity_events", observe_commit)
+    monkeypatch.setattr(chat_service, "enqueue", fail_after_enqueue)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        path = f"/api/v1/activities/{room}/messages"
+        headers = activities.headers(0, "dispatch") | {"X-Request-ID": "chat-outbox-proof"}
+        body = {"client_message_id": key, "body": "A message to commit"}
+        assert client.post(path, headers=headers, json=body).status_code == 500
+        assert message_count() == (0, 0)
+        assert sent == []
+        monkeypatch.setattr(chat_service, "enqueue", real_enqueue)
+        expected = client.post(path, headers=headers, json=body)
+        assert expected.status_code == 201, expected.text
+        assert client.post(path, headers=headers, json=body).json() == expected.json()
+        assert message_count() == (1, 1)
+        assert sent == ["chat-outbox-proof"]
+
+
+_SOCKET_ORIGIN = "https://gatherx.test"
+
+
+def _serve_api(listener: socket.socket, output: str) -> None:
+    with Path(output).open("w", encoding="utf-8") as stream:
+        with redirect_stdout(stream), redirect_stderr(stream):
+            config = uvicorn.Config("gatherx.main:app", log_level="info")
+            uvicorn.Server(config).run(sockets=[listener])
+
+
+def _wait_for_url(url: str) -> None:
+    deadline = monotonic() + 15
+    while monotonic() < deadline:
+        try:
+            if httpx.get(url + "/health/ready", timeout=0.5).status_code == 200:
+                return
+        except httpx.TransportError:
+            pass
+        sleep(0.05)
+    raise AssertionError(f"The local API did not listen on {url}")
+
+
+@contextmanager
+def _api_process(output: Path) -> Iterator[str]:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        port = listener.getsockname()[1]
+        url = f"http://127.0.0.1:{port}"
+        process = get_context("spawn").Process(target=_serve_api, args=(listener, str(output)))
+        process.start()
+        try:
+            _wait_for_url(url)
+            yield url
+        finally:
+            process.terminate()
+            process.join(timeout=10)
+            if process.is_alive():
+                process.kill()
+                process.join(timeout=5)
+            process.close()
+
+
+@contextmanager
+def _local_proxy(executable: Path, directory: Path, upstream: str) -> Iterator[str]:
+    directory.mkdir()
+    (directory / "logs").mkdir()
+    (directory / "temp").mkdir()
+    with socket.socket() as reserved:
+        reserved.bind(("127.0.0.1", 0))
+        port = reserved.getsockname()[1]
+    configuration = directory / "nginx.conf"
+    configuration.write_text(
+        f"""
+worker_processes 1;
+error_log error.log info;
+pid nginx.pid;
+events {{ worker_connections 64; }}
+http {{
+    log_format private_path '$request_method $uri $status';
+    access_log access.log private_path;
+    server {{
+        listen 127.0.0.1:{port};
+        location / {{
+            proxy_pass {upstream};
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+        }}
+    }}
+}}
+""",
+        encoding="utf-8",
+    )
+    command = [str(executable), "-p", directory.as_posix() + "/", "-c", configuration.name]
+    creation_flags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    with (directory / "stdout.log").open("w", encoding="utf-8") as log:
+        process = subprocess.Popen(
+            [*command, "-g", "daemon off;"],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            creationflags=creation_flags,
+        )
+        try:
+            base = f"http://127.0.0.1:{port}"
+            _wait_for_url(base)
+            yield base
+        finally:
+            stopped = subprocess.run(
+                [*command, "-s", "stop"],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                timeout=10,
+                check=False,
+                creationflags=creation_flags,
+            )
+            if stopped.returncode != 0 and process.poll() is None:
+                process.terminate()
+            process.wait(timeout=10)
+
+
+def _socket_headers(actor: UUID, secret: str) -> dict[str, str]:
+    from fastapi import Response
+
+    now = datetime.now(UTC)
+    refresh = token_urlsafe(32)
+    with Session(get_engine()) as session, session.begin():
+        session.add(
+            RefreshToken(
+                id=uuid4(),
+                user_id=actor,
+                family_id=uuid4(),
+                token_hash=sha256(refresh.encode()).hexdigest(),
+                expires_at=now + timedelta(days=1),
+            )
+        )
+    response = Response()
+    set_session(response, issue_access_token(actor, secret, now), refresh, 900, secret)
+    cookies = SimpleCookie()
+    for name, value in response.raw_headers:
+        if name == b"set-cookie":
+            cookies.load(value.decode())
+    return {
+        "Cookie": "; ".join(f"{name}={item.value}" for name, item in cookies.items()),
+        "Origin": _SOCKET_ORIGIN,
+        CSRF_HEADER: cookies[CSRF_COOKIE].value,
+        "X-GatherX-Client": "web",
+    }
+
+
+def _ticket(base: str, headers: dict[str, str]) -> str:
+    ticket = httpx.post(base + "/api/v1/ws-tickets", headers=headers, timeout=5)
+    assert ticket.status_code == 201, ticket.text
+    assert ticket.headers["cache-control"] == "no-store"
+    assert ticket.json()["expires_in"] == 30
+    return str(ticket.json()["ticket"])
+
+
+def _connect(base: str, headers: dict[str, str], token: str) -> ClientConnection:
+    return ws_connect(
+        base.replace("http://", "ws://", 1) + "/ws/me?ticket=" + token,
+        origin=Origin(headers["Origin"]),
+        additional_headers={"Cookie": headers["Cookie"]},
+        open_timeout=5,
+        close_timeout=2,
+    )
+
+
+def _receive(peer: WebSocketConnection, kind: str, room: UUID) -> dict[str, object]:
+    import json
+
+    received = json.loads(peer.recv(timeout=10))
+    assert received["event_type"] == kind
+    assert received["activity_id"] == str(room)
+    assert set(received) == {
+        "event_type",
+        "event_id",
+        "event_version",
+        "occurred_at",
+        "activity_id",
+        "payload",
+    }
+    assert isinstance(received["payload"], dict)
+    return dict(received["payload"])
+
+
+def test_websocket_real_processes_ticket_privacy_and_revocation(
+    roomy_activities: Activities,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("WEB_ORIGIN", _SOCKET_ORIGIN)
+    monkeypatch.setenv("JWT_SECRET", roomy_activities.secret)
+    room, other = roomy_activities.ids
+    host, member, offered = [
+        _socket_headers(roomy_activities.users[index], roomy_activities.secret)
+        for index in range(3)
+    ]
+    alternate_family = _socket_headers(roomy_activities.users[1], roomy_activities.secret)
+    proxy_exe = os.environ.get("GATHERX_TEST_NGINX")
+    logs = [tmp_path / "first.log", tmp_path / "second.log"]
+    checked_tickets: list[str] = []
+    with ExitStack() as stack:
+        first = stack.enter_context(_api_process(logs[0]))
+        second = stack.enter_context(_api_process(logs[1]))
+        if proxy_exe:
+            second = stack.enter_context(_local_proxy(Path(proxy_exe), tmp_path / "proxy", second))
+        with httpx.Client(timeout=5) as client:
+            root = first + f"/api/v1/activities/{room}"
+            assert (
+                client.post(
+                    first + "/api/v1/ws-tickets", headers=host | {"Origin": "https://other.test"}
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(
+                    first + "/api/v1/ws-tickets", headers=host | {CSRF_HEADER: ""}
+                ).status_code
+                == 403
+            )
+            assert (
+                client.post(
+                    first + "/api/v1/ws-tickets", headers={"Origin": _SOCKET_ORIGIN}
+                ).status_code
+                == 403
+            )
+            expired = _ticket(first, host)
+            get_redis().pexpire(tickets._key(expired), 0)
+            mismatched = _ticket(first, host)
+            for base, headers, bad in ((second, host, expired), (second, member, mismatched)):
+                with pytest.raises(InvalidStatus):
+                    _connect(base, headers, bad)
+            checked_tickets.extend((expired, mismatched))
+            # Two processes race the same valid ticket. Only one websocket can consume it.
+            reused = _ticket(first, host)
+            checked_tickets.append(reused)
+
+            def attempt(base: str) -> ClientConnection | None:
+                try:
+                    return _connect(base, host, reused)
+                except InvalidStatus:
+                    return None
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                sockets = list(pool.map(attempt, (first, second)))
+            assert sum(value is not None for value in sockets) == 1
+            host_socket = stack.enter_context(next(value for value in sockets if value is not None))
+
+            # The member enters the activity after both of their sockets are already open.
+            left_ticket, right_ticket, other_ticket = (
+                _ticket(first, member),
+                _ticket(first, member),
+                _ticket(first, alternate_family),
+            )
+            checked_tickets.extend((left_ticket, right_ticket, other_ticket))
+            member_tabs = [
+                stack.enter_context(_connect(first, member, left_ticket)),
+                stack.enter_context(_connect(second, member, right_ticket)),
+            ]
+            other_session = stack.enter_context(_connect(second, alternate_family, other_ticket))
+
+            def join(actor: int, key: str) -> dict[str, object]:
+                joined = client.post(
+                    root + "/rsvps",
+                    headers=roomy_activities.headers(actor, key),
+                    json={"version": 1},
+                )
+                assert joined.status_code == 201, joined.text
+                return dict(joined.json())
+
+            def send(activity_id: UUID) -> str:
+                message = client.post(
+                    first + f"/api/v1/activities/{activity_id}/messages",
+                    headers=host,
+                    json={"client_message_id": str(uuid4()), "body": "Text remains in REST"},
+                )
+                assert message.status_code == 201, message.text
+                outbox_service.dispatch(
+                    Queue.OUTBOX, publish_activity_event, kind="chat.message_created"
+                )
+                return str(message.json()["id"])
+
+            booking = join(1, "join-websocket")
+            assert (
+                client.put(
+                    root + "/chat/mute",
+                    headers=member,
+                    json={"muted_until": (datetime.now(UTC) + timedelta(hours=1)).isoformat()},
+                ).status_code
+                == 204
+            )
+            message_id = send(room)
+            for peer in [host_socket, *member_tabs, other_session]:
+                payload = _receive(peer, "chat.message_created", room)
+                assert payload == {"activity_id": str(room), "message_id": message_id}
+
+            left = client.post(
+                first + f"/api/v1/rsvps/{booking['id']}/cancel",
+                headers=member,
+                json={"version": booking["version"]},
+            )
+            assert left.status_code == 200
+            for peer in [*member_tabs, other_session]:
+                assert _receive(peer, "activity.access_changed", room) == {"activity_id": str(room)}
+            booking = join(1, "rejoin-websocket")
+            assert (
+                client.post(
+                    root + f"/rsvps/{booking['id']}/remove",
+                    headers=host,
+                    json={"version": booking["version"]},
+                ).status_code
+                == 200
+            )
+            for peer in [*member_tabs, other_session]:
+                assert _receive(peer, "activity.access_changed", room) == {"activity_id": str(room)}
+
+            next_message = send(room)
+            assert _receive(host_socket, "chat.message_created", room)["message_id"] == next_message
+            for peer in [*member_tabs, other_session]:
+                peer.send("ping")
+                assert peer.recv(timeout=5) == '{"type":"pong"}'
+
+            # Leave the offered RSVP unchanged in PostgreSQL so the clock alone must drop access.
+            offer = join(2, "live-offer-websocket")
+            offer_id = UUID(str(offer["id"]))
+            with Session(get_engine()) as session, session.begin():
+                session.execute(
+                    update(Rsvp)
+                    .where(Rsvp.id == offer_id)
+                    .values(
+                        status="offered",
+                        offer_expires_at=datetime.now(UTC) + timedelta(hours=1),
+                    )
+                )
+            offer_ticket = _ticket(first, offered)
+            checked_tickets.append(offer_ticket)
+            offer_socket = stack.enter_context(_connect(second, offered, offer_ticket))
+            with Session(get_engine()) as session, session.begin():
+                session.execute(
+                    update(Rsvp)
+                    .where(Rsvp.id == offer_id)
+                    .values(
+                        offer_expires_at=datetime.now(UTC) + timedelta(seconds=2),
+                    )
+                )
+            signal_membership(room, roomy_activities.users[2], "live-offer-websocket")
+            assert _receive(offer_socket, "activity.access_changed", room) == {
+                "activity_id": str(room)
+            }
+            with Session(get_engine()) as session:
+                assert session.scalar(select(Rsvp.status).where(Rsvp.id == offer_id)) == "offered"
+
+            assert (
+                client.post(
+                    root + "/cancel", headers=host, json={"version": 1, "reason": "Private reason"}
+                ).status_code
+                == 200
+            )
+            assert _receive(host_socket, "activity.cancelled", room) == {
+                "activity_id": str(room),
+                "status": "cancelled",
+                "version": 2,
+            }
+            other_message = send(other)
+            assert (
+                _receive(host_socket, "chat.message_created", other)["message_id"] == other_message
+            )
+            assert client.post(first + "/api/v1/auth/logout", headers=member).status_code == 204
+            for peer in member_tabs:
+                with pytest.raises(ConnectionClosedError) as closing:
+                    peer.recv(timeout=5)
+                assert closing.value.rcvd and closing.value.rcvd.code == 1008
+            other_session.send("ping")
+            assert other_session.recv(timeout=5) == '{"type":"pong"}'
+
+    if proxy_exe:
+        logs.extend(
+            tmp_path.joinpath("proxy", name) for name in ("access.log", "error.log", "stdout.log")
+        )
+    for log in logs:
+        logged = log.read_text(encoding="utf-8")
+        assert all(secret not in logged for secret in checked_tickets), log.name

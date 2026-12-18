@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import Select, delete, select, update
 from sqlalchemy.orm import Session, aliased
 
 from gatherx.modules.auth.models import EmailToken, RefreshToken
@@ -45,6 +45,20 @@ def get_refresh_user_id(session: Session, token_hash: str) -> UUID | None:
 
 def get_refresh_token(session: Session, token_hash: str) -> RefreshToken | None:
     return session.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
+
+
+def live_families(
+    session: Session, families: set[UUID], active_users: Select[tuple[UUID]], now: datetime
+) -> dict[UUID, datetime]:
+    rows = session.execute(
+        select(RefreshToken.family_id, RefreshToken.expires_at).where(
+            RefreshToken.family_id.in_(families),
+            RefreshToken.user_id.in_(active_users),
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
+        )
+    )
+    return {family_id: expires_at for family_id, expires_at in rows}
 
 
 def add_refresh_token(session: Session, token: RefreshToken) -> None:

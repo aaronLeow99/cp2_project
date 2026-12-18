@@ -8,6 +8,7 @@ import {
   ActivityDetails,
   ActivityDetailsSkeleton,
 } from "../features/activities/components/ActivityDetails";
+import { useActivityRealtime } from "../features/activities/hooks/useActivityRealtime";
 import { useViewerRole } from "../features/activities/hooks/useViewerRole";
 import { useSession } from "../features/auth/api";
 import { GearListPanel } from "../features/gear/components/GearListPanel";
@@ -57,6 +58,14 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
   const categories = useCategories();
   const regions = useRegions();
   const viewer = useViewerRole(activity.data ?? undefined);
+  useActivityRealtime(
+    account,
+    slug,
+    activity.data?.id,
+    activity.data?.status === "published" &&
+      !!viewer &&
+      ["host", "member", "offered"].includes(viewer.role.kind),
+  );
   useEffect(() => {
     if (!entry) return;
     if (invite.data && account) rememberRedeemed(entry, account);

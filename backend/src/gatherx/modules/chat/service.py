@@ -5,6 +5,7 @@ from redis import Redis
 from sqlalchemy import Select
 from sqlalchemy.orm import Session
 
+from gatherx.integrations.task_queue import kick_activity_events
 from gatherx.modules.activities import service as activities
 from gatherx.modules.activities.exceptions import ActivityNotFound, ActivityPermissionDenied
 from gatherx.modules.chat import limits, repository
@@ -12,6 +13,7 @@ from gatherx.modules.chat.exceptions import ChatNotAllowed, ChatReadOnly, Invali
 from gatherx.modules.chat.models import ChatMessage
 from gatherx.modules.chat.schemas import ChatPage, Message, MessagePage, SendMessage
 from gatherx.modules.rsvp import service as rsvp
+from gatherx.outbox.service import enqueue
 
 _RETENTION = timedelta(days=30)
 _WRITE_GRACE = timedelta(days=7)
@@ -111,7 +113,12 @@ def _replay(
 
 
 def send(
-    session: Session, redis: Redis, activity_id: UUID, user_id: UUID, data: SendMessage
+    session: Session,
+    redis: Redis,
+    activity_id: UUID,
+    user_id: UUID,
+    data: SendMessage,
+    request_id: str,
 ) -> Message:
     with session.begin():
         _, read_only = _access(session, activity_id, user_id, write=False)
@@ -128,17 +135,28 @@ def send(
         row = repository.insert_text(
             session, activity_id, user_id, data.client_message_id, data.body, uuid7(), now
         )
-        if row is not None:
-            return Message.model_validate(row)
-        existing = _replay(session, activity_id, user_id, data)
-        if existing is None:
-            raise InvalidChat
-        return existing
+        if row is None:
+            existing = _replay(session, activity_id, user_id, data)
+            if existing is None:
+                raise InvalidChat
+            return existing
+        enqueue(
+            session,
+            event_type="chat.message_created",
+            aggregate_type="chat_message",
+            aggregate_id=row.id,
+            payload={"activity_id": str(activity_id), "message_id": str(row.id)},
+            request_id=request_id,
+            key=f"{row.id}:chat.message_created",
+        )
+        message = Message.model_validate(row)
+    kick_activity_events(request_id)
+    return message
 
 
 def read_through(session: Session, activity_id: UUID, user_id: UUID, message_id: UUID) -> None:
     with session.begin():
-        _access(session, activity_id, user_id, write=True)
+        _access(session, activity_id, user_id, write=False)
         target = repository.locate(session, activity_id, message_id)
         if target is None:
             raise InvalidChat
@@ -155,7 +173,7 @@ def read_through(session: Session, activity_id: UUID, user_id: UUID, message_id:
 
 def mute(session: Session, activity_id: UUID, user_id: UUID, muted_until: datetime | None) -> None:
     with session.begin():
-        now, _ = _access(session, activity_id, user_id, write=True)
+        now, _ = _access(session, activity_id, user_id, write=False)
         if muted_until is not None and muted_until <= now:
             raise InvalidChat
         repository.state(session, activity_id, user_id).muted_until = muted_until

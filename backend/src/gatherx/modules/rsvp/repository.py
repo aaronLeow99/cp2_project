@@ -8,6 +8,7 @@ from sqlalchemy import (
     ColumnElement,
     Select,
     and_,
+    case,
     delete,
     func,
     literal,
@@ -64,6 +65,14 @@ def chat_access(user_id: UUID, now: datetime) -> Select[tuple[UUID, datetime, bo
         live.label("live"),
         withdrawn_on_cancel.label("withdrawn_on_cancel"),
     ).where(Rsvp.user_id == user_id, or_(live, withdrawn_on_cancel))
+
+
+def socket_seats(user_ids: set[UUID], now: datetime) -> Select[tuple[UUID, UUID, datetime | None]]:
+    return select(
+        Rsvp.user_id,
+        Rsvp.activity_id,
+        case((Rsvp.status == RsvpStatus.OFFERED, Rsvp.offer_expires_at)).label("offer_until"),
+    ).where(Rsvp.user_id.in_(user_ids), _live_seat(now))
 
 
 def gear_seats(session: Session, activity_id: UUID, now: datetime) -> dict[UUID, datetime]:

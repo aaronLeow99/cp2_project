@@ -1,6 +1,7 @@
 import logging
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
 import structlog
@@ -30,6 +31,7 @@ from gatherx.modules.rsvp.router import router as rsvp_router
 from gatherx.modules.share.router import router as share_router
 from gatherx.modules.users.router import router as users_router
 from gatherx.modules.users.service import ConsentHooks
+from gatherx.realtime.multiplex import Hub
 from gatherx.realtime.router import router as realtime_router
 
 structlog.configure(
@@ -43,7 +45,19 @@ structlog.configure(
 logging.getLogger("uvicorn.access").addFilter(OmitAccessQuery())
 logging.getLogger("uvicorn.error").addFilter(OmitAccessQuery())
 logger = structlog.get_logger()
-app = FastAPI(title="GatherX", version="0.1.0")
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    hub = Hub()
+    application.state.websocket_hub = hub
+    try:
+        yield
+    finally:
+        await hub.close()
+
+
+app = FastAPI(title="GatherX", version="0.1.0", lifespan=lifespan)
 app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     reserve_host_seat=rsvp_service.reserve_host_seat,
     confirmed_activities=rsvp_service.confirmed_activities,

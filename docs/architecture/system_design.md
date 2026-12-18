@@ -1,7 +1,8 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.13 (T-W4.01, ADR 0020: REST chat). Previous: 3.12
+- Version: 3.14 (T-W4.02, ADR 0021: WebSocket invalidation). Previous: 3.13
+  (T-W4.01, ADR 0020: REST chat), 3.12
   (T-W3.07, ADR 0019: gear checklist), 3.11
   (T-W3.05, ADR 0018: activity sharing and join attribution), 3.10
   (T-W3.04, ADR 0017: activity visibility and invitations), 3.9
@@ -863,7 +864,11 @@ All web-track endpoints are additive; existing endpoints and the Android contrac
 - `/ws/activities/{activity_id}`: exists (T-5.05), kept unchanged for the Android app.
 - `/ws/me` (web, additive, same hub): one connection per tab for every activity the user can
   access. Handshake: `POST /ws-tickets` (cookie auth, single use, 30 s, Redis) then `?ticket=`.
-  Access is re-checked per broadcast (INV-19); a cancelled RSVP drops that activity.
+  Browser Origin, cookies and refresh-family status bind the grant to that session.
+  Access is re-checked per broadcast (INV-19). Leaving, removal and offer expiry send an
+  activity ID invalidation to the affected subscriber and drop that room. A cancellation
+  forwards the minimal status event and then drops the room. Retained history stays available
+  through REST under ADR 0020.
 - Sending chat uses REST with `client_message_id`, never the socket. Client frame: `ping`.
 - Envelope:
 
@@ -872,7 +877,8 @@ All web-track endpoints are additive; existing endpoints and the Android contrac
   "activity_id": "act_...", "occurred_at": "2026-12-02T12:00:00Z", "payload": {} }
 ```
 
-- Events: `chat.message_created` (also for a new poll, `kind: poll` with its options),
+- Events: `activity.access_changed`, `chat.message_created` (message ID for text messages,
+  with the poll payload defined in T-W4.05),
   `chat.poll_updated` (per-option counts and voter total only, ADR 0011), `rsvp.updated`,
   `activity.updated`, `activity.cancelled`, `grouping.completed`, `grouping.failed`,
   `announcement.created`, `notification.created`. The gear list has no event in v1: clients

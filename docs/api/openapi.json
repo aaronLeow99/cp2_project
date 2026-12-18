@@ -3170,6 +3170,25 @@
         ],
         "title": "ViewerRsvp",
         "type": "object"
+      },
+      "WebSocketTicket": {
+        "properties": {
+          "expires_in": {
+            "const": 30,
+            "default": 30,
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "title": "WebSocketTicket",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -8870,6 +8889,57 @@
         "summary": "Create Venue",
         "tags": [
           "activities"
+        ]
+      }
+    },
+    "/api/v1/ws-tickets": {
+      "post": {
+        "operationId": "websocket_ticket_api_v1_ws_tickets_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSocketTicket"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Websocket Ticket",
+        "tags": [
+          "realtime"
         ]
       }
     },

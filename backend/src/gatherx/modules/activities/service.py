@@ -10,7 +10,7 @@ from urllib.parse import quote_plus
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import DateTime, Select, and_, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
@@ -277,6 +277,38 @@ def chat_anchor(session: Session, activity_id: UUID, *, write: bool) -> datetime
         .where(Activity.id == activity_id)
         .with_for_update(read=not write)
     )
+
+
+def socket_rooms(
+    session: Session,
+    user_ids: set[UUID],
+    membership: Select[tuple[UUID, UUID, datetime | None]],
+    cutoff: datetime,
+    activity_id: UUID | None,
+) -> list[tuple[UUID, UUID, bool, datetime, datetime | None]]:
+    seats = membership.subquery()
+    ends = func.upper(Activity.time_range)
+    active = Activity.status.in_(("published", "completed")) & (ends > cutoff)
+    if activity_id is not None:
+        active = active & (Activity.id == activity_id)
+    hosts = select(
+        Activity.organiser_id,
+        Activity.id,
+        literal(True),
+        ends,
+        literal(None, DateTime(timezone=True)),
+    ).where(active, Activity.organiser_id.in_(user_ids))
+    members = (
+        select(seats.c.user_id, Activity.id, literal(False), ends, seats.c.offer_until)
+        .join(Activity, Activity.id == seats.c.activity_id)
+        .where(active, seats.c.user_id != Activity.organiser_id)
+    )
+    return [
+        (user_id, room_id, host, ends_at, offer_until)
+        for user_id, room_id, host, ends_at, offer_until in session.execute(
+            hosts.union_all(members)
+        )
+    ]
 
 
 def chat_activities(

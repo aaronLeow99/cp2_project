@@ -7,3 +7,4 @@ export * from "./fields";
 export * from "./gear";
 export * from "./messages";
 export * from "./onboarding";
+export type { RealtimeEvent } from "./events/activities";

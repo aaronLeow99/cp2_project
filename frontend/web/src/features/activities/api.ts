@@ -73,8 +73,7 @@ export async function getActivity(reference: string): Promise<Activity | null> {
 
 /**
  * One activity for its page. Seats and the viewer's place change while the page is open, and
- * realtime updates arrive only in T-W4.02, so the page refetches whenever the window regains
- * focus (T-W3.02).
+ * the page refetches on focus to recover updates even while realtime is disconnected.
  */
 export function useActivity(reference: string, enabled = true) {
   const account = useSession().data?.id;
