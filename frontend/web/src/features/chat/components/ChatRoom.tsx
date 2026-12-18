@@ -65,6 +65,18 @@ export function ChatRoom({ slug }: { slug: string }) {
     },
     [room, t],
   );
+  // A vote that fails is reported here, so a card only has to wait for it to finish.
+  const vote = useCallback(
+    (messageId: string, optionId: string | null) =>
+      room
+        .vote(messageId, optionId)
+        .catch((cause) => notify("error", t(errorKey(cause, "errors:chat.voteFailed")))),
+    [room, t],
+  );
+  const poll = useMemo(
+    () => ({ readOnly: room.readOnly, onVote: vote, onExpire: () => void room.refresh() }),
+    [room, vote],
+  );
   const retry = useCallback(
     (clientId: string) => {
       room
@@ -196,7 +208,9 @@ export function ChatRoom({ slug }: { slug: string }) {
                     <div className="h-4" />
                   ),
               }}
-              itemContent={(_, row) => <MessageRow row={row} now={now} onRetry={retry} />}
+              itemContent={(_, row) => (
+                <MessageRow row={row} now={now} onRetry={retry} poll={poll} />
+              )}
             />
           )}
         </div>
@@ -211,7 +225,10 @@ export function ChatRoom({ slug }: { slug: string }) {
             )}
           </div>
         ) : (
-          <Composer onSend={send} />
+          <Composer
+            onSend={send}
+            poll={data ? { startsAt: data.starts_at, onCreate: room.createPoll } : undefined}
+          />
         )}
       </section>
 

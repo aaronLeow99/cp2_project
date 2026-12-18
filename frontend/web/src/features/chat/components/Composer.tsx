@@ -1,7 +1,8 @@
 import { ArrowRight } from "lucide-react";
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent } from "react";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
+import { PollDialog } from "./PollDialog";
 
 export const MAX_LENGTH = 1_000;
 
@@ -10,7 +11,14 @@ export const MAX_LENGTH = 1_000;
  * composing). The text is cleared when it is handed over; a failed send stays in the room as a
  * pending bubble with Retry.
  */
-export function Composer({ onSend }: { onSend: (body: string) => void }) {
+export function Composer({
+  onSend,
+  poll,
+}: {
+  onSend: (body: string) => void;
+  /** Where "start a poll" goes: the activity's start (for the deadline presets) and the request. */
+  poll?: ComponentProps<typeof PollDialog>;
+}) {
   const { t } = useAppTranslation();
   const [value, setValue] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
@@ -34,6 +42,7 @@ export function Composer({ onSend }: { onSend: (body: string) => void }) {
   return (
     <div className="border-t border-border bg-surface px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <form onSubmit={submit} className="flex items-end gap-2">
+        {poll && <PollDialog {...poll} />}
         <textarea
           ref={field}
           rows={1}
