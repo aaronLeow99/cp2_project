@@ -2819,6 +2819,74 @@ def test_chat_notices_wake_the_dispatcher_and_survive_a_missed_wakeup(
     ]
 
 
+def test_chat_list_ignores_gear_renames_in_order_and_preview(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    monkeypatch.setattr(gear_service, "datetime", Clock)
+    drain = _chat_notices(s, monkeypatch)
+    owner, member = s.headers(0), s.headers(1)
+    gear = _chat_root(s) + "/gear"
+    assert (
+        s.client.post(gear, headers=owner, json={"kind": "shared", "label": "Cooler"}).status_code
+        == 201
+    )
+    item = s.client.get(gear, headers=owner).json()["items"][0]["id"]
+    s.join(1, "member")
+    assert s.client.put(f"{gear}/{item}/claim", headers=member).status_code == 204
+
+    def rooms() -> list[tuple[str, object, int]]:
+        listed = s.client.get("/api/v1/chats", headers=owner).json()["items"]
+        return [
+            (
+                r["activity_id"],
+                (r["last_message"] or {}).get("body")
+                or (r["last_message"] or {}).get("system_code"),
+                r["unread_count"],
+            )
+            for r in listed
+        ]
+
+    Clock.current = NOW + timedelta(minutes=1)
+    assert _chat_send(s, 0, body="First room", index=0).status_code == 201
+    Clock.current = NOW + timedelta(minutes=2)
+    assert _chat_send(s, 0, body="Second room", index=1).status_code == 201
+    before = rooms()
+    assert [r[1] for r in before] == ["Second room", "First room"]
+
+    Clock.current = NOW + timedelta(minutes=3)
+    assert (
+        s.client.patch(f"{gear}/{item}", headers=owner, json={"label": "Ice box"}).status_code
+        == 204
+    )
+    assert drain() == 1
+    assert _chat_timeline(s)[-1] == ("system", "gear_renamed", {"from": "Cooler", "to": "Ice box"})
+    # The rename is in the first room's timeline, but its place in the list, its preview and its
+    # unread count are as before; a time change would move it up (it is listed).
+    assert rooms() == before
+    assert (
+        s.client.get("/api/v1/chats", headers=member).json()["items"][0]["last_message"]["body"]
+        == "First room"
+    )
+
+    Clock.current = NOW + timedelta(minutes=4)
+    start = NOW + timedelta(hours=6)
+    assert (
+        s.client.patch(
+            _chat_root(s),
+            headers=owner,
+            json={
+                "version": 1,
+                "starts_at": start.isoformat(),
+                "ends_at": (start + timedelta(hours=1)).isoformat(),
+            },
+        ).status_code
+        == 200
+    )
+    assert drain() == 1
+    assert [r[1] for r in rooms()] == ["time_changed", "Second room"]
+
+
 def test_chat_cancel_notice_is_unread_and_purge_runs_daily(
     chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
 ) -> None:
