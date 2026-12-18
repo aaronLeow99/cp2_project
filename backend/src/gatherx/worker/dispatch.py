@@ -104,11 +104,12 @@ def _activity_event(claim: Claim) -> None:
         return
     if claim.kind == "rsvp.updated":
         if claim.payload["status"] in ("cancelled", "withdrawn", "expired"):
+            activity_id = UUID(str(claim.payload["activity_id"]))
+            user_id = UUID(str(claim.payload["user_id"]))
             with Session(get_engine()) as session:
-                gear_service.clear_after_rsvp_change(
-                    session,
-                    UUID(str(claim.payload["activity_id"])),
-                    UUID(str(claim.payload["user_id"])),
+                gear_service.clear_after_rsvp_change(session, activity_id, user_id)
+                chat_service.drop_votes_after_rsvp_change(
+                    session, activity_id, user_id, claim.correlation_id
                 )
         notifications_service.enqueue_rsvp_update(claim.id, claim.payload, claim.correlation_id)
     publish_activity_event(claim)

@@ -1,8 +1,10 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.16 (owner approval 2026-12-18: chat messages carry read-time `sender_name` and
-  `sender_is_organiser`, not columns). Previous: 3.15 (T-W4.03, ADR 0020 amendment: generic
+- Version: 3.17 (owner approval 2026-12-18, T-W4.05, ADR 0011 addendum: a poll vote counts only
+  while its voter holds a seat, votes can be withdrawn, `chat_polls.revision`,
+  `POLL_LIMIT_REACHED`). Previous: 3.16 (owner approval 2026-12-18: chat messages carry read-time
+  `sender_name` and `sender_is_organiser`, not columns), 3.15 (T-W4.03, ADR 0020 amendment: generic
   cancellation notice, four system notices), 3.14 (T-W4.02, ADR 0021: WebSocket invalidation), 3.13
   (T-W4.01, ADR 0020: REST chat), 3.12
   (T-W3.07, ADR 0019: gear checklist), 3.11
@@ -404,12 +406,14 @@ chat_messages      id, activity_id, user_id NULL (NULL for system messages),
                    UNIQUE(user_id, client_message_id); INDEX(activity_id, created_at, id)
 chat_user_state    activity_id, user_id, last_read_message_id NULL, muted_until NULL, archived_at NULL
                    PK(activity_id, user_id)    -- created lazily; carries no access rights
-chat_polls         message_id PK (chat_messages, kind poll), activity_id, closes_at NULL
+chat_polls         message_id PK (chat_messages, kind poll), activity_id, closes_at NULL,
+                   revision int DEFAULT 0   -- +1 whenever the counts change
                    -- closes_at <= the time the chat turns read-only; single choice (ADR 0011)
 chat_poll_options  id, message_id, position, label (<= 80 chars, plain text)
                    UNIQUE(message_id, position)    -- 2 to 6 options
 chat_poll_votes    message_id, user_id, option_id, voted_at, updated_at
                    PK(message_id, user_id)          -- one vote per person (INV-27)
+                   FK(message_id, option_id) -> chat_poll_options(message_id, id)
 rsvp_reminders     rsvp_id, offset_minutes (30|60|180)   PK(rsvp_id, offset_minutes)
 scheduled_tasks    id, kind (t24_standard|t2_standard|t24_risk_assessment|t2_targeted|
                    user_reminder|offer_expiry|label_finalise|receipt_check|
@@ -439,9 +443,14 @@ read. Drafts have no active chat. A cancelled chat is immediately read-only. Oth
 read-only seven days after their scheduled end. At 30 days from actual cancellation or
 scheduled end, respectively, chat and its reader state expire (section 15.4 and ADR 0020).
 Polls: any member creates one (`POST /activities/{id}/polls`, idempotent by `client_message_id`,
-counted in the chat rate limit, at most 5 open per activity); a vote is created or changed until
-`closes_at` or the chat turning read-only; results are per-option counts and the viewer's own
-vote, never voter identities.
+counted in the chat rate limit, at most 5 open per activity); a vote is created, changed or
+withdrawn until `closes_at` or the chat turning read-only; results are per-option counts and the
+viewer's own vote, never voter identities. A vote counts only while its voter is the host or holds
+a live seat that began no later than the vote. A poll that has not ended applies this when it is
+read, so an expired offer stops counting before the worker has run; the worker then deletes the
+votes of a member whose seat ended (leave, host removal, offer expiry), raises the revision and
+announces the new counts. A poll that has ended (deadline, cancellation or read-only chat) keeps
+its result (ADR 0011 addendum).
 
 ### 6.5 Recommendation (P0)
 
@@ -752,7 +761,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-24 | Activity-critical notifications (offers, cancellation, time or venue change, reconfirmation requests, standard T-24h and T-2h reminders) are never suppressed by mute or notification settings; email opt-out covers non-critical email only; every attempt is logged so delivery rates can be reported |
 | INV-25 | Muting a chat suppresses only chat-message notifications |
 | INV-26 | A host seat counts toward capacity. Hosts cannot verify their own attendance. Exclude host seats from RQ2 training and evaluation and from attendance badges. Badges count only host-verified attendance (never RSVPs or `unknown`); each (user, badge, category) is awarded at most once by a database unique key; badge logic never reads an experiment assignment or arm |
-| INV-27 | One vote per (poll, user), changeable only before `closes_at` and while the chat is writable |
+| INV-27 | One vote per (poll, user), changeable only before `closes_at` and while the chat is writable. A vote counts only while its voter is the host or holds a live seat that began no later than the vote; a poll that has ended keeps its result |
 | INV-28 | A shared gear item has at most one claimant |
 
 ---
@@ -786,7 +795,7 @@ Codes: `AUTH_REQUIRED`, `PERMISSION_DENIED`, `VALIDATION_FAILED`, `RATE_LIMITED`
 `EMAIL_NOT_VERIFIED`, `USERNAME_TAKEN`, `USERNAME_CHANGE_TOO_SOON`, `MFA_REQUIRED`, `MFA_INVALID`,
 `HOST_CANNOT_LEAVE`, `RSVP_BLOCKED_BY_ORGANISER`, `INVITE_INVALID`, `INVITE_EXPIRED`,
 `CHAT_NOT_ALLOWED`, `CHAT_READ_ONLY`, `MEDIA_INVALID`, `MEDIA_TOO_LARGE`, `POLL_CLOSED`,
-`GEAR_ALREADY_CLAIMED`.
+`POLL_LIMIT_REACHED`, `GEAR_ALREADY_CLAIMED`.
 
 ### 9.3 Endpoints
 
@@ -829,7 +838,7 @@ GET    /activities/{id}/attendance      PUT   /activities/{id}/attendance    (or
 GET    /chats                           (my chats with unread count, last message, mute state)
 GET    /activities/{id}/messages        POST  /activities/{id}/messages
 POST   /activities/{id}/chat/read       PUT   /activities/{id}/chat/mute
-POST   /activities/{id}/polls           PUT   /activities/{id}/polls/{message_id}/vote   (members)
+POST   /activities/{id}/polls           PUT | DELETE /activities/{id}/polls/{message_id}/vote   (members)
 GET    /activities/{id}/gear            POST  /activities/{id}/gear        (members; POST host)
 PATCH  /activities/{id}/gear/{item_id}  DELETE /activities/{id}/gear/{item_id}   (host)
 PUT    /activities/{id}/gear/{item_id}/check | /claim   DELETE .../check | .../claim (members)
@@ -882,9 +891,9 @@ All web-track endpoints are additive; existing endpoints and the Android contrac
   "activity_id": "act_...", "occurred_at": "2026-12-02T12:00:00Z", "payload": {} }
 ```
 
-- Events: `activity.access_changed`, `chat.message_created` (message ID for text messages,
-  with the poll payload defined in T-W4.05),
-  `chat.poll_updated` (per-option counts and voter total only, ADR 0011), `rsvp.updated`,
+- Events: `activity.access_changed`, `chat.message_created` (message ID only; a poll is announced
+  the same way and read through REST),
+  `chat.poll_updated` (per-option counts, voter total and revision only, ADR 0011), `rsvp.updated`,
   `activity.updated`, `activity.cancelled`, `grouping.completed`, `grouping.failed`,
   `announcement.created`, `notification.created`. The gear list has no event in v1: clients
   refetch on focus and after a conflict.

@@ -14,7 +14,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). [T-W4.04 chat UI](docs/plans/t-w4.04.md) is in review.
+- Track: Web (ADR 0010). [T-W4.05 group polls](docs/plans/t-w4.05.md): PR 1 (backend) is in
+  review; PR 2 (web) follows after it is merged.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -64,6 +65,13 @@ Status board for GatherX. Agents read it at session start and update it at task 
   the activity detail whenever it opens (strip, details panel and Leave need it), not only for a
   cancelled chat; only the reason is limited to a cancelled, read-only room. The nav dot reads the
   first 50 chats. The shell now keeps the `/ws/me` socket open on every signed-in page.
+- T-W4.05 (backend): a poll that ends in the seconds between a member's seat ending and the
+  worker running keeps that member's vote (an ended poll is no longer changed); fixing it needs the
+  seat-end time in the `rsvp.updated` payload. The poll code reuses `activities.gear_activity` and
+  `rsvp.gear_seats`; their names say gear but they are the shared membership rule, and a rename is
+  not part of this task. `make lint-backend` reports one mypy error on this machine in
+  `realtime/multiplex.py` (`TypeAdapter(Membership | Cancelled | Logout)`) that is also there on
+  main; CI is green on main, so it looks local to this environment.
 - T-W3.02 follow-up: "Open chat" joins the member bar in W4. The toast chunk (sonner,
   10.31 kB gzip) loads lazily after the first screen.
 
@@ -146,7 +154,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 review | T-W4.05 todo
+W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 PR 1 (backend) review, PR 2 (web) todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
@@ -236,7 +244,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-17 | T-W3.05 | Activity shares, safe OG and preview, click counts (0024), join attribution and two RSVP/invite follow-ups; 391 backend, 535 Web unit, 42 review screenshots, 227.63 kB gzip | Merged in PR #20, then T-W3.06
 2026-12-18 | T-W3.06 | PostgreSQL authorization, waitlist priority on expansion and a local real-stack W3 exit with Mailpit and attendance | Merged in PR #21, then T-W3.07
 2026-12-18 | T-W3.07 | Atomic gear creation, private ticks and exclusive claims, claimant rename receipt, cleanup and W3 real-stack extension (0025) | Merged in PR #22, then W4
 2026-12-18 | T-W4.01 | REST chat (0026), live RSVP permissions, unread boundary, cancellation notice, throttling and bounded purge; W3 real stack passed | Merged in PR #23, then T-W4.02
@@ -245,5 +252,6 @@ date       | task    | result                                                   
 2026-12-18 | T-W4.03 | Chat notices: generic cancellation (0027 clears reasons), time, venue and gear-rename notices through the outbox, unread rules, daily chat purge; 437 backend | Owner review, then T-W4.04
 2026-12-18 | T-W4.03 follow-up | Late chat notices dropped after purge or cancellation, dispatcher woken after commit, chat list skips gear renames, AGENTS.md points at 3.15 | Owner review, then T-W4.04 plan
 2026-12-18 | Chat sender names | Messages carry sender_name and sender_is_organiser (two queries for any page), cancellation notice wakes the dispatcher after commit, UI align 2 marked done. 446 backend tests | Owner review, then T-W4.04
-2026-12-18 | T-W4.04 | Chat UI: list, room (virtuoso, pending and failed sends, live catch-up, read-through), four notices, details panel, nav dot, three languages. 557 Web unit tests, 231.74 kB gzip | Owner review, then T-W4.05
+2026-12-18 | T-W4.04 | Chat UI: list, room (virtuoso, pending and failed sends, live catch-up, read-through), four notices, details panel, nav dot, three languages. 557 Web unit tests, 231.74 kB gzip | Merged in PR #29, then T-W4.05
+2026-12-18 | T-W4.05 PR 1 | Polls API (0028): create, vote, change, withdraw; a vote counts only while its voter holds a seat (read time and the rsvp.updated consumer); chat.poll_updated with revision. 465 backend tests, 557 Web unit tests unchanged | PR 1 in review, then PR 2 (web)
 ```

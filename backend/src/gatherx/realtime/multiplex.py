@@ -22,9 +22,10 @@ from gatherx.modules.rsvp import service as rsvp
 from gatherx.realtime.schemas import (
     ActivityCancelled,
     ActivityEvent,
-    ChatMessageCreated,
+    ChatEvent,
     RsvpUpdated,
     parse_activity_event,
+    parse_chat_event,
 )
 
 logger = structlog.get_logger()
@@ -253,11 +254,8 @@ class Hub:
             return
         event = parse_activity_event(raw, activity_id)
         if event is None:
-            try:
-                chat = ChatMessageCreated.model_validate_json(raw)
-            except ValidationError:
-                return
-            if (chat.activity_id, chat.payload.activity_id) == (activity_id, activity_id):
+            chat = parse_chat_event(raw, activity_id)
+            if chat is not None:
                 await self._dispatch(activity_id, event=chat)
             return
         if isinstance(event, ActivityCancelled):
@@ -272,7 +270,7 @@ class Hub:
         activity_id: UUID,
         target: UUID | None = None,
         *,
-        event: ActivityEvent | ChatMessageCreated | None = None,
+        event: ActivityEvent | ChatEvent | None = None,
         terminal: Frame | None = None,
     ) -> None:
         peers = [
