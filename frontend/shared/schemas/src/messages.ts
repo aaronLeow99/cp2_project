@@ -24,6 +24,8 @@ export const schemaMessages = {
   gearLabel: "activity:gear.required",
   gearDuplicate: "activity:gear.duplicate",
   gearLimit: "activity:gear.limit",
+  pollOptions: "chat:poll.optionsLimit",
+  pollDuplicate: "chat:poll.duplicate",
 } as const;
 
 export type SchemaMessage =

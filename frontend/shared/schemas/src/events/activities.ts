@@ -29,4 +29,15 @@ export type RealtimeEvent =
   | (Envelope & {
       event_type: "chat.message_created";
       payload: { activity_id: string; message_id: string };
+    })
+  | (Envelope & {
+      event_type: "chat.poll_updated";
+      /** Counts only: the event never says who voted. */
+      payload: {
+        activity_id: string;
+        message_id: string;
+        revision: number;
+        voters: number;
+        options: { id: string; votes: number }[];
+      };
     });

@@ -1,7 +1,11 @@
 {
   "chat": {
     "rateLimited": "Terlalu banyak mesej. Tunggu sebentar dan cuba lagi.",
-    "sendFailed": "Mesej tidak dapat dihantar. Cuba lagi."
+    "sendFailed": "Mesej tidak dapat dihantar. Cuba lagi.",
+    "pollLimit": "Kumpulan ini sudah ada 5 undian yang masih dibuka. Tunggu satu ditutup.",
+    "pollClosed": "Undian ini sudah ditutup.",
+    "pollFailed": "Undian tidak dapat dimulakan. Cuba lagi.",
+    "voteFailed": "Undi anda tidak dapat disimpan. Cuba lagi."
   },
   "auth": {
     "badCredentials": "Semak e-mel atau nama pengguna dan kata laluan anda, kemudian cuba lagi.",

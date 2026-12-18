@@ -14,7 +14,8 @@
     "muted": "Disenyapkan",
     "you": "Anda",
     "noMatch": "Tiada perbualan sepadan dengan nama itu.",
-    "more": "Tunjuk lebih banyak perbualan"
+    "more": "Tunjuk lebih banyak perbualan",
+    "poll": "Undian: {{question}}"
   },
   "room": {
     "back": "Kembali ke mesej",
@@ -41,7 +42,8 @@
     "gone": "Anda tidak lagi boleh membuka sembang ini.",
     "goBack": "Kembali ke mesej",
     "today": "Hari ini",
-    "yesterday": "Semalam"
+    "yesterday": "Semalam",
+    "startPoll": "Mulakan undian"
   },
   "notice": {
     "cancelled": "Aktiviti ini dibatalkan.",
@@ -67,5 +69,33 @@
   },
   "nav": {
     "newMessages": "mesej baharu"
+  },
+  "poll": {
+    "title": "Mulakan undian",
+    "description": "Semua orang dalam kumpulan boleh mengundi. Undian tidak bernama dan setiap orang ada satu undi.",
+    "question": "Soalan",
+    "questionPlaceholder": "Kita nak makan di mana lepas main?",
+    "options": "Pilihan",
+    "option": "Pilihan {{number}}",
+    "addOption": "Tambah pilihan",
+    "removeOption": "Buang pilihan {{number}}",
+    "deadline": "Undian tamat",
+    "deadlineNone": "Tiada tarikh akhir",
+    "deadlineHour": "Dalam 1 jam",
+    "deadlineDay": "Dalam 24 jam",
+    "deadlineStart": "Sebelum aktiviti bermula",
+    "submit": "Mulakan undian",
+    "cancel": "Batal",
+    "optionsLimit": "Beri 2 hingga 6 pilihan yang berbeza.",
+    "duplicate": "Pilihan ini sudah ada dalam senarai.",
+    "groupLabel": "Undian",
+    "votesUnit": "undi",
+    "total": "Jumlah undi: {{count}}",
+    "anonymous": "Undian tidak bernama.",
+    "closesAt": "Tamat {{when}}",
+    "closed": "Undian ini sudah ditutup.",
+    "withdraw": "Tarik balik undi saya",
+    "mine": "Undi anda",
+    "saving": "Menyimpan undi anda…"
   }
 }

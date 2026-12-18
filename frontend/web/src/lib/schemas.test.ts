@@ -6,6 +6,8 @@ import {
   gearInputs,
   gearLabel,
   onboardingSchema,
+  pollForm,
+  pollPayload,
   registerSchema,
   resetPasswordSchema,
   schemaMessages,
@@ -165,6 +167,65 @@ describe("gear form validation", () => {
       errors(gearInputs.safeParse([shared[0], { kind: "personal", label: " SHARED 0 " }])),
     ).toEqual({
       "": schemaMessages.gearDuplicate,
+    });
+  });
+});
+
+describe("poll form", () => {
+  const row = (label: string) => ({ label });
+  const valid = {
+    question: "  Where to eat?  ",
+    options: [row(" Nasi lemak "), row("Roti canai"), row("   ")],
+    deadline: "none",
+  };
+
+  it("accepts 2 to 6 options, ignores blank rows and trims the text", () => {
+    const parsed = pollForm.safeParse(valid);
+    expect(parsed.success).toBe(true);
+    if (parsed.success)
+      expect(pollPayload(parsed.data)).toEqual({
+        question: "Where to eat?",
+        options: ["Nasi lemak", "Roti canai"],
+      });
+    const six = Array.from({ length: 6 }, (_, index) => row(`Option ${index}`));
+    expect(pollForm.safeParse({ ...valid, options: six }).success).toBe(true);
+  });
+
+  it("needs a question and 2 to 6 options", () => {
+    expect(errors(pollForm.safeParse({ ...valid, question: "  " }))).toEqual({
+      question: schemaMessages.required,
+    });
+    expect(errors(pollForm.safeParse({ ...valid, options: [row("Only"), row(" ")] }))).toEqual({
+      options: schemaMessages.pollOptions,
+    });
+    const seven = Array.from({ length: 7 }, (_, index) => row(`Option ${index}`));
+    expect(errors(pollForm.safeParse({ ...valid, options: seven }))).toEqual({
+      options: schemaMessages.pollOptions,
+    });
+  });
+
+  it("counts characters, not UTF-16 units, against 200 and 80", () => {
+    expect(pollForm.safeParse({ ...valid, question: "😀".repeat(200) }).success).toBe(true);
+    expect(errors(pollForm.safeParse({ ...valid, question: "x".repeat(201) }))).toEqual({
+      question: schemaMessages.tooLong,
+    });
+    const options = [row("😀".repeat(80)), row("x".repeat(81))];
+    expect(errors(pollForm.safeParse({ ...valid, options }))).toEqual({
+      "options.1.label": schemaMessages.tooLong,
+    });
+  });
+
+  it("rejects options that differ only by case, width or spacing", () => {
+    const options = [row("Tea"), row("Kopi"), row(" ＴＥＡ ")];
+    expect(errors(pollForm.safeParse({ ...valid, options }))).toEqual({
+      "options.2.label": schemaMessages.pollDuplicate,
+    });
+  });
+
+  it("keeps markup as text and refuses control characters", () => {
+    expect(pollForm.safeParse({ ...valid, question: "<b>Bold?</b> **no**" }).success).toBe(true);
+    expect(errors(pollForm.safeParse({ ...valid, question: "a\u0000b" }))).toEqual({
+      question: schemaMessages.required,
     });
   });
 });
