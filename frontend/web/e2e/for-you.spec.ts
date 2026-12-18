@@ -296,8 +296,9 @@ for (const width of [375, 1440]) {
       const createPrompt = page.getByRole("heading", { name: "Short a player?" });
       if (width === 1440) {
         await expect(page.getByRole("link", { name: /Upcoming board games/ })).toBeVisible();
+        await expect(createPrompt).toBeVisible();
         await expect(
-          createPrompt.getByRole("link", { name: "Create an activity" }),
+          page.getByRole("link", { name: "Create activity", exact: true }),
         ).toHaveAttribute("href", "/create");
       } else {
         await expect(createPrompt).toBeHidden();
