@@ -749,6 +749,10 @@ def chat_access(user_id: UUID, now: datetime) -> Select[tuple[UUID, datetime, bo
     return repository.chat_access(user_id, now)
 
 
+def socket_seats(user_ids: set[UUID], now: datetime) -> Select[tuple[UUID, UUID, datetime | None]]:
+    return repository.socket_seats(user_ids, now)
+
+
 def gear_seats(session: Session, activity_id: UUID, now: datetime) -> dict[UUID, datetime]:
     return repository.gear_seats(session, activity_id, now)
 

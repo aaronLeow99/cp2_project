@@ -210,12 +210,34 @@ def refresh(session: Session, raw_token: str, secret: str) -> TokenPair:
     return pair
 
 
-def logout(session: Session, raw_token: str) -> None:
+def logout(session: Session, raw_token: str) -> UUID | None:
     with session.begin():
         locked = _lock_refresh_session(session, raw_token)
-        if locked is not None:
-            _, _, token = locked
-            repository.revoke_family(session, token.family_id, datetime.now(UTC))
+        if locked is None:
+            return None
+        _, _, token = locked
+        family_id = token.family_id
+        repository.revoke_family(session, family_id, datetime.now(UTC))
+        return family_id
+
+
+def live_websocket_families(
+    session: Session, families: set[UUID], now: datetime
+) -> dict[UUID, datetime]:
+    return repository.live_families(session, families, users.active_account_ids(), now)
+
+
+def websocket_family(session: Session, user_id: UUID, refresh_cookie: str) -> UUID:
+    token = repository.get_refresh_token(session, _digest(refresh_cookie))
+    if (
+        token is None
+        or token.user_id != user_id
+        or token.revoked_at is not None
+        or token.expires_at <= datetime.now(UTC)
+        or not users.is_active_account(session, user_id)
+    ):
+        raise InvalidCredentials
+    return token.family_id
 
 
 # Context label for the email-link key: domain separation from the JWT signing use of the secret.

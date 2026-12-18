@@ -1,10 +1,12 @@
 import asyncio
+import re
 from dataclasses import dataclass
 from time import monotonic
+from typing import Annotated
 from uuid import UUID, uuid4
 
 import structlog
-from fastapi import APIRouter, WebSocket
+from fastapi import APIRouter, Depends, Request, Response, WebSocket
 from redis.asyncio.client import PubSub
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
@@ -12,24 +14,81 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.websockets import WebSocketDisconnect
 
-from gatherx.core.database import get_engine
-from gatherx.core.errors import ApiError
+from gatherx.core.database import get_engine, get_session
+from gatherx.core.errors import ApiError, ErrorEnvelope
 from gatherx.core.security import (
     AuthUnavailable,
     InvalidCredentials,
     decode_access_token,
     get_signing_key,
 )
-from gatherx.core.web_session import ACCESS_COOKIE, check_origin
+from gatherx.core.web_session import ACCESS_COOKIE, check_origin, require_csrf
 from gatherx.integrations.realtime import subscribe_activity
 from gatherx.modules.activities.service import is_activity_owner
 from gatherx.modules.rsvp.service import has_activity_seat
 from gatherx.modules.users.service import get_account_roles
-from gatherx.realtime.schemas import ActivityCancelled, RsvpUpdated, parse_activity_event
+from gatherx.realtime import tickets
+from gatherx.realtime.multiplex import Hub, Peer, serve
+from gatherx.realtime.schemas import (
+    ActivityCancelled,
+    RsvpUpdated,
+    WebSocketTicket,
+    parse_activity_event,
+)
 
 router = APIRouter()
 logger = structlog.get_logger()
 _RECHECK_SECONDS = 5
+_TICKET_SHAPE = re.compile(r"[A-Za-z0-9_-]{43}")
+
+
+@router.post(
+    "/api/v1/ws-tickets",
+    status_code=201,
+    tags=["realtime"],
+    responses={status: {"model": ErrorEnvelope} for status in (401, 403, 503)},
+)
+def websocket_ticket(
+    request: Request,
+    response: Response,
+    session: Annotated[Session, Depends(get_session)],
+    secret: Annotated[str, Depends(get_signing_key)],
+) -> WebSocketTicket:
+    require_csrf(request, secret)
+    with session.begin():
+        identity = tickets.browser_identity(request, session, secret)
+    response.headers["Cache-Control"] = "no-store"
+    return WebSocketTicket(ticket=tickets.issue(identity))
+
+
+def _consume_browser_ticket(socket: WebSocket, token: str) -> Peer:
+    with Session(get_engine()) as session:
+        identity = tickets.browser_identity(socket, session, get_signing_key())
+    tickets.consume(token, identity)
+    return Peer(*identity)
+
+
+@router.websocket("/ws/me")
+async def web_socket(socket: WebSocket) -> None:
+    request_id = uuid4().hex
+    try:
+        check_origin(socket)
+        items = socket.query_params.multi_items()
+        if len(items) != 1 or items[0][0] != "ticket" or not _TICKET_SHAPE.fullmatch(items[0][1]):
+            raise InvalidCredentials
+        peer = await run_in_threadpool(_consume_browser_ticket, socket, items[0][1])
+        hub: Hub = socket.app.state.websocket_hub
+        async with hub.connect(peer):
+            await socket.accept(headers=[(b"x-request-id", request_id.encode("ascii"))])
+            await serve(socket, peer)
+    except AuthUnavailable, RedisError, SQLAlchemyError:
+        await socket.close(code=1013)
+    except ApiError:
+        await socket.close(code=1008)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        logger.info("web_socket_closed", request_id=request_id)
 
 
 @dataclass(frozen=True)

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from gatherx.core.database import get_session
 from gatherx.core.errors import ErrorEnvelope
 from gatherx.core.security import require_user_id
+from gatherx.integrations.realtime import signal_membership
 from gatherx.modules.rsvp import service
 from gatherx.modules.rsvp.schemas import (
     JoinRequest,
@@ -66,7 +67,7 @@ def join_activity(
     key: RequestKey,
 ) -> RsvpView:
     response.headers["Cache-Control"] = "no-store"
-    return service.join(
+    result = service.join(
         session,
         activity_id,
         user_id,
@@ -78,6 +79,9 @@ def join_activity(
             data.source, data.impression_id, request.app.state.rsvp_hooks
         ),
     )
+
+    signal_membership(result.activity_id, user_id, request.state.request_id)
+    return result
 
 
 @router.post("/rsvps/{rsvp_id}/accept")
@@ -91,7 +95,9 @@ def accept_offer(
     key: RequestKey,
 ) -> RsvpView:
     response.headers["Cache-Control"] = "no-store"
-    return service.accept(session, rsvp_id, user_id, data.version, key, request.state.request_id)
+    result = service.accept(session, rsvp_id, user_id, data.version, key, request.state.request_id)
+    signal_membership(result.activity_id, user_id, request.state.request_id)
+    return result
 
 
 @router.post("/rsvps/{rsvp_id}/cancel")
@@ -104,7 +110,9 @@ def cancel_rsvp(
     user_id: UserId,
 ) -> RsvpView:
     response.headers["Cache-Control"] = "no-store"
-    return service.cancel(session, rsvp_id, user_id, data.version, request.state.request_id)
+    result = service.cancel(session, rsvp_id, user_id, data.version, request.state.request_id)
+    signal_membership(result.activity_id, user_id, request.state.request_id)
+    return result
 
 
 @router.post("/activities/{activity_id}/rsvps/{rsvp_id}/remove")
@@ -118,6 +126,8 @@ def remove_rsvp(
     user_id: UserId,
 ) -> RsvpView:
     response.headers["Cache-Control"] = "no-store"
-    return service.remove_by_host(
+    result = service.remove_by_host(
         session, activity_id, rsvp_id, user_id, data.version, request.state.request_id
     )
+    signal_membership(result.activity_id, None, request.state.request_id)
+    return result

@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from redis import Redis
 from sqlalchemy.orm import Session
 
@@ -71,11 +71,12 @@ def chat_history(
 def send_chat_message(
     activity_id: UUID,
     data: SendMessage,
+    request: Request,
     session: SessionDep,
     redis: RedisDep,
     user_id: UserId,
 ) -> Message:
-    return service.send(session, redis, activity_id, user_id, data)
+    return service.send(session, redis, activity_id, user_id, data, request.state.request_id)
 
 
 @router.post("/activities/{activity_id}/chat/read", status_code=204, responses=ActivityErrors)

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from gatherx.core.database import get_session
 from gatherx.core.errors import ErrorEnvelope
 from gatherx.core.security import require_user_id
+from gatherx.integrations.realtime import signal_cancelled, signal_membership
 from gatherx.modules.activities import service
 from gatherx.modules.activities.schemas import (
     ActivityCreate,
@@ -181,7 +182,7 @@ def publish_activity(
     user_id: CurrentUserId,
     hooks: RsvpHooks,
 ) -> ActivityView:
-    return service.transition_activity(
+    result = service.transition_activity(
         session,
         user_id,
         activity_id,
@@ -191,6 +192,8 @@ def publish_activity(
         request.state.request_id,
         host_plays=data.host_plays,
     )
+    signal_membership(activity_id, user_id, request.state.request_id)
+    return result
 
 
 @router.post("/{activity_id}/cancel", responses=change_errors)
@@ -202,7 +205,7 @@ def cancel_activity(
     user_id: CurrentUserId,
     hooks: RsvpHooks,
 ) -> ActivityView:
-    return service.transition_activity(
+    result = service.transition_activity(
         session,
         user_id,
         activity_id,
@@ -212,6 +215,8 @@ def cancel_activity(
         request.state.request_id,
         cancellation=data,
     )
+    signal_cancelled(activity_id, result.version, request.state.request_id)
+    return result
 
 
 @router.post("/{activity_id}/invites", status_code=201, responses=change_errors)

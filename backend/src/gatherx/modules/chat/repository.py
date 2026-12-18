@@ -73,11 +73,16 @@ def insert_text(
 
 
 def state(session: Session, activity_id: UUID, user_id: UUID) -> ChatUserState:
-    row = session.get(ChatUserState, (activity_id, user_id))
-    if row is None:
-        row = ChatUserState(activity_id=activity_id, user_id=user_id)
-        session.add(row)
-    return row
+    session.execute(
+        insert(ChatUserState)
+        .values(activity_id=activity_id, user_id=user_id)
+        .on_conflict_do_nothing(index_elements=[ChatUserState.activity_id, ChatUserState.user_id])
+    )
+    return session.scalars(
+        select(ChatUserState)
+        .where(ChatUserState.activity_id == activity_id, ChatUserState.user_id == user_id)
+        .with_for_update()
+    ).one()
 
 
 def summaries(

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
+from sqlalchemy import Select, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -185,6 +186,10 @@ def mail_recipient(session: Session, user_id: UUID, *, unverified_only: bool) ->
     if unverified_only and user.email_verified_at is not None:
         return None
     return user.email
+
+
+def active_account_ids() -> Select[tuple[UUID]]:
+    return select(User.id).where(User.account_status == "active")
 
 
 def is_active_account(session: Session, user_id: UUID) -> bool:

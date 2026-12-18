@@ -18,6 +18,7 @@ from gatherx.core.web_session import (
     set_csrf,
     set_session,
 )
+from gatherx.integrations.realtime import signal_logout
 from gatherx.modules.auth import service
 from gatherx.modules.auth.schemas import (
     Credentials,
@@ -262,7 +263,9 @@ def logout(
 ) -> Response:
     raw_token = _refresh_token(data, request, client)
     if raw_token is not None:
-        service.logout(session, raw_token)
+        family_id = service.logout(session, raw_token)
+        if family_id is not None:
+            signal_logout(family_id, request.state.request_id)
     response = _browser_response()
     if client == "web":
         clear_session(response)
