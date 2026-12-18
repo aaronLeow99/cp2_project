@@ -206,7 +206,11 @@ describe("ForYouRoute", () => {
     const next = await screen.findByRole("link", { name: /Sunday board games/ });
     expect(next).toHaveAttribute("href", "/a/fixture-joined");
     expect(next).toHaveTextContent("Waitlist");
-    expect(screen.queryByRole("heading", { name: "Short a player?" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Short a player?" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create activity" })).toHaveAttribute(
+      "href",
+      "/create",
+    );
   });
 
   it("records a click on a picked card, with the CSRF header", async () => {

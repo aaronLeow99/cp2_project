@@ -230,7 +230,7 @@ for (const [tab, name] of [
   });
 }
 
-for (const width of [375, 768, 1440]) {
+for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`For You has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
       await mockBackend(page);
@@ -293,8 +293,15 @@ for (const width of [375, 1440]) {
         "/explore?cat=badminton",
       );
       await expect(badminton.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
+      const createPrompt = page.getByRole("heading", { name: "Short a player?" });
       if (width === 1440) {
         await expect(page.getByRole("link", { name: /Upcoming board games/ })).toBeVisible();
+        await expect(createPrompt).toBeVisible();
+        await expect(
+          page.getByRole("link", { name: "Create activity", exact: true }),
+        ).toHaveAttribute("href", "/create");
+      } else {
+        await expect(createPrompt).toBeHidden();
       }
       const result = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

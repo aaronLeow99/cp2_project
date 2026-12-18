@@ -178,9 +178,10 @@ function SidebarCreateButton() {
 }
 
 /** Profile (no page yet) and Sign out, under the account card or the rail avatar. */
-function AccountMenu({ name, email, onSignOut, signingOut }: AccountProps) {
+function AccountMenu({ name, email, username, onSignOut, signingOut }: AccountProps) {
   const { t } = useAppTranslation();
   const navigate = useNavigate();
+  const triggerName = !username && name === email ? t("nav:account") : name;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -189,14 +190,15 @@ function AccountMenu({ name, email, onSignOut, signingOut }: AccountProps) {
           FOCUS,
         )}
       >
-        <Avatar name={name} />
+        <Avatar name={triggerName} />
         {/* The button's name is the person: hidden visually in the rail, shown in the sidebar. */}
         <span className="sr-only flex-col xl:not-sr-only xl:flex xl:min-w-0">
-          <span className="truncate text-sm font-semibold">{name}</span>{" "}
-          {/* Muted text on a fill is under 4.5:1, so the email turns full strength when filled. */}
-          <span className="truncate text-xs text-text-muted group-hover:text-text group-active:text-text group-data-[state=open]:text-text">
-            {email}
-          </span>
+          <span className="truncate text-sm font-semibold">{triggerName}</span>{" "}
+          {username && (
+            <span className="truncate text-xs text-text-muted group-hover:text-text group-active:text-text group-data-[state=open]:text-text">
+              @{username}
+            </span>
+          )}
         </span>
       </DropdownMenuTrigger>
       {/* The menu is the glass list group (glass-list reference): full-width rows. */}
@@ -238,6 +240,7 @@ function AccountMenu({ name, email, onSignOut, signingOut }: AccountProps) {
 type AccountProps = {
   name: string;
   email: string;
+  username?: string | null;
   onSignOut: () => void;
   signingOut: boolean;
 };
@@ -324,9 +327,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
   useApplySettings();
   const email = session.data?.email ?? "";
   const account: AccountProps = {
-    // Usernames arrive in T-W1.06; until then the card shows the email.
     name: session.data?.display_name || email,
     email,
+    username: session.data?.username,
     onSignOut: () => signOut.mutate(),
     signingOut: signOut.isPending,
   };

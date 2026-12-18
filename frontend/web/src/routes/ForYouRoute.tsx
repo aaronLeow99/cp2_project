@@ -33,7 +33,7 @@ import { formatBadge, formatTime, weekendRange } from "../lib/time";
  * tab shows "Picked for you" (GET /recommendations) and one section per pinned category; the
  * other tabs list the home area's activities; each category section links to Explore ("See all").
  * The search field opens /search (T-W2.05). The home area is shown, not changed here: it links to
- * Settings (T-W1.07). "Short a player?" arrives with activity creation (W3).
+ * Settings (T-W1.07).
  */
 
 const TABS = ["forYou", "nearby", "thisWeekend", "free"] as const;
@@ -488,6 +488,12 @@ export function ForYouRoute() {
         {/* Right rail (web_architecture section 8): from 1280 px only. */}
         <aside className="hidden flex-col gap-4 xl:flex">
           <NextGames />
+          <section className="flex flex-col items-start gap-3 rounded-xl border border-border bg-surface p-5">
+            <h2 className="font-display text-lg font-semibold">{t("home:short.title")}</h2>
+            <Button asChild size="sm">
+              <Link to="/create">{t("home:short.action")}</Link>
+            </Button>
+          </section>
         </aside>
       </div>
     </div>

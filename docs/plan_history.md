@@ -157,3 +157,40 @@ Phase 1 Foundation: done 2026-12-05 (T-1.01 to T-1.07). T-1.08 mobile skeleton: 
 2026-12-17 | T-W3.01 | /create page (one-action publish, kept draft, preview, review), D-12 ownership, creator-scoped venues, nearby by area centroid, public-only discovery, host seat (0018, 0019); 325 backend, 501 web, 126 e2e; 218.44 kB | Owner merge, then T-W3.02
 
 - 2026-12-17 | T-W3.02 | Join, waitlist, leave, offers from the activity page; bottom bar after the refined-mono Detail footer, toasts, waitlist position, join attribution (0020), ActivityView.viewer; 340 backend, 530 web, 140 e2e; 221.03 kB | Owner merge, then categories, levels and pins
+
+- 2026-12-17 | W3 review fixes | Live offer access, account-scoped Web caches, idempotent create, API error contract and Ruff CI (0021). 346 backend, 531 web, 142 e2e, 7 isolated cases passed 20/20 each, 221.37 kB gzip | Owner review, then categories, levels and pins
+
+## Completed Web track through T-W4.02
+
+- Track: Web (ADR 0010). W0, W1 and W2 are done. T-W3.01, T-W3.02 and
+  [W3 review fixes](plans/fix-review-w3.md) are done (PRs #13, #14 and #15).
+  [Categories, levels and pins](plans/categories-levels-pins.md) is done (PR #16).
+  [T-W3.03 host management](plans/t-w3.03.md) is done (PR #17).
+  [T-W3.04 visibility and invitations](plans/t-w3.04.md) is done (PR #18).
+  UI alignment 1 is done (PR #19).
+  [T-W3.05 activity sharing](plans/t-w3.05.md) is done (PR #20).
+  [T-W3.06 core loop tests](plans/t-w3.06.md) is done (PR #21).
+  [T-W3.07 gear checklist](plans/t-w3.07.md) and W3 are done (PR #22).
+  [T-W4.01 Chat API](plans/t-w4.01.md) is done (PR #23).
+  [T-W4.02 WebSocket](plans/t-w4.02.md) is done (PR #24).
+  UI align 2 follows T-W4.02.
+
+```
+W0 to W2       done (T-W0.01 to T-W0.06, T-W1.01 to T-W1.10, T-W2.01 to T-W2.07)
+W3 create+RSVP  T-W3.01 done | T-W3.02 done | W3 review fixes done | categories, levels and pins done | T-W3.03 done | T-W3.04 done | UI alignment 1 done | T-W3.05 done | T-W3.06 done | T-W3.07 done
+W4 chat         T-W4.01 done | T-W4.02 done
+```
+
+Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
+
+- W3 review fixes precede Categories, levels and pins. The remaining review findings are tracked
+  under T-W3.03 through T-W8.08 in the web roadmap.
+
+- Categories, levels and pins: done. A shared Explore and For You dialog lists active
+  categories. Keep at least one interest (levels 1 to 5) and one to three ordered pins from those
+  interests. `PUT /users/me/categories` saves both lists in one transaction. The legacy Android
+  writes and the onboarding limit of five interests are unchanged.
+
+## Completed supervisor task
+
+- T-0.01 confirmed D-01 to D-03 with the supervisor (Aaron, owner-marked done).

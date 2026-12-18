@@ -1,4 +1,10 @@
 {
+  "results": {
+    "showingOne": "已显示 {{count}} 场活动",
+    "showingMany": "已显示 {{count}} 场活动",
+    "totalOne": "共 {{count}} 场活动",
+    "totalMany": "共 {{count}} 场活动"
+  },
   "tabs": {
     "label": "活动类型",
     "all": "全部"

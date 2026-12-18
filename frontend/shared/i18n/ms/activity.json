@@ -1,4 +1,10 @@
 {
+  "summary": {
+    "label": "Ringkasan aktiviti",
+    "time": "Masa mula",
+    "spots": "Tempat disahkan",
+    "price": "Harga"
+  },
   "notFound": {
     "title": "Aktiviti ini tidak tersedia",
     "body": "Ia mungkin telah dibuang, atau pautan itu salah.",

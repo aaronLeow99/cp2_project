@@ -407,8 +407,10 @@ describe("ExploreRoute", () => {
     });
     const user = userEvent.setup();
     renderPage();
+    expect(await screen.findByText("Showing 1 activity")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Load more" }));
     expect(await screen.findByRole("link", { name: /Game a2/ })).toBeInTheDocument();
+    expect(screen.getByText("2 activities")).toHaveFocus();
     expect(calls.lists.at(-1)?.get("cursor")).toBe("1");
     expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
   });

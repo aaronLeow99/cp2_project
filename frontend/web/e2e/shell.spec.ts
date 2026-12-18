@@ -95,7 +95,12 @@ for (const { width, shape, navWidth } of SHAPES) {
         await expect(nav.getByRole("listitem")).toHaveCount(8);
         await expect(page.getByRole("button", { name: /Ada Lovelace/ })).toBeVisible();
       }
-      if (shape === "sidebar") await expect(page.getByText("ada@example.com")).toBeVisible();
+      if (shape === "sidebar") {
+        await expect(
+          panel.getByRole("button", { name: "Ada Lovelace", exact: true }),
+        ).toBeVisible();
+        await expect(panel.getByText(profile.email, { exact: true })).toHaveCount(0);
+      }
 
       // The text wordmark (D-14) shows at every width and fits inside the rail's 12 px padding.
       const mark = page.getByRole("link", { name: "GatherX", exact: true }).locator("visible=true");

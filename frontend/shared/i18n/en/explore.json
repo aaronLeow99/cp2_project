@@ -1,4 +1,10 @@
 {
+  "results": {
+    "showingOne": "Showing {{count}} activity",
+    "showingMany": "Showing {{count}} activities",
+    "totalOne": "{{count}} activity",
+    "totalMany": "{{count}} activities"
+  },
   "tabs": {
     "label": "Activity types",
     "all": "All"
