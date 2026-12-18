@@ -228,7 +228,9 @@ def compose_notice(
     if code not in NOTICE_CODES:
         raise ValueError("Unknown chat notice")
     with session.begin():
-        if activities.chat_anchor(session, activity_id, write=False) is None:
+        # A late notice for a cancelled, purged or missing chat is dropped, not an error: the
+        # purge must stay final and the cancellation transaction wrote its own notice.
+        if not activities.chat_accepts_notice(session, activity_id, _now()):
             return
         message = repository.insert_system(
             session,

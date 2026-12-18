@@ -279,6 +279,26 @@ def chat_anchor(session: Session, activity_id: UUID, *, write: bool) -> datetime
     )
 
 
+def chat_accepts_notice(session: Session, activity_id: UUID, now: datetime) -> bool:
+    """True while a chat can still take a queued notice.
+
+    It exists, is not cancelled and is inside its 30-day retention (ADR 0020). A cancelled chat
+    got its notice in the cancellation transaction, so later ones are dropped.
+    """
+    row = session.execute(
+        select(
+            func.coalesce(Activity.cancelled_at, func.upper(Activity.time_range)),
+            Activity.status,
+        )
+        .where(Activity.id == activity_id)
+        .with_for_update(read=True)
+    ).one_or_none()
+    if row is None:
+        return False
+    anchor, status = row
+    return bool(status != ActivityStatus.CANCELLED and anchor > now - timedelta(days=30))
+
+
 def socket_rooms(
     session: Session,
     user_ids: set[UUID],

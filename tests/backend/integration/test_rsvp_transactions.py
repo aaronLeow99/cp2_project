@@ -2682,6 +2682,52 @@ def test_chat_gear_rename_notice_only_for_claimed_items_and_not_unread(
     assert _unread(s, 1) == 1
 
 
+def test_chat_late_notice_is_dropped_after_purge_or_cancellation(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    drain = _chat_notices(s, monkeypatch)
+    patch = {"version": 1, "starts_at": (NOW + timedelta(hours=6)).isoformat()}
+
+    def messages(index: int) -> int:
+        return int(
+            s.conn.scalar(
+                select(func.count())
+                .select_from(ChatMessage)
+                .where(ChatMessage.activity_id == s.activities[index])
+            )
+            or 0
+        )
+
+    # A cancelled chat: the change is queued first, then the host cancels. The cancellation
+    # transaction wrote its own notice, and the late one is dropped without an error.
+    assert (
+        s.client.patch(
+            _chat_root(s, 1), headers=s.headers(0), json=patch | {"ends_at": None}
+        ).status_code
+        == 422
+    )
+    patch["ends_at"] = (NOW + timedelta(hours=7)).isoformat()
+    assert s.client.patch(_chat_root(s, 1), headers=s.headers(0), json=patch).status_code == 200
+    cancel = s.client.post(_chat_root(s, 1) + "/cancel", headers=s.headers(0), json={"version": 2})
+    assert cancel.status_code == 200
+    assert drain() == 1
+    history = s.client.get(_chat_root(s, 1) + "/messages", headers=s.headers(0)).json()["items"]
+    assert [(m["system_code"], m["system_params"]) for m in history] == [("cancelled", None)]
+
+    # A purged chat: the change is queued, the daily purge removes the chat, the late notice
+    # arrives and the chat stays empty.
+    assert _chat_send(s, 0, body="Before the purge").status_code == 201
+    assert s.client.patch(_chat_root(s), headers=s.headers(0), json=patch).status_code == 200
+    Clock.current = NOW + timedelta(days=31)
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        assert chat_service.purge_expired(session, Clock.current) >= 1
+    assert messages(0) == 0
+    assert drain() == 1
+    assert messages(0) == 0
+    assert s.client.get(_chat_root(s) + "/messages", headers=s.headers(0)).status_code == 404
+
+
 def test_chat_cancel_notice_is_unread_and_purge_runs_daily(
     chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
 ) -> None:
