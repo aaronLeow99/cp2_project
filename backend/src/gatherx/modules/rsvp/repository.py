@@ -49,6 +49,23 @@ def _live_seat(now: datetime | ColumnElement[datetime]) -> ColumnElement[bool]:
     )
 
 
+def chat_access(user_id: UUID, now: datetime) -> Select[tuple[UUID, datetime, bool, bool]]:
+    live = _live_seat(now)
+    withdrawn_on_cancel = and_(
+        Rsvp.cancelled_with_seat,
+        Rsvp.status == RsvpStatus.WITHDRAWN,
+        Rsvp.cancellation_reason == "activity_cancelled",
+    )
+    return select(
+        Rsvp.activity_id,
+        func.coalesce(Rsvp.first_chat_access_at, Rsvp.confirmed_at, Rsvp.queued_at).label(
+            "joined_at"
+        ),
+        live.label("live"),
+        withdrawn_on_cancel.label("withdrawn_on_cancel"),
+    ).where(Rsvp.user_id == user_id, or_(live, withdrawn_on_cancel))
+
+
 def gear_seats(session: Session, activity_id: UUID, now: datetime) -> dict[UUID, datetime]:
     seats = session.execute(
         select(Rsvp.user_id, Rsvp.queued_at).where(

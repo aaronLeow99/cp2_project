@@ -256,6 +256,4 @@ def clear_after_rsvp_change(session: Session, activity_id: UUID, user_id: UUID) 
 
 def purge(session: Session, now: datetime) -> int:
     with session.begin():
-        return repository.purge(
-            session, activities.gear_retention_activities(now - timedelta(days=30))
-        )
+        return repository.purge(session, activities.finished_activities(now - timedelta(days=30)))

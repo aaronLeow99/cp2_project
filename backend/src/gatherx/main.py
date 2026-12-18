@@ -16,6 +16,8 @@ from gatherx.modules.activities.router import catalog_router, me_router
 from gatherx.modules.activities.router import router as activities_router
 from gatherx.modules.activities.service import ActivityRsvpHooks
 from gatherx.modules.auth.router import router as auth_router
+from gatherx.modules.chat import service as chat_service
+from gatherx.modules.chat.router import router as chat_router
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.router import router as attendance_router
 from gatherx.modules.gear import service as gear_service
@@ -53,6 +55,7 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     change=rsvp_service.change_activity,
     withdraw=rsvp_service.withdraw_active,
     attendance=attendance_service.schedule_activity,
+    record_chat_cancellation=chat_service.record_cancellation,
     seat_counts=rsvp_service.seat_counts,
     venue_member_activities=rsvp_service.venue_member_activities,
     viewer_rsvps=rsvp_service.viewer_rsvps,
@@ -79,6 +82,7 @@ app.include_router(me_router)
 app.include_router(activities_router)
 app.include_router(rsvp_router)
 app.include_router(attendance_router)
+app.include_router(chat_router)
 app.include_router(gear_router)
 app.include_router(recommend_router)
 app.include_router(share_router)

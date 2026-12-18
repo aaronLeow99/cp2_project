@@ -221,6 +221,8 @@ def _change(
     rsvp.status = target
     rsvp.version += 1
     rsvp.offer_expires_at = offer_until
+    if target in OCCUPIED and rsvp.first_chat_access_at is None:
+        rsvp.first_chat_access_at = now
     if target == RsvpStatus.CONFIRMED:
         rsvp.confirmed_at = now
     if target in {RsvpStatus.CANCELLED, RsvpStatus.WITHDRAWN}:
@@ -355,6 +357,8 @@ def join(
         rsvp.status = status
         rsvp.time_range = activity.time_range
         rsvp.queued_at = now
+        if status in OCCUPIED and rsvp.first_chat_access_at is None:
+            rsvp.first_chat_access_at = now
         rsvp.confirmed_at = now if status == RsvpStatus.CONFIRMED else None
         rsvp.offer_expires_at = rsvp.cancelled_at = None
         rsvp.cancellation_reason = None
@@ -604,7 +608,9 @@ def withdraw_active(
     now: datetime,
 ) -> None:
     """Withdraw RSVPs using the caller's transaction and activity row lock."""
+    held = repository.gear_seats(session, activity_id, now)
     for rsvp in repository.active_rsvps(session, activity_id):
+        rsvp.cancelled_with_seat = rsvp.user_id in held
         _change(session, rsvp, RsvpEvent.WITHDRAW, now, request_id, actor=actor_id)
 
 
@@ -715,6 +721,7 @@ def reserve_host_seat(
         status=RsvpStatus.CONFIRMED,
         is_organiser=True,
         confirmed_at=now,
+        first_chat_access_at=now,
         queued_at=now,
         time_range=activity.time_range,
     )
@@ -736,6 +743,10 @@ def seated_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> 
 def joined_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
     """The activities, of those given, where the user is confirmed, offered or waitlisted."""
     return repository.active_activity_ids(session, user_id, activity_ids)
+
+
+def chat_access(user_id: UUID, now: datetime) -> Select[tuple[UUID, datetime, bool, bool]]:
+    return repository.chat_access(user_id, now)
 
 
 def gear_seats(session: Session, activity_id: UUID, now: datetime) -> dict[UUID, datetime]:

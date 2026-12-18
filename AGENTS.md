@@ -181,4 +181,6 @@ Never push to `main` or delete a branch the user has not named.
   PATH before reinstalling. No global installs or network-fetched tooling without approval.
 - pnpm for frontend, uv for backend; dev dependencies declared; lockfiles preserved.
 - Track temporary artifacts by absolute path; ask before deleting; never clear shared caches.
+- Drop the isolated database when real-stack tests finish, without asking for confirmation.
+  Keep it only if a failed run needs investigation, then drop it when diagnosis is complete.
 - Report environment changes and leftover temp paths at task end.

@@ -4,11 +4,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, tzinfo
 from secrets import token_urlsafe
+from typing import cast
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi import Response
 from fastapi.testclient import TestClient
+from httpx import Response as ClientResponse
 from sqlalchemy import Connection, insert, select, text
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
@@ -24,6 +26,8 @@ from gatherx.main import app
 from gatherx.modules.activities import service as activity_service
 from gatherx.modules.activities.models import Activity, Category, Venue
 from gatherx.modules.activities.schemas import ActivityStatus
+from gatherx.modules.chat import service as chat_service
+from gatherx.modules.chat.models import ChatMessage, ChatUserState
 from gatherx.modules.checkin import repository as attendance_repository
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
@@ -2262,3 +2266,280 @@ def test_gear_purge_and_cancellation_keep_the_owner_read_only(
         assert gear_service.purge(session, NOW + timedelta(days=30, seconds=-1)) == 0
         assert gear_service.purge(session, NOW + timedelta(days=30)) == 1
     assert schedule.client.get(path, headers=owner).json()["items"] == []
+
+
+@pytest.fixture
+def chat_schedule(schedule: Schedule, monkeypatch: pytest.MonkeyPatch) -> Schedule:
+    monkeypatch.setattr(chat_service, "_now", lambda: Clock.current)
+    return schedule
+
+
+def _chat_root(schedule: Schedule, index: int = 0) -> str:
+    return f"/api/v1/activities/{schedule.activities[index]}"
+
+
+def _chat_send(
+    schedule: Schedule,
+    actor: int = 0,
+    body: str = "Hello",
+    index: int = 0,
+    key: UUID | None = None,
+) -> ClientResponse:
+    return cast(
+        ClientResponse,
+        schedule.client.post(
+            _chat_root(schedule, index) + "/messages",
+            headers=schedule.headers(actor),
+            json={"client_message_id": str(key or uuid4()), "body": body},
+        ),
+    )
+
+
+@pytest.mark.parametrize("status", ["confirmed", "offered", "waitlisted", "cancelled", "withdrawn"])
+@pytest.mark.parametrize("offer_offset", [-1, 0, 1])
+def test_inv19_chat_membership(chat_schedule: Schedule, status: str, offer_offset: int) -> None:
+    s = chat_schedule
+    activity_id = s.activities[0]
+    path = _chat_root(s) + "/messages"
+    s.conn.execute(
+        text("DELETE FROM rsvps WHERE activity_id = :activity"),
+        {"activity": activity_id},
+    )
+    s.conn.execute(
+        insert(Rsvp).values(
+            id=uuid4(),
+            activity_id=activity_id,
+            user_id=s.users[1],
+            status=status,
+            version=1,
+            queued_at=NOW,
+            confirmed_at=NOW if status == "confirmed" else None,
+            offer_expires_at=NOW + timedelta(seconds=offer_offset) if status == "offered" else None,
+            cancelled_at=NOW if status in ("cancelled", "withdrawn") else None,
+            time_range=Range(NOW + timedelta(hours=4), NOW + timedelta(hours=5)),
+        )
+    )
+    allowed = status == "confirmed" or (status == "offered" and offer_offset > 0)
+    assert s.client.get(path).status_code == 401
+    assert s.client.get(path, headers=s.headers(0)).status_code == 200
+    assert s.client.get(path, headers=s.headers(1)).status_code == (200 if allowed else 403)
+    assert s.client.get(path, headers=s.headers(2)).status_code == 403
+    assert len(s.client.get("/api/v1/chats", headers=s.headers(1)).json()["items"]) == int(allowed)
+
+
+def test_chat_history_unread_cursor_and_rejoin(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    root = _chat_root(s)
+    owner, member = s.headers(0), s.headers(1)
+    literal = "<script>alert(1)</script> **hello**"
+    sent = _chat_send(s, body=literal)
+    assert sent.status_code == 201, sent.text
+    first = sent.json()
+    Clock.current += timedelta(seconds=1)
+    rsvp = s.join(1, "chat-join")
+    summary = s.client.get("/api/v1/chats", headers=member)
+    assert summary.headers["cache-control"] == "no-store"
+    room = summary.json()["items"][0]
+    assert room["unread_count"] == 0 and room["last_message"]["body"] == literal
+    shown = s.client.get(root + "/messages", headers=member)
+    assert shown.headers["cache-control"] == "no-store"
+    assert shown.json()["items"] == [first]
+    Clock.current += timedelta(seconds=1)
+    second = _chat_send(s, body="Read me").json()
+    own = _chat_send(s, 1, body="My own message").json()
+    assert s.client.get("/api/v1/chats", headers=member).json()["items"][0]["unread_count"] == 1
+    page = s.client.get(root + "/messages", params={"limit": 1}, headers=member).json()
+    assert page["items"] == [own] and page["next_cursor"] == own["id"]
+    assert s.client.get(
+        root + "/messages", params={"before": page["next_cursor"]}, headers=member
+    ).json()["items"] == [first, second]
+    assert s.client.get(root + "/messages", params={"after": first["id"]}, headers=member).json()[
+        "items"
+    ] == [second, own]
+    assert (
+        s.client.get(
+            _chat_root(s, 1) + "/messages", params={"before": own["id"]}, headers=owner
+        ).status_code
+        == 422
+    )
+    for message in (second, first):
+        assert (
+            s.client.post(
+                root + "/chat/read", headers=member, json={"message_id": message["id"]}
+            ).status_code
+            == 204
+        )
+    assert (
+        s.client.put(
+            root + "/chat/mute",
+            headers=member,
+            json={"muted_until": (Clock.current + timedelta(hours=1)).isoformat()},
+        ).status_code
+        == 204
+    )
+    assert (
+        s.client.post(
+            f"/api/v1/rsvps/{rsvp.id}/cancel",
+            headers=member,
+            json={"version": rsvp.version},
+        ).status_code
+        == 200
+    )
+    gone = s.client.get("/api/v1/chats", headers=member)
+    assert gone.json()["items"] == []
+    assert s.client.get(root + "/messages", headers=member).status_code == 403
+    assert _chat_send(s, 1).status_code == 403
+    assert (
+        s.client.post(
+            root + "/chat/read", headers=member, json={"message_id": second["id"]}
+        ).status_code
+        == 403
+    )
+    assert (
+        s.client.put(root + "/chat/mute", headers=member, json={"muted_until": None}).status_code
+        == 403
+    )
+    Clock.current += timedelta(seconds=1)
+    _chat_send(s, body="While away")
+    s.join(1, "chat-return")
+    row = s.client.get("/api/v1/chats", headers=member).json()["items"][0]
+    assert row["last_read_message_id"] == second["id"]
+    assert row["unread_count"] == 1 and row["muted_until"]
+    assert (
+        s.client.put(root + "/chat/mute", headers=member, json={"muted_until": None}).status_code
+        == 204
+    )
+    first_room = s.client.get("/api/v1/chats", headers=owner, params={"limit": 1}).json()
+    assert first_room["next_cursor"].endswith(f"/{s.activities[0]}")
+    assert s.client.get(
+        "/api/v1/chats", headers=owner, params={"cursor": first_room["next_cursor"]}
+    ).json()["items"][0]["activity_id"] == str(s.activities[1])
+
+
+@pytest.mark.parametrize("offset", [0, 60])
+@pytest.mark.parametrize("departed_by_host", [False, True])
+def test_chat_cancel_notice_preserves_only_current_seats(
+    chat_schedule: Schedule, offset: int, departed_by_host: bool
+) -> None:
+    s = chat_schedule
+    root = _chat_root(s)
+    s.conn.execute(
+        text("UPDATE activities SET max_players = 3 WHERE id = :id"),
+        {"id": s.activities[0]},
+    )
+    s.join(1, "current-member")
+    offered = s.join(2, "offered-member")
+    removed = s.join(3, "departed-member")
+    departing = (
+        s.client.post(
+            root + f"/rsvps/{removed.id}/remove",
+            headers=s.headers(0),
+            json={"version": removed.version},
+        )
+        if departed_by_host
+        else s.client.post(
+            f"/api/v1/rsvps/{removed.id}/cancel",
+            headers=s.headers(3),
+            json={"version": removed.version},
+        )
+    )
+    assert departing.status_code == 200
+    s.conn.execute(
+        text("UPDATE rsvps SET status = 'offered', offer_expires_at = :expiry WHERE id = :id"),
+        {"expiry": NOW + timedelta(seconds=offset), "id": offered.id},
+    )
+    reason = "Venue closed <today>"
+    assert (
+        s.client.post(
+            root + "/cancel",
+            headers=s.headers(0),
+            json={"version": 1, "reason": reason},
+        ).status_code
+        == 200
+    )
+    allowed = (0, 1, 2) if offset else (0, 1)
+    for actor in range(4):
+        history = s.client.get(root + "/messages", headers=s.headers(actor))
+        if actor not in allowed:
+            assert history.status_code == 403
+            assert _chat_send(s, actor).status_code == 403
+            continue
+        assert history.status_code == 200
+        data = history.json()
+        assert data["read_only"]
+        assert [(m["kind"], m["system_code"], m["system_params"]) for m in data["items"]] == [
+            ("system", "cancelled", {"reason": reason}),
+        ]
+        assert _chat_send(s, actor).json()["error"]["code"] == "CHAT_READ_ONLY"
+    assert (
+        s.client.post(root + "/cancel", headers=s.headers(0), json={"version": 2}).status_code
+        == 409
+    )
+    assert len(s.client.get(root + "/messages", headers=s.headers(0)).json()["items"]) == 1
+    Clock.current = NOW + timedelta(days=30)
+    assert s.client.get(root + "/messages", headers=s.headers(1)).status_code == 404
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        notice = select(ChatMessage.id).where(ChatMessage.activity_id == s.activities[0])
+        chat_service.purge_expired(session, Clock.current - timedelta(seconds=1))
+        assert session.scalar(notice) is not None
+        session.rollback()
+        assert chat_service.purge_expired(session, Clock.current) == 1
+        assert chat_service.purge_expired(session, Clock.current) == 0
+        assert session.scalar(notice) is None
+
+
+def test_chat_finished_boundaries_and_rate_limit(chat_schedule: Schedule) -> None:
+    s = chat_schedule
+    assert _chat_send(s, body="   ").status_code == 422
+    assert _chat_send(s, body="x" * 1001).status_code == 422
+    s.join(1, "member")
+    key = uuid4()
+    sent = _chat_send(s, key=key)
+    assert sent.status_code == 201
+    assert _chat_send(s, key=key).json() == sent.json()
+    assert _chat_send(s, body="changed", key=key).status_code == 422
+    assert _chat_send(s, index=1, key=key).status_code == 422
+    for _ in range(9):
+        assert _chat_send(s).status_code == 201
+    reject = _chat_send(s)
+    assert reject.status_code == 429 and reject.json()["error"]["code"] == "RATE_LIMITED"
+    assert _chat_send(s, actor=1).status_code == 201
+    for _ in range(10):
+        assert _chat_send(s, index=1).status_code == 201
+    # Clear only the room window. The account window still prevents a send.
+    get_redis().delete(f"chat:send:{{{s.users[0]}}}:{s.activities[1]}")
+    assert _chat_send(s, index=1).status_code == 429
+    Clock.current = NOW + timedelta(hours=5, days=7, seconds=-1)
+    assert (
+        s.client.get(_chat_root(s) + "/messages", headers=s.headers(0)).json()["read_only"] is False
+    )
+    Clock.current += timedelta(seconds=1)
+    assert _chat_send(s, actor=1).status_code == 409
+    end = NOW + timedelta(hours=5, days=30)
+    assert (
+        s.client.put(
+            _chat_root(s) + "/chat/mute",
+            headers=s.headers(1),
+            json={"muted_until": (Clock.current + timedelta(hours=1)).isoformat()},
+        ).status_code
+        == 204
+    )
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        rooms = select(ChatMessage.activity_id).where(ChatMessage.activity_id.in_(s.activities))
+        chat_service.purge_expired(session, end - timedelta(seconds=1))
+        assert set(session.scalars(rooms)) == set(s.activities)
+        session.rollback()
+        assert chat_service.purge_expired(session, end, batch_size=1) == 1
+        assert len(set(session.scalars(rooms))) == 1
+        session.rollback()
+        assert chat_service.purge_expired(session, end, batch_size=1) == 1
+        assert chat_service.purge_expired(session, end) == 0
+        assert (
+            session.scalar(select(ChatMessage).where(ChatMessage.activity_id.in_(s.activities)))
+            is None
+        )
+        assert (
+            session.scalar(select(ChatUserState).where(ChatUserState.activity_id.in_(s.activities)))
+            is None
+        )
+    assert s.conn.scalar(select(Rsvp.id).where(Rsvp.activity_id == s.activities[0]))

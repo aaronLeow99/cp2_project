@@ -1,7 +1,8 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.12 (T-W3.07, ADR 0019: gear checklist). Previous: 3.11
+- Version: 3.13 (T-W4.01, ADR 0020: REST chat). Previous: 3.12
+  (T-W3.07, ADR 0019: gear checklist), 3.11
   (T-W3.05, ADR 0018: activity sharing and join attribution), 3.10
   (T-W3.04, ADR 0017: activity visibility and invitations), 3.9
   (T-W3.03, ADR 0016: host management and cancellation), 3.8 (owner approval 2026-12-17, T-W3.02: join `source` and `impression_id` on the RSVP
@@ -422,9 +423,15 @@ notifications      id, user_id, activity_id, rsvp_id NULL, kind,
                    -- for channel in_app, opened_at is the read time
 ```
 
-Chat access (INV-19): confirmed or offered RSVP, or organiser; no membership table. Polls and the
-gear list (§6.11) use the same rule.
-Read-only when the activity is cancelled or 7 days after it ends; deleted 30 days after (§15.4).
+Chat access (INV-19) is derived from the host or an RSVP that is confirmed or offered with
+`offer_expires_at > now()`. New members can read earlier retained messages. The first eligibility
+timestamp is the initial unread boundary and the read marker survives rejoining. Leaving,
+host removal or offer expiry revokes access immediately. Cancellation posts a single system
+message in the same transaction, with the activity cancellation reason when present. The host
+and participants whose valid seats or offers were withdrawn by that cancellation can still
+read. Drafts have no active chat. A cancelled chat is immediately read-only. Other chats become
+read-only seven days after their scheduled end. At 30 days from actual cancellation or
+scheduled end, respectively, chat and its reader state expire (section 15.4 and ADR 0020).
 Polls: any member creates one (`POST /activities/{id}/polls`, idempotent by `client_message_id`,
 counted in the chat rate limit, at most 5 open per activity); a vote is created or changed until
 `closes_at` or the chat turning read-only; results are per-option counts and the viewer's own
@@ -731,7 +738,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-16 | Logs, Sentry and exports never contain tokens, passwords or precise coordinates |
 | INV-17 | Losing Redis loses no business data |
 | INV-18 | Money is stored as integer minor units |
-| INV-19 | Chat access is derived from RSVP state on every request: confirmed or offered RSVP, or organiser. No separate membership table exists; revoked access ends live subscriptions. Polls and the gear list follow the same rule |
+| INV-19 | Chat reads and writes derive access from the host, confirmed RSVPs or strictly unexpired offers on every request. Former members can read a cancelled chat only if that cancellation withdrew their valid seat or offer. There is no separate membership table. Revocation ends live subscriptions. Polls and gear apply the active membership rule |
 | INV-20 | Nearby searches use the venue area centroid for radius membership for every viewer, including the host. Android results near the radius boundary may change. Venue IDs remain visible in activity responses. Activity list and detail return a null venue address and the venue area's centroid (numeric latitude and longitude) to non-members, including waitlisted users. Hosts and confirmed or offered participants receive the venue address and coordinates. Activity share previews and Open Graph use a dedicated allowlist for every viewer and omit addresses, venue and area coordinates, payment notes, participant identities, chat and cancellation reasons (D-08). Profile previews respect profile visibility. Invite tokens are stored only as SHA-256 hashes |
 | INV-21 | Public URLs use `public_slug` or `username`, never internal ids |
 | INV-22 | Chat bodies, poll questions and poll options are plain text on every client; no HTML or markdown rendering. A poll is a message of kind `poll`; its options and counts render from structured fields, never parsed from text |
@@ -1233,7 +1240,8 @@ Admin does not bypass research privacy rules. "Organiser" is per activity: any v
 the organiser of the activities they create.
 
 Rate limits (Nginx plus Redis): auth endpoints per IP and per account; `/share/*` 60 requests per
-minute per IP; chat 20 messages per minute per user; uploads 10 per hour per user; activity
+minute per IP. Chat allows 10 messages per 10 seconds per user per activity and 20 per minute
+per user across activities. Uploads are limited to 10 per hour per user. Activity
 creation 10 per day per user until the account is 7 days old.
 
 ### 15.3 Check-in
@@ -1260,7 +1268,7 @@ denied, so the organiser verifies manually.
 ### 15.4 Data handling
 
 Home location rounded to ~1 km; no raw check-in coordinates; chat (with polls and votes) and the gear
-list deleted 30 days after the activity; badges kept with the account and anonymised with it;
+list deleted 30 days after scheduled end or actual cancellation, as applicable; badges kept with the account and anonymised with it;
 uploaded images re-encoded and stripped of EXIF (INV-23) and served from `/media/` with a
 content-security policy that blocks script execution; share pages expose only the fields allowed by
 INV-20; share click counts are daily aggregates with no IP or user agent; deactivation hides the

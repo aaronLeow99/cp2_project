@@ -1,4 +1,8 @@
 {
+  "chat": {
+    "rateLimited": "Too many messages. Wait a moment and try again.",
+    "sendFailed": "Could not send the message. Try again."
+  },
   "auth": {
     "badCredentials": "Check your email or username and password and try again.",
     "tooManyAttempts": "Too many attempts. Wait a minute and try again.",

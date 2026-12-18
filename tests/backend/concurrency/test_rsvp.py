@@ -12,6 +12,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from psycopg.errors import DeadlockDetected
+from redis import Redis
 from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import OperationalError
@@ -37,6 +38,8 @@ from gatherx.modules.activities.schemas import (
     ActivityView,
     CancelRequest,
 )
+from gatherx.modules.chat import limits as chat_limits
+from gatherx.modules.chat.models import ChatMessage
 from gatherx.modules.checkin import service as checkin_service
 from gatherx.modules.checkin.models import AttendanceLabel
 from gatherx.modules.checkin.schemas import MarkRemainingPresent
@@ -978,3 +981,64 @@ def test_shared_gear_limit_holds_for_concurrent_host_additions(
         )
     )
     assert sorted(row.status_code for row in last) == [201, 422]
+
+
+def test_chat_concurrent_duplicate_send_returns_one_message(activities: Activities) -> None:
+    activity_id = activities.ids[0]
+    path = f"http://test/api/v1/activities/{activity_id}/messages"
+    body = {"client_message_id": str(uuid4()), "body": "A message from two tabs"}
+    first, second = asyncio.run(
+        _race(
+            *(
+                httpx.Request("POST", path, headers=activities.headers(0, str(i)), json=body)
+                for i in range(2)
+            )
+        )
+    )
+    assert first.status_code == second.status_code == 201
+    assert first.json() == second.json()
+    with Session(get_engine()) as session:
+        rows = session.scalars(select(ChatMessage).where(ChatMessage.activity_id == activity_id))
+        assert [str(row.id) for row in rows] == [first.json()["id"]]
+
+
+def test_inv19_chat_send_rechecks_access_after_leave(
+    activities: Activities,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    activity_id = activities.ids[0]
+    ready, finished = Event(), Event()
+    original = chat_limits.reserve
+
+    def pause(redis: Redis, user_id: UUID, room_id: UUID, key: UUID) -> None:
+        original(redis, user_id, room_id, key)
+        ready.set()
+        assert finished.wait(10), "the leave must commit while send is between transactions"
+
+    monkeypatch.setattr(chat_limits, "reserve", pause)
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=1) as pool:
+        joined = client.send(activities.join(1, "chat-race-join"))
+        assert joined.status_code == 201
+        rsvp = joined.json()
+        sending = pool.submit(
+            client.post,
+            f"/api/v1/activities/{activity_id}/messages",
+            headers=activities.headers(1, "chat-race-send"),
+            json={"client_message_id": str(uuid4()), "body": "Message after leaving"},
+        )
+        try:
+            assert ready.wait(10), "send must pass its first membership check"
+            left = client.post(
+                f"/api/v1/rsvps/{rsvp['id']}/cancel",
+                headers=activities.headers(1, "chat-race-leave"),
+                json={"version": rsvp["version"]},
+            )
+            assert left.status_code == 200
+        finally:
+            finished.set()
+        assert sending.result(timeout=10).status_code == 403
+    with Session(get_engine()) as session:
+        assert (
+            session.scalar(select(ChatMessage.id).where(ChatMessage.activity_id == activity_id))
+            is None
+        )
