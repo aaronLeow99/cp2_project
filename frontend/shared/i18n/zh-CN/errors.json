@@ -1,4 +1,8 @@
 {
+  "chat": {
+    "rateLimited": "消息发送过于频繁。请稍后再试。",
+    "sendFailed": "消息发送失败。请重试。"
+  },
   "auth": {
     "badCredentials": "请检查邮箱或用户名以及密码后重试。",
     "tooManyAttempts": "尝试次数过多，请等一分钟再试。",

@@ -359,6 +359,8 @@
     "common:pleaseWait",
     "common:retry",
     "common:systemStatus",
+    "errors:chat.rateLimited",
+    "errors:chat.sendFailed",
     "errors:activity.hostCannotLeave",
     "errors:activity.loadFailed",
     "errors:auth.badCredentials",
