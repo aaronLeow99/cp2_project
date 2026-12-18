@@ -52,13 +52,14 @@ for (const { width, shape, navWidth } of SHAPES) {
         "page",
       );
       await expect(nav.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/explore");
-      await expect(nav.getByRole("button", { name: "Chat Coming soon" })).toBeVisible();
+      // T-W4.04: Chat is a page now.
+      await expect(nav.getByRole("link", { name: "Chat" })).toHaveAttribute("href", "/chat");
       if (shape === "bottom bar") {
         const controls = [
           nav.getByRole("link", { name: "For You" }),
           nav.getByRole("link", { name: "Explore" }),
           nav.getByRole("link", { name: "Create" }),
-          nav.getByRole("button", { name: "Chat Coming soon" }),
+          nav.getByRole("link", { name: "Chat" }),
           nav.getByRole("button", { name: "Notifications Coming soon" }),
         ];
         await expect(nav.getByRole("listitem")).toHaveCount(controls.length);
