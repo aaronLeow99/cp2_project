@@ -424,14 +424,14 @@ notifications      id, user_id, activity_id, rsvp_id NULL, kind,
 ```
 
 Chat access (INV-19) is derived from the host or an RSVP that is confirmed or offered with
-`offer_expires_at > now()`. New members can read earlier retained messages; the first eligibility
+`offer_expires_at > now()`. New members can read earlier retained messages. The first eligibility
 timestamp is the initial unread boundary and the read marker survives rejoining. Leaving,
 host removal or offer expiry revokes access immediately. Cancellation posts a single system
 message in the same transaction, with the activity cancellation reason when present. The host
 and participants whose valid seats or offers were withdrawn by that cancellation can still
-read. Drafts have no active chat. A cancelled chat is immediately read-only; others become
+read. Drafts have no active chat. A cancelled chat is immediately read-only. Other chats become
 read-only seven days after their scheduled end. At 30 days from actual cancellation or
-scheduled end, respectively, chat and its reader state expire (?15.4; ADR 0020).
+scheduled end, respectively, chat and its reader state expire (section 15.4 and ADR 0020).
 Polls: any member creates one (`POST /activities/{id}/polls`, idempotent by `client_message_id`,
 counted in the chat rate limit, at most 5 open per activity); a vote is created or changed until
 `closes_at` or the chat turning read-only; results are per-option counts and the viewer's own
@@ -1240,7 +1240,8 @@ Admin does not bypass research privacy rules. "Organiser" is per activity: any v
 the organiser of the activities they create.
 
 Rate limits (Nginx plus Redis): auth endpoints per IP and per account; `/share/*` 60 requests per
-minute per IP; chat 10 messages per 10 seconds per user per activity and 20 per minute per user across activities; uploads 10 per hour per user; activity
+minute per IP. Chat allows 10 messages per 10 seconds per user per activity and 20 per minute
+per user across activities. Uploads are limited to 10 per hour per user. Activity
 creation 10 per day per user until the account is 7 days old.
 
 ### 15.3 Check-in

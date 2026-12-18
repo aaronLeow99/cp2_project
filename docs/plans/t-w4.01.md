@@ -42,13 +42,13 @@ infrastructure. The chat module owns its tables and message policies.
      the 30-day cutoff. Each read-only conversation is still filtered by current member access.
      The host and participants whose valid seat or live offer was withdrawn in this
      cancellation can read the retained timeline. Previous exits and host removals remain
-     revoked; a stale offer or waiting list entry does not become a cancellation grant.
+     revoked. Cancellation grants require a confirmed seat or a live offer.
    - Eligible members may read all retained history. The first eligible seat or offer
      sets the unread baseline. On rejoin keep the previous read marker and baseline.
      Read-marker and mute changes affect only the reader's state.
 
 3. **Plain text, idempotency and abuse controls (INV-22).** Require a nonblank text body
-   of at most 1,000 characters; keep inline text and line breaks as text. The member API
+   of at most 1,000 characters and keep inline text and line breaks as text. The member API
    only accepts messages of kind text. Return literal text in JSON and document that
    T-W4.04 renders text nodes. T-W4.05 uses the same plain-text rule for poll questions
    (1 to 200 characters) and options (1 to 80) and returns options as structured fields. Test
@@ -79,7 +79,7 @@ infrastructure. The chat module owns its tables and message policies.
      helper, and the worker calls the chat service to write the system message. Use one
      message per source event and a structured code with safe parameters, excluding exact
      addresses and coordinates (INV-20). T-W4.04 localizes the system code. Delayed
-     events cannot recreate a purged conversation; the cancellation notice may be the
+     events cannot recreate a purged conversation. The cancellation notice may be the
      final server-authored message.
 
 ## Validation
@@ -95,7 +95,7 @@ needed for this REST task.
 ## Owner decisions
 
 1. Current members read all retained history. First entry starts at that entry's
-   timestamp; a rejoin preserves the existing read position.
+   timestamp. A rejoin preserves the existing read position.
 2. Retention starts at actual cancellation, or at scheduled end for normal activities.
 3. Cancellation makes chat immediately read-only and inserts its notice. The host and
    holders of a valid seat lost during cancellation retain read-only access until expiry.

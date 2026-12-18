@@ -8,7 +8,7 @@ strictly before its expiry can read the full retained timeline. A member's first
 RSVP sets the initial unread boundary. Rejoining preserves that boundary and any later read
 marker. Leaving, host removal or offer expiry revokes active access without waiting for a
 worker. A chat state row never grants access. Chat list projections derive access and messages
-in one snapshot; per-activity requests take the activity lock before checking the RSVP.
+in one snapshot. Per-activity requests take the activity lock before checking the RSVP.
 
 Cancellation immediately freezes user posting and atomically inserts a server-owned
 `cancelled` message. If present, the reason uses the activity detail's plain-text contract.
