@@ -69,7 +69,7 @@ from gatherx.modules.rsvp import repository, service
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
 from gatherx.modules.users.models import User, UserRole
 from gatherx.outbox import service as outbox_service
-from gatherx.outbox.repository import Queue, enqueue_chat_notice
+from gatherx.outbox.repository import Queue, enqueue_activity_update, enqueue_chat_notice
 from gatherx.outbox.service import enqueue as real_enqueue
 from gatherx.realtime import tickets
 
@@ -1300,7 +1300,7 @@ def test_cancellation_notice_wakes_the_dispatcher_after_commit(
         announced, cancelled = committed()
         woken.append((request_id, announced, cancelled))
 
-    real_update = activities_service.enqueue_activity_update
+    real_update = enqueue_activity_update
 
     def fail_after_notice(*args: Any, **kwargs: Any) -> None:
         real_update(*args, **kwargs)
