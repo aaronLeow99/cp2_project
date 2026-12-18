@@ -244,7 +244,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-17 | T-W3.05 | Activity shares, safe OG and preview, click counts (0024), join attribution and two RSVP/invite follow-ups; 391 backend, 535 Web unit, 42 review screenshots, 227.63 kB gzip | Merged in PR #20, then T-W3.06
 2026-12-18 | T-W3.06 | PostgreSQL authorization, waitlist priority on expansion and a local real-stack W3 exit with Mailpit and attendance | Merged in PR #21, then T-W3.07
 2026-12-18 | T-W3.07 | Atomic gear creation, private ticks and exclusive claims, claimant rename receipt, cleanup and W3 real-stack extension (0025) | Merged in PR #22, then W4
 2026-12-18 | T-W4.01 | REST chat (0026), live RSVP permissions, unread boundary, cancellation notice, throttling and bounded purge; W3 real stack passed | Merged in PR #23, then T-W4.02
@@ -253,5 +252,6 @@ date       | task    | result                                                   
 2026-12-18 | T-W4.03 | Chat notices: generic cancellation (0027 clears reasons), time, venue and gear-rename notices through the outbox, unread rules, daily chat purge; 437 backend | Owner review, then T-W4.04
 2026-12-18 | T-W4.03 follow-up | Late chat notices dropped after purge or cancellation, dispatcher woken after commit, chat list skips gear renames, AGENTS.md points at 3.15 | Owner review, then T-W4.04 plan
 2026-12-18 | Chat sender names | Messages carry sender_name and sender_is_organiser (two queries for any page), cancellation notice wakes the dispatcher after commit, UI align 2 marked done. 446 backend tests | Owner review, then T-W4.04
-2026-12-18 | T-W4.04 | Chat UI: list, room (virtuoso, pending and failed sends, live catch-up, read-through), four notices, details panel, nav dot, three languages. 557 Web unit tests, 231.74 kB gzip | Owner review, then T-W4.05
+2026-12-18 | T-W4.04 | Chat UI: list, room (virtuoso, pending and failed sends, live catch-up, read-through), four notices, details panel, nav dot, three languages. 557 Web unit tests, 231.74 kB gzip | Merged in PR #29, then T-W4.05
+2026-12-18 | T-W4.05 PR 1 | Polls API (0028): create, vote, change, withdraw; a vote counts only while its voter holds a seat (read time and the rsvp.updated consumer); chat.poll_updated with revision. 465 backend tests, 557 Web unit tests unchanged | PR 1 in review, then PR 2 (web)
 ```

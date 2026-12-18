@@ -199,6 +199,8 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 
 - 2026-12-17 | UI alignment 1 | Equal phone navigation items, compact RSVP and measured clearance, one-row phone search, area-only cards; 8 prototype comparisons | Merged in PR #19, then T-W3.05
 
+- 2026-12-17 | T-W3.05 | Activity shares, safe OG and preview, click counts (0024), join attribution and two RSVP/invite follow-ups; 391 backend, 535 Web unit, 42 review screenshots, 227.63 kB gzip | Merged in PR #20, then T-W3.06
+
 ## Completed supervisor task
 
 - T-0.01 confirmed D-01 to D-03 with the supervisor (Aaron, owner-marked done).
