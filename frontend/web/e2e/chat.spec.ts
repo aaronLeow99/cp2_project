@@ -62,6 +62,48 @@ function notice(code: string, at: string, params: Record<string, string> | null 
   };
 }
 
+const OPTIONS = [
+  { id: "00000000-0000-4000-a000-000000000001", label: "Nasi lemak" },
+  { id: "00000000-0000-4000-a000-000000000002", label: "Roti canai" },
+  { id: "00000000-0000-4000-a000-000000000003", label: "Teh tarik" },
+] as const;
+
+/** A poll by the host; `counts` follow OPTIONS, `mine` is the index the viewer voted for. */
+function poll(
+  over: {
+    question?: string;
+    counts?: number[];
+    mine?: number | null;
+    closesAt?: string | null;
+    closed?: boolean;
+    revision?: number;
+    at?: string;
+  } = {},
+): Msg {
+  const counts = over.counts ?? [2, 1, 0];
+  return {
+    id: id(),
+    activity_id: ACTIVITY,
+    user_id: HOST,
+    kind: "poll",
+    client_message_id: null,
+    body: over.question ?? "Where do we eat after the game?",
+    system_code: null,
+    system_params: null,
+    created_at: over.at ?? "2026-12-11T05:00:00Z",
+    sender_name: "Mei Ling",
+    sender_is_organiser: true,
+    poll: {
+      options: OPTIONS.map((option, index) => ({ ...option, votes: counts[index] ?? 0 })),
+      voters: counts.reduce((total, count) => total + count, 0),
+      closes_at: over.closesAt ?? null,
+      closed: over.closed ?? false,
+      my_option_id: over.mine == null ? null : OPTIONS[over.mine]?.id,
+      revision: over.revision ?? 1,
+    },
+  };
+}
+
 /** Everything the mocked server knows; a test changes it and the next request shows it. */
 interface World {
   messages: Msg[];
@@ -77,6 +119,10 @@ interface World {
   cancels: number;
   chatRequests: number;
   historyRequests: string[];
+  /** Poll requests the server saw, and the next refusals to give (status and error code). */
+  pollCreates: Record<string, unknown>[];
+  votes: { method: string; option?: string }[];
+  pollRefusals: { status: number; code: string }[];
 }
 
 function newWorld(over: Partial<World> = {}): World {
@@ -105,6 +151,9 @@ function newWorld(over: Partial<World> = {}): World {
     cancels: 0,
     chatRequests: 0,
     historyRequests: [],
+    pollCreates: [],
+    votes: [],
+    pollRefusals: [],
     ...over,
   };
 }
@@ -176,6 +225,14 @@ function activity(world: World) {
   };
 }
 
+/** The server decides `closed` by its clock: a poll past its deadline reads as closed. */
+function settle(world: World) {
+  for (const message of world.messages) {
+    const open = message.poll as { closes_at: string | null; closed: boolean } | undefined;
+    if (open?.closes_at && Date.now() >= Date.parse(open.closes_at)) open.closed = true;
+  }
+}
+
 async function mock(page: Page, world: World) {
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "x" } } }),
@@ -220,7 +277,68 @@ async function mock(page: Page, world: World) {
   await page.route("**/api/v1/activities/Chat1abcde", (route) =>
     route.fulfill({ json: activity(world) }),
   );
+  await page.route("**/api/v1/activities/*/polls", (route) => {
+    const body = route.request().postDataJSON() as {
+      client_message_id: string;
+      question: string;
+      options: string[];
+      closes_at: string | null;
+    };
+    world.pollCreates.push(body);
+    const refusal = world.pollRefusals.shift();
+    if (refusal)
+      return route.fulfill({
+        status: refusal.status,
+        json: { error: { code: refusal.code, message: "x" } },
+      });
+    const message = poll({ question: body.question, counts: [], closesAt: body.closes_at });
+    message.user_id = VIEWER;
+    message.sender_name = "Ada Lovelace";
+    message.sender_is_organiser = false;
+    message.client_message_id = body.client_message_id;
+    message.created_at = "2026-12-12T05:00:00Z";
+    (message.poll as { options: unknown }).options = body.options.map((label, index) => ({
+      id: `00000000-0000-4000-b000-00000000000${index}`,
+      label,
+      votes: 0,
+    }));
+    world.messages.push(message);
+    return route.fulfill({ status: 201, json: message });
+  });
+  await page.route("**/api/v1/activities/*/polls/*/vote", (route) => {
+    const request = route.request();
+    const messageId = request.url().split("/polls/")[1]?.split("/")[0];
+    const message = world.messages.find((item) => item.id === messageId);
+    const state = message?.poll as
+      | {
+          options: { id: string; votes: number }[];
+          voters: number;
+          my_option_id: string | null;
+          closed: boolean;
+          revision: number;
+        }
+      | undefined;
+    const option = request.method() === "PUT" ? request.postDataJSON().option_id : undefined;
+    world.votes.push({ method: request.method(), option });
+    settle(world);
+    const refusal =
+      world.pollRefusals.shift() ?? (state?.closed ? { status: 409, code: "POLL_CLOSED" } : null);
+    if (refusal || !state)
+      return route.fulfill({
+        status: refusal?.status ?? 404,
+        json: { error: { code: refusal?.code ?? "NOT_FOUND", message: "x" } },
+      });
+    const mineBefore = state.options.find((item) => item.id === state.my_option_id);
+    if (mineBefore) mineBefore.votes -= 1;
+    const chosen = state.options.find((item) => item.id === option);
+    if (chosen) chosen.votes += 1;
+    state.my_option_id = chosen?.id ?? null;
+    state.voters = state.options.reduce((total, item) => total + item.votes, 0);
+    state.revision += 1;
+    return route.fulfill({ json: state });
+  });
   await page.route("**/api/v1/activities/*/messages*", async (route) => {
+    settle(world);
     const request = route.request();
     const url = new URL(request.url());
     if (request.method() === "POST") {
@@ -555,6 +673,272 @@ test.describe("English", () => {
   });
 });
 
+function pollUpdated(
+  sockets: WebSocketRoute[],
+  event: string,
+  message: Msg,
+  revision: number,
+  counts: number[],
+) {
+  sockets[0]?.send(
+    JSON.stringify({
+      event_version: 1,
+      event_id: event,
+      activity_id: ACTIVITY,
+      event_type: "chat.poll_updated",
+      payload: {
+        activity_id: ACTIVITY,
+        message_id: message.id,
+        revision,
+        voters: counts.reduce((total, count) => total + count, 0),
+        options: OPTIONS.map((option, index) => ({ id: option.id, votes: counts[index] ?? 0 })),
+      },
+    }),
+  );
+}
+
+test.describe("polls", () => {
+  // Virtuoso renders only the rows in view; a tall viewport keeps the whole history in it.
+  test.use({ viewport: { width: 1440, height: 1500 } });
+
+  test("starts a poll from the message box: presets, validation, and the card appears", async ({
+    page,
+  }) => {
+    const world = newWorld();
+    await mock(page, world);
+    // The activity starts on 20 Dec 2026: two days ahead, so all four presets are offered.
+    await page.clock.setFixedTime(new Date("2026-12-18T10:00:00Z"));
+    await page.goto("/chat/Chat1abcde");
+    await page.getByRole("button", { name: "Start a poll" }).click();
+    const dialog = page.getByRole("dialog", { name: "Start a poll" });
+    await expect(dialog.getByRole("radio")).toHaveCount(4);
+    await expect(dialog.getByRole("radio", { name: "No deadline" })).toBeChecked();
+    await dialog.getByRole("button", { name: "Start poll" }).click();
+    await expect(dialog.getByText("Fill in this field.")).toBeVisible();
+    await expect(dialog.getByText("Give 2 to 6 different options.")).toBeVisible();
+    await dialog.getByRole("textbox", { name: "Question" }).fill("<b>Where</b> to eat?");
+    await dialog.getByRole("textbox", { name: "Option 1" }).fill("Nasi lemak");
+    await dialog.getByRole("textbox", { name: "Option 2" }).fill("<i>Roti</i>");
+    await dialog.getByRole("radio", { name: "In 1 hour" }).check();
+    await dialog.getByRole("button", { name: "Start poll" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(world.pollCreates).toHaveLength(1);
+    expect(world.pollCreates[0]).toMatchObject({
+      question: "<b>Where</b> to eat?",
+      options: ["Nasi lemak", "<i>Roti</i>"],
+    });
+    expect(world.pollCreates[0]?.closes_at).toBe("2026-12-18T11:00:00.000Z");
+    const log = page.getByRole("log");
+    const group = log.getByRole("radiogroup", { name: "<b>Where</b> to eat?" });
+    await expect(group).toBeVisible();
+    await expect(group.getByRole("radio")).toHaveCount(2);
+    await expect(log.locator("b, i")).toHaveCount(0);
+    // The button returns focus to where it was.
+    await expect(page.getByRole("button", { name: "Start a poll" })).toBeFocused();
+  });
+
+  test("once the activity has started, 'before the activity starts' is not offered", async ({
+    page,
+  }) => {
+    await mock(page, newWorld());
+    await page.clock.setFixedTime(new Date("2026-12-21T10:00:00Z"));
+    await page.goto("/chat/Chat1abcde");
+    await page.getByRole("button", { name: "Start a poll" }).click();
+    const dialog = page.getByRole("dialog", { name: "Start a poll" });
+    await expect(dialog.getByRole("radio")).toHaveCount(3);
+    await expect(dialog.getByRole("radio", { name: "Before the activity starts" })).toHaveCount(0);
+  });
+
+  test("a refusal keeps the dialog and says why; the retry is the same request", async ({
+    page,
+  }) => {
+    const world = newWorld({ pollRefusals: [{ status: 409, code: "POLL_LIMIT_REACHED" }] });
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    await page.getByRole("button", { name: "Start a poll" }).click();
+    const dialog = page.getByRole("dialog", { name: "Start a poll" });
+    await dialog.getByRole("textbox", { name: "Question" }).fill("Tea?");
+    await dialog.getByRole("textbox", { name: "Option 1" }).fill("Tea");
+    await dialog.getByRole("textbox", { name: "Option 2" }).fill("Kopi");
+    await dialog.getByRole("button", { name: "Start poll" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("already has 5 open polls");
+    await dialog.getByRole("button", { name: "Start poll" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(world.pollCreates).toHaveLength(2);
+    expect(world.pollCreates[1]?.client_message_id).toBe(world.pollCreates[0]?.client_message_id);
+  });
+
+  test("vote, change and withdraw; the counts follow the answers", async ({ page }) => {
+    const world = newWorld();
+    world.messages.push(poll());
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    const group = page.getByRole("radiogroup", { name: "Where do we eat after the game?" });
+    await expect(group.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(page.getByText("Total votes: 3")).toBeVisible();
+    await group.getByRole("radio", { name: /Roti canai/ }).check();
+    await expect(group.getByRole("radio", { name: /Roti canai/ })).toBeChecked();
+    await expect(page.getByText("Total votes: 4")).toBeVisible();
+    await group.getByRole("radio", { name: /Teh tarik/ }).check();
+    await expect(group.getByRole("radio", { name: /Teh tarik/ })).toBeChecked();
+    await expect(page.getByText("Total votes: 4")).toBeVisible();
+    await page.getByRole("button", { name: "Withdraw my vote" }).click();
+    await expect(group.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(page.getByText("Total votes: 3")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Withdraw my vote" })).toHaveCount(0);
+    expect(world.votes.map((vote) => vote.method)).toEqual(["PUT", "PUT", "DELETE"]);
+    expect(world.votes[1]?.option).toBe(OPTIONS[2].id);
+  });
+
+  test("a live count update applies once, and an older one is ignored", async ({ page }) => {
+    const world = newWorld();
+    const message = poll({ revision: 3 });
+    world.messages.push(message);
+    await mock(page, world);
+    const sockets = await socket(page);
+    await page.goto("/chat/Chat1abcde");
+    await expect(page.getByText("Total votes: 3")).toBeVisible();
+    await expect.poll(() => sockets.length).toBe(1);
+    pollUpdated(sockets, "poll-4", message, 4, [3, 1, 1]);
+    await expect(page.getByText("Total votes: 5")).toBeVisible();
+    pollUpdated(sockets, "poll-old", message, 3, [0, 0, 0]);
+    pollUpdated(sockets, "poll-same", message, 4, [0, 0, 0]);
+    // Nothing to wait for: a later event proves the earlier ones were handled.
+    pollUpdated(sockets, "poll-5", message, 5, [3, 2, 1]);
+    await expect(page.getByText("Total votes: 6")).toBeVisible();
+    await expect(page.getByText("Total votes: 0")).toHaveCount(0);
+  });
+
+  test("a closed poll keeps its result and cannot be voted in", async ({ page }) => {
+    const world = newWorld();
+    world.messages.push(poll({ closed: true, mine: 0, closesAt: "2026-12-12T00:00:00Z" }));
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    await expect(page.getByText("This poll is closed.")).toBeVisible();
+    for (const radio of await page.getByRole("radio").all()) await expect(radio).toBeDisabled();
+    await expect(page.getByRole("radio", { name: /Nasi lemak/ })).toBeChecked();
+    await expect(page.getByRole("button", { name: "Withdraw my vote" })).toHaveCount(0);
+  });
+
+  test("at the deadline the card reads the room again and closes", async ({ page }) => {
+    const world = newWorld();
+    world.messages.push(poll({ closesAt: new Date(Date.now() + 2_500).toISOString() }));
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    await expect(page.getByText(/^Closes /)).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Nasi lemak/ })).toBeEnabled();
+    await expect(page.getByText("This poll is closed.")).toBeVisible({ timeout: 8_000 });
+    await expect(page.getByRole("radio", { name: /Nasi lemak/ })).toBeDisabled();
+  });
+
+  test("voting just after it closed says so and shows the closed card", async ({ page }) => {
+    const world = newWorld({ pollRefusals: [{ status: 409, code: "POLL_CLOSED" }] });
+    world.messages.push(poll());
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    await page.getByRole("radio", { name: /Roti canai/ }).check();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "This poll has closed." }),
+    ).toBeVisible();
+    await expect(page.getByText("Total votes: 3")).toBeVisible();
+  });
+
+  test("a read-only chat shows its polls frozen", async ({ page }) => {
+    const world = newWorld({ readOnly: true, status: "cancelled", reason: "Rain" });
+    world.messages.push(poll({ mine: 1 }));
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    await expect(page.getByText("This poll is closed.")).toBeVisible();
+    await expect(page.getByRole("radio", { name: /Roti canai/ })).toBeChecked();
+    for (const radio of await page.getByRole("radio").all()) await expect(radio).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Start a poll" })).toHaveCount(0);
+  });
+
+  test("the list previews a poll as 'Poll: question', as text", async ({ page }) => {
+    const world = newWorld({ unread: 1 });
+    world.messages.push(poll({ question: "<b>Eat</b> where?" }));
+    await mock(page, world);
+    await page.goto("/chat");
+    const list = page.getByRole("complementary", { name: "Messages" });
+    await expect(list.getByText("Poll: <b>Eat</b> where?")).toBeVisible();
+    await expect(list.locator("b")).toHaveCount(0);
+  });
+
+  test("keyboard: the dialog opens from the box, options are a radio group, Escape closes", async ({
+    page,
+  }) => {
+    const world = newWorld();
+    world.messages.push(poll());
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    const start = page.getByRole("button", { name: "Start a poll" });
+    await start.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Start a poll" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Question" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(start).toBeFocused();
+    // Arrow keys move through the options and vote as native radios do.
+    await page.getByRole("radio", { name: /Nasi lemak/ }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("radio", { name: /Roti canai/ })).toBeChecked();
+    await expect
+      .poll(() => world.votes.at(-1))
+      .toMatchObject({ method: "PUT", option: OPTIONS[1].id });
+  });
+});
+
+for (const [locale, words] of [
+  [
+    "zh-CN",
+    {
+      start: "发起投票",
+      title: "发起投票",
+      total: "总票数：3",
+      closes: /^截止 /,
+      closed: "投票已截止。",
+      preview: "投票：Where do we eat after the game?",
+      withdraw: "撤回我的投票",
+    },
+  ],
+  [
+    "ms",
+    {
+      start: "Mulakan undian",
+      title: "Mulakan undian",
+      total: "Jumlah undi: 3",
+      closes: /^Tamat /,
+      closed: "Undian ini sudah ditutup.",
+      preview: "Undian: Where do we eat after the game?",
+      withdraw: "Tarik balik undi saya",
+    },
+  ],
+] as const) {
+  test.describe(`polls in ${locale}`, () => {
+    test.use({ locale, viewport: { width: 1440, height: 1500 } });
+    test("dialog, card, deadline, withdraw and list preview", async ({ page }) => {
+      const world = newWorld();
+      world.messages.push(poll({ mine: 0, closesAt: "2030-12-20T13:00:00Z" }));
+      await mock(page, world);
+      await page.goto("/chat");
+      await expect(
+        page.getByRole("complementary").getByText(words.preview, { exact: true }),
+      ).toBeVisible();
+      await page.goto("/chat/Chat1abcde");
+      await expect(page.getByText(words.total)).toBeVisible();
+      await expect(page.getByText(words.closes)).toBeVisible();
+      await expect(page.getByRole("button", { name: words.withdraw })).toBeVisible();
+      await page.getByRole("button", { name: words.start }).click();
+      await expect(page.getByRole("dialog", { name: words.title })).toBeVisible();
+      await page.keyboard.press("Escape");
+      world.readOnly = true;
+      world.status = "cancelled";
+      await page.reload();
+      await expect(page.getByText(words.closed)).toBeVisible();
+    });
+  });
+}
+
 for (const [locale, words] of [
   [
     "zh-CN",
@@ -669,6 +1053,36 @@ for (const [name, viewport] of [
   }
 }
 
+for (const [name, viewport] of [
+  ["phone", { width: 390, height: 800 }],
+  ["desktop", { width: 1440, height: 900 }],
+] as const) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`axe: polls (dialog, open, voted, closed) at ${name} in ${scheme}`, async ({ page }) => {
+      const world = newWorld();
+      world.messages.push(poll({ mine: 1, closesAt: "2030-12-20T13:00:00Z" }));
+      world.messages.push(poll({ question: "Last week's result", closed: true, mine: 0 }));
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme: scheme });
+      await mock(page, world);
+      const check = async (label: string) => {
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        expect(results.violations, label).toEqual([]);
+      };
+      await page.goto("/chat/Chat1abcde");
+      await expect(page.getByRole("radiogroup").first()).toBeVisible();
+      await check("poll cards");
+      await page.getByRole("button", { name: "Start a poll" }).click();
+      await expect(page.getByRole("dialog", { name: "Start a poll" })).toBeVisible();
+      await page.getByRole("button", { name: "Start poll" }).click();
+      await expect(page.getByText("Give 2 to 6 different options.")).toBeVisible();
+      await check("dialog with errors");
+    });
+  }
+}
+
 /*
  * Review screenshots (SCREENSHOTS=1), phone 390 and desktop 1440 px, light and dark, in all three
  * languages: the list, an open room, the details, and a cancelled room with its reason and all four
@@ -719,6 +1133,91 @@ for (const locale of ["en", "zh-CN", "ms"] as const) {
           await page.reload();
           await expect(page.getByRole("log").getByRole("separator").first()).toBeVisible();
           await shot("4-read-only");
+        });
+      }
+    }
+  });
+}
+
+/*
+ * Poll screenshots (SCREENSHOTS=1), same sizes and languages as above: the start dialog (empty,
+ * then filled in), a poll not yet voted in, voted in, closed, in a read-only chat, and the list
+ * with the poll as its preview. Files: chat-poll-<locale>-<size>-<scheme>-<n>-<name>.png.
+ */
+for (const locale of ["en", "zh-CN", "ms"] as const) {
+  test.describe(`poll screenshots ${locale}`, () => {
+    test.skip(process.env.SCREENSHOTS !== "1", "Set SCREENSHOTS=1 to capture review screenshots");
+    test.use({ locale });
+    const question = {
+      en: "Where do we eat after the game?",
+      "zh-CN": "打完球去哪里吃饭？",
+      ms: "Kita nak makan di mana lepas main?",
+    }[locale];
+    const words = {
+      en: { start: "Start a poll", q: "Question", o: "Option", poll: "Start poll" },
+      "zh-CN": { start: "发起投票", q: "问题", o: "选项", poll: "发起投票" },
+      ms: { start: "Mulakan undian", q: "Soalan", o: "Pilihan", poll: "Mulakan undian" },
+    }[locale];
+    for (const [name, viewport] of [
+      ["phone", { width: 390, height: 844 }],
+      ["desktop", { width: 1440, height: 900 }],
+    ] as const) {
+      for (const scheme of ["light", "dark"] as const) {
+        test(`${name} ${scheme}`, async ({ page }) => {
+          const { execSync } = await import("node:child_process");
+          const path = await import("node:path");
+          const commit = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+          const dir = path.join(import.meta.dirname, "..", "screenshots", commit);
+          const shot = (label: string) =>
+            page.screenshot({
+              path: path.join(dir, `chat-poll-${locale}-${name}-${scheme}-${label}.png`),
+            });
+          const world = newWorld({ unread: 1 });
+          // A short room with the poll last, so the poll is on screen at phone size.
+          world.messages = world.messages.slice(0, 2);
+          const open = poll({ question, closesAt: "2030-12-20T13:00:00Z" });
+          world.messages.push(open);
+          await page.setViewportSize(viewport);
+          await page.emulateMedia({ colorScheme: scheme });
+          await mock(page, world);
+          await page.goto("/chat");
+          await expect(page.getByRole("link", { name: /Doubles night/ })).toBeVisible();
+          await shot("1-list-preview");
+          await page.goto("/chat/Chat1abcde");
+          await expect(page.getByRole("radiogroup")).toBeVisible();
+          await page.waitForTimeout(400);
+          await shot("2-not-voted");
+          await page.getByRole("radio").nth(1).click();
+          await expect(page.getByRole("radio").nth(1)).toBeChecked();
+          await page.waitForTimeout(300);
+          await shot("3-voted");
+          await page.getByRole("button", { name: words.start }).click();
+          await page.waitForTimeout(400);
+          await shot("4-dialog-empty");
+          const dialog = page.getByRole("dialog");
+          await dialog.getByRole("textbox", { name: words.q }).fill(question);
+          await dialog.getByRole("textbox", { name: `${words.o} 1` }).fill("Nasi lemak");
+          await dialog.getByRole("textbox", { name: `${words.o} 2` }).fill("Roti canai");
+          await dialog.getByRole("radio").nth(1).check();
+          await shot("5-dialog-filled");
+          await page.keyboard.press("Escape");
+          // Closed: the deadline passes on the server.
+          const state = open.poll as { closes_at: string };
+          state.closes_at = "2026-12-12T00:00:00Z";
+          await page.reload();
+          await expect(page.getByRole("radio").first()).toBeDisabled();
+          await page.waitForTimeout(300);
+          await shot("6-closed");
+          world.readOnly = true;
+          world.status = "cancelled";
+          world.reason = "Court flooded";
+          world.messages.push(notice("cancelled", "2026-12-12T00:00:00Z"));
+          (open.poll as { closes_at: string | null }).closes_at = null;
+          (open.poll as { closed: boolean }).closed = false;
+          await page.reload();
+          await expect(page.getByRole("radio").first()).toBeDisabled();
+          await page.waitForTimeout(300);
+          await shot("7-read-only");
         });
       }
     }
