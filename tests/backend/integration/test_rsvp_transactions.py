@@ -2479,9 +2479,13 @@ def test_chat_cancel_notice_preserves_only_current_seats(
     Clock.current = NOW + timedelta(days=30)
     assert s.client.get(root + "/messages", headers=s.headers(1)).status_code == 404
     with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
-        assert chat_service.purge_expired(session, Clock.current - timedelta(seconds=1)) == 0
+        notice = select(ChatMessage.id).where(ChatMessage.activity_id == s.activities[0])
+        chat_service.purge_expired(session, Clock.current - timedelta(seconds=1))
+        assert session.scalar(notice) is not None
+        session.rollback()
         assert chat_service.purge_expired(session, Clock.current) == 1
         assert chat_service.purge_expired(session, Clock.current) == 0
+        assert session.scalar(notice) is None
 
 
 def test_chat_finished_boundaries_and_rate_limit(chat_schedule: Schedule) -> None:
@@ -2521,8 +2525,13 @@ def test_chat_finished_boundaries_and_rate_limit(chat_schedule: Schedule) -> Non
         == 204
     )
     with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
-        assert chat_service.purge_expired(session, end - timedelta(seconds=1)) == 0
+        rooms = select(ChatMessage.activity_id).where(ChatMessage.activity_id.in_(s.activities))
+        chat_service.purge_expired(session, end - timedelta(seconds=1))
+        assert set(session.scalars(rooms)) == set(s.activities)
+        session.rollback()
         assert chat_service.purge_expired(session, end, batch_size=1) == 1
+        assert len(set(session.scalars(rooms))) == 1
+        session.rollback()
         assert chat_service.purge_expired(session, end, batch_size=1) == 1
         assert chat_service.purge_expired(session, end) == 0
         assert (

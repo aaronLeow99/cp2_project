@@ -54,8 +54,8 @@ def list_chats(session: Session, user_id: UUID, limit: int, cursor: str | None) 
     boundary: tuple[datetime, UUID] | None = None
     if cursor is not None:
         try:
-            timestamp, activity_id = cursor.split("/")
-            parsed_time = datetime.fromisoformat(timestamp)
+            cursor_time, activity_id = cursor.split("/")
+            parsed_time = datetime.fromisoformat(cursor_time)
             if parsed_time.tzinfo is None:
                 raise ValueError("The cursor requires an aware timestamp")
             boundary = parsed_time, UUID(activity_id)
