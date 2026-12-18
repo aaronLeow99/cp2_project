@@ -5,7 +5,8 @@ import { getSocketTicket } from "./api";
 
 type UpdateKind = RealtimeEvent["event_type"];
 
-type Update = { type: "resumed" } | { type: UpdateKind; activityId: string };
+/** `payload` is what the server sent, unchecked: a listener that reads it must check its shape. */
+type Update = { type: "resumed" } | { type: UpdateKind; activityId: string; payload: unknown };
 
 type Listener = (event: Update) => void;
 
@@ -15,6 +16,7 @@ const activityEvents = new Set<string>([
   "activity.access_changed",
   "rsvp.updated",
   "chat.message_created",
+  "chat.poll_updated",
 ]);
 
 function parse(text: string) {
@@ -140,7 +142,11 @@ class Connection {
         const oldest = this.seen.values().next().value;
         if (oldest !== undefined) this.seen.delete(oldest);
       }
-      this.emit({ type: event.event_type as UpdateKind, activityId: event.activity_id });
+      this.emit({
+        type: event.event_type as UpdateKind,
+        activityId: event.activity_id,
+        payload: "payload" in event ? event.payload : undefined,
+      });
     };
 
     socket.onerror = () => socket.close();

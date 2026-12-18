@@ -14,7 +14,8 @@
     "muted": "Muted",
     "you": "You",
     "noMatch": "No conversation matches that name.",
-    "more": "Show more conversations"
+    "more": "Show more conversations",
+    "poll": "Poll: {{question}}"
   },
   "room": {
     "back": "Back to messages",
@@ -41,7 +42,8 @@
     "gone": "You can't open this chat any more.",
     "goBack": "Back to messages",
     "today": "Today",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "startPoll": "Start a poll"
   },
   "notice": {
     "cancelled": "This activity was cancelled.",
@@ -67,5 +69,33 @@
   },
   "nav": {
     "newMessages": "new messages"
+  },
+  "poll": {
+    "title": "Start a poll",
+    "description": "Everyone in the group can vote. Votes are anonymous and each person has one vote.",
+    "question": "Question",
+    "questionPlaceholder": "Where should we eat after the game?",
+    "options": "Options",
+    "option": "Option {{number}}",
+    "addOption": "Add an option",
+    "removeOption": "Remove option {{number}}",
+    "deadline": "Voting ends",
+    "deadlineNone": "No deadline",
+    "deadlineHour": "In 1 hour",
+    "deadlineDay": "In 24 hours",
+    "deadlineStart": "Before the activity starts",
+    "submit": "Start poll",
+    "cancel": "Cancel",
+    "optionsLimit": "Give 2 to 6 different options.",
+    "duplicate": "This option is already in the list.",
+    "groupLabel": "Poll",
+    "votesUnit": "votes",
+    "total": "Total votes: {{count}}",
+    "anonymous": "Votes are anonymous.",
+    "closesAt": "Closes {{when}}",
+    "closed": "This poll is closed.",
+    "withdraw": "Withdraw my vote",
+    "mine": "Your vote",
+    "saving": "Saving your vote…"
   }
 }

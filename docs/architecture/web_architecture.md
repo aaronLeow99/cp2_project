@@ -199,9 +199,12 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 - **ChatRoom**: pinned activity strip (date, place, price, reminder); info panel Add, Mute,
   Remind, Leave activity. The composer can start a poll (question, 2 to 6 options, optional
   deadline).
-- **PollCard** (ADR 0011): a `kind: poll` message; options with counts and a bar, the viewer's
-  vote marked, "N voted", deadline; vote and change vote until it closes; plain text only
-  (INV-22); live through `chat.poll_updated`. Never shows who voted for what.
+- **PollCard** (ADR 0011): a `kind: poll` message; a radio group of options with the count as
+  text and a bar (the bar is hidden from screen readers), the viewer's vote marked, the total and
+  the deadline in Malaysia time; vote, change or withdraw until it closes; plain text only
+  (INV-22); live through `chat.poll_updated` (counts, applied only when its `revision` is newer
+  than the one held). At the deadline the card reads the room again instead of trusting the
+  device clock. Never shows who voted for what.
 - **GearList** (ADR 0011): on the activity page for members, and as an optional section of the
   create page and the manage page for the host. Personal items with the viewer's own tick;
   shared items with Claim or the claimant's name; progress "ticked x of y".

@@ -1,7 +1,8 @@
 import type { Locale } from "@gatherx/i18n";
 import type { TranslationKey } from "../../lib/i18n";
 import { APP_TIME_ZONE, formatDateTime, formatDate } from "../../lib/time";
-import type { ChatMessage, ChatSummary } from "./api";
+import type { PollDeadline } from "@gatherx/schemas";
+import type { ChatMessage, ChatPoll, ChatSummary } from "./api";
 
 /** A message the viewer sent that the server has not confirmed yet. */
 export interface PendingMessage {
@@ -145,12 +146,14 @@ export function noticeText(message: ChatMessage, locale: Locale, zone = APP_TIME
 /** The one-line preview of a conversation: the sender and text, or what the notice says. */
 export type Preview =
   | { kind: "notice"; notice: ChatMessage }
+  | { kind: "poll"; question: string }
   | { kind: "text"; text: string; own: boolean; sender: string | null };
 
 export function previewParts(summary: ChatSummary, viewerId: string | undefined): Preview | null {
   const last = summary.last_message;
   if (!last) return null;
   if (last.kind === "system") return { kind: "notice", notice: last };
+  if (last.kind === "poll") return { kind: "poll", question: last.body };
   return {
     kind: "text",
     text: last.body,
@@ -175,4 +178,87 @@ export function mutedForever(now: Date): string {
 
 export function isMuted(mutedUntil: string | null, now: Date): boolean {
   return mutedUntil !== null && Date.parse(mutedUntil) > now.getTime();
+}
+
+/** The server refuses a deadline less than 5 minutes ahead; the form keeps a minute of margin. */
+const POLL_MIN_AHEAD_MS = 6 * 60_000;
+
+/** The deadline presets the form offers: "before the activity starts" only while it is ahead. */
+export function pollDeadlines(startsAt: string, now: Date): PollDeadline[] {
+  const presets: PollDeadline[] = ["none", "hour", "day"];
+  return Date.parse(startsAt) - now.getTime() >= POLL_MIN_AHEAD_MS
+    ? [...presets, "start"]
+    : presets;
+}
+
+/** The absolute `closes_at` of a preset (UTC ISO), or null for no deadline. */
+export function pollClosesAt(preset: PollDeadline, now: Date, startsAt: string): string | null {
+  switch (preset) {
+    case "hour":
+      return new Date(now.getTime() + 3_600_000).toISOString();
+    case "day":
+      return new Date(now.getTime() + 86_400_000).toISOString();
+    case "start":
+      return new Date(startsAt).toISOString();
+    default:
+      return null;
+  }
+}
+
+/** A `chat.poll_updated` event: the counts of one poll and its revision. Never who voted. */
+export interface PollEvent {
+  messageId: string;
+  revision: number;
+  voters: number;
+  options: { id: string; votes: number }[];
+}
+
+/** The event in a socket payload, or null when the payload does not have the expected shape. */
+export function pollEvent(payload: unknown): PollEvent | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const { message_id, revision, voters, options } = payload as Record<string, unknown>;
+  if (
+    typeof message_id !== "string" ||
+    typeof revision !== "number" ||
+    typeof voters !== "number" ||
+    !Array.isArray(options)
+  )
+    return null;
+  const counts: PollEvent["options"] = [];
+  for (const option of options as unknown[]) {
+    if (typeof option !== "object" || option === null) return null;
+    const { id, votes } = option as Record<string, unknown>;
+    if (typeof id !== "string" || typeof votes !== "number") return null;
+    counts.push({ id, votes });
+  }
+  return { messageId: message_id, revision, voters, options: counts };
+}
+
+/**
+ * The poll with an event's counts, unless the event is not newer than the revision held. The
+ * viewer's own choice is not in an event, so it stays as held (a vote dropped for a lost seat shows
+ * on the next fetch, which the access-changed event triggers).
+ */
+export function applyPollEvent(poll: ChatPoll, event: PollEvent): ChatPoll {
+  if (event.revision <= poll.revision) return poll;
+  const votes = new Map(event.options.map((option) => [option.id, option.votes]));
+  return {
+    ...poll,
+    revision: event.revision,
+    voters: event.voters,
+    options: poll.options.map((option) => ({
+      ...option,
+      votes: votes.get(option.id) ?? option.votes,
+    })),
+  };
+}
+
+/**
+ * The poll after the viewer's own vote answered. The answer is the truth about the viewer's own
+ * choice, but its counts count only when they are not older than the ones held (an event for a
+ * later vote may have arrived first).
+ */
+export function mergePoll(held: ChatPoll | null | undefined, answer: ChatPoll): ChatPoll {
+  if (!held || answer.revision >= held.revision) return answer;
+  return { ...held, my_option_id: answer.my_option_id, closed: held.closed || answer.closed };
 }

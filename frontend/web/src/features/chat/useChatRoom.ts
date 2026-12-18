@@ -5,13 +5,16 @@ import { isCurrentAccount, privateKey } from "../auth/session-cache";
 import { AppError } from "../../lib/errors";
 import {
   chatKeys,
+  createChatPoll,
   getMessages,
   markRead,
   sendChatMessage,
+  setPollVote,
   type ChatMessage,
+  type ChatPoll,
   type MessagePage,
 } from "./api";
-import type { PendingMessage } from "./timeline";
+import { applyPollEvent, mergePoll, pollEvent, type PendingMessage } from "./timeline";
 
 const PAGE = 30;
 
@@ -31,6 +34,28 @@ function append(
   return {
     ...data,
     pages: [{ ...newest, items: [...newest.items, ...fresh], read_only: readOnly }, ...older],
+  };
+}
+
+/** Applies `change` to the poll of one message, wherever its page is. */
+function patchPoll(
+  data: Pages | undefined,
+  messageId: string,
+  change: (poll: ChatPoll) => ChatPoll,
+): Pages | undefined {
+  if (!data) return data;
+  return {
+    ...data,
+    pages: data.pages.map((page) =>
+      page.items.some((item) => item.id === messageId && item.poll)
+        ? {
+            ...page,
+            items: page.items.map((item) =>
+              item.id === messageId && item.poll ? { ...item, poll: change(item.poll) } : item,
+            ),
+          }
+        : page,
+    ),
   };
 }
 
@@ -117,12 +142,23 @@ export function useChatRoom(activityId: string | undefined, atBottom: boolean) {
         if (event.type === "resumed") {
           void catchUp().catch(() => undefined);
           refreshLists();
+          // Poll counts that changed while the socket was away are in no later message.
+          const held = client.getQueryData<Pages>(key);
+          if (held?.pages.some((page) => page.items.some((item) => item.poll)))
+            void client.invalidateQueries({ queryKey: key });
           return;
         }
         if (event.activityId !== activityId) return;
         if (event.type === "chat.message_created") {
           void catchUp().catch(() => undefined);
           refreshLists();
+        } else if (event.type === "chat.poll_updated") {
+          // Counts only, and only when newer than the revision held (REST stays authoritative).
+          const change = pollEvent(event.payload);
+          if (change)
+            client.setQueryData<Pages>(key, (data) =>
+              patchPoll(data, change.messageId, (poll) => applyPollEvent(poll, change)),
+            );
         } else if (
           event.type === "activity.cancelled" ||
           event.type === "activity.access_changed"
@@ -190,6 +226,44 @@ export function useChatRoom(activityId: string | undefined, atBottom: boolean) {
     [deliver, pending],
   );
 
+  /** Starts a poll; it appears in the room like a sent message. */
+  const createPoll = useCallback(
+    async (body: Parameters<typeof createChatPoll>[3]) => {
+      if (!account || !activityId) return;
+      const message = await createChatPoll(client, account, activityId, body);
+      if (!isCurrentAccount(client, account)) return;
+      client.setQueryData<Pages>(key, (data) => append(data, [message], false));
+      refreshLists();
+    },
+    [account, activityId, client, key, refreshLists],
+  );
+
+  /** Reads the room again: a poll's deadline has passed, or the server says it is closed. */
+  const refresh = useCallback(() => client.invalidateQueries({ queryKey: key }), [client, key]);
+
+  /** Casts, changes (`optionId`) or withdraws (null) the viewer's vote in one poll. */
+  const vote = useCallback(
+    async (messageId: string, optionId: string | null) => {
+      if (!account || !activityId) return;
+      try {
+        const poll = await setPollVote(client, account, activityId, messageId, optionId);
+        if (!isCurrentAccount(client, account)) return;
+        client.setQueryData<Pages>(key, (data) =>
+          patchPoll(data, messageId, (held) => mergePoll(held, poll)),
+        );
+      } catch (cause) {
+        // The poll closed, or the chat went read-only, since this page was read.
+        if (
+          cause instanceof AppError &&
+          (cause.key === "errors:chat.pollClosed" || cause.key === "chat:room.readOnly")
+        )
+          void refresh();
+        throw cause;
+      }
+    },
+    [account, activityId, client, key, refresh],
+  );
+
   // Read through the last message while the tab is visible and focused and the reader is at the
   // bottom, debounced by one second.
   const lastId = messages.at(-1)?.id;
@@ -217,5 +291,8 @@ export function useChatRoom(activityId: string | undefined, atBottom: boolean) {
     send,
     retry,
     catchUp,
+    createPoll,
+    vote,
+    refresh,
   };
 }

@@ -7,6 +7,7 @@ import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
 import { formatTime } from "../../../lib/time";
 import type { ChatMessage } from "../api";
+import { PollCard } from "./PollCard";
 import {
   dayLabel,
   noticeText,
@@ -58,7 +59,22 @@ function isPending(message: ChatMessage | PendingMessage): message is PendingMes
   return "clientId" in message;
 }
 
-function Bubble({ row, onRetry }: { row: TextRow; onRetry: (clientId: string) => void }) {
+/** What a poll card needs from the room. */
+export interface PollActions {
+  readOnly: boolean;
+  onVote: (messageId: string, optionId: string | null) => Promise<void>;
+  onExpire: () => void;
+}
+
+function Bubble({
+  row,
+  onRetry,
+  poll,
+}: {
+  row: TextRow;
+  onRetry: (clientId: string) => void;
+  poll: PollActions;
+}) {
   const { t, i18n } = useAppTranslation();
   const locale = matchLocale([i18n.language]);
   const message = row.message;
@@ -67,6 +83,7 @@ function Bubble({ row, onRetry }: { row: TextRow; onRetry: (clientId: string) =>
   const name = isPending(message) ? "" : (message.sender_name ?? t("chat:room.deletedUser"));
   const host = !isPending(message) && message.sender_is_organiser === true;
   const at = isPending(message) ? message.createdAt : message.created_at;
+  const isPoll = !isPending(message) && message.kind === "poll";
   return (
     <div className={cn("flex gap-2 px-4 py-0.5", row.own ? "justify-end" : "justify-start")}>
       {!row.own && (
@@ -75,7 +92,11 @@ function Bubble({ row, onRetry }: { row: TextRow; onRetry: (clientId: string) =>
         </div>
       )}
       <div
-        className={cn("flex max-w-[78%] min-w-0 flex-col", row.own ? "items-end" : "items-start")}
+        className={cn(
+          "flex min-w-0 flex-col",
+          isPoll ? "w-full max-w-[min(92%,24rem)]" : "max-w-[78%]",
+          row.own ? "items-end" : "items-start",
+        )}
       >
         {!row.own && row.showSender && (
           <p className="mb-1 flex items-center gap-2 text-xs text-text-muted">
@@ -83,16 +104,25 @@ function Bubble({ row, onRetry }: { row: TextRow; onRetry: (clientId: string) =>
             {host && <Badge variant="primary">{t("chat:room.hostTag")}</Badge>}
           </p>
         )}
-        {/* The body is a text node: any markup a member types is shown as typed (INV-22). */}
-        <p
-          className={cn(
-            "rounded-2xl px-4 py-2 text-base break-words whitespace-pre-wrap",
-            row.own ? "bg-primary text-primary-fg" : "border border-border bg-surface text-text",
-            sending && "opacity-60",
-          )}
-        >
-          {message.body}
-        </p>
+        {isPoll ? (
+          <PollCard
+            message={message as ChatMessage}
+            readOnly={poll.readOnly}
+            onVote={poll.onVote}
+            onExpire={poll.onExpire}
+          />
+        ) : (
+          /* The body is a text node: any markup a member types is shown as typed (INV-22). */
+          <p
+            className={cn(
+              "rounded-2xl px-4 py-2 text-base break-words whitespace-pre-wrap",
+              row.own ? "bg-primary text-primary-fg" : "border border-border bg-surface text-text",
+              sending && "opacity-60",
+            )}
+          >
+            {message.body}
+          </p>
+        )}
         <p className="mt-1 flex items-center gap-2 text-xs text-text-muted">
           {sending && (
             <>
@@ -126,10 +156,12 @@ export function MessageRow({
   row,
   now,
   onRetry,
+  poll,
 }: {
   row: TimelineRow;
   now: Date;
   onRetry: (clientId: string) => void;
+  poll: PollActions;
 }) {
   const instant =
     row.kind === "notice"
@@ -141,7 +173,11 @@ export function MessageRow({
     // flow-root: a notice's vertical margin stays inside the row, so the list measures its height.
     <div className="flow-root">
       {row.day && <DayHeading instant={instant} now={now} />}
-      {row.kind === "notice" ? <Notice row={row} /> : <Bubble row={row} onRetry={onRetry} />}
+      {row.kind === "notice" ? (
+        <Notice row={row} />
+      ) : (
+        <Bubble row={row} onRetry={onRetry} poll={poll} />
+      )}
     </div>
   );
 }

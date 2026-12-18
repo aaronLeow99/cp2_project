@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { ChatMessage, ChatSummary } from "./api";
+import type { ChatMessage, ChatPoll, ChatSummary } from "./api";
 import {
+  applyPollEvent,
   buildRows,
   dayKey,
   dayLabel,
   hasUnreadDot,
   isMuted,
+  mergePoll,
   noticeText,
+  pollClosesAt,
+  pollDeadlines,
+  pollEvent,
+  previewParts,
   type PendingMessage,
 } from "./timeline";
 
@@ -188,5 +194,102 @@ describe("hasUnreadDot", () => {
     expect(hasUnreadDot([chat(3, "2026-12-18T09:00:00Z")], now)).toBe(true);
     expect(isMuted("2126-01-01T00:00:00Z", now)).toBe(true);
     expect(isMuted(null, now)).toBe(false);
+  });
+});
+
+const poll: ChatPoll = {
+  options: [
+    { id: "a", label: "Tea", votes: 2 },
+    { id: "b", label: "Kopi", votes: 1 },
+  ],
+  voters: 3,
+  closes_at: null,
+  closed: false,
+  my_option_id: "a",
+  revision: 4,
+};
+
+describe("polls in the timeline", () => {
+  it("keeps a poll as a row of its own sender, not a notice", () => {
+    const message: ChatMessage = {
+      ...text("p", "u1", "2026-12-17T10:00:00Z", "Tea?"),
+      kind: "poll",
+      poll,
+    };
+    const [row] = buildRows([message], [], "u2");
+    expect(row).toMatchObject({ kind: "text", own: false });
+  });
+
+  it("previews the question of a poll, even a markup-looking one, as text", () => {
+    const message: ChatMessage = {
+      ...text("p", "u1", "2026-12-17T10:00:00Z", "<b>Tea?</b>"),
+      kind: "poll",
+      poll,
+    };
+    const summary = { last_message: message } as ChatSummary;
+    expect(previewParts(summary, "u2")).toEqual({ kind: "poll", question: "<b>Tea?</b>" });
+  });
+});
+
+describe("poll deadlines", () => {
+  const now = new Date("2026-12-18T10:00:00Z");
+
+  it("offers 'before the activity starts' only while it is ahead by more than the minimum", () => {
+    expect(pollDeadlines("2026-12-18T12:00:00Z", now)).toEqual(["none", "hour", "day", "start"]);
+    expect(pollDeadlines("2026-12-18T10:05:00Z", now)).toEqual(["none", "hour", "day"]);
+    expect(pollDeadlines("2026-12-18T09:00:00Z", now)).toEqual(["none", "hour", "day"]);
+  });
+
+  it("turns a preset into one absolute UTC instant", () => {
+    const starts = "2026-12-20T10:00:00Z";
+    expect(pollClosesAt("none", now, starts)).toBeNull();
+    expect(pollClosesAt("hour", now, starts)).toBe("2026-12-18T11:00:00.000Z");
+    expect(pollClosesAt("day", now, starts)).toBe("2026-12-19T10:00:00.000Z");
+    expect(pollClosesAt("start", now, starts)).toBe("2026-12-20T10:00:00.000Z");
+  });
+});
+
+describe("poll events", () => {
+  const event = {
+    activity_id: "x",
+    message_id: "p",
+    revision: 5,
+    voters: 2,
+    options: [
+      { id: "a", votes: 1 },
+      { id: "b", votes: 1 },
+    ],
+  };
+
+  it("reads only a well-formed payload", () => {
+    expect(pollEvent(event)).toEqual({
+      messageId: "p",
+      revision: 5,
+      voters: 2,
+      options: event.options,
+    });
+    expect(pollEvent(null)).toBeNull();
+    expect(pollEvent({ ...event, revision: "5" })).toBeNull();
+    expect(pollEvent({ ...event, options: [{ id: "a" }] })).toBeNull();
+    expect(pollEvent({ ...event, options: "none" })).toBeNull();
+  });
+
+  it("applies counts when newer and keeps the viewer's own choice", () => {
+    const next = applyPollEvent(poll, pollEvent(event)!);
+    expect(next).toMatchObject({ revision: 5, voters: 2, my_option_id: "a" });
+    expect(next.options.map((option) => option.votes)).toEqual([1, 1]);
+  });
+
+  it("ignores an event that is not newer than the poll held", () => {
+    expect(applyPollEvent(poll, pollEvent({ ...event, revision: 4 })!)).toBe(poll);
+    expect(applyPollEvent(poll, pollEvent({ ...event, revision: 3 })!)).toBe(poll);
+  });
+
+  it("takes the viewer's own answer, and its counts only when not older", () => {
+    const answer = { ...poll, revision: 6, my_option_id: "b" };
+    expect(mergePoll(poll, answer)).toBe(answer);
+    expect(mergePoll(undefined, answer)).toBe(answer);
+    const held = { ...poll, revision: 8 };
+    expect(mergePoll(held, answer)).toEqual({ ...held, my_option_id: "b" });
   });
 });

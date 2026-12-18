@@ -14,7 +14,8 @@
     "muted": "已静音",
     "you": "你",
     "noMatch": "没有符合这个名称的群聊。",
-    "more": "显示更多群聊"
+    "more": "显示更多群聊",
+    "poll": "投票：{{question}}"
   },
   "room": {
     "back": "返回消息列表",
@@ -41,7 +42,8 @@
     "gone": "你已无法打开这个群聊。",
     "goBack": "返回消息列表",
     "today": "今天",
-    "yesterday": "昨天"
+    "yesterday": "昨天",
+    "startPoll": "发起投票"
   },
   "notice": {
     "cancelled": "这场活动已取消。",
@@ -67,5 +69,33 @@
   },
   "nav": {
     "newMessages": "有新消息"
+  },
+  "poll": {
+    "title": "发起投票",
+    "description": "群里的所有人都可以投票。投票匿名，每人一票。",
+    "question": "问题",
+    "questionPlaceholder": "打完球去哪里吃饭？",
+    "options": "选项",
+    "option": "选项 {{number}}",
+    "addOption": "添加选项",
+    "removeOption": "删除选项 {{number}}",
+    "deadline": "截止时间",
+    "deadlineNone": "不设截止",
+    "deadlineHour": "1 小时后",
+    "deadlineDay": "24 小时后",
+    "deadlineStart": "活动开始前",
+    "submit": "发起投票",
+    "cancel": "取消",
+    "optionsLimit": "请填写 2 到 6 个不同的选项。",
+    "duplicate": "这个选项已经在列表里了。",
+    "groupLabel": "投票",
+    "votesUnit": "票",
+    "total": "总票数：{{count}}",
+    "anonymous": "投票匿名。",
+    "closesAt": "截止 {{when}}",
+    "closed": "投票已截止。",
+    "withdraw": "撤回我的投票",
+    "mine": "你的投票",
+    "saving": "正在保存你的投票…"
   }
 }

@@ -201,6 +201,8 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 
 - 2026-12-17 | T-W3.05 | Activity shares, safe OG and preview, click counts (0024), join attribution and two RSVP/invite follow-ups; 391 backend, 535 Web unit, 42 review screenshots, 227.63 kB gzip | Merged in PR #20, then T-W3.06
 
+- 2026-12-18 | T-W3.06 | PostgreSQL authorization, waitlist priority on expansion and a local real-stack W3 exit with Mailpit and attendance | Merged in PR #21, then T-W3.07
+
 ## Completed supervisor task
 
 - T-0.01 confirmed D-01 to D-03 with the supervisor (Aaron, owner-marked done).

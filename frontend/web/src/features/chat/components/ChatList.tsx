@@ -21,6 +21,7 @@ function Preview({ chat, viewerId }: { chat: ChatSummary; viewerId: string | und
   const parts = previewParts(chat, viewerId);
   if (!parts) return <>{t("chat:list.ready")}</>;
   if (parts.kind === "notice") return <>{line(parts.notice)}</>;
+  if (parts.kind === "poll") return <>{t("chat:list.poll", { question: parts.question })}</>;
   const who = parts.own ? t("chat:list.you") : (parts.sender ?? t("chat:room.deletedUser"));
   return (
     <>
