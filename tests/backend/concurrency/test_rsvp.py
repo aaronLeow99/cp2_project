@@ -69,7 +69,7 @@ from gatherx.modules.rsvp import repository, service
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
 from gatherx.modules.users.models import User, UserRole
 from gatherx.outbox import service as outbox_service
-from gatherx.outbox.repository import Queue
+from gatherx.outbox.repository import Queue, enqueue_chat_notice
 from gatherx.outbox.service import enqueue as real_enqueue
 from gatherx.realtime import tickets
 
@@ -1222,7 +1222,7 @@ def test_chat_notice_wakeup_requires_commit(
 ) -> None:
     room = activities.ids[0]
     woken: list[tuple[str, int, bool]] = []
-    real_notice = activities_service.enqueue_chat_notice
+    real_notice = enqueue_chat_notice
     fail = True
 
     def committed() -> tuple[int, bool]:
