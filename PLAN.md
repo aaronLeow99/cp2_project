@@ -14,7 +14,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). [UI align 2](docs/plans/ui-align-2.md) is in review.
+- Track: Web (ADR 0010). [Chat sender names](docs/plans/chat-sender-names.md) is in review; T-W4.04 follows.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -141,7 +141,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W4 chat         UI align 2 review | T-W4.03 review | T-W4.04 todo | T-W4.05 todo
+W4 chat         UI align 2 done | T-W4.03 done | Chat sender names review | T-W4.04 todo | T-W4.05 todo
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
@@ -234,7 +234,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-17 | T-W3.04 | Visibility widening, uniform authorization, invite management, atomic use accounting (0023) and sign-in continuation; 533 Web unit tests, 164 Chromium checks, 226.71 kB gzip | Merged in PR #18, then UI alignment 1
 2026-12-17 | UI alignment 1 | Equal phone navigation items, compact RSVP and measured clearance, one-row phone search, area-only cards; 8 prototype comparisons | Merged in PR #19, then T-W3.05
 2026-12-17 | T-W3.05 | Activity shares, safe OG and preview, click counts (0024), join attribution and two RSVP/invite follow-ups; 391 backend, 535 Web unit, 42 review screenshots, 227.63 kB gzip | Merged in PR #20, then T-W3.06
 2026-12-18 | T-W3.06 | PostgreSQL authorization, waitlist priority on expansion and a local real-stack W3 exit with Mailpit and attendance | Merged in PR #21, then T-W3.07
@@ -244,4 +243,5 @@ date       | task    | result                                                   
 2026-12-18 | UI align 2 | Refined Mono changes for C03, C05, C07, C08, C10, C12 and C13. Archived completed Web track work; 229.32 kB initial JS gzip | Owner review, then T-W4.03
 2026-12-18 | T-W4.03 | Chat notices: generic cancellation (0027 clears reasons), time, venue and gear-rename notices through the outbox, unread rules, daily chat purge; 437 backend | Owner review, then T-W4.04
 2026-12-18 | T-W4.03 follow-up | Late chat notices dropped after purge or cancellation, dispatcher woken after commit, chat list skips gear renames, AGENTS.md points at 3.15 | Owner review, then T-W4.04 plan
+2026-12-18 | Chat sender names | Messages carry sender_name and sender_is_organiser (two queries for any page), cancellation notice wakes the dispatcher after commit, UI align 2 marked done. 446 backend tests | Owner review, then T-W4.04
 ```
