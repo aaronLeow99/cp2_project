@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from sqlalchemy.orm import Session
 
 from gatherx.core.gear import GearItemInput, GearKind, valid_checklist
+from gatherx.integrations.task_queue import kick_activity_events
 from gatherx.modules.activities import service as activities
 from gatherx.modules.activities.exceptions import ActivityNotFound, ActivityPermissionDenied
 from gatherx.modules.gear import repository
@@ -170,6 +171,7 @@ def rename(
     label: str,
     request_id: str,
 ) -> None:
+    notice_queued = False
     with session.begin():
         access = _access(session, activity_id, user_id, write=True)
         _require_manage(access)
@@ -198,6 +200,10 @@ def rename(
                 f"{item_id}:chat.gear_renamed:{item.label_version}",
                 request_id,
             )
+            notice_queued = True
+    if notice_queued:
+        # After the commit, so the dispatcher finds the event; the minute scan covers a miss.
+        kick_activity_events(request_id)
 
 
 def remove(session: Session, activity_id: UUID, user_id: UUID, item_id: UUID) -> None:

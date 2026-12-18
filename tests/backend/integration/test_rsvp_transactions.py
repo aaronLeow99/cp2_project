@@ -21,7 +21,7 @@ from gatherx.core.database import get_engine, get_session
 from gatherx.core.redis_client import get_redis
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.core.web_session import ACCESS_COOKIE, CSRF_COOKIE, CSRF_HEADER, set_session
-from gatherx.integrations import expo_push, realtime
+from gatherx.integrations import expo_push, realtime, task_queue
 from gatherx.main import app
 from gatherx.modules.activities import service as activity_service
 from gatherx.modules.activities.models import Activity, Category, Venue
@@ -2680,6 +2680,211 @@ def test_chat_gear_rename_notice_only_for_claimed_items_and_not_unread(
     assert _unread(s, 1) == 0
     assert _chat_send(s, 0, body="Bring it").status_code == 201
     assert _unread(s, 1) == 1
+
+
+def test_chat_late_notice_is_dropped_after_purge_or_cancellation(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    drain = _chat_notices(s, monkeypatch)
+    patch = {"version": 1, "starts_at": (NOW + timedelta(hours=6)).isoformat()}
+
+    def messages(index: int) -> int:
+        return int(
+            s.conn.scalar(
+                select(func.count())
+                .select_from(ChatMessage)
+                .where(ChatMessage.activity_id == s.activities[index])
+            )
+            or 0
+        )
+
+    # A cancelled chat: the change is queued first, then the host cancels. The cancellation
+    # transaction wrote its own notice, and the late one is dropped without an error.
+    assert (
+        s.client.patch(
+            _chat_root(s, 1), headers=s.headers(0), json=patch | {"ends_at": None}
+        ).status_code
+        == 422
+    )
+    patch["ends_at"] = (NOW + timedelta(hours=7)).isoformat()
+    assert s.client.patch(_chat_root(s, 1), headers=s.headers(0), json=patch).status_code == 200
+    cancel = s.client.post(_chat_root(s, 1) + "/cancel", headers=s.headers(0), json={"version": 2})
+    assert cancel.status_code == 200
+    assert drain() == 1
+    history = s.client.get(_chat_root(s, 1) + "/messages", headers=s.headers(0)).json()["items"]
+    assert [(m["system_code"], m["system_params"]) for m in history] == [("cancelled", None)]
+
+    # A purged chat: the change is queued, the daily purge removes the chat, the late notice
+    # arrives and the chat stays empty.
+    assert _chat_send(s, 0, body="Before the purge").status_code == 201
+    assert s.client.patch(_chat_root(s), headers=s.headers(0), json=patch).status_code == 200
+    Clock.current = NOW + timedelta(days=31)
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        assert chat_service.purge_expired(session, Clock.current) >= 1
+    assert messages(0) == 0
+    assert drain() == 1
+    assert messages(0) == 0
+    assert s.client.get(_chat_root(s) + "/messages", headers=s.headers(0)).status_code == 404
+
+
+def test_chat_notices_wake_the_dispatcher_and_survive_a_missed_wakeup(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    drain = _chat_notices(s, monkeypatch)
+    monkeypatch.setattr(gear_service, "datetime", Clock)
+    wakeups: list[str] = []
+
+    def wake(request_id: str) -> None:
+        wakeups.append(request_id)
+        drain()  # what the woken dispatcher does, without waiting for the minute scan
+
+    monkeypatch.setattr(activity_service, "kick_activity_events", wake)
+    monkeypatch.setattr(gear_service, "kick_activity_events", wake)
+    root = _chat_root(s)
+    gear = root + "/gear"
+    owner, member = s.headers(0), s.headers(1)
+    s.join(1, "member")
+    for label in ("Cooler", "Spare net"):
+        assert (
+            s.client.post(gear, headers=owner, json={"kind": "shared", "label": label}).status_code
+            == 201
+        )
+    items = {i["label"]: i["id"] for i in s.client.get(gear, headers=owner).json()["items"]}
+    assert s.client.put(f"{gear}/{items['Cooler']}/claim", headers=member).status_code == 204
+
+    Clock.current = NOW + timedelta(minutes=1)
+    start = NOW + timedelta(hours=6)
+    patch = s.client.patch(
+        root,
+        headers=owner,
+        json={
+            "version": 1,
+            "starts_at": start.isoformat(),
+            "ends_at": (start + timedelta(hours=1)).isoformat(),
+        },
+    )
+    assert patch.status_code == 200
+    # The notice is already in the history: no timer job ran.
+    assert [code for _, code, _ in _chat_timeline(s)] == ["time_changed"]
+    assert len(wakeups) == 1
+    assert (
+        s.client.patch(root, headers=owner, json={"version": 2, "title": "Same plan"}).status_code
+        == 200
+    )
+    assert len(wakeups) == 1  # nothing was queued, nothing is woken
+
+    Clock.current = NOW + timedelta(minutes=2)
+    assert (
+        s.client.patch(
+            f"{gear}/{items['Cooler']}", headers=owner, json={"label": "Ice box"}
+        ).status_code
+        == 204
+    )
+    assert (
+        s.client.patch(
+            f"{gear}/{items['Spare net']}", headers=owner, json={"label": "Net"}
+        ).status_code
+        == 204
+    )
+    assert (
+        s.client.patch(
+            f"{gear}/{items['Cooler']}", headers=owner, json={"label": "Ice box"}
+        ).status_code
+        == 204
+    )
+    assert len(wakeups) == 2  # only the claimed rename; an unclaimed or unchanged one wakes nothing
+    assert [code for _, code, _ in _chat_timeline(s)] == ["time_changed", "gear_renamed"]
+
+    # The wake-up cannot be sent (broker down): the request still succeeds, and the minute scan
+    # (the next drain) posts the notice.
+    def unavailable(name: str) -> None:
+        raise OSError("broker offline")
+
+    monkeypatch.setattr(activity_service, "kick_activity_events", task_queue.kick_activity_events)
+    monkeypatch.setattr(gear_service, "kick_activity_events", task_queue.kick_activity_events)
+    monkeypatch.setattr(task_queue, "import_module", unavailable)
+    Clock.current = NOW + timedelta(minutes=3)
+    renamed = s.client.patch(
+        f"{gear}/{items['Cooler']}", headers=owner, json={"label": "Big cooler"}
+    )
+    assert renamed.status_code == 204
+    assert [code for _, code, _ in _chat_timeline(s)] == ["time_changed", "gear_renamed"]
+    assert drain() == 1
+    assert [code for _, code, _ in _chat_timeline(s)] == [
+        "time_changed",
+        "gear_renamed",
+        "gear_renamed",
+    ]
+
+
+def test_chat_list_ignores_gear_renames_in_order_and_preview(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = chat_schedule
+    monkeypatch.setattr(gear_service, "datetime", Clock)
+    drain = _chat_notices(s, monkeypatch)
+    owner, member = s.headers(0), s.headers(1)
+    gear = _chat_root(s) + "/gear"
+    assert (
+        s.client.post(gear, headers=owner, json={"kind": "shared", "label": "Cooler"}).status_code
+        == 201
+    )
+    item = s.client.get(gear, headers=owner).json()["items"][0]["id"]
+    s.join(1, "member")
+    assert s.client.put(f"{gear}/{item}/claim", headers=member).status_code == 204
+
+    def rooms() -> list[tuple[str, object, int]]:
+        listed = s.client.get("/api/v1/chats", headers=owner).json()["items"]
+        return [
+            (
+                r["activity_id"],
+                (r["last_message"] or {}).get("body")
+                or (r["last_message"] or {}).get("system_code"),
+                r["unread_count"],
+            )
+            for r in listed
+        ]
+
+    Clock.current = NOW + timedelta(minutes=1)
+    assert _chat_send(s, 0, body="First room", index=0).status_code == 201
+    Clock.current = NOW + timedelta(minutes=2)
+    assert _chat_send(s, 0, body="Second room", index=1).status_code == 201
+    before = rooms()
+    assert [r[1] for r in before] == ["Second room", "First room"]
+
+    Clock.current = NOW + timedelta(minutes=3)
+    assert (
+        s.client.patch(f"{gear}/{item}", headers=owner, json={"label": "Ice box"}).status_code
+        == 204
+    )
+    assert drain() == 1
+    assert _chat_timeline(s)[-1] == ("system", "gear_renamed", {"from": "Cooler", "to": "Ice box"})
+    # The rename is in the first room's timeline, but its place in the list, its preview and its
+    # unread count are as before; a time change would move it up (it is listed).
+    assert rooms() == before
+    assert (
+        s.client.get("/api/v1/chats", headers=member).json()["items"][0]["last_message"]["body"]
+        == "First room"
+    )
+
+    Clock.current = NOW + timedelta(minutes=4)
+    start = NOW + timedelta(hours=6)
+    assert (
+        s.client.patch(
+            _chat_root(s),
+            headers=owner,
+            json={
+                "version": 1,
+                "starts_at": start.isoformat(),
+                "ends_at": (start + timedelta(hours=1)).isoformat(),
+            },
+        ).status_code
+        == 200
+    )
+    assert drain() == 1
+    assert [r[1] for r in rooms()] == ["time_changed", "Second room"]
 
 
 def test_chat_cancel_notice_is_unread_and_purge_runs_daily(

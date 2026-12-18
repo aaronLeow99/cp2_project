@@ -193,6 +193,8 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 
 - 2026-12-17 | Categories, levels and pins | Shared dialog, atomic save, legacy pin notice, cross-tab refresh and UTF-8 CI gate. 350 backend, 533 web, 149 e2e, 222.59 kB gzip | Owner review, then T-W3.03
 
+- 2026-12-17 | T-W3.03 | Host management, cancellation safeguards (0022), single-snapshot address access, versioned finalisation, roster removal and attendance. 367 backend tests, 533 Vitest tests and 42 review screenshots | Merged in PR #17, then T-W3.04
+
 ## Completed supervisor task
 
 - T-0.01 confirmed D-01 to D-03 with the supervisor (Aaron, owner-marked done).

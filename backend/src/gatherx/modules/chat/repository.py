@@ -9,8 +9,13 @@ from gatherx.modules.activities import service as activities
 from gatherx.modules.chat.models import ChatMessage, ChatUserState
 from gatherx.modules.chat.schemas import ChatSummary, Message
 
-# Only these system notices count as unread; the others (a gear rename) stay in the timeline.
+# Only these system notices count as unread and show in the chat list (order and preview); the
+# others (a gear rename) stay in the timeline.
 UNREAD_SYSTEM_CODES = ("cancelled", "time_changed", "venue_changed")
+
+
+def _listed() -> ColumnElement[bool]:
+    return or_(ChatMessage.kind == "text", ChatMessage.system_code.in_(UNREAD_SYSTEM_CODES))
 
 
 def locate(
@@ -126,7 +131,11 @@ def summaries(
     last = aliased(
         ChatMessage,
         select(ChatMessage)
-        .where(ChatMessage.activity_id == room.c.activity_id, ChatMessage.deleted_at.is_(None))
+        .where(
+            ChatMessage.activity_id == room.c.activity_id,
+            ChatMessage.deleted_at.is_(None),
+            _listed(),
+        )
         .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
         .limit(1)
         .correlate(room)
@@ -140,7 +149,7 @@ def summaries(
             ChatMessage.activity_id == room.c.activity_id,
             ChatMessage.deleted_at.is_(None),
             ChatMessage.user_id.is_distinct_from(user_id),
-            or_(ChatMessage.kind == "text", ChatMessage.system_code.in_(UNREAD_SYSTEM_CODES)),
+            _listed(),
             ChatMessage.created_at > room.c.joined_at,
             or_(
                 marker.id.is_(None),
