@@ -3,14 +3,6 @@ import { ArrowRight, LoaderCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "../../../components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../../../components/ui/dialog";
 import { notify } from "../../../components/ui/toast";
 import type { Schemas } from "../../../lib/api";
 import { cn } from "../../../lib/cn";
@@ -22,9 +14,9 @@ import { phase, seatsLeft } from "../../activities/activity-facts";
 import type { Viewer } from "../../activities/hooks/useViewerRole";
 import type { JoinAttribution, RsvpView } from "../api";
 import { useRsvpAction, type RsvpAction } from "../hooks/useRsvpAction";
+import { ConfirmDialog, type Confirm } from "./ConfirmDialog";
 
 type Activity = Schemas["ActivityView"];
-type Confirm = "leave" | "decline";
 
 /**
  * The activity page's bottom bar (T-W3.02), after the refined-mono Detail footer: one state at a
@@ -322,54 +314,6 @@ export function RsvpPanel({
         returnFocus={() => confirmRef.current?.focus()}
       />
     </>
-  );
-}
-
-/**
- * "Leave this activity?" and "Decline this spot?": both cannot be undone, so nothing is sent until
- * confirmed. The body lists only consequences that exist today (ui-spec: confirm dialog listing
- * consequences). Closing returns focus to the button that opened it.
- */
-function ConfirmDialog({
-  kind,
-  busy,
-  onCancel,
-  onConfirm,
-  returnFocus,
-}: {
-  kind: Confirm | null;
-  busy: boolean;
-  onCancel: () => void;
-  onConfirm: (kind: Confirm) => void;
-  returnFocus: () => void;
-}) {
-  const { t } = useAppTranslation();
-  // Keep the last kind while the dialog closes, so its text does not change mid-animation.
-  const [shown, setShown] = useState<Confirm>("leave");
-  if (kind && kind !== shown) setShown(kind);
-  return (
-    <Dialog open={kind !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent
-        closeLabel={t("common:close")}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          returnFocus();
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>{t(`activity:bar.confirm.${shown}.title`)}</DialogTitle>
-          <DialogDescription>{t(`activity:bar.confirm.${shown}.body`)}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>
-            {t(`activity:bar.confirm.${shown}.stay`)}
-          </Button>
-          <Button variant="danger" disabled={busy} onClick={() => onConfirm(shown)}>
-            {t(`activity:bar.confirm.${shown}.action`)}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
