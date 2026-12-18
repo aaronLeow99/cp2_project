@@ -25,9 +25,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 | ID | Decision | Status |
 |---|---|---|
-| D-01 | RQ2 x RQ3 2x2 factorial randomisation (§14) | pending supervisor |
-| D-02 | Attendance labels with `unknown` and organiser verification (§7.3) | pending supervisor |
-| D-03 | Pilot framed as feasibility study; effect sizes with CIs (§14.4) | pending supervisor |
+| D-01 | RQ2 x RQ3 2x2 factorial randomisation (§14) | confirmed with the supervisor (T-0.01, owner-marked done) |
+| D-02 | Attendance labels with `unknown` and organiser verification (§7.3) | confirmed with the supervisor (T-0.01, owner-marked done) |
+| D-03 | Pilot framed as feasibility study; effect sizes with CIs (§14.4) | confirmed with the supervisor (T-0.01, owner-marked done) |
 | D-04 | Hosting: Oracle Always Free vs student credit vs local server | pending |
 | D-05 | Ethics approval route and timeline | pending |
 | D-06 | Primary metric per RQ, fixed before pilot (§14.3) | pending |
@@ -78,8 +78,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `rsvp.gear_seats`. Their names say gear, but they are the shared member rule (the activity row
   lock, its status and end, and the live seats with their start), so a name without gear would be
   honest. Not part of T-W4.05.
-- T-W4.05 (web): the poll card shows the deadline with the same time helper as every message, so
-  zh-CN reads "下午 9:00" where a 24-hour clock may be expected.
 - T-W3.02 follow-up: "Open chat" joins the member bar in W4. The toast chunk (sonner,
   10.31 kB gzip) loads lazily after the first screen.
 
