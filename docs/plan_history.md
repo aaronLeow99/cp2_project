@@ -191,6 +191,8 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
   interests. `PUT /users/me/categories` saves both lists in one transaction. The legacy Android
   writes and the onboarding limit of five interests are unchanged.
 
+- 2026-12-17 | Categories, levels and pins | Shared dialog, atomic save, legacy pin notice, cross-tab refresh and UTF-8 CI gate. 350 backend, 533 web, 149 e2e, 222.59 kB gzip | Owner review, then T-W3.03
+
 ## Completed supervisor task
 
 - T-0.01 confirmed D-01 to D-03 with the supervisor (Aaron, owner-marked done).
