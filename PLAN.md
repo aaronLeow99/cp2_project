@@ -14,8 +14,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Current focus
 
-- Track: Web (ADR 0010). [T-W4.05 group polls](docs/plans/t-w4.05.md): PR 1 (backend) is in
-  review; PR 2 (web) follows after it is merged.
+- Track: Web (ADR 0010). [T-W4.05 group polls](docs/plans/t-w4.05.md): PR 1 (backend) is merged
+  (PR #30); PR 2 (web) is in review. Next: the W4 exit.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -65,13 +65,21 @@ Status board for GatherX. Agents read it at session start and update it at task 
   the activity detail whenever it opens (strip, details panel and Leave need it), not only for a
   cancelled chat; only the reason is limited to a cancelled, read-only room. The nav dot reads the
   first 50 chats. The shell now keeps the `/ws/me` socket open on every signed-in page.
+- W4 wrap-up (owner, 2026-12-18): check the chat composer's position with the keyboard open on a
+  real iPhone and a real Android phone, and write down the steps for opening the local site from a
+  phone on the same Wi-Fi, without installing anything globally. Put the steps in the W4 exit PR,
+  not in a new document.
 - T-W4.05 (backend): a poll that ends in the seconds between a member's seat ending and the
   worker running keeps that member's vote (an ended poll is no longer changed); fixing it needs the
-  seat-end time in the `rsvp.updated` payload. The poll code reuses `activities.gear_activity` and
-  `rsvp.gear_seats`; their names say gear but they are the shared membership rule, and a rename is
-  not part of this task. `make lint-backend` reports one mypy error on this machine in
-  `realtime/multiplex.py` (`TypeAdapter(Membership | Cancelled | Logout)`) that is also there on
-  main; CI is green on main, so it looks local to this environment.
+  seat-end time in the `rsvp.updated` payload. `make lint-backend` reports one mypy error on this
+  machine in `realtime/multiplex.py` (`TypeAdapter(Membership | Cancelled | Logout)`) that is also
+  there on main; CI is green on main, so it looks local to this environment.
+- Rename when there is an opportunity: the poll code reuses `activities.gear_activity` and
+  `rsvp.gear_seats`. Their names say gear, but they are the shared member rule (the activity row
+  lock, its status and end, and the live seats with their start), so a name without gear would be
+  honest. Not part of T-W4.05.
+- T-W4.05 (web): the poll card shows the deadline with the same time helper as every message, so
+  zh-CN reads "下午 9:00" where a 24-hour clock may be expected.
 - T-W3.02 follow-up: "Open chat" joins the member bar in W4. The toast chunk (sonner,
   10.31 kB gzip) loads lazily after the first screen.
 
@@ -154,7 +162,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 PR 1 (backend) review, PR 2 (web) todo
+W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 PR 1 (backend) done, PR 2 (web) review
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
@@ -244,7 +252,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-18 | T-W3.06 | PostgreSQL authorization, waitlist priority on expansion and a local real-stack W3 exit with Mailpit and attendance | Merged in PR #21, then T-W3.07
 2026-12-18 | T-W3.07 | Atomic gear creation, private ticks and exclusive claims, claimant rename receipt, cleanup and W3 real-stack extension (0025) | Merged in PR #22, then W4
 2026-12-18 | T-W4.01 | REST chat (0026), live RSVP permissions, unread boundary, cancellation notice, throttling and bounded purge; W3 real stack passed | Merged in PR #23, then T-W4.02
 2026-12-18 | T-W4.02 | WebSocket tickets, cross-process events, immediate revocation and shared read/mute locks. W3 real stack and portable Nginx passed | Merged in PR #24, then UI align 2
@@ -253,5 +260,6 @@ date       | task    | result                                                   
 2026-12-18 | T-W4.03 follow-up | Late chat notices dropped after purge or cancellation, dispatcher woken after commit, chat list skips gear renames, AGENTS.md points at 3.15 | Owner review, then T-W4.04 plan
 2026-12-18 | Chat sender names | Messages carry sender_name and sender_is_organiser (two queries for any page), cancellation notice wakes the dispatcher after commit, UI align 2 marked done. 446 backend tests | Owner review, then T-W4.04
 2026-12-18 | T-W4.04 | Chat UI: list, room (virtuoso, pending and failed sends, live catch-up, read-through), four notices, details panel, nav dot, three languages. 557 Web unit tests, 231.74 kB gzip | Merged in PR #29, then T-W4.05
-2026-12-18 | T-W4.05 PR 1 | Polls API (0028): create, vote, change, withdraw; a vote counts only while its voter holds a seat (read time and the rsvp.updated consumer); chat.poll_updated with revision. 465 backend tests, 557 Web unit tests unchanged | PR 1 in review, then PR 2 (web)
+2026-12-18 | T-W4.05 PR 1 | Polls API (0028): create, vote, change, withdraw; a vote counts only while its voter holds a seat (read time and the rsvp.updated consumer); chat.poll_updated with revision. 465 backend tests, 557 Web unit tests unchanged | Merged in PR #30, then PR 2 (web)
+2026-12-18 | T-W4.05 PR 2 | Polls on the Web: PollCard (radio group, count text plus bar, withdraw, deadline in Malaysia time, reads the room again at the deadline), PollDialog with presets, composer entry, list preview, chat.poll_updated by revision; en, zh-CN, ms. 595 Web unit tests, 232.78 kB gzip | PR 2 in review, then the W4 exit
 ```

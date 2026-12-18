@@ -1,8 +1,7 @@
 # T-W4.05 Group polls
 
-Status: PR 1 (backend) in review. Base: main `c62c6c9` (PR #29). Branch: `web/t-w4.05-backend`.
-PR 2 (web: composer entry, `PollDialog`, `PollCard`, list preview, three languages) follows after
-PR 1 is merged, with its own plan section appended here.
+Status: PR 1 (backend) merged (PR #30, `11636fe`). PR 2 (web) in review. Base: main `11636fe`.
+Branches: `web/t-w4.05-backend`, `web/t-w4.05-web`. PR 2's plan is the last section of this file.
 
 Owner-approved 2026-12-18 (answers to questions 1 to 7, plus one change: a member who loses a
 seat loses their votes). Why: ADR 0011 decision 5 and its addendum. What: system design 6.4, 9 and
@@ -161,4 +160,61 @@ sender.
 - [x] `chat.poll_updated` through the outbox and the web socket
 - [x] Docs: system design 3.17, ADR 0011 addendum, websocket.md, roadmap, PLAN.md
 - [x] OpenAPI and shared client regenerated, web checks still green
-- [ ] `make lint test` green, CI green, PR description given to the owner
+- [x] `make lint test` green, CI green, PR description given to the owner
+
+# PR 2: the web
+
+Owner-approved 2026-12-18 together with PR 1 ("按已批准的计划做"). The API is the one PR 1 shipped;
+`frontend/shared/api-client` already has the poll types, so no client regeneration is planned.
+
+## What the owner sees
+
+- **Message box.** A "Start a poll" icon button before the text field (not in a read-only chat). It
+  opens a dialog: question, 2 to 6 options (add and remove rows), a deadline preset. No
+  anonymity switch, multi-select or date-time picker (decision 1 and 4).
+- **Deadline presets.** No deadline, in 1 hour, in 24 hours, and "before the activity starts" only
+  while the start is more than 6 minutes ahead (the server wants 5; one minute of margin for the
+  device clock). The page turns the preset into one absolute `closes_at` when the form is sent.
+- **Poll card** in the room, in place of the text bubble (the sender line and the time stay). The
+  question, then the options as a radio group with the count as text and a bar behind it (the bar
+  is `aria-hidden`; the count carries a "votes" unit for screen readers). The total and "Votes are
+  anonymous." The deadline as "Closes Sun, 20 Dec 21:00" in Malaysia time. Choosing an option votes
+  at once and shows the choice while it is saved; choosing again does nothing; "Withdraw my vote"
+  is a separate button. A closed poll, or any poll in a read-only chat, is frozen and says so.
+- **Deadline.** At `closes_at` plus one second the card asks the room to be read again, a few more
+  times if the server clock is behind; the result is the server's. A vote that comes back
+  `POLL_CLOSED` or `CHAT_READ_ONLY` does the same.
+- **Live.** `chat.poll_updated` changes the counts in the cache only when its `revision` is newer
+  than the one held; the viewer's own choice comes from their own answers. After a socket
+  reconnect, a room that holds a poll is read again (counts may have changed while away).
+- **Chat list.** A poll is the preview "Poll: question" (text, no sender) and counts as unread
+  (the server already does).
+- **Errors.** `POLL_LIMIT_REACHED`, `POLL_CLOSED`, `CHAT_READ_ONLY` and 429 each have their own
+  text; anything else says the poll could not be started, or the vote saved.
+- **Text.** Question and options are text nodes everywhere (INV-22): the card, the dialog preview,
+  the list and the notices.
+
+## Files
+
+- New (approved): `features/chat/components/PollCard.tsx`, `PollDialog.tsx` (+ their tests).
+- Changed: `features/chat/{api,timeline,useChatRoom}.ts`, `components/{ChatRoom,Composer,
+  MessageRow,ChatList}.tsx`, `features/realtime/socket.ts` (the event carries its payload, which a
+  listener must check), `frontend/shared/schemas/src/{fields,messages,events/activities}.ts` (the
+  form schema, two messages, the event type), `frontend/shared/i18n/{en,zh-CN,ms}/{chat,errors}.json`
+  and `review.json` (every new ms key).
+- Decision: the poll form schema went into the existing `fields.ts` instead of a new file in the
+  schemas package, because only `PollCard.tsx` and `PollDialog.tsx` were approved as new files.
+- Tests: `timeline.test.ts`, `api.test.ts`, `lib/schemas.test.ts`, component tests for the card and
+  the dialog, and `e2e/chat.spec.ts` (start, vote, change, withdraw, live counts and stale events,
+  deadline, closed, read-only, list preview, keyboard, zh-CN and ms, axe at 390 and 1440 px in
+  light and dark, and poll screenshots).
+
+## Checklist
+
+- [x] Plan appended (this section)
+- [x] API calls, timeline helpers, realtime and cache
+- [x] `PollCard`, `PollDialog`, composer entry, list preview
+- [x] en, zh-CN, ms (ms keys in `review.json`)
+- [x] Unit, component and e2e tests; axe; screenshots (390 and 1440 px; en, zh-CN, ms)
+- [x] PLAN.md: W4 wrap-up note, rename note in Known issues, session log
+- [ ] CI green, PR description given to the owner
