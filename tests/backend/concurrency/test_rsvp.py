@@ -1272,6 +1272,54 @@ def test_chat_notice_wakeup_requires_commit(
         assert woken == [("notice-wakeup", 1, True)]
 
 
+def test_cancellation_notice_wakes_the_dispatcher_after_commit(
+    activities: Activities, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    room = activities.ids[0]
+    woken: list[tuple[str, int, bool]] = []
+    fail = True
+
+    def committed() -> tuple[int, bool]:
+        with Session(get_engine()) as session:
+            announced = session.scalar(
+                text("""
+                SELECT count(*) FROM outbox_events e
+                JOIN chat_messages m ON m.id = e.aggregate_id
+                WHERE e.event_type = 'chat.message_created' AND m.activity_id = :room
+                  AND m.system_code = 'cancelled'
+            """),
+                {"room": room},
+            )
+            cancelled = session.scalar(
+                select(Activity.status == "cancelled").where(Activity.id == room)
+            )
+            assert isinstance(announced, int)
+            return announced, bool(cancelled)
+
+    def observe(request_id: str) -> None:
+        announced, cancelled = committed()
+        woken.append((request_id, announced, cancelled))
+
+    real_update = activities_service.enqueue_activity_update
+
+    def fail_after_notice(*args: Any, **kwargs: Any) -> None:
+        real_update(*args, **kwargs)
+        if fail:
+            raise RuntimeError("simulated failure")
+
+    monkeypatch.setattr(activities_service, "kick_activity_events", observe)
+    monkeypatch.setattr(activities_service, "enqueue_activity_update", fail_after_notice)
+    headers = activities.headers(0, "cancel-wakeup") | {"X-Request-ID": "cancel-wakeup"}
+    path = f"/api/v1/activities/{room}/cancel"
+    with TestClient(app, raise_server_exceptions=False) as client:
+        assert client.post(path, headers=headers, json={"version": 1}).status_code == 500
+        assert woken == []
+        assert committed() == (0, False)
+        fail = False
+        assert client.post(path, headers=headers, json={"version": 1}).status_code == 200
+        assert woken == [("cancel-wakeup", 1, True)]
+
+
 _SOCKET_ORIGIN = "https://gatherx.test"
 
 

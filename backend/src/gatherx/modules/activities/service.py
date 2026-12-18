@@ -777,7 +777,12 @@ def transition_activity(
         activity.version += 1
         rsvp_hooks.attendance(session, previous, _rsvp_activity(activity), now)
         enqueue_activity_update(session, activity.id, target, activity.version, request_id)
-        return _view_by_id(session, activity.id, user_id, rsvp_hooks)
+        view = _view_by_id(session, activity.id, user_id, rsvp_hooks)
+    if target == ActivityStatus.CANCELLED:
+        # The cancellation notice is queued in the transaction above; wake the dispatcher now
+        # that it is committed. A failed wake-up is logged and the minute scan delivers.
+        kick_activity_events(request_id)
+    return view
 
 
 def complete_attendance(
