@@ -1291,12 +1291,13 @@ http {{
         encoding="utf-8",
     )
     command = [str(executable), "-p", directory.as_posix() + "/", "-c", configuration.name]
+    creation_flags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
     with (directory / "stdout.log").open("w", encoding="utf-8") as log:
         process = subprocess.Popen(
             [*command, "-g", "daemon off;"],
             stdout=log,
             stderr=subprocess.STDOUT,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            creationflags=creation_flags,
         )
         try:
             base = f"http://127.0.0.1:{port}"
@@ -1309,7 +1310,7 @@ http {{
                 stderr=subprocess.STDOUT,
                 timeout=10,
                 check=False,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                creationflags=creation_flags,
             )
             if stopped.returncode != 0 and process.poll() is None:
                 process.terminate()
