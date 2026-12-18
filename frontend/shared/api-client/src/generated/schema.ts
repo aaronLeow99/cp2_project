@@ -1585,6 +1585,10 @@ export interface components {
              * @enum {string}
              */
             kind: "text" | "system";
+            /** Sender Is Organiser */
+            sender_is_organiser?: boolean | null;
+            /** Sender Name */
+            sender_name?: string | null;
             /** System Code */
             system_code: string | null;
             /** System Params */

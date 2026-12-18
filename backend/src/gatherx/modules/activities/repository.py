@@ -131,6 +131,13 @@ def lock_activity(session: Session, activity_id: UUID) -> Activity | None:
     return session.scalar(select(Activity).where(Activity.id == activity_id).with_for_update())
 
 
+def organiser_ids(session: Session, ids: set[UUID]) -> dict[UUID, UUID]:
+    rows = session.execute(
+        select(Activity.id, Activity.organiser_id).where(Activity.id.in_(ids))
+    ).all()
+    return {row.id: row.organiser_id for row in rows}
+
+
 def is_owned(session: Session, activity_id: UUID, user_id: UUID) -> bool:
     return (
         session.scalar(

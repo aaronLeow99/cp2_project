@@ -1,8 +1,9 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.15 (T-W4.03, ADR 0020 amendment: generic cancellation notice, four system notices).
-  Previous: 3.14 (T-W4.02, ADR 0021: WebSocket invalidation), 3.13
+- Version: 3.16 (owner approval 2026-12-18: chat messages carry read-time `sender_name` and
+  `sender_is_organiser`, not columns). Previous: 3.15 (T-W4.03, ADR 0020 amendment: generic
+  cancellation notice, four system notices), 3.14 (T-W4.02, ADR 0021: WebSocket invalidation), 3.13
   (T-W4.01, ADR 0020: REST chat), 3.12
   (T-W3.07, ADR 0019: gear checklist), 3.11
   (T-W3.05, ADR 0018: activity sharing and join attribution), 3.10
@@ -398,7 +399,8 @@ chat_messages      id, activity_id, user_id NULL (NULL for system messages),
                    (cancelled|time_changed|venue_changed|gear_renamed|teams_ready; no joined or left),
                    system_params jsonb NULL (cancelled: none, the reason lives on the activity;
                    time_changed: starts_at, ends_at; gear_renamed: from, to), created_at,
-                   deleted_at NULL
+                   deleted_at NULL     -- responses add sender_name and sender_is_organiser, read from
+                   users and activities with the page (text messages only), never stored
                    UNIQUE(user_id, client_message_id); INDEX(activity_id, created_at, id)
 chat_user_state    activity_id, user_id, last_read_message_id NULL, muted_until NULL, archived_at NULL
                    PK(activity_id, user_id)    -- created lazily; carries no access rights

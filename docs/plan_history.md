@@ -195,6 +195,8 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 
 - 2026-12-17 | T-W3.03 | Host management, cancellation safeguards (0022), single-snapshot address access, versioned finalisation, roster removal and attendance. 367 backend tests, 533 Vitest tests and 42 review screenshots | Merged in PR #17, then T-W3.04
 
+- 2026-12-17 | T-W3.04 | Visibility widening, uniform authorization, invite management, atomic use accounting (0023) and sign-in continuation; 533 Web unit tests, 164 Chromium checks, 226.71 kB gzip | Merged in PR #18, then UI alignment 1
+
 ## Completed supervisor task
 
 - T-0.01 confirmed D-01 to D-03 with the supervisor (Aaron, owner-marked done).
