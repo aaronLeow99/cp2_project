@@ -444,14 +444,64 @@ test.describe("offer pop-up", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("is not shown on the offer page, which has its own card", async ({ page }) => {
-    const world = newWorld({ rsvps: [offeredRsvp()] });
-    await mock(page, world);
-    await page.goto("/a/Hike1abcde?offer=1");
-    await expect.poll(() => world.rsvpRequests, { timeout: 10_000 }).toBeGreaterThan(0);
-    await page.waitForTimeout(300);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-  });
+  for (const query of ["", "?offer=1"]) {
+    test(`the current activity keeps its Accept action without an offer pop-up ${query || "(plain link)"}`, async ({
+      page,
+    }) => {
+      const world = newWorld({ rsvps: [offeredRsvp()] });
+      await mock(page, world);
+      await page.route("**/api/v1/activities/Hike1abcde", (route) =>
+        route.fulfill({
+          json: {
+            ...ACTIVITIES.hike,
+            description: "",
+            category_id: "badminton",
+            organiser_name: "Ada",
+            status: "published",
+            visibility: "public",
+            starts_at: "2099-12-20T10:00:00Z",
+            ends_at: "2099-12-20T12:00:00Z",
+            min_players: 4,
+            max_players: 8,
+            skill_min: 1,
+            skill_max: 5,
+            fee_minor_units: 0,
+            currency: "MYR",
+            confirmed_count: 3,
+            waitlist_count: 0,
+            waitlist_capacity: 4,
+            version: 1,
+            venue: { id: AREA, name: "Hike meeting point", area_id: AREA },
+            viewer: {
+              role: "offered",
+              actions: ["accept_offer", "leave"],
+              join_blocked: null,
+              rsvp: offeredRsvp(),
+            },
+          },
+        }),
+      );
+      const upcoming = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/v1/users/me/rsvps" && url.searchParams.get("limit") === "100";
+      });
+      await page.goto("/a/Hike1abcde" + query);
+      if (query) {
+        await expect(
+          page.getByRole("region", { name: "A spot is being held for you" }),
+        ).toBeVisible();
+      }
+      await expect(page.getByRole("button", { name: "Accept spot" })).toBeVisible();
+      await upcoming;
+      await page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(resolve));
+          }),
+      );
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+  }
 
   test("the upcoming RSVPs and the count are not requested before the first screen is idle", async ({
     page,
