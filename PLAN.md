@@ -15,9 +15,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). W4 is done (T-W4.05 polls, PRs #30 and #31; the real-stack exit run,
-  PR #32). Now [T-W5.01 email and in-app notifications](docs/plans/t-w5.01.md), PR 1 (backend)
-  in review; PR 2 (web: the `?offer=1` card on the activity page, the settings switch, sign-up
-  language) follows. Next: T-W5.02.
+  PR #32). Now [T-W5.01 email and in-app notifications](docs/plans/t-w5.01.md): PR 1 (backend)
+  is merged (PR #33); PR 2 (web: the `?offer=1` card on the activity page, the settings switch,
+  sign-up language) is in review. Next: T-W5.02.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -181,7 +181,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 done | W4 exit done
-W5 calendar     T-W5.01 PR 1 review | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
+W5 calendar     T-W5.01 PR 1 done, PR 2 review | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
@@ -270,7 +270,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-18 | T-W4.02 | WebSocket tickets, cross-process events, immediate revocation and shared read/mute locks. W3 real stack and portable Nginx passed | Merged in PR #24, then UI align 2
 2026-12-18 | UI align 2 | Refined Mono changes for C03, C05, C07, C08, C10, C12 and C13. Archived completed Web track work; 229.32 kB initial JS gzip | Owner review, then T-W4.03
 2026-12-18 | T-W4.03 | Chat notices: generic cancellation (0027 clears reasons), time, venue and gear-rename notices through the outbox, unread rules, daily chat purge; 437 backend | Owner review, then T-W4.04
 2026-12-18 | T-W4.03 follow-up | Late chat notices dropped after purge or cancellation, dispatcher woken after commit, chat list skips gear renames, AGENTS.md points at 3.15 | Owner review, then T-W4.04 plan
@@ -279,5 +278,6 @@ date       | task    | result                                                   
 2026-12-18 | T-W4.05 PR 1 | Polls API (0028): create, vote, change, withdraw; a vote counts only while its voter holds a seat (read time and the rsvp.updated consumer); chat.poll_updated with revision. 465 backend tests, 557 Web unit tests unchanged | Merged in PR #30, then PR 2 (web)
 2026-12-18 | T-W4.05 PR 2 | Polls on the Web: PollCard (radio group, count text plus bar, withdraw, deadline in Malaysia time, reads the room again at the deadline), PollDialog with presets, composer entry, list preview, chat.poll_updated by revision; en, zh-CN, ms. 595 Web unit tests, 232.78 kB gzip | Merged in PR #31, then the W4 exit
 2026-12-19 | W4 exit | Real-stack run of chat and polls on the real API: two members, notices, vote changes, leave and offer, 30 s offline, cancel. `drain-outbox` fixture; the phone check moved to A1 (Android only) | Merged in PR #32, then W5
-2026-12-19 | T-W5.01 PR 1 | Email and in-app channels (0029), one rules table, stale checks before sending, `.ics` builder, 90-day retention with research snapshots, `email_notifications` setting, sign-up language. Deep links, not one-click tokens (ADR 0022). 555 backend tests (465 before) | Owner review, then T-W5.01 PR 2
+2026-12-19 | T-W5.01 PR 1 | Email and in-app channels (0029), one rules table, stale checks before sending, `.ics` builder, 90-day retention with research snapshots, `email_notifications` setting, sign-up language. Deep links, not one-click tokens (ADR 0022). 555 backend tests (465 before) | Merged in PR #33, then T-W5.01 PR 2
+2026-12-19 | T-W5.01 PR 2 | Web: `?offer=1` card (sign in first, Accept only on the button, one generic notice otherwise), Notifications section with the email switch, sign-up sends the page language; W4 real-stack spec now waits for the live sockets instead of racing them; W8.06 acceptance: delete all research snapshots at study end. 607 Web unit tests, 233.57 kB gzip | Owner review, then T-W5.02
 ```

@@ -841,3 +841,161 @@ test("realtime reconnects quietly and focus still refreshes while disconnected",
   await expect(page.getByText(ADDRESS)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Join activity" })).toBeVisible();
 });
+
+/*
+ * The offer email's link (T-W5.01, ADR 0022): /a/<slug>?offer=1. Signing in comes first and brings
+ * the person back to the same page; the page shows a card to the account that holds the offer and
+ * one generic notice to everyone else; only the button accepts.
+ */
+const offerCard = (page: Page) =>
+  page.getByRole("region", { name: "A spot is being held for you" });
+const offerGeneric = (page: Page) => page.getByRole("region", { name: "About this link" });
+
+test("an offer link signs in first, returns to the same page, and accepts nothing until the button", async ({
+  page,
+}) => {
+  const sent = await mockBackend(page, OFFERED);
+  let signedIn = false;
+  await page.route("**/api/v1/users/me", (route) =>
+    signedIn
+      ? route.fulfill({ json: profile })
+      : route.fulfill({ status: 401, json: { error: { code: "AUTH_REQUIRED", message: "x" } } }),
+  );
+  await page.route("**/api/v1/auth/login", (route) => {
+    signedIn = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/a/Game1abcde?offer=1");
+  await expect(page).toHaveURL(/\/login\?next=%2Fa%2FGame1abcde%3Foffer%3D1$/);
+  await page.getByLabel("Email or username").fill("ada@example.com");
+  await page.getByLabel("Password").fill("correct horse battery");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+
+  await expect(page).toHaveURL(/\/a\/Game1abcde\?offer=1$/);
+  await expect(offerCard(page)).toBeVisible();
+  await expect(offerCard(page)).toContainText("Reserved until");
+  await page.waitForTimeout(500);
+  expect(sent).toHaveLength(0);
+
+  await offerCard(page).getByRole("button", { name: "Accept spot" }).click();
+  // Both the toast and the card's own line say it (one is gone once the other is read).
+  await expect(toast(page, "status", "You're in. See you there.").first()).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.path).toBe(`/api/v1/rsvps/${RSVP_ID}/accept`);
+  expect(sent[0]?.key).toBeTruthy();
+});
+
+test("an offer link opened by another account, or with nothing to accept, says one thing", async ({
+  page,
+}) => {
+  const world: World = { ...MEMBER };
+  const sent = await mockBackend(page, world);
+  const texts: (string | null)[] = [];
+  const cases: World[] = [
+    MEMBER,
+    VISITOR,
+    { role: "waitlisted", actions: ["leave"], rsvpStatus: "waitlisted", position: 2 },
+    { role: "host", actions: ["manage"], rsvpStatus: "confirmed" },
+    { ...OFFERED, status: "cancelled" },
+  ];
+  for (const next of cases) {
+    for (const key of Object.keys(world)) delete (world as Record<string, unknown>)[key];
+    Object.assign(world, next);
+    await page.goto("/a/Game1abcde?offer=1");
+    await expect(offerGeneric(page)).toBeVisible();
+    await expect(offerCard(page)).toHaveCount(0);
+    await expect(offerGeneric(page).getByRole("button")).toHaveCount(0);
+    texts.push(await offerGeneric(page).textContent());
+  }
+  expect(new Set(texts).size).toBe(1);
+  expect(sent).toHaveLength(0);
+});
+
+for (const width of [390, 1440]) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`the offer link page has no axe violations at ${width}px in ${scheme}`, async ({
+      page,
+    }) => {
+      const world: World = { ...OFFERED };
+      await mockBackend(page, world);
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      const axe = async () => {
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+      };
+      await page.goto("/a/Game1abcde?offer=1");
+      await expect(offerCard(page)).toBeVisible();
+      await axe();
+      await offerCard(page).getByRole("button", { name: "Accept spot" }).click();
+      await expect(
+        offerCard(page).or(page.getByText("You're in. See you there.").first()),
+      ).toBeVisible();
+      Object.assign(world, VISITOR, { rsvpStatus: null });
+      await page.goto("/a/Game1abcde?offer=1");
+      await expect(offerGeneric(page)).toBeVisible();
+      await axe();
+    });
+  }
+}
+
+/*
+ * Offer-link screenshots (SCREENSHOTS=1), phone 390 and desktop 1440 px, light and dark, in all
+ * three languages: the card, the card after Accept, and the generic notice. Files go to
+ * frontend/web/screenshots/<short commit hash>/offer-link-<locale>-<size>-<scheme>-<n>-<name>.png.
+ */
+for (const locale of ["en", "zh-CN", "ms"] as const) {
+  test.describe(`offer link screenshots ${locale}`, () => {
+    test.skip(process.env.SCREENSHOTS !== "1", "Set SCREENSHOTS=1 to capture review screenshots");
+    test.use({ locale });
+    const words = {
+      en: { accept: "Accept spot", card: "A spot is being held for you" },
+      "zh-CN": { accept: "确认参加", card: "有一个名额为你保留" },
+      ms: { accept: "Terima tempat", card: "Satu tempat disimpan untuk anda" },
+    }[locale];
+    for (const [name, viewport] of [
+      ["phone", { width: 390, height: 844 }],
+      ["desktop", { width: 1440, height: 900 }],
+    ] as const) {
+      for (const scheme of ["light", "dark"] as const) {
+        test(`${name} ${scheme}`, async ({ page }) => {
+          const { execSync } = await import("node:child_process");
+          const path = await import("node:path");
+          const commit = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+          const dir = path.join(import.meta.dirname, "..", "screenshots", commit);
+          const shot = (label: string) =>
+            page.screenshot({
+              path: path.join(dir, `offer-link-${locale}-${name}-${scheme}-${label}.png`),
+            });
+          const world: World = { ...OFFERED, offerUntil: "2099-12-19T11:00:00Z" };
+          await page.setViewportSize(viewport);
+          await page.emulateMedia({ colorScheme: scheme });
+          await mockBackend(page, world);
+          await page.route("**/api/v1/users/me/settings", (route) =>
+            route.fulfill({ json: { locale, theme: "system", email_notifications: true } }),
+          );
+          await page.goto("/a/Game1abcde?offer=1");
+          await expect(page.getByRole("region", { name: words.card })).toBeVisible();
+          await page.waitForTimeout(400);
+          await shot("1-offer-card");
+          await page
+            .getByRole("region", { name: words.card })
+            .getByRole("button", { name: words.accept })
+            .click();
+          await page.waitForTimeout(600);
+          await shot("2-accepted");
+          // Another account (here: one with no offer) gets the generic notice.
+          Object.assign(world, VISITOR, { rsvpStatus: null });
+          await page.goto("/a/Game1abcde?offer=1");
+          await page.waitForTimeout(600);
+          await shot("3-generic-notice");
+        });
+      }
+    }
+  });
+}

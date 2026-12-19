@@ -104,6 +104,7 @@ describe("AuthPage", () => {
   });
   afterEach(() => {
     document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
+    initI18n("en");
   });
 
   it("signs in with the CSRF header and goes to ?next=", async () => {
@@ -237,6 +238,29 @@ describe("AuthPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Registration submitted. Check your email for a verification link, then sign in.",
     );
+  });
+
+  it.each([
+    ["en", "Create account", "Display name"],
+    ["zh-CN", "创建账号", "显示名称"],
+    ["ms", "Cipta akaun", "Nama paparan"],
+  ])("sends the interface language (%s) with the sign-up", async (locale, button, nameLabel) => {
+    let body: unknown;
+    initI18n(locale as Parameters<typeof initI18n>[0]);
+    backend(() => new HttpResponse(null, { status: 204 }));
+    server.use(
+      http.post("*/api/v1/auth/register", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ status: "accepted" }, { status: 202 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderLogin("/signup");
+    await user.type(await screen.findByLabelText(nameLabel), "Ada");
+    await user.type(screen.getByLabelText(/^(Email address|电子邮箱|Alamat e-mel)/), profile.email);
+    await user.type(screen.getByLabelText(/^(Password|密码|Kata laluan)/), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: button }));
+    await waitFor(() => expect(body).toMatchObject({ email: profile.email, locale }));
   });
 
   it.each([

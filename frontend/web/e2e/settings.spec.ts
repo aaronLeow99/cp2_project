@@ -34,12 +34,12 @@ const CSP =
   "default-src 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; frame-ancestors 'none'";
 const DISPLAY_KEY = "gatherx.display";
 
-type Saved = { locale: string | null; theme: string };
+type Saved = { locale: string | null; theme: string; email_notifications?: boolean };
 type Calls = { settings: unknown[]; profile: unknown[]; recommendations: number };
 
 async function mockBackend(page: Page, saved: Saved = { locale: null, theme: "system" }) {
   const calls: Calls = { settings: [], profile: [], recommendations: 0 };
-  let settings = saved;
+  let settings: Saved = { email_notifications: true, ...saved };
   let me = profile;
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "x" } } }),
@@ -223,6 +223,27 @@ test("the home area changes in Settings, and For You follows", async ({ page }) 
   expect(calls.recommendations).toBeGreaterThan(before);
 });
 
+test("the email switch saves at once, survives a reload, and says what is always sent", async ({
+  page,
+}) => {
+  const calls = await mockBackend(page, {
+    theme: "light",
+    locale: "en",
+    email_notifications: true,
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings/notifications");
+  const toggle = page.getByRole("switch", { name: "Booking confirmation emails" });
+  await expect(toggle).toBeChecked();
+  await expect(page.getByText("are always sent.", { exact: false })).toBeVisible();
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(toggle).not.toBeChecked();
+  await expect.poll(() => calls.settings).toEqual([{ email_notifications: false }]);
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Booking confirmation emails" })).not.toBeChecked();
+});
+
 test("the settings work with the keyboard alone", async ({ page }) => {
   const calls = await mockBackend(page, { theme: "light", locale: "en" });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -230,7 +251,8 @@ test("the settings work with the keyboard alone", async ({ page }) => {
   const dark = page.getByRole("button", { name: /Dark/ });
   await expect(dark).toBeVisible();
   await page.getByRole("link", { name: "Appearance" }).focus();
-  // Nav, then the theme options in order.
+  // Nav (Language and Notifications follow Appearance), then the theme options in order.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
@@ -283,6 +305,10 @@ const VIEWS: {
   },
   { path: "/settings/appearance", ready: (page) => page.getByRole("group", { name: "Theme" }) },
   { path: "/settings/language", ready: (page) => page.getByRole("group", { name: "Language" }) },
+  {
+    path: "/settings/notifications",
+    ready: (page) => page.getByRole("switch", { name: "Booking confirmation emails" }),
+  },
 ];
 
 for (const width of [375, 390, 768, 1440]) {
@@ -312,4 +338,53 @@ for (const width of [375, 390, 768, 1440]) {
       await check();
     });
   }
+}
+
+/*
+ * Notifications screenshots (SCREENSHOTS=1), phone 390 and desktop 1440 px, light and dark, in all
+ * three languages: the switch on, and off. Files go to
+ * frontend/web/screenshots/<short commit hash>/settings-notifications-<locale>-<size>-<scheme>-<n>-<name>.png.
+ */
+for (const locale of ["en", "zh-CN", "ms"] as const) {
+  test.describe(`notifications screenshots ${locale}`, () => {
+    test.skip(process.env.SCREENSHOTS !== "1", "Set SCREENSHOTS=1 to capture review screenshots");
+    test.use({ locale });
+    const label = {
+      en: "Booking confirmation emails",
+      "zh-CN": "预订确认邮件",
+      ms: "E-mel pengesahan tempahan",
+    }[locale];
+    for (const [name, viewport] of [
+      ["phone", { width: 390, height: 844 }],
+      ["desktop", { width: 1440, height: 900 }],
+    ] as const) {
+      for (const scheme of ["light", "dark"] as const) {
+        test(`${name} ${scheme}`, async ({ page }) => {
+          const { execSync } = await import("node:child_process");
+          const path = await import("node:path");
+          const commit = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+          const dir = path.join(import.meta.dirname, "..", "screenshots", commit);
+          const shot = (suffix: string) =>
+            page.screenshot({
+              path: path.join(
+                dir,
+                `settings-notifications-${locale}-${name}-${scheme}-${suffix}.png`,
+              ),
+            });
+          await mockBackend(page, { theme: scheme, locale, email_notifications: true });
+          await page.emulateMedia({ colorScheme: scheme });
+          await page.setViewportSize(viewport);
+          await page.goto("/settings/notifications");
+          const toggle = page.getByRole("switch", { name: label });
+          await expect(toggle).toBeChecked();
+          await page.waitForTimeout(400);
+          await shot("1-on");
+          await toggle.click();
+          await expect(toggle).not.toBeChecked();
+          await page.waitForTimeout(400);
+          await shot("2-off");
+        });
+      }
+    }
+  });
 }

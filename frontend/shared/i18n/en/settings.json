@@ -5,7 +5,8 @@
     "label": "Settings sections",
     "account": "Account",
     "appearance": "Appearance",
-    "language": "Language"
+    "language": "Language",
+    "notifications": "Notifications"
   },
   "back": "All settings",
   "saving": "Saving…",
@@ -35,5 +36,11 @@
       "ms": "Malay"
     },
     "timeNote": "Activity times always show in Malaysia time. Changing the language never changes a start time."
+  },
+  "notifications": {
+    "intro": "Choose which emails you get.",
+    "emailLabel": "Booking confirmation emails",
+    "emailHint": "A confirmation, with a calendar file, when you join or accept a spot.",
+    "always": "You can turn these emails off. Offers, cancellations, removal by the host, schedule or place changes and reminders for activities you joined are always sent."
   }
 }

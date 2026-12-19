@@ -333,5 +333,11 @@
     "uncheck": "Buang tanda {{label}}",
     "added": "Item ditambah.",
     "deleted": "Item dipadam."
+  },
+  "offerLink": {
+    "title": "Satu tempat disimpan untuk anda",
+    "body": "Disimpan sehingga {{time}}. Tiada apa-apa berlaku sehingga anda menekan butang.",
+    "genericTitle": "Tentang pautan ini",
+    "genericBody": "Pautan ini datang bersama tawaran tempat. Jika anda ditawarkan satu, log masuk dengan akaun yang menerima e-mel itu dan buka pautan sekali lagi. Tawaran yang masih terbuka memaparkan butang terima di sini."
   }
 }

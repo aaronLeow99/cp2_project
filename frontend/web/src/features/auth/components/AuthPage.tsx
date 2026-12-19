@@ -1,3 +1,4 @@
+import { matchLocale } from "@gatherx/i18n";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   registerSchema,
@@ -128,7 +129,7 @@ function RegisterForm({
   onSwitch,
   onRegistered,
 }: FormProps & { onRegistered: (email: string) => void }) {
-  const { t } = useAppTranslation();
+  const { t, i18n } = useAppTranslation();
   const {
     register: field,
     handleSubmit,
@@ -144,7 +145,7 @@ function RegisterForm({
   async function submit(values: RegisterValues) {
     onError(null);
     try {
-      await register(values);
+      await register({ ...values, locale: matchLocale([i18n.language]) });
       onRegistered(values.email);
     } catch (cause) {
       onError(errorKey(cause, "auth:error.generic"));
