@@ -8,7 +8,8 @@
   "tabs": {
     "label": "Show",
     "all": "All",
-    "unread": "Unread"
+    "unread": "Unread",
+    "reminders": "Reminders"
   },
   "unread": "Unread",
   "bell": "{{count}} unread",
@@ -19,7 +20,9 @@
     "body": "Updates about your activities will show up here: offers, changes, reminders and cancellations.",
     "cta": "Find an activity",
     "unreadTitle": "No unread notifications",
-    "unreadBody": "Everything has been read."
+    "unreadBody": "Everything has been read.",
+    "remindersTitle": "No reminders yet",
+    "remindersBody": "Reminders for activities you join will appear here."
   },
   "kind": {
     "rsvp_confirmed": "You're in for {{title}}.",
@@ -31,7 +34,8 @@
     "rsvp_expired": "Your held spot in {{title}} ran out.",
     "t24_standard": "{{title}} starts in about a day.",
     "t2_standard": "{{title}} starts in about 2 hours.",
-    "other": "An update about {{title}}."
+    "other": "An update about {{title}}.",
+    "user_reminder": "Your reminder for {{title}}"
   },
   "when": "Starts {{time}}",
   "offer": {
@@ -47,5 +51,15 @@
     "titleMany": "Spots are waiting for you",
     "body": "Accept before the hold ends, or the spot goes to the next person.",
     "close": "Not now"
+  },
+  "reminders": {
+    "title": "Your reminders",
+    "activityHint": "Choose when to be reminded before this activity.",
+    "defaultTitle": "Default reminders",
+    "defaultHint": "Apply these choices when your place in a future activity is confirmed.",
+    "offset": "{{minutes}} minutes before",
+    "loadFailed": "Could not load your reminders.",
+    "saveFailed": "Could not save your reminders. Try again.",
+    "offsets": "Before this activity"
   }
 }

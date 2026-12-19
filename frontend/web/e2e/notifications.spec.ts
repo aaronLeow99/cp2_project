@@ -155,9 +155,15 @@ async function mock(target: Page | BrowserContext, world: World) {
     const query = new URL(route.request().url()).searchParams;
     const limit = Number(query.get("limit") ?? 20);
     const cursor = query.get("cursor");
-    const start = cursor ? world.items.findIndex((row) => row.id === cursor) + 1 : 0;
-    const items = world.items.slice(start, start + limit);
-    const more = start + limit < world.items.length;
+    const source =
+      query.get("reminders_only") === "true"
+        ? world.items.filter((row) =>
+            ["t24_standard", "t2_standard", "user_reminder"].includes(row.kind),
+          )
+        : world.items;
+    const start = cursor ? source.findIndex((row) => row.id === cursor) + 1 : 0;
+    const items = source.slice(start, start + limit);
+    const more = start + limit < source.length;
     return route.fulfill({
       headers: { "Cache-Control": "no-store" },
       json: {
@@ -230,6 +236,31 @@ const bell = (page: Page) => page.getByRole("link", { name: /^Notifications/ }).
 const status = (page: Page) => page.getByRole("main").getByRole("status").first();
 
 test.describe("notification center", () => {
+  test("the Reminders tab keeps its URL and loads older filtered results", async ({ page }) => {
+    const world = newWorld({
+      items: [
+        item("activity_cancelled", "futsal"),
+        ...Array.from({ length: 20 }, () => item("t2_standard", "doubles")),
+        item("user_reminder", "hike"),
+      ],
+    });
+    await mock(page, world);
+    await page.goto("/notifications");
+    await page.getByRole("tab", { name: "Reminders" }).click();
+    await expect(page).toHaveURL(/tab=reminders/);
+    await expect(page.getByText("Doubles night starts in about 2 hours.")).toHaveCount(20);
+    await expect(page.getByText("Futsal was cancelled.")).toHaveCount(0);
+    await expect(status(page)).toHaveText("22 unread");
+    await page.getByRole("button", { name: "Show older notifications" }).click();
+    await expect(page.getByText("Your reminder for Sunday hike")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("tab", { name: "Reminders" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.getByText("Futsal was cancelled.")).toHaveCount(0);
+  });
+
   test("the bell shows the unread count, and the list is still there after a refresh", async ({
     page,
   }) => {

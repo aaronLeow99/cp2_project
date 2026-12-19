@@ -8,7 +8,8 @@
   "tabs": {
     "label": "筛选",
     "all": "全部",
-    "unread": "未读"
+    "unread": "未读",
+    "reminders": "提醒"
   },
   "unread": "未读",
   "bell": "{{count}} 条未读",
@@ -19,7 +20,9 @@
     "body": "与你的活动有关的消息会出现在这里：补位、变更、提醒和取消。",
     "cta": "找活动",
     "unreadTitle": "没有未读通知",
-    "unreadBody": "所有通知都已查看。"
+    "unreadBody": "所有通知都已查看。",
+    "remindersTitle": "还没有提醒",
+    "remindersBody": "你参加的活动提醒会显示在这里。"
   },
   "kind": {
     "rsvp_confirmed": "你已加入「{{title}}」。",
@@ -31,7 +34,8 @@
     "rsvp_expired": "你在「{{title}}」保留的名额已过期。",
     "t24_standard": "「{{title}}」大约一天后开始。",
     "t2_standard": "「{{title}}」大约 2 小时后开始。",
-    "other": "关于「{{title}}」的更新。"
+    "other": "关于「{{title}}」的更新。",
+    "user_reminder": "你为“{{title}}”设置的提醒"
   },
   "when": "开始于 {{time}}",
   "offer": {
@@ -47,5 +51,15 @@
     "titleMany": "有名额在等你",
     "body": "请在保留结束前接受，否则名额会给下一位。",
     "close": "暂不处理"
+  },
+  "reminders": {
+    "title": "自选提醒",
+    "activityHint": "选择希望在这场活动开始前多久收到提醒。",
+    "defaultTitle": "默认提醒",
+    "defaultHint": "以后参加的活动在名额确认时采用这些设置。",
+    "offset": "提前 {{minutes}} 分钟",
+    "loadFailed": "无法加载提醒。",
+    "saveFailed": "无法保存提醒，请重试。",
+    "offsets": "活动开始前"
   }
 }

@@ -999,3 +999,43 @@ for (const locale of ["en", "zh-CN", "ms"] as const) {
     }
   });
 }
+
+test("a confirmed member can update this booking's reminders", async ({ page }) => {
+  await mockBackend(page, MEMBER);
+  let selected = [30];
+  let fail = true;
+  await page.route("**/api/v1/users/me/rsvps?activity_id=*", (route) =>
+    route.fulfill({
+      json: { items: [{ id: RSVP_ID, reminder_offsets: selected }], next_cursor: null },
+    }),
+  );
+  await page.route("**/api/v1/rsvps/*/reminders", (route) => {
+    expect(route.request().method()).toBe("PUT");
+    if (fail) return route.fulfill({ status: 503 });
+    selected = (route.request().postDataJSON() as { offsets: number[] }).offsets;
+    return route.fulfill({ json: { offsets: selected } });
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/a/Game1abcde");
+  await page.getByText("Your reminders", { exact: true }).click();
+  const thirty = page.getByRole("checkbox", { name: "30 minutes before" });
+  const sixty = page.getByRole("checkbox", { name: "60 minutes before" });
+  await expect(thirty).toBeChecked();
+  await sixty.click();
+  await expect(page.getByRole("alert")).toHaveText("Could not save your reminders. Try again.");
+  await expect(sixty).not.toBeChecked();
+
+  fail = false;
+  await sixty.click();
+  await expect(sixty).toBeChecked();
+  expect(selected).toEqual([30, 60]);
+  await page.reload();
+  await page.getByText("Your reminders", { exact: true }).click();
+  await expect(sixty).toBeChecked();
+
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(result.violations.map((violation) => violation.id)).toEqual([]);
+});

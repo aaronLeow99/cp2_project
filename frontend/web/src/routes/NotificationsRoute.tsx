@@ -15,12 +15,12 @@ import {
 } from "../features/notifications/api";
 import { NotificationRow } from "../features/notifications/components/NotificationRow";
 
-const TABS = ["all", "unread"] as const;
+const TABS = ["all", "unread", "reminders"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
- * `/notifications` (T-W5.02): the account's in-app notifications, newest first, with "All" and
- * "Unread" (kept in the URL as `?tab=unread`). The text of each row is made from its kind. The
+ * The account's in-app notifications, newest first. The tab is kept in the URL and the
+ * Reminders tab uses a filtered feed. The text of each row is made from its kind. The
  * list reads again on focus, on reconnect and when a notification arrives, so a second browser
  * shows the same read state as soon as it is looked at.
  */
@@ -29,8 +29,8 @@ export function NotificationsRoute() {
   const client = useQueryClient();
   const account = useSession().data?.id;
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get("tab") === "unread" ? "unread" : "all";
-  const list = useNotifications();
+  const tab: Tab = TABS.find((value) => value === params.get("tab")) ?? "all";
+  const list = useNotifications(tab === "reminders");
   const [marking, setMarking] = useState(false);
   const [markFailed, setMarkFailed] = useState(false);
 
@@ -86,8 +86,8 @@ export function NotificationsRoute() {
         value={tab}
         onValueChange={(next) => {
           const keep = new URLSearchParams(params);
-          if (next === "unread") keep.set("tab", "unread");
-          else keep.delete("tab");
+          if (next === "all") keep.delete("tab");
+          else keep.set("tab", next);
           setParams(keep, { replace: true });
         }}
       >
@@ -119,16 +119,20 @@ export function NotificationsRoute() {
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-8 text-center">
               <Bell aria-hidden="true" className="size-10 text-text-muted" />
               <h2 className="font-display text-lg font-bold">
-                {tab === "unread" && all.length > 0
-                  ? t("notifications:empty.unreadTitle")
-                  : t("notifications:empty.title")}
+                {tab === "reminders"
+                  ? t("notifications:empty.remindersTitle")
+                  : tab === "unread" && all.length > 0
+                    ? t("notifications:empty.unreadTitle")
+                    : t("notifications:empty.title")}
               </h2>
               <p className="text-sm text-text-muted">
-                {tab === "unread" && all.length > 0
-                  ? t("notifications:empty.unreadBody")
-                  : t("notifications:empty.body")}
+                {tab === "reminders"
+                  ? t("notifications:empty.remindersBody")
+                  : tab === "unread" && all.length > 0
+                    ? t("notifications:empty.unreadBody")
+                    : t("notifications:empty.body")}
               </p>
-              {all.length === 0 && (
+              {all.length === 0 && tab !== "reminders" && (
                 <Button asChild>
                   <Link to="/explore">{t("notifications:empty.cta")}</Link>
                 </Button>
