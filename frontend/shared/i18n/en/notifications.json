@@ -1,0 +1,51 @@
+{
+  "title": "Notifications",
+  "unreadSummary": "{{count}} unread",
+  "caughtUp": "You're all caught up",
+  "markAll": "Mark all as read",
+  "markingAll": "Marking…",
+  "markAllFailed": "We couldn't mark them as read. Try again.",
+  "tabs": {
+    "label": "Show",
+    "all": "All",
+    "unread": "Unread"
+  },
+  "unread": "Unread",
+  "bell": "{{count}} unread",
+  "failed": "We couldn't load your notifications.",
+  "more": "Show older notifications",
+  "empty": {
+    "title": "Nothing here yet",
+    "body": "Updates about your activities will show up here: offers, changes, reminders and cancellations.",
+    "cta": "Find an activity",
+    "unreadTitle": "No unread notifications",
+    "unreadBody": "Everything has been read."
+  },
+  "kind": {
+    "rsvp_confirmed": "You're in for {{title}}.",
+    "rsvp_offer": "A spot opened up for you in {{title}}.",
+    "rsvp_changed": "The schedule for {{title}} changed.",
+    "venue_changed": "The place for {{title}} changed.",
+    "rsvp_removed": "The host removed you from {{title}}.",
+    "activity_cancelled": "{{title}} was cancelled.",
+    "rsvp_expired": "Your held spot in {{title}} ran out.",
+    "t24_standard": "{{title}} starts in about a day.",
+    "t2_standard": "{{title}} starts in about 2 hours.",
+    "other": "An update about {{title}}."
+  },
+  "when": "Starts {{time}}",
+  "offer": {
+    "until": "Held for you until {{time}}",
+    "ended": "This offer is no longer open.",
+    "accept": "Accept",
+    "accepting": "Accepting…",
+    "accepted": "You're in. See you there.",
+    "view": "View activity"
+  },
+  "popup": {
+    "title": "A spot is waiting for you",
+    "titleMany": "Spots are waiting for you",
+    "body": "Accept before the hold ends, or the spot goes to the next person.",
+    "close": "Not now"
+  }
+}

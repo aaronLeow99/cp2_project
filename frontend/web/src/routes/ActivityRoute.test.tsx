@@ -855,6 +855,23 @@ describe("ActivityRoute offer link (T-W5.01)", () => {
     expect(generic()).not.toBeInTheDocument();
   });
 
+  it("leaves Accept out of the bar while the card shows it, and keeps Decline (T-W5.02)", async () => {
+    backend({ body: open() });
+    const withCard = renderPage("Ab3dE5gH7j", undefined, OFFER);
+    await screen.findByRole("region", { name: "A spot is being held for you" });
+    const bar = screen.getByRole("region", { name: "Your place" });
+    expect(within(bar).queryByRole("button", { name: "Accept spot" })).not.toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Decline spot" })).toBeInTheDocument();
+    // One Accept on the page: the card's.
+    expect(screen.getAllByRole("button", { name: "Accept spot" })).toHaveLength(1);
+    withCard.unmount();
+
+    backend({ body: open() });
+    renderPage();
+    const plain = await screen.findByRole("region", { name: "Your place" });
+    expect(within(plain).getByRole("button", { name: "Accept spot" })).toBeInTheDocument();
+  });
+
   it("reads in Chinese and Malay", async () => {
     initI18n("zh-CN");
     backend({ body: open() });

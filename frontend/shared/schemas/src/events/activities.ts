@@ -40,4 +40,9 @@ export type RealtimeEvent =
         voters: number;
         options: { id: string; votes: number }[];
       };
+    })
+  | (Envelope & {
+      event_type: "notification.created";
+      /** Which row and whose, never its content: the client reads the list again. */
+      payload: { activity_id: string; notification_id: string; user_id: string };
     });

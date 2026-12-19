@@ -580,7 +580,8 @@ test.describe("English", () => {
     world.messages.push(notice("cancelled", "2026-12-12T00:00:00Z"));
     await mock(page, world);
     await page.goto("/chat/Chat1abcde");
-    await expect(page.getByText("This activity was cancelled.")).toBeVisible();
+    // The list beside the room previews the same notice, so look in the room.
+    await expect(page.getByRole("log").getByText("This activity was cancelled.")).toBeVisible();
     await expect(
       page.getByText("This activity is over or cancelled. Its history stays here."),
     ).toBeVisible();

@@ -109,6 +109,12 @@ export const routes: RouteObject[] = [
                     }),
                   },
                   {
+                    path: "/notifications",
+                    lazy: async () => ({
+                      Component: (await import("../routes/NotificationsRoute")).NotificationsRoute,
+                    }),
+                  },
+                  {
                     path: "/search",
                     lazy: async () => ({
                       Component: (await import("../routes/SearchRoute")).SearchRoute,
