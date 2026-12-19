@@ -1,5 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route, type WebSocketRoute } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { expectNoCspViolations, useProductionCsp } from "./production-csp";
 
 // The activity page (T-W2.06) and its actions (T-W3.02) with a mocked backend (page.route).
 const AREA = "00000000-0000-4000-8000-000000000020";
@@ -198,6 +201,67 @@ const bar = (page: Page) => page.getByRole("region", { name: "Your place" });
 /** A toast (sonner): a success is a status, an error an alert. */
 const toast = (page: Page, role: "status" | "alert", text: string) =>
   page.locator(`[role="${role}"]`).filter({ hasText: text });
+
+test.describe("production CSP on primary routes", () => {
+  test.beforeEach(async ({ page }) => {
+    await useProductionCsp(page);
+    await page.routeWebSocket("**/ws/me*", () => {});
+  });
+
+  for (const [url, heading] of [
+    ["/login", "Sign in to GatherX"],
+    ["/explore", "Explore"],
+    ["/create", "Create an activity"],
+    ["/chat", "Messages"],
+    ["/notifications", "Notifications"],
+    ["/settings/account", "Settings"],
+  ]) {
+    test(url, async ({ page }) => {
+      await mockBackend(page, VISITOR, { signedIn: url !== "/login" });
+      await page.route("**/api/v1/users/me/settings", (route) =>
+        route.fulfill({ json: { locale: "en", theme: "light" } }),
+      );
+      await page.route("**/api/v1/chats?*", (route) =>
+        route.fulfill({ json: { items: [], next_cursor: null } }),
+      );
+      await page.route("**/api/v1/notifications?*", (route) =>
+        route.fulfill({ json: { items: [], next_cursor: null, unread_count: 0 } }),
+      );
+      await page.goto(url);
+      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      await expectNoCspViolations(page);
+    });
+  }
+
+  test("activity page and a styled confirmation toast", async ({ page }) => {
+    await mockBackend(page, { ...VISITOR, after: MEMBER });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await page.goto("/a/Game1abcde");
+    await expect(title(page)).toBeVisible();
+    await page.getByRole("button", { name: "Join activity" }).click();
+    const message = toast(page, "status", "You're in. See you there.");
+    const item = page.locator("[data-sonner-toast]").filter({ has: message });
+    await expect(message).toBeInViewport();
+    await expect(page.locator("[data-sonner-toaster]")).toHaveCSS("position", "fixed");
+    await expect(item).toHaveCSS("position", "absolute");
+    await expectNoCspViolations(page);
+    if (process.env.SCREENSHOTS === "1") {
+      const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+        encoding: "utf8",
+      }).trim();
+      await page.screenshot({
+        path: path.join(
+          import.meta.dirname,
+          "..",
+          "screenshots",
+          commit,
+          "csp-sonner-toast-1440-light.png",
+        ),
+      });
+    }
+  });
+});
 
 test("switching accounts clears both tabs even when a private response arrives late", async ({
   page,

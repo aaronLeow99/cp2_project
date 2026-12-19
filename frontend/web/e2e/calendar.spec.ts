@@ -1,8 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import path from "node:path";
+import { expectNoCspViolations, useProductionCsp } from "./production-csp";
 
 test.use({ timezoneId: "America/New_York" });
 
@@ -11,9 +11,6 @@ const month = `/calendar?view=month&date=${date}`;
 const week = `/calendar?view=week&date=${date}`;
 const empty = "/calendar?view=month&date=2027-04-01";
 const web = path.join(import.meta.dirname, "..");
-const dist = path.join(web, "dist");
-const csp =
-  "default-src 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; frame-ancestors 'none'";
 const viewer = "00000000-0000-4000-8000-000000000001";
 const titles = {
   en: ["New Year's badminton", "Futsal with friends", "Board games", "Saturday doubles"],
@@ -107,35 +104,8 @@ async function mockCalendar(page: Page, locale: Locale = "en") {
 test("loads FullCalendar on demand and renders both views under the existing production CSP", async ({
   page,
 }) => {
-  // Serve the real production HTML and assets. Vite dev injects scripts and styles for HMR.
-  if (!existsSync(path.join(dist, "index.html"))) {
-    execFileSync(process.execPath, [path.join(web, "node_modules/vite/bin/vite.js"), "build"], {
-      cwd: web,
-    });
-  }
+  await useProductionCsp(page);
   await mockCalendar(page);
-  await page.route(/\/(?:calendar)?(?:\?.*)?$/, (route) =>
-    route.fulfill({
-      path: path.join(dist, "index.html"),
-      headers: { "Content-Security-Policy": csp },
-    }),
-  );
-  await page.route(/\/assets\/[^/]+$/, (route) =>
-    route.fulfill({
-      path: path.join(dist, "assets", path.basename(new URL(route.request().url()).pathname)),
-    }),
-  );
-  await page.route("**/theme-init.js", (route) =>
-    route.fulfill({ path: path.join(dist, "theme-init.js") }),
-  );
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "calendarCspViolations", { value: [] });
-    document.addEventListener("securitypolicyviolation", (event) => {
-      Reflect.get(window, "calendarCspViolations").push(
-        `${event.effectiveDirective} ${event.blockedURI}`,
-      );
-    });
-  });
   const scripts = new Set<string>();
   page.on("request", (request) => {
     if (request.resourceType() === "script") scripts.add(request.url());
@@ -179,7 +149,7 @@ test("loads FullCalendar on demand and renders both views under the existing pro
   expect(
     axe.violations.filter(({ impact }) => impact === "serious" || impact === "critical"),
   ).toEqual([]);
-  expect(await page.evaluate(() => Reflect.get(window, "calendarCspViolations"))).toEqual([]);
+  await expectNoCspViolations(page);
 });
 
 test("keeps the empty calendar navigable on a 390px dark viewport", async ({ page }) => {

@@ -23,9 +23,13 @@ and initial JavaScript budget are in [the web architecture](../architecture/web_
   [FullCalendar 6 CSP](https://legacy.fullcalendar.io/v6/content-security-policy) ·
   [FullCalendar 7 JavaScript migration guide](https://fullcalendar.io/docs/upgrading-from-v6-js)
 - 2026-12-19. The production calendar e2e detected two `style-src-elem` violations from the
-  existing shared Sonner 2.0.8 bundle. The requested zero-violation check requires loading its
-  exported stylesheet without its runtime injection. A change to shared toast packaging is
-  pending approval. The CSP in the test is the policy specified in web architecture §14.
+  existing shared Sonner 2.0.8 bundle. The owner approved a separate `pnpm patch` commit that
+  removes the runtime style injection and imports Sonner's exported same-origin stylesheet.
+  Test the login, Explore, activity, create, chat, notifications, settings, and calendar pages
+  and an RSVP toast under the policy in web architecture §14.
+- 2026-12-19. Extended production checks exposed Zod's runtime `eval` probe on form routes.
+  Configure the Web entry to use the existing non-JIT parser directly. The shared schemas and
+  validation rules stay the same. [Zod CSP configuration](https://zod.dev/compile#content-security-policy)
 
 ## Milestones
 
@@ -55,6 +59,8 @@ and initial JavaScript budget are in [the web architecture](../architecture/web_
 - [x] Resolve dependency approval and pin both versions.
 - [x] Implement event data, both exports, the route, and translations.
 - [x] Verify the calendar export field whitelist, RSVP access, and UID/SEQUENCE on PostgreSQL.
-- [x] Capture 16 review screenshots and check the production JavaScript budget.
-- [ ] Verify zero CSP violations on the production route.
-- [ ] Push the branch, open the PR, and verify PR CI.
+- [x] Capture 16 review screenshots and check the production JavaScript budget. Initial JS is
+  240.76 kB gzip. The lazy calendar JS chunk is 84.61 kB gzip and its CSS is 4.26 kB gzip.
+- [x] Verify zero CSP violations on all eight production routes and capture the styled RSVP toast.
+
+The review gate is the [GitHub Actions result for the task branch](https://github.com/aaronLeow99/cp2_project/actions?query=branch%3Aweb%2Ft-w5.04).
