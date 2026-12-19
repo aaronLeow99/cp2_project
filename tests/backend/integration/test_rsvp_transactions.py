@@ -1150,7 +1150,7 @@ def test_inv08_standard_reminder_worker_replays_and_checks_before_sending(
         {"id": schedule.activities[0]},
     )
     assert isinstance(scheduled_for, int)
-    notifications_service.enqueue_standard_reminder(
+    notifications_service.enqueue_reminder(
         job,
         schedule.activities[0],
         booking.id,
@@ -1177,7 +1177,7 @@ def test_inv08_standard_reminder_worker_replays_and_checks_before_sending(
         )
     elif outcome == "rescheduled":
         _move(schedule, 1, NOW + timedelta(hours=7))
-        notifications_service.enqueue_standard_reminder(
+        notifications_service.enqueue_reminder(
             job,
             schedule.activities[0],
             booking.id,
@@ -3674,3 +3674,68 @@ def test_poll_purge_removes_options_and_votes_with_the_chat(chat_schedule: Sched
     with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
         assert chat_service.purge_expired(session, NOW + timedelta(days=30, hours=5)) >= 1
     assert tuple(s.conn.execute(counts, {"a": s.activities[0]}).one()) == (0, 0, 0)
+
+
+def test_user_reminder_choices_start_from_defaults_and_follow_the_schedule(
+    schedule: Schedule,
+) -> None:
+    defaults_url = "/api/v1/users/me/settings"
+    first = schedule.client.patch(
+        defaults_url, headers=schedule.headers(1), json={"extra_reminder_offsets": [180, 30]}
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["extra_reminder_offsets"] == [30, 180]
+
+    booking = schedule.join(1, "choose-reminders")
+    url = f"/api/v1/rsvps/{booking.id}/reminders"
+
+    def choices() -> list[int]:
+        reply = schedule.client.get(
+            "/api/v1/users/me/rsvps",
+            headers=schedule.headers(1),
+            params={"activity_id": str(schedule.activities[0])},
+        )
+        assert reply.status_code == 200, reply.text
+        return cast(list[int], reply.json()["items"][0]["reminder_offsets"])
+
+    def jobs() -> dict[str, tuple[str, datetime]]:
+        rows = schedule.conn.execute(
+            text("""
+            SELECT idempotency_key, status, due_at FROM scheduled_tasks
+            WHERE rsvp_id = :id AND kind = 'user_reminder'
+        """),
+            {"id": booking.id},
+        )
+        return {row.idempotency_key: (row.status, row.due_at) for row in rows}
+
+    version_one = f"{booking.id}:user_reminder"
+    assert choices() == [30, 180]
+    assert jobs() == {
+        f"{version_one}:30:1": ("pending", NOW + timedelta(hours=3, minutes=30)),
+        f"{version_one}:180:1": ("pending", NOW + timedelta(hours=1)),
+    }
+    denied = schedule.client.put(url, headers=schedule.headers(2), json={"offsets": [60]})
+    assert denied.status_code == 404
+    for invalid in ([10], [30, 30], [30, "60"]):
+        assert (
+            schedule.client.put(
+                url, headers=schedule.headers(1), json={"offsets": invalid}
+            ).status_code
+            == 422
+        )
+    for _ in range(2):
+        reply = schedule.client.put(url, headers=schedule.headers(1), json={"offsets": [60]})
+        assert reply.status_code == 200 and reply.json() == {"offsets": [60]}
+    assert choices() == [60]
+    assert jobs()[f"{version_one}:60:1"] == ("pending", NOW + timedelta(hours=3))
+    assert jobs()[f"{version_one}:30:1"][0] == "cancelled"
+    assert jobs()[f"{version_one}:180:1"][0] == "cancelled"
+
+    _move(schedule, 1, NOW + timedelta(hours=6))
+    assert choices() == [60]
+    assert jobs()[f"{version_one}:60:1"][0] == "cancelled"
+    assert jobs()[f"{version_one}:60:2"] == ("pending", NOW + timedelta(hours=5))
+    response = schedule.client.put(url, headers=schedule.headers(1), json={"offsets": []})
+    assert response.status_code == 200 and choices() == []
+    assert all(status == "cancelled" for status, _ in jobs().values())
+    assert _reminder_rows(schedule, booking.id)[f"{booking.id}:t2_standard:2"][0] == "pending"

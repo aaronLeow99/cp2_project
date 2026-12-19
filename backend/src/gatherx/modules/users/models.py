@@ -6,11 +6,13 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     SmallInteger,
     String,
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gatherx.core.database import Base
@@ -109,6 +111,7 @@ class UserSettings(Base):
     theme: Mapped[str] = mapped_column(String(6), server_default="system")
     # Switches off the non-critical notification emails only (INV-24, ADR 0022).
     email_notifications: Mapped[bool] = mapped_column(server_default=text("true"))
+    extra_reminder_offsets: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default="{}")
 
 
 class UsernameHistory(Base):

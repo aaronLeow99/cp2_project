@@ -19,12 +19,18 @@ from gatherx.outbox.service import dispatch, purge_old_work
 def _scheduled_rsvp_job(claim: Claim) -> None:
     rsvp_id = UUID(str(claim.payload["rsvp_id"]))
     activity_id = UUID(str(claim.payload["activity_id"]))
-    key_rsvp, kind, version = claim.key.split(":")
+    key_rsvp, kind, *occurrence = claim.key.split(":")
     if UUID(key_rsvp) != rsvp_id or kind != claim.kind:
         raise ValueError("Unexpected scheduled task key")
+    if kind == "user_reminder":
+        offset, version = occurrence
+        offset_minutes = int(offset)
+    else:
+        (version,) = occurrence
+        offset_minutes = None
     if kind != "offer_expiry":
         # Reminder keys carry schedule_version; the RSVP version lives in its own column.
-        notifications_service.enqueue_standard_reminder(
+        notifications_service.enqueue_reminder(
             claim.id,
             activity_id,
             rsvp_id,
@@ -32,6 +38,7 @@ def _scheduled_rsvp_job(claim: Claim) -> None:
             kind,
             claim.correlation_id,
             schedule_version=int(version),
+            offset_minutes=offset_minutes,
         )
         return
     with Session(get_engine()) as session:

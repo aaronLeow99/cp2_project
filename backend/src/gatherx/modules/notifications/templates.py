@@ -153,16 +153,30 @@ _TEXT: dict[str, dict[str, tuple[str, str]]] = {
             '"{title}" bermula dalam masa 2 jam.\n\nMasa: {when}\n\nHalaman aktiviti: {link}',
         ),
     },
+    "user_reminder": {
+        "en": (
+            "Your reminder: {title}",
+            '"{title}" is coming up.\n\nWhen: {when}\n\nActivity page: {link}',
+        ),
+        "zh-CN": (
+            "你的自选提醒：{title}",
+            "“{title}”即将开始。\n\n时间：{when}\n\n活动页面：{link}",
+        ),
+        "ms": (
+            "Peringatan anda: {title}",
+            '"{title}" akan bermula tidak lama lagi.\n\nMasa: {when}\n\nHalaman aktiviti: {link}',
+        ),
+    },
 }
 
 # Added to the emails the setting can switch off, so the person knows where to do it.
 _OPTIONAL_FOOTER = {
     "en": "You can turn these emails off in Settings. Offers, cancellations, schedule changes "
-    "and reminders for activities you joined are always sent.",
-    "zh-CN": "你可以在设置中关闭这类邮件。你所参加活动的空位邀请、取消、时间或地点变更和提醒"
+    "and standard reminders for activities you joined are always sent.",
+    "zh-CN": "你可以在设置中关闭这类邮件。你所参加活动的空位邀请、取消、时间或地点变更和标准提醒"
     "始终会发送。",
     "ms": "Anda boleh mematikan e-mel ini dalam Tetapan. Tawaran, pembatalan, perubahan jadual "
-    "dan peringatan untuk aktiviti yang anda sertai sentiasa dihantar.",
+    "dan peringatan standard untuk aktiviti yang anda sertai sentiasa dihantar.",
 }
 
 

@@ -45,6 +45,11 @@ function backend(items: Record<string, unknown>[]) {
   let current = items;
   server.use(
     http.get("*/api/v1/users/me", () => HttpResponse.json(profile)),
+    http.get("*/api/v1/activities/:reference", ({ params }) =>
+      HttpResponse.json({
+        id: params.reference === "other" ? "activity-2" : "activity-1",
+      }),
+    ),
     http.get("*/api/v1/users/me/rsvps", ({ request }) => {
       calls.queries.push(new URL(request.url).search);
       return HttpResponse.json({ items: current, next_cursor: null });
@@ -130,12 +135,34 @@ describe("OfferPopup", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
-  it("is not shown on the offer page, which has its own card", async () => {
-    const calls = backend([rsvp()]);
-    renderPopup("/a/activity-1?offer=1");
-    await waitFor(() => expect(calls.queries).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+  it.each([
+    ["/a/SundayHike", "SundayHike"],
+    ["/a/SundayHike?offer=1", "SundayHike"],
+    ["/a/activity-1", "activity-1"],
+  ])("suppresses the current activity offer on %s", async (path, reference) => {
+    backend([rsvp()]);
+    const { client } = renderPopup(path);
+    await waitFor(() =>
+      expect(client.getQueryData(["private", profile.id, "activity", reference])).toEqual({
+        id: "activity-1",
+      }),
+    );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(sessionStorage.getItem("gatherx.offer-popup.closed")).toBeNull();
+  });
+
+  it("shows the offer on another activity even with the offer query", async () => {
+    backend([rsvp()]);
+    renderPopup("/a/other?offer=1");
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Sunday hike");
+  });
+
+  it("only shows other offers while the current activity page is open", async () => {
+    backend([rsvp(), rsvp({ id: "rsvp-2", activity_id: "activity-2", activity_title: "Futsal" })]);
+    renderPopup("/a/SundayHike");
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Futsal");
+    expect(dialog).not.toHaveTextContent("Sunday hike");
   });
 
   it("accepts with the RSVP's version and closes once the offer is taken", async () => {

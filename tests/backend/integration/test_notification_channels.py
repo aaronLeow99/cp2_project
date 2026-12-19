@@ -347,7 +347,7 @@ def test_no_email_or_calendar_file_carries_the_address_coordinates_or_a_cancella
         messages.append(
             service.email_message(row, rule, contact, activity, attach_ics=rule.attach_ics)
         )
-    assert len(messages) == 8 and sum(_calendar(m) is not None for m in messages) == 2
+    assert len(messages) == 9 and sum(_calendar(m) is not None for m in messages) == 2
     forbidden = [ADDRESS, "Jalan Rahsia", "Secret Court", "101.654321", "3.123456", "Burst pipe"]
     for message in messages:
         whole = message.as_string() + _body(message) + (_calendar(message) or "")
@@ -447,9 +447,32 @@ def test_an_unverified_address_or_an_inactive_account_gets_no_email(setup: Setup
 
 
 def _reminder(setup: Setup, kind: str = "t24_standard", schedule_version: int = 1) -> None:
-    service.enqueue_standard_reminder(
-        uuid4(), setup.activity, setup.rsvp, 1, kind, "req", schedule_version=schedule_version
+    service.enqueue_reminder(
+        uuid4(),
+        setup.activity,
+        setup.rsvp,
+        1,
+        kind,
+        "req",
+        schedule_version=schedule_version,
+        offset_minutes=180 if kind == "user_reminder" else None,
     )
+
+
+def _chosen_reminder(setup: Setup) -> None:
+    setup.sql(
+        "UPDATE activities SET time_range = tstzrange(now() + interval '90 minutes',"
+        " now() + interval '150 minutes') WHERE id = :id",
+        id=setup.activity,
+    )
+    setup.sql(
+        "INSERT INTO rsvp_reminders VALUES (:rsvp, 180)",
+        rsvp=setup.rsvp,
+    )
+
+
+def _clear_choice(setup: Setup) -> None:
+    setup.sql("DELETE FROM rsvp_reminders WHERE rsvp_id = :rsvp", rsvp=setup.rsvp)
 
 
 def test_a_current_reminder_is_sent_by_email_and_made_in_app(setup: Setup) -> None:
@@ -496,7 +519,7 @@ def _started(setup: Setup) -> None:
     )
 
 
-@pytest.mark.parametrize("kind", ["t24_standard", "t2_standard"])
+@pytest.mark.parametrize("kind", ["t24_standard", "t2_standard", "user_reminder"])
 @pytest.mark.parametrize(
     "change",
     [_change_time, _change_venue, _leave, _removed, _cancel_activity, _seat_lapsed, _started],
@@ -505,7 +528,9 @@ def _started(setup: Setup) -> None:
 def test_a_reminder_made_before_a_change_is_not_sent_after_it(
     setup: Setup, kind: str, change: Callable[[Setup], None]
 ) -> None:
-    if kind == "t2_standard":
+    if kind == "user_reminder":
+        _chosen_reminder(setup)
+    elif kind == "t2_standard":
         setup.sql(
             "UPDATE activities SET time_range = tstzrange(now() + interval '90 minutes',"
             " now() + interval '150 minutes') WHERE id = :id",
@@ -635,7 +660,12 @@ def test_the_email_setting_is_served_and_changed_through_the_settings_api(setup:
     assert setup.client.get(url, headers=headers).json()["email_notifications"] is True
     changed = setup.client.patch(url, headers=headers, json={"email_notifications": False})
     assert changed.status_code == 200
-    assert changed.json() == {"locale": "en", "theme": "system", "email_notifications": False}
+    assert changed.json() == {
+        "locale": "en",
+        "theme": "system",
+        "email_notifications": False,
+        "extra_reminder_offsets": [],
+    }
     other = setup.client.get(url, headers=setup.headers(setup.host)).json()
     assert other["email_notifications"] is True
     setup.client.patch(url, headers=headers, json={"theme": "dark"})
@@ -894,7 +924,7 @@ def test_each_new_in_app_row_queues_one_notification_created_and_a_repeat_queues
     # A reminder job that runs twice (the same job id) makes one row and one event as well.
     job = uuid4()
     for _ in range(2):
-        service.enqueue_standard_reminder(
+        service.enqueue_reminder(
             job, setup.activity, setup.rsvp, 1, "t24_standard", "req", schedule_version=1
         )
     assert len(setup.rows("in_app", "t24_standard")) == 1
@@ -1081,3 +1111,86 @@ def test_read_all_marks_only_the_callers_rows_made_up_to_now(setup: Setup) -> No
     items = {item["kind"]: item["read_at"] for item in _inbox(setup)["items"]}
     assert items["rsvp_confirmed"] is not None and items["rsvp_expired"] is None
     assert _inbox(setup, setup.host)["unread_count"] == 1
+
+
+@pytest.mark.parametrize("deselect", [True, False])
+def test_user_reminder_email_rechecks_the_selection_and_preference(
+    setup: Setup, deselect: bool
+) -> None:
+    _chosen_reminder(setup)
+    reminder_id = uuid4()
+    for _ in range(2):
+        service.enqueue_reminder(
+            reminder_id,
+            setup.activity,
+            setup.rsvp,
+            1,
+            "user_reminder",
+            "req",
+            schedule_version=1,
+            offset_minutes=180,
+        )
+    rows = setup.rows(kind="user_reminder")
+    assert sorted((row.channel, row.reminder_offset_minutes) for row in rows) == [
+        ("email", 180),
+        ("in_app", 180),
+    ]
+    if deselect:
+        _clear_choice(setup)
+        _reminder(setup, "user_reminder")
+        assert len(setup.rows(kind="user_reminder")) == 2
+    else:
+        setup.sql(
+            "INSERT INTO user_settings (user_id, email_notifications) VALUES (:user, false)",
+            user=setup.guest,
+        )
+    assert setup.drain() == 1 and setup.sent == []
+    assert setup.status(setup.rows("email", "user_reminder")[0]) == (
+        "cancelled",
+        "stale" if deselect else "email_opt_out",
+    )
+
+
+def test_inbox_reminders_are_filtered_before_pagination(setup: Setup) -> None:
+    _chosen_reminder(setup)
+    _reminder(setup, "user_reminder")
+    _reminder(setup)
+    setup.event("confirmed", "join")
+    url = "/api/v1/notifications"
+    reply = setup.client.get(
+        url, headers=setup.headers(setup.guest), params={"limit": 1, "reminders_only": True}
+    )
+    assert reply.status_code == 200, reply.text
+    page = reply.json()
+    assert page["unread_count"] == 3
+    assert len(page["items"]) == 1 and page["next_cursor"]
+    next_page = setup.client.get(
+        url,
+        headers=setup.headers(setup.guest),
+        params={"limit": 1, "reminders_only": True, "cursor": page["next_cursor"]},
+    ).json()
+    assert {page["items"][0]["kind"], next_page["items"][0]["kind"]} == {
+        "user_reminder",
+        "t24_standard",
+    }
+    assert next_page["next_cursor"] is None
+
+
+def test_user_reminder_runs_through_the_scheduled_worker(setup: Setup) -> None:
+    _chosen_reminder(setup)
+    setup.sql(
+        """
+        INSERT INTO scheduled_tasks
+            (id, kind, activity_id, rsvp_id, rsvp_version, due_at, idempotency_key)
+        VALUES (gen_random_uuid(), 'user_reminder', :activity, :rsvp, 1,
+                now() - interval '1 minute', :key)
+        """,
+        activity=setup.activity,
+        rsvp=setup.rsvp,
+        key=f"{setup.rsvp}:user_reminder:180:1",
+    )
+    assert dispatch.drain_scheduled() == 1
+    assert dispatch.drain_scheduled() == 0
+    assert [row.reminder_offset_minutes for row in setup.rows("in_app", "user_reminder")] == [180]
+    assert setup.drain() == 1 and len(setup.sent) == 1
+    assert str(setup.sent[0]["Subject"]).startswith("Your reminder:")

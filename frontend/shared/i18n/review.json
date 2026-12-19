@@ -717,6 +717,8 @@
     "t24_standard.subject",
     "t2_standard.body",
     "t2_standard.subject",
+    "user_reminder.body",
+    "user_reminder.subject",
     "venue_changed.body",
     "venue_changed.subject"
   ]

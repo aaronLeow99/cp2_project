@@ -15,9 +15,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). W4 is done (T-W4.05 polls, PRs #30 and #31; the real-stack exit run,
-  PR #32). T-W5.01 is done (PRs #33 and #34). Now [T-W5.02 notification center](docs/plans/t-w5.02.md):
-  PR 1 (backend: list, read, read-all, `notification.created`) is merged (PR #35); PR 2 (web: the
-  list, the bell count, the offer popup) is in review. Next: T-W5.03.
+  PR #32). T-W5.01 is done (PRs #33 and #34). T-W5.02 is done (PRs #35 and #36).
+  [T-W5.03 user-selected reminders](docs/plans/t-w5.03.md) is in review for the backend; the web
+  interface follows in its own PR.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -181,7 +181,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 done | W4 exit done
-W5 calendar     T-W5.01 done | T-W5.02 PR 2 review | T-W5.03 todo | T-W5.04 todo
+W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 PR 1 review | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
@@ -270,7 +270,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-18 | T-W4.03 follow-up | Late chat notices dropped after purge or cancellation, dispatcher woken after commit, chat list skips gear renames, AGENTS.md points at 3.15 | Owner review, then T-W4.04 plan
 2026-12-18 | Chat sender names | Messages carry sender_name and sender_is_organiser (two queries for any page), cancellation notice wakes the dispatcher after commit, UI align 2 marked done. 446 backend tests | Owner review, then T-W4.04
 2026-12-18 | T-W4.04 | Chat UI: list, room (virtuoso, pending and failed sends, live catch-up, read-through), four notices, details panel, nav dot, three languages. 557 Web unit tests, 231.74 kB gzip | Merged in PR #29, then T-W4.05
 2026-12-18 | T-W4.05 PR 1 | Polls API (0028): create, vote, change, withdraw; a vote counts only while its voter holds a seat (read time and the rsvp.updated consumer); chat.poll_updated with revision. 465 backend tests, 557 Web unit tests unchanged | Merged in PR #30, then PR 2 (web)
@@ -279,5 +278,6 @@ date       | task    | result                                                   
 2026-12-19 | T-W5.01 PR 1 | Email and in-app channels (0029), one rules table, stale checks before sending, `.ics` builder, 90-day retention with research snapshots, `email_notifications` setting, sign-up language. Deep links, not one-click tokens (ADR 0022). 555 backend tests (465 before) | Merged in PR #33, then T-W5.01 PR 2
 2026-12-19 | T-W5.01 PR 2 | Web: `?offer=1` card (sign in first, Accept only on the button, one generic notice otherwise), Notifications section with the email switch, sign-up sends the page language; W4 real-stack spec now waits for the live sockets instead of racing them; W8.06 acceptance: delete all research snapshots at study end. 607 Web unit tests, 233.57 kB gzip | Merged in PR #34, then T-W5.02
 2026-12-19 | T-W5.02 PR 1 | Notification center API: `GET /notifications` (in-app only, no snapshots, keyset pages, unread count, open-offer deadline read now), read one, read all; `notification.created` queued with each new in-app row, published after commit to that user's tabs only (also after losing the room); index 0030. No archive, no read event (owner) | Merged in PR #35, then PR 2 (web)
-2026-12-19 | T-W5.02 PR 2 | Web: `/notifications` (All and Unread in the URL, rows written from the kind, Accept on an open offer, mark one or all read), bell count on the nav (9+), offer pop-up after the first screen (closed state in sessionStorage only), the bar leaves out Accept while the `?offer=1` card shows; reads again on focus, reconnect and `notification.created`. 626 Web unit tests, 235.40 kB gzip; W3, W4 and a new W5 real-stack spec pass | Owner review, then T-W5.03
+2026-12-19 | T-W5.02 PR 2 | Web: `/notifications` (All and Unread in the URL, rows written from the kind, Accept on an open offer, mark one or all read), bell count on the nav (9+), offer pop-up after the first screen (closed state in sessionStorage only), the bar leaves out Accept while the `?offer=1` card shows; reads again on focus, reconnect and `notification.created`. 626 Web unit tests, 235.40 kB gzip; W3, W4 and a new W5 real-stack spec pass | Merged in PR #36, then T-W5.03
+2026-12-19 | T-W5.03 PR 1 | Suppress offer popup on its activity page; reminder selection, defaults, scheduling, optional email and reminder inbox pages (0031) | Owner review, then T-W5.03 PR 2
 ```

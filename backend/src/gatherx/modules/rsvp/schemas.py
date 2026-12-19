@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from gatherx.core.reminders import ReminderOffsets
+
 # Re-exported: other packages read RsvpStatus from this public file, not from state_machine.
 from gatherx.modules.rsvp.state_machine import RsvpStatus as RsvpStatus
 
@@ -44,7 +46,13 @@ class RsvpView(BaseModel):
     offer_expires_at: datetime | None
 
 
+class ReminderSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    offsets: ReminderOffsets
+
+
 class PersonalRsvp(RsvpView):
+    reminder_offsets: ReminderOffsets = Field(default_factory=list)
     activity_title: str
     activity_starts_at: datetime
 

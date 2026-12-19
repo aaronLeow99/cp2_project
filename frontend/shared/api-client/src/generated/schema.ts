@@ -759,6 +759,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rsvps/{rsvp_id}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Reminders
+         * @description Replace the caller's extra reminders for a confirmed upcoming RSVP.
+         */
+        put: operations["set_reminders_api_v1_rsvps__rsvp_id__reminders_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/share/activity/{slug}": {
         parameters: {
             query?: never;
@@ -1839,6 +1859,8 @@ export interface components {
              * Format: date-time
              */
             queued_at: string;
+            /** Reminder Offsets */
+            reminder_offsets?: (30 | 60 | 180)[];
             status: components["schemas"]["RsvpStatus"];
             /** Version */
             version: number;
@@ -2069,6 +2091,11 @@ export interface components {
              */
             status: "accepted";
         };
+        /** ReminderSelection */
+        ReminderSelection: {
+            /** Offsets */
+            offsets: (30 | 60 | 180)[];
+        };
         /**
          * Role
          * @enum {string}
@@ -2161,6 +2188,8 @@ export interface components {
              * @default true
              */
             email_notifications: boolean;
+            /** Extra Reminder Offsets */
+            extra_reminder_offsets?: (30 | 60 | 180)[];
             locale: components["schemas"]["Locale"] | null;
             theme: components["schemas"]["Theme"];
         };
@@ -2171,6 +2200,8 @@ export interface components {
         SettingsPatch: {
             /** Email Notifications */
             email_notifications?: boolean | null;
+            /** Extra Reminder Offsets */
+            extra_reminder_offsets?: (30 | 60 | 180)[] | null;
             locale?: components["schemas"]["Locale"] | null;
             theme?: components["schemas"]["Theme"] | null;
         };
@@ -5582,6 +5613,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string | null;
+                reminders_only?: boolean;
             };
             header?: never;
             path?: never;
@@ -5941,6 +5973,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RsvpView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    set_reminders_api_v1_rsvps__rsvp_id__reminders_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rsvp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSelection"];
                 };
             };
             /** @description Unauthorized */

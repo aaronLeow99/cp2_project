@@ -26,10 +26,11 @@ def list_notifications(
     response: Response,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     cursor: UUID | None = None,
+    reminders_only: bool = False,
 ) -> NotificationPage:
     """The caller's in-app notifications, newest first, with the unread count (T-W5.02)."""
     response.headers["Cache-Control"] = "no-store"
-    return service.inbox(session, user_id, cursor, limit)
+    return service.inbox(session, user_id, cursor, limit, reminders_only=reminders_only)
 
 
 @router.post(

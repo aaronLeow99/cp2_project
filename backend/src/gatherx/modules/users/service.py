@@ -348,6 +348,12 @@ def patch_profile(session: Session, user_id: UUID, patch: ProfilePatch) -> Profi
         raise
 
 
+def reminder_defaults(session: Session, user_id: UUID) -> list[int]:
+    """The account's default offsets for a newly confirmed booking."""
+    row = repository.read_settings(session, user_id)
+    return sorted(set(row.extra_reminder_offsets)) if row else []
+
+
 def get_settings(session: Session, user_id: UUID) -> Settings:
     with session.begin():
         _active_user(session, user_id)

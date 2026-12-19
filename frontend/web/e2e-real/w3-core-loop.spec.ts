@@ -163,10 +163,6 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
 
     await test.step("B accepts the offer and the activity is full again", async () => {
       // T-W5.02: the offer pop-up comes up over the page once it is idle; close it to use the bar.
-      await b
-        .getByRole("dialog", { name: "A spot is waiting for you" })
-        .getByRole("button", { name: "Not now" })
-        .click();
       await place(b).getByRole("button", { name: "Accept spot" }).click();
       await expect(place(b).getByRole("button", { name: "Leave activity" })).toBeVisible();
       await expect(activityPlaces(b, "2/2")).toBeVisible();

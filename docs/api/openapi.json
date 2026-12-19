@@ -2197,6 +2197,19 @@
             "title": "Queued At",
             "type": "string"
           },
+          "reminder_offsets": {
+            "items": {
+              "enum": [
+                30,
+                60,
+                180
+              ],
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "title": "Reminder Offsets",
+            "type": "array"
+          },
           "status": {
             "$ref": "#/components/schemas/RsvpStatus"
           },
@@ -2810,6 +2823,29 @@
         "title": "RegistrationAccepted",
         "type": "object"
       },
+      "ReminderSelection": {
+        "additionalProperties": false,
+        "properties": {
+          "offsets": {
+            "items": {
+              "enum": [
+                30,
+                60,
+                180
+              ],
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "title": "Offsets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "offsets"
+        ],
+        "title": "ReminderSelection",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "participant",
@@ -3012,6 +3048,18 @@
             "title": "Email Notifications",
             "type": "boolean"
           },
+          "extra_reminder_offsets": {
+            "items": {
+              "enum": [
+                30,
+                60,
+                180
+              ],
+              "type": "integer"
+            },
+            "title": "Extra Reminder Offsets",
+            "type": "array"
+          },
           "locale": {
             "anyOf": [
               {
@@ -3047,6 +3095,26 @@
               }
             ],
             "title": "Email Notifications"
+          },
+          "extra_reminder_offsets": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    30,
+                    60,
+                    180
+                  ],
+                  "type": "integer"
+                },
+                "maxItems": 3,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra Reminder Offsets"
           },
           "locale": {
             "anyOf": [
@@ -8234,6 +8302,16 @@
               ],
               "title": "Cursor"
             }
+          },
+          {
+            "in": "query",
+            "name": "reminders_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Reminders Only",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -8767,6 +8845,115 @@
           }
         ],
         "summary": "Cancel Rsvp",
+        "tags": [
+          "rsvp"
+        ]
+      }
+    },
+    "/api/v1/rsvps/{rsvp_id}/reminders": {
+      "put": {
+        "description": "Replace the caller's extra reminders for a confirmed upcoming RSVP.",
+        "operationId": "set_reminders_api_v1_rsvps__rsvp_id__reminders_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rsvp_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rsvp Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderSelection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Reminders",
         "tags": [
           "rsvp"
         ]

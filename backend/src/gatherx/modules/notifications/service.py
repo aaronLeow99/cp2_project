@@ -16,7 +16,7 @@ from gatherx.modules.notifications.exceptions import (
     NotificationNotFound,
 )
 from gatherx.modules.notifications.models import Notification
-from gatherx.modules.notifications.rules import RULES, Rule, kind_for_update
+from gatherx.modules.notifications.rules import REMINDER_KINDS, RULES, Rule, kind_for_update
 from gatherx.modules.notifications.schemas import (
     NotificationActivity,
     NotificationItem,
@@ -72,6 +72,7 @@ def _enqueue_for_user(
     *,
     version: int | None = None,
     schedule_version: int | None = None,
+    offset_minutes: int | None = None,
 ) -> None:
     """One row per channel the kind's rule names (and per device for push), idempotently."""
     rule = RULES[kind]
@@ -95,6 +96,7 @@ def _enqueue_for_user(
             generation=generation,
             rsvp_version=version,
             schedule_version=schedule_version,
+            reminder_offset_minutes=offset_minutes,
         )
 
     if "push" in rule.channels:
@@ -105,7 +107,7 @@ def _enqueue_for_user(
             add(channel, f"{base}:{channel}{suffix}")
 
 
-def enqueue_standard_reminder(
+def enqueue_reminder(
     job_id: UUID,
     activity_id: UUID,
     rsvp_id: UUID,
@@ -114,9 +116,18 @@ def enqueue_standard_reminder(
     request_id: str,
     *,
     schedule_version: int,
+    offset_minutes: int | None = None,
 ) -> None:
     with Session(get_engine()) as session, session.begin():
-        user_id = reminder_recipient(session, activity_id, rsvp_id, version, kind, schedule_version)
+        user_id = reminder_recipient(
+            session,
+            activity_id,
+            rsvp_id,
+            version,
+            kind,
+            schedule_version,
+            offset_minutes=offset_minutes,
+        )
         if user_id is not None:
             _enqueue_for_user(
                 session,
@@ -128,6 +139,7 @@ def enqueue_standard_reminder(
                 request_id,
                 version=version,
                 schedule_version=schedule_version,
+                offset_minutes=offset_minutes,
             )
 
 
@@ -145,7 +157,13 @@ def _current(session: Session, row: Notification) -> bool:
         if row.schedule_version is None:
             return False
         holder = reminder_recipient(
-            session, row.activity_id, row.rsvp_id, row.rsvp_version, row.kind, row.schedule_version
+            session,
+            row.activity_id,
+            row.rsvp_id,
+            row.rsvp_version,
+            row.kind,
+            row.schedule_version,
+            offset_minutes=row.reminder_offset_minutes,
         )
     else:
         status = "offered" if rule.stale_check == "offer" else "confirmed"
@@ -379,7 +397,14 @@ def forget_snapshots(session: Session, user_id: UUID) -> None:
     repository.delete_snapshots(session, user_id)
 
 
-def inbox(session: Session, user_id: UUID, cursor: UUID | None, limit: int) -> NotificationPage:
+def inbox(
+    session: Session,
+    user_id: UUID,
+    cursor: UUID | None,
+    limit: int,
+    *,
+    reminders_only: bool = False,
+) -> NotificationPage:
     """`GET /notifications`: the user's in-app rows, newest first, never research snapshots.
 
     The text is the client's, from `kind`; this adds what the activity is and, for an offer that
@@ -391,7 +416,9 @@ def inbox(session: Session, user_id: UUID, cursor: UUID | None, limit: int) -> N
             after = repository.inbox_position(session, user_id, cursor)
             if after is None:
                 raise InvalidNotificationCursor
-        rows = repository.inbox_page(session, user_id, after, limit + 1)
+        rows = repository.inbox_page(
+            session, user_id, after, limit + 1, kinds=REMINDER_KINDS if reminders_only else None
+        )
         more = len(rows) > limit
         rows = rows[:limit]
         found = activities.notice_activities(session, [row.activity_id for row in rows])
