@@ -1,4 +1,4 @@
-import type { RealtimeEvent } from "@gatherx/schemas";
+import type { RealtimeEvent } from "../../lib/schemas";
 import type { QueryClient } from "@tanstack/react-query";
 import { isCurrentAccount } from "../auth/session-cache";
 import { getSocketTicket } from "./api";

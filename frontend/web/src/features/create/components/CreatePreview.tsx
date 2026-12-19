@@ -1,5 +1,5 @@
 import { matchLocale } from "@gatherx/i18n";
-import { activityTimes, feeMinorUnits, type CreateValues } from "@gatherx/schemas";
+import { activityTimes, feeMinorUnits, type CreateValues } from "../../../lib/schemas";
 import { createElement } from "react";
 import { categoryIcon, coverClasses } from "../../../components/common/category-visual";
 import { cn } from "../../../lib/cn";

@@ -13,8 +13,9 @@ import {
   schemaMessages,
   signInBody,
   signInSchema,
-} from "@gatherx/schemas";
+} from "./schemas";
 import { describe, expect, it } from "vitest";
+import { config } from "zod/v4/core";
 
 const sources = import.meta.glob<string>("../../../shared/schemas/src/**/*.ts", {
   query: "?raw",
@@ -33,6 +34,11 @@ function errors(result: {
 }
 
 describe("shared form schemas", () => {
+  it("sets Zod to jitless before the schemas are built (the Web CSP blocks code generation)", () => {
+    expect(config().jitless).toBe(true);
+    expect(registerSchema.def).toBeDefined();
+  });
+
   it("uses only existing English keys as messages", () => {
     const english = localeEntries(defaultLocale);
     for (const key of Object.values(schemaMessages)) {

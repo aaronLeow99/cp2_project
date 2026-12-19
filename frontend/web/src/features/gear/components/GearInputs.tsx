@@ -1,4 +1,4 @@
-import { gearLabel, gearListIssue, type GearInput, type GearKind } from "@gatherx/schemas";
+import { gearLabel, gearListIssue, type GearInput, type GearKind } from "../../../lib/schemas";
 import { useId, useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";

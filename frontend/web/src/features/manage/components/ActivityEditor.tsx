@@ -1,5 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { activityTimes, createSchema, feeMinorUnits, type CreateValues } from "@gatherx/schemas";
+import {
+  activityTimes,
+  createSchema,
+  feeMinorUnits,
+  type CreateValues,
+} from "../../../lib/schemas";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";

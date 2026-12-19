@@ -1,4 +1,4 @@
-import { CREATE_LIMITS, type CreateValues } from "@gatherx/schemas";
+import { CREATE_LIMITS, type CreateValues } from "../../../lib/schemas";
 import type { ReactNode } from "react";
 import { useWatch, type FieldPath, type UseFormReturn } from "react-hook-form";
 import { FieldError } from "../../../components/ui/field-error";

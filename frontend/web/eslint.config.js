@@ -52,6 +52,11 @@ const IMPORTS = {
     message:
       "Importing frontend/mobile is banned. Root cause: the Android app is frozen and will be rebuilt from the web. Fix: put shared code in frontend/shared (schemas, i18n) or in the web app.",
   }),
+  sharedSchemas: /** @type {Pattern} */ ({
+    group: ["@gatherx/schemas"],
+    message:
+      "Import the shared schemas through src/lib/schemas.ts. Root cause: the Web CSP needs Zod set to jitless before any schema is built, and that setting lives in src/lib/zod-config.ts, which only src/lib/schemas.ts loads first. A direct import can build a schema before it runs. Fix: import from the relative path to src/lib/schemas.",
+  }),
   apiClient: /** @type {Pattern} */ ({
     group: ["@gatherx/api-client"],
     message:
@@ -218,6 +223,7 @@ export default defineConfig(
     allowApiClient: true,
   }),
   ...checked(["src/app/providers.tsx"], { skip: ["queryClient"] }),
+  ...checked(["src/lib/schemas.ts"], { skip: ["sharedSchemas"], layer: LAYERS["src/lib/**"] }),
   {
     files: ["src/features/*/api.ts", "src/lib/time.ts", "src/lib/format*.ts", "src/**/schemas*.ts"],
     rules: { "no-restricted-globals": ["error", ...BROWSER_GLOBALS] },
