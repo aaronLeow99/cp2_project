@@ -143,6 +143,47 @@ Exit: two browsers exchange messages under 1 s; 30 s offline then reconnect show
 Leave frees the seat and the waitlisted user gets the offer. One member starts a poll, the other
 votes and changes the vote, counts update live in both browsers.
 
+### W4 exit run (real stack)
+
+`frontend/web/e2e-real/w4-chat-polls.spec.ts` runs the exit above on the real API, PostgreSQL and
+Redis, as `e2e-real/w3-core-loop.spec.ts` does for W3. Set the environment as in
+[T-W3.06](t-w3.06.md) ("Run the local browser exit") with a disposable loopback database named
+`gatherx_w4_exit_*` (the fixture also accepts `gatherx_w3_exit_*` and refuses any other name), then
+run the migrations and the API on 127.0.0.1:8000 and start Playwright:
+
+```sh
+pnpm --filter web exec playwright test --config playwright.real.config.ts e2e-real/w4-chat-polls.spec.ts
+```
+
+No Celery worker runs. Chat messages, notices, poll counts and the RSVP consumer all go through the
+outbox, so the test runs `python tests/e2e/w3_fixtures.py drain-outbox` after each action, as W3
+runs `drain-email`. The command drains until the outbox is empty and prints how many events it
+handled. Email and push stay queued. The "under 1 s" is counted from the end of that command to the
+text appearing in the other browser. Re-run the W3 spec after it (it needs Mailpit with relay off)
+and `make test-backend`.
+
+Three people: the host, A and B (the fixture accounts keep their W3 names). The run:
+
+1. The host publishes an activity with two places and takes one.
+2. A joins; B joins the waitlist and cannot open the chat.
+3. The host and A talk in the room. Markup shows as typed, and nothing arrives before the drain.
+4. The host moves the end time. The notice reaches A's list (a dot on the Chat link, the preview and
+   an unread count of 1) and then A's room.
+5. The host starts a poll that ends before the activity. A votes, changes the vote and withdraws;
+   the host sees each count change, and the typed `<i>` stays text.
+6. A and the host vote. Both rooms show two votes.
+7. A leaves. A's vote disappears from the host's count; B gets the offer, accepts, reads the room
+   and votes.
+8. B goes offline for 30 seconds. The host sends a message and changes the vote. Nothing reaches
+   B while offline; after reconnecting B has the message and the right counts.
+9. The host cancels with a reason. B's room shows the notice and the reason, no message box, a
+   closed poll with the counts it had, and the API refuses a send and a vote with
+   `CHAT_READ_ONLY`.
+10. B reads the list and the room again and sees the same state.
+
+The check on real phones is not part of this run (PLAN.md, W4 wrap-up note: Android, at the start of
+A1).
+
 ## W5 Calendar and notifications (1.5 weeks)
 
 | ID | Task | Reuse | Acceptance |

@@ -15,7 +15,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Current focus
 
 - Track: Web (ADR 0010). [T-W4.05 group polls](docs/plans/t-w4.05.md): PR 1 (backend) is merged
-  (PR #30); PR 2 (web) is in review. Next: the W4 exit.
+  (PR #30); PR 2 (web) is merged (PR #31). The W4 exit is in review: a real-stack run of chat and
+  polls (web roadmap, W4 exit run). Next: W5.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -25,9 +26,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 | ID | Decision | Status |
 |---|---|---|
-| D-01 | RQ2 x RQ3 2x2 factorial randomisation (§14) | pending supervisor |
-| D-02 | Attendance labels with `unknown` and organiser verification (§7.3) | pending supervisor |
-| D-03 | Pilot framed as feasibility study; effect sizes with CIs (§14.4) | pending supervisor |
+| D-01 | RQ2 x RQ3 2x2 factorial randomisation (§14) | confirmed with the supervisor (T-0.01, owner-marked done) |
+| D-02 | Attendance labels with `unknown` and organiser verification (§7.3) | confirmed with the supervisor (T-0.01, owner-marked done) |
+| D-03 | Pilot framed as feasibility study; effect sizes with CIs (§14.4) | confirmed with the supervisor (T-0.01, owner-marked done) |
 | D-04 | Hosting: Oracle Always Free vs student credit vs local server | pending |
 | D-05 | Ethics approval route and timeline | pending |
 | D-06 | Primary metric per RQ, fixed before pilot (§14.3) | pending |
@@ -61,14 +62,32 @@ Status board for GatherX. Agents read it at session start and update it at task 
   web roadmap's task acceptance criteria.
 
 - T-W4.04 follow-ups: the phone composer follows the visual viewport (`--chat-vh`), checked in
-  desktop Chromium only, so check it on a real iPhone and Android before the pilot. The room asks for
+  desktop Chromium only; the real Android check is the W4 wrap-up note below (no iPhone, owner,
+  2026-12-19). The room asks for
   the activity detail whenever it opens (strip, details panel and Leave need it), not only for a
   cancelled chat; only the reason is limited to a cancelled, read-only room. The nav dot reads the
   first 50 chats. The shell now keeps the `/ws/me` socket open on every signed-in page.
-- W4 wrap-up (owner, 2026-12-18): check the chat composer's position with the keyboard open on a
-  real iPhone and a real Android phone, and write down the steps for opening the local site from a
-  phone on the same Wi-Fi, without installing anything globally. Put the steps in the W4 exit PR,
-  not in a new document.
+- W4 wrap-up, real phone (owner, 2026-12-19): postponed to the start of A1 (Android unfrozen), to be
+  done with the rest of A1's first checks. Android only, no iPhone. Method: an Android Studio
+  emulator or a USB-connected Android phone; run `adb reverse tcp:5173 tcp:5173` and open
+  `http://localhost:5173` in the phone's Chrome. Chrome treats localhost as a secure origin, so the
+  `__Host-` cookies work, `WEB_ORIGIN` stays `http://localhost:5173`, and nothing needs HTTPS or a
+  firewall change. Run the API and Vite as in the web roadmap's W4 exit run, and use a second
+  signed-in browser on the PC as the other member. Check and record (device, Android and Chrome
+  versions, pass or fail, a screenshot each; a failure goes to Known issues):
+  - Composer: with the keyboard open the box and Send are above it, with the header and the last
+    message in view; the box grows to about 120 px and stops; Enter on the keyboard and the Send
+    button both send; closing the keyboard restores the layout; rotating keeps it right; the
+    Android back gesture goes from the room to the list.
+  - Phone room: the bottom bar shows in the list, is gone in the room, and does not return when
+    the keyboard opens.
+  - Poll card: readable from 360 to 430 px wide, long options wrap, each option is easy to tap;
+    voting, changing and withdrawing work; counts follow a second account live; a closed poll and
+    a read-only chat show it frozen; look at zh-CN, ms and dark mode once.
+  - Poll dialog: with the keyboard open the Start poll button can still be reached; adding and
+    removing options, the deadline choices, the error messages and closing (focus returns to the
+    button) work.
+  - TalkBack: the options are read as a group named by the question, and each count as "N votes".
 - T-W4.05 (backend): a poll that ends in the seconds between a member's seat ending and the
   worker running keeps that member's vote (an ended poll is no longer changed); fixing it needs the
   seat-end time in the `rsvp.updated` payload. `make lint-backend` reports one mypy error on this
@@ -78,8 +97,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
   `rsvp.gear_seats`. Their names say gear, but they are the shared member rule (the activity row
   lock, its status and end, and the live seats with their start), so a name without gear would be
   honest. Not part of T-W4.05.
-- T-W4.05 (web): the poll card shows the deadline with the same time helper as every message, so
-  zh-CN reads "下午 9:00" where a 24-hour clock may be expected.
 - T-W3.02 follow-up: "Open chat" joins the member bar in W4. The toast chunk (sonner,
   10.31 kB gzip) loads lazily after the first screen.
 
@@ -162,7 +179,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ## Web track (detail: docs/plans/web-roadmap.md)
 
 ```
-W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 PR 1 (backend) done, PR 2 (web) review
+W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 done | W4 exit review
 W5 calendar     T-W5.01 todo | T-W5.02 todo | T-W5.03 todo | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
@@ -252,7 +269,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-18 | T-W3.07 | Atomic gear creation, private ticks and exclusive claims, claimant rename receipt, cleanup and W3 real-stack extension (0025) | Merged in PR #22, then W4
 2026-12-18 | T-W4.01 | REST chat (0026), live RSVP permissions, unread boundary, cancellation notice, throttling and bounded purge; W3 real stack passed | Merged in PR #23, then T-W4.02
 2026-12-18 | T-W4.02 | WebSocket tickets, cross-process events, immediate revocation and shared read/mute locks. W3 real stack and portable Nginx passed | Merged in PR #24, then UI align 2
 2026-12-18 | UI align 2 | Refined Mono changes for C03, C05, C07, C08, C10, C12 and C13. Archived completed Web track work; 229.32 kB initial JS gzip | Owner review, then T-W4.03
@@ -261,5 +277,6 @@ date       | task    | result                                                   
 2026-12-18 | Chat sender names | Messages carry sender_name and sender_is_organiser (two queries for any page), cancellation notice wakes the dispatcher after commit, UI align 2 marked done. 446 backend tests | Owner review, then T-W4.04
 2026-12-18 | T-W4.04 | Chat UI: list, room (virtuoso, pending and failed sends, live catch-up, read-through), four notices, details panel, nav dot, three languages. 557 Web unit tests, 231.74 kB gzip | Merged in PR #29, then T-W4.05
 2026-12-18 | T-W4.05 PR 1 | Polls API (0028): create, vote, change, withdraw; a vote counts only while its voter holds a seat (read time and the rsvp.updated consumer); chat.poll_updated with revision. 465 backend tests, 557 Web unit tests unchanged | Merged in PR #30, then PR 2 (web)
-2026-12-18 | T-W4.05 PR 2 | Polls on the Web: PollCard (radio group, count text plus bar, withdraw, deadline in Malaysia time, reads the room again at the deadline), PollDialog with presets, composer entry, list preview, chat.poll_updated by revision; en, zh-CN, ms. 595 Web unit tests, 232.78 kB gzip | PR 2 in review, then the W4 exit
+2026-12-18 | T-W4.05 PR 2 | Polls on the Web: PollCard (radio group, count text plus bar, withdraw, deadline in Malaysia time, reads the room again at the deadline), PollDialog with presets, composer entry, list preview, chat.poll_updated by revision; en, zh-CN, ms. 595 Web unit tests, 232.78 kB gzip | Merged in PR #31, then the W4 exit
+2026-12-19 | W4 exit | Real-stack run of chat and polls on the real API: two members, notices, vote changes, leave and offer, 30 s offline, cancel. `drain-outbox` fixture; the phone check moved to A1 (Android only) | W4 exit in review, then W5
 ```
