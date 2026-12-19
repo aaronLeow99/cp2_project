@@ -7,3 +7,5 @@ strictPeerDependencies: true
 shellEmulator: true
 allowBuilds:
   esbuild@0.28.2: true
+patchedDependencies:
+  sonner@2.0.8: patches/sonner@2.0.8.patch

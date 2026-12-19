@@ -2,6 +2,7 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { toast, Toaster as Sonner } from "sonner";
 import { cn } from "../../lib/cn";
 import { useAppTranslation } from "../../lib/i18n";
+import "sonner/dist/styles.css";
 
 /**
  * Toasts (ui-spec: errors use a toast with role="alert"), on sonner (web_architecture section 2).

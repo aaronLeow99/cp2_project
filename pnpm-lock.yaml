@@ -181,6 +181,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  sonner@2.0.8: 4518fcaccd3ee00bd8fc8fd14b7cc5f143361bd0568416ed70e80da54c45892d
+
 importers:
 
   .: {}
@@ -349,7 +352,7 @@ importers:
         version: 4.18.27(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
       sonner:
         specifier: 2.0.8
-        version: 2.0.8(@types/react@19.2.18)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+        version: 2.0.8(patch_hash=4518fcaccd3ee00bd8fc8fd14b7cc5f143361bd0568416ed70e80da54c45892d)(@types/react@19.2.18)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
       tailwind-merge:
         specifier: 3.7.3
         version: 3.7.3
@@ -10167,7 +10170,7 @@ snapshots:
 
   slugify@1.6.9: {}
 
-  sonner@2.0.8(@types/react@19.2.18)(react-dom@19.2.9(react@19.2.9))(react@19.2.9):
+  sonner@2.0.8(patch_hash=4518fcaccd3ee00bd8fc8fd14b7cc5f143361bd0568416ed70e80da54c45892d)(@types/react@19.2.18)(react-dom@19.2.9(react@19.2.9))(react@19.2.9):
     dependencies:
       react: 19.2.9
       react-dom: 19.2.9(react@19.2.9)
