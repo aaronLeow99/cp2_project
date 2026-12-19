@@ -22,8 +22,8 @@ table two more channels, `email` and `in_app`. Push stays as it is until the And
    the sender read it; no other code decides these things. A test keeps the critical kinds equal
    to the INV-24 list in the system design.
 3. **Links are plain deep links.** An email links to `/a/{public_slug}`; an offer links to
-   `/a/{public_slug}?offer=1`. There are no action tokens, no one-click endpoints and no
-   confirmation email after an acceptance. Opening the link does nothing. The person signs in
+   `/a/{public_slug}?offer=1`. There are no action tokens and no one-click endpoints. Opening the
+   link does nothing. The person signs in
    (and comes back to the same page), and the page shows the offer card with an Accept button
    only when the signed-in account holds an open offer; the button calls the existing accept
    endpoint. Another account, or no open offer, sees one generic message that does not say which.
@@ -80,6 +80,16 @@ table two more channels, `email` and `in_app`. Push stays as it is until the And
   consent deletes the user's snapshots in the same transaction. The purge takes the consent lock
   used by withdrawal, so a withdrawal cannot race a snapshot. Research exports use consenting
   users only (§15.4).
+
+## Revision (2026-12-19, W5 exit)
+
+Item 3 said there is no confirmation email after an acceptance. That was wrong about the
+implementation and about the decision the owner took at the W5 exit. Accepting a waitlist offer
+confirms the booking like any other join, so the booking confirmation (`rsvp_confirmed`, with its
+`.ics` file) is sent when the person's email setting is on, and is suppressed with reason
+`email_opt_out` when it is off. This is what `notifications/rules.py` and its unit test already
+did. What was rejected stays rejected: no token, no endpoint that accepts from an email, and no
+change to the offer email itself, which is critical and always sent.
 
 ## Consequences and limits
 
