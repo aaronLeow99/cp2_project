@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 
@@ -177,6 +178,23 @@ const CALENDAR_FIELDS = new Set([
   "URL",
   "STATUS",
 ]);
+
+/** An iCalendar file with its folded lines joined, as a calendar app reads it. */
+const unfold = (file: string) => file.replace(/\r?\n[ \t]/g, "");
+
+/** The calendar page's own words in one language (the export group and its button). */
+function calendarWords(locale: "en" | "zh-CN") {
+  const file = resolve(root, "frontend/shared/i18n", locale, "calendar.json");
+  const words = JSON.parse(readFileSync(file, "utf8")) as {
+    exportOptions: string;
+    download: string;
+  };
+  return words;
+}
+
+/** The Monday of the week a `YYYY-MM-DD` day is in. */
+const monday = (day: string) =>
+  shiftDay(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
 
 type Venue = { name: string; address: string };
 
@@ -604,6 +622,93 @@ test("exit 1-2: confirmation emails with a calendar file, then a moved event rep
         expect(property(change.calendar, "DTSTART")).toBe(stamp(moved.starts));
         expect(property(change.calendar, "DTEND")).toBe(stamp(moved.ends));
         expectNoAddressOrCoordinates(change, venue.address);
+      }
+    });
+
+    await test.step("6b The calendar shows the moved event at Malaysia time, and its .ics matches the change email", async () => {
+      const change = (await mailOf(c.email("a")))[1];
+      const downloads: string[] = [];
+      // Each person opens the calendar from New York, so a Malaysia time on screen is not the
+      // browser's own. The host reads English, A reads the Chinese interface they saved.
+      for (const [who, locale] of [
+        ["host", "en"],
+        ["a", "zh-CN"],
+      ] as const) {
+        const words = calendarWords(locale);
+        const context = await browser.newContext({
+          baseURL,
+          locale: "en-GB",
+          timezoneId: "America/New_York",
+          viewport: { width: 1440, height: 1200 },
+        });
+        try {
+          const page = await context.newPage();
+          await page.goto(`/calendar?view=week&date=${moved.day}`);
+          await signIn(page, c.email(who), c.password);
+          await expect(page).toHaveURL(/\/calendar\?view=week/);
+          const grid = page.locator(".gatherx-calendar");
+          await expect(grid.getByText(title)).toBeVisible();
+          await expect(grid.getByText("10:00", { exact: true })).toBeVisible();
+          // The event is there once, not also on the old date. The old week is a different page only
+          // when the two dates fall in different weeks (weeks start on Monday).
+          await expect(grid.getByText(title)).toHaveCount(1);
+          if (monday(first.day) !== monday(moved.day)) {
+            await page.goto(`/calendar?view=week&date=${first.day}`);
+            await expect(page.locator(".gatherx-calendar").getByText(title)).toHaveCount(0);
+            await page.goto(`/calendar?view=week&date=${moved.day}`);
+          }
+          await page.locator(".gatherx-calendar").getByText(title).click();
+          const exports = page.getByRole("group", { name: words.exportOptions });
+          await expect(exports).toContainText(title);
+          await expect(exports).toContainText("10:00");
+          await expect(exports).toContainText("12:00");
+          const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            exports.getByRole("button", { name: words.download }).click(),
+          ]);
+          expect(await download.failure()).toBeNull();
+          downloads.push(readFileSync(await download.path(), "utf8"));
+        } finally {
+          await context.close();
+        }
+      }
+      for (const file of downloads) {
+        const calendar = unfold(file);
+        // The same event the change email carries; only the stamp differs.
+        for (const name of ["UID", "SEQUENCE", "DTSTART", "DTEND", "SUMMARY", "URL"]) {
+          expect(property(calendar, name), name).toBe(property(change.calendar, name));
+        }
+        expect(property(calendar, "SEQUENCE")).toBe("2");
+        expect(property(calendar, "DTSTART")).toBe(stamp(moved.starts));
+        expect(property(calendar, "DTEND")).toBe(stamp(moved.ends));
+        const names = calendar
+          .split(/\r?\n/)
+          .filter(Boolean)
+          .map((line) => line.split(/[:;]/)[0]);
+        expect(names.every((name) => CALENDAR_FIELDS.has(name))).toBe(true);
+        expect(calendar).not.toMatch(/^(LOCATION|GEO)[:;]/m);
+        expect(calendar).not.toContain(venue.address);
+        expect(calendar).not.toMatch(/-?\d{1,3}\.\d{4,}/);
+        expect(
+          Math.max(...file.split(/\r?\n/).map((line) => Buffer.byteLength(line))),
+        ).toBeLessThanOrEqual(75);
+      }
+    });
+
+    await test.step("6c Someone with no place in the activity cannot export it", async () => {
+      const other = c.run + "o";
+      await fixture(["seed", other], { ...process.env, GATHERX_W3_TEST_PASSWORD: c.password });
+      const context = await browser.newContext({ baseURL, locale: "en-GB" });
+      try {
+        const page = await context.newPage();
+        await page.goto("/login");
+        await signIn(page, `w3-${other}-a@example.com`, c.password);
+        await expect(page).not.toHaveURL(/\/login/);
+        const response = await page.request.get(`/api/v1/activities/${slugOf(path)}/ics`);
+        expect([403, 404]).toContain(response.status());
+        expect(await response.text()).not.toContain("BEGIN:VCALENDAR");
+      } finally {
+        await context.close();
       }
     });
 
