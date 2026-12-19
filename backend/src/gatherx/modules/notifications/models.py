@@ -24,6 +24,14 @@ class Notification(Base):
             "(rsvp_id IS NOT NULL AND rsvp_version IS NOT NULL AND rsvp_version > 0)",
             name="ck_notifications_reminder_version",
         ),
+        CheckConstraint(
+            "(kind <> 'user_reminder' AND reminder_offset_minutes IS NULL) OR "
+            "(kind = 'user_reminder' AND reminder_offset_minutes IS NOT NULL "
+            "AND reminder_offset_minutes IN (30, 60, 180) AND rsvp_id IS NOT NULL "
+            "AND rsvp_version IS NOT NULL AND rsvp_version >= 1 "
+            "AND schedule_version IS NOT NULL AND schedule_version >= 1)",
+            name="ck_notifications_user_reminder",
+        ),
         # The in-app inbox, newest first, without research snapshots (T-W5.02).
         Index(
             "ix_notifications_inbox",
@@ -41,6 +49,7 @@ class Notification(Base):
     rsvp_version: Mapped[int | None]
     # The activity schedule the message was made for; a changed schedule makes it stale.
     schedule_version: Mapped[int | None]
+    reminder_offset_minutes: Mapped[int | None]
     device_id: Mapped[UUID | None] = mapped_column(ForeignKey("device_tokens.id"))
     device_generation: Mapped[int | None]
     kind: Mapped[str] = mapped_column(String(48))

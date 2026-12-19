@@ -124,7 +124,9 @@ def _implemented(queue: Queue, kind: str | None) -> str:
         return f"{column} = :kind"
     if queue == Queue.OUTBOX:
         return "event_type NOT IN ('notification.send', 'notification.deliver', 'email.send')"
-    return "kind IN ('offer_expiry', 't24_standard', 't2_standard', 'label_finalise')"
+    return (
+        "kind IN ('offer_expiry', 't24_standard', 't2_standard', 'user_reminder', 'label_finalise')"
+    )
 
 
 def recover_expired(

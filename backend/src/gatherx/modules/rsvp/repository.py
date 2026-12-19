@@ -1,6 +1,6 @@
 import hashlib
 from collections.abc import Iterable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -21,8 +21,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
-from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS
-from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
+from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS, ReminderOffset
+from gatherx.modules.rsvp.models import Rsvp, RsvpReminder, RsvpRequestReceipt, RsvpStatusHistory
 from gatherx.modules.rsvp.state_machine import ACTIVE, OCCUPIED, RsvpStatus
 
 
@@ -389,8 +389,92 @@ def cancel_expiry(session: Session, rsvp: Rsvp) -> None:
     )
 
 
-def schedule_reminders(session: Session, rsvp: Rsvp, schedule_version: int, now: datetime) -> None:
-    """Upsert the standard reminders for a confirmed RSVP (keys: system_design §10.2).
+def selected_reminders(
+    session: Session, rsvp_ids: Sequence[UUID]
+) -> dict[UUID, list[ReminderOffset]]:
+    by_rsvp: dict[UUID, list[ReminderOffset]] = {}
+    if rsvp_ids:
+        for rsvp_id, offset in session.execute(
+            select(RsvpReminder.rsvp_id, RsvpReminder.offset_minutes)
+            .where(RsvpReminder.rsvp_id.in_(rsvp_ids))
+            .order_by(RsvpReminder.offset_minutes)
+        ):
+            by_rsvp.setdefault(rsvp_id, []).append(offset)
+    return by_rsvp
+
+
+def replace_reminders(session: Session, rsvp_id: UUID, offsets: Sequence[int]) -> None:
+    session.execute(
+        delete(RsvpReminder).where(
+            RsvpReminder.rsvp_id == rsvp_id, RsvpReminder.offset_minutes.not_in(offsets)
+        )
+    )
+    if offsets:
+        session.execute(
+            insert(RsvpReminder)
+            .values([{"rsvp_id": rsvp_id, "offset_minutes": offset} for offset in offsets])
+            .on_conflict_do_nothing()
+        )
+
+
+def has_reminder(session: Session, rsvp_id: UUID, offset_minutes: int) -> bool:
+    return session.get(RsvpReminder, (rsvp_id, offset_minutes)) is not None
+
+
+def _user_jobs(offsets: Sequence[int]) -> list[tuple[str, str, timedelta]]:
+    return [
+        ("user_reminder", f"user_reminder:{offset}", timedelta(minutes=offset))
+        for offset in offsets
+    ]
+
+
+def schedule_reminders(
+    session: Session,
+    rsvp: Rsvp,
+    schedule_version: int,
+    now: datetime,
+    offsets: Sequence[int] = (),
+) -> None:
+    _schedule_reminders(
+        session,
+        rsvp,
+        schedule_version,
+        now,
+        [(kind, kind, offset) for kind, offset in STANDARD_REMINDER_OFFSETS.items()]
+        + _user_jobs(offsets),
+    )
+
+
+def reschedule_user_reminders(
+    session: Session,
+    rsvp: Rsvp,
+    schedule_version: int,
+    now: datetime,
+    offsets: Sequence[int],
+) -> None:
+    choices = _user_jobs(offsets)
+    session.execute(
+        text("""
+        UPDATE scheduled_tasks SET status = 'cancelled'
+        WHERE rsvp_id = :rsvp_id AND kind = 'user_reminder'
+            AND status IN ('pending', 'retry_pending') AND NOT (idempotency_key = ANY(:keys))
+    """),
+        {
+            "rsvp_id": rsvp.id,
+            "keys": [f"{rsvp.id}:{key}:{schedule_version}" for _, key, _ in choices],
+        },
+    )
+    _schedule_reminders(session, rsvp, schedule_version, now, choices)
+
+
+def _schedule_reminders(
+    session: Session,
+    rsvp: Rsvp,
+    schedule_version: int,
+    now: datetime,
+    reminders: Sequence[tuple[str, str, timedelta]],
+) -> None:
+    """Upsert reminders for a confirmed RSVP (keys: system_design §10.2).
 
     A key hit revives a cancelled task (same id, counters cleared) and moves a pending or
     retry_pending one; processing, succeeded and failed tasks are left alone, so a reminder
@@ -406,9 +490,9 @@ def schedule_reminders(session: Session, rsvp: Rsvp, schedule_version: int, now:
             "rsvp_id": rsvp.id,
             "rsvp_version": rsvp.version,
             "due_at": starts - offset,
-            "key": f"{rsvp.id}:{kind}:{schedule_version}",
+            "key": f"{rsvp.id}:{key}:{schedule_version}",
         }
-        for kind, offset in STANDARD_REMINDER_OFFSETS.items()
+        for kind, key, offset in reminders
         if starts - offset >= now
     ]
     if jobs:
@@ -445,7 +529,7 @@ def cancel_reminders(session: Session, rsvp: Rsvp) -> None:
         WHERE rsvp_id = :rsvp_id AND kind = ANY(:kinds)
             AND status IN ('pending', 'retry_pending')
     """),
-        {"rsvp_id": rsvp.id, "kinds": list(STANDARD_REMINDER_OFFSETS)},
+        {"rsvp_id": rsvp.id, "kinds": [*STANDARD_REMINDER_OFFSETS, "user_reminder"]},
     )
 
 

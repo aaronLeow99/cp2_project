@@ -62,7 +62,11 @@ RULES: dict[str, Rule] = {
     "rsvp_expired": _rule(("in_app",), critical=False),
     "t24_standard": _rule(("push", "email", "in_app"), critical=True, stale_check="reminder"),
     "t2_standard": _rule(("push", "email", "in_app"), critical=True, stale_check="reminder"),
+    "user_reminder": _rule(
+        ("email", "in_app"), critical=False, email_optional=True, stale_check="reminder"
+    ),
 }
+REMINDER_KINDS = tuple(kind for kind, rule in RULES.items() if rule.stale_check == "reminder")
 
 
 def kind_for_update(payload: dict[str, object]) -> str | None:

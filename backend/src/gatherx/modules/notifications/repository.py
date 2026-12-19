@@ -26,6 +26,7 @@ def add(
     generation: int | None = None,
     rsvp_version: int | None = None,
     schedule_version: int | None = None,
+    reminder_offset_minutes: int | None = None,
 ) -> UUID | None:
     """Insert one notification row, idempotently by `key`; None if it already exists."""
     id_ = session.scalar(
@@ -37,6 +38,7 @@ def add(
             rsvp_id=rsvp_id,
             rsvp_version=rsvp_version,
             schedule_version=schedule_version,
+            reminder_offset_minutes=reminder_offset_minutes,
             device_id=device_id,
             device_generation=generation,
             kind=kind,
@@ -170,9 +172,16 @@ def inbox_position(session: Session, user_id: UUID, id_: UUID) -> tuple[datetime
 
 
 def inbox_page(
-    session: Session, user_id: UUID, after: tuple[datetime, UUID] | None, limit: int
+    session: Session,
+    user_id: UUID,
+    after: tuple[datetime, UUID] | None,
+    limit: int,
+    *,
+    kinds: Sequence[str] | None = None,
 ) -> list[Notification]:
     query = select(Notification).where(*_inbox(user_id))
+    if kinds is not None:
+        query = query.where(Notification.kind.in_(kinds))
     if after is not None:
         query = query.where(tuple_(Notification.created_at, Notification.id) < after)
     return list(

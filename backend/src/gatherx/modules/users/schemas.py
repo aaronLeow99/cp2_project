@@ -15,6 +15,8 @@ from pydantic import (
     model_validator,
 )
 
+from gatherx.core.reminders import ReminderOffset, ReminderOffsets
+
 USERNAME_PATTERN = re.compile(r"[a-z0-9_]{3,20}")
 
 
@@ -59,6 +61,7 @@ class Settings(BaseModel):
     theme: Theme
     # Covers non-critical email only: offers, cancellations, changes and reminders still come.
     email_notifications: bool = True
+    extra_reminder_offsets: list[ReminderOffset] = Field(default_factory=list)
 
 
 class SettingsPatch(BaseModel):
@@ -68,10 +71,11 @@ class SettingsPatch(BaseModel):
     locale: Locale | None = None
     theme: Theme | None = None
     email_notifications: bool | None = None
+    extra_reminder_offsets: ReminderOffsets | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:
-        for field in ("locale", "theme", "email_notifications"):
+        for field in ("locale", "theme", "email_notifications", "extra_reminder_offsets"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
         return self

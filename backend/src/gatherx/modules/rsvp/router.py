@@ -12,6 +12,7 @@ from gatherx.modules.rsvp import service
 from gatherx.modules.rsvp.schemas import (
     JoinRequest,
     PersonalRsvpPage,
+    ReminderSelection,
     RosterPage,
     RsvpVersion,
     RsvpView,
@@ -98,6 +99,19 @@ def accept_offer(
     result = service.accept(session, rsvp_id, user_id, data.version, key, request.state.request_id)
     signal_membership(result.activity_id, user_id, request.state.request_id)
     return result
+
+
+@router.put("/rsvps/{rsvp_id}/reminders")
+def set_reminders(
+    rsvp_id: UUID,
+    data: ReminderSelection,
+    response: Response,
+    session: SessionDep,
+    user_id: UserId,
+) -> ReminderSelection:
+    """Replace the caller's extra reminders for a confirmed upcoming RSVP."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.set_reminders(session, rsvp_id, user_id, data)
 
 
 @router.post("/rsvps/{rsvp_id}/cancel")

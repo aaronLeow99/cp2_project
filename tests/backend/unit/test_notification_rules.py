@@ -46,8 +46,11 @@ def test_a_critical_kind_is_never_switched_off_by_the_email_setting() -> None:
             assert not rule.email_optional, kind
         if rule.email_optional:
             assert "email" in rule.channels, kind
-    # The email setting covers the booking confirmation and nothing else yet.
-    assert {kind for kind, rule in RULES.items() if rule.email_optional} == {"rsvp_confirmed"}
+    assert {kind for kind, rule in RULES.items() if rule.email_optional} == {
+        "rsvp_confirmed",
+        "user_reminder",
+    }
+    assert RULES["user_reminder"].channels == {"email", "in_app"}
 
 
 def test_every_rule_has_a_channel_and_every_email_kind_a_template() -> None:
@@ -58,6 +61,7 @@ def test_every_rule_has_a_channel_and_every_email_kind_a_template() -> None:
     assert {kind for kind, rule in RULES.items() if rule.stale_check == "reminder"} == {
         "t24_standard",
         "t2_standard",
+        "user_reminder",
     }
     assert RULES["rsvp_offer"].stale_check == "offer"
     assert RULES["rsvp_confirmed"].stale_check == "confirmed"

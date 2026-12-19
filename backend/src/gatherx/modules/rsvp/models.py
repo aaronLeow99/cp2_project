@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -17,6 +18,7 @@ from sqlalchemy.dialects.postgresql import JSONB, TSTZRANGE, ExcludeConstraint, 
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gatherx.core.database import Base
+from gatherx.core.reminders import ReminderOffset
 
 _RSVP_STATUSES = "('waitlisted', 'offered', 'confirmed', 'cancelled', 'expired', 'withdrawn')"
 _JOIN_SOURCES = "('for_you', 'explore', 'search', 'share_link', 'other')"
@@ -70,6 +72,18 @@ class Rsvp(Base):
         ForeignKey("activity_invites.id", name="fk_rsvps_invite", ondelete="SET NULL")
     )
     version: Mapped[int] = mapped_column(server_default="1")
+
+
+class RsvpReminder(Base):
+    __tablename__ = "rsvp_reminders"
+    __table_args__ = (
+        CheckConstraint("offset_minutes IN (30, 60, 180)", name="ck_rsvp_reminders_offset"),
+    )
+
+    rsvp_id: Mapped[UUID] = mapped_column(
+        ForeignKey("rsvps.id", ondelete="CASCADE"), primary_key=True
+    )
+    offset_minutes: Mapped[ReminderOffset] = mapped_column(Integer, primary_key=True)
 
 
 class RsvpStatusHistory(Base):

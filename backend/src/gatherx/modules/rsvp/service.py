@@ -9,7 +9,7 @@ from sqlalchemy import Select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS
+from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS, USER_REMINDER_OFFSETS
 from gatherx.core.security import InvalidCredentials
 from gatherx.core.transactions import retry_on_deadlock
 from gatherx.modules.activities.exceptions import (
@@ -46,6 +46,7 @@ from gatherx.modules.rsvp.schemas import (
     JoinSource,
     PersonalRsvp,
     PersonalRsvpPage,
+    ReminderSelection,
     RosterEntry,
     RosterPage,
     RsvpView,
@@ -64,6 +65,7 @@ from gatherx.modules.users.service import (
     get_category_skill,
     get_display_names,
     lock_research_consent,
+    reminder_defaults,
     require_verified_email,
 )
 
@@ -199,6 +201,14 @@ def _owned(session: Session, rsvp_id: UUID, user_id: UUID) -> tuple[RsvpActivity
     return activity, rsvp
 
 
+def _schedule_new_booking(
+    session: Session, rsvp: Rsvp, schedule_version: int, now: datetime
+) -> None:
+    offsets = reminder_defaults(session, rsvp.user_id)
+    repository.replace_reminders(session, rsvp.id, offsets)
+    repository.schedule_reminders(session, rsvp, schedule_version, now, offsets)
+
+
 def _change(
     session: Session,
     rsvp: Rsvp,
@@ -233,7 +243,7 @@ def _change(
     _record(session, rsvp, previous, reason or event.value, actor, request_id)
     if target == RsvpStatus.CONFIRMED:
         assert schedule_version is not None, "confirming needs the activity schedule_version"
-        repository.schedule_reminders(session, rsvp, schedule_version, now)
+        _schedule_new_booking(session, rsvp, schedule_version, now)
     if offer_until is not None:
         repository.schedule_expiry(session, rsvp, offer_until)
     return previous
@@ -377,7 +387,7 @@ def join(
             impression_id=impression,
         )
         if status == RsvpStatus.CONFIRMED:
-            repository.schedule_reminders(session, rsvp, activity.schedule_version, now)
+            _schedule_new_booking(session, rsvp, activity.schedule_version, now)
         result = RsvpView.model_validate(rsvp)
         receipt.response = result.model_dump(mode="json")
         return result
@@ -514,6 +524,7 @@ def _reschedule(
     actor: UUID,
     request_id: str,
     now: datetime,
+    offsets: Sequence[int],
 ) -> None:
     status = RsvpStatus(row.status)
     if status not in ACTIVE:
@@ -555,7 +566,7 @@ def _reschedule(
     session.flush()
     repository.enqueue_update(session, row, request_id, "time_changed")
     if status == RsvpStatus.CONFIRMED:
-        repository.schedule_reminders(session, row, activity.schedule_version, now)
+        repository.schedule_reminders(session, row, activity.schedule_version, now, offsets)
     if status == RsvpStatus.OFFERED and deadline is not None:
         repository.schedule_expiry(session, row, deadline)
 
@@ -587,15 +598,25 @@ def change_activity(
         repository.lock_rsvp_users(
             session, (row.user_id for row in rows if row.status in locked_statuses)
         )
+    schedule_changed = time_changed or proposed.schedule_version != previous.schedule_version
+    reminders = (
+        repository.selected_reminders(
+            session, [row.id for row in rows if row.status == RsvpStatus.CONFIRMED]
+        )
+        if schedule_changed
+        else {}
+    )
     if time_changed:
         for row in rows:
-            _reschedule(session, row, proposed, actor, request_id, now)
-    elif proposed.schedule_version != previous.schedule_version:
+            _reschedule(session, row, proposed, actor, request_id, now, reminders.get(row.id, ()))
+    elif schedule_changed:
         # Venue change: same time and RSVP versions, reminders move to the new schedule key.
         for row in rows:
             if row.status == RsvpStatus.CONFIRMED:
                 repository.cancel_reminders(session, row)
-                repository.schedule_reminders(session, row, proposed.schedule_version, now)
+                repository.schedule_reminders(
+                    session, row, proposed.schedule_version, now, reminders.get(row.id, ())
+                )
             if row.status in ACTIVE:
                 # Tells the person (T-W5.01); the RSVP itself is unchanged.
                 repository.enqueue_update(
@@ -634,6 +655,24 @@ def purge_expired_receipts(session: Session, now: datetime) -> int:
         total += removed
 
 
+@retry_on_deadlock
+def set_reminders(
+    session: Session, rsvp_id: UUID, user_id: UUID, selection: ReminderSelection
+) -> ReminderSelection:
+    with _transaction(session):
+        activity, rsvp = _owned(session, rsvp_id, user_id)
+        _participant(session, user_id)
+        _published(activity)
+        now = datetime.now(UTC)
+        if rsvp.status != RsvpStatus.CONFIRMED or now >= activity.starts_at:
+            raise InvalidRsvpTransition
+        repository.replace_reminders(session, rsvp.id, selection.offsets)
+        repository.reschedule_user_reminders(
+            session, rsvp, activity.schedule_version, now, selection.offsets
+        )
+    return selection
+
+
 def reminder_recipient(
     session: Session,
     activity_id: UUID,
@@ -641,6 +680,8 @@ def reminder_recipient(
     version: int,
     kind: str,
     schedule_version: int,
+    *,
+    offset_minutes: int | None = None,
 ) -> UUID | None:
     """The user a reminder is still right for, or None: it is stale and must not be sent.
 
@@ -648,6 +689,12 @@ def reminder_recipient(
     schedule it was made for changed (time or venue), or the booking is no longer confirmed.
     """
     offset = STANDARD_REMINDER_OFFSETS.get(kind)
+    if (
+        kind == "user_reminder"
+        and offset_minutes is not None
+        and offset_minutes in USER_REMINDER_OFFSETS
+    ):
+        offset = timedelta(minutes=offset_minutes)
     if offset is None:
         return None
     activity = lock_for_rsvp(session, activity_id)
@@ -664,6 +711,10 @@ def reminder_recipient(
         or rsvp.activity_id != activity_id
         or rsvp.version != version
         or rsvp.status != RsvpStatus.CONFIRMED
+    ):
+        return None
+    if kind == "user_reminder" and (
+        offset_minutes is None or not repository.has_reminder(session, rsvp_id, offset_minutes)
     ):
         return None
     return rsvp.user_id
@@ -781,7 +832,7 @@ def reserve_host_seat(
         if _overlap(error):
             raise RsvpTimeConflict from error
         raise
-    repository.schedule_reminders(session, seat, activity.schedule_version, now)
+    _schedule_new_booking(session, seat, activity.schedule_version, now)
 
 
 def seated_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
@@ -859,6 +910,7 @@ def my_rsvps(
         next_cursor = rows[limit - 1].id if len(rows) > limit else None
         rows = rows[:limit]
         details = booked_activities(session, {row.activity_id for row in rows})
+        reminders = repository.selected_reminders(session, [row.id for row in rows])
         items = []
         for row in rows:
             title, starts = details[row.activity_id]
@@ -867,6 +919,7 @@ def my_rsvps(
                     **RsvpView.model_validate(row).model_dump(),
                     activity_title=title,
                     activity_starts_at=starts,
+                    reminder_offsets=reminders.get(row.id, []),
                 )
             )
         return PersonalRsvpPage(items=items, next_cursor=next_cursor)
