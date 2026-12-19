@@ -188,15 +188,61 @@ A1).
 
 | ID | Task | Reuse | Acceptance |
 |---|---|---|---|
-| T-W5.01 | Email and in-app | T-5.01 notifications | Channels `email`, `in_app`; templates en, zh-CN, ms; critical kinds never suppressed (INV-24). Test that iCalendar (`.ics`) email attachments omit the exact venue address and coordinates (INV-20). Plan: [docs/plans/t-w5.01.md](t-w5.01.md), ADR 0022. Owner decisions 2026-12-19: emails link to plain deep links (`/a/{slug}`, offers `?offer=1`); signing in as the account is required and opening a link does nothing; no one-click tokens and no confirmation email after an acceptance; no click or open tracking in W5; one rules table; reminders, offers and confirmations are re-checked just before sending; email is at least once with a stable Message-ID. PR 1 backend, PR 2 web (the `?offer=1` card on the activity page, the email switch in settings, the sign-up language). |
+| T-W5.01 | Email and in-app | T-5.01 notifications | Channels `email`, `in_app`; templates en, zh-CN, ms; critical kinds never suppressed (INV-24). Test that iCalendar (`.ics`) email attachments omit the exact venue address and coordinates (INV-20). Plan: [docs/plans/t-w5.01.md](t-w5.01.md), ADR 0022. Owner decisions 2026-12-19: emails link to plain deep links (`/a/{slug}`, offers `?offer=1`); signing in as the account is required and opening a link does nothing; no one-click tokens; the booking confirmation after an accepted offer is sent like any other (ADR 0022 revision, W5 exit); no click or open tracking in W5; one rules table; reminders, offers and confirmations are re-checked just before sending; email is at least once with a stable Message-ID. PR 1 backend, PR 2 web (the `?offer=1` card on the activity page, the email switch in settings, the sign-up language). |
 | T-W5.02 | Notification center | | `GET /notifications`, read, read-all; offer card; badge via `notification.created`; when the user opens the site with a pending waitlist offer or reconfirmation request, a popup shows it and lets them accept or reply there; once closed, it is still in the notification center (owner, 2026-12-17). Also (owner, 2026-12-19): a refresh keeps the notifications; in-app notifications made while the WebSocket was down appear after it reconnects; the unread count is read again after a reconnect; two browsers on one account show the same read state; a repeated outbox event makes no second notification; a real-time event is published only after the database commit. The center never shows research snapshots (`research_snapshot_at` set, ADR 0022). |
 | T-W5.03 | User reminders | T-5.02 scheduler | `rsvp_reminders` (30, 60, 180 min), `PUT /rsvps/{id}/reminders`, defaults in `user_settings`; rescheduled on `schedule_version` |
 | T-W5.04 | Calendar | | FullCalendar month and week from GET /users/me/rsvps + hosted; .ics per activity and Google Calendar link. Inherit T-W3.05's field allowlist and privacy tests. Calendar output omits addresses, venue and area coordinates, payment instructions, participant identities, chat and cancellation reasons (INV-20, D-08). Verify the whitelist and calendar escaping even for hosts, including LOCATION, GEO and ATTENDEE. An `.ics` file is an export only: it does not promise that a calendar the user already imported from updates by itself. The UID stays the same for an activity and SEQUENCE is its `schedule_version` (ADR 0022). |
 
 Exit: join, get confirmation email with `.ics`; host changes time; reminder rescheduled, update email arrives.
 
-The [proposed W5 exit plan](w5-exit.md) covers the real-stack journey and three consecutive
-runs of each W3, W4, and W5 suite.
+The [W5 exit plan](w5-exit.md) covers the real-stack journeys and three consecutive runs of each
+W3, W4 and W5 suite. How it was run is in the next section.
+
+### W5 exit run (real stack)
+
+`frontend/web/e2e-real/w5-notifications.spec.ts` holds the W5 browser checks. Set the environment as
+for the W4 exit run, with a disposable loopback database named `gatherx_w5_exit_*` (the fixture
+accepts `gatherx_w[345]_exit_*` and refuses any other name), and Mailpit with relay off. Run the
+spec as in W4 (`playwright test --config playwright.real.config.ts e2e-real/w5-notifications.spec.ts
+--workers=1 --retries=0`), then the W3 and W4 specs.
+
+No worker runs, so `tests/e2e/w3_fixtures.py` stands in for it:
+
+- `drain-outbox` (as in W4) runs the RSVP consumer and the `notification.created` events.
+- `drain-scheduled [--at TIME]` runs the reminder tasks that are due, and `drain-notifications [--at
+  TIME]` sends the email notifications through the real SMTP adapter to Mailpit.
+- `--at` moves two clocks in that one process: the scheduler's claim time and the RSVP module's own
+  `now`, which decides whether a reminder is inside its window. Nothing stored changes, so the
+  test reads the real due times and keys. This is how a run of a few minutes reaches "24 hours
+  before". Past the old start it also claims other activities' tasks in the same database; those
+  tests do not look at them.
+- `inspect SLUG` prints the activity, its scheduled tasks, notification rows and seats as JSON.
+  `mail ADDRESS` prints every Mailpit message for one recipient, parsed (subject, decoded text, the
+  `.ics` unfolded, its longest line).
+
+The tests (a person uses the real browser, sockets and cookies):
+
+1. Join and read both emails (zh-CN and ms): subject, time, link, `.ics` UID, SEQUENCE, start and end,
+   only the allowed calendar fields, lines of at most 75 octets, no address or coordinates in any
+   header, text or calendar. The Message-ID is the notification row's id.
+2. Move the event three days later. The old tasks are cancelled, the new keys carry the new
+   schedule version and the exact new deadlines. Past the old deadlines nothing is sent. At each new
+   threshold one email and one in-app row go out per kind and chosen offset. The change email keeps
+   the UID and raises SEQUENCE.
+3. With optional emails off: confirmation and chosen reminder are held back (`email_opt_out`, in-app
+   rows stay); the time and place changes, removal, cancellation (no reason in the email) and the
+   T-24h and T-2h reminders still arrive.
+4. With email off for B, the offer email still arrives. The literal `?offer=1` link in a signed-out
+   browser asks for sign-in and returns to the card; the booking stays an offer until Accept; the
+   confirmation email with its `.ics` follows.
+5. The bell and the open list follow the real `/ws/me` within W4's 1 second. With the connection
+   down for 35 seconds (the page notices through its 20 s ping and 8 s answer, as in W4) a change
+   is made; after the socket reconnects the row and the count appear once, with no reload, and the
+   count equals the API's.
+
+Each exit test prints one `W5-RECORD` line with what must not change from run to run (mail kinds,
+deadlines as minutes before the start, UID kept, SEQUENCE). The calendar page cross-check (journey 6
+of the plan) is not part of this run.
 
 ## W6 Profile (1.5 weeks)
 

@@ -219,3 +219,5 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 - 2026-12-18 | T-W4.04 | Chat UI: list, room (virtuoso, pending and failed sends, live catch-up, read-through), four notices, details panel, nav dot, three languages. 557 Web unit tests, 231.74 kB gzip | Merged in PR #29, then T-W4.05
 
 - 2026-12-18 | T-W4.05 PR 1 | Polls API (0028): create, vote, change, withdraw; a vote counts only while its voter holds a seat (read time and the rsvp.updated consumer); chat.poll_updated with revision. 465 backend tests, 557 Web unit tests unchanged | Merged in PR #30, then PR 2 (web)
+
+- 2026-12-18 | T-W4.05 PR 2 | Polls on the Web: PollCard (radio group, count text plus bar, withdraw, deadline in Malaysia time, reads the room again at the deadline), PollDialog with presets, composer entry, list preview, chat.poll_updated by revision; en, zh-CN, ms. 595 Web unit tests, 232.78 kB gzip | Merged in PR #31, then the W4 exit

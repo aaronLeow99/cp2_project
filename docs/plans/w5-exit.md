@@ -1,6 +1,7 @@
 # W5 exit plan
 
-Proposed for owner approval.
+Approved by the owner on 2026-12-19 for journeys 1 to 5 and for the Zod move. Journey 6 (the
+calendar cross-check) was not requested and was not run. The results are in [As run](#as-run).
 
 ## Environment and reuse
 
@@ -68,7 +69,7 @@ Proposed for owner approval.
 On 2026-12-19 the owner chose the current behavior for exit acceptance. Accepting a live
 waitlist offer sends an optional booking confirmation when email is enabled. This agrees
 with `notifications/rules.py` and its unit test. ADR 0022 and the earlier W5.01 owner note
-record a different decision and need a documentation follow-up.
+said otherwise; the W5 exit PR corrected both (ADR 0022, "Revision").
 
 ## Repeatability and exit evidence
 
@@ -128,3 +129,70 @@ Recommended order for separately approved analysis or implementation:
 
 The W5 exit validates the current budget and route loading. Evaluate any bundle change in a
 separate task.
+
+## As run
+
+Tested commit `d993adb` (Zod move `adacfd8`, ADR 0022 revision `66aaa0b`, W5 exit specs and
+fixtures `d993adb`). No product code changed in the exit; the runs only follow the Zod move.
+Environment: Windows 11, Node 26.14, Python 3.14.6, Playwright 1.65.2 (Chromium), Docker Compose
+PostGIS, Redis and Mailpit (relay off), one Uvicorn process on 127.0.0.1:8000, Vite on
+localhost:5173, no Celery or Beat. Nine invocations, single worker, `--retries=0`, each on a freshly
+migrated `gatherx_w5_exit_*` database with its own API process, run after the last code change.
+
+| Round | W3 core loop | W4 chat and polls | W5 notifications (5 tests) |
+| --- | --- | --- | --- |
+| 1 | pass, 23 s | pass, 72 s | pass, 189 s |
+| 2 | pass, 23 s | pass, 72 s | pass, 187 s |
+| 3 | pass, 22 s | pass, 71 s | pass, 206 s |
+
+No test failed or was retried after the last change. The `W5-RECORD` lines (mail kinds in order,
+reminder deadlines as minutes before the start, UID kept, SEQUENCE 1 then 2, no calendar line over
+75 octets, held rows and their reasons, unread count after the catch-up) are byte-identical in the
+three W5 runs:
+
+- Journeys 1 and 2: A (zh-CN) received `rsvp_confirmed`, `rsvp_changed`, `t24_standard`,
+  `user_reminder:180`, `t2_standard`, `user_reminder:60`, in that order; B (ms) the confirmation, the
+  change, T-24h and T-2h. The new deadlines were 1440, 180, 120 and 60 minutes before the start.
+- Journey 3: with email off the changes, T-24h and T-2h arrived (four kinds, six mails with the
+  removal and cancellation); three confirmations and the chosen reminder were held with
+  `email_opt_out`.
+- Journey 4: the offer email with email off, then the confirmation with `.ics` SEQUENCE 1 after Accept.
+- Journey 5: the unread count after the catch-up was 3 and the page was never reloaded.
+
+How the runs differ from the plan above:
+
+- The fixture clock is two patches in the fixture process (the scheduler's claim time and the RSVP
+  module's `now`), not a change to product code. Its `--at` drains also claim other activities'
+  tasks in the same disposable database; no test reads them.
+- A and B save their language after they have joined. The language changes the interface, and the
+  email language is read when the mail is sent, so the emails still come out in zh-CN and ms.
+- Journey 5 keeps the connection down for 35 seconds. Playwright's offline mode does not close an
+  open WebSocket; the page notices through its heartbeat (a ping every 20 s, 8 s to answer), as in W4.
+  The test asserts that the socket really closed before it goes back online.
+- The venue address and the allowed iCalendar field names are checked on every mail; the check for
+  coordinates is a pattern for decimals with four or more digits, since the form takes none.
+
+### Initial JavaScript
+
+| Build | Initial JS gzip |
+| --- | ---: |
+| T-W5.04 `6307ddc` and the W5.03 to W5.04 builds | 240.76 kB |
+| W5 exit, Zod configured with the first form route (`adacfd8`) | 237.08 kB |
+
+The saving is 3.68 kB; 12.92 kB of headroom remain against the 250 kB budget. Zod's setting now
+lives in `src/lib/zod-config.ts`, loaded first by `src/lib/schemas.ts`, which is the only import
+of `@gatherx/schemas` (an ESLint rule bans the direct import). The eight-page production CSP suite
+passes; with the config import removed it reports violations and fails, so it guards the order.
+Cold signed-out routes, JS fetched in full (gzip sum of every script requested, production build
+served under the production CSP):
+
+| Route (before sign-in) | Before | After |
+| --- | ---: | ---: |
+| `/login` (and `/`, which redirects to it) | 299.57 kB | 298.93 kB |
+| `/create` | 308.75 kB | 308.11 kB |
+| `/explore` | 305.49 kB | 304.85 kB |
+
+The form page needs Zod, so these routes fetch it either way; the gain is on the first screen of
+routes that need no schema. A signed-in cold `/` was not measured separately. Route and locale
+translation loading was not done (PLAN.md todo, only past 245 kB); `AppShell` and `ForYouRoute`
+were not split.
