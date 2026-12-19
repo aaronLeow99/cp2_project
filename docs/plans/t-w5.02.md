@@ -96,6 +96,43 @@ tabs get it, another member of the same activity does not, a removed member stil
   Real stack: one run that makes an offer, sees badge and popup, accepts from the popup, then
   W3 and W4 again (the RSVP path is touched by Accept).
 
+## As built (PR 2)
+
+- **Route and list.** `routes/NotificationsRoute.tsx`: heading, unread line (a `status`), Mark all
+  as read (disabled when nothing is unread), tabs All and Unread (`?tab=unread`), rows, load more,
+  empty and error states. Unread filtering is on the loaded pages. A row is a link to
+  `/a/{slug}` (`?offer=1` for `rsvp_offer`); opening an unread row marks it read, then the lists read
+  again. A row of an open offer shows the hold deadline and Accept (`POST /rsvps/{id}/accept` with
+  the row's `offer.version`, through `useRsvpAction`); after it is taken it says "This offer is no
+  longer open" on the next read, and the accepted row keeps saying "You're in".
+- **Text from the kind.** `features/notifications/kind.ts`: an icon and a sentence per kind, a
+  general line for a kind this build does not know. Strings are a new `notifications` namespace
+  (en, zh-CN, ms; ms keys in `review.json`).
+- **Bell.** `features/notifications/watch.ts`: one request for the count (`limit=1`), then
+  again on focus, on `resumed` and on `notification.created`; the same events invalidate the list.
+  The shell shows the count on the Notifications item in the phone bar, the rail and the sidebar
+  ("9+" past 9, the number is read out as "N unread"). The count, the chat dot and the pop-up all
+  wait for one `useAfterFirstScreen` (idle callback, or 1.5 s).
+- **Pop-up.** `features/notifications/components/OfferPopup.tsx`, lazy-loaded after the first
+  screen: `GET /users/me/rsvps?upcoming=true&limit=100`, offers with `status offered` and a
+  deadline ahead, not closed in this tab (`sessionStorage` key `gatherx.offer-popup.closed`, values
+  `rsvpId:version`; the server is not told). Accept, View activity (`/a/{activity_id}`), Not now.
+  It reads again on `notification.created`, on reconnect and on focus. Not shown on
+  `/a/{slug}?offer=1`.
+- **Activity bar.** `RsvpPanel` takes `offerCardShown`; with `?offer=1` it leaves out Accept and
+  keeps Decline.
+- **Events.** `notification.created` joins the client's list of live events and the shared
+  `RealtimeEvent` type.
+- **Known behaviour to decide.** The pop-up also opens on the activity page of the offered
+  activity itself (it covers the bar's Accept; Accept in the pop-up does the same). Only
+  `?offer=1` is excluded, as approved. W3 and W4 real-stack specs close the pop-up before using the
+  bar.
+
+Real stack (`e2e-real/w5-notifications.spec.ts`, new): B waits on the home page with no pop-up and
+no count; A leaves; after the drain B's bell reads "1 unread" and the pop-up shows within 1 s; B
+accepts from the pop-up and is in; the center lists the offer as no longer open; a second browser
+marks all read and the first agrees once looked at; a reload keeps the list.
+
 ## New files
 
 Backend: migration `0030_notification_inbox.py`, `notifications/router.py`,
@@ -103,6 +140,11 @@ Backend: migration `0030_notification_inbox.py`, `notifications/router.py`,
 this version), flagged here as asked. Web: `routes/NotificationsRoute.tsx`,
 `features/notifications/api.ts`, `features/notifications/components/` (list item, offer popup).
 Tests next to them.
+
+Added in PR 2 beyond that list (flagged in the PR): `features/notifications/kind.ts` (icon and
+sentence per kind), `features/notifications/watch.ts` (the bell's count and its events), the
+`notifications` i18n namespace (three JSON files and their registration in the shared i18n index),
+`e2e/notifications.spec.ts` and `e2e-real/w5-notifications.spec.ts`.
 
 ## Open questions (prototype differences)
 

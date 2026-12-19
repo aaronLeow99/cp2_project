@@ -190,6 +190,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
               attribution={attribution}
               inviteToken={entry?.token}
               onInviteJoined={entry ? finishInvite : undefined}
+              offerCardShown={search.get("offer") === "1"}
             />
           )
         }

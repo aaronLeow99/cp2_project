@@ -17,6 +17,7 @@ const activityEvents = new Set<string>([
   "rsvp.updated",
   "chat.message_created",
   "chat.poll_updated",
+  "notification.created",
 ]);
 
 function parse(text: string) {

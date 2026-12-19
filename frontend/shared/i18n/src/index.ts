@@ -10,6 +10,7 @@ import enErrors from "../en/errors.json";
 import enExplore from "../en/explore.json";
 import enHome from "../en/home.json";
 import enNav from "../en/nav.json";
+import enNotifications from "../en/notifications.json";
 import enOnboarding from "../en/onboarding.json";
 import enSettings from "../en/settings.json";
 import enStatus from "../en/status.json";
@@ -22,6 +23,7 @@ import msErrors from "../ms/errors.json";
 import msExplore from "../ms/explore.json";
 import msHome from "../ms/home.json";
 import msNav from "../ms/nav.json";
+import msNotifications from "../ms/notifications.json";
 import msOnboarding from "../ms/onboarding.json";
 import msSettings from "../ms/settings.json";
 import msStatus from "../ms/status.json";
@@ -35,6 +37,7 @@ import zhErrors from "../zh-CN/errors.json";
 import zhExplore from "../zh-CN/explore.json";
 import zhHome from "../zh-CN/home.json";
 import zhNav from "../zh-CN/nav.json";
+import zhNotifications from "../zh-CN/notifications.json";
 import zhOnboarding from "../zh-CN/onboarding.json";
 import zhSettings from "../zh-CN/settings.json";
 import zhStatus from "../zh-CN/status.json";
@@ -64,6 +67,7 @@ const en = {
   explore: enExplore,
   settings: enSettings,
   chat: enChat,
+  notifications: enNotifications,
 };
 export type Resources = typeof en;
 /** Every namespace, as a tuple so typed `t` accepts `namespace:key` for each of them. */
@@ -80,6 +84,7 @@ export const namespaces = [
   "explore",
   "settings",
   "chat",
+  "notifications",
 ] as const satisfies readonly (keyof Resources)[];
 
 export const resources: Record<Locale, Resources> = {
@@ -97,6 +102,7 @@ export const resources: Record<Locale, Resources> = {
     explore: zhExplore,
     settings: zhSettings,
     chat: zhChat,
+    notifications: zhNotifications,
   },
   ms: {
     common: msCommon,
@@ -111,6 +117,7 @@ export const resources: Record<Locale, Resources> = {
     explore: msExplore,
     settings: msSettings,
     chat: msChat,
+    notifications: msNotifications,
   },
 };
 

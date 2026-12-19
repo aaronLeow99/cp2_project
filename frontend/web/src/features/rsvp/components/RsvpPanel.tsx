@@ -35,6 +35,7 @@ export function RsvpPanel({
   attribution,
   inviteToken,
   onInviteJoined,
+  offerCardShown = false,
 }: {
   activity: Activity;
   viewer: Viewer;
@@ -42,6 +43,8 @@ export function RsvpPanel({
   attribution: JoinAttribution;
   inviteToken?: string;
   onInviteJoined?: () => void;
+  /** The `?offer=1` card above has its own Accept: the bar leaves it out (Decline stays). */
+  offerCardShown?: boolean;
 }) {
   const { t, i18n } = useAppTranslation();
   const locale = matchLocale([i18n.language]);
@@ -174,7 +177,7 @@ export function RsvpPanel({
               {t("activity:bar.decline")}
             </Button>
           )}
-          {can("accept_offer") && (
+          {can("accept_offer") && !offerCardShown && (
             <Button
               aria-busy={busy}
               aria-disabled={busy || undefined}

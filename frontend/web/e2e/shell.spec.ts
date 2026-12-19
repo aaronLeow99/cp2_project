@@ -60,7 +60,7 @@ for (const { width, shape, navWidth } of SHAPES) {
           nav.getByRole("link", { name: "Explore" }),
           nav.getByRole("link", { name: "Create" }),
           nav.getByRole("link", { name: "Chat" }),
-          nav.getByRole("button", { name: "Notifications Coming soon" }),
+          nav.getByRole("link", { name: "Notifications" }),
         ];
         await expect(nav.getByRole("listitem")).toHaveCount(controls.length);
         const styles = await Promise.all(

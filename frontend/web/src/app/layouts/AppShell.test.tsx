@@ -147,7 +147,12 @@ describe("AppShell", () => {
     );
     // T-W4.04: Chat is a page now.
     expect(within(side).getByRole("link", { name: "Chat" })).toHaveAttribute("href", "/chat");
-    const soon = ["Notifications", "History", "Calendar", "Profile"];
+    // T-W5.02: Notifications is a page now.
+    expect(within(side).getByRole("link", { name: "Notifications" })).toHaveAttribute(
+      "href",
+      "/notifications",
+    );
+    const soon = ["History", "Calendar", "Profile"];
     for (const name of soon) {
       expect(within(side).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
       const item = within(side).getByRole("button", { name: `${name} Coming soon` });
@@ -164,7 +169,7 @@ describe("AppShell", () => {
       "Explore",
       "Create",
       "Chat",
-      "Notifications Coming soon",
+      "Notifications",
     ]);
     // T-W3.01: Create opens the create page.
     expect(within(bar).getByRole("link", { name: "Create" })).toHaveAttribute("href", "/create");
@@ -174,7 +179,7 @@ describe("AppShell", () => {
     renderShell();
     const user = userEvent.setup();
     const { side } = await navigations();
-    await user.click(within(side).getByRole("button", { name: "Notifications Coming soon" }));
+    await user.click(within(side).getByRole("button", { name: "History Coming soon" }));
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Coming soon");
   });
 
@@ -290,11 +295,40 @@ describe("AppShell", () => {
       const { side } = await navigations("主导航");
       expect(within(side).getByRole("link", { name: "为你推荐" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "探索" })).toBeInTheDocument();
-      expect(within(side).getByRole("button", { name: "通知 即将推出" })).toBeInTheDocument();
+      expect(within(side).getByRole("link", { name: "通知" })).toBeInTheDocument();
+      expect(within(side).getByRole("button", { name: "历史 即将推出" })).toBeInTheDocument();
     } finally {
       initI18n("en");
     }
   });
+
+  it.each([
+    [3, "3 unread", "3"],
+    [12, "12 unread", "9+"],
+  ])(
+    "puts %i unread notifications on the bell once the first screen is idle",
+    async (unread, spoken, shown) => {
+      let asked = 0;
+      server.use(
+        http.get("*/api/v1/notifications", ({ request }) => {
+          asked += 1;
+          expect(new URL(request.url).searchParams.get("limit")).toBe("1");
+          return HttpResponse.json({ items: [], next_cursor: null, unread_count: unread });
+        }),
+      );
+      renderShell();
+      const { bar, side } = await navigations();
+      expect(await screen.findAllByText(spoken, undefined, { timeout: 5_000 })).toHaveLength(2);
+      expect(within(bar).getByRole("link", { name: `Notifications ${spoken}` })).toHaveTextContent(
+        shown,
+      );
+      expect(
+        within(side).getByRole("link", { name: `Notifications ${spoken}` }),
+      ).toBeInTheDocument();
+      expect(asked).toBe(1);
+    },
+    10_000,
+  );
 
   it("shows no verification banner for a verified email", async () => {
     renderShell();

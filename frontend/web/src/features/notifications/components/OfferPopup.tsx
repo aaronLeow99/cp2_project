@@ -1,0 +1,154 @@
+import { matchLocale } from "@gatherx/i18n";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
+import { Button } from "../../../components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../../components/ui/dialog";
+import { useAppTranslation } from "../../../lib/i18n";
+import { formatDateTime } from "../../../lib/time";
+import { useSession } from "../../auth/api";
+import { useUpcomingRsvps, type MyRsvp } from "../../rsvp/api";
+import { privateKey } from "../../auth/session-cache";
+import { AcceptOfferButton } from "./NotificationRow";
+
+const CLOSED = "gatherx.offer-popup.closed";
+
+/** An offer is told apart by its RSVP and version: a new offer, even for the same activity, is new. */
+const offerKey = (rsvp: MyRsvp) => `${rsvp.id}:${rsvp.version}`;
+
+/** What this browser tab has closed. It lives in sessionStorage only: the server is not told. */
+function readClosed(): Set<string> {
+  try {
+    const parsed: unknown = JSON.parse(sessionStorage.getItem(CLOSED) ?? "[]");
+    return new Set(Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeClosed(closed: Set<string>) {
+  try {
+    sessionStorage.setItem(CLOSED, JSON.stringify([...closed]));
+  } catch {
+    // Storage is blocked: the pop-up may show again on the next page, which is acceptable.
+  }
+}
+
+/**
+ * The pop-up for an open waitlist offer (T-W5.02). The shell mounts it only after the first screen
+ * has rendered, so the request for the account's upcoming RSVPs never delays that screen. It shows
+ * while an offer is open to the account (status offered, not past its deadline), for as long as
+ * this tab has not closed it, and not on the offer page itself, which already has the card. It
+ * reads again when a notification arrives, on a reconnect and on focus, so a new offer shows up
+ * without a reload.
+ */
+export function OfferPopup() {
+  const { t, i18n } = useAppTranslation();
+  const locale = matchLocale([i18n.language]);
+  const client = useQueryClient();
+  const account = useSession().data?.id;
+  const location = useLocation();
+  const rsvps = useUpcomingRsvps(100);
+  const [closed, setClosed] = useState(readClosed);
+
+  useEffect(() => {
+    if (!account) return;
+    let stop: (() => void) | undefined;
+    let disposed = false;
+    void import("../../realtime/socket").then(({ subscribeRealtime }) => {
+      if (disposed) return;
+      stop = subscribeRealtime(client, account, (event) => {
+        if (event.type === "notification.created" || event.type === "resumed") {
+          void client.invalidateQueries({ queryKey: privateKey(account, "rsvps") });
+        }
+      });
+    });
+    return () => {
+      disposed = true;
+      stop?.();
+    };
+  }, [account, client]);
+
+  const now = new Date();
+  const offers = (rsvps.data ?? []).filter(
+    (rsvp) =>
+      rsvp.status === "offered" &&
+      rsvp.offer_expires_at !== null &&
+      Date.parse(rsvp.offer_expires_at) > now.getTime() &&
+      !closed.has(offerKey(rsvp)),
+  );
+  const onOfferPage =
+    location.pathname.startsWith("/a/") &&
+    new URLSearchParams(location.search).get("offer") === "1";
+
+  function close() {
+    const next = new Set(closed);
+    for (const rsvp of offers) next.add(offerKey(rsvp));
+    writeClosed(next);
+    setClosed(next);
+  }
+
+  return (
+    <Dialog
+      open={offers.length > 0 && !onOfferPage}
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent closeLabel={t("common:close")}>
+        <DialogHeader>
+          <DialogTitle>
+            {offers.length > 1
+              ? t("notifications:popup.titleMany")
+              : t("notifications:popup.title")}
+          </DialogTitle>
+          <DialogDescription>{t("notifications:popup.body")}</DialogDescription>
+        </DialogHeader>
+        <ul className="flex max-h-[50dvh] flex-col gap-3 overflow-y-auto">
+          {offers.map((rsvp) => (
+            <li
+              key={offerKey(rsvp)}
+              className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3"
+            >
+              <p className="font-semibold break-words">{rsvp.activity_title}</p>
+              <p className="text-sm text-text-muted">
+                {t("notifications:when", { time: formatDateTime(rsvp.activity_starts_at, locale) })}
+              </p>
+              {rsvp.offer_expires_at && (
+                <p className="text-sm text-text-muted">
+                  {t("notifications:offer.until", {
+                    time: formatDateTime(rsvp.offer_expires_at, locale),
+                  })}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <AcceptOfferButton
+                  activityId={rsvp.activity_id}
+                  rsvpId={rsvp.id}
+                  version={rsvp.version}
+                />
+                <Button asChild variant="outline" size="sm">
+                  <Link to={`/a/${rsvp.activity_id}`} onClick={close}>
+                    {t("notifications:offer.view")}
+                  </Link>
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <DialogFooter>
+          <Button variant="ghost" onClick={close}>
+            {t("notifications:popup.close")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
