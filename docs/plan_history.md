@@ -203,6 +203,7 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 
 - 2026-12-18 | T-W3.06 | PostgreSQL authorization, waitlist priority on expansion and a local real-stack W3 exit with Mailpit and attendance | Merged in PR #21, then T-W3.07
 - 2026-12-18 | T-W3.07 | Atomic gear creation, private ticks and exclusive claims, claimant rename receipt, cleanup and W3 real-stack extension (0025) | Merged in PR #22, then W4
+- 2026-12-18 | T-W4.01 | REST chat (0026), live RSVP permissions, unread boundary, cancellation notice, throttling and bounded purge; W3 real stack passed | Merged in PR #23, then T-W4.02
 
 ## Completed supervisor task
 
