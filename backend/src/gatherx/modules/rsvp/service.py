@@ -687,6 +687,21 @@ def held_by(
     return rsvp.user_id
 
 
+def open_offer(session: Session, rsvp_id: UUID, user_id: UUID, version: int) -> datetime | None:
+    """The deadline of this user's offer if it is still open at `version`, else None (T-W5.02)."""
+    rsvp = session.get(Rsvp, rsvp_id, populate_existing=True)
+    if (
+        rsvp is None
+        or rsvp.user_id != user_id
+        or rsvp.status != RsvpStatus.OFFERED
+        or rsvp.version != version
+        or rsvp.offer_expires_at is None
+        or rsvp.offer_expires_at <= datetime.now(UTC)
+    ):
+        return None
+    return rsvp.offer_expires_at
+
+
 def viewer_rsvps(
     session: Session, user_id: UUID, activity_ids: Sequence[UUID]
 ) -> dict[UUID, ViewerRsvp]:

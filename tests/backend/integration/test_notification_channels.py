@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from secrets import token_urlsafe
+from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
@@ -235,8 +236,9 @@ def test_a_join_makes_an_email_and_an_in_app_row_for_a_user_with_no_device(setup
     # An in-app row is delivered when it is made and has nothing to send.
     assert in_app[0].status == "delivered" and in_app[0].device_id is None
     assert setup.rows("push") == []
-    assert setup.db.scalars(text("SELECT event_type FROM outbox_events")).all() == [
-        "notification.deliver"
+    assert sorted(setup.db.scalars(text("SELECT event_type FROM outbox_events")).all()) == [
+        "notification.created",
+        "notification.deliver",
     ]
 
 
@@ -255,7 +257,9 @@ def test_a_user_with_a_device_also_gets_push_and_each_drain_sends_its_own_channe
     assert dispatch.drain_push() == 1 and pushed == ["rsvp_offer"]
     assert setup.sent == []
     assert setup.drain() == 1 and len(setup.sent) == 1
-    # The generic drain leaves both delivery events alone.
+    # The generic drain leaves both delivery events alone; it publishes only the in-app row's
+    # `notification.created` (T-W5.02).
+    assert dispatch.drain_outbox() == 1
     assert dispatch.drain_outbox() == 0
 
 
@@ -820,3 +824,260 @@ def test_the_confirmation_reaches_mailpit_with_its_calendar_file(
     assert attachment["ContentType"].startswith("text/calendar")
     for word in (ADDRESS, "101.654321"):
         assert word not in message["Text"]
+
+
+# Notification center (T-W5.02) ------------------------------------------------------------------
+
+INBOX = "/api/v1/notifications"
+
+
+def _created_events(setup: Setup) -> list[dict[str, str]]:
+    return list(
+        setup.db.scalars(
+            text(
+                "SELECT payload FROM outbox_events WHERE event_type = 'notification.created'"
+                " ORDER BY created_at, id"
+            )
+        )
+    )
+
+
+def _inbox(
+    setup: Setup, user: UUID | None = None, params: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    found = setup.client.get(INBOX, headers=setup.headers(user or setup.guest), params=params)
+    assert found.status_code == 200, found.text
+    assert found.headers["cache-control"] == "no-store"
+    return dict(found.json())
+
+
+def _cookie_headers(setup: Setup, user: UUID) -> dict[str, str]:
+    from http.cookies import SimpleCookie
+
+    from fastapi import Response
+
+    from gatherx.core.web_session import CSRF_COOKIE, CSRF_HEADER, set_session
+
+    response = Response()
+    set_session(
+        response,
+        issue_access_token(user, setup.secret, datetime.now(UTC)),
+        token_urlsafe(32),
+        900,
+        setup.secret,
+    )
+    cookies: SimpleCookie = SimpleCookie()
+    for name, value in response.raw_headers:
+        if name == b"set-cookie":
+            cookies.load(value.decode())
+    return {
+        "Cookie": "; ".join(f"{name}={item.value}" for name, item in cookies.items()),
+        "Origin": ORIGIN,
+        "X-GatherX-Client": "web",
+        CSRF_HEADER: cookies[CSRF_COOKIE].value,
+    }
+
+
+def test_each_new_in_app_row_queues_one_notification_created_and_a_repeat_queues_none(
+    setup: Setup,
+) -> None:
+    event = setup.event("confirmed", "join")
+    setup.event("confirmed", "join", event_id=event)
+    (row,) = setup.rows("in_app")
+    assert _created_events(setup) == [
+        {
+            "activity_id": str(setup.activity),
+            "notification_id": str(row.id),
+            "user_id": str(setup.guest),
+        }
+    ]
+    # A reminder job that runs twice (the same job id) makes one row and one event as well.
+    job = uuid4()
+    for _ in range(2):
+        service.enqueue_standard_reminder(
+            job, setup.activity, setup.rsvp, 1, "t24_standard", "req", schedule_version=1
+        )
+    assert len(setup.rows("in_app", "t24_standard")) == 1
+    assert len(_created_events(setup)) == 2
+
+
+def test_notification_created_is_published_only_by_the_dispatcher_after_the_commit(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    published: list[str] = []
+    monkeypatch.setattr(
+        dispatch, "publish_activity_event", lambda claim: published.append(claim.kind)
+    )
+    # A transaction that rolls back leaves no row and no event.
+    with Session(bind=setup.db, join_transaction_mode="create_savepoint") as session:
+        session.begin()
+        service._enqueue_for_user(
+            session, setup.guest, setup.activity, setup.rsvp, uuid4(), "rsvp_expired", "req"
+        )
+        session.rollback()
+    assert setup.rows("in_app") == [] and _created_events(setup) == []
+    # A committed row is queued, and nothing reaches Redis until the outbox is drained.
+    setup.event("expired", "expire", version=2)
+    assert published == []
+    assert dispatch.drain_outbox() == 1
+    assert published == ["notification.created"]
+
+
+def test_the_list_shows_only_the_callers_in_app_rows_newest_first_without_snapshots(
+    setup: Setup,
+) -> None:
+    setup.event("confirmed", "join")
+    setup.event("withdrawn", "time_changed", version=2)
+    setup.event("expired", "expire", version=3)
+    confirmed, changed, expired = (
+        setup.rows("in_app", kind) for kind in ("rsvp_confirmed", "rsvp_changed", "rsvp_expired")
+    )
+    for minutes, rows in ((30, confirmed), (20, changed), (10, expired)):
+        setup.sql(
+            "UPDATE notifications SET created_at = now() - make_interval(mins => :m)"
+            " WHERE id = :id",
+            m=minutes,
+            id=rows[0].id,
+        )
+    # A research snapshot is never shown, nor is any email row.
+    setup.sql(
+        "UPDATE notifications SET research_snapshot_at = now() WHERE id = :id", id=changed[0].id
+    )
+    page = _inbox(setup)
+    assert [item["kind"] for item in page["items"]] == ["rsvp_expired", "rsvp_confirmed"]
+    assert page["unread_count"] == 2 and page["next_cursor"] is None
+    item = page["items"][0]
+    assert item["read_at"] is None and item["offer"] is None
+    assert item["activity"] == {
+        "id": str(setup.activity),
+        "public_slug": setup.slug,
+        "title": "Friday futsal",
+        "starts_at": item["activity"]["starts_at"],
+        "status": "published",
+    }
+    assert set(item) == {"id", "kind", "created_at", "read_at", "activity", "offer"}
+    body = setup.client.get(INBOX, headers=setup.headers(setup.guest)).text
+    for word in (ADDRESS, "Secret Court", "101.654321", "Channels fixture"):
+        assert word not in body
+    # The host has none of the guest's notifications.
+    assert _inbox(setup, setup.host) == {"items": [], "next_cursor": None, "unread_count": 0}
+
+
+def test_the_cursor_pages_without_gaps_or_repeats_and_refuses_a_foreign_cursor(
+    setup: Setup,
+) -> None:
+    for version in range(1, 6):
+        setup.event("expired", "expire", version=version)
+    ids = [row.id for row in setup.rows("in_app")]
+    assert len(ids) == 5
+    seen: list[str] = []
+    cursor = None
+    while True:
+        params: dict[str, object] = {"limit": 2}
+        if cursor:
+            params["cursor"] = cursor
+        page = _inbox(setup, params=params)
+        seen.extend(item["id"] for item in page["items"])
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    assert sorted(seen) == sorted(str(id_) for id_ in ids) and len(seen) == len(set(seen))
+    for limit in (0, 51):
+        assert (
+            setup.client.get(
+                INBOX, headers=setup.headers(setup.guest), params={"limit": limit}
+            ).status_code
+            == 422
+        )
+    # Another user's row as a cursor is refused like an unknown one.
+    refused = setup.client.get(
+        INBOX, headers=setup.headers(setup.host), params={"cursor": str(ids[0])}
+    )
+    assert refused.status_code == 422
+    assert refused.json()["error"]["code"] == "VALIDATION_FAILED"
+
+
+def test_an_offer_row_carries_its_deadline_only_while_the_offer_is_open_to_the_caller(
+    setup: Setup,
+) -> None:
+    setup.sql(
+        "UPDATE rsvps SET status = 'offered', version = 2,"
+        " offer_expires_at = now() + interval '1 hour' WHERE id = :id",
+        id=setup.rsvp,
+    )
+    setup.event("offered", "offer", version=2)
+    (item,) = _inbox(setup)["items"]
+    assert item["offer"]["rsvp_id"] == str(setup.rsvp) and item["offer"]["version"] == 2
+    assert item["offer"]["expires_at"]
+    # Past its deadline (before the worker marks it), taken up, or a newer version: no offer.
+    for change in (
+        "UPDATE rsvps SET offer_expires_at = now() - interval '1 second' WHERE id = :id",
+        "UPDATE rsvps SET status = 'confirmed', offer_expires_at = NULL, version = 3"
+        " WHERE id = :id",
+    ):
+        setup.sql(change, id=setup.rsvp)
+        (item,) = _inbox(setup)["items"]
+        assert item["offer"] is None
+
+
+def test_opening_marks_one_row_read_once_and_hides_every_other_row(setup: Setup) -> None:
+    setup.event("confirmed", "join")
+    row = setup.rows("in_app")[0]
+    email = setup.rows("email")[0]
+    path = f"{INBOX}/{row.id}/opened"
+    assert setup.client.post(path, headers=setup.headers(setup.guest)).status_code == 204
+    first = _inbox(setup)["items"][0]["read_at"]
+    assert first is not None
+    assert setup.client.post(path, headers=setup.headers(setup.guest)).status_code == 204
+    assert _inbox(setup)["items"][0]["read_at"] == first
+    assert _inbox(setup)["unread_count"] == 0
+    # Someone else's row, an email row, a snapshot and an unknown id all answer the same 404.
+    snapshot = setup.rows("in_app")[0]
+    setup.event("expired", "expire", version=2)
+    setup.sql(
+        "UPDATE notifications SET research_snapshot_at = now() WHERE id = :id", id=snapshot.id
+    )
+    for user, target in (
+        (setup.host, row.id),
+        (setup.guest, email.id),
+        (setup.guest, snapshot.id),
+        (setup.guest, uuid4()),
+    ):
+        refused = setup.client.post(f"{INBOX}/{target}/opened", headers=setup.headers(user))
+        assert refused.status_code == 404
+        assert refused.json()["error"]["code"] == "NOTIFICATION_NOT_FOUND"
+
+
+def test_a_cookie_session_needs_the_csrf_header_to_mark_read(setup: Setup) -> None:
+    setup.event("confirmed", "join")
+    path = f"{INBOX}/{setup.rows('in_app')[0].id}/opened"
+    headers = _cookie_headers(setup, setup.guest)
+    forged = {key: value for key, value in headers.items() if key.lower() != "x-csrf-token"}
+    assert setup.client.post(path, headers=forged).status_code == 403
+    assert setup.client.post(path, headers=headers).status_code == 204
+
+
+def test_read_all_marks_only_the_callers_rows_made_up_to_now(setup: Setup) -> None:
+    setup.event("confirmed", "join")
+    setup.event("expired", "expire", version=2)
+    later = setup.rows("in_app", "rsvp_expired")[0]
+    # A row the caller has not seen yet (made after the request) stays unread.
+    setup.sql(
+        "UPDATE notifications SET created_at = now() + interval '1 hour' WHERE id = :id",
+        id=later.id,
+    )
+    other = uuid4()
+    setup.sql(
+        "INSERT INTO notifications (id, user_id, activity_id, kind, channel, status,"
+        " idempotency_key) VALUES (:id, :user, :activity, 'rsvp_expired', 'in_app', 'delivered',"
+        " :key)",
+        id=other,
+        user=setup.host,
+        activity=setup.activity,
+        key=f"host-row:{other}",
+    )
+    done = setup.client.post(f"{INBOX}/read-all", headers=setup.headers(setup.guest))
+    assert done.status_code == 200 and done.json() == {"unread_count": 1}
+    items = {item["kind"]: item["read_at"] for item in _inbox(setup)["items"]}
+    assert items["rsvp_confirmed"] is not None and items["rsvp_expired"] is None
+    assert _inbox(setup, setup.host)["unread_count"] == 1

@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gatherx.core.database import Base
@@ -23,6 +23,14 @@ class Notification(Base):
             "status <> 'queued' OR kind NOT IN ('t24_standard', 't2_standard') OR "
             "(rsvp_id IS NOT NULL AND rsvp_version IS NOT NULL AND rsvp_version > 0)",
             name="ck_notifications_reminder_version",
+        ),
+        # The in-app inbox, newest first, without research snapshots (T-W5.02).
+        Index(
+            "ix_notifications_inbox",
+            "user_id",
+            text("created_at DESC"),
+            text("id DESC"),
+            postgresql_where=text("channel = 'in_app' AND research_snapshot_at IS NULL"),
         ),
     )
 

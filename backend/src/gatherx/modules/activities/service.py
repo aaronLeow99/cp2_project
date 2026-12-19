@@ -279,18 +279,26 @@ class NoticeActivity:
 
 
 def notice_activity(session: Session, activity_id: UUID) -> NoticeActivity | None:
-    activity = session.get(Activity, activity_id)
-    if activity is None:
-        return None
-    return NoticeActivity(
-        activity.id,
-        activity.title,
-        activity.public_slug,
-        activity.status,
-        activity.starts_at,
-        activity.ends_at,
-        activity.schedule_version,
-    )
+    return notice_activities(session, [activity_id]).get(activity_id)
+
+
+def notice_activities(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, NoticeActivity]:
+    """`NoticeActivity` for each id that exists, in one query (the notification list, T-W5.02)."""
+    if not activity_ids:
+        return {}
+    activities = session.scalars(select(Activity).where(Activity.id.in_(set(activity_ids))))
+    return {
+        activity.id: NoticeActivity(
+            activity.id,
+            activity.title,
+            activity.public_slug,
+            activity.status,
+            activity.starts_at,
+            activity.ends_at,
+            activity.schedule_version,
+        )
+        for activity in activities
+    }
 
 
 def finished_activities(cutoff: datetime) -> Select[tuple[UUID]]:

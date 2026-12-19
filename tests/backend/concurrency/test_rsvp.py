@@ -64,6 +64,7 @@ from gatherx.modules.chat.models import ChatMessage, ChatUserState
 from gatherx.modules.checkin import service as checkin_service
 from gatherx.modules.checkin.models import AttendanceLabel
 from gatherx.modules.checkin.schemas import MarkRemainingPresent
+from gatherx.modules.notifications.models import Notification
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp import repository, service
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
@@ -72,6 +73,7 @@ from gatherx.outbox import service as outbox_service
 from gatherx.outbox.repository import Queue, enqueue_activity_update, enqueue_chat_notice
 from gatherx.outbox.service import enqueue as real_enqueue
 from gatherx.realtime import tickets
+from gatherx.worker import dispatch
 
 pytestmark = [
     pytest.mark.integration,
@@ -178,6 +180,16 @@ def _seed(
                     text(f"DELETE FROM {table} WHERE rsvp_id = ANY(:ids)"),
                     {"ids": list(session.scalars(booking_ids))},
                 )
+            # Notification rows and the outbox events that deliver them (keyed by row, T-W5.02).
+            notices = select(Notification.id).where(Notification.activity_id.in_(ids))
+            session.execute(
+                text(
+                    "DELETE FROM outbox_events WHERE aggregate_type = 'notification'"
+                    " AND aggregate_id = ANY(:ids)"
+                ),
+                {"ids": list(session.scalars(notices))},
+            )
+            session.execute(delete(Notification).where(Notification.activity_id.in_(ids)))
             session.execute(
                 delete(RsvpStatusHistory).where(RsvpStatusHistory.rsvp_id.in_(booking_ids))
             )
@@ -1816,3 +1828,110 @@ def test_websocket_real_processes_ticket_privacy_and_revocation(
     for log in logs:
         logged = log.read_text(encoding="utf-8")
         assert all(secret not in logged for secret in checked_tickets), log.name
+
+
+def _frames_until(peer: WebSocketConnection, wanted: str) -> tuple[dict[str, Any], list[str]]:
+    """Read frames until one of type `wanted` (or a pong for "pong"); returns it and what came
+    before it, by type."""
+    import json
+
+    before: list[str] = []
+    while True:
+        received = json.loads(peer.recv(timeout=10))
+        kind = str(received.get("event_type") or received.get("type"))
+        if kind == wanted:
+            return dict(received), before
+        before.append(kind)
+
+
+def _no_notification(peer: WebSocketConnection) -> None:
+    peer.send("ping")
+    _, before = _frames_until(peer, "pong")
+    assert "notification.created" not in before
+
+
+def test_websocket_notification_created_reaches_only_the_recipient_tabs(
+    roomy_activities: Activities,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """T-W5.02: after the commit and the dispatcher, every tab of the recipient gets the event
+    (also once they lost the room), with no content; other members and the host get nothing."""
+    monkeypatch.setenv("WEB_ORIGIN", _SOCKET_ORIGIN)
+    monkeypatch.setenv("JWT_SECRET", roomy_activities.secret)
+    room = roomy_activities.ids[0]
+    host, member, bystander = [
+        _socket_headers(roomy_activities.users[index], roomy_activities.secret)
+        for index in range(3)
+    ]
+
+    def drain() -> None:
+        outbox_service.dispatch(Queue.OUTBOX, dispatch._activity_event, kind="rsvp.updated")
+        outbox_service.dispatch(Queue.OUTBOX, publish_activity_event, kind="notification.created")
+
+    def in_app(user: UUID, kind: str) -> UUID:
+        with Session(get_engine()) as session:
+            found = session.scalar(
+                select(Notification.id).where(
+                    Notification.user_id == user,
+                    Notification.activity_id == room,
+                    Notification.channel == "in_app",
+                    Notification.kind == kind,
+                )
+            )
+        assert found is not None
+        return found
+
+    with ExitStack() as stack, httpx.Client(timeout=5) as client:
+        first = stack.enter_context(_api_process(tmp_path / "first.log"))
+        second = stack.enter_context(_api_process(tmp_path / "second.log"))
+        root = first + f"/api/v1/activities/{room}"
+        joined = client.post(
+            root + "/rsvps", headers=roomy_activities.headers(2, "bystander"), json={"version": 1}
+        )
+        assert joined.status_code == 201, joined.text
+        drain()
+        host_socket = stack.enter_context(_connect(first, host, _ticket(first, host)))
+        bystander_socket = stack.enter_context(
+            _connect(second, bystander, _ticket(first, bystander))
+        )
+        tabs = [
+            stack.enter_context(_connect(first, member, _ticket(first, member))),
+            stack.enter_context(_connect(second, member, _ticket(first, member))),
+        ]
+
+        booking = client.post(
+            root + "/rsvps", headers=roomy_activities.headers(1, "member"), json={"version": 1}
+        )
+        assert booking.status_code == 201, booking.text
+        # Committed, but not yet dispatched: nothing has been published.
+        for peer in [*tabs, bystander_socket]:
+            _no_notification(peer)
+        drain()
+        confirmed = in_app(roomy_activities.users[1], "rsvp_confirmed")
+        for peer in tabs:
+            frame, _ = _frames_until(peer, "notification.created")
+            assert frame["activity_id"] == str(room)
+            assert frame["payload"] == {
+                "activity_id": str(room),
+                "notification_id": str(confirmed),
+                "user_id": str(roomy_activities.users[1]),
+            }
+        for peer in (host_socket, bystander_socket):
+            _no_notification(peer)
+
+        # Removed by the host: the tabs lose the room and still hear about it.
+        removed = client.post(
+            root + f"/rsvps/{booking.json()['id']}/remove",
+            headers=host,
+            json={"version": booking.json()["version"]},
+        )
+        assert removed.status_code == 200, removed.text
+        drain()
+        notice = in_app(roomy_activities.users[1], "rsvp_removed")
+        for peer in tabs:
+            frame, before = _frames_until(peer, "notification.created")
+            assert "activity.access_changed" in before
+            assert frame["payload"]["notification_id"] == str(notice)
+        for peer in (host_socket, bystander_socket):
+            _no_notification(peer)
