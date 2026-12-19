@@ -596,6 +596,15 @@ def change_activity(
             if row.status == RsvpStatus.CONFIRMED:
                 repository.cancel_reminders(session, row)
                 repository.schedule_reminders(session, row, proposed.schedule_version, now)
+            if row.status in ACTIVE:
+                # Tells the person (T-W5.01); the RSVP itself is unchanged.
+                repository.enqueue_update(
+                    session,
+                    row,
+                    request_id,
+                    "venue_changed",
+                    schedule_version=proposed.schedule_version,
+                )
     if promote:
         _promote(session, proposed, now, request_id, fill=True)
 
@@ -631,7 +640,13 @@ def reminder_recipient(
     rsvp_id: UUID,
     version: int,
     kind: str,
+    schedule_version: int,
 ) -> UUID | None:
+    """The user a reminder is still right for, or None: it is stale and must not be sent.
+
+    Stale means the activity is no longer published or has not reached the reminder window, the
+    schedule it was made for changed (time or venue), or the booking is no longer confirmed.
+    """
     offset = STANDARD_REMINDER_OFFSETS.get(kind)
     if offset is None:
         return None
@@ -639,6 +654,7 @@ def reminder_recipient(
     now = datetime.now(UTC)
     if (
         activity.status != ActivityStatus.PUBLISHED
+        or activity.schedule_version != schedule_version
         or not activity.starts_at - offset <= now < activity.starts_at
     ):
         return None
@@ -648,6 +664,24 @@ def reminder_recipient(
         or rsvp.activity_id != activity_id
         or rsvp.version != version
         or rsvp.status != RsvpStatus.CONFIRMED
+    ):
+        return None
+    return rsvp.user_id
+
+
+def held_by(
+    session: Session, rsvp_id: UUID, status: str, version: int | None = None
+) -> UUID | None:
+    """The user whose RSVP is in `status` (at `version`, if given), or None.
+
+    A message about the RSVP is still right while this returns the user. An offer also has to be
+    open: one past its deadline is not held, even before the worker marks it expired.
+    """
+    rsvp = session.get(Rsvp, rsvp_id, populate_existing=True)
+    if rsvp is None or rsvp.status != status or (version is not None and rsvp.version != version):
+        return None
+    if status == RsvpStatus.OFFERED and (
+        rsvp.offer_expires_at is None or rsvp.offer_expires_at <= datetime.now(UTC)
     ):
         return None
     return rsvp.user_id

@@ -1,7 +1,16 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, SmallInteger, String, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    String,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gatherx.core.database import Base
@@ -98,6 +107,8 @@ class UserSettings(Base):
     )
     locale: Mapped[str] = mapped_column(String(5), server_default="en")
     theme: Mapped[str] = mapped_column(String(6), server_default="system")
+    # Switches off the non-critical notification emails only (INV-24, ADR 0022).
+    email_notifications: Mapped[bool] = mapped_column(server_default=text("true"))
 
 
 class UsernameHistory(Base):

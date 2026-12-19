@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -22,6 +22,7 @@ from gatherx.modules.users.schemas import (
     DeviceRegistration,
     DeviceRegistrationView,
     Interest,
+    Locale,
     Profile,
     ProfilePatch,
     RankingProfile,
@@ -131,10 +132,49 @@ class AccountCredentials:
 
 
 def create_account(
-    session: Session, email: str, password_hash: str, display_name: str
+    session: Session,
+    email: str,
+    password_hash: str,
+    display_name: str,
+    locale: Locale | None = None,
 ) -> UUID | None:
-    """Create an unverified account; None if the email is taken (the caller must not reveal it)."""
-    return repository.create_user(session, email, password_hash, display_name)
+    """Create an unverified account; None if the email is taken (the caller must not reveal it).
+
+    A locale sent at sign-up is saved with the account, so the first emails are in that language.
+    """
+    user_id = repository.create_user(session, email, password_hash, display_name)
+    if user_id is not None and locale is not None:
+        repository.write_settings(session, user_id, SettingsPatch(locale=locale))
+    return user_id
+
+
+@dataclass(frozen=True)
+class NoticeContact:
+    """What a notification email needs about its recipient (ADR 0022)."""
+
+    email: str
+    verified: bool
+    locale: str | None
+    email_enabled: bool
+
+
+def notice_contact(session: Session, user_id: UUID) -> NoticeContact | None:
+    """The recipient of an email, or None for an account that is not active."""
+    user = repository.get_user(session, user_id)
+    if user is None or user.account_status != "active":
+        return None
+    settings = repository.read_settings(session, user_id)
+    return NoticeContact(
+        email=user.email,
+        verified=user.email_verified_at is not None,
+        locale=settings.locale if settings is not None else None,
+        email_enabled=settings.email_notifications if settings is not None else True,
+    )
+
+
+def lock_research_consents(session: Session, user_ids: Sequence[UUID]) -> set[UUID]:
+    """Of these users, those with active research consent, kept valid through the transaction."""
+    return repository.lock_research_consents(session, user_ids)
 
 
 def read_credentials(
@@ -313,7 +353,7 @@ def get_settings(session: Session, user_id: UUID) -> Settings:
         _active_user(session, user_id)
         row = repository.read_settings(session, user_id)
         if row is None:
-            return Settings(locale=None, theme=Theme.SYSTEM)
+            return Settings(locale=None, theme=Theme.SYSTEM, email_notifications=True)
         return Settings.model_validate(row, from_attributes=True)
 
 

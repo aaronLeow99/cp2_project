@@ -1145,6 +1145,11 @@ def test_inv08_standard_reminder_worker_replays_and_checks_before_sending(
     assert worker.drain_scheduled() == 0
     Clock.current += timedelta(hours=2)
     assert worker.drain_scheduled() == 1
+    scheduled_for = schedule.conn.scalar(
+        text("SELECT schedule_version FROM activities WHERE id = :id"),
+        {"id": schedule.activities[0]},
+    )
+    assert isinstance(scheduled_for, int)
     notifications_service.enqueue_standard_reminder(
         job,
         schedule.activities[0],
@@ -1152,10 +1157,13 @@ def test_inv08_standard_reminder_worker_replays_and_checks_before_sending(
         1,
         kind,
         "replay",
+        schedule_version=scheduled_for,
     )
+    # The push rows only: the email and in-app rows are covered in test_notification_channels.
     statement = select(Notification.status, Notification.rsvp_version).where(
         Notification.rsvp_id == booking.id,
         Notification.kind == kind,
+        Notification.channel == "push",
     )
     assert schedule.conn.execute(statement).one() == ("queued", 1)
     if outcome == "cancelled":
@@ -1176,6 +1184,7 @@ def test_inv08_standard_reminder_worker_replays_and_checks_before_sending(
             1,
             kind,
             "stale",
+            schedule_version=scheduled_for,
         )
     elif outcome == "started":
         Clock.current += timedelta(hours=2)
@@ -1324,8 +1333,24 @@ def test_schedule_version_bumps_only_on_time_or_venue_change(schedule: Schedule)
         f"{booking.id}:t2_standard:3": ("pending", 1),
     }
     assert schedule.conn.scalar(select(Rsvp.version).where(Rsvp.id == booking.id)) == 1
+
+    def venue_events() -> list[str]:
+        return list(
+            schedule.conn.scalars(
+                text(
+                    "SELECT payload->>'rsvp_id' FROM outbox_events"
+                    " WHERE event_type = 'rsvp.updated' AND payload->>'reason' = 'venue_changed'"
+                    " ORDER BY idempotency_key"
+                )
+            )
+        )
+
+    # Everyone holding a place or a waitlist spot is told, once, without a new RSVP version.
+    assert str(booking.id) in venue_events()
+    before = venue_events()
     _move(schedule, 5, starts + timedelta(hours=1))
     assert _schedule_version(schedule) == 4
+    assert venue_events() == before
 
 
 def test_reschedule_cancels_old_reminders_and_sends_each_once(
@@ -1395,7 +1420,7 @@ def test_rejoin_revives_cancelled_reminder_and_never_resends_sent_one(
     assert calls == ["t24_standard", "t2_standard"]
     sent = schedule.conn.execute(
         select(Notification.kind, Notification.rsvp_version, Notification.status).where(
-            Notification.rsvp_id == booking.id
+            Notification.rsvp_id == booking.id, Notification.channel == "push"
         )
     ).all()
     assert sorted(tuple(row) for row in sent) == [

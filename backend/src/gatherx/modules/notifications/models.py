@@ -11,10 +11,14 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('queued','submitted','provider_accepted','failed','cancelled')",
+            "status IN ('queued','submitted','provider_accepted','failed','cancelled','delivered')",
             name="ck_notifications_status",
         ),
-        CheckConstraint("channel IN ('push','email')", name="ck_notifications_channel"),
+        CheckConstraint("channel IN ('push','email','in_app')", name="ck_notifications_channel"),
+        CheckConstraint(
+            "channel <> 'push' OR (device_id IS NOT NULL AND device_generation IS NOT NULL)",
+            name="ck_notifications_push_device",
+        ),
         CheckConstraint(
             "status <> 'queued' OR kind NOT IN ('t24_standard', 't2_standard') OR "
             "(rsvp_id IS NOT NULL AND rsvp_version IS NOT NULL AND rsvp_version > 0)",
@@ -27,8 +31,10 @@ class Notification(Base):
     activity_id: Mapped[UUID] = mapped_column(ForeignKey("activities.id"))
     rsvp_id: Mapped[UUID | None] = mapped_column(ForeignKey("rsvps.id"))
     rsvp_version: Mapped[int | None]
-    device_id: Mapped[UUID] = mapped_column(ForeignKey("device_tokens.id"))
-    device_generation: Mapped[int]
+    # The activity schedule the message was made for; a changed schedule makes it stale.
+    schedule_version: Mapped[int | None]
+    device_id: Mapped[UUID | None] = mapped_column(ForeignKey("device_tokens.id"))
+    device_generation: Mapped[int | None]
     kind: Mapped[str] = mapped_column(String(48))
     channel: Mapped[str] = mapped_column(String(16), server_default="push")
     idempotency_key: Mapped[str] = mapped_column(Text, unique=True)
@@ -41,3 +47,5 @@ class Notification(Base):
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     receipt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when a row past retention is kept for a user with research consent (O1, ADR 0022).
+    research_snapshot_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

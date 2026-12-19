@@ -53,7 +53,7 @@ def test_settings_without_a_row_follow_the_browser(accounts: Accounts) -> None:
     response = client.get(SETTINGS, headers=owner)
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
-    assert response.json() == {"locale": None, "theme": "system"}
+    assert response.json() == {"locale": None, "theme": "system", "email_notifications": True}
 
 
 def test_patch_creates_the_row_then_changes_only_the_fields_sent(
@@ -62,18 +62,20 @@ def test_patch_creates_the_row_then_changes_only_the_fields_sent(
     client, (owner, other) = accounts
     first = client.patch(SETTINGS, headers=owner, json={"theme": "dark", "locale": "zh-CN"})
     assert first.status_code == 200
-    assert first.json() == {"locale": "zh-CN", "theme": "dark"}
+    assert first.json() == {"locale": "zh-CN", "theme": "dark", "email_notifications": True}
 
     second = client.patch(SETTINGS, headers=owner, json={"locale": "ms"})
-    assert second.json() == {"locale": "ms", "theme": "dark"}
+    assert second.json() == {"locale": "ms", "theme": "dark", "email_notifications": True}
     assert client.get(SETTINGS, headers=owner).json() == {
         "locale": "ms",
         "theme": "dark",
+        "email_notifications": True,
     }
     # Another user's settings are untouched.
     assert client.get(SETTINGS, headers=other).json() == {
         "locale": None,
         "theme": "system",
+        "email_notifications": True,
     }
 
 
@@ -83,7 +85,7 @@ def test_a_first_write_without_a_locale_stores_the_column_default(
     # The web always sends the language shown with its first write (owner, T-W1.07 Q3).
     client, (owner, _) = accounts
     response = client.patch(SETTINGS, headers=owner, json={"theme": "light"})
-    assert response.json() == {"locale": "en", "theme": "light"}
+    assert response.json() == {"locale": "en", "theme": "light", "email_notifications": True}
 
 
 def test_an_empty_patch_creates_the_defaults(accounts: Accounts) -> None:
@@ -91,6 +93,7 @@ def test_an_empty_patch_creates_the_defaults(accounts: Accounts) -> None:
     assert client.patch(SETTINGS, headers=owner, json={}).json() == {
         "locale": "en",
         "theme": "system",
+        "email_notifications": True,
     }
     # The row now exists, so the browser language no longer applies.
     assert client.get(SETTINGS, headers=owner).json()["locale"] == "en"
@@ -104,6 +107,8 @@ def test_an_empty_patch_creates_the_defaults(accounts: Accounts) -> None:
         {"locale": "fr"},
         {"theme": None},
         {"locale": None},
+        {"email_notifications": None},
+        {"email_notifications": "maybe"},
         {"profile_visibility": "private"},
     ],
 )
@@ -115,6 +120,7 @@ def test_invalid_settings_are_rejected(accounts: Accounts, body: dict[str, objec
     assert client.get(SETTINGS, headers=owner).json() == {
         "locale": None,
         "theme": "system",
+        "email_notifications": True,
     }
 
 

@@ -10,6 +10,8 @@ from pydantic import (
     model_validator,
 )
 
+from gatherx.modules.users.schemas import Locale
+
 NewPassword = Annotated[SecretStr, Field(min_length=12, max_length=128)]
 
 
@@ -65,6 +67,8 @@ class Registration(EmailAddress):
     display_name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
     ]
+    # The language of the page the person signed up in; the first emails use it.
+    locale: Locale | None = None
 
 
 class RegistrationAccepted(BaseModel):

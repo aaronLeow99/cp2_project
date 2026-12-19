@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -303,4 +304,27 @@ def withdraw_consent(session: Session, user_id: UUID, consent_id: UUID) -> str |
             )
         )
         .returning(ConsentRecord.consent_type)
+    )
+
+
+def lock_research_consents(session: Session, user_ids: Sequence[UUID]) -> set[UUID]:
+    """The users among `user_ids` with active research consent, held valid by the caller's
+    transaction. Same lock order as withdrawal (user row, then consent rows)."""
+    session.execute(
+        select(User.id)
+        .where(User.id.in_(user_ids))
+        .order_by(User.id)
+        .with_for_update(read=True, key_share=True)
+    )
+    return set(
+        session.scalars(
+            select(ConsentRecord.user_id)
+            .where(
+                ConsentRecord.user_id.in_(user_ids),
+                ConsentRecord.consent_type == "research",
+                ConsentRecord.withdrawn_at.is_(None),
+            )
+            .order_by(ConsentRecord.id)
+            .with_for_update(read=True)
+        )
     )

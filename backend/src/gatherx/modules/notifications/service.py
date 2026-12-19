@@ -1,13 +1,19 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from gatherx.core.config import get_settings
 from gatherx.core.database import get_engine
-from gatherx.integrations import expo_push
-from gatherx.modules.notifications import repository
+from gatherx.integrations import expo_push, smtp
+from gatherx.modules.activities import service as activities
+from gatherx.modules.notifications import ics, repository, templates
 from gatherx.modules.notifications.models import Notification
-from gatherx.modules.rsvp.service import reminder_recipient
+from gatherx.modules.notifications.rules import RULES, Rule, kind_for_update
+from gatherx.modules.rsvp.service import held_by, reminder_recipient
+from gatherx.modules.users import service as users
 from gatherx.modules.users.service import (
     delivery_registrations,
     delivery_token,
@@ -15,20 +21,33 @@ from gatherx.modules.users.service import (
 )
 from gatherx.outbox.repository import MAX_ATTEMPTS
 
+# A notification row is kept 90 days after its activity finished (ADR 0022).
+RETENTION = timedelta(days=90)
+_PURGE_BATCH = 1000
+
 
 def enqueue_rsvp_update(event_id: UUID, payload: dict[str, object], request_id: str) -> None:
-    status, reason = payload.get("status"), payload.get("reason")
-    if status == "withdrawn" or reason == "time_changed":
-        kind = "rsvp_changed"
-    elif status == "offered":
-        kind = "rsvp_offer"
-    else:
+    kind = kind_for_update(payload)
+    if kind is None:
         return
     user_id = UUID(str(payload["user_id"]))
     activity_id = UUID(str(payload["activity_id"]))
     rsvp_id = UUID(str(payload["rsvp_id"]))
+    raw_version = payload.get("version")
+    version = raw_version if isinstance(raw_version, int) else None
     with Session(get_engine()) as session, session.begin():
-        _enqueue_for_user(session, user_id, activity_id, rsvp_id, event_id, kind, request_id)
+        _enqueue_for_user(
+            session,
+            user_id,
+            activity_id,
+            rsvp_id,
+            event_id,
+            kind,
+            request_id,
+            # The RSVP version an offer or confirmation message is about; a newer one makes it
+            # stale. Other kinds are about a change that stays true.
+            version=version if RULES[kind].stale_check in ("offer", "confirmed") else None,
+        )
 
 
 def _enqueue_for_user(
@@ -41,20 +60,38 @@ def _enqueue_for_user(
     request_id: str,
     *,
     version: int | None = None,
+    schedule_version: int | None = None,
 ) -> None:
-    for device_id, generation in delivery_registrations(session, user_id):
-        repository.enqueue(
+    """One row per channel the kind's rule names (and per device for push), idempotently."""
+    rule = RULES[kind]
+    base = f"rsvp-notification:{event_id}"
+    # A revived reminder task keeps its id; the RSVP version keeps its messages distinct.
+    suffix = f":v{version}" if rule.stale_check == "reminder" and version is not None else ""
+
+    def add(
+        channel: str, key: str, device_id: UUID | None = None, generation: int | None = None
+    ) -> None:
+        repository.add(
             session,
-            user_id,
-            activity_id,
-            rsvp_id,
-            event_id,
-            device_id,
-            generation,
-            kind,
-            request_id,
+            user_id=user_id,
+            activity_id=activity_id,
+            rsvp_id=rsvp_id,
+            kind=kind,
+            channel=channel,
+            key=key,
+            request_id=request_id,
+            device_id=device_id,
+            generation=generation,
             rsvp_version=version,
+            schedule_version=schedule_version,
         )
+
+    if "push" in rule.channels:
+        for device_id, generation in delivery_registrations(session, user_id):
+            add("push", f"{base}:{device_id}:{generation}{suffix}", device_id, generation)
+    for channel in ("email", "in_app"):
+        if channel in rule.channels:
+            add(channel, f"{base}:{channel}{suffix}")
 
 
 def enqueue_standard_reminder(
@@ -64,9 +101,11 @@ def enqueue_standard_reminder(
     version: int,
     kind: str,
     request_id: str,
+    *,
+    schedule_version: int,
 ) -> None:
     with Session(get_engine()) as session, session.begin():
-        user_id = reminder_recipient(session, activity_id, rsvp_id, version, kind)
+        user_id = reminder_recipient(session, activity_id, rsvp_id, version, kind, schedule_version)
         if user_id is not None:
             _enqueue_for_user(
                 session,
@@ -77,7 +116,30 @@ def enqueue_standard_reminder(
                 kind,
                 request_id,
                 version=version,
+                schedule_version=schedule_version,
             )
+
+
+def _current(session: Session, row: Notification) -> bool:
+    """Whether the message is still right just before it is sent (not stale).
+
+    Reminders: the activity is published, in the reminder window and on the schedule the reminder
+    was made for, and the booking is the same confirmed one. Offers: the offer is still open.
+    Confirmations: the booking is still the confirmed one. A row without a check stays true.
+    """
+    rule = RULES.get(row.kind)
+    if rule is None or rule.stale_check is None or row.rsvp_id is None or row.rsvp_version is None:
+        return True
+    if rule.stale_check == "reminder":
+        if row.schedule_version is None:
+            return False
+        holder = reminder_recipient(
+            session, row.activity_id, row.rsvp_id, row.rsvp_version, row.kind, row.schedule_version
+        )
+    else:
+        status = "offered" if rule.stale_check == "offer" else "confirmed"
+        holder = held_by(session, row.rsvp_id, status, row.rsvp_version)
+    return holder == row.user_id
 
 
 def _record_error(id_: UUID, phase: str, error: expo_push.PushError, attempt: int) -> None:
@@ -94,33 +156,23 @@ def _record_error(id_: UUID, phase: str, error: expo_push.PushError, attempt: in
             if phase == "submitted":
                 row.receipt_status = "error"
                 row.receipt_at = datetime.now(UTC)
-            if error.code == "DeviceNotRegistered":
+            if error.code == "DeviceNotRegistered" and row.device_id and row.device_generation:
                 revoke_delivery_token(session, row.user_id, row.device_id, row.device_generation)
     if retry:
         raise error
 
 
 def send(id_: UUID, attempt: int) -> None:
+    """Deliver one push notification (outbox `notification.send`)."""
     with Session(get_engine()) as session, session.begin():
         row = session.get(Notification, id_)
-        if row is None or row.status != "queued":
+        if row is None or row.status != "queued" or row.channel != "push":
             return
-        valid_reminder = True
-        if row.rsvp_version is not None and row.rsvp_id is not None:
-            valid_reminder = (
-                reminder_recipient(
-                    session,
-                    row.activity_id,
-                    row.rsvp_id,
-                    row.rsvp_version,
-                    row.kind,
-                )
-                == row.user_id
-            )
+        valid = _current(session, row)
         row = session.get(Notification, id_, with_for_update=True, populate_existing=True)
         if row is None or row.status != "queued":
             return
-        if not valid_reminder:
+        if not valid or row.device_id is None or row.device_generation is None:
             row.status = "cancelled"
             return
         token = delivery_token(session, row.user_id, row.device_id, row.device_generation)
@@ -166,3 +218,151 @@ def check_receipt(id_: UUID, attempt: int) -> None:
         row.receipt_status = "ok"
         row.receipt_at = datetime.now(UTC)
         row.last_error = None
+
+
+def _activity_link(slug: str, kind: str) -> str:
+    link = f"{get_settings().web_origin}/a/{slug}"
+    # Opening it only shows the offer: the person signs in and presses Accept (ADR 0022).
+    return f"{link}?offer=1" if kind == "rsvp_offer" else link
+
+
+def email_message(
+    row: Notification,
+    rule: Rule,
+    contact: users.NoticeContact,
+    activity: activities.NoticeActivity,
+    *,
+    attach_ics: bool,
+) -> EmailMessage:
+    """The email for one notification row. Its Message-ID comes from the row, so it is stable."""
+    settings = get_settings()
+    link = _activity_link(activity.public_slug, row.kind)
+    rendered = templates.render(
+        row.kind,
+        contact.locale,
+        title=activity.title,
+        starts_at=activity.starts_at,
+        ends_at=activity.ends_at,
+        link=link,
+        optional=rule.email_optional,
+    )
+    host = urlsplit(settings.web_origin).hostname or "gatherx.localhost"
+    message = EmailMessage()
+    message["To"] = contact.email
+    message["From"] = settings.mail_from
+    message["Message-ID"] = f"<{row.id}@{host}>"
+    message["Subject"] = rendered.subject
+    message.set_content(rendered.body)
+    if attach_ics:
+        calendar = ics.build(
+            activity_id=activity.id,
+            title=activity.title,
+            starts_at=activity.starts_at,
+            ends_at=activity.ends_at,
+            schedule_version=activity.schedule_version,
+            url=f"{settings.web_origin}/a/{activity.public_slug}",
+            host=host,
+            now=datetime.now(UTC),
+        )
+        message.add_attachment(
+            calendar, subtype="calendar", filename="gatherx.ics", params={"method": "PUBLISH"}
+        )
+    return message
+
+
+def _skip_reason(
+    session: Session, row: Notification, rule: Rule
+) -> tuple[str | None, EmailMessage | None]:
+    """Why the email must not be sent (None to send it), with the message when it is sent."""
+    if not _current(session, row):
+        return "stale", None
+    contact = users.notice_contact(session, row.user_id)
+    activity = activities.notice_activity(session, row.activity_id)
+    if contact is None or activity is None:
+        return "no_recipient", None
+    if not contact.verified:
+        return "email_unverified", None
+    if rule.email_optional and not contact.email_enabled:
+        return "email_opt_out", None
+    attach = rule.attach_ics and activity.status == "published"
+    if attach and row.kind == "rsvp_changed":
+        # A time change that also took the seat away has no event to add to a calendar.
+        attach = row.rsvp_id is not None and held_by(session, row.rsvp_id, "confirmed") is not None
+    return None, email_message(row, rule, contact, activity, attach_ics=attach)
+
+
+def send_email(id_: UUID, attempt: int) -> None:
+    """Deliver one email notification (outbox `notification.deliver`), at least once.
+
+    Settings and staleness are checked now, not when the row was made. The SMTP call runs outside
+    a transaction. If the server accepted the message but the status could not be written, the
+    outbox retries and one more copy goes out; the Message-ID is the same, so mail clients can
+    fold the copies (ADR 0022).
+    """
+    with Session(get_engine()) as session, session.begin():
+        row = session.get(Notification, id_)
+        if row is None or row.status != "queued" or row.channel != "email":
+            return
+        reason, message = _skip_reason(session, row, RULES[row.kind])
+        if reason is not None:
+            row = session.get(Notification, id_, with_for_update=True, populate_existing=True)
+            if row is not None and row.status == "queued":
+                row.status = "cancelled"
+                row.last_error = reason
+            return
+    assert message is not None
+    try:
+        smtp.send(message)
+    except smtp.MailError as error:
+        _record_mail_error(id_, str(error), attempt)
+        return
+    with Session(get_engine()) as session, session.begin():
+        row = session.get(Notification, id_, with_for_update=True)
+        if row is None or row.status != "queued":
+            return
+        row.status = "provider_accepted"
+        row.attempts += 1
+        row.last_error = None
+        row.submitted_at = datetime.now(UTC)
+
+
+def _record_mail_error(id_: UUID, code: str, attempt: int) -> None:
+    retry = attempt < MAX_ATTEMPTS
+    with Session(get_engine()) as session, session.begin():
+        row = session.get(Notification, id_, with_for_update=True)
+        if row is None or row.status != "queued":
+            return
+        row.last_error = code[:64]
+        row.attempts += 1
+        if not retry:
+            row.status = "failed"
+    if retry:
+        raise smtp.MailError(code)
+
+
+def purge(session: Session, now: datetime) -> int:
+    """Past 90 days after the activity ended, delete a row, or keep a snapshot of it.
+
+    A snapshot is the row itself (kind, channel, status, attempts, times: no content) for a user
+    with active research consent, kept so delivery rates can still be reported (system_design
+    §14.3, O1). It is marked `research_snapshot_at`, is not shown to the user and goes with a
+    withdrawal of consent (`forget_snapshots`).
+    """
+    total = 0
+    finished = activities.finished_activities(now - RETENTION)
+    while True:
+        with session.begin():
+            batch = repository.retention_batch(session, finished, _PURGE_BATCH)
+            if not batch:
+                return total
+            consenting = users.lock_research_consents(session, [user for _, user in batch])
+            repository.keep_snapshots(
+                session, [id_ for id_, user in batch if user in consenting], now
+            )
+            repository.delete_rows(session, [id_ for id_, user in batch if user not in consenting])
+        total += len(batch)
+
+
+def forget_snapshots(session: Session, user_id: UUID) -> None:
+    """Research consent withdrawn: delete the user's notification snapshots (O1, ADR 0014)."""
+    repository.delete_snapshots(session, user_id)

@@ -1923,6 +1923,7 @@ export interface components {
             display_name: string;
             /** Email */
             email: string;
+            locale?: components["schemas"]["Locale"] | null;
             /**
              * Password
              * Format: password
@@ -2025,6 +2026,11 @@ export interface components {
         };
         /** Settings */
         Settings: {
+            /**
+             * Email Notifications
+             * @default true
+             */
+            email_notifications: boolean;
             locale: components["schemas"]["Locale"] | null;
             theme: components["schemas"]["Theme"];
         };
@@ -2033,6 +2039,8 @@ export interface components {
          * @description Only the fields sent change. A first write stores `en` unless it sends a locale.
          */
         SettingsPatch: {
+            /** Email Notifications */
+            email_notifications?: boolean | null;
             locale?: components["schemas"]["Locale"] | null;
             theme?: components["schemas"]["Theme"] | null;
         };
