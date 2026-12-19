@@ -94,6 +94,25 @@ them), and the web pages (PR 2).
 switch in Settings with the sentence about what is always sent; sign-up sends the page language;
 en, zh-CN, ms text, ms keys in `review.json`; screenshots at 390 and 1440 px.
 
+As built (PR 2):
+
+- `features/rsvp/components/OfferLinkNotice.tsx`, rendered by `ActivityRoute` above the details when
+  the query is `offer=1`. The account that holds the open offer (`viewer.role` is `offered`, the
+  server lists `accept_offer`, the activity is neither cancelled nor ended) gets a card with the
+  deadline and an Accept button that calls the existing accept endpoint through `useRsvpAction`.
+  Every other case (a member, a waitlisted person, the host, a visitor, a cancelled or ended
+  activity, an offer that ran out) gets one notice with the same text, so a forwarded link says
+  nothing about the account. Opening the page sends nothing. The activity bar keeps its own Accept
+  button, so the card and the bar both offer it. Signed out: `RequireAuth` keeps the query through
+  sign-in and onboarding.
+- `features/settings/components/NotificationSettings.tsx`: a fourth Settings section with one
+  switch for `email_notifications` and the sentence of what is always sent (the same list as the
+  email footer). It saves at once and rolls back when the save fails.
+- Sign-up sends `locale` from the page language (`AuthPage.tsx`).
+- The W4 real-stack spec waits for both `/ws/me` sockets to be open before the host sends, instead
+  of relying on A being slower than the host (the spec's premise was wrong: a page that connects
+  after the send reads the message over REST, which is correct).
+
 ## Tests (PR 1)
 
 - Rules: critical kinds equal INV-24 (and the doc line); critical is never email-optional; every
