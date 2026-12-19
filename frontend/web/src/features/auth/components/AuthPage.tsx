@@ -6,7 +6,7 @@ import {
   signInSchema,
   type RegisterValues,
   type SignInValues,
-} from "@gatherx/schemas";
+} from "../../../lib/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";

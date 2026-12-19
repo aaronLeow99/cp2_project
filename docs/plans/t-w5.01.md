@@ -18,7 +18,8 @@ the popup in W5.02 shows offers now and gains the reconfirmation card then.
 ## Owner decisions (2026-12-19)
 
 1. **No one-click tokens.** No `action_tokens` table, no preview or redeem endpoints, no
-   `actions.py`, no `action_links` router, no confirmation email after an acceptance. Emails link
+   `actions.py`, no `action_links` router, no confirmation email after an acceptance (corrected at the W5 exit: the booking confirmation is
+   sent after an acceptance, see the revision in ADR 0022). Emails link
    to `/a/{slug}` and offers to `/a/{slug}?offer=1`. Opening the page does nothing. The person
    signs in (and returns to the same page); the signed-in own account with an open offer sees
    the offer card and an Accept button that calls the existing accept endpoint; another account,

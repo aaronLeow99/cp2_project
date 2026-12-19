@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { emailOnlySchema, type EmailOnlyValues } from "@gatherx/schemas";
+import { emailOnlySchema, type EmailOnlyValues } from "../../../lib/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router";

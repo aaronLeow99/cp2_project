@@ -1,4 +1,4 @@
-import { activityTimes, createSchema, feeMinorUnits, type CreateValues } from "@gatherx/schemas";
+import { activityTimes, createSchema, feeMinorUnits, type CreateValues } from "../../lib/schemas";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { server } from "../../test/server";

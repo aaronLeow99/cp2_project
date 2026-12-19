@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { MAX_INTERESTS, onboardingSchema, type OnboardingValues } from "@gatherx/schemas";
+import { MAX_INTERESTS, onboardingSchema, type OnboardingValues } from "../../../lib/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useController, useForm, useWatch } from "react-hook-form";
 import { Navigate, useSearchParams } from "react-router";

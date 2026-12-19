@@ -1,4 +1,4 @@
-import { createValues, gearInputs, type CreateValues } from "@gatherx/schemas";
+import { createValues, gearInputs, type CreateValues } from "../../lib/schemas";
 import type { Schemas } from "../../lib/api";
 import { DRAFT_PREFIX } from "./draft-keys";
 

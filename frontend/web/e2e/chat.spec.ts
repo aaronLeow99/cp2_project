@@ -988,7 +988,8 @@ for (const [locale, words] of [
       world.reason = locale === "zh-CN" ? "场地被淹" : "Gelanggang banjir";
       world.messages.push(notice("cancelled", "2026-12-12T00:00:00Z"));
       await page.reload();
-      await expect(page.getByText(words.cancelled)).toBeVisible();
+      // The list beside the room previews the same sentence, so look in the room.
+      await expect(log.getByText(words.cancelled)).toBeVisible();
       await expect(page.getByText(words.reason)).toBeVisible();
     });
   });

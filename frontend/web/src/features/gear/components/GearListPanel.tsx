@@ -1,4 +1,4 @@
-import { gearLabel, gearListIssue } from "@gatherx/schemas";
+import { gearLabel, gearListIssue } from "../../../lib/schemas";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button";
 import {

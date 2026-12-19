@@ -5,7 +5,7 @@ import {
   pollPayload,
   type PollDeadline,
   type PollFormInput,
-} from "@gatherx/schemas";
+} from "../../../lib/schemas";
 import { ChartNoAxesColumn, Plus, X } from "lucide-react";
 import { useId, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";

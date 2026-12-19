@@ -1,13 +1,21 @@
-"""Test data for the local W3 and W4 browser exits. Run only on a disposable loopback database."""
+"""Test data for the local W3, W4 and W5 browser exits (disposable loopback database only)."""
 
 import argparse
 import json
 import os
+import urllib.parse
+import urllib.request
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from email import message_from_bytes, policy
+from email.message import EmailMessage
+from typing import Any, Self
+from unittest import mock
 from uuid import uuid4
 
 from pwdlib import PasswordHash
-from sqlalchemy import make_url, select
+from sqlalchemy import make_url, select, text
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
@@ -15,12 +23,16 @@ from gatherx.core.config import get_settings
 from gatherx.core.database import get_engine
 from gatherx.modules.activities.models import Activity, Category
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
+from gatherx.modules.notifications.models import Notification
 from gatherx.modules.regions.models import Region
+from gatherx.modules.rsvp import service as rsvp_service
 from gatherx.modules.rsvp.models import Rsvp
 from gatherx.modules.users.models import User, UserInterest, UserRole
+from gatherx.outbox import service as outbox_service
+from gatherx.worker import dispatch as worker
 from gatherx.worker.dispatch import drain_email, drain_outbox
 
-DISPOSABLE_DATABASES = ("gatherx_w3_exit_", "gatherx_w4_exit_")
+DISPOSABLE_DATABASES = ("gatherx_w3_exit_", "gatherx_w4_exit_", "gatherx_w5_exit_")
 # A chat notice queues its own chat.message_created, so one drain is not always the last one.
 MAX_OUTBOX_PASSES = 10
 
@@ -33,6 +45,167 @@ def drain_outbox_fully() -> int:
         if processed == 0:
             break
     return total
+
+
+@contextmanager
+def clock(instant: datetime | None) -> Iterator[None]:
+    """Run as if it were `instant`, for this process only. Nothing stored is changed.
+
+    A reminder is sent only inside its window (`starts - offset <= now < starts`), and a worker
+    claims a task only once it is due. This browser run cannot wait a day for a real T-24h, so the
+    two clocks that decide it are moved: the scheduler's claim time and the RSVP module's own
+    `now`. Persisted due dates stay as the product wrote them.
+    """
+    if instant is None:
+        yield
+        return
+
+    moment: datetime = instant
+
+    class Fixed(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> Self:  # noqa: ANN401
+            at = moment if tz is None else moment.astimezone(tz)
+            return cls(*at.timetuple()[:6], at.microsecond, tzinfo=at.tzinfo)
+
+    real_dispatch = outbox_service.dispatch
+
+    def at_instant(queue: Any, consume: Any, **kwargs: Any) -> int:  # noqa: ANN401
+        kwargs["now"] = lambda: moment
+        return real_dispatch(queue, consume, **kwargs)
+
+    with (
+        mock.patch.object(rsvp_service, "datetime", Fixed),
+        mock.patch.object(worker, "dispatch", at_instant),
+    ):
+        yield
+
+
+def drain_fully(step: Callable[[], int]) -> int:
+    total = 0
+    for _ in range(MAX_OUTBOX_PASSES):
+        processed = step()
+        total += processed
+        if processed == 0:
+            break
+    return total
+
+
+def inspect(session: Session, slug: str) -> dict[str, Any]:
+    """What the product stored for one activity, for the browser test to compare with the UI."""
+    activity = session.scalars(select(Activity).where(Activity.public_slug == slug)).one()
+    tasks = session.execute(
+        text(
+            "SELECT kind, idempotency_key AS key, status, due_at, rsvp_id "
+            "FROM scheduled_tasks WHERE activity_id = :id ORDER BY due_at, idempotency_key"
+        ),
+        {"id": activity.id},
+    ).mappings()
+    rows = session.execute(
+        select(Notification, User.email)
+        .join(User, User.id == Notification.user_id)
+        .where(Notification.activity_id == activity.id)
+        .order_by(Notification.created_at, Notification.id)
+    )
+    seats = session.execute(
+        select(Rsvp, User.email)
+        .join(User, User.id == Rsvp.user_id)
+        .where(Rsvp.activity_id == activity.id)
+        .order_by(Rsvp.queued_at, Rsvp.id)
+    )
+    return {
+        "activity": {
+            "id": str(activity.id),
+            "status": activity.status,
+            "schedule_version": activity.schedule_version,
+            "starts_at": activity.starts_at.astimezone(UTC).isoformat(),
+            "ends_at": activity.ends_at.astimezone(UTC).isoformat(),
+        },
+        "tasks": [
+            {
+                "kind": task["kind"],
+                "key": task["key"],
+                "status": task["status"],
+                "due_at": task["due_at"].astimezone(UTC).isoformat(),
+                "rsvp_id": str(task["rsvp_id"]) if task["rsvp_id"] else None,
+            }
+            for task in tasks
+        ],
+        "notifications": [
+            {
+                "id": str(row.id),
+                "email": email,
+                "kind": row.kind,
+                "channel": row.channel,
+                "status": row.status,
+                "last_error": row.last_error,
+                "schedule_version": row.schedule_version,
+                "offset": row.reminder_offset_minutes,
+                "opened": row.opened_at is not None,
+            }
+            for row, email in rows
+        ],
+        "rsvps": [
+            {
+                "id": str(seat.id),
+                "email": email,
+                "status": seat.status,
+                "version": seat.version,
+                "organiser": seat.is_organiser,
+            }
+            for seat, email in seats
+        ],
+    }
+
+
+def _unfold(calendar: str) -> str:
+    return calendar.replace("\r\n ", "").replace("\n ", "")
+
+
+def mailbox(recipient: str) -> list[dict[str, Any]]:
+    """Every message Mailpit holds for one recipient, parsed (oldest first)."""
+    base = os.environ.get("MAILPIT_API_URL", "http://127.0.0.1:8025").rstrip("/")
+    query = urllib.parse.urlencode({"query": f"to:{recipient}"})
+    with urllib.request.urlopen(f"{base}/api/v1/search?{query}", timeout=15) as response:  # noqa: S310
+        found = json.load(response)["messages"]
+    found.sort(key=lambda message: message["Created"])
+    messages = []
+    for item in found:
+        with urllib.request.urlopen(  # noqa: S310
+            f"{base}/api/v1/message/{item['ID']}/raw", timeout=15
+        ) as response:
+            parsed = message_from_bytes(response.read(), policy=policy.default)
+        assert isinstance(parsed, EmailMessage)
+        text_parts, calendars, attachments = [], [], []
+        for part in parsed.walk():
+            if part.is_multipart():
+                continue
+            content = part.get_content()
+            if part.get_content_type() == "text/calendar":
+                calendars.append(str(content))
+                attachments.append(part.get_filename())
+            elif part.get_content_type() == "text/plain":
+                text_parts.append(str(content))
+        calendar = calendars[0] if calendars else ""
+        headers = "\n".join(f"{name}: {value}" for name, value in parsed.items())
+        messages.append(
+            {
+                "id": item["ID"],
+                "message_id": parsed["Message-ID"],
+                "to": parsed["To"],
+                "subject": parsed["Subject"],
+                "text": "\n".join(text_parts),
+                "calendar": _unfold(calendar),
+                "calendar_longest_line": max(
+                    (len(line.encode()) for line in calendar.splitlines()), default=0
+                ),
+                "calendar_count": len(calendars),
+                "attachments": attachments,
+                # Everything a person or a mail server can read: headers and every decoded part.
+                "everything": "\n".join([headers, *text_parts, *calendars]),
+            }
+        )
+    return messages
 
 
 def seed(session: Session, run: str, password: str) -> dict[str, str]:
@@ -112,13 +285,20 @@ def main() -> None:
     finish_command.add_argument("checked_in_email")
     subcommands.add_parser("drain-email")
     subcommands.add_parser("drain-outbox")
+    for name in ("drain-scheduled", "drain-notifications"):
+        timed = subcommands.add_parser(name)
+        timed.add_argument("--at", help="act as if it were this UTC time (ISO 8601)")
+    inspect_command = subcommands.add_parser("inspect")
+    inspect_command.add_argument("slug")
+    mail_command = subcommands.add_parser("mail")
+    mail_command.add_argument("recipient")
     args = parser.parse_args()
 
     loopback = {"127.0.0.1", "localhost", "::1"}
     settings = get_settings()
     url = make_url(settings.database_url)
     if url.host not in loopback or not (url.database or "").startswith(DISPOSABLE_DATABASES):
-        parser.error("Use a disposable loopback database named gatherx_w[34]_exit_*.")
+        parser.error("Use a disposable loopback database named gatherx_w[345]_exit_*.")
     if args.command == "drain-email":
         if settings.smtp_host not in loopback:
             parser.error("Use the local Mailpit SMTP capture server.")
@@ -129,8 +309,32 @@ def main() -> None:
         # Email and push stay queued. The number of events handled is the output.
         print(drain_outbox_fully())
         return
+    if args.command in ("drain-scheduled", "drain-notifications"):
+        instant = datetime.fromisoformat(args.at) if args.at else None
+        if instant is not None and instant.tzinfo is None:
+            parser.error("--at needs a time zone, for example 2027-01-02T00:00:00+00:00")
+        if args.command == "drain-notifications" and settings.smtp_host not in loopback:
+            parser.error("Use the local Mailpit SMTP capture server.")
+        step = worker.drain_scheduled if args.command == "drain-scheduled" else None
+        with clock(instant):
+            # The scheduler claims reminder tasks; the email notifications are sent from the
+            # outbox through the real SMTP adapter, to Mailpit. Both read `worker.dispatch`.
+            print(drain_fully(step or worker.drain_notifications))
+        return
+    if args.command == "mail":
+        if (
+            urllib.parse.urlsplit(
+                os.environ.get("MAILPIT_API_URL", "http://127.0.0.1:8025")
+            ).hostname
+            not in loopback
+        ):
+            parser.error("Use the local Mailpit API.")
+        print(json.dumps(mailbox(args.recipient)))
+        return
     with Session(get_engine()) as session, session.begin():
-        if args.command == "seed":
+        if args.command == "inspect":
+            print(json.dumps(inspect(session, args.slug)))
+        elif args.command == "seed":
             print(json.dumps(seed(session, args.run, os.environ["GATHERX_W3_TEST_PASSWORD"])))
         else:
             finish(session, args.slug, args.checked_in_email)

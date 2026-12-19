@@ -1,4 +1,4 @@
-import { categorySelectionSchema, MAX_CATEGORY_PINS } from "@gatherx/schemas";
+import { categorySelectionSchema, MAX_CATEGORY_PINS } from "../../../lib/schemas";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { createElement, useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";

@@ -1,4 +1,4 @@
-import { activityTimes, feeMinorUnits, type CreateValues } from "@gatherx/schemas";
+import { activityTimes, feeMinorUnits, type CreateValues } from "../../lib/schemas";
 import type { Schemas } from "../../lib/api";
 import { fromLocalInput } from "../../lib/time";
 import {
