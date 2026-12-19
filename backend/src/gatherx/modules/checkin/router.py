@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_session
@@ -36,9 +36,10 @@ def list_attendance(
 def verify_attendance(
     activity_id: UUID,
     data: AttendanceUpdate,
+    request: Request,
     response: Response,
     session: SessionDep,
     user_id: UserId,
 ) -> AttendanceResult:
     response.headers["Cache-Control"] = "no-store"
-    return service.verify_attendance(session, activity_id, user_id, data)
+    return service.verify_attendance(session, activity_id, user_id, data, request.state.request_id)

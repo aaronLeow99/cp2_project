@@ -62,6 +62,8 @@ RULES: dict[str, Rule] = {
     "rsvp_expired": _rule(("in_app",), critical=False),
     "t24_standard": _rule(("push", "email", "in_app"), critical=True, stale_check="reminder"),
     "t2_standard": _rule(("push", "email", "in_app"), critical=True, stale_check="reminder"),
+    # An attendance badge earned (T-W6.06): in the app only, for everyone, never by email or push.
+    "badge_awarded": _rule(("in_app",), critical=False),
     "user_reminder": _rule(
         ("email", "in_app"), critical=False, email_optional=True, stale_check="reminder"
     ),

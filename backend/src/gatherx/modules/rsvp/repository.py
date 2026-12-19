@@ -366,6 +366,13 @@ def page(
     return list(session.scalars(query))
 
 
+def activity_ids_of(session: Session, booking_ids: Select[tuple[UUID]]) -> list[UUID]:
+    """The activities these bookings belong to, each once."""
+    return list(
+        session.scalars(select(Rsvp.activity_id).where(Rsvp.id.in_(booking_ids)).distinct())
+    )
+
+
 def attendance_bookings(
     session: Session,
     activity_id: UUID,

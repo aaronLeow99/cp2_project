@@ -7,6 +7,8 @@ from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key
 from gatherx.integrations.realtime import publish_activity_event
 from gatherx.modules.auth import service as auth_service
+from gatherx.modules.badges import service as badges_service
+from gatherx.modules.badges.schemas import AttendanceVerified
 from gatherx.modules.chat import service as chat_service
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.gear import service as gear_service
@@ -150,6 +152,30 @@ def drain_push() -> int:
 def drain_notifications() -> int:
     """Send the email notifications (`notification.deliver`); in-app rows need no sending."""
     return dispatch(Queue.OUTBOX, _deliver_notification, kind="notification.deliver")
+
+
+def _verify_badges(claim: Claim) -> None:
+    with Session(get_engine()) as session, session.begin():
+        badges_service.apply_verified(
+            session,
+            AttendanceVerified.model_validate(claim.payload),
+            notify=True,
+            request_id=claim.correlation_id,
+        )
+
+
+def _notify_badge(claim: Claim) -> None:
+    notifications_service.enqueue_badge_awarded(claim.payload, claim.correlation_id)
+
+
+def drain_badges() -> int:
+    """Award badges from `attendance.verified`. Its payload names people: never published."""
+    return dispatch(Queue.OUTBOX, _verify_badges, kind="attendance.verified")
+
+
+def drain_badge_notices() -> int:
+    """Turn each `badge.awarded` into one in-app notice."""
+    return dispatch(Queue.OUTBOX, _notify_badge, kind="badge.awarded")
 
 
 def drain_email() -> int:
