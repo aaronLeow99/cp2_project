@@ -193,7 +193,8 @@ def test_inv08_replay_sends_once_and_schedules_receipt(
     event = setup.db.scalar(text("SELECT id FROM outbox_events WHERE event_type='rsvp.updated'"))
     assert isinstance(event, UUID)
     monkeypatch.setattr(dispatch, "publish_activity_event", lambda _claim: None)
-    assert dispatch.drain_outbox() == 1
+    # The RSVP event, then the `notification.created` its in-app row queued (T-W5.02).
+    assert dispatch.drain_outbox() == 2
     setup.event(event)
     sent: list[str] = []
 

@@ -26,6 +26,7 @@ from gatherx.realtime.schemas import (
     RsvpUpdated,
     parse_activity_event,
     parse_chat_event,
+    parse_notification_event,
 )
 
 logger = structlog.get_logger()
@@ -252,6 +253,10 @@ class Hub:
             activity_id = UUID(channel.decode("ascii").rsplit(":", 1)[1])
         except ValueError, IndexError:
             return
+        notice = parse_notification_event(raw, activity_id)
+        if notice is not None:
+            self._notify(notice.payload.user_id, notice.model_dump(mode="json"))
+            return
         event = parse_activity_event(raw, activity_id)
         if event is None:
             chat = parse_chat_event(raw, activity_id)
@@ -264,6 +269,16 @@ class Hub:
             return
         target = event.payload.user_id if isinstance(event, RsvpUpdated) else None
         await self._dispatch(activity_id, target, event=event)
+
+    def _notify(self, user_id: UUID, data: dict[str, object]) -> None:
+        """A notification is the user's own: every tab of theirs gets it, room or no room (a
+        removed or cancelled member is told too), and no one else does (T-W5.02). The session is
+        re-checked on the next broadcast or expiry as for every peer."""
+        now = datetime.now(UTC)
+        for peer in self.peers:
+            live = peer.expires is not None and peer.expires > now
+            if not peer.stopped and live and peer.user == user_id:
+                peer.emit(Frame(data))
 
     async def _dispatch(
         self,

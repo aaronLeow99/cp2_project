@@ -87,6 +87,9 @@ table two more channels, `email` and `in_app`. Push stays as it is until the And
   Mailpit.
 - `GET /notifications`, the badge and the `notification.created` event are T-W5.02. The in-app
   rows exist from this change; the center must hide snapshots (`research_snapshot_at` set).
+  T-W5.02 (2026-12-19): the list, read one (`opened_at`) and read all; `notification.created`
+  is queued with each new in-app row and sent only to that user's tabs. No archive, no
+  `notification.read` event (owner decisions, `docs/plans/t-w5.02.md`).
 - Deleting an account (T-W7.02) must delete the user's notification rows.
 - Chat-message notifications are not part of W5; INV-25 has nothing to suppress yet.
 - Alternatives rejected: tokenised one-click links (a bearer secret in an email that can be

@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import Select, delete, select, text, update
+from sqlalchemy import ColumnElement, Select, delete, func, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -47,8 +47,10 @@ def add(
         .on_conflict_do_nothing(index_elements=[Notification.idempotency_key])
         .returning(Notification.id)
     )
-    event = _DELIVERY_EVENT.get(channel)
-    if id_ is None or event is None:
+    if id_ is None:
+        return None
+    if channel == "in_app":
+        _announce(session, id_, user_id, activity_id, request_id)
         return id_
     session.execute(
         text("""
@@ -60,13 +62,43 @@ def add(
     """),
         {
             "id": uuid4(),
-            "event": event,
+            "event": _DELIVERY_EVENT[channel],
             "notification_id": id_,
             "request_id": request_id,
             "key": f"notification-send:{id_}",
         },
     )
     return id_
+
+
+def _announce(
+    session: Session, id_: UUID, user_id: UUID, activity_id: UUID, request_id: str
+) -> None:
+    """Queue `notification.created` with the new in-app row, in the same transaction.
+
+    The dispatcher publishes it only after the commit, and a repeated event that made no row makes
+    no event either (T-W5.02). The payload says which row, never what it says.
+    """
+    session.execute(
+        text("""
+        INSERT INTO outbox_events (id, event_type, event_version, aggregate_type, aggregate_id,
+            payload, correlation_id, idempotency_key)
+        VALUES (:id, 'notification.created', 1, 'notification', :notification_id,
+            jsonb_build_object(
+                'activity_id', CAST(:activity_id AS uuid),
+                'notification_id', CAST(:notification_id AS uuid),
+                'user_id', CAST(:user_id AS uuid)),
+            :request_id, :key)
+    """),
+        {
+            "id": uuid4(),
+            "notification_id": id_,
+            "activity_id": activity_id,
+            "user_id": user_id,
+            "request_id": request_id,
+            "key": f"notification-created:{id_}",
+        },
+    )
 
 
 def schedule_receipt(session: Session, notification: Notification, submitted: datetime) -> None:
@@ -117,3 +149,68 @@ def delete_snapshots(session: Session, user_id: UUID) -> int:
         )
     )
     return int(getattr(result, "rowcount", 0) or 0)
+
+
+def _inbox(user_id: UUID) -> list[ColumnElement[bool]]:
+    """The rows `GET /notifications` may show: the user's in-app rows that are not snapshots."""
+    return [
+        Notification.user_id == user_id,
+        Notification.channel == "in_app",
+        Notification.research_snapshot_at.is_(None),
+    ]
+
+
+def inbox_position(session: Session, user_id: UUID, id_: UUID) -> tuple[datetime, UUID] | None:
+    row = session.execute(
+        select(Notification.created_at, Notification.id).where(
+            Notification.id == id_, *_inbox(user_id)
+        )
+    ).one_or_none()
+    return (row.created_at, row.id) if row else None
+
+
+def inbox_page(
+    session: Session, user_id: UUID, after: tuple[datetime, UUID] | None, limit: int
+) -> list[Notification]:
+    query = select(Notification).where(*_inbox(user_id))
+    if after is not None:
+        query = query.where(tuple_(Notification.created_at, Notification.id) < after)
+    return list(
+        session.scalars(
+            query.order_by(Notification.created_at.desc(), Notification.id.desc()).limit(limit)
+        )
+    )
+
+
+def unread_count(session: Session, user_id: UUID) -> int:
+    return int(
+        session.scalar(
+            select(func.count())
+            .select_from(Notification)
+            .where(*_inbox(user_id), Notification.opened_at.is_(None))
+        )
+        or 0
+    )
+
+
+def mark_opened(session: Session, user_id: UUID, id_: UUID, now: datetime) -> bool:
+    """Set the read time once. False if the row is not one the user's inbox shows."""
+    found = session.scalar(
+        select(Notification.id).where(Notification.id == id_, *_inbox(user_id)).with_for_update()
+    )
+    if found is None:
+        return False
+    session.execute(
+        update(Notification)
+        .where(Notification.id == id_, Notification.opened_at.is_(None))
+        .values(opened_at=now)
+    )
+    return True
+
+
+def mark_all_opened(session: Session, user_id: UUID, now: datetime) -> None:
+    session.execute(
+        update(Notification)
+        .where(*_inbox(user_id), Notification.opened_at.is_(None), Notification.created_at <= now)
+        .values(opened_at=now)
+    )

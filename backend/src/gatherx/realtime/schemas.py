@@ -74,6 +74,34 @@ class ChatPollUpdated(_Envelope):
     payload: _PollPayload
 
 
+class _NotificationPayload(BaseModel):
+    """Which row and whose: never its content. The client reads the list again (T-W5.02)."""
+
+    activity_id: UUID
+    notification_id: UUID
+    user_id: UUID
+
+
+class NotificationCreated(_Envelope):
+    event_type: Literal["notification.created"]
+    payload: _NotificationPayload
+
+
+_notification_event = TypeAdapter(NotificationCreated)
+
+
+def parse_notification_event(raw: object, activity_id: UUID) -> NotificationCreated | None:
+    if not isinstance(raw, (str, bytes)):
+        return None
+    try:
+        event = _notification_event.validate_json(raw)
+    except ValidationError:
+        return None
+    if event.activity_id != activity_id or event.payload.activity_id != activity_id:
+        return None
+    return event
+
+
 class WebSocketTicket(BaseModel):
     ticket: str
     expires_in: Literal[30] = 30

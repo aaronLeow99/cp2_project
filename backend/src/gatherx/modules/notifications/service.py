@@ -9,10 +9,21 @@ from gatherx.core.config import get_settings
 from gatherx.core.database import get_engine
 from gatherx.integrations import expo_push, smtp
 from gatherx.modules.activities import service as activities
+from gatherx.modules.activities.schemas import ActivityStatus
 from gatherx.modules.notifications import ics, repository, templates
+from gatherx.modules.notifications.exceptions import (
+    InvalidNotificationCursor,
+    NotificationNotFound,
+)
 from gatherx.modules.notifications.models import Notification
 from gatherx.modules.notifications.rules import RULES, Rule, kind_for_update
-from gatherx.modules.rsvp.service import held_by, reminder_recipient
+from gatherx.modules.notifications.schemas import (
+    NotificationActivity,
+    NotificationItem,
+    NotificationOffer,
+    NotificationPage,
+)
+from gatherx.modules.rsvp.service import held_by, open_offer, reminder_recipient
 from gatherx.modules.users import service as users
 from gatherx.modules.users.service import (
     delivery_registrations,
@@ -366,3 +377,68 @@ def purge(session: Session, now: datetime) -> int:
 def forget_snapshots(session: Session, user_id: UUID) -> None:
     """Research consent withdrawn: delete the user's notification snapshots (O1, ADR 0014)."""
     repository.delete_snapshots(session, user_id)
+
+
+def inbox(session: Session, user_id: UUID, cursor: UUID | None, limit: int) -> NotificationPage:
+    """`GET /notifications`: the user's in-app rows, newest first, never research snapshots.
+
+    The text is the client's, from `kind`; this adds what the activity is and, for an offer that
+    is still open to the user at the same RSVP version, its deadline (read now, not stored).
+    """
+    with session.begin():
+        after = None
+        if cursor is not None:
+            after = repository.inbox_position(session, user_id, cursor)
+            if after is None:
+                raise InvalidNotificationCursor
+        rows = repository.inbox_page(session, user_id, after, limit + 1)
+        more = len(rows) > limit
+        rows = rows[:limit]
+        found = activities.notice_activities(session, [row.activity_id for row in rows])
+        items = []
+        for row in rows:
+            activity = found.get(row.activity_id)
+            if activity is None:
+                continue
+            offer = None
+            if row.kind == "rsvp_offer" and row.rsvp_id and row.rsvp_version:
+                deadline = open_offer(session, row.rsvp_id, user_id, row.rsvp_version)
+                if deadline is not None:
+                    offer = NotificationOffer(
+                        rsvp_id=row.rsvp_id, version=row.rsvp_version, expires_at=deadline
+                    )
+            items.append(
+                NotificationItem(
+                    id=row.id,
+                    kind=row.kind,
+                    created_at=row.created_at,
+                    read_at=row.opened_at,
+                    activity=NotificationActivity(
+                        id=activity.id,
+                        public_slug=activity.public_slug,
+                        title=activity.title,
+                        starts_at=activity.starts_at,
+                        status=ActivityStatus(activity.status),
+                    ),
+                    offer=offer,
+                )
+            )
+        return NotificationPage(
+            items=items,
+            next_cursor=rows[-1].id if more else None,
+            unread_count=repository.unread_count(session, user_id),
+        )
+
+
+def open_notification(session: Session, user_id: UUID, notification_id: UUID) -> None:
+    """`POST /notifications/{id}/opened`: the read time, set once (idempotent)."""
+    with session.begin():
+        if not repository.mark_opened(session, user_id, notification_id, datetime.now(UTC)):
+            raise NotificationNotFound
+
+
+def read_all(session: Session, user_id: UUID) -> int:
+    """`POST /notifications/read-all`: rows made up to now are read; returns what is unread."""
+    with session.begin():
+        repository.mark_all_opened(session, user_id, datetime.now(UTC))
+        return repository.unread_count(session, user_id)
