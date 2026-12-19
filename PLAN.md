@@ -17,7 +17,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Track: Web (ADR 0010). W4 is done (T-W4.05 polls, PRs #30 and #31; the real-stack exit run,
   PR #32). T-W5.01 is done (PRs #33 and #34). T-W5.02 is done (PRs #35 and #36).
   [T-W5.03 user-selected reminders](docs/plans/t-w5.03.md) is done (PRs #37 and #38).
-  [T-W5.04 calendar](docs/plans/t-w5.04.md) is in review.
+  [T-W5.04 calendar](docs/plans/t-w5.04.md) is done (PR #39). The proposed
+  [W5 exit plan](docs/plans/w5-exit.md) awaits owner approval to run.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -51,6 +52,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Known issues
 
+- The owner chose the current optional confirmation email after offer acceptance for the W5
+  exit. ADR 0022 and the earlier T-W5.01 owner note need to be reconciled with that decision.
 - When upgrading Sonner from 2.0.8, check whether it still injects styles at runtime, whether
   the patch is still needed, and whether it applies to the new version. Rerun the production
   CSP tests, including the styled toast check.
@@ -184,7 +187,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 done | W4 exit done
-W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 done | T-W5.04 review
+W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 done | T-W5.04 done | W5 exit todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
@@ -273,7 +276,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-18 | T-W4.05 PR 1 | Polls API (0028): create, vote, change, withdraw; a vote counts only while its voter holds a seat (read time and the rsvp.updated consumer); chat.poll_updated with revision. 465 backend tests, 557 Web unit tests unchanged | Merged in PR #30, then PR 2 (web)
 2026-12-18 | T-W4.05 PR 2 | Polls on the Web: PollCard (radio group, count text plus bar, withdraw, deadline in Malaysia time, reads the room again at the deadline), PollDialog with presets, composer entry, list preview, chat.poll_updated by revision; en, zh-CN, ms. 595 Web unit tests, 232.78 kB gzip | Merged in PR #31, then the W4 exit
 2026-12-19 | W4 exit | Real-stack run of chat and polls on the real API: two members, notices, vote changes, leave and offer, 30 s offline, cancel. `drain-outbox` fixture; the phone check moved to A1 (Android only) | Merged in PR #32, then W5
 2026-12-19 | T-W5.01 PR 1 | Email and in-app channels (0029), one rules table, stale checks before sending, `.ics` builder, 90-day retention with research snapshots, `email_notifications` setting, sign-up language. Deep links, not one-click tokens (ADR 0022). 555 backend tests (465 before) | Merged in PR #33, then T-W5.01 PR 2
@@ -283,4 +285,5 @@ date       | task    | result                                                   
 2026-12-19 | T-W5.03 PR 1 | Suppress offer popup on its activity page; reminder selection, defaults, scheduling, optional email and reminder inbox pages (0031) | Owner review, then T-W5.03 PR 2
 2026-12-19 | T-W5.03 PR 2 | Per-activity choices, defaults in Notification settings and a paginated Reminders tab in three languages; 236.15 kB initial JS gzip | Backend merge, then web merge
 2026-12-19 | T-W5.04 | Personal calendar and exports in three locales. 240.76 kB initial JS gzip and 84.61 kB calendar JS gzip. Production CSP passes on eight routes and an RSVP toast after fixing Sonner stylesheet injection and Zod's eval probe. 16 calendar screenshots and one toast screenshot. | Owner review and merge after CI
+2026-12-19 | W5 exit plan | PR #39 merged with green main CI. Recorded the real-stack plan, initial bundle attribution, the owner's offer confirmation decision and the Zod CSP fix in T-W7.05. | Owner approval to implement and run the W5 exit
 ```
