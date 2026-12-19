@@ -883,6 +883,14 @@ All web-track endpoints are additive; existing endpoints and the Android contrac
     `position` for a waitlisted RSVP: 1 + the waitlisted RSVPs ahead in offer order
     `(queued_at, id)`, computed when read and never stored).
   - Clients show actions from this field and hold no permission logic of their own.
+- **Notifications (T-W5.02):** `GET /notifications?cursor=&limit=` (1 to 50) returns the caller's
+  in-app rows, newest first, never research snapshots: `{items, next_cursor, unread_count}`. An
+  item is `{id, kind, created_at, read_at, activity {id, public_slug, title, starts_at, status},
+  offer}`; `offer {rsvp_id, version, expires_at}` is set only while the offer the row is about is
+  still open to the caller. The client writes the text from `kind`; rows store none.
+  `POST /notifications/{id}/opened` sets `read_at` once (204; 404 `NOTIFICATION_NOT_FOUND` for any
+  row not in the caller's list). `POST /notifications/read-all` marks rows made up to now and
+  returns `{unread_count}`. No archive (owner, 2026-12-19).
 
 ### 9.4 WebSocket
 

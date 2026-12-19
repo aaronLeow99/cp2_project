@@ -58,12 +58,14 @@ The other Web payloads are:
 | `activity.cancelled` | `activity_id`, `status`, `version` | Invalidate state and drop that live room. Eligible viewers can still open the cancelled REST history |
 | `chat.message_created` | `activity_id`, `message_id` | Fetch the message through authenticated REST. A poll is announced the same way. Mute has no effect on this event |
 | `chat.poll_updated` | `activity_id`, `message_id`, `revision`, `voters`, `options` (`id`, `votes`) | A poll's counts changed: a vote, a change, a withdrawal, or votes dropped when a member's seat ended. Apply it when `revision` is newer than the one you hold, otherwise ignore it; refetch the message for the viewer's own vote. Counts only, never who voted. Mute has no effect on this event |
+| `notification.created` | `activity_id`, `notification_id`, `user_id` | A new in-app notification for this user (T-W5.02). Read `GET /api/v1/notifications` again for its text and the unread count. Sent to every tab of that user only, also after they lost the activity's room (removal, cancellation), and to no one else. No content |
 
 Chat creation records its event in the same transaction. The browser can
 receive an event only after commit. Effects such as venue updates are signals
 to refetch. Payloads omit precise addresses, coordinates and directions,
 cancellation reasons and message text. The new Web event types are not part of
-the native route. Poll text, options and the viewer's own vote are read through REST.
+the native route. `notification.created` is queued in the same transaction as its in-app row
+and only when the row is new, so a repeated outbox event publishes nothing. Poll text, options and the viewer's own vote are read through REST.
 
 A logout closes sockets for the revoked refresh-token family with 1008. An
 open connection with a broker or database failure closes with 1013. A tab
