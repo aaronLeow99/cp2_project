@@ -19,7 +19,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   [T-W5.03 user-selected reminders](docs/plans/t-w5.03.md) is done (PRs #37 and #38).
   [T-W5.04 calendar](docs/plans/t-w5.04.md) is done (PR #39). The
   [W5 exit](docs/plans/w5-exit.md) is in review: journeys 1 to 5 on the real stack, nine clean
-  runs, Zod off the first screen (237.08 kB gzip); then W6.
+  runs, Zod off the first screen (237.08 kB gzip); journey 6 (calendar page and `.ics`) in PR #42.
+  [T-W6.01 profile API](docs/plans/t-w6.01.md) PR 1 (backend) is in review; the W6 week plan is in
+  the roadmap.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -191,7 +193,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 done | W4 exit done
 W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 done | T-W5.04 done | W5 exit in review
-W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
+W6 profile      T-W6.01 PR 1 in review | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      frozen until W8 done (rebuild from finished web)
@@ -279,7 +281,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-19 | W4 exit | Real-stack run of chat and polls on the real API: two members, notices, vote changes, leave and offer, 30 s offline, cancel. `drain-outbox` fixture; the phone check moved to A1 (Android only) | Merged in PR #32, then W5
 2026-12-19 | T-W5.01 PR 1 | Email and in-app channels (0029), one rules table, stale checks before sending, `.ics` builder, 90-day retention with research snapshots, `email_notifications` setting, sign-up language. Deep links, not one-click tokens (ADR 0022). 555 backend tests (465 before) | Merged in PR #33, then T-W5.01 PR 2
 2026-12-19 | T-W5.01 PR 2 | Web: `?offer=1` card (sign in first, Accept only on the button, one generic notice otherwise), Notifications section with the email switch, sign-up sends the page language; W4 real-stack spec now waits for the live sockets instead of racing them; W8.06 acceptance: delete all research snapshots at study end. 607 Web unit tests, 233.57 kB gzip | Merged in PR #34, then T-W5.02
 2026-12-19 | T-W5.02 PR 1 | Notification center API: `GET /notifications` (in-app only, no snapshots, keyset pages, unread count, open-offer deadline read now), read one, read all; `notification.created` queued with each new in-app row, published after commit to that user's tabs only (also after losing the room); index 0030. No archive, no read event (owner) | Merged in PR #35, then PR 2 (web)
@@ -289,4 +290,5 @@ date       | task    | result                                                   
 2026-12-19 | T-W5.04 | Personal calendar and exports in three locales. 240.76 kB initial JS gzip and 84.61 kB calendar JS gzip. Production CSP passes on eight routes and an RSVP toast after fixing Sonner stylesheet injection and Zod's eval probe. 16 calendar screenshots and one toast screenshot. | Owner review and merge after CI
 2026-12-19 | W5 exit plan | PR #39 merged with green main CI. Recorded the real-stack plan, initial bundle attribution, the owner's offer confirmation decision and the Zod CSP fix in T-W7.05. | Owner approval to implement and run the W5 exit
 2026-12-19 | W5 exit | Real-stack journeys 1 to 5 (mail and `.ics`, moved reminders, email opt-out, `?offer=1` link, live bell and reconnect) with `drain-scheduled`, `drain-notifications`, `inspect` and `mail` fixtures and a process-scoped clock; W3, W4, W5 three times each on fresh databases, all pass, records identical. Zod loads with the first form route: 240.76 to 237.08 kB gzip, eight-page CSP suite passes. ADR 0022 corrected | Owner review and merge after CI, then W6
+2026-12-19 | T-W6.01 PR 1 | Profile API: `GET /users/{username}`, `/stats`, `/history` by `profile_visibility` (new `profiles` module; hidden, unknown and deactivated give one 404), show-up rate for the owner only, `profile_visibility` in settings; the host's name is the placeholder `Host` only for people outside the activity (`organiser_hidden`), chat and rosters keep real names. 636 backend tests | Owner review and merge after CI, then PR 2 (web)
 ```

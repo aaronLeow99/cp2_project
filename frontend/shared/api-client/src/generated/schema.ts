@@ -957,6 +957,66 @@ export interface paths {
         patch: operations["patch_settings_api_v1_users_me_settings_patch"];
         trace?: never;
     };
+    "/api/v1/users/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile
+         * @description The profile header, if the owner's `profile_visibility` lets this viewer see it.
+         */
+        get: operations["get_profile_api_v1_users__username__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description Past activities, newest first. Others see hosted and verifiably attended public ones.
+         */
+        get: operations["get_history_api_v1_users__username__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{username}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stats
+         * @description 52-week heatmap and category mix from verified attendance; the show-up rate for the owner.
+         */
+        get: operations["get_stats_api_v1_users__username__stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/venues": {
         parameters: {
             query?: never;
@@ -1205,6 +1265,11 @@ export interface components {
             /** Min Players */
             min_players: number;
             /**
+             * Organiser Hidden
+             * @default false
+             */
+            organiser_hidden: boolean;
+            /**
              * Organiser Id
              * Format: uuid
              */
@@ -1328,6 +1393,16 @@ export interface components {
              * Format: uuid
              */
             option_id: string;
+        };
+        /** CategoryCount */
+        CategoryCount: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Count */
+            count: number;
         };
         /** CategoryList */
         CategoryList: {
@@ -1588,6 +1663,56 @@ export interface components {
         GearSeen: {
             /** Label Version */
             label_version: number;
+        };
+        /** HeatmapDay */
+        HeatmapDay: {
+            /** Count */
+            count: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
+        /** HistoryItem */
+        HistoryItem: {
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /** Area Name */
+            area_name: string | null;
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            outcome: components["schemas"]["HistoryOutcome"] | null;
+            /** Public Slug */
+            public_slug: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            status: components["schemas"]["ActivityStatus"];
+            /** Title */
+            title: string;
+        };
+        /** @enum {string} */
+        HistoryOutcome: "hosted" | "going" | "pending" | "attended" | "no_show" | "unknown" | "excused" | "not_applicable" | "waitlisted" | "offered" | "cancelled" | "withdrawn" | "expired" | "removed";
+        /** HistoryPage */
+        HistoryPage: {
+            /** Items */
+            items: components["schemas"]["HistoryItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** HomePoint */
         HomePoint: {
@@ -1966,6 +2091,48 @@ export interface components {
             /** Username */
             username?: string | null;
         };
+        /**
+         * ProfileRelation
+         * @description How the viewer stands to the profile's owner.
+         * @enum {string}
+         */
+        ProfileRelation: "self" | "member" | "other" | "anonymous";
+        /** ProfileStats */
+        ProfileStats: {
+            /** Categories */
+            categories: components["schemas"]["CategoryCount"][];
+            /** Heatmap */
+            heatmap: components["schemas"]["HeatmapDay"][];
+            show_up_rate: components["schemas"]["ShowUpRate"] | null;
+        };
+        /** ProfileView */
+        ProfileView: {
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Banner Url */
+            banner_url?: string | null;
+            /** Bio */
+            bio: string | null;
+            /** Display Name */
+            display_name: string;
+            /** Home Area Name */
+            home_area_name: string | null;
+            /**
+             * Member Since
+             * Format: date-time
+             */
+            member_since: string;
+            profile_visibility?: components["schemas"]["ProfileVisibility"] | null;
+            relation: components["schemas"]["ProfileRelation"];
+            /** Username */
+            username: string;
+        };
+        /**
+         * ProfileVisibility
+         * @description Who may open the profile page (T-W6.01); `members` means people who shared an activity.
+         * @enum {string}
+         */
+        ProfileVisibility: "everyone" | "members" | "private";
         /** PublishRequest */
         PublishRequest: {
             /**
@@ -2211,6 +2378,8 @@ export interface components {
             /** Extra Reminder Offsets */
             extra_reminder_offsets?: (30 | 60 | 180)[];
             locale: components["schemas"]["Locale"] | null;
+            /** @default everyone */
+            profile_visibility: components["schemas"]["ProfileVisibility"];
             theme: components["schemas"]["Theme"];
         };
         /**
@@ -2223,6 +2392,7 @@ export interface components {
             /** Extra Reminder Offsets */
             extra_reminder_offsets?: (30 | 60 | 180)[] | null;
             locale?: components["schemas"]["Locale"] | null;
+            profile_visibility?: components["schemas"]["ProfileVisibility"] | null;
             theme?: components["schemas"]["Theme"] | null;
         };
         /** ShareClickRequest */
@@ -2267,6 +2437,18 @@ export interface components {
             title: string;
             /** Unlisted */
             unlisted: boolean;
+        };
+        /**
+         * ShowUpRate
+         * @description attended / (attended + no_show), verified outcomes only (D-09, owner only).
+         */
+        ShowUpRate: {
+            /** Attended */
+            attended: number;
+            /** No Show */
+            no_show: number;
+            /** Rate */
+            rate: number;
         };
         /**
          * Theme
@@ -6782,6 +6964,183 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_profile_api_v1_users__username__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_history_api_v1_users__username__history_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_stats_api_v1_users__username__stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileStats"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

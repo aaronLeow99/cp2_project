@@ -444,6 +444,11 @@
             "title": "Min Players",
             "type": "integer"
           },
+          "organiser_hidden": {
+            "default": false,
+            "title": "Organiser Hidden",
+            "type": "boolean"
+          },
           "organiser_id": {
             "format": "uuid",
             "title": "Organiser Id",
@@ -783,6 +788,26 @@
           "option_id"
         ],
         "title": "CastVote",
+        "type": "object"
+      },
+      "CategoryCount": {
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category_id",
+          "count"
+        ],
+        "title": "CategoryCount",
         "type": "object"
       },
       "CategoryList": {
@@ -1450,6 +1475,142 @@
           "label_version"
         ],
         "title": "GearSeen",
+        "type": "object"
+      },
+      "HeatmapDay": {
+        "properties": {
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "count"
+        ],
+        "title": "HeatmapDay",
+        "type": "object"
+      },
+      "HistoryItem": {
+        "properties": {
+          "activity_id": {
+            "format": "uuid",
+            "title": "Activity Id",
+            "type": "string"
+          },
+          "area_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Name"
+          },
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "public_slug": {
+            "title": "Public Slug",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ActivityStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "activity_id",
+          "public_slug",
+          "title",
+          "category_id",
+          "area_name",
+          "starts_at",
+          "ends_at",
+          "status",
+          "outcome"
+        ],
+        "title": "HistoryItem",
+        "type": "object"
+      },
+      "HistoryOutcome": {
+        "enum": [
+          "hosted",
+          "going",
+          "pending",
+          "attended",
+          "no_show",
+          "unknown",
+          "excused",
+          "not_applicable",
+          "waitlisted",
+          "offered",
+          "cancelled",
+          "withdrawn",
+          "expired",
+          "removed"
+        ],
+        "type": "string"
+      },
+      "HistoryPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "HistoryPage",
         "type": "object"
       },
       "HomePoint": {
@@ -2517,6 +2678,146 @@
         "title": "ProfilePatch",
         "type": "object"
       },
+      "ProfileRelation": {
+        "description": "How the viewer stands to the profile's owner.",
+        "enum": [
+          "self",
+          "member",
+          "other",
+          "anonymous"
+        ],
+        "title": "ProfileRelation",
+        "type": "string"
+      },
+      "ProfileStats": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryCount"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "heatmap": {
+            "items": {
+              "$ref": "#/components/schemas/HeatmapDay"
+            },
+            "title": "Heatmap",
+            "type": "array"
+          },
+          "show_up_rate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShowUpRate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "heatmap",
+          "categories",
+          "show_up_rate"
+        ],
+        "title": "ProfileStats",
+        "type": "object"
+      },
+      "ProfileView": {
+        "properties": {
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "banner_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banner Url"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "home_area_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Area Name"
+          },
+          "member_since": {
+            "format": "date-time",
+            "title": "Member Since",
+            "type": "string"
+          },
+          "profile_visibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileVisibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "relation": {
+            "$ref": "#/components/schemas/ProfileRelation"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "display_name",
+          "bio",
+          "member_since",
+          "home_area_name",
+          "relation"
+        ],
+        "title": "ProfileView",
+        "type": "object"
+      },
+      "ProfileVisibility": {
+        "description": "Who may open the profile page (T-W6.01); `members` means people who shared an activity.",
+        "enum": [
+          "everyone",
+          "members",
+          "private"
+        ],
+        "title": "ProfileVisibility",
+        "type": "string"
+      },
       "PublishRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3070,6 +3371,10 @@
               }
             ]
           },
+          "profile_visibility": {
+            "$ref": "#/components/schemas/ProfileVisibility",
+            "default": "everyone"
+          },
           "theme": {
             "$ref": "#/components/schemas/Theme"
           }
@@ -3120,6 +3425,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Locale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_visibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileVisibility"
               },
               {
                 "type": "null"
@@ -3239,6 +3554,32 @@
           "area_name"
         ],
         "title": "SharePreview",
+        "type": "object"
+      },
+      "ShowUpRate": {
+        "description": "attended / (attended + no_show), verified outcomes only (D-09, owner only).",
+        "properties": {
+          "attended": {
+            "title": "Attended",
+            "type": "integer"
+          },
+          "no_show": {
+            "title": "No Show",
+            "type": "integer"
+          },
+          "rate": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rate",
+          "attended",
+          "no_show"
+        ],
+        "title": "ShowUpRate",
         "type": "object"
       },
       "Theme": {
@@ -9862,6 +10203,268 @@
         "summary": "Patch Settings",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/users/{username}": {
+      "get": {
+        "description": "The profile header, if the owner's `profile_visibility` lets this viewer see it.",
+        "operationId": "get_profile_api_v1_users__username__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Profile",
+        "tags": [
+          "profiles"
+        ]
+      }
+    },
+    "/api/v1/users/{username}/history": {
+      "get": {
+        "description": "Past activities, newest first. Others see hosted and verifiably attended public ones.",
+        "operationId": "get_history_api_v1_users__username__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get History",
+        "tags": [
+          "profiles"
+        ]
+      }
+    },
+    "/api/v1/users/{username}/stats": {
+      "get": {
+        "description": "52-week heatmap and category mix from verified attendance; the show-up rate for the owner.",
+        "operationId": "get_stats_api_v1_users__username__stats_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Stats",
+        "tags": [
+          "profiles"
         ]
       }
     },

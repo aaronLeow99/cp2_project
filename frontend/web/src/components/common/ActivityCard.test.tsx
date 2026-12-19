@@ -25,6 +25,7 @@ function activity(overrides: Partial<Schemas["ActivityView"]> = {}): Schemas["Ac
     public_slug: "Ab3dE5gH7j",
     organiser_id: "fixture-1",
     organiser_name: "Mei Ling",
+    organiser_hidden: false,
     visibility: "public",
     payment_note: null,
     viewer: null,
