@@ -104,7 +104,7 @@ Share cards and the `.ics` carry no host name today and stay so (a test pins it)
 
 - Layer: `profiles` is the top layer of `module-layers`; it reads `users`, `activities`, `rsvp`,
   `checkin` and `regions` through their services. All 6 import contracts hold.
-- History for others is narrower than "held a seat" (owner Q7 said public ended activities): only
+- History for others (owner accepted, 2026-12-19) is narrower than "held a seat": only
   activities the subject hosted, or attended with a verified `attended` label (host or check-in)
   and a seat still confirmed. A person who booked and then did not come never shows as having
   been there. The owner sees every booking with an outcome.
@@ -113,7 +113,9 @@ Share cards and the `.ics` carry no host name today and stay so (a test pins it)
   `withdrawn`, `expired`, `removed`.
 - A timeout `unknown`, a `system` label and a host's own seat never count in stats.
 - `core.security.optional_user_id` is new: no token means anonymous, a token that does not verify
-  is still a 401. Added without asking first because a public profile needs it; flagged in the PR.
+  is still a 401. Accepted by the owner (2026-12-19). A unit test walks every route, lists those
+  that use it and compares with an allow-list of the three profile reads; an integration test
+  checks that other signed-in endpoints still answer 401 without a token.
 - New reads outside `profiles`: `users.profile_visibilities` and `find_profile_subject`;
   `rsvp.member_activities`, `shared_activity_users`, `user_bookings`; `activities.public_ended_activities`
   and `history_activities`; `checkin.current_labels` and `verified_attended_bookings`;

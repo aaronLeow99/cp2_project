@@ -712,3 +712,15 @@ def test_profile_visibility_is_a_setting_the_owner_changes(world: World) -> None
         url, headers=world.headers(owner), json={"profile_visibility": "friends"}
     )
     assert bad.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/users/me", "/users/me/settings", "/users/me/rsvps", "/notifications", "/chats"],
+)
+def test_the_other_signed_in_endpoints_still_refuse_a_request_without_a_token(
+    world: World, path: str
+) -> None:
+    status, body = world.get(path)
+    assert status == 401
+    assert body["error"]["code"] == "AUTH_REQUIRED"  # type: ignore[index]
