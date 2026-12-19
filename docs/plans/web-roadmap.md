@@ -240,9 +240,13 @@ The tests (a person uses the real browser, sockets and cookies):
    is made; after the socket reconnects the row and the count appear once, with no reload, and the
    count equals the API's.
 
+6. The calendar cross-check, inside the reschedule test: from a New York browser the host and A see
+   the activity once at 10:00 Malaysia time on the new date, and the `.ics` downloaded from the
+   calendar has the change email's UID, SEQUENCE, start, end, summary and URL, only allowed fields,
+   no address or coordinates; someone with no place in the activity cannot export it.
+
 Each exit test prints one `W5-RECORD` line with what must not change from run to run (mail kinds,
-deadlines as minutes before the start, UID kept, SEQUENCE). The calendar page cross-check (journey 6
-of the plan) is not part of this run.
+deadlines as minutes before the start, UID kept, SEQUENCE).
 
 ## W6 Profile (1.5 weeks)
 
