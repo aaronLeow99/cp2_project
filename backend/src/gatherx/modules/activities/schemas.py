@@ -267,8 +267,10 @@ class ActivityView(ActivityFields):
     confirmed_count: int
     waitlist_count: int
     organiser_id: UUID
-    # The host's display name (T-W2.06).
+    # The host's display name (T-W2.06). The placeholder `Host` for a person outside the activity
+    # when the host's `profile_visibility` hides the name (T-W6.01); `organiser_hidden` says so.
     organiser_name: str
+    organiser_hidden: bool = False
     venue: VenueView
     status: ActivityStatus
     version: int
@@ -276,6 +278,20 @@ class ActivityView(ActivityFields):
     cancellation_reason: str | None = None
     # Null only without a signed-in viewer (T-W3.05's public preview).
     viewer: ActivityViewer | None
+
+
+class HistoryActivity(BaseModel):
+    """The few fields a profile history lists for an activity (T-W6.01)."""
+
+    model_config = ConfigDict(frozen=True)
+    id: UUID
+    public_slug: str
+    title: str
+    category_id: UUID
+    area_id: UUID
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+    status: ActivityStatus
 
 
 class ActivityPage(BaseModel):

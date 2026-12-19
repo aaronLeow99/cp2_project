@@ -12,6 +12,15 @@ PositiveVersion = Annotated[int, Field(strict=True, ge=1)]
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 
+class CurrentLabel(BaseModel):
+    """A booking's latest label; `verified` when a host or a check-in set it (INV-26)."""
+
+    model_config = ConfigDict(frozen=True)
+    label: AttendanceStatus
+    verified: bool
+    verified_at: datetime | None
+
+
 class AttendanceEntry(BaseModel):
     rsvp_id: UUID
     display_name: str

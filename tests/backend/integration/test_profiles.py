@@ -1,0 +1,714 @@
+"""Profile API and the host placeholder (T-W6.01)."""
+
+import os
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from secrets import token_urlsafe
+from uuid import UUID, uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import delete, event, select, text
+from sqlalchemy.dialects.postgresql import Range
+from sqlalchemy.orm import Session
+
+from gatherx.core.database import get_engine
+from gatherx.core.security import get_signing_key, issue_access_token
+from gatherx.main import app
+from gatherx.modules.activities.models import Activity, Venue
+from gatherx.modules.checkin.models import AttendanceLabel
+from gatherx.modules.regions.models import Region
+from gatherx.modules.rsvp.models import Rsvp
+from gatherx.modules.users.models import User, UserRole, UserSettings
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        os.environ.get("GATHERX_RUN_INTEGRATION") != "1",
+        reason="Set GATHERX_RUN_INTEGRATION=1 with a migrated PostgreSQL database",
+    ),
+]
+BADMINTON = UUID("c619b919-e3e0-4168-b1d6-a2361830a622")
+FUTSAL = UUID("498d10d3-df01-4dec-a2bc-2c181696f57c")
+# Every activity gets its own day, so one user's bookings never overlap.
+SOON = datetime.now(UTC).replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(days=30)
+HIDDEN = {"error": {"code": "PROFILE_NOT_FOUND", "message": "Profile not found"}}
+
+
+@dataclass
+class World:
+    client: TestClient
+    key: str
+    users: list[UUID] = field(default_factory=list)
+    activities: list[UUID] = field(default_factory=list)
+    venue_id: UUID = field(default_factory=uuid4)
+    days: int = 0
+
+    def headers(self, user_id: UUID) -> dict[str, str]:
+        token = issue_access_token(user_id, self.key, datetime.now(UTC))
+        return {"Authorization": f"Bearer {token}"}
+
+    def user(
+        self,
+        *,
+        name: str = "Profile Fixture",
+        visibility: str | None = None,
+        status: str = "active",
+        area: str | None = None,
+    ) -> tuple[UUID, str]:
+        user_id = uuid4()
+        username = f"u{user_id.hex[:12]}"
+        with Session(get_engine()) as session, session.begin():
+            area_id = (
+                session.scalars(select(Region.id).where(Region.code == area)).one()
+                if area
+                else None
+            )
+            session.add(
+                User(
+                    id=user_id,
+                    email=f"{user_id}@example.com",
+                    password_hash="fixture",
+                    display_name=name,
+                    username=username,
+                    bio="Plays on weeknights",
+                    account_status=status,
+                    email_verified_at=datetime.now(UTC),
+                    home_area_id=area_id,
+                )
+            )
+            session.flush()
+            session.add(UserRole(user_id=user_id, role="participant"))
+            if visibility is not None:
+                session.add(UserSettings(user_id=user_id, profile_visibility=visibility))
+        self.users.append(user_id)
+        return user_id, username
+
+    def activity(
+        self,
+        host: UUID,
+        *,
+        days_ago: int | None = None,
+        start: datetime | None = None,
+        title: str = "Weeknight doubles",
+        category: UUID = BADMINTON,
+        visibility: str = "public",
+        status: str = "published",
+    ) -> Activity:
+        self.days += 1
+        if start is None:
+            start = (
+                datetime.now(UTC).replace(hour=10, minute=0, second=0, microsecond=0)
+                - timedelta(days=days_ago, minutes=self.days)
+                if days_ago is not None
+                else SOON + timedelta(days=self.days)
+            )
+        with Session(get_engine(), expire_on_commit=False) as session, session.begin():
+            if session.get(Venue, self.venue_id) is None:
+                area_id = session.scalars(
+                    select(Region.id).where(Region.code == "my-sgr-petaling-jaya")
+                ).one()
+                session.add(
+                    Venue(
+                        id=self.venue_id,
+                        name=f"Profile hall {self.venue_id}",
+                        address="Jalan SS 2/24, Petaling Jaya",
+                        area_id=area_id,
+                        location="SRID=4326;POINT(101.62 3.11)",
+                    )
+                )
+                session.flush()
+            activity = Activity(
+                id=uuid4(),
+                organiser_id=host,
+                category_id=category,
+                venue_id=self.venue_id,
+                title=title,
+                description="",
+                time_range=Range(start, start + timedelta(hours=2)),
+                min_players=2,
+                max_players=8,
+                waitlist_capacity=4,
+                fee_minor_units=0,
+                skill_min=1,
+                skill_max=5,
+                status=status,
+                visibility=visibility,
+            )
+            session.add(activity)
+        self.activities.append(activity.id)
+        self.book(activity, host, "confirmed", organiser=True)
+        return activity
+
+    def book(
+        self,
+        activity: Activity,
+        user_id: UUID,
+        status: str = "confirmed",
+        *,
+        organiser: bool = False,
+        reason: str | None = None,
+        label: str | None = None,
+        source: str = "organiser",
+    ) -> UUID:
+        rsvp_id = uuid4()
+        with Session(get_engine()) as session, session.begin():
+            session.add(
+                Rsvp(
+                    id=rsvp_id,
+                    activity_id=activity.id,
+                    user_id=user_id,
+                    status=status,
+                    is_organiser=organiser,
+                    time_range=activity.time_range,
+                    confirmed_at=datetime.now(UTC) if status == "confirmed" else None,
+                    cancellation_reason=reason,
+                    offer_expires_at=(
+                        datetime.now(UTC) + timedelta(hours=1) if status == "offered" else None
+                    ),
+                )
+            )
+            session.flush()
+            if label is not None:
+                session.add(
+                    AttendanceLabel(
+                        id=uuid4(),
+                        rsvp_id=rsvp_id,
+                        label=label,
+                        label_version=1,
+                        source=source,
+                        verified_at=datetime.now(UTC),
+                        created_at=datetime.now(UTC),
+                    )
+                )
+        return rsvp_id
+
+    def get(
+        self, path: str, viewer: UUID | None = None, **params: object
+    ) -> tuple[int, dict[str, object]]:
+        headers = self.headers(viewer) if viewer else {}
+        response = self.client.get(f"/api/v1{path}", headers=headers, params=params)
+        return response.status_code, response.json()
+
+
+@pytest.fixture
+def world() -> Iterator[World]:
+    key = token_urlsafe(48)
+    app.dependency_overrides[get_signing_key] = lambda: key
+    with TestClient(app) as client:
+        state = World(client, key)
+        try:
+            yield state
+        finally:
+            app.dependency_overrides.pop(get_signing_key)
+            with Session(get_engine()) as session, session.begin():
+                ids = {"ids": state.activities}
+                for statement in (
+                    "DELETE FROM chat_user_state WHERE activity_id = ANY(:ids)",
+                    "DELETE FROM chat_messages WHERE activity_id = ANY(:ids)",
+                    "DELETE FROM notifications WHERE user_id = ANY(:users)",
+                    "DELETE FROM attendance_labels WHERE rsvp_id IN "
+                    "(SELECT id FROM rsvps WHERE activity_id = ANY(:ids))",
+                    "DELETE FROM rsvp_status_history WHERE rsvp_id IN "
+                    "(SELECT id FROM rsvps WHERE activity_id = ANY(:ids))",
+                    "DELETE FROM rsvps WHERE activity_id = ANY(:ids)",
+                    "DELETE FROM outbox_events WHERE aggregate_id = ANY(:ids)",
+                ):
+                    session.execute(text(statement), {**ids, "users": state.users})
+                session.execute(delete(Activity).where(Activity.id.in_(state.activities)))
+                session.execute(delete(Venue).where(Venue.id == state.venue_id))
+                session.execute(delete(User).where(User.id.in_(state.users)))
+
+
+def _without_request_id(body: dict[str, object]) -> dict[str, object]:
+    error = body["error"]
+    assert isinstance(error, dict)
+    return {"error": {key: value for key, value in error.items() if key != "request_id"}}
+
+
+def _titles(page: dict[str, object]) -> list[object]:
+    items = page["items"]
+    assert isinstance(items, list)
+    return [item["title"] for item in items]
+
+
+# Visibility gate
+
+OPEN = {
+    ("everyone", "self"),
+    ("everyone", "member"),
+    ("everyone", "other"),
+    ("everyone", "anonymous"),
+    ("members", "self"),
+    ("members", "member"),
+    ("private", "self"),
+}
+
+
+@pytest.mark.parametrize("visibility", ["everyone", "members", "private"])
+@pytest.mark.parametrize("viewer_kind", ["self", "member", "other", "anonymous"])
+@pytest.mark.parametrize("endpoint", ["", "/stats", "/history"])
+def test_each_visibility_opens_for_the_viewers_it_allows(
+    world: World, visibility: str, viewer_kind: str, endpoint: str
+) -> None:
+    owner, name = world.user(visibility=visibility)
+    mate, _ = world.user()
+    stranger, _ = world.user()
+    activity = world.activity(owner, days_ago=3)
+    world.book(activity, mate)
+    viewer = {"self": owner, "member": mate, "other": stranger, "anonymous": None}[viewer_kind]
+
+    status, body = world.get(f"/users/{name}{endpoint}", viewer)
+
+    if (visibility, viewer_kind) in OPEN:
+        assert status == 200, body
+        assert "email" not in body
+    else:
+        assert status == 404
+        assert _without_request_id(body) == HIDDEN
+
+
+def test_a_hidden_unknown_and_deactivated_profile_answer_the_same(world: World) -> None:
+    hidden, hidden_name = world.user(visibility="private")
+    _, gone_name = world.user(status="deactivated")
+    stranger, _ = world.user()
+    answers = []
+    for name in (hidden_name, gone_name, "nobody_here"):
+        for path in ("", "/stats", "/history"):
+            status, body = world.get(f"/users/{name}{path}", stranger)
+            answers.append((status, _without_request_id(body)))
+    assert answers == [(404, HIDDEN)] * 9
+
+
+def test_the_header_shows_public_fields_and_the_owner_alone_sees_the_setting(
+    world: World,
+) -> None:
+    owner, name = world.user(name="Aina Binti Ali", area="my-sgr-petaling-jaya")
+    stranger, _ = world.user()
+
+    status, mine = world.get(f"/users/{name.upper()}", owner)
+    _, theirs = world.get(f"/users/{name}", stranger)
+    _, public = world.get(f"/users/{name}")
+
+    assert status == 200
+    assert mine["display_name"] == "Aina Binti Ali"
+    assert mine["relation"] == "self" and mine["profile_visibility"] == "everyone"
+    assert theirs["relation"] == "other" and theirs["profile_visibility"] is None
+    assert public["relation"] == "anonymous"
+    for body in (mine, theirs, public):
+        assert body["home_area_name"] == "Petaling Jaya"
+        assert body["bio"] == "Plays on weeknights"
+        assert body["avatar_url"] is None and body["banner_url"] is None
+        assert set(body) == {
+            "username",
+            "display_name",
+            "bio",
+            "avatar_url",
+            "banner_url",
+            "member_since",
+            "home_area_name",
+            "relation",
+            "profile_visibility",
+        }
+
+
+def test_members_means_sharing_an_activity_past_or_upcoming_and_a_waitlist_is_not_sharing(
+    world: World,
+) -> None:
+    owner, name = world.user(visibility="members")
+    upcoming_mate, _ = world.user()
+    past_mate, _ = world.user()
+    waiting, _ = world.user()
+    world.book(world.activity(owner), upcoming_mate)
+    world.book(world.activity(owner, days_ago=9), past_mate, label="attended")
+    world.book(world.activity(owner), waiting, "waitlisted")
+
+    assert world.get(f"/users/{name}", upcoming_mate)[0] == 200
+    assert world.get(f"/users/{name}", past_mate)[0] == 200
+    assert world.get(f"/users/{name}", waiting)[0] == 404
+
+
+# Stats
+
+
+def test_stats_count_only_verified_attendance_by_malaysia_day(world: World) -> None:
+    owner, name = world.user()
+    host, _ = world.user()
+    # 17:30 UTC on a past day is 01:30 the next day in Malaysia.
+    base = datetime.now(UTC).replace(hour=17, minute=30, second=0, microsecond=0)
+    late = world.activity(host, start=base - timedelta(days=20), category=FUTSAL)
+    other = world.activity(host, start=base - timedelta(days=21, hours=9), category=BADMINTON)
+    world.book(late, owner, label="attended", source="checkin")
+    world.book(other, owner, label="attended")
+    # None of these count: no label, a timeout, an absence, and an attendance nobody verified.
+    world.book(world.activity(host, days_ago=30), owner)
+    world.book(world.activity(host, days_ago=31), owner, label="unknown", source="timeout")
+    world.book(world.activity(host, days_ago=32), owner, label="no_show")
+    world.book(world.activity(host, days_ago=33), owner, label="attended", source="system")
+
+    status, stats = world.get(f"/users/{name}/stats", owner)
+
+    assert status == 200
+    malaysia = (base - timedelta(days=20)).astimezone(UTC) + timedelta(hours=8)
+    days = {entry["date"]: entry["count"] for entry in stats["heatmap"]}  # type: ignore[attr-defined]
+    assert days[malaysia.date().isoformat()] == 1
+    assert sum(days.values()) == 2
+    assert {c["category_id"] for c in stats["categories"]} == {str(FUTSAL), str(BADMINTON)}  # type: ignore[attr-defined]
+    assert all(date.fromisoformat(day) for day in days)
+
+
+def test_the_show_up_rate_is_for_the_owner_and_needs_three_verified_outcomes(
+    world: World,
+) -> None:
+    owner, name = world.user()
+    viewer, _ = world.user()
+    host, _ = world.user()
+    for index, label in enumerate(("attended", "attended")):
+        world.book(world.activity(host, days_ago=5 + index), owner, label=label)
+    assert world.get(f"/users/{name}/stats", owner)[1]["show_up_rate"] is None
+
+    world.book(world.activity(host, days_ago=9), owner, label="no_show")
+    # An unverified timeout never counts toward the three or the rate.
+    world.book(world.activity(host, days_ago=10), owner, label="unknown", source="timeout")
+
+    mine = world.get(f"/users/{name}/stats", owner)[1]["show_up_rate"]
+    assert mine == {"rate": pytest.approx(2 / 3), "attended": 2, "no_show": 1}
+    assert world.get(f"/users/{name}/stats", viewer)[1]["show_up_rate"] is None
+    assert world.get(f"/users/{name}/stats")[1]["show_up_rate"] is None
+
+
+def test_a_hosts_own_seat_never_counts(world: World) -> None:
+    owner, name = world.user()
+    activity = world.activity(owner, days_ago=4)
+    with Session(get_engine()) as session, session.begin():
+        rsvp_id = session.scalars(select(Rsvp.id).where(Rsvp.activity_id == activity.id)).one()
+        session.add(
+            AttendanceLabel(
+                id=uuid4(),
+                rsvp_id=rsvp_id,
+                label="attended",
+                label_version=1,
+                source="organiser",
+                created_at=datetime.now(UTC),
+            )
+        )
+    assert world.get(f"/users/{name}/stats", owner)[1]["heatmap"] == []
+
+
+# History
+
+
+def test_others_see_only_hosted_and_verified_public_past_activities_without_outcomes(
+    world: World,
+) -> None:
+    owner, name = world.user()
+    viewer, _ = world.user()
+    host, _ = world.user()
+    world.activity(owner, days_ago=2, title="Hosted")
+    world.book(world.activity(host, days_ago=3, title="Attended"), owner, label="attended")
+    world.book(world.activity(host, days_ago=4, title="Absent"), owner, label="no_show")
+    world.book(
+        world.activity(host, days_ago=5, title="Timed out"),
+        owner,
+        label="unknown",
+        source="timeout",
+    )
+    world.book(world.activity(host, days_ago=6, title="Unverified"), owner)
+    world.book(world.activity(host, days_ago=7, title="Left"), owner, "cancelled")
+    world.book(
+        world.activity(host, days_ago=8, title="Unlisted", visibility="unlisted"),
+        owner,
+        label="attended",
+    )
+    world.book(world.activity(host, title="Upcoming"), owner)
+    world.book(
+        world.activity(host, days_ago=11, title="Cancelled", status="cancelled"),
+        owner,
+        label="attended",
+    )
+
+    _, theirs = world.get(f"/users/{name}/history", viewer)
+    _, anonymous = world.get(f"/users/{name}/history")
+
+    assert _titles(theirs) == ["Hosted", "Attended"] == _titles(anonymous)
+    assert all(item["outcome"] is None for item in theirs["items"])  # type: ignore[attr-defined]
+
+
+def test_the_owner_sees_every_booking_with_its_outcome(world: World) -> None:
+    owner, name = world.user()
+    host, _ = world.user()
+    world.activity(owner, days_ago=1, title="Hosted")
+    world.book(world.activity(host, days_ago=2, title="Came"), owner, label="attended")
+    world.book(world.activity(host, days_ago=3, title="Missed"), owner, label="no_show")
+    world.book(
+        world.activity(host, days_ago=4, title="Lapsed"), owner, label="unknown", source="timeout"
+    )
+    world.book(world.activity(host, days_ago=5, title="Waiting"), owner, "waitlisted")
+    world.book(world.activity(host, days_ago=6, title="Backed out"), owner, "cancelled")
+    world.book(
+        world.activity(host, days_ago=7, title="Removed"),
+        owner,
+        "cancelled",
+        reason="removed_by_host",
+    )
+    world.book(world.activity(host, days_ago=8, title="Not yet marked"), owner)
+    world.book(world.activity(host, title="Coming"), owner)
+
+    _, page = world.get(f"/users/{name}/history", owner)
+
+    outcomes = {item["title"]: item["outcome"] for item in page["items"]}  # type: ignore[attr-defined]
+    assert outcomes == {
+        "Coming": "going",
+        "Hosted": "hosted",
+        "Came": "attended",
+        "Missed": "no_show",
+        "Lapsed": "unknown",
+        "Waiting": "waitlisted",
+        "Backed out": "cancelled",
+        "Removed": "removed",
+        "Not yet marked": "pending",
+    }
+
+
+def test_history_pages_without_gaps_or_repeats_and_rejects_a_foreign_cursor(
+    world: World,
+) -> None:
+    owner, name = world.user()
+    for index in range(7):
+        world.activity(owner, days_ago=index + 1, title=f"Game {index}")
+    seen: list[object] = []
+    cursor: str | None = None
+    for _ in range(4):
+        params: dict[str, object] = {"limit": 3}
+        if cursor:
+            params["cursor"] = cursor
+        _, page = world.get(f"/users/{name}/history", owner, **params)
+        seen += _titles(page)
+        cursor = page["next_cursor"]  # type: ignore[assignment]
+        if cursor is None:
+            break
+    assert seen == [f"Game {index}" for index in range(7)]
+
+    assert world.get(f"/users/{name}/history", owner, cursor="garbage")[0] == 422
+    assert world.get(f"/users/{name}/history", owner, limit=0)[0] == 422
+    assert world.get(f"/users/{name}/history", owner, limit=51)[0] == 422
+
+
+def test_profile_reads_run_the_same_number_of_queries_for_any_page_size(world: World) -> None:
+    owner, name = world.user()
+    host, _ = world.user()
+    for index in range(6):
+        world.book(world.activity(host, days_ago=index + 1), owner, label="attended")
+    statements: list[str] = []
+
+    def count(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    engine = get_engine()
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        counts = []
+        for limit in (1, 6):
+            statements.clear()
+            world.get(f"/users/{name}/history", owner, limit=limit)
+            counts.append(len(statements))
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+
+    assert counts[0] == counts[1]
+
+
+# Host placeholder
+
+
+def _organiser(world: World, activity: Activity, viewer: UUID | None) -> dict[str, object]:
+    status, body = world.get(f"/activities/{activity.id}", viewer)
+    assert status == 200, body
+    return {"name": body["organiser_name"], "hidden": body["organiser_hidden"]}
+
+
+def _listed(world: World, activity: Activity, viewer: UUID) -> dict[str, object]:
+    status, page = world.get(
+        "/activities",
+        viewer,
+        from_at=(activity.starts_at - timedelta(hours=1)).isoformat(),
+        until_at=(activity.starts_at + timedelta(hours=3)).isoformat(),
+        limit=100,
+    )
+    assert status == 200, page
+    item = next(item for item in page["items"] if item["id"] == str(activity.id))  # type: ignore[attr-defined]
+    return {"name": item["organiser_name"], "hidden": item["organiser_hidden"]}
+
+
+def test_a_private_host_is_a_placeholder_outside_the_activity_and_real_inside(
+    world: World,
+) -> None:
+    host, _ = world.user(name="Siti Nurhaliza", visibility="private")
+    member, _ = world.user()
+    waiting, _ = world.user()
+    stranger, _ = world.user()
+    activity = world.activity(host)
+    world.book(activity, member)
+    world.book(activity, waiting, "waitlisted")
+    real = {"name": "Siti Nurhaliza", "hidden": False}
+    hidden = {"name": "Host", "hidden": True}
+
+    assert _organiser(world, activity, host) == real
+    assert _organiser(world, activity, member) == real
+    assert _organiser(world, activity, waiting) == hidden
+    assert _organiser(world, activity, stranger) == hidden
+    assert _listed(world, activity, stranger) == hidden
+    assert _listed(world, activity, member) == real
+
+
+def test_an_offered_seat_is_inside_until_it_expires(world: World) -> None:
+    host, _ = world.user(name="Siti Nurhaliza", visibility="private")
+    offered, _ = world.user()
+    activity = world.activity(host)
+    world.book(activity, offered, "offered")
+    assert _organiser(world, activity, offered)["hidden"] is False
+    with Session(get_engine()) as session, session.begin():
+        session.execute(
+            text(
+                "UPDATE rsvps SET offer_expires_at = now() - interval '1 minute' WHERE user_id = :u"
+            ),
+            {"u": offered},
+        )
+    assert _organiser(world, activity, offered)["hidden"] is True
+
+
+def test_a_cancelled_activity_keeps_the_name_for_those_who_held_a_seat(world: World) -> None:
+    host, _ = world.user(name="Siti Nurhaliza", visibility="private")
+    member, _ = world.user()
+    stranger, _ = world.user()
+    activity = world.activity(host, status="cancelled")
+    rsvp_id = world.book(activity, member, "withdrawn", reason="activity_cancelled")
+    with Session(get_engine()) as session, session.begin():
+        session.execute(
+            text("UPDATE rsvps SET cancelled_with_seat = true WHERE id = :id"), {"id": rsvp_id}
+        )
+    assert _organiser(world, activity, member)["hidden"] is False
+    # A stranger cannot open a cancelled activity at all, so there is no name to hide.
+    assert world.get(f"/activities/{activity.id}", stranger)[0] == 404
+
+
+def test_a_members_host_is_shown_to_people_who_ever_shared_an_activity_with_them(
+    world: World,
+) -> None:
+    host, _ = world.user(name="Wei Ming", visibility="members")
+    old_mate, _ = world.user()
+    stranger, _ = world.user()
+    world.book(world.activity(host, days_ago=40), old_mate, label="attended")
+    elsewhere = world.activity(host)
+    assert _organiser(world, elsewhere, old_mate) == {"name": "Wei Ming", "hidden": False}
+    assert _listed(world, elsewhere, old_mate) == {"name": "Wei Ming", "hidden": False}
+    assert _organiser(world, elsewhere, stranger) == {"name": "Host", "hidden": True}
+
+
+def test_an_everyone_host_and_a_host_without_settings_are_always_named(world: World) -> None:
+    named, _ = world.user(name="Open Host", visibility="everyone")
+    default, _ = world.user(name="Default Host")
+    stranger, _ = world.user()
+    for host, name in ((named, "Open Host"), (default, "Default Host")):
+        activity = world.activity(host)
+        assert _organiser(world, activity, stranger) == {"name": name, "hidden": False}
+
+
+def test_a_private_host_keeps_the_real_name_in_their_own_chat(world: World) -> None:
+    host, _ = world.user(name="Siti Nurhaliza", visibility="private")
+    member, _ = world.user()
+    stranger, _ = world.user()
+    activity = world.activity(host)
+    world.book(activity, member)
+    sent = world.client.post(
+        f"/api/v1/activities/{activity.id}/messages",
+        headers=world.headers(host),
+        json={"client_message_id": str(uuid4()), "body": "See you at 8"},
+    )
+    assert sent.status_code == 201, sent.text
+    assert sent.json()["sender_name"] == "Siti Nurhaliza"
+
+    page = world.client.get(
+        f"/api/v1/activities/{activity.id}/messages", headers=world.headers(member)
+    ).json()
+    text_messages = [m for m in page["items"] if m["kind"] == "text"]
+    assert [m["sender_name"] for m in text_messages] == ["Siti Nurhaliza"]
+    assert text_messages[0]["sender_is_organiser"] is True
+    assert "sender_hidden" not in text_messages[0]
+
+    outside = world.client.get(
+        f"/api/v1/activities/{activity.id}/messages", headers=world.headers(stranger)
+    )
+    assert outside.status_code in (403, 404)
+    assert "Siti" not in outside.text
+    assert _listed(world, activity, stranger) == {"name": "Host", "hidden": True}
+    assert _organiser(world, activity, stranger) == {"name": "Host", "hidden": True}
+
+
+def test_the_share_preview_carries_no_host_name(world: World) -> None:
+    host, _ = world.user(name="Siti Nurhaliza", visibility="private")
+    activity = world.activity(host)
+    response = world.client.get(f"/api/v1/share/activity/{activity.public_slug}")
+    assert response.status_code == 200
+    assert "Siti" not in response.text
+    page = world.client.get(f"/share/activity/{activity.public_slug}")
+    assert "Siti" not in page.text
+
+
+def test_activity_lists_run_the_same_number_of_queries_with_private_hosts(world: World) -> None:
+    viewer, _ = world.user()
+    activities = []
+    for index in range(6):
+        host, _ = world.user(name=f"Host {index}", visibility="private" if index % 2 else "members")
+        activities.append(world.activity(host, days_ago=None))
+    statements: list[str] = []
+
+    def count(*args: object) -> None:
+        statements.append(str(args[2]))
+
+    engine = get_engine()
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        counts = []
+        for size in (1, 6):
+            statements.clear()
+            status, page = world.get(
+                "/activities",
+                viewer,
+                from_at=SOON.isoformat(),
+                until_at=(SOON + timedelta(days=40)).isoformat(),
+                limit=size,
+            )
+            assert status == 200 and len(page["items"]) == size  # type: ignore[arg-type]
+            counts.append(len(statements))
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+
+    assert counts[0] == counts[1]
+
+
+# Settings
+
+
+def test_profile_visibility_is_a_setting_the_owner_changes(world: World) -> None:
+    owner, name = world.user()
+    stranger, _ = world.user()
+    url = "/api/v1/users/me/settings"
+    assert (
+        world.client.get(url, headers=world.headers(owner)).json()["profile_visibility"]
+        == "everyone"
+    )
+
+    changed = world.client.patch(
+        url, headers=world.headers(owner), json={"profile_visibility": "private"}
+    )
+    assert changed.status_code == 200
+    assert changed.json()["profile_visibility"] == "private"
+    assert world.get(f"/users/{name}", stranger)[0] == 404
+    assert world.get(f"/users/{name}", owner)[0] == 200
+
+    bad = world.client.patch(
+        url, headers=world.headers(owner), json={"profile_visibility": "friends"}
+    )
+    assert bad.status_code == 422

@@ -49,6 +49,7 @@ from gatherx.modules.activities.schemas import (
     CategoryList,
     CategoryView,
     EffectiveCategoryPrefs,
+    HistoryActivity,
     InviteCreate,
     InviteCreated,
     InvitePage,
@@ -65,12 +66,13 @@ from gatherx.modules.activities.schemas import (
 )
 from gatherx.modules.regions import service as regions
 from gatherx.modules.regions.exceptions import RegionNotFound
-from gatherx.modules.users.schemas import CategoryPrefs, CategorySelection
+from gatherx.modules.users.schemas import CategoryPrefs, CategorySelection, ProfileVisibility
 from gatherx.modules.users.service import (
     InvalidCategoryPrefs,
     InvalidInterests,
     get_display_names,
     is_email_verified,
+    profile_visibilities,
     ranking_profile,
     replace_category_prefs,
     replace_category_selection,
@@ -120,6 +122,12 @@ class ActivityRsvpHooks:
     venue_member_activities: Callable[[UUID], Select[tuple[UUID]]]
     # The user's active RSVP per activity, of the ids given; one query (T-W3.02).
     viewer_rsvps: Callable[[Session, UUID, Sequence[UUID]], Mapping[UUID, ViewerRsvp]]
+    # The ids, of those given, where the user is a member: a live seat, or a seat that kept read
+    # access after the activity was cancelled (T-W6.01); one query.
+    member_activities: Callable[[Session, UUID, Sequence[UUID]], set[UUID]]
+    # The users, of those given, who ever held or hosted a seat in an activity the viewer also
+    # held or hosted a seat in (T-W6.01); one query.
+    shared_hosts: Callable[[Session, UUID, set[UUID]], set[UUID]]
 
 
 @dataclass(frozen=True)
@@ -132,6 +140,7 @@ class _ViewerContext:
     rsvps: Mapping[UUID, ViewerRsvp]
     now: datetime
     invited: bool = False
+    hooks: ActivityRsvpHooks | None = None
 
 
 def _viewer_context(
@@ -147,6 +156,7 @@ def _viewer_context(
         skills={interest.category_id: interest.self_skill for interest in profile.interests},
         rsvps=rsvp_hooks.viewer_rsvps(session, user_id, activity_ids) if rsvp_hooks else {},
         now=datetime.now(UTC),
+        hooks=rsvp_hooks,
     )
 
 
@@ -456,6 +466,30 @@ def organiser_ids(session: Session, ids: set[UUID]) -> dict[UUID, UUID]:
     return repository.organiser_ids(session, ids) if ids else {}
 
 
+def public_ended_activities(now: datetime) -> Select[tuple[UUID]]:
+    """Public activities that already took place (not cancelled): what a profile may list."""
+    return repository.public_ended(now)
+
+
+def history_activities(session: Session, ids: set[UUID]) -> dict[UUID, HistoryActivity]:
+    """The fields a profile history shows for each activity, in one query."""
+    if not ids:
+        return {}
+    return {
+        activity.id: HistoryActivity(
+            id=activity.id,
+            public_slug=activity.public_slug,
+            title=activity.title,
+            category_id=activity.category_id,
+            area_id=area_id,
+            starts_at=activity.starts_at,
+            ends_at=activity.ends_at,
+            status=ActivityStatus(activity.status),
+        )
+        for activity, area_id in repository.history_rows(session, ids)
+    }
+
+
 def is_activity_owner(session: Session, activity_id: UUID, user_id: UUID) -> bool:
     return repository.is_owned(session, activity_id, user_id)
 
@@ -480,7 +514,7 @@ def _view(
     record: ActivityRecord,
     seats: tuple[int, int],
     centroids: Mapping[UUID, tuple[float, float]],
-    host_name: str,
+    host_name: tuple[str, bool],
     viewer: _ViewerContext,
     show_cancellation: bool,
 ) -> ActivityView:
@@ -493,7 +527,8 @@ def _view(
         **_fields(activity).model_dump(),
         id=activity.id,
         organiser_id=activity.organiser_id,
-        organiser_name=host_name,
+        organiser_name=host_name[0],
+        organiser_hidden=host_name[1],
         payment_note=payment_note,
         visibility=cast(Visibility, activity.visibility),
         venue=VenueView(
@@ -517,6 +552,55 @@ def _view(
     )
 
 
+HOST_PLACEHOLDER = "Host"
+
+
+def _host_names(
+    session: Session, records: Sequence[ActivityRecord], viewer: _ViewerContext
+) -> dict[UUID, tuple[str, bool]]:
+    """The host's name per activity as this viewer may see it: (name, hidden).
+
+    A `private` host is shown by name only to people inside the activity; a `members` host also to
+    anyone who ever shared an activity with them (T-W6.01). Whatever the page size, at most four
+    queries: names, visibilities, memberships, shared activities.
+    """
+    hosts = {row[0].organiser_id for row in records}
+    names = get_display_names(session, hosts)
+    shown = {row[0].id: (names[row[0].organiser_id], False) for row in records}
+    others = hosts - {viewer.user_id}
+    if not others or viewer.hooks is None:
+        return shown
+    visibility = profile_visibilities(session, others)
+    covered = [
+        row[0]
+        for row in records
+        if visibility.get(row[0].organiser_id, ProfileVisibility.EVERYONE)
+        != ProfileVisibility.EVERYONE
+        and row[0].organiser_id != viewer.user_id
+    ]
+    if not covered:
+        return shown
+    inside = viewer.hooks.member_activities(session, viewer.user_id, [a.id for a in covered])
+    outside = [a for a in covered if a.id not in inside]
+    friends = viewer.hooks.shared_hosts(
+        session,
+        viewer.user_id,
+        {
+            a.organiser_id
+            for a in outside
+            if visibility[a.organiser_id] == ProfileVisibility.MEMBERS
+        },
+    )
+    for activity in outside:
+        if (
+            visibility[activity.organiser_id] == ProfileVisibility.MEMBERS
+            and activity.organiser_id in friends
+        ):
+            continue
+        shown[activity.id] = (HOST_PLACEHOLDER, True)
+    return shown
+
+
 def _views(
     session: Session,
     records: Sequence[ActivityRecord],
@@ -527,17 +611,9 @@ def _views(
 ) -> list[ActivityView]:
     areas = {venue.area_id for _, venue, lat, lon, *_ in records if lat is None or lon is None}
     centroids = regions.area_centroids(session, areas)
-    # One query for the hosts of the whole page.
-    names = get_display_names(session, {row[0].organiser_id for row in records})
+    names = _host_names(session, records, viewer)
     return [
-        _view(
-            row,
-            seats[row[0].id],
-            centroids,
-            names[row[0].organiser_id],
-            viewer,
-            show_cancellation,
-        )
+        _view(row, seats[row[0].id], centroids, names[row[0].id], viewer, show_cancellation)
         for row in records
     ]
 

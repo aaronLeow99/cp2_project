@@ -25,6 +25,7 @@ from gatherx.modules.users.schemas import (
     Locale,
     Profile,
     ProfilePatch,
+    ProfileVisibility,
     RankingProfile,
     Role,
     Settings,
@@ -283,6 +284,44 @@ def ranking_profile(session: Session, user_id: UUID) -> RankingProfile:
 
 def get_display_names(session: Session, ids: set[UUID]) -> dict[UUID, str]:
     return repository.display_names(session, ids)
+
+
+def profile_visibilities(session: Session, ids: set[UUID]) -> dict[UUID, ProfileVisibility]:
+    """Each user's `profile_visibility`; `everyone` for an account that never saved settings."""
+    stored = repository.profile_visibilities(session, ids) if ids else {}
+    return {
+        user_id: ProfileVisibility(stored.get(user_id, ProfileVisibility.EVERYONE))
+        for user_id in ids
+    }
+
+
+@dataclass(frozen=True)
+class ProfileSubject:
+    """The public fields of an active account, found by username (T-W6.01)."""
+
+    id: UUID
+    username: str
+    display_name: str
+    bio: str | None
+    home_area_id: UUID | None
+    created_at: datetime
+    visibility: ProfileVisibility
+
+
+def find_profile_subject(session: Session, username: str) -> ProfileSubject | None:
+    """An active account by its (lowercase) username; deactivated and unknown names give None."""
+    user = repository.get_user_by_username(session, username)
+    if user is None or user.account_status != "active" or user.username is None:
+        return None
+    return ProfileSubject(
+        id=user.id,
+        username=user.username,
+        display_name=user.display_name,
+        bio=user.bio,
+        home_area_id=user.home_area_id,
+        created_at=user.created_at,
+        visibility=profile_visibilities(session, {user.id})[user.id],
+    )
 
 
 def _profile(session: Session, user: User) -> Profile:

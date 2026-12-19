@@ -112,6 +112,8 @@ class UserSettings(Base):
     # Switches off the non-critical notification emails only (INV-24, ADR 0022).
     email_notifications: Mapped[bool] = mapped_column(server_default=text("true"))
     extra_reminder_offsets: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default="{}")
+    # everyone | members | private (CHECK in 0013); who may open the profile (T-W6.01).
+    profile_visibility: Mapped[str] = mapped_column(String(8), server_default="everyone")
 
 
 class UsernameHistory(Base):

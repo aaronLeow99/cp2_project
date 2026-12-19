@@ -58,6 +58,7 @@ def test_settings_without_a_row_follow_the_browser(accounts: Accounts) -> None:
         "theme": "system",
         "email_notifications": True,
         "extra_reminder_offsets": [],
+        "profile_visibility": "everyone",
     }
 
 
@@ -72,6 +73,7 @@ def test_patch_creates_the_row_then_changes_only_the_fields_sent(
         "theme": "dark",
         "email_notifications": True,
         "extra_reminder_offsets": [],
+        "profile_visibility": "everyone",
     }
 
     second = client.patch(SETTINGS, headers=owner, json={"locale": "ms"})
@@ -80,12 +82,14 @@ def test_patch_creates_the_row_then_changes_only_the_fields_sent(
         "theme": "dark",
         "email_notifications": True,
         "extra_reminder_offsets": [],
+        "profile_visibility": "everyone",
     }
     assert client.get(SETTINGS, headers=owner).json() == {
         "locale": "ms",
         "theme": "dark",
         "email_notifications": True,
         "extra_reminder_offsets": [],
+        "profile_visibility": "everyone",
     }
     # Another user's settings are untouched.
     assert client.get(SETTINGS, headers=other).json() == {
@@ -93,6 +97,7 @@ def test_patch_creates_the_row_then_changes_only_the_fields_sent(
         "theme": "system",
         "email_notifications": True,
         "extra_reminder_offsets": [],
+        "profile_visibility": "everyone",
     }
 
 
@@ -107,6 +112,7 @@ def test_a_first_write_without_a_locale_stores_the_column_default(
         "theme": "light",
         "email_notifications": True,
         "extra_reminder_offsets": [],
+        "profile_visibility": "everyone",
     }
 
 
@@ -117,6 +123,7 @@ def test_an_empty_patch_creates_the_defaults(accounts: Accounts) -> None:
         "theme": "system",
         "email_notifications": True,
         "extra_reminder_offsets": [],
+        "profile_visibility": "everyone",
     }
     # The row now exists, so the browser language no longer applies.
     assert client.get(SETTINGS, headers=owner).json()["locale"] == "en"
@@ -132,7 +139,8 @@ def test_an_empty_patch_creates_the_defaults(accounts: Accounts) -> None:
         {"locale": None},
         {"email_notifications": None},
         {"email_notifications": "maybe"},
-        {"profile_visibility": "private"},
+        {"profile_visibility": "friends"},
+        {"profile_visibility": None},
     ],
 )
 def test_invalid_settings_are_rejected(accounts: Accounts, body: dict[str, object]) -> None:
@@ -145,6 +153,7 @@ def test_invalid_settings_are_rejected(accounts: Accounts, body: dict[str, objec
         "theme": "system",
         "email_notifications": True,
         "extra_reminder_offsets": [],
+        "profile_visibility": "everyone",
     }
 
 
