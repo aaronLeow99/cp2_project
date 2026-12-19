@@ -34,12 +34,12 @@ const CSP =
   "default-src 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; frame-ancestors 'none'";
 const DISPLAY_KEY = "gatherx.display";
 
-type Saved = { locale: string | null; theme: string };
+type Saved = { locale: string | null; theme: string; email_notifications?: boolean };
 type Calls = { settings: unknown[]; profile: unknown[]; recommendations: number };
 
 async function mockBackend(page: Page, saved: Saved = { locale: null, theme: "system" }) {
   const calls: Calls = { settings: [], profile: [], recommendations: 0 };
-  let settings = saved;
+  let settings: Saved = { email_notifications: true, ...saved };
   let me = profile;
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "x" } } }),
@@ -223,6 +223,27 @@ test("the home area changes in Settings, and For You follows", async ({ page }) 
   expect(calls.recommendations).toBeGreaterThan(before);
 });
 
+test("the email switch saves at once, survives a reload, and says what is always sent", async ({
+  page,
+}) => {
+  const calls = await mockBackend(page, {
+    theme: "light",
+    locale: "en",
+    email_notifications: true,
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings/notifications");
+  const toggle = page.getByRole("switch", { name: "Booking confirmation emails" });
+  await expect(toggle).toBeChecked();
+  await expect(page.getByText("are always sent.", { exact: false })).toBeVisible();
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(toggle).not.toBeChecked();
+  await expect.poll(() => calls.settings).toEqual([{ email_notifications: false }]);
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Booking confirmation emails" })).not.toBeChecked();
+});
+
 test("the settings work with the keyboard alone", async ({ page }) => {
   const calls = await mockBackend(page, { theme: "light", locale: "en" });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -283,6 +304,10 @@ const VIEWS: {
   },
   { path: "/settings/appearance", ready: (page) => page.getByRole("group", { name: "Theme" }) },
   { path: "/settings/language", ready: (page) => page.getByRole("group", { name: "Language" }) },
+  {
+    path: "/settings/notifications",
+    ready: (page) => page.getByRole("switch", { name: "Booking confirmation emails" }),
+  },
 ];
 
 for (const width of [375, 390, 768, 1440]) {

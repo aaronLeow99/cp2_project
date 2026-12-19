@@ -5,7 +5,8 @@
     "label": "Bahagian tetapan",
     "account": "Akaun",
     "appearance": "Penampilan",
-    "language": "Bahasa"
+    "language": "Bahasa",
+    "notifications": "Pemberitahuan"
   },
   "back": "Semua tetapan",
   "saving": "Menyimpan…",
@@ -35,5 +36,11 @@
       "ms": "Melayu"
     },
     "timeNote": "Masa aktiviti sentiasa dipaparkan dalam waktu Malaysia. Menukar bahasa tidak mengubah masa mula."
+  },
+  "notifications": {
+    "intro": "Pilih e-mel yang anda mahu terima.",
+    "emailLabel": "E-mel pengesahan tempahan",
+    "emailHint": "Satu pengesahan, dengan fail kalendar, apabila anda menyertai atau menerima tempat.",
+    "always": "Anda boleh mematikan e-mel ini. Tawaran, pembatalan, penyingkiran oleh penganjur, perubahan jadual atau tempat dan peringatan untuk aktiviti yang anda sertai sentiasa dihantar."
   }
 }

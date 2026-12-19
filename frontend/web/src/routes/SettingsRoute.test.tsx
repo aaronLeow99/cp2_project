@@ -38,7 +38,7 @@ const regions = [
   { id: PJ, parent_id: SELANGOR, level: "area", code: "pj", name: "Petaling Jaya", sort_order: 0 },
 ];
 
-type Saved = { locale: string | null; theme: string };
+type Saved = { locale: string | null; theme: string; email_notifications?: boolean };
 
 function backend({
   settings = { locale: null, theme: "system" } as Saved,
@@ -124,7 +124,7 @@ describe("SettingsRoute", () => {
     initI18n("en");
   });
 
-  it("lists the three sections on phone, with no section open", async () => {
+  it("lists the four sections on phone, with no section open", async () => {
     backend();
     renderPage();
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
@@ -134,6 +134,7 @@ describe("SettingsRoute", () => {
       ["Account", "/settings/account"],
       ["Appearance", "/settings/appearance"],
       ["Language", "/settings/language"],
+      ["Notifications", "/settings/notifications"],
     ]);
     expect(screen.queryByRole("heading", { level: 2, name: "Account" })).not.toBeInTheDocument();
   });
@@ -213,6 +214,60 @@ describe("SettingsRoute", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "语言" })).toBeVisible();
     expect(i18next.language).toBe("zh-CN");
     await waitFor(() => expect(calls.settings).toEqual([{ locale: "zh-CN" }]));
+  });
+
+  it("shows the email switch as saved, says what is always sent, and saves a change at once", async () => {
+    const calls = backend({
+      settings: { locale: "en", theme: "system", email_notifications: true },
+    });
+    const user = userEvent.setup();
+    renderPage("/settings/notifications");
+    const toggle = await screen.findByRole("switch", { name: "Booking confirmation emails" });
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(
+      "A confirmation, with a calendar file, when you join or accept a spot.",
+    );
+    expect(
+      screen.getByText(
+        "You can turn these emails off. Offers, cancellations, removal by the host, schedule or place changes and reminders for activities you joined are always sent.",
+      ),
+    ).toBeVisible();
+
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked();
+    await waitFor(() => expect(calls.settings).toEqual([{ email_notifications: false }]));
+    await user.click(toggle);
+    await waitFor(() => expect(calls.settings.at(-1)).toEqual({ email_notifications: true }));
+    expect(toggle).toBeChecked();
+  });
+
+  it("puts the email switch back and says so when the save fails", async () => {
+    backend({
+      settings: { locale: "en", theme: "system", email_notifications: true },
+      failSettings: true,
+    });
+    const user = userEvent.setup();
+    renderPage("/settings/notifications");
+    const toggle = await screen.findByRole("switch", { name: "Booking confirmation emails" });
+    await user.click(toggle);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not save. Your previous choice is back.",
+    );
+    expect(toggle).toBeChecked();
+  });
+
+  it("reads in Chinese and Malay", async () => {
+    backend({ settings: { locale: "zh-CN", theme: "system", email_notifications: false } });
+    initI18n("zh-CN");
+    const chinese = renderPage("/settings/notifications");
+    const toggle = await screen.findByRole("switch", { name: "预订确认邮件" });
+    expect(toggle).not.toBeChecked();
+    chinese.unmount();
+
+    backend({ settings: { locale: "ms", theme: "system", email_notifications: true } });
+    initI18n("ms");
+    renderPage("/settings/notifications");
+    expect(await screen.findByRole("switch", { name: "E-mel pengesahan tempahan" })).toBeChecked();
   });
 
   it("saves the home area only after the picker confirms it, areas only", async () => {

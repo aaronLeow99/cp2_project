@@ -130,13 +130,13 @@ function backend({ body = activity() as unknown, status = 200 } = {}) {
   return calls;
 }
 
-function renderPage(slug = "Ab3dE5gH7j", state?: unknown) {
+function renderPage(slug = "Ab3dE5gH7j", state?: unknown, search = "") {
   const router = createMemoryRouter(
     [
       { path: "/a/:slug", element: <ActivityRoute /> },
       { path: "/", element: <h1>For You page</h1> },
     ],
-    { initialEntries: [{ pathname: `/a/${slug}`, state }] },
+    { initialEntries: [{ pathname: `/a/${slug}`, search, state }] },
   );
   const client = createQueryClient();
   client.setQueryData(sessionKeys.session, profile);
@@ -744,5 +744,129 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     renderPage();
     expect(await screen.findByRole("button", { name: "Sertai aktiviti" })).toBeInTheDocument();
     expect(screen.getByText("RM 12 / orang")).toBeInTheDocument();
+  });
+});
+
+describe("ActivityRoute offer link (T-W5.01)", () => {
+  const OFFER = "?offer=1";
+  const open = () =>
+    activity({
+      member: true,
+      viewer: viewer("offered", ["accept_offer", "decline_offer"], "offered", {
+        offer_expires_at: "2099-12-18T10:30:00Z",
+      }),
+    });
+  const card = () => screen.queryByRole("region", { name: "A spot is being held for you" });
+  const generic = () => screen.queryByRole("region", { name: "About this link" });
+
+  beforeEach(() => {
+    document.cookie = `__Host-gatherx-csrf=${CSRF}; Path=/; Secure`;
+  });
+  afterEach(() => {
+    document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
+    initI18n("en");
+  });
+
+  it("shows the account that holds the offer a card, and opening the page accepts nothing", async () => {
+    backend({ body: open() });
+    const sent = rsvpBackend([{ status: 200, body: booked("confirmed").body }]);
+    renderPage("Ab3dE5gH7j", undefined, OFFER);
+
+    const found = await screen.findByRole("region", { name: "A spot is being held for you" });
+    expect(
+      within(found).getByText(
+        "Reserved until 18 Dec 2099, 18:30. Nothing happens until you press the button.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(found).getByRole("button", { name: "Accept spot" })).toBeEnabled();
+    expect(generic()).not.toBeInTheDocument();
+    // Time passes and the page settles; still nothing was sent.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(sent).toHaveLength(0);
+  });
+
+  it("accepts through the existing endpoint only when the button is pressed, once", async () => {
+    const user = userEvent.setup();
+    backend({ body: open() });
+    const sent = rsvpBackend([{ status: 200, body: booked("confirmed").body }]);
+    renderPage("Ab3dE5gH7j", undefined, OFFER);
+
+    const found = await screen.findByRole("region", { name: "A spot is being held for you" });
+    await user.click(within(found).getByRole("button", { name: "Accept spot" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      path: "/api/v1/rsvps/fixture-rsvp/accept",
+      body: { version: 2 },
+    });
+    expect(sent[0]?.key).toBeTruthy();
+    expect(sent[0]?.csrf).toBe(CSRF);
+    // The card keeps saying it worked after the page refetches.
+    expect(
+      await screen.findAllByText("You're in. See you there.", { selector: "p" }),
+    ).not.toHaveLength(0);
+    expect(card()).not.toBeInTheDocument();
+  });
+
+  it("shows a failed accept as an error and keeps the button", async () => {
+    const user = userEvent.setup();
+    backend({ body: open() });
+    rsvpBackend([failure(409, "OFFER_EXPIRED")]);
+    renderPage("Ab3dE5gH7j", undefined, OFFER);
+
+    const found = await screen.findByRole("region", { name: "A spot is being held for you" });
+    await user.click(within(found).getByRole("button", { name: "Accept spot" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("gives every other case the same notice and no accept button of its own", async () => {
+    const cases = [
+      activity({ member: true, viewer: viewer("member", ["leave"], "confirmed") }),
+      activity({ viewer: viewer("visitor", ["join"]) }),
+      activity({ viewer: viewer("waitlisted", ["leave"], "waitlisted", { position: 2 }) }),
+      activity({ viewer: viewer("host", ["manage"]) }),
+      // An offer that is open but on an activity that was cancelled: nothing to accept.
+      activity({
+        status: "cancelled",
+        viewer: viewer("offered", ["accept_offer"], "offered", {
+          offer_expires_at: "2099-12-18T10:30:00Z",
+        }),
+      }),
+    ];
+    const texts: (string | null | undefined)[] = [];
+    for (const body of cases) {
+      backend({ body });
+      const view = renderPage("Ab3dE5gH7j", undefined, OFFER);
+      const notice = await screen.findByRole("region", { name: "About this link" });
+      texts.push(notice.textContent);
+      expect(card()).not.toBeInTheDocument();
+      expect(within(notice).queryByRole("button")).not.toBeInTheDocument();
+      view.unmount();
+    }
+    // The text is the same for all of them, so a forwarded link says nothing about the account.
+    expect(new Set(texts).size).toBe(1);
+    expect(texts[0]).not.toMatch(/waitlist|confirmed|host|cancel/i);
+  });
+
+  it("shows nothing extra without ?offer=1", async () => {
+    backend({ body: open() });
+    renderPage();
+    expect(await screen.findByText("A spot is yours to claim")).toBeInTheDocument();
+    expect(card()).not.toBeInTheDocument();
+    expect(generic()).not.toBeInTheDocument();
+  });
+
+  it("reads in Chinese and Malay", async () => {
+    initI18n("zh-CN");
+    backend({ body: open() });
+    const chinese = renderPage("Ab3dE5gH7j", undefined, OFFER);
+    expect(await screen.findByRole("region", { name: "有一个名额为你保留" })).toBeInTheDocument();
+    chinese.unmount();
+
+    initI18n("ms");
+    backend({ body: open() });
+    renderPage("Ab3dE5gH7j", undefined, OFFER);
+    expect(
+      await screen.findByRole("region", { name: "Satu tempat disimpan untuk anda" }),
+    ).toBeInTheDocument();
   });
 });

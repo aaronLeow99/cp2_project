@@ -16,7 +16,9 @@ import { useInvitePreview } from "../features/invites/api";
 import { clearInvites, currentInvite, rememberRedeemed } from "../features/invites/storage";
 import { errorKey } from "../lib/errors";
 import { useRegions } from "../features/onboarding/api";
+import type { JoinAttribution } from "../features/rsvp/api";
 import { attributionFrom } from "../features/rsvp/attribution";
+import { OfferLinkNotice } from "../features/rsvp/components/OfferLinkNotice";
 import { RsvpPanel } from "../features/rsvp/components/RsvpPanel";
 import { ShareDialog } from "../features/share/components/ShareDialog";
 import { SharePreviewPage } from "../features/share/components/SharePreviewPage";
@@ -143,8 +145,13 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
   const areaState = regions.data?.find((region) => region.id === area?.parent_id);
   const areaLabel = area ? (areaState ? `${areaState.name} · ${area.name}` : area.name) : null;
   const now = new Date();
+  const attribution: JoinAttribution =
+    entry || search.get("from") === "share" ? { source: "share_link" } : attributionFrom(state);
   return (
     <>
+      {search.get("offer") === "1" && viewer && (
+        <OfferLinkNotice activity={data} viewer={viewer} now={now} attribution={attribution} />
+      )}
       {entry && (
         <p className="mx-auto mb-4 max-w-5xl rounded-xl border border-border bg-surface px-4 py-3 text-sm">
           {t("activity:invites.preview")}
@@ -180,11 +187,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
               activity={data}
               viewer={viewer}
               now={now}
-              attribution={
-                entry || search.get("from") === "share"
-                  ? { source: "share_link" }
-                  : attributionFrom(state)
-              }
+              attribution={attribution}
               inviteToken={entry?.token}
               onInviteJoined={entry ? finishInvite : undefined}
             />
