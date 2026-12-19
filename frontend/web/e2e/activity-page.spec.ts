@@ -52,6 +52,8 @@ type World = {
   fee?: number;
   confirmed?: number;
   waiting?: number;
+  /** The host keeps their name private and the viewer is outside the activity (T-W6.01). */
+  hostHidden?: boolean;
   /** The answer to each join, accept or cancel. */
   answer?: { status: number; json: unknown };
   /** How the world changes once an RSVP request is answered (what the refetch then shows). */
@@ -71,7 +73,8 @@ function activity(world: World) {
     description: "Shuttles provided.\nBring indoor shoes and water.",
     category_id: badminton.id,
     organiser_id: "00000000-0000-4000-8000-000000000099",
-    organiser_name: "Mei Ling",
+    organiser_name: world.hostHidden ? "Host" : "Mei Ling",
+    organiser_hidden: world.hostHidden === true,
     status: world.status ?? "published",
     starts_at: world.startsAt ?? "2099-12-19T12:00:00Z",
     ends_at: "2099-12-19T14:00:00Z",
@@ -1103,3 +1106,56 @@ test("a confirmed member can update this booking's reminders", async ({ page }) 
     .analyze();
   expect(result.violations.map((violation) => violation.id)).toEqual([]);
 });
+
+/*
+ * A host who keeps their name private (T-W6.01): the page says so instead of naming them, and
+ * stays accessible. Screenshots (SCREENSHOTS=1): phone 390 and desktop 1440 px, light and dark,
+ * in all three languages, to frontend/web/screenshots/<short commit hash>/host-hidden-*.png.
+ */
+for (const locale of ["en", "zh-CN", "ms"] as const) {
+  test.describe(`private host ${locale}`, () => {
+    test.use({ locale });
+    const words = {
+      en: "Host (name kept private)",
+      "zh-CN": "发起人（名字未公开）",
+      ms: "Penganjur (nama tidak didedahkan)",
+    }[locale];
+    for (const [name, viewport] of [
+      ["phone", { width: 390, height: 844 }],
+      ["desktop", { width: 1440, height: 900 }],
+    ] as const) {
+      for (const scheme of ["light", "dark"] as const) {
+        test(`${name} ${scheme}`, async ({ page }) => {
+          await page.setViewportSize(viewport);
+          await page.emulateMedia({ colorScheme: scheme });
+          await mockBackend(page, { ...VISITOR, hostHidden: true });
+          await page.route("**/api/v1/users/me/settings", (route) =>
+            route.fulfill({ json: { locale, theme: "system", email_notifications: true } }),
+          );
+          await page.goto("/a/Game1abcde");
+          await expect(page.getByText(words)).toBeVisible();
+          await expect(page.getByText("Mei Ling")).toHaveCount(0);
+          const results = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+            .analyze();
+          expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+          if (process.env.SCREENSHOTS === "1") {
+            const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
+              encoding: "utf8",
+            }).trim();
+            await page.waitForTimeout(400);
+            await page.screenshot({
+              path: path.join(
+                import.meta.dirname,
+                "..",
+                "screenshots",
+                commit,
+                `host-hidden-${locale}-${name}-${scheme}.png`,
+              ),
+            });
+          }
+        });
+      }
+    }
+  });
+}

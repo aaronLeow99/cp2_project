@@ -163,6 +163,7 @@
     "activity:gear.type",
     "activity:gear.uncheck",
     "activity:host.by",
+    "activity:host.hidden",
     "activity:host.role",
     "activity:invites.copied",
     "activity:invites.copy",

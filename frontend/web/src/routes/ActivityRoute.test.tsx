@@ -78,6 +78,7 @@ function activity({ member = false, ...overrides }: Overrides = {}) {
     public_slug: "Ab3dE5gH7j",
     organiser_id: HOST,
     organiser_name: "Mei Ling",
+    organiser_hidden: false,
     visibility: "public",
     payment_note: null,
     category_id: badminton.id,
@@ -372,6 +373,25 @@ describe("ActivityRoute", () => {
     const { container } = renderPage();
     expect(await screen.findByText("<b>bold</b> <img src=x onerror=alert(1)>")).toBeInTheDocument();
     expect(container.querySelector("b, img")).toBeNull();
+  });
+
+  it("shows a host who keeps their name private as a role, in three languages", async () => {
+    backend({ body: activity({ organiser_name: "Host", organiser_hidden: true }) });
+    const english = renderPage();
+    expect(await screen.findByText("Host (name kept private)")).toBeInTheDocument();
+    expect(screen.queryByText(/Hosted by/)).not.toBeInTheDocument();
+    english.unmount();
+
+    initI18n("zh-CN");
+    backend({ body: activity({ organiser_name: "Host", organiser_hidden: true }) });
+    const chinese = renderPage();
+    expect(await screen.findByText("发起人（名字未公开）")).toBeInTheDocument();
+    chinese.unmount();
+
+    initI18n("ms");
+    backend({ body: activity({ organiser_name: "Host", organiser_hidden: true }) });
+    renderPage();
+    expect(await screen.findByText("Penganjur (nama tidak didedahkan)")).toBeInTheDocument();
   });
 
   it("keeps long Malay and Chinese text in the page", async () => {

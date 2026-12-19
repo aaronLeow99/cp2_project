@@ -29,6 +29,7 @@
   "about": "About",
   "host": {
     "by": "Hosted by {{name}}",
+    "hidden": "Host (name kept private)",
     "role": "Host of this activity"
   },
   "side": {

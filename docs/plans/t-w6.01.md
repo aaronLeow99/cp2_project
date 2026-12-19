@@ -128,3 +128,15 @@ Share cards and the `.ics` carry no host name today and stay so (a test pins it)
   the placeholder text itself is PR 2.
 - `me` is not a reserved username; `/users/me` is matched first, so a profile named `me` cannot be
   opened. Left as is (a name of 2 letters cannot exist: usernames have 3 to 20 characters).
+
+## As built (PR 2)
+
+- `ActivityDetails` shows "Host (name kept private)" (zh-CN "发起人（名字未公开）", ms "Penganjur
+  (nama tidak didedahkan)") when `organiser_hidden` is true, instead of "Hosted by {name}" (key
+  `activity:host.hidden`, ms in `review.json`). The avatar takes its initial from the same words.
+- Nothing else shows the host's name outside the activity: Explore, For You and Search cards do
+  not show it, and the chat room and info panel are only for members, who get the real name.
+  Those views are unchanged.
+- Tests: unit (en, zh-CN, ms), a mocked Playwright test per language, size and scheme with axe at
+  390 and 1440 px, and 12 screenshots (`host-hidden-*`).
+- Initial JS 237.13 kB gzip (237.08 before; budget 250, W6 cap +4 kB).
