@@ -338,3 +338,52 @@ for (const width of [375, 390, 768, 1440]) {
     });
   }
 }
+
+/*
+ * Notifications screenshots (SCREENSHOTS=1), phone 390 and desktop 1440 px, light and dark, in all
+ * three languages: the switch on, and off. Files go to
+ * frontend/web/screenshots/<short commit hash>/settings-notifications-<locale>-<size>-<scheme>-<n>-<name>.png.
+ */
+for (const locale of ["en", "zh-CN", "ms"] as const) {
+  test.describe(`notifications screenshots ${locale}`, () => {
+    test.skip(process.env.SCREENSHOTS !== "1", "Set SCREENSHOTS=1 to capture review screenshots");
+    test.use({ locale });
+    const label = {
+      en: "Booking confirmation emails",
+      "zh-CN": "预订确认邮件",
+      ms: "E-mel pengesahan tempahan",
+    }[locale];
+    for (const [name, viewport] of [
+      ["phone", { width: 390, height: 844 }],
+      ["desktop", { width: 1440, height: 900 }],
+    ] as const) {
+      for (const scheme of ["light", "dark"] as const) {
+        test(`${name} ${scheme}`, async ({ page }) => {
+          const { execSync } = await import("node:child_process");
+          const path = await import("node:path");
+          const commit = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+          const dir = path.join(import.meta.dirname, "..", "screenshots", commit);
+          const shot = (suffix: string) =>
+            page.screenshot({
+              path: path.join(
+                dir,
+                `settings-notifications-${locale}-${name}-${scheme}-${suffix}.png`,
+              ),
+            });
+          await mockBackend(page, { theme: scheme, locale, email_notifications: true });
+          await page.emulateMedia({ colorScheme: scheme });
+          await page.setViewportSize(viewport);
+          await page.goto("/settings/notifications");
+          const toggle = page.getByRole("switch", { name: label });
+          await expect(toggle).toBeChecked();
+          await page.waitForTimeout(400);
+          await shot("1-on");
+          await toggle.click();
+          await expect(toggle).not.toBeChecked();
+          await page.waitForTimeout(400);
+          await shot("2-off");
+        });
+      }
+    }
+  });
+}
