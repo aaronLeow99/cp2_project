@@ -251,7 +251,8 @@ test("the settings work with the keyboard alone", async ({ page }) => {
   const dark = page.getByRole("button", { name: /Dark/ });
   await expect(dark).toBeVisible();
   await page.getByRole("link", { name: "Appearance" }).focus();
-  // Nav, then the theme options in order.
+  // Nav (Language and Notifications follow Appearance), then the theme options in order.
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
