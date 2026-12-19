@@ -1,7 +1,9 @@
 # W5 exit plan
 
-Approved by the owner on 2026-12-19 for journeys 1 to 5 and for the Zod move. Journey 6 (the
-calendar cross-check) was not requested and was not run. The results are in [As run](#as-run).
+Approved by the owner on 2026-12-19 for the Zod move and the journeys. Journeys 1 to 5 ran in the
+W5 exit PR; journey 6 (the calendar cross-check) was asked for in the owner's exit request and was
+left out of that PR by mistake, so it ran in a follow-up (see "Journey 6" under As run).
+The results are in [As run](#as-run).
 
 ## Environment and reuse
 
@@ -196,3 +198,18 @@ The form page needs Zod, so these routes fetch it either way; the gain is on the
 routes that need no schema. A signed-in cold `/` was not measured separately. Route and locale
 translation loading was not done (PLAN.md todo, only past 245 kB); `AppShell` and `ForYouRoute`
 were not split.
+
+### Journey 6 (follow-up)
+
+Added to the reschedule test as steps 6b and 6c, after the change emails and before the
+reminder drains. The host (English) and A (the saved zh-CN interface) each open a fresh browser set
+to New York time, sign in through the redirect and open the calendar week of the new date:
+
+- The activity shows once, at 10:00 on the new date (Malaysia time, whatever the browser's zone);
+  when the old date falls in another week, that week does not show it.
+- The export group shows the title and 10:00 to 12:00. The `.ics` that "Download .ics" saves has
+  the same UID, SEQUENCE (2), DTSTART, DTEND, SUMMARY and URL as the change email (DTSTAMP is
+  ignored), only the allowed field names, no `LOCATION` or `GEO`, no venue address or coordinates,
+  and no line over 75 octets.
+- A person with no place in the activity gets 403 or 404 from `GET /activities/{slug}/ics` and no
+  calendar text.
