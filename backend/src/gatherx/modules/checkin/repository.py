@@ -28,6 +28,13 @@ def latest_labels(session: Session, ids: set[UUID]) -> dict[UUID, AttendanceLabe
     return {row.rsvp_id: row for row in rows}
 
 
+def host_labelled_bookings() -> Select[tuple[UUID]]:
+    """Bookings with any label set by the host or a check-in (the backfill's starting point)."""
+    return select(AttendanceLabel.rsvp_id).where(
+        AttendanceLabel.source.in_(("checkin", "organiser"))
+    )
+
+
 def verified_attended_bookings() -> Select[tuple[UUID]]:
     """The bookings whose current label is `attended`, set by the host or a check-in (INV-26)."""
     latest = (

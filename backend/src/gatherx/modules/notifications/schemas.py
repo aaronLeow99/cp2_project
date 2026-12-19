@@ -24,6 +24,13 @@ class NotificationOffer(BaseModel):
     expires_at: datetime
 
 
+class NotificationBadge(BaseModel):
+    """The badge a `badge_awarded` row is about."""
+
+    code: str
+    category_id: UUID | None
+
+
 class NotificationItem(BaseModel):
     """One in-app notification. The client writes the text from `kind` (rows store no text)."""
 
@@ -33,6 +40,8 @@ class NotificationItem(BaseModel):
     read_at: datetime | None
     activity: NotificationActivity
     offer: NotificationOffer | None
+    # Set on a `badge_awarded` row; null otherwise.
+    badge: NotificationBadge | None = None
 
 
 class NotificationPage(BaseModel):

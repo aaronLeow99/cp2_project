@@ -2180,11 +2180,48 @@
         "title": "NotificationActivity",
         "type": "object"
       },
+      "NotificationBadge": {
+        "description": "The badge a `badge_awarded` row is about.",
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "category_id"
+        ],
+        "title": "NotificationBadge",
+        "type": "object"
+      },
       "NotificationItem": {
         "description": "One in-app notification. The client writes the text from `kind` (rows store no text).",
         "properties": {
           "activity": {
             "$ref": "#/components/schemas/NotificationActivity"
+          },
+          "badge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationBadge"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
             "format": "date-time",

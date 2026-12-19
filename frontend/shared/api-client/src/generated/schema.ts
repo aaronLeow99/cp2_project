@@ -1917,11 +1917,22 @@ export interface components {
             title: string;
         };
         /**
+         * NotificationBadge
+         * @description The badge a `badge_awarded` row is about.
+         */
+        NotificationBadge: {
+            /** Category Id */
+            category_id: string | null;
+            /** Code */
+            code: string;
+        };
+        /**
          * NotificationItem
          * @description One in-app notification. The client writes the text from `kind` (rows store no text).
          */
         NotificationItem: {
             activity: components["schemas"]["NotificationActivity"];
+            badge?: components["schemas"]["NotificationBadge"] | null;
             /**
              * Created At
              * Format: date-time
