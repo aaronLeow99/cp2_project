@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
@@ -58,6 +58,37 @@ function escape(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+type Tracked = { __sockets?: WebSocket[] };
+
+/**
+ * Keeps every WebSocket a page opens, from before the page's own scripts run. Playwright reports
+ * a socket when it is created but has no event for "open", and a person who opens the room after
+ * the sender has sent reads the message over REST, which is right and proves nothing about live
+ * delivery. So a test that means to check live delivery waits with `socketOpen` first.
+ */
+async function trackSockets(context: BrowserContext) {
+  await context.addInitScript(() => {
+    const Native = window.WebSocket;
+    const opened: WebSocket[] = [];
+    (window as unknown as Tracked).__sockets = opened;
+    window.WebSocket = class extends Native {
+      constructor(...args: ConstructorParameters<typeof WebSocket>) {
+        super(...args);
+        opened.push(this);
+      }
+    };
+  });
+}
+
+/** Resolves once the page's /ws/me connection is open; no fixed wait. */
+async function socketOpen(page: Page) {
+  await page.waitForFunction(() =>
+    ((window as unknown as Tracked).__sockets ?? []).some(
+      (socket) => new URL(socket.url).pathname === "/ws/me" && socket.readyState === WebSocket.OPEN,
+    ),
+  );
+}
+
 async function openRoom(page: Page, slug: string) {
   await page.goto("/chat/" + slug);
   await expect(page.getByRole("log", { name: "Conversation" })).toBeVisible();
@@ -89,6 +120,7 @@ test("chat and polls: talk, notices, vote, leave, offer, offline and cancel", as
     ),
   );
   try {
+    await Promise.all(contexts.map(trackSockets));
     const [host, a, b] = await Promise.all(contexts.map((context) => context.newPage()));
     const { categoryId, areaId } =
       await test.step("Seed three verified accounts on the test database", async () => {
@@ -140,6 +172,9 @@ test("chat and polls: talk, notices, vote, leave, offer, offline and cancel", as
     await test.step("3 Host and A talk; markup stays text and arrives live", async () => {
       await openRoom(host, slug);
       await openRoom(a, slug);
+      // Both live connections are open before anything is sent, so A can only get the message
+      // by the push, after the drain, as the step means to show.
+      await Promise.all([socketOpen(host), socketOpen(a)]);
       const sent = host.waitForResponse(
         (response) => response.request().method() === "POST" && /\/messages$/.test(response.url()),
       );
