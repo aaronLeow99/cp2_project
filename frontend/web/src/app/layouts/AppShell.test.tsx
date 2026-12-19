@@ -130,7 +130,7 @@ describe("AppShell", () => {
     return { bar, side };
   }
 
-  it("lists the eight sidebar destinations; For You, Explore and Settings are links", async () => {
+  it("lists the eight sidebar destinations and links to the available pages", async () => {
     renderShell();
     const { side } = await navigations();
     const forYou = within(side).getByRole("link", { name: "For You" });
@@ -152,7 +152,11 @@ describe("AppShell", () => {
       "href",
       "/notifications",
     );
-    const soon = ["History", "Calendar", "Profile"];
+    expect(within(side).getByRole("link", { name: "Calendar" })).toHaveAttribute(
+      "href",
+      "/calendar",
+    );
+    const soon = ["History", "Profile"];
     for (const name of soon) {
       expect(within(side).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
       const item = within(side).getByRole("button", { name: `${name} Coming soon` });
@@ -216,12 +220,16 @@ describe("AppShell", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Account" }));
     const drawer = await screen.findByRole("dialog", { name: "Ada Lovelace" });
-    for (const name of ["Profile", "History", "Calendar"]) {
+    for (const name of ["Profile", "History"]) {
       expect(within(drawer).getByRole("button", { name: `${name} Coming soon` })).toHaveAttribute(
         "aria-disabled",
         "true",
       );
     }
+    expect(within(drawer).getByRole("link", { name: "Calendar" })).toHaveAttribute(
+      "href",
+      "/calendar",
+    );
     expect(within(drawer).getByRole("link", { name: "Settings" })).toHaveAttribute(
       "href",
       "/settings",

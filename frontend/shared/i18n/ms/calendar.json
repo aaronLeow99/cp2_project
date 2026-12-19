@@ -1,0 +1,23 @@
+{
+  "agenda": "Aktiviti",
+  "download": "Muat turun .ics",
+  "downloadFailed": "Fail kalendar tidak dapat dimuat turun. Cuba lagi.",
+  "empty": "Tiada aktiviti dalam tempoh ini.",
+  "exportOnly": "Eksport kalendar ialah salinan sekali sahaja. Perubahan dalam GatherX tidak disegerakkan secara automatik.",
+  "exportOptions": "Eksport kalendar",
+  "google": "Tambah ke Google Calendar",
+  "loadFailed": "Aktiviti anda tidak dapat dimuatkan.",
+  "month": "Bulan",
+  "next": "Tempoh seterusnya",
+  "openActivity": "Buka aktiviti",
+  "previous": "Tempoh sebelumnya",
+  "status": {
+    "confirmed": "Disahkan",
+    "hosting": "Anjuran anda",
+    "offered": "Tempat ditawarkan",
+    "waitlisted": "Dalam senarai menunggu"
+  },
+  "timeZone": "Waktu Malaysia · UTC+8",
+  "today": "Hari ini",
+  "week": "Minggu"
+}

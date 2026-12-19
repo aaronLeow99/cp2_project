@@ -481,6 +481,82 @@ def test_closed_share_urls_return_the_generic_html(world: World, status: str) ->
     assert world.client.get(api_path).status_code == 404
 
 
+def test_inv20_calendar_export_whitelist_and_access(world: World) -> None:
+    activity_id = world.activity(max_players=1)
+    confirmed = world.join(ADA, activity_id)
+    waiting = world.join(BEN, activity_id)
+    assert confirmed.json()["status"] == "confirmed"
+    assert waiting.json()["status"] == "waitlisted"
+    with Session(get_engine()) as session, session.begin():
+        activity = session.get_one(Activity, activity_id)
+        activity.title = "友谊赛, finals; A\\B\r\nLOCATION:injected"
+        activity.description = "private activity details"
+        activity.payment_note = "private bank account"
+        activity.cancellation_reason = "private cancellation reason"
+        slug = activity.public_slug
+    url = f"/api/v1/activities/{slug}/ics"
+    assert world.client.get(url).status_code == 401
+    assert world.client.get(url, headers=world.headers(CAI)).status_code == 404
+
+    def properties(actor: int, endpoint: str) -> dict[str, str]:
+        response = world.client.get(endpoint, headers=world.headers(actor))
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"].startswith("text/calendar")
+        assert response.headers["content-disposition"] == 'attachment; filename="gatherx.ics"'
+        assert response.headers["cache-control"] == "no-store"
+        assert b"\r\n" in response.content
+        assert all(len(line) <= 75 for line in response.content.split(b"\r\n"))
+        lines = response.text.replace("\r\n ", "").splitlines()
+        result = dict(line.split(":", 1) for line in lines[1:-1])
+        assert set(result) == {
+            "BEGIN",
+            "END",
+            "VERSION",
+            "PRODID",
+            "CALSCALE",
+            "METHOD",
+            "UID",
+            "DTSTAMP",
+            "SEQUENCE",
+            "DTSTART",
+            "DTEND",
+            "SUMMARY",
+            "URL",
+            "STATUS",
+        }
+        assert len(lines) == 16
+        assert result["SUMMARY"] == r"友谊赛\, finals\; A\\B\nLOCATION:injected"
+        assert result["URL"].endswith(f"/a/{slug}")
+        for private in (
+            "1 Test Road",
+            "Viewer venue",
+            "private bank account",
+            "private activity details",
+            "private cancellation reason",
+            str(world.users[ADA]),
+            str(world.users[HOST]),
+        ):
+            assert private not in response.text
+        return result
+
+    initial = properties(HOST, url)
+    assert properties(ADA, f"/api/v1/activities/{activity_id}/ics")["UID"] == initial["UID"]
+    assert properties(BEN, url)["UID"] == initial["UID"]
+    assert world.leave(ADA, confirmed.json()).status_code == 200
+    assert world.client.get(url, headers=world.headers(ADA)).status_code == 404
+    with Session(get_engine()) as session, session.begin():
+        activity = session.get_one(Activity, activity_id)
+        activity.time_range = Range(
+            activity.starts_at + timedelta(days=1), activity.ends_at + timedelta(days=1)
+        )
+        activity.schedule_version += 1
+    updated = properties(BEN, url)
+    assert updated["UID"] == initial["UID"]
+    assert int(updated["SEQUENCE"]) == int(initial["SEQUENCE"]) + 1
+    assert updated["DTSTART"] != initial["DTSTART"]
+    assert updated["DTEND"] != initial["DTEND"]
+
+
 def test_share_clicks_only_keep_daily_ref_buckets(world: World) -> None:
     activity_id = world.activity()
     html_path, api_path = _share_refs(world, activity_id, "unlisted")

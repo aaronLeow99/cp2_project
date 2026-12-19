@@ -1,0 +1,53 @@
+.gatherx-calendar {
+  --fc-classic-primary: var(--primary);
+  --fc-classic-primary-foreground: var(--primary-fg);
+  --fc-classic-event: var(--primary);
+  --fc-classic-event-contrast: var(--primary-fg);
+  --fc-classic-background-event: var(--success);
+  --fc-classic-highlight: var(--primary-soft);
+  --fc-classic-today: var(--primary-soft);
+  --fc-classic-now: var(--text);
+  --fc-classic-background: var(--surface);
+  --fc-classic-faint: var(--glass-fill);
+  --fc-classic-muted: var(--surface-muted);
+  --fc-classic-strong: var(--glass-fill-strong);
+  --fc-classic-foreground: var(--text);
+  --fc-classic-faint-foreground: var(--text-muted);
+  --fc-classic-muted-foreground: var(--text-muted);
+  --fc-classic-border: var(--border);
+  --fc-classic-strong-border: var(--input);
+  --fc-classic-view-radius: var(--radius-lg);
+  --fc-classic-popover-radius: var(--radius-lg);
+  --fc-classic-popover-shadow: var(--shadow-float);
+  --fc-classic-event-radius: var(--radius-sm);
+  --fc-classic-event-padding: 0.25rem;
+  --fc-classic-slot-header-font-size: 0.75rem;
+}
+
+.calendar-marker {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.calendar-marker-hosting {
+  background: var(--primary);
+}
+
+.calendar-marker-confirmed {
+  background: var(--success);
+}
+
+.calendar-marker-offered {
+  background: var(--warning);
+}
+
+@media (width < 768px) {
+  .gatherx-calendar {
+    --fc-classic-day-header-font-size: 0.75rem;
+    --fc-classic-day-number-font-size: 0.75rem;
+    --fc-classic-event-padding: 0.125rem;
+  }
+}

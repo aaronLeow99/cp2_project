@@ -23,7 +23,7 @@ from gatherx.modules.notifications.schemas import (
     NotificationOffer,
     NotificationPage,
 )
-from gatherx.modules.rsvp.service import held_by, open_offer, reminder_recipient
+from gatherx.modules.rsvp.service import held_by, limited_activities, open_offer, reminder_recipient
 from gatherx.modules.users import service as users
 from gatherx.modules.users.service import (
     delivery_registrations,
@@ -283,20 +283,34 @@ def email_message(
     message["Subject"] = rendered.subject
     message.set_content(rendered.body)
     if attach_ics:
-        calendar = ics.build(
-            activity_id=activity.id,
-            title=activity.title,
-            starts_at=activity.starts_at,
-            ends_at=activity.ends_at,
-            schedule_version=activity.schedule_version,
-            url=f"{settings.web_origin}/a/{activity.public_slug}",
-            host=host,
-            now=datetime.now(UTC),
-        )
         message.add_attachment(
-            calendar, subtype="calendar", filename="gatherx.ics", params={"method": "PUBLISH"}
+            _calendar_text(activity, settings.web_origin),
+            subtype="calendar",
+            filename="gatherx.ics",
+            params={"method": "PUBLISH"},
         )
     return message
+
+
+def _calendar_text(activity: activities.NoticeActivity, origin: str) -> str:
+    return ics.build(
+        activity_id=activity.id,
+        title=activity.title,
+        starts_at=activity.starts_at,
+        ends_at=activity.ends_at,
+        schedule_version=activity.schedule_version,
+        url=f"{origin}/a/{activity.public_slug}",
+        host=urlsplit(origin).hostname or "gatherx.localhost",
+        now=datetime.now(UTC),
+    )
+
+
+def download_calendar(session: Session, reference: str, user_id: UUID) -> str:
+    with session.begin():
+        activity = activities.calendar_activity(
+            session, reference, user_id, limited_activities(user_id)
+        )
+    return _calendar_text(activity, get_settings().web_origin)
 
 
 def _skip_reason(

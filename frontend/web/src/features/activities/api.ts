@@ -62,9 +62,13 @@ export const activityKeys = {
  * One activity by its public slug (or UUID), projected for the viewer (INV-20). Null when it does
  * not exist or the viewer may not see it (404): the page shows "not found", not an error.
  */
-export async function getActivity(reference: string): Promise<Activity | null> {
+export async function getActivity(
+  reference: string,
+  signal?: AbortSignal,
+): Promise<Activity | null> {
   const { data, response } = await api.GET("/api/v1/activities/{activity_id}", {
     params: { path: { activity_id: reference } },
+    signal,
   });
   if (response.status === 404) return null;
   if (!data) throw new AppError("errors:activity.loadFailed");
@@ -91,9 +95,11 @@ export async function listActivities(
   filters: ActivityFilters,
   limit: number,
   cursor?: string,
+  signal?: AbortSignal,
 ): Promise<Schemas["ActivityPage"]> {
   const { data } = await api.GET("/api/v1/activities", {
     params: { query: { ...filters, limit, cursor } },
+    signal,
   });
   if (!data) throw new AppError("errors:home.listFailed");
   return data;

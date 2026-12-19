@@ -277,6 +277,41 @@ class NoticeActivity:
     ends_at: datetime
     schedule_version: int
 
+    @classmethod
+    def from_activity(cls, activity: Activity) -> "NoticeActivity":
+        return cls(
+            activity.id,
+            activity.title,
+            activity.public_slug,
+            activity.status,
+            activity.starts_at,
+            activity.ends_at,
+            activity.schedule_version,
+        )
+
+
+def calendar_activity(
+    session: Session, reference: str, user_id: UUID, current_rsvps: Select[tuple[UUID]]
+) -> NoticeActivity:
+    """Read the export fields in the same snapshot as the host or RSVP access check."""
+    if _SLUG_PATTERN.fullmatch(reference):
+        match = Activity.public_slug == reference
+    else:
+        try:
+            match = Activity.id == UUID(reference)
+        except ValueError:
+            raise ActivityNotFound from None
+    activity = session.scalar(
+        select(Activity).where(
+            match,
+            Activity.status.in_((ActivityStatus.PUBLISHED, ActivityStatus.COMPLETED)),
+            (Activity.organiser_id == user_id) | Activity.id.in_(current_rsvps),
+        )
+    )
+    if activity is None:
+        raise ActivityNotFound
+    return NoticeActivity.from_activity(activity)
+
 
 def notice_activity(session: Session, activity_id: UUID) -> NoticeActivity | None:
     return notice_activities(session, [activity_id]).get(activity_id)
@@ -287,18 +322,7 @@ def notice_activities(session: Session, activity_ids: Sequence[UUID]) -> dict[UU
     if not activity_ids:
         return {}
     activities = session.scalars(select(Activity).where(Activity.id.in_(set(activity_ids))))
-    return {
-        activity.id: NoticeActivity(
-            activity.id,
-            activity.title,
-            activity.public_slug,
-            activity.status,
-            activity.starts_at,
-            activity.ends_at,
-            activity.schedule_version,
-        )
-        for activity in activities
-    }
+    return {activity.id: NoticeActivity.from_activity(activity) for activity in activities}
 
 
 def finished_activities(cutoff: datetime) -> Select[tuple[UUID]]:
