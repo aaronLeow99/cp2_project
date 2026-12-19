@@ -63,9 +63,9 @@ stays in T-W8.06.
   are left out of the default drain and have their own (`drain_badges`).
 - `badge.awarded`: `user_id`, `badge_id`, `activity_id`, `rsvp_id`; key `badge-awarded:{badge_id}`;
   its own drain too. Only the live path queues it.
-- A second delivery of the same event inserts nothing and queues nothing. A late older event does
-  not overwrite a newer ledger: the consumer ignores an event whose `revision` is below one the
-  ledger already holds for the activity.
+- A second delivery of the same event inserts nothing and queues nothing. The consumer ignores
+  an older revision when the ledger still holds a newer revision for the activity. The empty
+  ledger case is described under the known limit below.
 
 ## Backfill rule
 
@@ -139,6 +139,8 @@ afterwards, with no notice, and with the original `awarded_at`; the migration up
   live events, with the original `awarded_at` and no notice. Unit: the contract, the word scan, the
   `badge_awarded` rule. Migration 0032 up and down. One existing assertion now lists `badge` among
   the inbox item fields.
-- **Known limit.** The revision guard reads the ledger; if a correction empties it, a late older
-  event could add its rows back until the next verification event. A late event needs a worker
-  delay longer than the gap between two host edits, so it is left as is; record it if it shows up.
+- **Known limit (owner accepted, 2026-12-20).** If a correction empties the ledger, a late older
+  verification can temporarily restore attendance rows from the earlier verification. The owner
+  accepted keeping badges earned from those rows. The earlier verification could already have
+  earned them in order, and badges remain permanent after a correction. The next verification
+  event reconciles the ledger with the current attendance.
