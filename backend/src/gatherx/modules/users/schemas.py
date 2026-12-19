@@ -55,6 +55,14 @@ class Theme(StrEnum):
     DARK = "dark"
 
 
+class ProfileVisibility(StrEnum):
+    """Who may open the profile page (T-W6.01); `members` means people who shared an activity."""
+
+    EVERYONE = "everyone"
+    MEMBERS = "members"
+    PRIVATE = "private"
+
+
 class Settings(BaseModel):
     # None until the user saves a setting: the client keeps the browser language.
     locale: Locale | None
@@ -62,6 +70,7 @@ class Settings(BaseModel):
     # Covers non-critical email only: offers, cancellations, changes and reminders still come.
     email_notifications: bool = True
     extra_reminder_offsets: list[ReminderOffset] = Field(default_factory=list)
+    profile_visibility: ProfileVisibility = ProfileVisibility.EVERYONE
 
 
 class SettingsPatch(BaseModel):
@@ -72,10 +81,17 @@ class SettingsPatch(BaseModel):
     theme: Theme | None = None
     email_notifications: bool | None = None
     extra_reminder_offsets: ReminderOffsets | None = None
+    profile_visibility: ProfileVisibility | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:
-        for field in ("locale", "theme", "email_notifications", "extra_reminder_offsets"):
+        for field in (
+            "locale",
+            "theme",
+            "email_notifications",
+            "extra_reminder_offsets",
+            "profile_visibility",
+        ):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
         return self

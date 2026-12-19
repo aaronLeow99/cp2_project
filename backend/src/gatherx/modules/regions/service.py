@@ -19,6 +19,11 @@ def area_name(session: Session, region_id: UUID) -> str | None:
     return repository.area_name(session, region_id)
 
 
+def area_names(session: Session, ids: set[UUID]) -> dict[UUID, str]:
+    """The names of the areas among `ids`, in one query."""
+    return repository.area_names(session, ids) if ids else {}
+
+
 def is_area(session: Session, region_id: UUID) -> bool:
     """Whether the id is a region of level `area` (the unit users pick)."""
     return repository.level_of(session, region_id) == RegionLevel.AREA

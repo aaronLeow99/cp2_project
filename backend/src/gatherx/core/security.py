@@ -65,6 +65,20 @@ def require_user_id(
     return decode_access_token(token, secret)
 
 
+def optional_user_id(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    secret: Annotated[str, Depends(get_signing_key)],
+) -> UUID | None:
+    """The signed-in user, or None without a token. A token that does not verify is still a 401."""
+    token = (
+        credentials.credentials if credentials is not None else request.cookies.get(ACCESS_COOKIE)
+    )
+    if not token:
+        return None
+    return decode_access_token(token, secret)
+
+
 def decode_access_token(token: str, secret: str) -> UUID:
     try:
         claims = jwt.decode(

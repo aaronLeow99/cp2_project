@@ -19,8 +19,8 @@ host-only and has no `user_id`, so the web cannot derive either.
    history, the send response, replays, and the `last_message` of the chat list.
 5. Cancellation: after the transaction commits, wake the outbox dispatcher (`kick_activity_events`)
    so the cancel notice appears at once. Done in the first commit.
-6. Docs: PLAN.md marks UI align 2 done; W6 acceptance (private profile shows "Host" placeholder
-   in these fields) and T-W7.02 acceptance (deleted account shows a placeholder).
+6. Docs: PLAN.md marks UI align 2 done; W6 acceptance (superseded 2026-12-19: names stay real inside an activity, so
+   these fields never show a placeholder; see T-W6.01) and T-W7.02 acceptance (deleted account shows a placeholder).
 
 ## Layering
 

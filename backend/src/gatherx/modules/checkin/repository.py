@@ -28,6 +28,19 @@ def latest_labels(session: Session, ids: set[UUID]) -> dict[UUID, AttendanceLabe
     return {row.rsvp_id: row for row in rows}
 
 
+def verified_attended_bookings() -> Select[tuple[UUID]]:
+    """The bookings whose current label is `attended`, set by the host or a check-in (INV-26)."""
+    latest = (
+        select(AttendanceLabel.rsvp_id, AttendanceLabel.label, AttendanceLabel.source)
+        .distinct(AttendanceLabel.rsvp_id)
+        .order_by(AttendanceLabel.rsvp_id, AttendanceLabel.label_version.desc())
+        .subquery()
+    )
+    return select(latest.c.rsvp_id).where(
+        latest.c.label == "attended", latest.c.source.in_(("checkin", "organiser"))
+    )
+
+
 def cancel_finalisation(session: Session, activity_id: UUID) -> None:
     session.execute(
         text("""

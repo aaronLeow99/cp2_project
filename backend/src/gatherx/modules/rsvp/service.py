@@ -43,6 +43,7 @@ from gatherx.modules.rsvp.exceptions import (
 )
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
 from gatherx.modules.rsvp.schemas import (
+    Booking,
     JoinSource,
     PersonalRsvp,
     PersonalRsvpPage,
@@ -775,6 +776,46 @@ def viewer_rsvps(
 def seat_counts(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tuple[int, int]]:
     """Seats taken (confirmed and offered) and waitlisted, per activity, in one query."""
     return repository.counts_for(session, activity_ids)
+
+
+def member_activities(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
+    """Of these activities, where the user is a member (T-W6.01)."""
+    return repository.member_activity_ids(session, user_id, activity_ids, datetime.now(UTC))
+
+
+def shared_activity_users(session: Session, user_id: UUID, others: set[UUID]) -> set[UUID]:
+    """Of `others`, who held or hosted a seat in an activity the user did too (T-W6.01)."""
+    return repository.shared_activity_users(session, user_id, others)
+
+
+def user_bookings(
+    session: Session,
+    user_id: UUID,
+    *,
+    among: Select[tuple[UUID]] | None = None,
+    hosted_or_in: Select[tuple[UUID]] | None = None,
+    after: tuple[datetime, UUID] | None = None,
+    limit: int | None = None,
+) -> list[Booking]:
+    """A person's RSVPs for a profile: `among` limits the activities, `hosted_or_in` keeps the
+    host seats and the bookings it selects, `after` and `limit` page newest first by (start, id)."""
+    rows = repository.bookings(
+        session, user_id, among=among, hosted_or_in=hosted_or_in, after=after, limit=limit
+    )
+    return [_booking(row) for row in rows]
+
+
+def _booking(row: Rsvp) -> Booking:
+    assert row.time_range.lower is not None and row.time_range.upper is not None
+    return Booking(
+        id=row.id,
+        activity_id=row.activity_id,
+        status=RsvpStatus(row.status),
+        is_organiser=row.is_organiser,
+        cancellation_reason=row.cancellation_reason,
+        starts_at=row.time_range.lower,
+        ends_at=row.time_range.upper,
+    )
 
 
 def limited_activities(user_id: UUID) -> Select[tuple[UUID]]:

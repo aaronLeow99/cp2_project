@@ -1,6 +1,8 @@
 from datetime import UTC, datetime, timedelta
+from typing import cast
 from uuid import UUID, uuid4
 
+from sqlalchemy import Select
 from sqlalchemy.orm import Session
 
 from gatherx.modules.activities import service as activities
@@ -21,6 +23,7 @@ from gatherx.modules.checkin.schemas import (
     AttendanceResult,
     AttendanceSource,
     AttendanceStatus,
+    CurrentLabel,
     MarkRemainingPresent,
     VerifyAttendance,
 )
@@ -32,6 +35,23 @@ _VERIFICATION_WINDOW = timedelta(hours=24)
 
 def _deadline(activity: activities.RsvpActivity) -> datetime:
     return activity.ends_at + _VERIFICATION_WINDOW
+
+
+def verified_attended_bookings() -> Select[tuple[UUID]]:
+    """A subquery of booking ids with a verified `attended` label (T-W6.01)."""
+    return repository.verified_attended_bookings()
+
+
+def current_labels(session: Session, booking_ids: set[UUID]) -> dict[UUID, CurrentLabel]:
+    """The latest label of each booking that has one; a timeout `unknown` is not verified."""
+    return {
+        rsvp_id: CurrentLabel(
+            label=cast(AttendanceStatus, row.label),
+            verified=row.source in ("checkin", "organiser"),
+            verified_at=row.verified_at,
+        )
+        for rsvp_id, row in repository.latest_labels(session, booking_ids).items()
+    }
 
 
 def can_cancel_after_start(

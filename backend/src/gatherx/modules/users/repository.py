@@ -204,6 +204,16 @@ def replace_interests(session: Session, user_id: UUID, interests: list[Interest]
     session.flush()
 
 
+def profile_visibilities(session: Session, ids: set[UUID]) -> dict[UUID, str]:
+    """Stored values only: an account without a settings row is absent (the default applies)."""
+    rows = session.execute(
+        select(UserSettings.user_id, UserSettings.profile_visibility).where(
+            UserSettings.user_id.in_(ids)
+        )
+    )
+    return {row.user_id: row.profile_visibility for row in rows}
+
+
 def read_settings(session: Session, user_id: UUID) -> UserSettings | None:
     return session.get(UserSettings, user_id)
 

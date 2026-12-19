@@ -138,6 +138,27 @@ def organiser_ids(session: Session, ids: set[UUID]) -> dict[UUID, UUID]:
     return {row.id: row.organiser_id for row in rows}
 
 
+def public_ended(now: datetime) -> Select[tuple[UUID]]:
+    """Public activities that took place: not cancelled, not a draft, and over."""
+    return select(Activity.id).where(
+        Activity.visibility == "public",
+        Activity.status.in_(("published", "completed")),
+        func.upper(Activity.time_range) <= now,
+    )
+
+
+def history_rows(session: Session, ids: set[UUID]) -> list[tuple[Activity, UUID]]:
+    """Each activity with its venue's area id."""
+    return [
+        (row[0], row[1])
+        for row in session.execute(
+            select(Activity, Venue.area_id)
+            .join(Venue, Activity.venue_id == Venue.id)
+            .where(Activity.id.in_(ids))
+        )
+    ]
+
+
 def is_owned(session: Session, activity_id: UUID, user_id: UUID) -> bool:
     return (
         session.scalar(

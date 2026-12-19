@@ -36,6 +36,19 @@ class JoinRequest(RsvpVersion):
     invite_token: SecretStr | None = None
 
 
+class Booking(BaseModel):
+    """One RSVP seen from a profile: what happened to the person in one activity (T-W6.01)."""
+
+    model_config = ConfigDict(frozen=True)
+    id: UUID
+    activity_id: UUID
+    status: RsvpStatus
+    is_organiser: bool
+    cancellation_reason: str | None
+    starts_at: datetime
+    ends_at: datetime
+
+
 class RsvpView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: UUID

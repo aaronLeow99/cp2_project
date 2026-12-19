@@ -67,6 +67,90 @@ def chat_access(user_id: UUID, now: datetime) -> Select[tuple[UUID, datetime, bo
     ).where(Rsvp.user_id == user_id, or_(live, withdrawn_on_cancel))
 
 
+def seat_held() -> ColumnElement[bool]:
+    """The person held or hosted a seat at some point, whatever happened to it afterwards."""
+    return or_(
+        Rsvp.is_organiser.is_(True),
+        Rsvp.confirmed_at.is_not(None),
+        Rsvp.status == RsvpStatus.CONFIRMED,
+    )
+
+
+def member_activity_ids(
+    session: Session, user_id: UUID, activity_ids: Sequence[UUID], now: datetime
+) -> set[UUID]:
+    """Where the user is a member: a live seat, or a seat kept read access after a cancellation."""
+    if not activity_ids:
+        return set()
+    withdrawn_on_cancel = and_(
+        Rsvp.cancelled_with_seat,
+        Rsvp.status == RsvpStatus.WITHDRAWN,
+        Rsvp.cancellation_reason == "activity_cancelled",
+    )
+    return set(
+        session.scalars(
+            select(Rsvp.activity_id).where(
+                Rsvp.user_id == user_id,
+                Rsvp.activity_id.in_(activity_ids),
+                or_(_live_seat(now), withdrawn_on_cancel),
+            )
+        )
+    )
+
+
+def shared_activity_users(session: Session, user_id: UUID, others: set[UUID]) -> set[UUID]:
+    """Of `others`, those who held or hosted a seat in an activity the user did too."""
+    if not others:
+        return set()
+    mine = aliased(Rsvp)
+    return set(
+        session.scalars(
+            select(Rsvp.user_id)
+            .join(mine, mine.activity_id == Rsvp.activity_id)
+            .where(
+                Rsvp.user_id.in_(others),
+                mine.user_id == user_id,
+                Rsvp.id != mine.id,
+                seat_held(),
+                or_(
+                    mine.is_organiser.is_(True),
+                    mine.confirmed_at.is_not(None),
+                    mine.status == RsvpStatus.CONFIRMED,
+                ),
+            )
+            .distinct()
+        )
+    )
+
+
+def bookings(
+    session: Session,
+    user_id: UUID,
+    *,
+    among: Select[tuple[UUID]] | None,
+    hosted_or_in: Select[tuple[UUID]] | None,
+    after: tuple[datetime, UUID] | None,
+    limit: int | None,
+) -> list[Rsvp]:
+    """The user's RSVPs, newest activity first; keyset on (start, id)."""
+    start = func.lower(Rsvp.time_range)
+    query = select(Rsvp).where(Rsvp.user_id == user_id).order_by(start.desc(), Rsvp.id.desc())
+    if among is not None:
+        query = query.where(Rsvp.activity_id.in_(among))
+    if hosted_or_in is not None:
+        query = query.where(
+            or_(
+                Rsvp.is_organiser.is_(True),
+                and_(Rsvp.status == RsvpStatus.CONFIRMED, Rsvp.id.in_(hosted_or_in)),
+            )
+        )
+    if after is not None:
+        query = query.where(tuple_(start, Rsvp.id) < tuple_(literal(after[0]), literal(after[1])))
+    if limit is not None:
+        query = query.limit(limit)
+    return list(session.scalars(query))
+
+
 def socket_seats(user_ids: set[UUID], now: datetime) -> Select[tuple[UUID, UUID, datetime | None]]:
     return select(
         Rsvp.user_id,
