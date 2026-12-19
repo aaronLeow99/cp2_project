@@ -206,7 +206,9 @@ def test_inv08_replay_sends_once_and_schedules_receipt(
     assert dispatch.drain_push() == 1
     assert dispatch.drain_push() == 0
     assert len(sent) == 1
-    notification = select(Notification.status).where(Notification.rsvp_id == setup.rsvp)
+    notification = select(Notification.status).where(
+        Notification.rsvp_id == setup.rsvp, Notification.channel == "push"
+    )
     row = setup.db.execute(notification.add_columns(Notification.submitted_at)).one()
     due = setup.db.scalar(text("SELECT due_at FROM scheduled_tasks WHERE kind='receipt_check'"))
     assert row.status == "submitted" and due == row.submitted_at + timedelta(minutes=15)
@@ -252,7 +254,11 @@ def test_device_not_registered_only_revokes_the_matching_generation(
     setup.db.execute(text("UPDATE scheduled_tasks SET due_at = now() - interval '1 minute'"))
     assert dispatch.drain_receipts() == 1
     assert (
-        setup.db.scalar(select(Notification.status).where(Notification.rsvp_id == setup.rsvp))
+        setup.db.scalar(
+            select(Notification.status).where(
+                Notification.rsvp_id == setup.rsvp, Notification.channel == "push"
+            )
+        )
         == "failed"
     )
     row = setup.db.execute(
@@ -274,6 +280,10 @@ def test_revoked_registration_is_not_sent(setup: Fixture, monkeypatch: pytest.Mo
     )
     assert dispatch.drain_push() == 1
     assert (
-        setup.db.scalar(select(Notification.status).where(Notification.rsvp_id == setup.rsvp))
+        setup.db.scalar(
+            select(Notification.status).where(
+                Notification.rsvp_id == setup.rsvp, Notification.channel == "push"
+            )
+        )
         == "cancelled"
     )

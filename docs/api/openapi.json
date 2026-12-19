@@ -2622,6 +2622,16 @@
             "title": "Email",
             "type": "string"
           },
+          "locale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "password": {
             "format": "password",
             "maxLength": 128,
@@ -2848,6 +2858,11 @@
       },
       "Settings": {
         "properties": {
+          "email_notifications": {
+            "default": true,
+            "title": "Email Notifications",
+            "type": "boolean"
+          },
           "locale": {
             "anyOf": [
               {
@@ -2873,6 +2888,17 @@
         "additionalProperties": false,
         "description": "Only the fields sent change. A first write stores `en` unless it sends a locale.",
         "properties": {
+          "email_notifications": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Notifications"
+          },
           "locale": {
             "anyOf": [
               {

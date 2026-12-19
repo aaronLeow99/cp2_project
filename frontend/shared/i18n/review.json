@@ -1,5 +1,5 @@
 {
-  "_comment": "Keys awaiting human review, as namespace:key. ms is all machine-drafted; remove a key once a reviewer approves it (T-W7.04). zh-CN is checked by the owner on /dev/ui.",
+  "_comment": "Keys awaiting human review, as namespace:key. ms_email lists the machine-drafted ms strings of the notification emails (backend/src/gatherx/modules/notifications/templates.py), as kind.part. ms is all machine-drafted; remove a key once a reviewer approves it (T-W7.04). zh-CN is checked by the owner on /dev/ui.",
   "ms": [
     "activity:about",
     "activity:bar.accept",
@@ -652,5 +652,24 @@
     "status:checking",
     "status:title",
     "status:unavailable"
+  ],
+  "ms_email": [
+    "activity_cancelled.body",
+    "activity_cancelled.subject",
+    "footer.optional",
+    "rsvp_changed.body",
+    "rsvp_changed.subject",
+    "rsvp_confirmed.body",
+    "rsvp_confirmed.subject",
+    "rsvp_offer.body",
+    "rsvp_offer.subject",
+    "rsvp_removed.body",
+    "rsvp_removed.subject",
+    "t24_standard.body",
+    "t24_standard.subject",
+    "t2_standard.body",
+    "t2_standard.subject",
+    "venue_changed.body",
+    "venue_changed.subject"
   ]
 }

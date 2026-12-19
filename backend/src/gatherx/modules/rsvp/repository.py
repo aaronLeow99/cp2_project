@@ -449,7 +449,19 @@ def cancel_reminders(session: Session, rsvp: Rsvp) -> None:
     )
 
 
-def enqueue_update(session: Session, rsvp: Rsvp, correlation_id: str, reason: str) -> None:
+def enqueue_update(
+    session: Session,
+    rsvp: Rsvp,
+    correlation_id: str,
+    reason: str,
+    *,
+    schedule_version: int | None = None,
+) -> None:
+    key = f"{rsvp.id}:rsvp.updated:{rsvp.version}"
+    if reason == "venue_changed":
+        # A venue change keeps the RSVP version, so the schedule version keeps the events apart.
+        assert schedule_version is not None
+        key += f":venue_changed:{schedule_version}"
     session.execute(
         text("""
         INSERT INTO outbox_events
@@ -471,7 +483,7 @@ def enqueue_update(session: Session, rsvp: Rsvp, correlation_id: str, reason: st
             "version": rsvp.version,
             "reason": reason,
             "correlation_id": correlation_id,
-            "key": f"{rsvp.id}:rsvp.updated:{rsvp.version}",
+            "key": key,
         },
     )
 

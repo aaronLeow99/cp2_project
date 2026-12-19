@@ -23,6 +23,7 @@ from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.router import router as attendance_router
 from gatherx.modules.gear import service as gear_service
 from gatherx.modules.gear.router import router as gear_router
+from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.recommend import service as recommend_service
 from gatherx.modules.recommend.router import router as recommend_router
 from gatherx.modules.regions.router import router as regions_router
@@ -84,6 +85,7 @@ def _research_withdrawn(session: Session, user_id: UUID) -> None:
     """Withdrawal deletes recommendation data (ADR 0014) and join attribution (T-W3.02)."""
     rsvp_service.forget_join_sources(session, user_id)
     recommend_service.forget_user(session, user_id)
+    notifications_service.forget_snapshots(session, user_id)
 
 
 app.state.consent_hooks = ConsentHooks(research_withdrawn=_research_withdrawn)

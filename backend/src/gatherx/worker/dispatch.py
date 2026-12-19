@@ -31,6 +31,7 @@ def _scheduled_rsvp_job(claim: Claim) -> None:
             int(str(claim.payload["rsvp_version"])),
             kind,
             claim.correlation_id,
+            schedule_version=int(version),
         )
         return
     with Session(get_engine()) as session:
@@ -64,6 +65,7 @@ def purge_infrastructure() -> int:
             + rsvp_service.purge_expired_receipts(session, now)
             + gear_service.purge(session, now)
             + _purge_chats(session, now)
+            + notifications_service.purge(session, now)
         )
 
 
@@ -119,6 +121,10 @@ def _deliver_push(claim: Claim) -> None:
     notifications_service.send(UUID(str(claim.payload["notification_id"])), claim.attempts)
 
 
+def _deliver_notification(claim: Claim) -> None:
+    notifications_service.send_email(UUID(str(claim.payload["notification_id"])), claim.attempts)
+
+
 def _deliver_email(claim: Claim) -> None:
     auth_service.deliver_email(UUID(str(claim.payload["token_id"])), get_signing_key())
 
@@ -132,6 +138,11 @@ def _poll_receipt(claim: Claim) -> None:
 
 def drain_push() -> int:
     return dispatch(Queue.OUTBOX, _deliver_push, kind="notification.send")
+
+
+def drain_notifications() -> int:
+    """Send the email notifications (`notification.deliver`); in-app rows need no sending."""
+    return dispatch(Queue.OUTBOX, _deliver_notification, kind="notification.deliver")
 
 
 def drain_email() -> int:

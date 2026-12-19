@@ -75,7 +75,9 @@ def limit_attempt(
 def register(session: Session, data: Registration, secret: str, request_id: str) -> None:
     password_hash = _PASSWORDS.hash(data.password.get_secret_value())
     with session.begin():
-        user_id = users.create_account(session, data.email, password_hash, data.display_name)
+        user_id = users.create_account(
+            session, data.email, password_hash, data.display_name, data.locale
+        )
         if user_id is None:
             return
         issue_email_token(session, user_id, "verify_email", secret, datetime.now(UTC), request_id)

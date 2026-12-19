@@ -57,6 +57,8 @@ class Settings(BaseModel):
     # None until the user saves a setting: the client keeps the browser language.
     locale: Locale | None
     theme: Theme
+    # Covers non-critical email only: offers, cancellations, changes and reminders still come.
+    email_notifications: bool = True
 
 
 class SettingsPatch(BaseModel):
@@ -65,10 +67,11 @@ class SettingsPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     locale: Locale | None = None
     theme: Theme | None = None
+    email_notifications: bool | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:
-        for field in ("locale", "theme"):
+        for field in ("locale", "theme", "email_notifications"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
         return self

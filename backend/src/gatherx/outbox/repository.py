@@ -123,7 +123,7 @@ def _implemented(queue: Queue, kind: str | None) -> str:
         column = "event_type" if queue == Queue.OUTBOX else "kind"
         return f"{column} = :kind"
     if queue == Queue.OUTBOX:
-        return "event_type NOT IN ('notification.send', 'email.send')"
+        return "event_type NOT IN ('notification.send', 'notification.deliver', 'email.send')"
     return "kind IN ('offer_expiry', 't24_standard', 't2_standard', 'label_finalise')"
 
 

@@ -265,6 +265,34 @@ def gear_activity(session: Session, activity_id: UUID, *, write: bool) -> GearAc
     )
 
 
+@dataclass(frozen=True)
+class NoticeActivity:
+    """What a notification email says about an activity: no address, venue or reason (INV-20)."""
+
+    id: UUID
+    title: str
+    public_slug: str
+    status: str
+    starts_at: datetime
+    ends_at: datetime
+    schedule_version: int
+
+
+def notice_activity(session: Session, activity_id: UUID) -> NoticeActivity | None:
+    activity = session.get(Activity, activity_id)
+    if activity is None:
+        return None
+    return NoticeActivity(
+        activity.id,
+        activity.title,
+        activity.public_slug,
+        activity.status,
+        activity.starts_at,
+        activity.ends_at,
+        activity.schedule_version,
+    )
+
+
 def finished_activities(cutoff: datetime) -> Select[tuple[UUID]]:
     return select(Activity.id).where(
         func.coalesce(Activity.cancelled_at, func.upper(Activity.time_range)) <= cutoff

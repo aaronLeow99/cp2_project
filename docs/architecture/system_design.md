@@ -1,9 +1,13 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.17 (owner approval 2026-12-18, T-W4.05, ADR 0011 addendum: a poll vote counts only
+- Version: 3.18 (owner approval 2026-12-19, T-W5.01, ADR 0022: `email` and `in_app` notification
+  channels, one rules table, plain deep links instead of one-click tokens, removal by the host
+  added to INV-24, `notifications` columns `schedule_version` and `research_snapshot_at`, status
+  `delivered`, `user_settings.email_notifications` served). Previous: 3.17 (owner approval
+  2026-12-18, T-W4.05, ADR 0011 addendum: a poll vote counts only
   while its voter holds a seat, votes can be withdrawn, `chat_polls.revision`,
-  `POLL_LIMIT_REACHED`). Previous: 3.16 (owner approval 2026-12-18: chat messages carry read-time
+  `POLL_LIMIT_REACHED`), 3.16 (owner approval 2026-12-18: chat messages carry read-time
   `sender_name` and `sender_is_organiser`, not columns), 3.15 (T-W4.03, ADR 0020 amendment: generic
   cancellation notice, four system notices), 3.14 (T-W4.02, ADR 0021: WebSocket invalidation), 3.13
   (T-W4.01, ADR 0020: REST chat), 3.12
@@ -205,7 +209,7 @@ auth       -> users
 activities -> users, regions
 rsvp       -> activities
 checkin    -> rsvp
-notifications -> rsvp, users
+notifications -> activities, rsvp, users
 chat       -> activities, rsvp
 gear       -> activities, rsvp
 badges     -> users (consumes `attendance.verified`; never imports experiment, prediction,
@@ -425,12 +429,19 @@ scheduled_tasks    id, kind (t24_standard|t2_standard|t24_risk_assessment|t2_tar
                    locked_until NULL, last_error NULL, processed_at NULL
                    partial INDEX(coalesce(next_attempt_at, due_at))
                      WHERE status IN ('pending','retry_pending')
-notifications      id, user_id, activity_id, rsvp_id NULL, kind,
+notifications      id, user_id, activity_id, rsvp_id NULL, rsvp_version NULL,
+                   schedule_version NULL, device_id NULL, device_generation NULL, kind,
                    channel (push|email|in_app), idempotency_key UNIQUE,
-                   status (queued|submitted|provider_accepted|failed|cancelled),
+                   status (queued|submitted|provider_accepted|failed|cancelled|delivered),
                    attempts, provider_ticket_id NULL, receipt_status NULL, last_error NULL,
-                   created_at, submitted_at NULL, receipt_at NULL, opened_at NULL
+                   created_at, submitted_at NULL, receipt_at NULL, opened_at NULL,
+                   research_snapshot_at NULL
+                   -- device_id is required for push only; in_app rows are `delivered` on insert
                    -- for channel in_app, opened_at is the read time
+                   -- a stopped or stale email is `cancelled`, last_error = email_opt_out | stale
+                   --   | email_unverified | no_recipient
+                   -- 90 days after the activity finished a row is deleted, or kept with
+                   --   research_snapshot_at set when its user has research consent (ADR 0022)
 ```
 
 Chat access (INV-19) is derived from the host or an RSVP that is confirmed or offered with
@@ -758,7 +769,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-21 | Public URLs use `public_slug` or `username`, never internal ids |
 | INV-22 | Chat bodies, poll questions and poll options are plain text on every client; no HTML or markdown rendering. A poll is a message of kind `poll`; its options and counts render from structured fields, never parsed from text |
 | INV-23 | Every uploaded image is decoded and re-encoded server-side (WebP), EXIF removed, size and dimensions capped; original bytes are never served |
-| INV-24 | Activity-critical notifications (offers, cancellation, time or venue change, reconfirmation requests, standard T-24h and T-2h reminders) are never suppressed by mute or notification settings; email opt-out covers non-critical email only; every attempt is logged so delivery rates can be reported |
+| INV-24 | Activity-critical notifications (offers, cancellation, removal by the host, time or venue change, reconfirmation requests, standard T-24h and T-2h reminders) are never suppressed by mute or notification settings; email opt-out covers non-critical email only; every attempt is logged so delivery rates can be reported |
 | INV-25 | Muting a chat suppresses only chat-message notifications |
 | INV-26 | A host seat counts toward capacity. Hosts cannot verify their own attendance. Exclude host seats from RQ2 training and evaluation and from attendance badges. Badges count only host-verified attendance (never RSVPs or `unknown`); each (user, badge, category) is awarded at most once by a database unique key; badge logic never reads an experiment assignment or arm |
 | INV-27 | One vote per (poll, user), changeable only before `closes_at` and while the chat is writable. A vote counts only while its voter is the host or holds a live seat that began no later than the vote; a poll that has ended keeps its result |
