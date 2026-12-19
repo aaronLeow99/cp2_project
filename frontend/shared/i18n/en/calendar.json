@@ -1,0 +1,23 @@
+{
+  "agenda": "Activities",
+  "download": "Download .ics",
+  "downloadFailed": "Could not download the calendar file. Try again.",
+  "empty": "No activities in this period.",
+  "exportOnly": "Calendar exports are one-time copies. Changes in GatherX won’t sync automatically.",
+  "exportOptions": "Calendar exports",
+  "google": "Add to Google Calendar",
+  "loadFailed": "Could not load your activities.",
+  "month": "Month",
+  "next": "Next period",
+  "openActivity": "Open activity",
+  "previous": "Previous period",
+  "status": {
+    "confirmed": "Confirmed",
+    "hosting": "Hosting",
+    "offered": "Seat offered",
+    "waitlisted": "Waitlisted"
+  },
+  "timeZone": "Malaysia time · UTC+8",
+  "today": "Today",
+  "week": "Week"
+}

@@ -19,6 +19,27 @@ SessionDep = Annotated[Session, Depends(get_session)]
 UserId = Annotated[UUID, Depends(require_user_id)]
 
 
+@router.get(
+    "/activities/{activity_id}/ics",
+    tags=["activities"],
+    response_class=Response,
+    responses={
+        200: {"content": {"text/calendar": {"schema": {"type": "string"}}}},
+        404: {"model": ErrorEnvelope},
+    },
+)
+def download_calendar(activity_id: str, session: SessionDep, user_id: UserId) -> Response:
+    """Export an activity by its UUID or public slug as an iCalendar file."""
+    return Response(
+        service.download_calendar(session, activity_id, user_id),
+        media_type="text/calendar",
+        headers={
+            "Content-Disposition": 'attachment; filename="gatherx.ics"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 @router.get("/notifications")
 def list_notifications(
     session: SessionDep,

@@ -115,6 +115,12 @@ export const routes: RouteObject[] = [
                     }),
                   },
                   {
+                    path: "/calendar",
+                    lazy: async () => ({
+                      Component: (await import("../routes/CalendarRoute")).CalendarRoute,
+                    }),
+                  },
+                  {
                     path: "/search",
                     lazy: async () => ({
                       Component: (await import("../routes/SearchRoute")).SearchRoute,

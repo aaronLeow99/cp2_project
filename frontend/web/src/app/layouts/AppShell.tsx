@@ -76,7 +76,7 @@ const NAV: NavItem[] = [
   { key: "notifications", icon: Bell, to: "/notifications" },
   { key: "chat", icon: MessageCircle, to: "/chat", prefix: true },
   { key: "history", icon: History },
-  { key: "calendar", icon: CalendarDays },
+  { key: "calendar", icon: CalendarDays, to: "/calendar" },
   { key: "profile", icon: User },
   { key: "settings", icon: Settings, to: "/settings", prefix: true },
 ];

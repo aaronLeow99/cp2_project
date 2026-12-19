@@ -24,7 +24,7 @@ API names follow system_design §9.3 exactly; do not invent endpoints. Decision:
 | UI state | Zustand (sidebar, drafts, WS status only) |
 | API client | openapi-typescript + openapi-fetch (generated) |
 | Forms | React Hook Form + zod (`frontend/shared/schemas`) |
-| Calendar page | FullCalendar MIT plugins (daygrid, timegrid, interaction) |
+| Calendar page | `fullcalendar` 7.2.0 (MIT standard DayGrid and TimeGrid) and its required `temporal-polyfill` 1.0.9 (MIT), lazy-loaded on `/calendar`. Version 7 supplies standalone CSS. Version 6 injects styles at runtime and requires a CSP nonce. |
 | Date picker | react-day-picker in Popover |
 | Drag and drop | dnd-kit (core, sortable) |
 | Charts | ECharts (tree-shaken) |
