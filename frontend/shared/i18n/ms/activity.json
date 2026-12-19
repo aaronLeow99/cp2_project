@@ -29,6 +29,7 @@
   "about": "Perihal",
   "host": {
     "by": "Dianjurkan oleh {{name}}",
+    "hidden": "Penganjur (nama tidak didedahkan)",
     "role": "Penganjur aktiviti ini"
   },
   "side": {

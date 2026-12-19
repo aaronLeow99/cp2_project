@@ -57,6 +57,8 @@ export function ActivityDetails({
 }) {
   const { t, i18n } = useAppTranslation();
   const locale = matchLocale([i18n.language]);
+  // A host who keeps their name private shows as a role, not by name (T-W6.01).
+  const hostName = activity.organiser_hidden ? t("activity:host.hidden") : activity.organiser_name;
   const categoryName = category
     ? isCategoryCode(category.code)
       ? t(`categories:${category.code}`)
@@ -191,10 +193,12 @@ export function ActivityDetails({
 
         <aside className="flex min-w-0 flex-col gap-4">
           <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4">
-            <Avatar name={activity.organiser_name} />
+            <Avatar name={hostName} />
             <div className="min-w-0">
               <p className="font-semibold break-words text-text">
-                {t("activity:host.by", { name: activity.organiser_name })}
+                {activity.organiser_hidden
+                  ? t("activity:host.hidden")
+                  : t("activity:host.by", { name: activity.organiser_name })}
               </p>
               <p className="text-sm text-text-muted">{t("activity:host.role")}</p>
             </div>
