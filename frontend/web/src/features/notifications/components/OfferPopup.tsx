@@ -1,7 +1,7 @@
 import { matchLocale } from "@gatherx/i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, matchPath, useLocation } from "react-router";
 import { Button } from "../../../components/ui/button";
 import {
   Dialog,
@@ -13,6 +13,7 @@ import {
 } from "../../../components/ui/dialog";
 import { useAppTranslation } from "../../../lib/i18n";
 import { formatDateTime } from "../../../lib/time";
+import { useActivity } from "../../activities/api";
 import { useSession } from "../../auth/api";
 import { useUpcomingRsvps, type MyRsvp } from "../../rsvp/api";
 import { privateKey } from "../../auth/session-cache";
@@ -45,7 +46,7 @@ function writeClosed(closed: Set<string>) {
  * The pop-up for an open waitlist offer (T-W5.02). The shell mounts it only after the first screen
  * has rendered, so the request for the account's upcoming RSVPs never delays that screen. It shows
  * while an offer is open to the account (status offered, not past its deadline), for as long as
- * this tab has not closed it, and not on the offer page itself, which already has the card. It
+ * this tab has not closed it. The page for that activity already offers a way to accept. It
  * reads again when a notification arrives, on a reconnect and on focus, so a new offer shows up
  * without a reload.
  */
@@ -77,16 +78,25 @@ export function OfferPopup() {
   }, [account, client]);
 
   const now = new Date();
-  const offers = (rsvps.data ?? []).filter(
+  const liveOffers = (rsvps.data ?? []).filter(
     (rsvp) =>
       rsvp.status === "offered" &&
       rsvp.offer_expires_at !== null &&
       Date.parse(rsvp.offer_expires_at) > now.getTime() &&
       !closed.has(offerKey(rsvp)),
   );
-  const onOfferPage =
-    location.pathname.startsWith("/a/") &&
-    new URLSearchParams(location.search).get("offer") === "1";
+  const activityReference = matchPath("/a/:slug", location.pathname)?.params.slug;
+  const activity = useActivity(
+    activityReference ?? "",
+    liveOffers.length > 0 && Boolean(activityReference),
+  );
+  const currentActivityId = activity.data?.id ?? activityReference;
+  // Wait for the slug lookup before deciding which offers belong on this page. The detail
+  // shares this query, so the popup cannot flash over the RSVP bar during the initial load.
+  const resolving = Boolean(activityReference) && activity.isPending;
+  const offers = resolving
+    ? []
+    : liveOffers.filter((rsvp) => rsvp.activity_id !== currentActivityId);
 
   function close() {
     const next = new Set(closed);
@@ -97,7 +107,7 @@ export function OfferPopup() {
 
   return (
     <Dialog
-      open={offers.length > 0 && !onOfferPage}
+      open={offers.length > 0}
       onOpenChange={(open) => {
         if (!open) close();
       }}
