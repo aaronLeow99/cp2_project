@@ -18,6 +18,7 @@ import { errorKey } from "../lib/errors";
 import { useRegions } from "../features/onboarding/api";
 import type { JoinAttribution } from "../features/rsvp/api";
 import { attributionFrom } from "../features/rsvp/attribution";
+import { ActivityReminders } from "../features/rsvp/components/ActivityReminders";
 import { OfferLinkNotice } from "../features/rsvp/components/OfferLinkNotice";
 import { RsvpPanel } from "../features/rsvp/components/RsvpPanel";
 import { ShareDialog } from "../features/share/components/ShareDialog";
@@ -174,11 +175,18 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
           account &&
           viewer &&
           ["host", "member", "offered"].includes(viewer.role.kind) && (
-            <GearListPanel
-              account={account}
-              activity={data}
-              offerUntil={viewer.role.kind === "offered" ? viewer.role.until : undefined}
-            />
+            <div className="flex flex-col gap-4">
+              {viewer.rsvp?.status === "confirmed" &&
+                data.status === "published" &&
+                now.getTime() < Date.parse(data.starts_at) && (
+                  <ActivityReminders activityId={data.id} rsvpId={viewer.rsvp.id} />
+                )}
+              <GearListPanel
+                account={account}
+                activity={data}
+                offerUntil={viewer.role.kind === "offered" ? viewer.role.until : undefined}
+              />
+            </div>
           )
         }
         footer={

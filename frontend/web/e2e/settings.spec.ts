@@ -34,7 +34,12 @@ const CSP =
   "default-src 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; frame-ancestors 'none'";
 const DISPLAY_KEY = "gatherx.display";
 
-type Saved = { locale: string | null; theme: string; email_notifications?: boolean };
+type Saved = {
+  locale: string | null;
+  theme: string;
+  email_notifications?: boolean;
+  extra_reminder_offsets?: number[];
+};
 type Calls = { settings: unknown[]; profile: unknown[]; recommendations: number };
 
 async function mockBackend(page: Page, saved: Saved = { locale: null, theme: "system" }) {
@@ -233,7 +238,7 @@ test("the email switch saves at once, survives a reload, and says what is always
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/settings/notifications");
-  const toggle = page.getByRole("switch", { name: "Booking confirmation emails" });
+  const toggle = page.getByRole("switch", { name: "Optional emails" });
   await expect(toggle).toBeChecked();
   await expect(page.getByText("are always sent.", { exact: false })).toBeVisible();
   await toggle.focus();
@@ -241,7 +246,25 @@ test("the email switch saves at once, survives a reload, and says what is always
   await expect(toggle).not.toBeChecked();
   await expect.poll(() => calls.settings).toEqual([{ email_notifications: false }]);
   await page.reload();
-  await expect(page.getByRole("switch", { name: "Booking confirmation emails" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Optional emails" })).not.toBeChecked();
+});
+
+test("booking reminder defaults save from the keyboard and survive a reload", async ({ page }) => {
+  const calls = await mockBackend(page, {
+    locale: "en",
+    theme: "light",
+    extra_reminder_offsets: [30],
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/settings/notifications");
+  const group = page.getByRole("group", { name: "Default reminders" });
+  const sixty = group.getByRole("checkbox", { name: "60 minutes before" });
+  await expect(group.getByRole("checkbox", { name: "30 minutes before" })).toBeChecked();
+  await sixty.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(() => calls.settings).toEqual([{ extra_reminder_offsets: [30, 60] }]);
+  await page.reload();
+  await expect(group.getByRole("checkbox", { name: "60 minutes before" })).toBeChecked();
 });
 
 test("the settings work with the keyboard alone", async ({ page }) => {
@@ -307,7 +330,7 @@ const VIEWS: {
   { path: "/settings/language", ready: (page) => page.getByRole("group", { name: "Language" }) },
   {
     path: "/settings/notifications",
-    ready: (page) => page.getByRole("switch", { name: "Booking confirmation emails" }),
+    ready: (page) => page.getByRole("switch", { name: "Optional emails" }),
   },
 ];
 
@@ -350,9 +373,9 @@ for (const locale of ["en", "zh-CN", "ms"] as const) {
     test.skip(process.env.SCREENSHOTS !== "1", "Set SCREENSHOTS=1 to capture review screenshots");
     test.use({ locale });
     const label = {
-      en: "Booking confirmation emails",
-      "zh-CN": "预订确认邮件",
-      ms: "E-mel pengesahan tempahan",
+      en: "Optional emails",
+      "zh-CN": "可选邮件",
+      ms: "E-mel pilihan",
     }[locale];
     for (const [name, viewport] of [
       ["phone", { width: 390, height: 844 }],

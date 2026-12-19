@@ -1,6 +1,6 @@
 # T-W5.03 User-selected reminders
 
-Status: backend in review. Base: main after PR #36. Branches: `web/t-w5.03-backend` and `web/t-w5.03-web`.
+Status: backend and web in review. Base: main after PR #36. Branches: `web/t-w5.03-backend` and `web/t-w5.03-web`.
 References: web roadmap T-W5.03, system design §§5.4, 6.4, 10.2, 12.7, 14.3 and ADR 0022.
 
 ## Approved scope
@@ -42,7 +42,7 @@ References: web roadmap T-W5.03, system design §§5.4, 6.4, 10.2, 12.7, 14.3 an
 
 ## Checks
 
-- [ ] Popup regression and W3/W4 real-stack journeys.
-- [ ] PostgreSQL upgrade from empty, downgrade, API, scheduling and delivery scenarios.
+- [x] Popup regression and W3/W4 real-stack journeys (W5 also passed).
+- [x] PostgreSQL upgrade from empty, downgrade, API, scheduling and delivery scenarios (579 backend tests).
 - [ ] Web tests, axe, type checks, lint, encoding, client regeneration and bundle budget.
 - [ ] Both branches pushed, PRs open and CI green.

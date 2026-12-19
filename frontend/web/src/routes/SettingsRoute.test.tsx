@@ -222,14 +222,14 @@ describe("SettingsRoute", () => {
     });
     const user = userEvent.setup();
     renderPage("/settings/notifications");
-    const toggle = await screen.findByRole("switch", { name: "Booking confirmation emails" });
+    const toggle = await screen.findByRole("switch", { name: "Optional emails" });
     expect(toggle).toBeChecked();
     expect(toggle).toHaveAccessibleDescription(
-      "A confirmation, with a calendar file, when you join or accept a spot.",
+      "Email booking confirmations with a calendar file, and reminders you choose.",
     );
     expect(
       screen.getByText(
-        "You can turn these emails off. Offers, cancellations, removal by the host, schedule or place changes and reminders for activities you joined are always sent.",
+        "Offers, cancellations, removal by the host, schedule or place changes and standard reminders for activities you joined are always sent.",
       ),
     ).toBeVisible();
 
@@ -248,7 +248,7 @@ describe("SettingsRoute", () => {
     });
     const user = userEvent.setup();
     renderPage("/settings/notifications");
-    const toggle = await screen.findByRole("switch", { name: "Booking confirmation emails" });
+    const toggle = await screen.findByRole("switch", { name: "Optional emails" });
     await user.click(toggle);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not save. Your previous choice is back.",
@@ -260,14 +260,14 @@ describe("SettingsRoute", () => {
     backend({ settings: { locale: "zh-CN", theme: "system", email_notifications: false } });
     initI18n("zh-CN");
     const chinese = renderPage("/settings/notifications");
-    const toggle = await screen.findByRole("switch", { name: "预订确认邮件" });
+    const toggle = await screen.findByRole("switch", { name: "可选邮件" });
     expect(toggle).not.toBeChecked();
     chinese.unmount();
 
     backend({ settings: { locale: "ms", theme: "system", email_notifications: true } });
     initI18n("ms");
     renderPage("/settings/notifications");
-    expect(await screen.findByRole("switch", { name: "E-mel pengesahan tempahan" })).toBeChecked();
+    expect(await screen.findByRole("switch", { name: "E-mel pilihan" })).toBeChecked();
   });
 
   it("saves the home area only after the picker confirms it, areas only", async () => {

@@ -1,16 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
 import { useSession } from "../auth/api";
-import { privateKey } from "../auth/session-cache";
+import { isCurrentAccount, privateKey } from "../auth/session-cache";
 import type { TranslationKey } from "../../lib/i18n";
 
 export type MyRsvp = Schemas["PersonalRsvp"];
 export type RsvpView = Schemas["RsvpView"];
 export type JoinSource = Schemas["JoinSource"];
+export type ReminderOffset = Schemas["ReminderSelection"]["offsets"][number];
 
 export const rsvpKeys = {
   upcoming: (limit: number) => ["rsvps", "upcoming", limit] as const,
+  reminders: (activityId: string, rsvpId: string) =>
+    ["rsvps", "reminders", activityId, rsvpId] as const,
 };
 
 /** The user's active RSVPs that have not started yet, soonest first. */
@@ -29,6 +32,43 @@ export function useUpcomingRsvps(limit: number) {
     queryFn: () => listUpcomingRsvps(limit),
     enabled: Boolean(account),
   });
+}
+
+export function useRsvpReminders(activityId: string, rsvpId: string) {
+  const account = useSession().data?.id;
+  const client = useQueryClient();
+  const queryKey = privateKey(account, ...rsvpKeys.reminders(activityId, rsvpId));
+  const query = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data } = await api.GET("/api/v1/users/me/rsvps", {
+        params: { query: { activity_id: activityId } },
+      });
+      const rsvp = data?.items.find((item) => item.id === rsvpId);
+      if (!rsvp) throw new AppError("notifications:reminders.loadFailed");
+      return rsvp.reminder_offsets ?? [];
+    },
+    enabled: Boolean(account),
+    refetchOnWindowFocus: "always",
+  });
+  const save = useMutation({
+    mutationFn: (offsets: ReminderOffset[]) =>
+      browserMutation(async (headers) => {
+        if (!isCurrentAccount(client, account))
+          throw new AppError("notifications:reminders.saveFailed");
+        const { data } = await api.PUT("/api/v1/rsvps/{rsvp_id}/reminders", {
+          headers,
+          params: { path: { rsvp_id: rsvpId } },
+          body: { offsets },
+        });
+        if (!data) throw new AppError("notifications:reminders.saveFailed");
+        return data.offsets;
+      }),
+    onSuccess: (selected) => {
+      if (isCurrentAccount(client, account)) client.setQueryData(queryKey, selected);
+    },
+  });
+  return { query, save };
 }
 
 /**

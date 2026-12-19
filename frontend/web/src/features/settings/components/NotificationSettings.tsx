@@ -2,13 +2,13 @@ import { Mail } from "lucide-react";
 import { useId } from "react";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
+import { ReminderChoices } from "../../rsvp/components/ReminderChoices";
 import { useSaveSettings } from "../api";
 import { SettingsSection, WithSettings } from "./SettingsSection";
 
 /**
- * The email switch (T-W5.01, ADR 0022). It stops only the booking confirmation email: offers,
- * cancellations, removal by the host, schedule or place changes and reminders are always sent, and
- * the note says so. It changes at once and is saved; rolled back if the save fails.
+ * The email switch covers booking confirmations and user-selected reminders (ADR 0022).
+ * The defaults apply to future bookings. Settings roll back if the save fails.
  */
 export function NotificationSettings() {
   const { t } = useAppTranslation();
@@ -25,40 +25,49 @@ export function NotificationSettings() {
         {(settings) => {
           const on = settings.email_notifications;
           return (
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3">
-              <Mail aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span id={labelId} className="font-semibold">
-                  {t("settings:notifications.emailLabel")}
-                </span>
-                <span id={hintId} className="text-sm text-text-muted">
-                  {t("settings:notifications.emailHint")}
-                </span>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={on}
-                aria-labelledby={labelId}
-                aria-describedby={save.isError ? `${hintId} ${errorId}` : hintId}
-                aria-disabled={save.isPending || undefined}
-                onClick={() => {
-                  if (!save.isPending) save.save({ email_notifications: !on });
-                }}
-                className={cn(
-                  "pressable relative inline-flex h-11 w-14 shrink-0 items-center rounded-full border border-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-progress",
-                  on ? "bg-text" : "bg-surface-muted",
-                )}
-              >
-                <span
-                  aria-hidden="true"
+            <>
+              <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3">
+                <Mail aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span id={labelId} className="font-semibold">
+                    {t("settings:notifications.emailLabel")}
+                  </span>
+                  <span id={hintId} className="text-sm text-text-muted">
+                    {t("settings:notifications.emailHint")}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-labelledby={labelId}
+                  aria-describedby={save.isError ? `${hintId} ${errorId}` : hintId}
+                  aria-disabled={save.isPending || undefined}
+                  onClick={() => {
+                    if (!save.isPending) save.save({ email_notifications: !on });
+                  }}
                   className={cn(
-                    "block size-6 rounded-full bg-surface shadow-control transition-transform motion-reduce:transition-none",
-                    on ? "translate-x-[1.75rem]" : "translate-x-1",
+                    "pressable relative inline-flex h-11 w-14 shrink-0 items-center rounded-full border border-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-progress",
+                    on ? "bg-text" : "bg-surface-muted",
                   )}
-                />
-              </button>
-            </div>
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "block size-6 rounded-full bg-surface shadow-control transition-transform motion-reduce:transition-none",
+                      on ? "translate-x-[1.75rem]" : "translate-x-1",
+                    )}
+                  />
+                </button>
+              </div>
+              <ReminderChoices
+                title={t("notifications:reminders.defaultTitle")}
+                hint={t("notifications:reminders.defaultHint")}
+                selected={settings.extra_reminder_offsets ?? []}
+                disabled={save.isPending}
+                onChange={(extra_reminder_offsets) => save.save({ extra_reminder_offsets })}
+              />
+            </>
           );
         }}
       </WithSettings>

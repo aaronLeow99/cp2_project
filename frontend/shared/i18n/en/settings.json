@@ -39,8 +39,8 @@
   },
   "notifications": {
     "intro": "Choose which emails you get.",
-    "emailLabel": "Booking confirmation emails",
-    "emailHint": "A confirmation, with a calendar file, when you join or accept a spot.",
-    "always": "You can turn these emails off. Offers, cancellations, removal by the host, schedule or place changes and reminders for activities you joined are always sent."
+    "emailLabel": "Optional emails",
+    "emailHint": "Email booking confirmations with a calendar file, and reminders you choose.",
+    "always": "Offers, cancellations, removal by the host, schedule or place changes and standard reminders for activities you joined are always sent."
   }
 }

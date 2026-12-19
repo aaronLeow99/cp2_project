@@ -39,8 +39,8 @@
   },
   "notifications": {
     "intro": "Pilih e-mel yang anda mahu terima.",
-    "emailLabel": "E-mel pengesahan tempahan",
-    "emailHint": "Satu pengesahan, dengan fail kalendar, apabila anda menyertai atau menerima tempat.",
-    "always": "Anda boleh mematikan e-mel ini. Tawaran, pembatalan, penyingkiran oleh penganjur, perubahan jadual atau tempat dan peringatan untuk aktiviti yang anda sertai sentiasa dihantar."
+    "emailLabel": "E-mel pilihan",
+    "emailHint": "E-mel pengesahan tempahan dengan fail kalendar, serta peringatan pilihan anda.",
+    "always": "Tawaran, pembatalan, penyingkiran oleh penganjur, perubahan jadual atau tempat dan peringatan standard untuk aktiviti yang anda sertai sentiasa dihantar."
   }
 }

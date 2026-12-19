@@ -22,6 +22,7 @@ const ICONS: Record<string, LucideIcon> = {
   rsvp_expired: TimerOff,
   t24_standard: CalendarClock,
   t2_standard: CalendarClock,
+  user_reminder: CalendarClock,
 };
 
 export function kindIcon(kind: string): LucideIcon {

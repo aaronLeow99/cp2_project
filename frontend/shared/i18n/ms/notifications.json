@@ -8,7 +8,8 @@
   "tabs": {
     "label": "Papar",
     "all": "Semua",
-    "unread": "Belum dibaca"
+    "unread": "Belum dibaca",
+    "reminders": "Peringatan"
   },
   "unread": "Belum dibaca",
   "bell": "{{count}} belum dibaca",
@@ -19,7 +20,9 @@
     "body": "Maklumat tentang aktiviti anda akan muncul di sini: tawaran, perubahan, peringatan dan pembatalan.",
     "cta": "Cari aktiviti",
     "unreadTitle": "Tiada pemberitahuan belum dibaca",
-    "unreadBody": "Semuanya sudah dibaca."
+    "unreadBody": "Semuanya sudah dibaca.",
+    "remindersTitle": "Belum ada peringatan",
+    "remindersBody": "Peringatan untuk aktiviti yang anda sertai akan dipaparkan di sini."
   },
   "kind": {
     "rsvp_confirmed": "Anda telah menyertai {{title}}.",
@@ -31,7 +34,8 @@
     "rsvp_expired": "Tempat yang ditahan untuk anda dalam {{title}} telah tamat.",
     "t24_standard": "{{title}} bermula dalam kira-kira sehari.",
     "t2_standard": "{{title}} bermula dalam kira-kira 2 jam.",
-    "other": "Satu kemas kini tentang {{title}}."
+    "other": "Satu kemas kini tentang {{title}}.",
+    "user_reminder": "Peringatan anda untuk {{title}}"
   },
   "when": "Bermula {{time}}",
   "offer": {
@@ -47,5 +51,15 @@
     "titleMany": "Ada tempat menunggu anda",
     "body": "Terima sebelum tempoh tahan tamat, atau tempat itu akan diberi kepada orang seterusnya.",
     "close": "Bukan sekarang"
+  },
+  "reminders": {
+    "title": "Peringatan pilihan anda",
+    "activityHint": "Pilih bila anda mahu diingatkan sebelum aktiviti ini.",
+    "defaultTitle": "Peringatan lalai",
+    "defaultHint": "Pilihan ini digunakan apabila tempat anda untuk aktiviti akan datang disahkan.",
+    "offset": "{{minutes}} minit sebelum bermula",
+    "loadFailed": "Peringatan anda tidak dapat dimuatkan.",
+    "saveFailed": "Peringatan anda tidak dapat disimpan. Cuba lagi.",
+    "offsets": "Sebelum aktiviti ini"
   }
 }

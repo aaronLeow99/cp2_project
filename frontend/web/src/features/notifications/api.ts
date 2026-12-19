@@ -15,17 +15,23 @@ export const notificationKeys = {
 };
 
 /** One page of the viewer's in-app notifications, newest first, with the unread count. */
-export async function listNotifications(limit: number, cursor?: string): Promise<NotificationPage> {
-  const { data } = await api.GET("/api/v1/notifications", { params: { query: { limit, cursor } } });
+export async function listNotifications(
+  limit: number,
+  cursor?: string,
+  remindersOnly = false,
+): Promise<NotificationPage> {
+  const { data } = await api.GET("/api/v1/notifications", {
+    params: { query: { limit, cursor, reminders_only: remindersOnly || undefined } },
+  });
   if (!data) throw new AppError("notifications:failed");
   return data;
 }
 
-export function useNotifications() {
+export function useNotifications(remindersOnly = false) {
   const account = useSession().data?.id;
   return useInfiniteQuery({
-    queryKey: privateKey(account, ...notificationKeys.list),
-    queryFn: ({ pageParam }) => listNotifications(20, pageParam),
+    queryKey: privateKey(account, ...notificationKeys.list, remindersOnly),
+    queryFn: ({ pageParam }) => listNotifications(20, pageParam, remindersOnly),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled: Boolean(account),

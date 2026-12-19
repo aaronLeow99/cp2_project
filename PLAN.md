@@ -16,8 +16,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 - Track: Web (ADR 0010). W4 is done (T-W4.05 polls, PRs #30 and #31; the real-stack exit run,
   PR #32). T-W5.01 is done (PRs #33 and #34). T-W5.02 is done (PRs #35 and #36).
-  [T-W5.03 user-selected reminders](docs/plans/t-w5.03.md) is in review for the backend; the web
-  interface follows in its own PR.
+  [T-W5.03 user-selected reminders](docs/plans/t-w5.03.md) is in review in two PRs.
+  Merge the backend first, then the web interface.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -181,7 +181,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ```
 W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 done | W4 exit done
-W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 PR 1 review | T-W5.04 todo
+W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 PR 1 and PR 2 review | T-W5.04 todo
 W6 profile      T-W6.01 todo | T-W6.02 todo | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 todo
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
@@ -270,7 +270,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-18 | Chat sender names | Messages carry sender_name and sender_is_organiser (two queries for any page), cancellation notice wakes the dispatcher after commit, UI align 2 marked done. 446 backend tests | Owner review, then T-W4.04
 2026-12-18 | T-W4.04 | Chat UI: list, room (virtuoso, pending and failed sends, live catch-up, read-through), four notices, details panel, nav dot, three languages. 557 Web unit tests, 231.74 kB gzip | Merged in PR #29, then T-W4.05
 2026-12-18 | T-W4.05 PR 1 | Polls API (0028): create, vote, change, withdraw; a vote counts only while its voter holds a seat (read time and the rsvp.updated consumer); chat.poll_updated with revision. 465 backend tests, 557 Web unit tests unchanged | Merged in PR #30, then PR 2 (web)
 2026-12-18 | T-W4.05 PR 2 | Polls on the Web: PollCard (radio group, count text plus bar, withdraw, deadline in Malaysia time, reads the room again at the deadline), PollDialog with presets, composer entry, list preview, chat.poll_updated by revision; en, zh-CN, ms. 595 Web unit tests, 232.78 kB gzip | Merged in PR #31, then the W4 exit
@@ -280,4 +279,5 @@ date       | task    | result                                                   
 2026-12-19 | T-W5.02 PR 1 | Notification center API: `GET /notifications` (in-app only, no snapshots, keyset pages, unread count, open-offer deadline read now), read one, read all; `notification.created` queued with each new in-app row, published after commit to that user's tabs only (also after losing the room); index 0030. No archive, no read event (owner) | Merged in PR #35, then PR 2 (web)
 2026-12-19 | T-W5.02 PR 2 | Web: `/notifications` (All and Unread in the URL, rows written from the kind, Accept on an open offer, mark one or all read), bell count on the nav (9+), offer pop-up after the first screen (closed state in sessionStorage only), the bar leaves out Accept while the `?offer=1` card shows; reads again on focus, reconnect and `notification.created`. 626 Web unit tests, 235.40 kB gzip; W3, W4 and a new W5 real-stack spec pass | Merged in PR #36, then T-W5.03
 2026-12-19 | T-W5.03 PR 1 | Suppress offer popup on its activity page; reminder selection, defaults, scheduling, optional email and reminder inbox pages (0031) | Owner review, then T-W5.03 PR 2
+2026-12-19 | T-W5.03 PR 2 | Per-activity choices, defaults in Notification settings and a paginated Reminders tab in three languages; 236.15 kB initial JS gzip | Backend merge, then web merge
 ```

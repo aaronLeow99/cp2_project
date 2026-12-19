@@ -213,3 +213,5 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 - T-0.01 confirmed D-01 to D-03 with the supervisor (Aaron, owner-marked done).
 
 - 2026-12-18 | T-W4.03 follow-up | Late chat notices dropped after purge or cancellation, dispatcher woken after commit, chat list skips gear renames, AGENTS.md points at 3.15 | Owner review, then T-W4.04 plan
+
+- 2026-12-18 | Chat sender names | Messages carry sender_name and sender_is_organiser (two queries for any page), cancellation notice wakes the dispatcher after commit, UI align 2 marked done. 446 backend tests | Owner review, then T-W4.04
