@@ -1,7 +1,7 @@
 """Pure, seeded grouping for the integer-scaled objective in system_design §13."""
 
 from dataclasses import dataclass, field
-from itertools import accumulate, cycle
+from itertools import accumulate, combinations, cycle
 from math import comb, lcm
 from random import Random
 
@@ -36,6 +36,7 @@ class Problem:
     ratings: tuple[int, ...]
     team_count: int
     teammate_pairs: frozenset[tuple[int, int]] = frozenset()
+    balance_tenths: int = field(default=7, kw_only=True)
     sizes: tuple[int, ...] = field(init=False)
     mean_factors: tuple[int, ...] = field(init=False)
     balance_denominator: int = field(init=False)
@@ -53,6 +54,8 @@ class Problem:
             raise ValueError("Team count must be between one and the participant count")
         if any(type(rating) is not int for rating in self.ratings):
             raise ValueError("Ratings must be fixed-point integers in a common unit")
+        if type(self.balance_tenths) is not int or not 0 <= self.balance_tenths <= 10:
+            raise ValueError("The balance weight must be an integer from zero to ten tenths")
         small, extra = divmod(n, self.team_count)
         sizes = (small + 1,) * extra + (small,) * (self.team_count - extra)
         mean_scale = lcm(*sizes)
@@ -70,8 +73,12 @@ class Problem:
         object.__setattr__(self, "balance_denominator", balance_denominator)
         object.__setattr__(self, "pair_count", pair_count)
         object.__setattr__(self, "objective_scale", scale)
-        object.__setattr__(self, "balance_weight", 7 * (scale // (10 * balance_denominator)))
-        object.__setattr__(self, "repeat_weight", 3 * (scale // (10 * max(1, pair_count))))
+        object.__setattr__(
+            self, "balance_weight", self.balance_tenths * (scale // (10 * balance_denominator))
+        )
+        object.__setattr__(
+            self, "repeat_weight", (10 - self.balance_tenths) * (scale // (10 * max(1, pair_count)))
+        )
         object.__setattr__(self, "_boundaries", (0, *accumulate(sizes)))
         object.__setattr__(
             self, "_position_teams", tuple(i for i, size in enumerate(sizes) for _ in range(size))
@@ -140,7 +147,9 @@ def snake(problem: Problem) -> Grouping:
     return Grouping(assignment, problem.score(assignment))
 
 
-def random_search(problem: Problem, seed: int, evaluations: int) -> tuple[Grouping, Grouping]:
+def random_search(
+    problem: Problem, seed: int, evaluations: int, *, trace: list[tuple[int, int]] | None = None
+) -> tuple[Grouping, Grouping]:
     """Return the first random partition and the best from the same seeded stream."""
     if evaluations < 1:
         raise ValueError("Random search needs at least one evaluation")
@@ -152,10 +161,14 @@ def random_search(problem: Problem, seed: int, evaluations: int) -> tuple[Groupi
         return Grouping(teams, problem._score(problem._totals(teams)))
 
     first = best = draw()
-    for _ in range(evaluations - 1):
+    if trace is not None:
+        trace.append((1, first.score.objective))
+    for evaluation in range(2, evaluations + 1):
         candidate = draw()
         if candidate.score.objective < best.score.objective:
             best = candidate
+            if trace is not None:
+                trace.append((evaluation, best.score.objective))
     return first, best
 
 
@@ -172,6 +185,58 @@ class _Candidate:
     genome: Genome
     totals: _Totals
     score: Score
+
+
+@dataclass(frozen=True, slots=True)
+class HillClimbResult:
+    best: Grouping
+    evaluations: int
+    restarts: int
+    convergence: tuple[tuple[int, int], ...]
+
+
+def hill_climb(problem: Problem, seed: int, *, evaluation_budget: int) -> HillClimbResult:
+    """Climb from snake with cross-team swaps and restart from the best seen."""
+    if evaluation_budget < 1:
+        raise ValueError("Hill climbing needs at least one evaluation")
+    baseline = snake(problem)
+    genome = tuple(player for team in baseline.teams for player in team)
+    best = current = _Candidate(genome, problem._totals(baseline.teams), baseline.score)
+    team_at = problem._position_teams
+    neighbors = [(i, j) for i, j in combinations(range(len(genome)), 2) if team_at[i] != team_at[j]]
+    rng = Random(seed)
+    trace = [(1, baseline.score.objective)]
+    evaluations, restarts = 1, 0
+
+    def swap(genome: list[int], totals: _Totals, i: int, j: int) -> _Totals:
+        totals = problem._swap(totals, team_at[i], team_at[j], genome[i], genome[j])
+        genome[i], genome[j] = genome[j], genome[i]
+        return totals
+
+    while neighbors and evaluations < evaluation_budget:
+        for i, j in neighbors:
+            changed = list(current.genome)
+            totals = swap(changed, current.totals, i, j)
+            score = problem._score(totals)
+            evaluations += 1
+            if score.objective < current.score.objective:
+                current = _Candidate(tuple(changed), totals, score)
+                break
+            if evaluations == evaluation_budget:
+                break
+        else:
+            changed, totals = list(best.genome), best.totals
+            for i, j in rng.sample(neighbors, min(2, len(neighbors))):
+                totals = swap(changed, totals, i, j)
+            current = _Candidate(tuple(changed), totals, problem._score(totals))
+            evaluations += 1
+            restarts += 1
+        if current.score.objective < best.score.objective:
+            best = current
+            trace.append((evaluations, best.score.objective))
+    return HillClimbResult(
+        Grouping(problem._decode(best.genome), best.score), evaluations, restarts, tuple(trace)
+    )
 
 
 def _cross(left: Genome, right: Genome, rng: Random) -> Genome:

@@ -1,0 +1,129 @@
+{
+  "status": "complete",
+  "sample": false,
+  "case_count": 360,
+  "code_commit": "dfd7c6e418cb0dd87b77d9cabee34a933fd02c2d",
+  "algorithm_versions": {
+    "ga": "ga_v1",
+    "random": "random_v1",
+    "hill_climb": "hill_climb_v1"
+  },
+  "dataset_version": "rq3_synthetic_v1",
+  "dataset_sha256": "40795b93aba65f3de1afc86d8982ebcd54423e0636d8c923526a0e0cbc479093",
+  "config": {
+    "source_config_sha256": "d2d03a85854a4851c830097309c9222ea69b8c3e876d0a09d4fb2b62b2ca9bb5",
+    "balance_weight_tenths": [
+      7,
+      5,
+      9
+    ],
+    "algorithm_seeds": [
+      11,
+      23,
+      42,
+      71,
+      101
+    ],
+    "candidate_budget": 15680,
+    "ga_candidate_cap": 16000,
+    "ga_generation_limit": 200,
+    "hill_climb": {
+      "order": "lexicographic cross-team seat pairs",
+      "restart": "two distinct uniformly sampled swaps applied in order to the incumbent"
+    }
+  },
+  "config_sha256": "a45988e26db72c61a7f42180c00ef995e9e6b167e5166b61d760cc4aa3de3998",
+  "version_one_runs_sha256": "3de53eb5ed409c0666b4a2395e4bfec5353d14ad6ce2902a5eab19bf0d9b8f5f",
+  "lock_file": "research/uv.lock",
+  "lock_file_lf_sha256": "9340ab1d4aff8ab81b2944604d4a2a774b5e655e894564d628066161d0c065ae",
+  "environment": {
+    "python": "3.14.6",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "workers": 4,
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "matplotlib": "3.11.2"
+    }
+  },
+  "wall_seconds": 695.0402739999117,
+  "run_count": 22680,
+  "runs_sha256": "b34e9c8476e9fdfd85fa9f79e1e84c80dd156d27b1b43758ae1b0dc948fc096a",
+  "analysis_commit": "86ff0f2c52896b3ba666992ac2ac6428c90fda02",
+  "statistics": {
+    "family_size": 18,
+    "baselines": [
+      "snake",
+      "random_budget",
+      "hill_climb"
+    ],
+    "primary": "two-sided signed-rank sign permutations",
+    "sensitivity": "two-sided continuity-corrected normal approximation",
+    "zero_method": "wilcox",
+    "rank_rounding_decimals": 12,
+    "p_adjustment": "Holm over the full family, applied to each p-value calculation",
+    "permutations": 9999,
+    "bootstrap_samples": 10000,
+    "seed": 42,
+    "strata": [
+      "players",
+      "teams",
+      "rating_regime",
+      "density_pct"
+    ],
+    "representative": "middle objective; tie-break by seed; retain both components of that run"
+  },
+  "statistics_sha256": "043f1c7921b25ecc43298934976b6bff0e0d6becae0c6865fb908a7f4bdf68e2",
+  "files": {
+    ".gitattributes": {
+      "bytes": 82,
+      "sha256": "b184a00a89cd9ffc2166bc1c2d3ef0f78b48a1be04d78708ffa70337b4635d63"
+    },
+    "balance-harm.csv": {
+      "bytes": 13730,
+      "sha256": "91dc8df96be1bac07e916a11981a2a7bfb7a109c74e9157a446b3de3d14bea15"
+    },
+    "budget.csv": {
+      "bytes": 602,
+      "sha256": "c9acce21be3fed58b8bbd71cdbc7697d1a5d4ff55523fbddf641398a90b6dd61"
+    },
+    "convergence.csv": {
+      "bytes": 233698,
+      "sha256": "41d8c968e19ab1c235f9d2b04570d4c8f0bc289cb77c28ef193f4e276fd48df5"
+    },
+    "convergence.svg": {
+      "bytes": 90533,
+      "sha256": "31dbed37b63090821e11afb598ac46a2cde90c27d33fbb782c0ab22006d19ffd"
+    },
+    "paired-by-density.csv": {
+      "bytes": 6458,
+      "sha256": "e0d5010ee6fd9993920c9c04b47efff065711209afaf08589bc24e988769a0a3"
+    },
+    "paired-by-instance.csv": {
+      "bytes": 904470,
+      "sha256": "357df4034a4fe0318fc95dd0f9b200c74519905782d174f7532a60a55902b8df"
+    },
+    "paired-overall.csv": {
+      "bytes": 4598,
+      "sha256": "c03a244a9975ed2460acb9926729a45b230e34dffaebf1032b383a9ddf169477"
+    },
+    "runs-w05.csv": {
+      "bytes": 1779326,
+      "sha256": "34586650eee18b206acc2f6ebff7dac4b216884866a68f02472ca7dafecea346"
+    },
+    "runs-w07.csv": {
+      "bytes": 1820129,
+      "sha256": "b306cde70d915f85eef927c14b6b49f9aeba519ab424e05e70d7fcc510f918e4"
+    },
+    "runs-w09.csv": {
+      "bytes": 1737824,
+      "sha256": "eac2ad23641267635e9b94d188d10c6692bdacc679e5cd1566f830b037374dbd"
+    },
+    "summary.csv": {
+      "bytes": 1122,
+      "sha256": "8c518d9574f65412d43306b14728faf7f7ca1246b1da686b124c1004c2be4401"
+    }
+  },
+  "payload_bytes": 6592572
+}
