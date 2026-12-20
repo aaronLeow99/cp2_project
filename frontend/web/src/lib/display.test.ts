@@ -61,16 +61,16 @@ describe("public/theme-init.js", () => {
 });
 
 describe("display settings", () => {
-  it("applies and keeps the settings for the next load", () => {
-    applyDisplay({ theme: "dark", locale: "ms" });
+  it("applies and keeps the settings for the next load", async () => {
+    await applyDisplay({ theme: "dark", locale: "ms" });
     expect(root.classList.contains("dark")).toBe(true);
     expect(i18next.language).toBe("ms");
     expect(readDisplayCache()).toEqual({ theme: "dark", locale: "ms" });
   });
 
-  it("uses the browser language when the user never chose one", () => {
+  it("uses the browser language when the user never chose one", async () => {
     vi.stubGlobal("navigator", { languages: ["zh-TW"], language: "zh-TW" });
-    applyDisplay({ theme: "system", locale: null });
+    await applyDisplay({ theme: "system", locale: null });
     expect(i18next.language).toBe("zh-CN");
     expect(readDisplayCache()).toEqual({ theme: "system", locale: null });
   });
@@ -82,8 +82,8 @@ describe("display settings", () => {
     expect(readDisplayCache()).toEqual({ theme: "dark", locale: null });
   });
 
-  it("forgets the settings on sign-out and goes back to the OS and the browser", () => {
-    applyDisplay({ theme: "dark", locale: "ms" });
+  it("forgets the settings on sign-out and goes back to the OS and the browser", async () => {
+    await applyDisplay({ theme: "dark", locale: "ms" });
     vi.stubGlobal("navigator", { languages: ["en-GB"], language: "en-GB" });
     resetDisplay();
     expect(localStorage.getItem(DISPLAY_KEY)).toBeNull();

@@ -1,4 +1,4 @@
-import { matchLocale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n/metadata";
 import { BellOff, MessageCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";

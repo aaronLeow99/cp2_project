@@ -1,9 +1,10 @@
-import { matchLocale, type Locale } from "@gatherx/i18n";
+import { matchLocale, type Locale } from "@gatherx/i18n/metadata";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, PencilLine } from "lucide-react";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { AppShell } from "../app/layouts/AppShell";
+import { TranslationGate } from "../components/common/TranslationGate";
 import { Avatar } from "../components/ui/avatar";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogTrigger } from "../components/ui/dialog";
@@ -23,7 +24,9 @@ import { BRAND_NAME } from "../lib/brand";
 import { useAppTranslation } from "../lib/i18n";
 import { formatDate } from "../lib/time";
 
-const EditProfileDialog = lazy(() => import("../features/profile/components/EditProfileDialog"));
+const loadProfileEditor = () => import("../features/profile/components/EditProfileDialog");
+const EditProfileDialog = lazy(loadProfileEditor);
+const editorTranslations = ["settings"] as const;
 
 function ProfileLoading() {
   const { t } = useAppTranslation();
@@ -120,9 +123,11 @@ function ProfileHeader({
                 </Button>
               </DialogTrigger>
               {editing && (
-                <Suspense fallback={<ProfileLoading />}>
-                  <EditProfileDialog view={view} account={account} />
-                </Suspense>
+                <TranslationGate required={editorTranslations} preload={loadProfileEditor}>
+                  <Suspense fallback={<ProfileLoading />}>
+                    <EditProfileDialog view={view} account={account} />
+                  </Suspense>
+                </TranslationGate>
               )}
             </Dialog>
           )}

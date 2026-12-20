@@ -1,4 +1,4 @@
-import { matchLocale, type Locale } from "@gatherx/i18n";
+import { matchLocale, type Locale } from "@gatherx/i18n/metadata";
 import { useMutation } from "@tanstack/react-query";
 import type { DatesSetInfo } from "fullcalendar";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, ExternalLink } from "lucide-react";

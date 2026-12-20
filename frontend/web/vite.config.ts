@@ -12,6 +12,7 @@ const proxy = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: { manifest: true },
   server: {
     proxy,
     host: "localhost",

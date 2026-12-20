@@ -10,5 +10,8 @@
   "notifications": "Pemberitahuan",
   "history": "Sejarah",
   "calendar": "Kalendar",
-  "settings": "Tetapan"
+  "settings": "Tetapan",
+  "newMessages": "mesej baharu",
+  "unreadNotifications": "{{count}} belum dibaca",
+  "hosted": "Aktiviti anjuran saya"
 }

@@ -73,5 +73,8 @@
     "loadFailed": "Tetapan anda tidak dapat dimuatkan.",
     "saveFailed": "Tidak dapat disimpan. Pilihan sebelum ini dikembalikan.",
     "homeAreaFailed": "Kawasan utama tidak dapat disimpan. Cuba lagi."
+  },
+  "translation": {
+    "loadFailed": "Bahasa halaman tidak dapat dimuatkan."
   }
 }

@@ -1,4 +1,4 @@
-import type { Locale } from "@gatherx/i18n";
+import type { Locale } from "@gatherx/i18n/metadata";
 import type { Schemas } from "../../lib/api";
 import { formatDate, formatTime, formatTimeRange, type Instant } from "../../lib/time";
 

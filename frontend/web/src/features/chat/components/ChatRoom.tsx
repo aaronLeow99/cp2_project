@@ -1,4 +1,4 @@
-import { matchLocale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n/metadata";
 import { ChevronLeft, Info, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";

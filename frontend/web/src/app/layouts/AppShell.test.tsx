@@ -298,16 +298,15 @@ describe("AppShell", () => {
   });
 
   it("shows the navigation in Chinese", async () => {
-    initI18n("zh-CN");
     try {
-      renderShell();
+      renderShell(profile, { locale: "zh-CN", theme: "system" });
       const { side } = await navigations("主导航");
       expect(within(side).getByRole("link", { name: "为你推荐" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "探索" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "通知" })).toBeInTheDocument();
       expect(within(side).getByRole("button", { name: "历史 即将推出" })).toBeInTheDocument();
     } finally {
-      initI18n("en");
+      await initI18n("en");
     }
   });
 

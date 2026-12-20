@@ -10,5 +10,8 @@
   "notifications": "通知",
   "history": "历史",
   "calendar": "日历",
-  "settings": "设置"
+  "settings": "设置",
+  "newMessages": "有新消息",
+  "unreadNotifications": "{{count}} 条未读",
+  "hosted": "我发起的活动"
 }

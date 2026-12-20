@@ -1,4 +1,4 @@
-import type { Locale } from "@gatherx/i18n";
+import type { Locale } from "@gatherx/i18n/metadata";
 import type { TranslationKey } from "../../lib/i18n";
 import { APP_TIME_ZONE, formatDateTime, formatDate } from "../../lib/time";
 import type { PollDeadline } from "../../lib/schemas";

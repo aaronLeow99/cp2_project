@@ -1,4 +1,4 @@
-import { matchLocale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n/metadata";
 import { Link } from "react-router";
 import { Button } from "../components/ui/button";
 import { useSession } from "../features/auth/api";

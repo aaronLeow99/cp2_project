@@ -156,11 +156,11 @@ function Destination({
               )}
             </span>
             <span className={side ? SIDE_LABEL : "sr-only"}>{label}</span>
-            {dot && <span className="sr-only">{t("chat:nav.newMessages")}</span>}
+            {dot && <span className="sr-only">{t("nav:newMessages")}</span>}
             {count > 0 && (
               <>
                 {" "}
-                <span className="sr-only">{t("notifications:bell", { count })}</span>
+                <span className="sr-only">{t("nav:unreadNotifications", { count })}</span>
               </>
             )}
           </NavLink>
@@ -265,7 +265,7 @@ function AccountMenu({ name, email, username, onSignOut, signingOut }: AccountPr
             }}
           />
         </ListRow>
-        <ListRow asChild icon={CalendarCheck} label={t("activity:manage.hosted")} chevron>
+        <ListRow asChild icon={CalendarCheck} label={t("nav:hosted")} chevron>
           <DropdownMenuRowItem onSelect={() => void navigate("/hosted")} />
         </ListRow>
         <ListRow
@@ -310,7 +310,7 @@ function AccountDrawer({ name, email, username, onSignOut, signingOut }: Account
         </div>
         {/* Links close the drawer; destinations without a page yet still read "Coming soon". */}
         <ListGroup>
-          <ListRow asChild icon={CalendarCheck} label={t("activity:manage.hosted")} chevron>
+          <ListRow asChild icon={CalendarCheck} label={t("nav:hosted")} chevron>
             <Link to="/hosted" onClick={() => setOpen(false)} />
           </ListRow>
           {DRAWER.map((item) => {
@@ -434,12 +434,28 @@ const OfferPopup = lazy(() =>
 );
 
 export function AppShell({ children }: { children?: ReactNode }) {
+  const { t } = useAppTranslation();
+  const display = useApplySettings();
+  if (display.pending) {
+    return display.failed ? (
+      <div role="alert" className="p-6">
+        <p>{t("errors:translation.loadFailed")}</p>
+        <button type="button" className="underline" onClick={display.retry}>
+          {t("common:retry")}
+        </button>
+      </div>
+    ) : (
+      <div aria-busy="true" className="min-h-dvh bg-bg" />
+    );
+  }
+  return <SignedInShell>{children}</SignedInShell>;
+}
+
+function SignedInShell({ children }: { children?: ReactNode }) {
   useCategorySelectionSync();
   const { t } = useAppTranslation();
   const session = useSession();
   const signOut = useSignOut();
-  // The saved theme and language, on every signed-in page (T-W1.07).
-  useApplySettings();
   const email = session.data?.email ?? "";
   const accountId = session.data?.id;
   const afterFirstScreen = useAfterFirstScreen(Boolean(accountId));

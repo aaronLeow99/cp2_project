@@ -810,7 +810,11 @@
     "settings:title",
     "status:checking",
     "status:title",
-    "status:unavailable"
+    "status:unavailable",
+    "nav:newMessages",
+    "nav:unreadNotifications",
+    "nav:hosted",
+    "errors:translation.loadFailed"
   ],
   "ms_email": [
     "activity_cancelled.body",

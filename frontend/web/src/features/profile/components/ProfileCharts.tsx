@@ -1,4 +1,4 @@
-import type { Locale } from "@gatherx/i18n";
+import type { Locale } from "@gatherx/i18n/metadata";
 import { useId } from "react";
 import { useAppTranslation } from "../../../lib/i18n";
 import { calendarDayFormatter, toLocalInput } from "../../../lib/time";

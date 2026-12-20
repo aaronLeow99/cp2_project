@@ -12,6 +12,7 @@ import {
   type Locale,
 } from "@gatherx/i18n";
 import { describe, expect, it } from "vitest";
+import { isCategoryCode } from "@gatherx/i18n/metadata";
 
 const english = localeEntries(defaultLocale);
 const placeholders = (text: string) =>
@@ -25,6 +26,11 @@ describe("locales", () => {
 
   it("lists every namespace of the resources", () => {
     expect([...namespaces].sort()).toEqual(Object.keys(resources.en).sort());
+  });
+
+  it("knows exactly the translated category codes without importing dictionaries at runtime", () => {
+    expect(Object.keys(resources.en.categories).every(isCategoryCode)).toBe(true);
+    expect(isCategoryCode("missing-category")).toBe(false);
   });
 
   it.each(supportedLocales.filter((locale) => locale !== defaultLocale))(

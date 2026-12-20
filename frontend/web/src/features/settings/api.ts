@@ -1,6 +1,6 @@
-import { matchLocale } from "@gatherx/i18n";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { matchLocale } from "@gatherx/i18n/metadata";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, browserMutation, type Profile, type Schemas } from "../../lib/api";
 import { applyDisplay } from "../../lib/display";
@@ -25,14 +25,17 @@ export async function getSettings(): Promise<Settings> {
   return data;
 }
 
-export function useSettings() {
-  const account = useSession().data?.id;
-  return useQuery({
+export function settingsOptions(account?: string) {
+  return queryOptions({
     queryKey: privateKey(account, ...settingsKeys.mine),
     queryFn: getSettings,
     staleTime: 300_000,
-    enabled: Boolean(account),
   });
+}
+
+export function useSettings() {
+  const account = useSession().data?.id;
+  return useQuery({ ...settingsOptions(account), enabled: Boolean(account) });
 }
 
 /**
@@ -40,10 +43,36 @@ export function useSettings() {
  * load starts from (lib/display.ts). The API is the source of truth (owner, T-W1.07).
  */
 export function useApplySettings() {
-  const { data } = useSettings();
+  const account = useSession(false).data?.id;
+  const { data, errorUpdateCount } = useSettings();
+  const [readyAccount, setReadyAccount] = useState<string>();
+  const [failedAccount, setFailedAccount] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (data) applyDisplay({ theme: data.theme, locale: data.locale ?? null });
-  }, [data]);
+    if (!data || !account) return;
+    let active = true;
+    void applyDisplay({ theme: data.theme, locale: data.locale ?? null }).then(
+      (applied) => {
+        if (active && applied) setReadyAccount(account);
+      },
+      () => {
+        if (active) setFailedAccount(account);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [account, attempt, data]);
+  return {
+    // A previous settings error already showed the shell with cached display preferences.
+    // Keep it mounted while a later focus refetch tries to recover those settings.
+    pending: Boolean(account && readyAccount !== account && errorUpdateCount === 0),
+    failed: Boolean(account && failedAccount === account),
+    retry: () => {
+      setFailedAccount(undefined);
+      setAttempt((value) => value + 1);
+    },
+  };
 }
 
 function saveSettings(patch: SettingsPatch, isCurrent: () => boolean): Promise<Settings> {

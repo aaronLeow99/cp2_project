@@ -1,4 +1,4 @@
-import { matchLocale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n/metadata";
 import { activityTimes, feeMinorUnits, type CreateValues } from "../../../lib/schemas";
 import { createElement } from "react";
 import { categoryIcon, coverClasses } from "../../../components/common/category-visual";

@@ -1,8 +1,8 @@
-import { localeNames, type Locale } from "@gatherx/i18n";
+import { localeNames, type Locale } from "@gatherx/i18n/metadata";
 import { Check, Globe } from "lucide-react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { cn } from "../../../lib/cn";
-import { useAppTranslation } from "../../../lib/i18n";
+import { prepareLocale, useAppTranslation } from "../../../lib/i18n";
 import { useSaveSettings } from "../api";
 import { OPTION, SettingsSection, WithSettings } from "./SettingsSection";
 
@@ -21,6 +21,23 @@ export function LanguageSettings() {
   const { t, i18n } = useAppTranslation();
   const save = useSaveSettings();
   const errorId = useId();
+  const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  async function selectLocale(locale: Locale) {
+    setLoading(true);
+    setLoadFailed(false);
+    try {
+      await prepareLocale(locale);
+      save.save({ locale });
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const pending = loading || save.isPending;
   return (
     <SettingsSection title={t("settings:sections.language")} intro={t("settings:language.intro")}>
       <WithSettings>
@@ -30,8 +47,8 @@ export function LanguageSettings() {
             <div
               role="group"
               aria-label={t("settings:sections.language")}
-              aria-describedby={save.isError ? errorId : undefined}
-              aria-busy={save.isPending || undefined}
+              aria-describedby={save.isError || loadFailed ? errorId : undefined}
+              aria-busy={pending || undefined}
               className="flex flex-col gap-3"
             >
               {LANGUAGES.map(({ value, mark, key }) => {
@@ -42,10 +59,9 @@ export function LanguageSettings() {
                     type="button"
                     lang={value}
                     aria-pressed={selected}
-                    aria-disabled={save.isPending || undefined}
+                    aria-disabled={pending || undefined}
                     onClick={() => {
-                      if (settings.locale !== value && !save.isPending)
-                        save.save({ locale: value });
+                      if (settings.locale !== value && !pending) void selectLocale(value);
                     }}
                     className={cn(OPTION, "min-h-16")}
                   >
@@ -69,9 +85,9 @@ export function LanguageSettings() {
           );
         }}
       </WithSettings>
-      {save.isError && (
+      {(save.isError || loadFailed) && (
         <p id={errorId} role="alert" className="text-sm text-danger">
-          {t("errors:settings.saveFailed")}
+          {t(loadFailed ? "errors:translation.loadFailed" : "errors:settings.saveFailed")}
         </p>
       )}
       <p className="flex items-start gap-3 rounded-lg bg-surface-muted p-4 text-sm text-text-muted">

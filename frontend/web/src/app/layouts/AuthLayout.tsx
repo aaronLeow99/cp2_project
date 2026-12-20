@@ -1,3 +1,4 @@
+import { TranslationGate } from "../../components/common/TranslationGate";
 import { Download } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Outlet } from "react-router";
@@ -96,7 +97,17 @@ function AppCard() {
  * form column first in the DOM and on phones; from 1024 px the brand panel sits on the left and
  * the "Get the app" card floats bottom right.
  */
+const authLayoutTranslations = ["categories"] as const;
+
 export function AuthLayout() {
+  return (
+    <TranslationGate required={authLayoutTranslations}>
+      <AuthLayoutContent />
+    </TranslationGate>
+  );
+}
+
+function AuthLayoutContent() {
   const { t } = useAppTranslation();
   return (
     <div className="flex min-h-dvh flex-col bg-bg text-text lg:flex-row-reverse">

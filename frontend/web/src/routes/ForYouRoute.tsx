@@ -1,4 +1,4 @@
-import { matchLocale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n/metadata";
 import { MapPin } from "lucide-react";
 import { Component, useId, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";

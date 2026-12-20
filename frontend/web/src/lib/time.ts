@@ -1,5 +1,5 @@
 import { TZDate, tz } from "@date-fns/tz";
-import type { Locale } from "@gatherx/i18n";
+import type { Locale } from "@gatherx/i18n/metadata";
 import { format, parseISO, type Locale as DateLocale } from "date-fns";
 import { enGB, ms, zhCN } from "date-fns/locale";
 

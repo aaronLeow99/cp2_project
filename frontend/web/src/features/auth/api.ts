@@ -1,5 +1,11 @@
 import { clearInvites } from "../invites/storage";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import {
   api,
   browserMutation,
@@ -18,10 +24,8 @@ export { restoreSession, type Profile } from "../../lib/api";
 
 /** The signed-in profile, shared by the guards, the shell and the sign-in page. */
 
-/** The signed-in profile, or null when signed out (refreshes the session once if needed). */
-export function useSession(enabled = true) {
-  const client = useQueryClient();
-  return useQuery({
+export function sessionOptions(client: QueryClient) {
+  return queryOptions({
     queryKey: sessionKeys.session,
     queryFn: async ({ signal }) => {
       const profile = await restoreSession();
@@ -33,8 +37,12 @@ export function useSession(enabled = true) {
       return profile;
     },
     staleTime: 60_000,
-    enabled,
   });
+}
+
+/** The signed-in profile, or null when signed out (refreshes the session once if needed). */
+export function useSession(enabled = true) {
+  return useQuery({ ...sessionOptions(useQueryClient()), enabled });
 }
 
 /**

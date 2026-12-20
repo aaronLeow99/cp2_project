@@ -1,16 +1,27 @@
 import { Mail } from "lucide-react";
 import { useId } from "react";
+import { TranslationGate } from "../../../components/common/TranslationGate";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
 import { ReminderChoices } from "../../rsvp/components/ReminderChoices";
 import { useSaveSettings } from "../api";
 import { SettingsSection, WithSettings } from "./SettingsSection";
 
+const reminderTranslations = ["notifications"] as const;
+
 /**
  * The email switch covers booking confirmations and user-selected reminders (ADR 0022).
  * The defaults apply to future bookings. Settings roll back if the save fails.
  */
 export function NotificationSettings() {
+  return (
+    <TranslationGate required={reminderTranslations}>
+      <NotificationSettingsContent />
+    </TranslationGate>
+  );
+}
+
+function NotificationSettingsContent() {
   const { t } = useAppTranslation();
   const save = useSaveSettings();
   const labelId = useId();
