@@ -270,6 +270,9 @@ Order and rules (owner, 2026-12-19; per-task plans in `docs/plans/t-w6.NN.md`):
 
 Exit: crop a new avatar; logged-out browser sees exactly what visibility allows. After a verified
 first attendance the user gets the in-app badge notice and sees the badge on the profile.
+The [W6 exit plan](w6-exit.md) also covers attendance correction, silent backfill, profile and
+avatar access across four viewer roles, host names on each surface, and History repeat actions.
+Run each of the W3 through W6 real-stack suites three times.
 
 ## W7 Security and preferences (1.5 weeks)
 
