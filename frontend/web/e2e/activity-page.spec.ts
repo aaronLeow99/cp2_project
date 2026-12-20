@@ -846,6 +846,11 @@ test("realtime reconnects quietly and focus still refreshes while disconnected",
   const retryGate = new Promise<void>((resolve) => {
     releaseRetry = resolve;
   });
+  await page.route("**/api/v1/users/me/settings", async (route) => {
+    // Leave the focus retry pending while the activity refreshes and the socket reconnects.
+    if (ticketLog.length === 2) await retryGate;
+    await route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND" } } });
+  });
   await page.route("**/api/v1/ws-tickets", async (route) => {
     const ticket = "one-use-" + (ticketLog.length + 1);
     ticketLog.push(ticket);
@@ -884,10 +889,12 @@ test("realtime reconnects quietly and focus still refreshes while disconnected",
   const focused = page.waitForResponse(
     (response) => response.url().endsWith("/api/v1/activities/Game1abcde") && response.ok(),
   );
+  const preferencesRetry = page.waitForRequest("**/api/v1/users/me/settings");
   await page.evaluate(() => {
     document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
   });
   await focused;
+  await preferencesRetry;
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByText(ADDRESS)).toBeVisible();
 

@@ -27,7 +27,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   [T-W6.02 profile images](docs/plans/t-w6.02.md) merged in PRs #46 and #47.
   [T-W6.03 profile page and editing](docs/plans/t-w6.03.md) is done (PR #49). Its profile stats
   privacy fix merged in PR #48. [Route and locale translation loading](docs/plans/i18n-split.md)
-  is in review before T-W6.04. The static entry is 209.65 kB gzip.
+  is in review before T-W6.04. The static entry is 209.66 kB gzip.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -292,5 +292,5 @@ date       | task    | result                                                   
 2026-12-20 | T-W6.02 | Avatar and banner upload, replacement and deletion with local Storage (0033), bounded decoding and metadata-free WebP. ADR 0023 applies current profile visibility before ETag revalidation. Account settings adds upload, preview and removal in three languages; T-W7.02 tracks account media purging and T-W8.06 tracks production routing. | Backend PR #46, then Web PR
 2026-12-20 | T-W6.03 profile stats | Owner approved the profile plan and backend-first split. Filter non-owner stats to public, ended, verified attendance before aggregation, with coverage for unlisted and invite-only activities. | Merge the privacy fix before starting the Web profile
 2026-12-20 | T-W6.03 Web | Profile header, own Groups, History and accessible SVG Stats, three visibility choices and a common not-found page. The lazy edit dialog uses react-easy-crop with standalone CSS and the existing media writes. | Owner review after CI
-2026-12-20 | Translation loading | One locale at startup, namespaces loaded by route and dialog, missing keys fail tests. Static entry 209.65 kB gzip. Cold direct login and signed-in home totals exceed the 225 kB reporting threshold. | Owner review and merge before T-W6.04
+2026-12-20 | Translation loading | One locale at startup, namespaces loaded by route and dialog, missing keys fail tests. Static entry 209.66 kB gzip. Cold direct login and signed-in home can exceed the 225 kB reporting threshold. | Owner review and merge before T-W6.04
 ```

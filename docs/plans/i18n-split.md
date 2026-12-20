@@ -27,16 +27,17 @@ the three supported locales, server-owned account preferences and the existing C
 
 ## Production measurement
 
-The static entry is 209.65 kB gzip, down 31.41 kB from PR #49's measured bytes. The
+The static entry is 209.66 kB gzip, down 31.39 kB from PR #49's measured bytes. The
 Playwright measurement counts each script whose response completed by the first usable DOM,
 including theme initialization and any background scripts delivered by that point. The test
-delays each script by 180 ms plus its transfer time at 200 kB/s. These are local Chromium readings.
+delays each script by 180 ms plus its transfer time at 200 kB/s. These local Chromium readings
+show one cold load per locale. The arrival time of background scripts can move the home total.
 
 | Locale | Public pack | Direct login | Direct signed-in home |
 | --- | ---: | ---: | ---: |
 | en | 2.47 kB | 274.79 kB | 230.10 kB |
-| zh-CN | 3.03 kB | 275.41 kB | 231.11 kB |
-| ms | 2.63 kB | 274.97 kB | 230.43 kB |
+| zh-CN | 3.03 kB | 275.42 kB | 231.12 kB |
+| ms | 2.63 kB | 274.98 kB | 230.43 kB |
 
 Both direct-route totals exceed the 225 kB reporting threshold. Login also loads the shared
 form and validation chunks. The signed-in home waits for the account preference before

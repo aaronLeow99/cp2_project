@@ -44,7 +44,7 @@ export function useSettings() {
  */
 export function useApplySettings() {
   const account = useSession(false).data?.id;
-  const { data, isError } = useSettings();
+  const { data, errorUpdateCount } = useSettings();
   const [readyAccount, setReadyAccount] = useState<string>();
   const [failedAccount, setFailedAccount] = useState<string>();
   const [attempt, setAttempt] = useState(0);
@@ -64,7 +64,9 @@ export function useApplySettings() {
     };
   }, [account, attempt, data]);
   return {
-    pending: Boolean(account && readyAccount !== account && !isError),
+    // A previous settings error already showed the shell with cached display preferences.
+    // Keep it mounted while a later focus refetch tries to recover those settings.
+    pending: Boolean(account && readyAccount !== account && errorUpdateCount === 0),
     failed: Boolean(account && failedAccount === account),
     retry: () => {
       setFailedAccount(undefined);
