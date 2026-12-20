@@ -20,6 +20,8 @@ dependencies = [
     "uvicorn>=0.38,<1",
     "celery[redis]>=5.6.3,<6",
     "websockets>=15,<17",
+    "pillow==13.0.0",
+    "python-multipart==0.0.37",
 ]
 
 [dependency-groups]
@@ -101,7 +103,7 @@ layers = [
     "chat | checkin | gear | notifications | recommend | share",
     "rsvp",
     # badges reads only users and acts on `attendance.verified` (ADR 0011, INV-26).
-    "activities | auth | badges",
+    "activities | auth | badges | media",
     "users",
     "regions",
 ]

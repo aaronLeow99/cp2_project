@@ -23,7 +23,7 @@ class ProfileView(BaseModel):
     username: str
     display_name: str
     bio: str | None
-    # Set by T-W6.02 (media); null until then.
+    # These URLs recheck profile visibility on every media request (ADR 0023).
     avatar_url: str | None = None
     banner_url: str | None = None
     member_since: datetime

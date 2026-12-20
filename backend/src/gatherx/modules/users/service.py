@@ -24,6 +24,7 @@ from gatherx.modules.users.schemas import (
     Interest,
     Locale,
     Profile,
+    ProfileMediaKind,
     ProfilePatch,
     ProfileVisibility,
     RankingProfile,
@@ -306,11 +307,20 @@ class ProfileSubject:
     home_area_id: UUID | None
     created_at: datetime
     visibility: ProfileVisibility
+    avatar_media_id: UUID | None
+    banner_media_id: UUID | None
 
 
 def find_profile_subject(session: Session, username: str) -> ProfileSubject | None:
     """An active account by its (lowercase) username; deactivated and unknown names give None."""
-    user = repository.get_user_by_username(session, username)
+    return _profile_subject(session, repository.get_user_by_username(session, username))
+
+
+def find_profile_subject_by_id(session: Session, user_id: UUID) -> ProfileSubject | None:
+    return _profile_subject(session, repository.get_user(session, user_id))
+
+
+def _profile_subject(session: Session, user: User | None) -> ProfileSubject | None:
     if user is None or user.account_status != "active" or user.username is None:
         return None
     return ProfileSubject(
@@ -321,7 +331,22 @@ def find_profile_subject(session: Session, username: str) -> ProfileSubject | No
         home_area_id=user.home_area_id,
         created_at=user.created_at,
         visibility=profile_visibilities(session, {user.id})[user.id],
+        avatar_media_id=user.avatar_media_id,
+        banner_media_id=user.banner_media_id,
     )
+
+
+def set_profile_media(
+    session: Session, user_id: UUID, kind: ProfileMediaKind, media_id: UUID | None
+) -> UUID | None:
+    """Change one slot in the caller's transaction and return its previous file ID."""
+    user = _active_user(session, user_id, lock=True)
+    if kind is ProfileMediaKind.AVATAR:
+        old, user.avatar_media_id = user.avatar_media_id, media_id
+    else:
+        old, user.banner_media_id = user.banner_media_id, media_id
+    session.flush()
+    return old
 
 
 def _profile(session: Session, user: User) -> Profile:

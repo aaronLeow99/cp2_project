@@ -32,6 +32,16 @@ class User(Base):
     username: Mapped[str | None] = mapped_column(String(20), unique=True)
     username_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     bio: Mapped[str | None] = mapped_column(String(160))
+    avatar_media_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey(
+            "media_files.id", ondelete="SET NULL", name="fk_users_avatar_media_id", use_alter=True
+        )
+    )
+    banner_media_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey(
+            "media_files.id", ondelete="SET NULL", name="fk_users_banner_media_id", use_alter=True
+        )
+    )
     home_area_id: Mapped[UUID | None] = mapped_column(ForeignKey("regions.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

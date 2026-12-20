@@ -244,8 +244,11 @@ SPA removes it before authentication. The fragment never becomes a query paramet
 
 ## 13. Media
 
-Crop (avatar 1:1, banner 3:1) -> WebP <= 2 MB -> `POST /users/me/avatar|banner` -> server Pillow
-re-encode (400x400, 1500x500), EXIF stripped, `/media/<kind>/<uuid>.webp`, immutable.
+Account settings sends one JPEG, PNG or WebP to `POST /users/me/avatar|banner` (1 MiB for avatars,
+2 MiB for banners). The server fits the first frame to 400×400 or 1500×500 and re-encodes it as
+WebP without metadata. Interactive cropping belongs to T-W6.03. Under ADR 0023,
+`/media/<kind>/<uuid>.webp` checks current profile visibility before serving content or an
+ETag match. Authorized images use `Cache-Control: private, no-cache` and `nosniff`.
 
 ## 14. Budgets and security
 

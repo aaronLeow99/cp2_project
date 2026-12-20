@@ -1,4 +1,4 @@
-"""Only public profile reads may be opened without a token (T-W6.01)."""
+"""Only visibility-checked profile and media reads may use optional authentication."""
 
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
@@ -11,6 +11,7 @@ ALLOWED = {
     ("GET", "/api/v1/users/{username}"),
     ("GET", "/api/v1/users/{username}/stats"),
     ("GET", "/api/v1/users/{username}/history"),
+    ("GET", "/media/{kind}/{file_id}.webp"),
 }
 
 

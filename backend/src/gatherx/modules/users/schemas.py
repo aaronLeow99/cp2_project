@@ -63,6 +63,11 @@ class ProfileVisibility(StrEnum):
     PRIVATE = "private"
 
 
+class ProfileMediaKind(StrEnum):
+    AVATAR = "avatar"
+    BANNER = "banner"
+
+
 class Settings(BaseModel):
     # None until the user saves a setting: the client keeps the browser language.
     locale: Locale | None

@@ -1,26 +1,34 @@
-"""Profile API and the host placeholder (T-W6.01)."""
+"""Profile API, host placeholder and authorized media."""
 
 import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from io import BytesIO
+from pathlib import Path
 from secrets import token_urlsafe
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
+from PIL.WebPImagePlugin import WebPImageFile
 from sqlalchemy import delete, event, select, text
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
+from gatherx.core.config import get_settings
 from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.checkin.models import AttendanceLabel
+from gatherx.modules.media.storage import LocalStorage
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
 from gatherx.modules.users.models import User, UserRole, UserSettings
+from gatherx.modules.users.schemas import ProfileMediaKind
+from gatherx.worker.dispatch import drain_outbox
 
 pytestmark = [
     pytest.mark.integration,
@@ -724,3 +732,203 @@ def test_the_other_signed_in_endpoints_still_refuse_a_request_without_a_token(
     status, body = world.get(path)
     assert status == 401
     assert body["error"]["code"] == "AUTH_REQUIRED"  # type: ignore[index]
+
+
+@pytest.fixture
+def media_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    monkeypatch.setenv("MEDIA_ROOT", str(tmp_path))
+    get_settings.cache_clear()
+    try:
+        yield tmp_path
+    finally:
+        get_settings.cache_clear()
+
+
+def picture(
+    format_: str = "PNG", size: tuple[int, int] = (20, 20), *, with_exif: bool = False
+) -> bytes:
+    output = BytesIO()
+    with Image.new("RGB", size, "red") as image:
+        if with_exif:
+            exif = Image.Exif()
+            exif[270] = "original description"
+            exif[34853] = {1: "N", 2: (1.0, 2.0, 3.0)}
+            image.save(output, format_, exif=exif)
+        else:
+            image.save(output, format_)
+    return output.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("kind", "format_", "size"),
+    [
+        ("avatar", "JPEG", (400, 400)),
+        ("banner", "PNG", (1500, 500)),
+        ("banner", "WEBP", (1500, 500)),
+    ],
+)
+def test_inv23_media_reencodes_allowed_content_and_removes_exif(
+    world: World, media_root: Path, kind: str, format_: str, size: tuple[int, int]
+) -> None:
+    owner, name = world.user()
+    original = picture(format_, with_exif=True)
+    with Image.open(BytesIO(original)) as source:
+        assert source.getexif()[34853]
+    uploaded = world.client.post(
+        f"/api/v1/users/me/{kind}",
+        headers=world.headers(owner),
+        files={"file": ("untrusted.txt", original, "text/plain")},
+    )
+    assert uploaded.status_code == 200
+    url = uploaded.json()["url"]
+    assert world.get(f"/users/{name}", owner)[1][f"{kind}_url"] == url
+    served = world.client.get(url)
+    assert served.status_code == 200
+    assert served.headers["content-type"] == "image/webp"
+    assert served.headers["x-content-type-options"] == "nosniff"
+    with Image.open(BytesIO(served.content)) as result:
+        assert result.format == "WEBP"
+        assert result.size == size
+        assert not result.getexif()
+    filename = url.rsplit("/", 1)[-1]
+    assert UUID(filename.removesuffix(".webp")).version == 4
+    assert list((media_root / kind).iterdir()) == [media_root / kind / filename]
+
+
+def test_inv23_animated_webp_uses_its_first_frame(world: World, media_root: Path) -> None:
+    owner, _ = world.user()
+    animated = BytesIO()
+    with Image.new("RGB", (20, 20), "red") as red, Image.new("RGB", (20, 20), "blue") as blue:
+        red.save(animated, "WEBP", save_all=True, append_images=[blue], duration=100)
+    uploaded = world.client.post(
+        "/api/v1/users/me/avatar",
+        headers=world.headers(owner),
+        files={"file": ("animated.webp", animated.getvalue())},
+    )
+    assert uploaded.status_code == 200
+    with Image.open(BytesIO(world.client.get(uploaded.json()["url"]).content)) as result:
+        assert isinstance(result, WebPImageFile) and result.n_frames == 1
+        pixel = result.getpixel((200, 200))
+        assert isinstance(pixel, tuple) and pixel[0] > 240
+
+
+def test_inv23_bad_formats_dimensions_and_file_sizes_leave_no_files(
+    world: World, media_root: Path
+) -> None:
+    owner, _ = world.user()
+    for kind, payload, status in (
+        ("avatar", b"plain text", 415),
+        ("avatar", picture("GIF"), 415),
+        ("avatar", picture(size=(4097, 1)), 413),
+        ("avatar", picture(size=(4000, 3100)), 413),
+        ("banner", picture(size=(8193, 1)), 413),
+        ("avatar", b"x" * (1024**2 + 1), 413),
+        ("banner", b"x" * (2 * 1024**2 + 1), 413),
+    ):
+        response = world.client.post(
+            f"/api/v1/users/me/{kind}",
+            headers=world.headers(owner),
+            files={"file": ("claimed.png", payload, "image/png")},
+        )
+        assert response.status_code == status, response.text
+    assert list(media_root.iterdir()) == []
+
+
+@pytest.mark.parametrize("kind", ["avatar", "banner"])
+def test_media_conditional_read_rechecks_visibility(
+    world: World, media_root: Path, kind: str
+) -> None:
+    owner, name = world.user()
+    viewer, _ = world.user()
+    unrelated, _ = world.user()
+    activity = world.activity(owner, days_ago=None)
+    world.book(activity, viewer)
+    upload = world.client.post(
+        f"/api/v1/users/me/{kind}",
+        headers=world.headers(owner),
+        files={"file": ("image.png", picture())},
+    )
+    assert upload.status_code == 200
+    url = upload.json()["url"]
+    settings = "/api/v1/users/me/settings"
+    assert (
+        world.client.patch(
+            settings, json={"profile_visibility": "members"}, headers=world.headers(owner)
+        ).status_code
+        == 200
+    )
+    first = world.client.get(url, headers=world.headers(viewer))
+    assert first.status_code == 200
+    assert first.headers["cache-control"] == "private, no-cache"
+    assert world.client.get(url).status_code == 404
+    assert world.client.get(url, headers=world.headers(unrelated)).status_code == 404
+    conditional = {
+        **world.headers(viewer),
+        "If-None-Match": first.headers["etag"],
+        "X-Request-ID": "media-conditional-test",
+    }
+    unchanged = world.client.get(url, headers=conditional)
+    assert unchanged.status_code == 304
+    assert unchanged.content == b""
+    assert unchanged.headers["etag"] == first.headers["etag"]
+    assert (
+        world.client.patch(
+            settings, json={"profile_visibility": "private"}, headers=world.headers(owner)
+        ).status_code
+        == 200
+    )
+    hidden = world.client.get(url, headers=conditional)
+    missing = world.client.get(f"/media/{kind}/{uuid4()}.webp", headers=conditional)
+    assert hidden.status_code == missing.status_code == 404
+    assert hidden.json() == missing.json()
+    assert "etag" not in hidden.headers
+    assert hidden.headers["cache-control"] == missing.headers["cache-control"]
+    assert world.get(f"/users/{name}", viewer)[0] == 404
+    assert world.client.get(url, headers=world.headers(owner)).status_code == 200
+
+
+def test_media_replacement_and_delete_remove_old_files(world: World, media_root: Path) -> None:
+    owner, name = world.user()
+    endpoint = "/api/v1/users/me/avatar"
+    owner_headers = world.headers(owner)
+    urls = []
+    for _ in range(2):
+        upload = world.client.post(
+            endpoint, headers=owner_headers, files={"file": ("image.png", picture())}
+        )
+        assert upload.status_code == 200
+        urls.append(upload.json()["url"])
+    old, current = urls
+    assert old != current
+    assert not (media_root / old.removeprefix("/media/")).exists()
+    assert (media_root / current.removeprefix("/media/")).is_file()
+    assert world.client.get(old, headers=owner_headers).status_code == 404
+    assert world.get(f"/users/{name}", owner)[1]["avatar_url"] == current
+    for _ in range(2):
+        assert world.client.delete(endpoint, headers=owner_headers).status_code == 204
+    assert list((media_root / "avatar").iterdir()) == []
+    assert world.client.get(current, headers=owner_headers).status_code == 404
+    assert world.get(f"/users/{name}", owner)[1]["avatar_url"] is None
+
+
+def test_media_removal_queues_cleanup_after_a_disk_error(
+    world: World, media_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, _ = world.user()
+    endpoint = "/api/v1/users/me/avatar"
+    headers = world.headers(owner)
+    upload = world.client.post(endpoint, headers=headers, files={"file": ("photo.png", picture())})
+    assert upload.status_code == 200
+    url = upload.json()["url"]
+    stored = media_root / url.removeprefix("/media/")
+
+    def fail_delete(_storage: LocalStorage, _kind: ProfileMediaKind, _file_id: UUID) -> None:
+        raise OSError("Temporary disk error")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(LocalStorage, "delete", fail_delete)
+        assert world.client.delete(endpoint, headers=headers).status_code == 204
+    assert stored.is_file()
+    assert world.client.get(url, headers=headers).status_code == 404
+    drain_outbox()
+    assert not stored.exists()
