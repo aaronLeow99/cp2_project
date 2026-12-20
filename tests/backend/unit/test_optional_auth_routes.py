@@ -11,6 +11,7 @@ ALLOWED = {
     ("GET", "/api/v1/users/{username}"),
     ("GET", "/api/v1/users/{username}/stats"),
     ("GET", "/api/v1/users/{username}/history"),
+    ("GET", "/api/v1/users/{username}/badges"),
     ("GET", "/media/{kind}/{file_id}.webp"),
 }
 

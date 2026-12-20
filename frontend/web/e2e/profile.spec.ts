@@ -32,6 +32,10 @@ const names = {
     missing: "找不到用户",
     daily: "查看每日出席次数",
     badminton: "羽毛球",
+    badges: "出席徽章",
+    firstBadge: "首次核验出席",
+    categoryBadge: "羽毛球核验出席 5 次",
+    badgeNotice: "获得徽章：羽毛球核验出席 5 次。",
   },
   ms: {
     groups: "Kumpulan",
@@ -56,6 +60,10 @@ const names = {
     missing: "Pengguna tidak ditemui",
     daily: "Lihat kiraan harian",
     badminton: "Badminton",
+    badges: "Lencana kehadiran",
+    firstBadge: "Kehadiran pertama yang disahkan",
+    categoryBadge: "5 kehadiran yang disahkan dalam Badminton",
+    badgeNotice: "Lencana diperoleh: 5 kehadiran yang disahkan dalam Badminton.",
   },
 } as const;
 type Locale = keyof typeof names;
@@ -194,6 +202,28 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
         return reply({ category_ids: [], is_default: true });
       case "categories":
         return reply({ items: categories });
+      case "notifications":
+        return reply({
+          unread_count: 1,
+          next_cursor: null,
+          items: [
+            {
+              id: "badge-notice",
+              kind: "badge_awarded",
+              created_at: now.toISOString(),
+              read_at: null,
+              offer: null,
+              badge: { code: "category_5", category_id: "badminton" },
+              activity: {
+                id: "past-doubles",
+                public_slug: "past-doubles",
+                title: "Sunday doubles",
+                starts_at: "2026-12-20T16:00:00Z",
+                status: "completed",
+              },
+            },
+          ],
+        });
       case "users/me/rsvps":
         // The shell reads upcoming RSVPs for its offer popup on all signed-in routes.
         if (url.searchParams.get("upcoming") === "true")
@@ -247,6 +277,7 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
       case "users/amira":
       case "users/amira/history":
       case "users/amira/stats":
+      case "users/amira/badges":
         if (
           viewer !== "self" &&
           (visibility === "private" || (visibility === "members" && viewer !== "member"))
@@ -267,6 +298,14 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
             heatmap: [{ date: "2026-12-21", count: 2 }],
             categories: [{ category_id: "badminton", count: 2 }],
             show_up_rate: viewer === "self" ? { rate: 0.91, attended: 43, no_show: 4 } : null,
+          });
+        }
+        if (endpoint.endsWith("/badges")) {
+          return reply({
+            items: [
+              { badge_code: "attended_1", category_id: null },
+              { badge_code: "category_5", category_id: "badminton" },
+            ],
           });
         }
         return reply({
@@ -319,6 +358,8 @@ for (const locale of ["zh-CN", "ms"] as const) {
       });
       const backend = await setupProfile(page, locale, locale === "zh-CN" ? "dark" : "light");
       const take = (name: string) => capture(page, info, `profile-${locale}-${width}-${name}`);
+      const takeBadge = (name: string) => capture(page, info, `badge-${locale}-${width}-${name}`);
+      const wall = page.getByRole("region", { name: copy.badges });
       await page.goto("/u/amira");
       await expect(page.getByRole("heading", { name: "Amira Tan" })).toBeVisible();
       await expect(page.getByRole("tab", { name: copy.groups })).toHaveAttribute(
@@ -327,6 +368,10 @@ for (const locale of ["zh-CN", "ms"] as const) {
       );
       await expect(page.getByRole("link", { name: /Evening doubles/ })).toBeVisible();
       await expect(page.getByRole("link", { name: /Monday doubles/ })).toBeVisible();
+      await expect(wall.getByText(copy.firstBadge, { exact: true })).toBeVisible();
+      await expect(wall.getByText(copy.categoryBadge, { exact: true })).toBeVisible();
+      await expect(wall.getByRole("progressbar")).toHaveCount(0);
+      await takeBadge("self");
       expect([...assets].some((path) => path.includes("EditProfileDialog"))).toBe(false);
       await take("self");
       await page.getByRole("tab", { name: copy.stats }).click();
@@ -417,6 +462,11 @@ for (const locale of ["zh-CN", "ms"] as const) {
       const optionsAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(optionsAxe.violations).toEqual([]);
 
+      await page.goto("/notifications");
+      await expect(page.getByText(copy.badgeNotice)).toBeVisible();
+      await takeBadge("notification");
+      await expectNoCspViolations(page);
+
       for (const viewer of ["member", "other"] as const) {
         backend.switchTo(viewer, viewer === "member" ? "members" : "everyone");
         await page.goto("/u/amira");
@@ -427,7 +477,9 @@ for (const locale of ["zh-CN", "ms"] as const) {
         await expect(page.getByRole("tab", { name: copy.groups })).toHaveCount(0);
         await expect(page.getByRole("button", { name: copy.edit })).toHaveCount(0);
         await expect(page.getByRole("link", { name: /Sunday doubles/ })).toBeVisible();
+        await expect(wall.getByText(copy.categoryBadge, { exact: true })).toBeVisible();
         const name = viewer === "member" ? "member" : "stranger";
+        await takeBadge(name);
         await take(`${name}-history`);
         await page.getByRole("tab", { name: copy.stats }).click();
         await expect(page.getByRole("tab", { name: copy.stats })).toHaveAttribute(
@@ -458,6 +510,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
       backend.switchTo("other", "private");
       await page.goto("/u/amira");
       await expect(page.getByRole("heading", { name: copy.missing })).toBeVisible();
+      await expect(wall).toHaveCount(0);
       const privateView = await page.getByRole("main").innerText();
       await take("private-404");
       await page.goto("/u/unknown");

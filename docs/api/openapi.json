@@ -1226,6 +1226,33 @@
         "title": "DeviceRegistrationView",
         "type": "object"
       },
+      "EarnedBadge": {
+        "description": "A badge as a notice or a profile names it.",
+        "properties": {
+          "badge_code": {
+            "title": "Badge Code",
+            "type": "string"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          }
+        },
+        "required": [
+          "badge_code",
+          "category_id"
+        ],
+        "title": "EarnedBadge",
+        "type": "object"
+      },
       "EffectiveCategoryPrefs": {
         "description": "The pins in effect, in display order (D-19).\n\n`is_default`: derived from the onboarding interests because the user saved no pins. Empty\nwhen the user has neither pins nor interests.",
         "properties": {
@@ -2673,6 +2700,22 @@
           "consents"
         ],
         "title": "Profile",
+        "type": "object"
+      },
+      "ProfileBadges": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EarnedBadge"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ProfileBadges",
         "type": "object"
       },
       "ProfilePatch": {
@@ -10746,6 +10789,84 @@
           }
         ],
         "summary": "Get Profile",
+        "tags": [
+          "profiles"
+        ]
+      }
+    },
+    "/api/v1/users/{username}/badges": {
+      "get": {
+        "description": "Earned attendance badges, subject to the owner's current profile visibility.",
+        "operationId": "get_badges_api_v1_users__username__badges_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileBadges"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Badges",
         "tags": [
           "profiles"
         ]

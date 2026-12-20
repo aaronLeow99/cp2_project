@@ -238,3 +238,5 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 - 2026-12-19 | T-W5.04 | Personal calendar and exports in three locales. 240.76 kB initial JS gzip and 84.61 kB calendar JS gzip. Production CSP passes on eight routes and an RSVP toast after fixing Sonner stylesheet injection and Zod's eval probe. 16 calendar screenshots and one toast screenshot. | Owner review and merge after CI
 
 - 2026-12-19 | W5 exit plan | PR #39 merged with green main CI. Recorded the real-stack plan, initial bundle attribution, the owner's offer confirmation decision and the Zod CSP fix in T-W7.05. | Owner approval to implement and run the W5 exit
+
+- 2026-12-19 | W5 exit | Real-stack journeys 1 to 5 (mail and `.ics`, moved reminders, email opt-out, `?offer=1` link, live bell and reconnect) with `drain-scheduled`, `drain-notifications`, `inspect` and `mail` fixtures and a process-scoped clock; W3, W4, W5 three times each on fresh databases, all pass, records identical. Zod loads with the first form route: 240.76 to 237.08 kB gzip, eight-page CSP suite passes. ADR 0022 corrected | Merged in PR #41; journey 6 follows

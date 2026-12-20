@@ -86,3 +86,7 @@ def earned(session: Session, badge_ids: list[UUID]) -> dict[UUID, EarnedBadge]:
         badge_id: EarnedBadge.model_validate(row)
         for badge_id, row in repository.badge_by_id(session, badge_ids).items()
     }
+
+
+def earned_for_user(session: Session, user_id: UUID) -> list[EarnedBadge]:
+    return [EarnedBadge.model_validate(row) for row in repository.badges_for_user(session, user_id)]

@@ -1,5 +1,6 @@
 {
   "title": "Pemberitahuan",
+  "badgeEarned": "Lencana diperoleh: {{badge}}.",
   "unreadSummary": "{{count}} belum dibaca",
   "caughtUp": "Semua sudah dibaca",
   "markAll": "Tandakan semua sebagai dibaca",
@@ -34,6 +35,7 @@
     "rsvp_expired": "Tempat yang ditahan untuk anda dalam {{title}} telah tamat.",
     "t24_standard": "{{title}} bermula dalam kira-kira sehari.",
     "t2_standard": "{{title}} bermula dalam kira-kira 2 jam.",
+    "badge_awarded": "Anda memperoleh lencana kehadiran.",
     "other": "Satu kemas kini tentang {{title}}.",
     "user_reminder": "Peringatan anda untuk {{title}}"
   },

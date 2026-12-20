@@ -22,6 +22,7 @@ from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Venue
+from gatherx.modules.badges.models import UserBadge
 from gatherx.modules.checkin.models import AttendanceLabel
 from gatherx.modules.media.storage import LocalStorage
 from gatherx.modules.regions.models import Region
@@ -256,22 +257,48 @@ OPEN = {
 
 @pytest.mark.parametrize("visibility", ["everyone", "members", "private"])
 @pytest.mark.parametrize("viewer_kind", ["self", "member", "other", "anonymous"])
-@pytest.mark.parametrize("endpoint", ["", "/stats", "/history"])
+@pytest.mark.parametrize("endpoint", ["", "/stats", "/history", "/badges"])
 def test_each_visibility_opens_for_the_viewers_it_allows(
     world: World, visibility: str, viewer_kind: str, endpoint: str
 ) -> None:
     owner, name = world.user(visibility=visibility)
     mate, _ = world.user()
     stranger, _ = world.user()
-    activity = world.activity(owner, days_ago=3)
+    activity = world.activity(
+        owner, days_ago=3, visibility="invite_only" if endpoint == "/badges" else "public"
+    )
     world.book(activity, mate)
     viewer = {"self": owner, "member": mate, "other": stranger, "anonymous": None}[viewer_kind]
+    if endpoint == "/badges":
+        awarded_at = datetime.now(UTC)
+        with Session(get_engine()) as session, session.begin():
+            for index, (code, category) in enumerate(
+                (("attended_1", None), ("category_5", BADMINTON))
+            ):
+                session.add(
+                    UserBadge(
+                        id=uuid4(),
+                        user_id=owner,
+                        badge_code=code,
+                        category_id=category,
+                        catalog_version="badges_v1",
+                        source_activity_id=activity.id,
+                        awarded_at=awarded_at + timedelta(seconds=index),
+                    )
+                )
 
     status, body = world.get(f"/users/{name}{endpoint}", viewer)
 
     if (visibility, viewer_kind) in OPEN:
         assert status == 200, body
         assert "email" not in body
+        if endpoint == "/badges":
+            assert body == {
+                "items": [
+                    {"badge_code": "attended_1", "category_id": None},
+                    {"badge_code": "category_5", "category_id": str(BADMINTON)},
+                ]
+            }
     else:
         assert status == 404
         assert _without_request_id(body) == HIDDEN
@@ -283,10 +310,10 @@ def test_a_hidden_unknown_and_deactivated_profile_answer_the_same(world: World) 
     stranger, _ = world.user()
     answers = []
     for name in (hidden_name, gone_name, "nobody_here"):
-        for path in ("", "/stats", "/history"):
+        for path in ("", "/stats", "/history", "/badges"):
             status, body = world.get(f"/users/{name}{path}", stranger)
             answers.append((status, _without_request_id(body)))
-    assert answers == [(404, HIDDEN)] * 9
+    assert answers == [(404, HIDDEN)] * 12
 
 
 def test_the_header_shows_public_fields_and_the_owner_alone_sees_the_setting(

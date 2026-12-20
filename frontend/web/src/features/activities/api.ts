@@ -19,8 +19,13 @@ export async function listCategories(): Promise<Category[]> {
 }
 
 /** Categories rarely change: one fetch per hour is enough (the API caches for an hour too). */
-export function useCategories() {
-  return useQuery({ queryKey: categoryKeys.all, queryFn: listCategories, staleTime: 3_600_000 });
+export function useCategories(enabled = true) {
+  return useQuery({
+    queryKey: categoryKeys.all,
+    queryFn: listCategories,
+    staleTime: 3_600_000,
+    enabled,
+  });
 }
 
 /** Resolve a card's area ID using the public region catalogue (INV-20). */

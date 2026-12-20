@@ -29,8 +29,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   [T-W6.02 profile images](docs/plans/t-w6.02.md) merged in PRs #46 and #47.
   [T-W6.03 profile page and editing](docs/plans/t-w6.03.md) is done (PR #49). Its profile stats
   privacy fix merged in PR #48. [Route and locale translation loading](docs/plans/i18n-split.md)
-  merged in PR #50. [T-W6.04 History](docs/plans/t-w6.04.md) is in review. The static entry is
-  209.74 kB gzip.
+  merged in PR #50. [T-W6.04 History](docs/plans/t-w6.04.md) merged in PR #51.
+  [T-W6.06 badge wall and notices](docs/plans/t-w6.06-web.md) is in review.
+  The static entry is 209.84 kB gzip.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -63,6 +64,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-21 | T-W2.07 hardening (ADR 0015, system_design 3.5): activity row first, then sorted RSVP user keys, with one deadlock retry. Only active research consent allows recommendation snapshots. Matching snapshots can be reused for ten minutes. Mail has its own queue on the existing worker | accepted 2026-12-13 (owner) |
 
 ## Known issues
+
+- Host again venue prefill needs a creator-only lookup. The current venue list includes venues
+  the caller can use but does not own. Owner approval is pending for the optional API filter.
 
 - When upgrading Sonner from 2.0.8, check whether it still injects styles at runtime, whether
   the patch is still needed, and whether it applies to the new version. Rerun the production
@@ -198,13 +202,16 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 done | W4 exit done
 W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 done | T-W5.04 done | W5 exit done
-W6 profile      T-W6.01 done | T-W6.02 done | T-W6.03 done | T-W6.04 review | T-W6.05 todo | T-W6.06 backend merged
+W6 profile      T-W6.01 done | T-W6.02 done | T-W6.03 done | T-W6.04 done | T-W6.06 web review
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      frozen until W8 done (rebuild from finished web)
 ```
 
 Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
+
+- T-W6.05 profile sharing: deferred by the owner. It is outside the research scope. Offline
+  research takes priority.
 
 - Optional Refined Mono polish at the end if time allows: C01 (desktop sign-in brand card)
   and C11 (first-screen review action on desktop Create).
@@ -286,7 +293,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-19 | W5 exit | Real-stack journeys 1 to 5 (mail and `.ics`, moved reminders, email opt-out, `?offer=1` link, live bell and reconnect) with `drain-scheduled`, `drain-notifications`, `inspect` and `mail` fixtures and a process-scoped clock; W3, W4, W5 three times each on fresh databases, all pass, records identical. Zod loads with the first form route: 240.76 to 237.08 kB gzip, eight-page CSP suite passes. ADR 0022 corrected | Merged in PR #41; journey 6 follows
 2026-12-19 | W5 exit journey 6 | Calendar cross-check in the reschedule test: host and A in a New York browser see the event once at 10:00 Malaysia time on the new date; the `.ics` from the calendar has the change email's UID, SEQUENCE 2, start, end, summary and URL, only allowed fields, no address or coordinates; a person with no place gets 403 or 404. W5 spec three times on fresh databases, all pass | Owner review and merge after CI, then W6
 2026-12-19 | T-W6.01 PR 1 | Profile API: `GET /users/{username}`, `/stats`, `/history` by `profile_visibility` (new `profiles` module; hidden, unknown and deactivated give one 404), show-up rate for the owner only, `profile_visibility` in settings; the host's name is the placeholder `Host` only for people outside the activity (`organiser_hidden`), chat and rosters keep real names. 636 backend tests | Merged in PR #43, then PR 2 (web)
 2026-12-19 | T-W6.01 PR 2 | Web: a host who keeps their name private shows as "Host (name kept private)" on the activity page (`organiser_hidden`), in en, zh-CN and ms; the Explore and chat views are unchanged. 632 Web unit tests, 237.13 kB gzip | Merged in PR #44, then T-W6.06 backend half
@@ -296,4 +302,5 @@ date       | task    | result                                                   
 2026-12-20 | T-W6.03 Web | Profile header, own Groups, History and accessible SVG Stats, three visibility choices and a common not-found page. The lazy edit dialog uses react-easy-crop with standalone CSS and the existing media writes. | Owner review after CI
 2026-12-20 | Translation loading | One locale at startup, namespaces loaded by route and dialog, missing keys fail tests. Static entry 209.66 kB gzip. Cold direct login and signed-in home totals recorded for reference. | Merged in PR #50
 2026-12-20 | T-W6.04 | Monthly history, Hosting with old-link redirect, category and area Explore links, and fresh Create drafts. Dashboard cancelled by the owner. Static entry 209.74 kB gzip, History chunk 2.37 kB, 12 local screenshots. | Owner review after CI
+2026-12-20 | T-W6.06 web | Earned badges follow profile visibility. The badge wall and inbox notice are available in three locales. Static entry 209.84 kB gzip. T-W6.05 moved to Backlog for offline research. | Await venue filter approval and CI
 ```

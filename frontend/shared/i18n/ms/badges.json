@@ -1,0 +1,10 @@
+{
+  "title": "Lencana kehadiran",
+  "empty": "Belum memperoleh lencana kehadiran.",
+  "loadFailed": "Lencana kehadiran tidak dapat dimuatkan.",
+  "generic": "Lencana kehadiran",
+  "first": "Kehadiran pertama yang disahkan",
+  "total": "{{count}} kehadiran yang disahkan",
+  "category": "{{count}} kehadiran yang disahkan dalam {{category}}",
+  "categoryFallback": "{{count}} kehadiran yang disahkan dalam satu kategori"
+}

@@ -9,7 +9,7 @@ from gatherx.core.errors import ErrorEnvelope, error_response
 from gatherx.core.security import optional_user_id
 from gatherx.modules.media.exceptions import MediaNotFound
 from gatherx.modules.profiles import service
-from gatherx.modules.profiles.schemas import HistoryPage, ProfileStats, ProfileView
+from gatherx.modules.profiles.schemas import HistoryPage, ProfileBadges, ProfileStats, ProfileView
 from gatherx.modules.users.schemas import ProfileMediaKind
 
 router = APIRouter(
@@ -77,6 +77,15 @@ def get_stats(
     """52-week heatmap and category mix from verified attendance; the show-up rate for the owner."""
     response.headers["Cache-Control"] = "no-store"
     return service.get_stats(session, viewer, username)
+
+
+@router.get("/users/{username}/badges")
+def get_badges(
+    username: str, response: Response, session: SessionDep, viewer: Viewer
+) -> ProfileBadges:
+    """Earned attendance badges, subject to the owner's current profile visibility."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.get_badges(session, viewer, username)
 
 
 @router.get("/users/{username}/history")

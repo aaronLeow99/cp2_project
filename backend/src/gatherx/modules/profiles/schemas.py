@@ -6,7 +6,12 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from gatherx.modules.activities.schemas import ActivityStatus
+from gatherx.modules.badges.schemas import EarnedBadge
 from gatherx.modules.users.schemas import ProfileVisibility
+
+
+class ProfileBadges(BaseModel):
+    items: list[EarnedBadge]
 
 
 class ProfileRelation(StrEnum):
