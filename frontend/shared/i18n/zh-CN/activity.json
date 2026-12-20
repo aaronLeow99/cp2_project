@@ -178,7 +178,12 @@
     "noDrafts": "没有找到同名的草稿。",
     "resume": "使用这份草稿",
     "createAnyway": "创建新草稿",
-    "draftStarts": "开始时间：{{when}}"
+    "draftStarts": "开始时间：{{when}}",
+    "templateUnavailable": "无法使用此活动作为模板。",
+    "templateLocked": "请先完成或恢复现有提交，再创建新草稿。",
+    "templateConflict": "你已有一份草稿。你可以保留它，或用基于此活动的新草稿替换。",
+    "continueDraft": "打开创建页",
+    "replaceDraft": "替换草稿"
   },
   "manage": {
     "hosted": "我发起的活动",

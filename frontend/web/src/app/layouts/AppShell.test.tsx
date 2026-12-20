@@ -157,12 +157,7 @@ describe("AppShell", () => {
       "/calendar",
     );
     expect(within(side).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/u/ada");
-    const soon = ["History"];
-    for (const name of soon) {
-      expect(within(side).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
-      const item = within(side).getByRole("button", { name: `${name} Coming soon` });
-      expect(item).toHaveAttribute("aria-disabled", "true");
-    }
+    expect(within(side).getByRole("link", { name: "History" })).toHaveAttribute("href", "/history");
   });
 
   it("puts five items in the phone bar with Create in the middle", async () => {
@@ -181,10 +176,12 @@ describe("AppShell", () => {
   });
 
   it("shows Coming soon when a destination without a page is pressed", async () => {
-    renderShell();
+    renderShell({ ...profile, username: null });
     const user = userEvent.setup();
     const { side } = await navigations();
-    await user.click(within(side).getByRole("button", { name: "History Coming soon" }));
+    const unavailable = within(side).getByRole("button", { name: "Profile Coming soon" });
+    expect(unavailable).toHaveAttribute("aria-disabled", "true");
+    await user.click(unavailable);
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Coming soon");
   });
 
@@ -221,12 +218,10 @@ describe("AppShell", () => {
     await user.click(await screen.findByRole("button", { name: "Account" }));
     const drawer = await screen.findByRole("dialog", { name: "Ada Lovelace" });
     expect(within(drawer).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/u/ada");
-    for (const name of ["History"]) {
-      expect(within(drawer).getByRole("button", { name: `${name} Coming soon` })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-    }
+    expect(within(drawer).getByRole("link", { name: "History" })).toHaveAttribute(
+      "href",
+      "/history",
+    );
     expect(within(drawer).getByRole("link", { name: "Calendar" })).toHaveAttribute(
       "href",
       "/calendar",
@@ -304,7 +299,7 @@ describe("AppShell", () => {
       expect(within(side).getByRole("link", { name: "为你推荐" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "探索" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "通知" })).toBeInTheDocument();
-      expect(within(side).getByRole("button", { name: "历史 即将推出" })).toBeInTheDocument();
+      expect(within(side).getByRole("link", { name: "历史" })).toHaveAttribute("href", "/history");
     } finally {
       await initI18n("en");
     }

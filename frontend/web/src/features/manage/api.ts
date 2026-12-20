@@ -3,7 +3,12 @@ import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
 import { isCurrentAccount, privateKey } from "../auth/session-cache";
 import { createVenue } from "../create/api";
-import { activityKeys, listActivities, type Activity } from "../activities/api";
+import {
+  activityKeys,
+  listActivities,
+  type Activity,
+  type ActivityFilters,
+} from "../activities/api";
 
 export type AttendanceEntry = Schemas["AttendanceEntry"];
 export type AttendanceUpdate = Schemas["VerifyAttendance"] | Schemas["MarkRemainingPresent"];
@@ -41,10 +46,11 @@ function unwrap<T>({ data, error }: Answer<T>): T {
   throw new ManagementError(error?.error.code);
 }
 
-export function useHosted(account: string) {
+export function useHosted(account: string, bounds: Pick<ActivityFilters, "from_at" | "until_at">) {
   return useInfiniteQuery({
-    queryKey: privateKey(account, ...keys.hosted),
-    queryFn: ({ pageParam }) => listActivities({ mine: true }, 20, pageParam),
+    queryKey: privateKey(account, ...keys.hosted, bounds),
+    queryFn: ({ pageParam, signal }) =>
+      listActivities({ mine: true, ...bounds }, 20, pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.next_cursor ?? undefined,
   });

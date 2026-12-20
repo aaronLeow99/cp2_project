@@ -107,9 +107,13 @@ export const routes: RouteObject[] = [
                   },
                   {
                     path: "/hosted",
+                    element: <Navigate replace to="/history?filter=hosting" />,
+                  },
+                  {
+                    path: "/history",
                     element: translatedRoute(
-                      ["activity", "home", "categories"],
-                      async () => (await import("../routes/HostedRoute")).HostedRoute,
+                      ["history", "activity", "profile", "categories"],
+                      async () => (await import("../routes/HistoryRoute")).HistoryRoute,
                     ),
                   },
                   {

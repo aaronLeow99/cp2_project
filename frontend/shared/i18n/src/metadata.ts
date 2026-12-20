@@ -18,6 +18,7 @@ export const namespaces = [
   "status",
   "errors",
   "home",
+  "history",
   "categories",
   "onboarding",
   "activity",

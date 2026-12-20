@@ -301,6 +301,7 @@ test("hosted links to management and a visitor cannot open roster or attendance"
 }) => {
   await stub(page);
   await page.goto("/hosted");
+  await expect(page).toHaveURL("/history?filter=hosting");
   await page.getByRole("link", { name: /Friday badminton/ }).click();
   await expect(page).toHaveURL(PATH);
   // Direct access to a missing activity uses the same visibility response as the detail route.

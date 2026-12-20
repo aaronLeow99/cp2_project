@@ -1,61 +1,83 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
+import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../components/ui/button";
-import { useSession } from "../features/auth/api";
+import { HistoryMonths, HistoryPageState } from "../features/history/components/HistoryMonths";
 import { useHosted } from "../features/manage/api";
 import { useAppTranslation } from "../lib/i18n";
 import { formatDateTime } from "../lib/time";
 
-export function HostedRoute() {
-  const account = useSession().data?.id;
-  return account ? <HostedList key={account} account={account} /> : null;
+export function HostedList({ account }: { account: string }) {
+  const { t } = useAppTranslation();
+  const [cutoff] = useState(() => new Date().toISOString());
+  return (
+    <div className="grid gap-6 py-3">
+      <Button asChild className="justify-self-start">
+        <Link to="/create">{t("nav:create")}</Link>
+      </Button>
+      <HostedPeriod account={account} cutoff={cutoff} upcoming />
+      <HostedPeriod account={account} cutoff={cutoff} upcoming={false} />
+    </div>
+  );
 }
 
-function HostedList({ account }: { account: string }) {
+function HostedPeriod({
+  account,
+  cutoff,
+  upcoming,
+}: {
+  account: string;
+  cutoff: string;
+  upcoming: boolean;
+}) {
   const { t, i18n } = useAppTranslation();
-  const hosted = useHosted(account);
-  const items = hosted.data?.pages.flatMap((page) => page.items) ?? [];
+  const locale = matchLocale(i18n.languages);
+  const hosted = useHosted(account, upcoming ? { from_at: cutoff } : { until_at: cutoff });
+  const rows = (hosted.data?.pages.flatMap((page) => page.items) ?? []).filter(
+    (item) => Date.parse(item.starts_at) >= Date.parse(cutoff) === upcoming,
+  );
   return (
-    <section className="mx-auto flex w-full max-w-4xl flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-semibold">{t("activity:manage.hosted")}</h1>
-        <Button asChild>
-          <Link to="/create">{t("nav:create")}</Link>
-        </Button>
-      </div>
-      {hosted.isPending && <p role="status">{t("common:loading")}</p>}
-      {hosted.isError && (
-        <div className="flex items-center gap-3">
-          <p role="alert">{t("activity:manage.failed")}</p>
-          <Button variant="outline" onClick={() => void hosted.refetch()}>
-            {t("common:retry")}
-          </Button>
-        </div>
-      )}
-      {hosted.isSuccess && !items.length && <p>{t("activity:manage.emptyHosted")}</p>}
-      {items.length > 0 && (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
-          {items.map((activity) => (
-            <li key={activity.id}>
+    <section className="grid justify-items-start gap-4">
+      <h2 className="text-lg font-semibold">
+        {t(upcoming ? "history:notStarted" : "history:earlier")}
+      </h2>
+      <div className="w-full">
+        <HistoryMonths
+          rows={rows}
+          heading="h3"
+          row={(item) => (
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
               <Link
-                className="flex min-h-16 flex-col justify-center rounded-lg px-4 py-2 hover:bg-glass-fill focus-visible:outline-ring"
-                to={"/a/" + activity.public_slug + "/manage"}
+                className="min-w-0 space-y-1 break-words hover:underline"
+                to={`/a/${item.public_slug}/manage`}
               >
-                <span className="font-medium">{activity.title}</span>
-                <span className="text-sm text-text-muted">
-                  {formatDateTime(activity.starts_at, matchLocale(i18n.languages))} ·{" "}
-                  {t(`activity:manage.activityStatus.${activity.status}`)}
-                </span>
+                <p className="font-semibold">{item.title}</p>
+                <p className="text-sm text-text-muted">
+                  <time dateTime={item.starts_at}>{formatDateTime(item.starts_at, locale)}</time>
+                  {" · "}
+                  {t(`activity:manage.activityStatus.${item.status}`)}
+                </p>
               </Link>
+              {!upcoming && item.status !== "draft" && (
+                <Button asChild variant="outline">
+                  <Link to={`/create?${new URLSearchParams({ from: item.public_slug })}`}>
+                    {t("history:hostAgain")}
+                  </Link>
+                </Button>
+              )}
             </li>
-          ))}
-        </ul>
-      )}
-      {hosted.hasNextPage && (
-        <Button variant="outline" onClick={() => void hosted.fetchNextPage()}>
-          {t("activity:manage.more")}
-        </Button>
-      )}
+          )}
+        />
+      </div>
+      <HistoryPageState
+        pending={hosted.isPending}
+        failed={hosted.isError}
+        more={hosted.hasNextPage}
+        loadingMore={hosted.isFetchingNextPage}
+        empty={rows.length === 0 ? t("activity:manage.emptyHosted") : null}
+        retry={() => void hosted.refetch()}
+        next={() => void hosted.fetchNextPage()}
+      />
     </section>
   );
 }
