@@ -5,12 +5,9 @@ import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { HomeAreaPicker, useAreaFilter } from "../../activities/components/AreaPicker";
 import { useSaveHomeArea } from "../api";
+import { ProfileImages } from "./ProfileImages";
 import { SettingsSection } from "./SettingsSection";
 
-/**
- * Account, for now only the home area (owner, T-W1.07): For You, Explore and Search start from it.
- * Name, username and email arrive with their tasks (W6, W7).
- */
 export function AccountSettings() {
   const { t } = useAppTranslation();
   // No `area` parameter: the home area.
@@ -60,6 +57,7 @@ export function AccountSettings() {
       <p role="status" className="text-sm text-text-muted empty:sr-only">
         {saved ? t("settings:account.saved") : ""}
       </p>
+      <ProfileImages />
     </SettingsSection>
   );
 }

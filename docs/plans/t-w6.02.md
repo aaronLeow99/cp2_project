@@ -1,6 +1,6 @@
 # T-W6.02 Profile avatar and banner
 
-The owner approved the upload boundaries and the two-PR delivery. ADR 0023 records authorization
+The owner approved the upload requirements and the two-PR delivery. ADR 0023 records authorization
 and revalidation for the existing media URL. The baseline is green `main` at `3a11f67`.
 
 ## Backend PR
@@ -34,10 +34,14 @@ and revalidation for the existing media URL. The baseline is green `main` at `3a
 - Route same-origin `/media/` through the local development proxy. Check keyboard use, responsive
   light and dark layouts, three locales, errors, successful uploads and removal. Verify existing
   CSP and the first-screen JavaScript budget.
+- The Web PR targets `main` and builds on backend PR #46. Merge #46 first so the Web PR then shows
+  its own changes against `main`.
 
 ## Checklist
 
 - [x] Pin the base to green `main` and record the owner-approved ADR.
 - [x] Backend data, image processing, permissions and tests.
+- [x] Backend review opened in PR #46.
 - [ ] Backend PR CI and merge.
-- [ ] Web controls, translations, checks and PR CI.
+- [x] Web controls, translations and local checks.
+- [ ] Web PR CI and merge.

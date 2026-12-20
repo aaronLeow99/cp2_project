@@ -117,3 +117,70 @@ export function useSaveHomeArea() {
     },
   });
 }
+
+export type ProfileImage = "avatar" | "banner";
+const imagePaths = {
+  avatar: "/api/v1/users/me/avatar",
+  banner: "/api/v1/users/me/banner",
+} as const;
+
+function profileImagesKey(account: string | undefined) {
+  return privateKey(account, "profile-images");
+}
+
+export function useProfileImages() {
+  const session = useSession().data;
+  const username = session?.username;
+  return useQuery({
+    queryKey: profileImagesKey(session?.id),
+    enabled: Boolean(username),
+    queryFn: async ({ signal }) => {
+      if (!username) throw new AppError("settings:images.loadFailed");
+      const { data } = await api.GET("/api/v1/users/{username}", {
+        params: { path: { username } },
+        signal,
+      });
+      if (!data) throw new AppError("settings:images.loadFailed");
+      return { avatar: data.avatar_url ?? null, banner: data.banner_url ?? null };
+    },
+  });
+}
+
+export function useChangeProfileImage(kind: ProfileImage) {
+  const account = useSession().data?.id;
+  const client = useQueryClient();
+  const queryKey = profileImagesKey(account);
+  return useMutation({
+    mutationFn: (file: File | null) =>
+      browserMutation(async (headers) => {
+        if (!isCurrentAccount(client, account)) throw new AppError("settings:images.saveFailed");
+        const path = imagePaths[kind];
+        if (!file) {
+          const { response } = await api.DELETE(path, { headers });
+          if (!response.ok) throw new AppError("settings:images.removeFailed");
+          return null;
+        }
+        const { data, response } = await api.POST(path, {
+          headers,
+          body: { file: "upload" },
+          bodySerializer: () => {
+            const form = new FormData();
+            form.set("file", file, "upload");
+            return form;
+          },
+        });
+        if (response.status === 413) throw new AppError("settings:images.tooLarge");
+        if (response.status === 415) throw new AppError("settings:images.unsupported");
+        if (!data) throw new AppError("settings:images.saveFailed");
+        return data.url;
+      }),
+    onSuccess: async (url) => {
+      await client.cancelQueries({ queryKey });
+      if (!isCurrentAccount(client, account)) return;
+      client.setQueryData<Record<ProfileImage, string | null>>(queryKey, (images) =>
+        images ? { ...images, [kind]: url } : undefined,
+      );
+      void client.invalidateQueries({ queryKey });
+    },
+  });
+}

@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 const proxy = {
   "/health": "http://127.0.0.1:8000",
   "/api/v1": "http://127.0.0.1:8000",
+  "/media/": "http://127.0.0.1:8000",
   "/share/": process.env.GATHERX_E2E_SHARE_ORIGIN ?? "http://127.0.0.1:8000",
   "/ws/": { target: "ws://127.0.0.1:8000", ws: true },
 };
