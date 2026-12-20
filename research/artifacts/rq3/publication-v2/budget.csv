@@ -1,0 +1,16 @@
+balance_weight_tenths,method,candidate_evaluations,stop_reason,runs
+7,snake,1,other,360
+7,ga_snake,15680,generation_cap,1800
+7,ga_unseeded,15680,generation_cap,1800
+7,random_budget,15680,evaluation_cap,1800
+7,hill_climb,15680,evaluation_cap,1800
+5,snake,1,other,360
+5,ga_snake,15680,generation_cap,1800
+5,ga_unseeded,15680,generation_cap,1800
+5,random_budget,15680,evaluation_cap,1800
+5,hill_climb,15680,evaluation_cap,1800
+9,snake,1,other,360
+9,ga_snake,15680,generation_cap,1800
+9,ga_unseeded,15680,generation_cap,1800
+9,random_budget,15680,evaluation_cap,1800
+9,hill_climb,15680,evaluation_cap,1800

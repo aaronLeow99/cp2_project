@@ -281,7 +281,8 @@ Phase 6 Research offline (SIDE)
 - T-6.04 LR, LightGBM, CatBoost, calibration, export ([plan](docs/plans/t-6.04.md)): blocked on the RQ2 evidence decision
 - T-6.05 Poisson-binomial DP with oracle: todo (module exists in `ml/stats`)
 - T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): done, merged in PR #54
-- T-6.07 CP-SAT benchmark, multi-seed, manifest ([plan](docs/plans/t-6.07.md)): review
+- T-6.07 CP-SAT benchmark, multi-seed, manifest ([plan](docs/plans/t-6.07.md)): done, merged in PR #55
+- T-6.07 stronger RQ3 baselines and sensitivity ([plan](docs/plans/t-6.07-followup.md)): review
 - T-6.08 recommendation scoring, MMR, offline harness: todo
 
 Phase 7 Research online: delivered through W8 (T-7.01 to T-7.07).
@@ -293,7 +294,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-20 | T-W6.06 backend | Attendance badges: migration 0032 (`badge_attendance` ledger, `user_badges`, `notifications.badge_id`), `checkin` queues `attendance.verified` in the verification's transaction (also with an empty list, again on a correction), `badges` reconciles the ledger and awards `badges_v1` once, never revokes, one in-app `badge_awarded` notice; `backfill_badges.py` (repeatable, silent, original time); import contract `badges-same-in-both-arms` (direct and indirect). 678 backend tests | Owner review and merge after CI, then T-W6.02
 2026-12-20 | T-W6.02 | Avatar and banner upload, replacement and deletion with local Storage (0033), bounded decoding and metadata-free WebP. ADR 0023 applies current profile visibility before ETag revalidation. Account settings adds upload, preview and removal in three languages; T-W7.02 tracks account media purging and T-W8.06 tracks production routing. | Backend PR #46, then Web PR
 2026-12-20 | T-W6.03 profile stats | Owner approved the profile plan and backend-first split. Filter non-owner stats to public, ended, verified attendance before aggregation, with coverage for unlisted and invite-only activities. | Merge the privacy fix before starting the Web profile
 2026-12-20 | T-W6.03 Web | Profile header, own Groups, History and accessible SVG Stats, three visibility choices and a common not-found page. The lazy edit dialog uses react-easy-crop with standalone CSS and the existing media writes. | Owner review after CI
@@ -303,4 +303,5 @@ date       | task    | result                                                   
 2026-12-20 | W6 exit | Real-stack badge awards and correction, silent backfill, profile visibility and media revalidation, host name handling, and History repeat actions. W3, W4, W5 and W6 each passed three times in disposable databases. Static entry 209.84 kB gzip. | Owner review and merge after CI, then the Phase 6 research plan
 2026-12-21 | T-6.06 | Locked and verified the independent research environment. Grouping uses an exact shared integer score, random and snake baselines, and both seeded GA variants. Six focused tests, 200 Hypothesis examples and 132 backend unit tests passed. T-6.02 validated the owner's local Kaggle file. | PR #54 review; T-6.07 benchmarking follows
 2026-12-21 | T-6.07 | RQ3 timing and full benchmark complete. Compared both GA initializations on 360 cases and five seeds. All 252 CP-SAT instances proved optimal. Published per-run data, solver gaps, paired improvements, Wilcoxon sensitivity and budget tables, and figures. | Review and merge; T-6.03 and T-6.04 await the RQ2 evidence decision
+2026-12-21 | T-6.07 follow-up | Published version 2 with both budget-matched baselines, balance-loss and density analyses, three weight settings, and one Holm family for the 18 paired F contrasts. | Owner review after CI; T-6.03 and T-6.04 await the RQ2 evidence decision
 ```
