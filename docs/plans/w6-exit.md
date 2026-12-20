@@ -1,6 +1,6 @@
 # W6 exit plan
 
-Status: Approved by the owner. The base is main merge `c7d018f` (PR #52).
+The owner approved this plan. The base is main merge `c7d018f` (PR #52).
 [Main CI](https://github.com/aaronLeow99/cp2_project/actions/runs/50631297144) is green.
 
 ## Goal and scope
@@ -104,3 +104,56 @@ returns the placeholder and the `organiser_hidden` flag in the API for the stran
 - Drop isolated databases, close fixture API and browser processes, clean the W6 test
   media and Redis resources, and run `docker compose stop`. Keep the research datasets
   outside this work. Produce the separate Phase 6 plan after the exit PR merges.
+
+From a shell with the fixture API's disposable database, Redis, media and SMTP environment,
+run each command on a separately migrated database. The mail reader must point at local
+Mailpit. The web server starts from the Playwright configuration.
+
+```sh
+pnpm --filter web exec playwright test --config playwright.real.config.ts --workers=1 --retries=0 e2e-real/w3-core-loop.spec.ts
+pnpm --filter web exec playwright test --config playwright.real.config.ts --workers=1 --retries=0 e2e-real/w4-chat-polls.spec.ts
+pnpm --filter web exec playwright test --config playwright.real.config.ts --workers=1 --retries=0 e2e-real/w5-notifications.spec.ts
+pnpm --filter web exec playwright test --config playwright.real.config.ts --workers=1 --retries=0 e2e-real/w6-profile-badges.spec.ts
+```
+
+## As run
+
+The twelve runs used `81b874e` on Windows with Python 3.14.6, Node 26.14.0,
+pnpm 12.25.1 and Playwright Chromium 1.65.2. FastAPI and the Vite server started
+afresh for each suite invocation. Each run used a newly migrated PostgreSQL
+database, a distinct logical DB on a dedicated Redis instance, a disposable
+media directory and unique Mailpit recipients. Mailpit relay was off. The tested
+code and fixtures are unchanged by the documentation update that records these
+results.
+
+| Run | W3, 1 test | W4, 1 test | W5, 5 tests | W6, 5 tests |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 29.0 s | 78.7 s | 218.7 s | 111.0 s |
+| 2 | 28.1 s | 79.3 s | 217.1 s | 137.3 s |
+| 3 | 28.2 s | 79.1 s | 216.0 s | 126.5 s |
+
+All 36 tests passed across 12 invocations with a single worker and zero retries.
+The Playwright commands took 22 min 29 s total, excluding database and API setup.
+The four normalized W5 records and the five normalized W6 records matched across
+their respective three runs.
+
+- The live run recorded one badge and one in-app notice for the participant, no
+  badge for the host seat and no badge email. Correcting attendance removed the
+  ledger row and kept the award and notice. A further drain found no badge work.
+- The backfill added one badge, then zero, with the original verified timestamp
+  and identical final award and ledger rows. No additional mail or notice arrived.
+- The visibility matrix allowed 4, 2 and 1 viewer roles respectively. The self
+  stats counted 3 verified attendances and the public subset counted 1. Avatar
+  revalidation returned 304 before revocation, 404 to the revoked viewer and
+  304 to the owner with the same ETag.
+- Explore omitted the host text in both visibility states. The stranger's
+  activity detail showed the placeholder and a confirmed member read the host's
+  real sender name in chat. The private profile remained unavailable to the member.
+- History placed upcoming hosted activities first. Join again selected the
+  original category and area. Host again prefilled the owned venue only, allowed
+  a venue change and left payment fields blank for both drafts.
+
+The production static entry measured 209,845 bytes (209.84 kB gzip), a 0-byte
+change from PR #52 and 27.24 kB below the W5 exit baseline. The OpenAPI and
+generated client were regenerated with an empty diff. Local logs and traces
+are under the ignored `frontend/web/screenshots/w6-exit/` directory.
