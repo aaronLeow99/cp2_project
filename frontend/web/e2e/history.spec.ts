@@ -191,6 +191,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
         /Next doubles/,
         /Saturday doubles/,
       ]);
+      await expect(hostPanel.getByRole("link", { name: /Next doubles/ })).toContainText(" · ");
       await shot("hosting");
       await page.getByRole("link", { name: words.host }).click();
       await expect(page).toHaveURL("/create");

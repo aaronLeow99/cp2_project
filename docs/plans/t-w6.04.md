@@ -46,7 +46,7 @@ public API change or behaviour beyond these decisions, record the gap and ask be
 
 ## Verification results
 
-- The static entry measured 209.75 kB gzip, up 0.09 kB from PR #50 and down 27.34 kB from W5
+- The static entry measured 209.74 kB gzip, up 85 bytes from PR #50 and down 27.34 kB from W5
   (computed from the unrounded bytes). The History route measured 2.37 kB gzip. The Create
   route measured 4.75 kB gzip and continues to load on demand.
 - Six focused Chromium cases passed, including Malaysia month boundaries, cursor pagination,

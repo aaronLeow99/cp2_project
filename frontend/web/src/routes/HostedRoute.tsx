@@ -54,7 +54,7 @@ function HostedPeriod({
                 <p className="font-semibold">{item.title}</p>
                 <p className="text-sm text-text-muted">
                   <time dateTime={item.starts_at}>{formatDateTime(item.starts_at, locale)}</time>
-                  {" ? "}
+                  {" · "}
                   {t(`activity:manage.activityStatus.${item.status}`)}
                 </p>
               </Link>
