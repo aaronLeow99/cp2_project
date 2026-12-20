@@ -35,9 +35,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   The static entry is 209.84 kB gzip.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
-- SIDE (research, about 30% of time): RQ3 goes first. The owner approved a separate research
-  environment, a snake-seed ablation and paired inference for the benchmark. The Kaggle v5
-  ingestion check passed. RQ2 modeling waits for a data-source decision.
+- SIDE (research, about 30% of time): Finish T-6.05 using fixed probabilities. RQ3 is
+  paused pending the advisor discussion following the v2 benchmark. The Kaggle v5 ingestion
+  check passed. RQ2 modeling waits for a data-source decision.
 - Frozen: all Android work (`frontend/mobile/`).
 
 ## Decisions
@@ -279,10 +279,11 @@ Phase 6 Research offline (SIDE)
 - T-6.02 Kaggle pipeline validation ([plan](docs/plans/t-6.02.md)): done
 - T-6.03 point-in-time features + leakage tests ([plan](docs/plans/t-6.03.md)): blocked on the RQ2 evidence decision
 - T-6.04 LR, LightGBM, CatBoost, calibration, export ([plan](docs/plans/t-6.04.md)): blocked on the RQ2 evidence decision
-- T-6.05 Poisson-binomial DP with oracle: todo (module exists in `ml/stats`)
+- T-6.05 Poisson-binomial fixed-input verification ([plan](docs/plans/t-6.05.md)): review
 - T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): done, merged in PR #54
 - T-6.07 CP-SAT benchmark, multi-seed, manifest ([plan](docs/plans/t-6.07.md)): done, merged in PR #55
-- T-6.07 stronger RQ3 baselines and sensitivity ([plan](docs/plans/t-6.07-followup.md)): review
+- T-6.07 stronger RQ3 baselines and sensitivity ([plan](docs/plans/t-6.07-followup.md)): done, merged in PR #56
+- T-6.07 memetic GA ([proposal](docs/plans/t-6.07-memetic.md)): blocked pending the advisor discussion and owner decision
 - T-6.08 recommendation scoring, MMR, offline harness: todo
 
 Phase 7 Research online: delivered through W8 (T-7.01 to T-7.07).
@@ -294,7 +295,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-20 | T-W6.02 | Avatar and banner upload, replacement and deletion with local Storage (0033), bounded decoding and metadata-free WebP. ADR 0023 applies current profile visibility before ETag revalidation. Account settings adds upload, preview and removal in three languages; T-W7.02 tracks account media purging and T-W8.06 tracks production routing. | Backend PR #46, then Web PR
 2026-12-20 | T-W6.03 profile stats | Owner approved the profile plan and backend-first split. Filter non-owner stats to public, ended, verified attendance before aggregation, with coverage for unlisted and invite-only activities. | Merge the privacy fix before starting the Web profile
 2026-12-20 | T-W6.03 Web | Profile header, own Groups, History and accessible SVG Stats, three visibility choices and a common not-found page. The lazy edit dialog uses react-easy-crop with standalone CSS and the existing media writes. | Owner review after CI
 2026-12-20 | Translation loading | One locale at startup, namespaces loaded by route and dialog, missing keys fail tests. Static entry 209.66 kB gzip. Cold direct login and signed-in home totals recorded for reference. | Merged in PR #50
@@ -304,4 +304,5 @@ date       | task    | result                                                   
 2026-12-21 | T-6.06 | Locked and verified the independent research environment. Grouping uses an exact shared integer score, random and snake baselines, and both seeded GA variants. Six focused tests, 200 Hypothesis examples and 132 backend unit tests passed. T-6.02 validated the owner's local Kaggle file. | PR #54 review; T-6.07 benchmarking follows
 2026-12-21 | T-6.07 | RQ3 timing and full benchmark complete. Compared both GA initializations on 360 cases and five seeds. All 252 CP-SAT instances proved optimal. Published per-run data, solver gaps, paired improvements, Wilcoxon sensitivity and budget tables, and figures. | Review and merge; T-6.03 and T-6.04 await the RQ2 evidence decision
 2026-12-21 | T-6.07 follow-up | Published version 2 with both budget-matched baselines, balance-loss and density analyses, three weight settings, and one Holm family for the 18 paired F contrasts. | Owner review after CI; T-6.03 and T-6.04 await the RQ2 evidence decision
+2026-12-21 | T-6.05 and RQ3 pause | Verified fixed-input headcount and strict shortfall against exact enumeration for N <= 12. Recorded the memetic proposal and Option A without running any RQ3 experiment. | Review T-6.05 after CI; RQ3 awaits the advisor discussion
 ```
