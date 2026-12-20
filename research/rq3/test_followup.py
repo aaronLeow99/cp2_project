@@ -8,6 +8,8 @@ from gatherx.ml.grouping import Problem, hill_climb, random_search, snake
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from research.rq3.followup_stats import holm
+
 
 class BaselineTests(TestCase):
     @settings(max_examples=50, deadline=None)
@@ -72,3 +74,9 @@ class BaselineTests(TestCase):
         self.assertEqual(trace, oracle)
         self.assertEqual(trace[0][1], first.score.objective)
         self.assertEqual(trace[-1][1], best.score.objective)
+
+    def test_holm_combines_all_weights_and_reserves_empty_contrasts(self):
+        self.assertEqual(
+            holm([0.03, 0.01, None, 0.03, 0.9]),
+            [0.12, 0.05, None, 0.12, 1.0],
+        )
