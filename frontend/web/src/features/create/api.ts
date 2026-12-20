@@ -59,14 +59,19 @@ async function send<T>(request: () => Promise<Answer<T>>): Promise<T> {
   throw new CreateFailure((code && KEYS[code]) || "activity:create.failed", code);
 }
 
-/** The user's venues in an area: created by them or used in an activity they hosted or joined. */
-export function useVenues(user: string, area: string) {
+/** Venue suggestions in an area, optionally restricted to the user's own venues. */
+export function useVenues(user: string, area: string, ownedOnly = false) {
+  const areaKey = venueKeys.area(user, area);
   return useQuery({
-    queryKey: venueKeys.area(user, area),
+    queryKey: ownedOnly ? [...areaKey, "owned"] : areaKey,
     enabled: Boolean(user && area),
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data } = await api.GET("/api/v1/venues", { params: { query: { area_id: area } } });
+    staleTime: ownedOnly ? 0 : 60_000,
+    refetchOnMount: ownedOnly ? "always" : true,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET("/api/v1/venues", {
+        params: { query: { area_id: area, owned_only: ownedOnly || undefined } },
+        signal,
+      });
       if (!data) throw new AppError("activity:create.venuesFailed");
       return data;
     },

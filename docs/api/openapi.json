@@ -11069,6 +11069,18 @@
               "title": "Area Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Only venues created by the caller",
+            "in": "query",
+            "name": "owned_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only venues created by the caller",
+              "title": "Owned Only",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {

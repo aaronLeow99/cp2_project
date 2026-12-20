@@ -656,12 +656,21 @@ _SLUG_PATTERN = re.compile(r"[0-9A-Za-z]{10}")
 
 
 def list_venues(
-    session: Session, user_id: UUID, area_id: UUID, hooks: ActivityRsvpHooks
+    session: Session,
+    user_id: UUID,
+    area_id: UUID,
+    hooks: ActivityRsvpHooks,
+    *,
+    owned_only: bool = False,
 ) -> list[VenueSuggestion]:
     with session.begin():
         if not regions.is_area(session, area_id):
             raise InvalidActivity
-        visible = repository.readable_venues(user_id, hooks.venue_member_activities(user_id))
+        visible = (
+            select(Venue).where(Venue.created_by == user_id)
+            if owned_only
+            else repository.readable_venues(user_id, hooks.venue_member_activities(user_id))
+        )
         rows = session.scalars(
             visible.where(Venue.area_id == area_id).order_by(Venue.name, Venue.id)
         )

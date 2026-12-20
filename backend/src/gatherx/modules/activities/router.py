@@ -109,10 +109,15 @@ venue_errors: dict[int | str, dict[str, object]] = {
 
 @catalog_router.get("/venues", responses=venue_errors)
 def list_venues(
-    area_id: UUID, response: Response, session: SessionDep, user_id: CurrentUserId, hooks: RsvpHooks
+    area_id: UUID,
+    response: Response,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+    owned_only: Annotated[bool, Query(description="Only venues created by the caller")] = False,
 ) -> list[VenueSuggestion]:
     response.headers["Cache-Control"] = "no-store"
-    return service.list_venues(session, user_id, area_id, hooks)
+    return service.list_venues(session, user_id, area_id, hooks, owned_only=owned_only)
 
 
 @catalog_router.post("/venues", responses=venue_errors)

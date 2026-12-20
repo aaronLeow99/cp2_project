@@ -7658,6 +7658,8 @@ export interface operations {
         parameters: {
             query: {
                 area_id: string;
+                /** @description Only venues created by the caller */
+                owned_only?: boolean;
             };
             header?: never;
             path?: never;
