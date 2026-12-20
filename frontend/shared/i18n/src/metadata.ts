@@ -15,6 +15,7 @@ export const namespaces = [
   "common",
   "nav",
   "auth",
+  "badges",
   "status",
   "errors",
   "home",

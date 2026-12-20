@@ -5,6 +5,7 @@ import { Button } from "../components/ui/button";
 import { getActivity, useCategories } from "../features/activities/api";
 import { useSession } from "../features/auth/api";
 import { isCurrentAccount, privateKey } from "../features/auth/session-cache";
+import { useVenues, type Venue } from "../features/create/api";
 import { CreatePage } from "../features/create/components/CreatePage";
 import {
   EMPTY_VALUES,
@@ -61,9 +62,21 @@ function HostAgain({ profile, source }: { profile: Profile; source: string }) {
     activity.viewer?.role === "host" &&
     activity.status !== "draft";
   const activeCategory = categories.data?.some(({ id }) => id === activity?.category_id);
+  const sourceVenue = allowed ? activity.venue : undefined;
+  const sourceArea = sourceVenue?.id ? sourceVenue.area_id : "";
+  const venues = useVenues(profile.id, sourceArea, true);
+  const checkingVenue = Boolean(sourceArea && (venues.isPending || venues.isFetching));
+  const ownedVenue = venues.isSuccess
+    ? venues.data.find(({ id }) => id === sourceVenue?.id)
+    : undefined;
 
   const startFresh = useCallback(
-    (expected: LocalDraft | null, item: NonNullable<typeof activity>, keepCategory: boolean) => {
+    (
+      expected: LocalDraft | null,
+      item: NonNullable<typeof activity>,
+      keepCategory: boolean,
+      venue: Venue | undefined,
+    ) => {
       return withDraftLock(profile.id, async () => {
         if (!mounted.current || !isCurrentAccount(client, profile.id)) return;
         const current = readDraft(profile.id);
@@ -84,6 +97,10 @@ function HostAgain({ profile, source }: { profile: Profile; source: string }) {
             description: item.description ?? "",
             category_id: keepCategory ? item.category_id : "",
             visibility: item.visibility,
+            area_id: venue?.area_id ?? "",
+            venue_id: venue?.id ?? "",
+            venue: venue?.name ?? "",
+            address: venue?.address ?? "",
           },
         };
         writeDraft(profile.id, draft);
@@ -98,13 +115,24 @@ function HostAgain({ profile, source }: { profile: Profile; source: string }) {
   );
 
   useEffect(() => {
-    if (!allowed || !activity || categories.isPending || existing || fallback || failed) return;
-    void startFresh(null, activity, !!activeCategory);
+    if (
+      !allowed ||
+      !activity ||
+      categories.isPending ||
+      checkingVenue ||
+      existing ||
+      fallback ||
+      failed
+    )
+      return;
+    void startFresh(null, activity, !!activeCategory, ownedVenue);
   }, [
     allowed,
     activity,
     activeCategory,
     categories.isPending,
+    checkingVenue,
+    ownedVenue,
     existing,
     fallback,
     failed,
@@ -116,6 +144,7 @@ function HostAgain({ profile, source }: { profile: Profile; source: string }) {
     template.isFetching ||
     template.isPending ||
     categories.isPending ||
+    checkingVenue ||
     (allowed && !existing && !failed)
   ) {
     return <p role="status">{t("common:loading")}</p>;
@@ -142,7 +171,7 @@ function HostAgain({ profile, source }: { profile: Profile; source: string }) {
         {allowed && activity && existing && !locked && (
           <Button
             type="button"
-            onClick={() => void startFresh(existing, activity, !!activeCategory)}
+            onClick={() => void startFresh(existing, activity, !!activeCategory, ownedVenue)}
           >
             {t("activity:create.replaceDraft")}
           </Button>

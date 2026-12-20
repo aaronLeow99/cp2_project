@@ -14,6 +14,7 @@ import { dayKey } from "../../chat/timeline";
 import { useRsvpAction } from "../../rsvp/hooks/useRsvpAction";
 import { openNotification, refreshNotifications, type NotificationItem } from "../api";
 import { kindIcon, useKindLine } from "../kind";
+import { useBadgeLabel } from "../../badges/labels";
 
 /**
  * Accepts the offer an RSVP holds, through the same endpoint and hook as the activity page's bar.
@@ -86,6 +87,8 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
   const locale = matchLocale([i18n.language]);
   const client = useQueryClient();
   const line = useKindLine();
+  const badge = item.kind === "badge_awarded" ? item.badge : undefined;
+  const badgeLabel = useBadgeLabel(Boolean(badge?.category_id));
   const unread = item.read_at === null;
   const isOffer = item.kind === "rsvp_offer";
   const [accepted, setAccepted] = useState(false);
@@ -113,7 +116,9 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className={cn("text-sm break-words", unread && "font-semibold")}>
-            {line(item.kind, item.activity.title)}
+            {badge
+              ? t("notifications:badgeEarned", { badge: badgeLabel(badge.code, badge.category_id) })
+              : line(item.kind, item.activity.title)}
             {unread && <span className="sr-only"> {t("notifications:unread")}</span>}
           </span>
           <span className="text-xs text-text-muted">

@@ -98,3 +98,11 @@ def award(
 
 def badge_by_id(session: Session, ids: Sequence[UUID]) -> dict[UUID, UserBadge]:
     return {row.id: row for row in session.scalars(select(UserBadge).where(UserBadge.id.in_(ids)))}
+
+
+def badges_for_user(session: Session, user_id: UUID) -> Sequence[UserBadge]:
+    return session.scalars(
+        select(UserBadge)
+        .where(UserBadge.user_id == user_id)
+        .order_by(UserBadge.awarded_at, UserBadge.id)
+    ).all()

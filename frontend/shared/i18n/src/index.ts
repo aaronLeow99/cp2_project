@@ -3,6 +3,7 @@
 // awaiting human review are listed in ../review.json.
 import enActivity from "../en/activity.json";
 import enAuth from "../en/auth.json";
+import enBadges from "../en/badges.json";
 import enCalendar from "../en/calendar.json";
 import enCategories from "../en/categories.json";
 import enChat from "../en/chat.json";
@@ -19,6 +20,7 @@ import enSettings from "../en/settings.json";
 import enStatus from "../en/status.json";
 import msActivity from "../ms/activity.json";
 import msAuth from "../ms/auth.json";
+import msBadges from "../ms/badges.json";
 import msCalendar from "../ms/calendar.json";
 import msCategories from "../ms/categories.json";
 import msChat from "../ms/chat.json";
@@ -36,6 +38,7 @@ import msStatus from "../ms/status.json";
 import reviewList from "../review.json";
 import zhActivity from "../zh-CN/activity.json";
 import zhAuth from "../zh-CN/auth.json";
+import zhBadges from "../zh-CN/badges.json";
 import zhCalendar from "../zh-CN/calendar.json";
 import zhCategories from "../zh-CN/categories.json";
 import zhChat from "../zh-CN/chat.json";
@@ -59,6 +62,7 @@ const en = {
   common: enCommon,
   nav: enNav,
   auth: enAuth,
+  badges: enBadges,
   status: enStatus,
   errors: enErrors,
   home: enHome,
@@ -80,6 +84,7 @@ export const resources: Record<Locale, Resources> = {
     common: zhCommon,
     nav: zhNav,
     auth: zhAuth,
+    badges: zhBadges,
     status: zhStatus,
     errors: zhErrors,
     home: zhHome,
@@ -98,6 +103,7 @@ export const resources: Record<Locale, Resources> = {
     common: msCommon,
     nav: msNav,
     auth: msAuth,
+    badges: msBadges,
     status: msStatus,
     errors: msErrors,
     home: msHome,

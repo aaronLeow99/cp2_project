@@ -179,6 +179,40 @@ def test_creator_scoped_venues_do_not_disclose_other_hosts(actors: Actors) -> No
     assert rejected.status_code == 404
 
 
+def test_owned_venue_list_excludes_the_confirmed_participants_foreign_venue(actors: Actors) -> None:
+    client = actors.client
+    created = _create(actors, _draft(actors))
+    original = created["venue"]
+    assert isinstance(original, dict)
+    published = client.post(
+        f"{PATH}/{created['id']}/publish", headers=actors.owner, json={"version": 1}
+    )
+    assert published.status_code == 200, published.text
+    joined = _join(actors, actors.other, created["id"])
+    assert joined.status_code == 201, joined.text
+    assert joined.json()["status"] == "confirmed"
+
+    query = {"area_id": original["area_id"]}
+    path = "/api/v1/venues"
+    own = client.post(
+        path,
+        headers=actors.other,
+        json={**query, "name": actors.venue_name, "address": "My court"},
+    )
+    assert own.status_code == 200, own.text
+    owned = own.json()
+    foreign = {key: original[key] for key in ("id", "area_id", "name", "address")}
+    expected = sorted([owned, foreign], key=lambda venue: venue["id"])
+
+    for params in (query, {**query, "owned_only": "false"}):
+        suggestions = client.get(path, headers=actors.other, params=params)
+        assert suggestions.status_code == 200, suggestions.text
+        assert suggestions.json() == expected
+    suggestions = client.get(path, headers=actors.other, params={**query, "owned_only": "true"})
+    assert suggestions.status_code == 200, suggestions.text
+    assert suggestions.json() == [owned]
+
+
 def test_expired_offer_cannot_authorize_venue_writes(actors: Actors) -> None:
     original = _create(actors, _draft(actors))
     venue = original["venue"]

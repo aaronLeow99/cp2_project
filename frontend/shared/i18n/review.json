@@ -1,6 +1,16 @@
 {
   "_comment": "Keys awaiting human review, as namespace:key. ms_email lists the machine-drafted ms strings of the notification emails (backend/src/gatherx/modules/notifications/templates.py), as kind.part. ms is all machine-drafted; remove a key once a reviewer approves it (T-W7.04). zh-CN is checked by the owner on /dev/ui.",
   "ms": [
+    "badges:title",
+    "badges:empty",
+    "badges:loadFailed",
+    "badges:generic",
+    "badges:first",
+    "badges:total",
+    "badges:category",
+    "badges:categoryFallback",
+    "notifications:badgeEarned",
+    "notifications:kind.badge_awarded",
     "activity:about",
     "activity:bar.accept",
     "activity:bar.cancelled",

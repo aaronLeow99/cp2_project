@@ -6,6 +6,8 @@ const AREA = "00000000-0000-4000-8000-000000000020";
 const HOME = "00000000-0000-4000-8000-000000000021";
 const CATEGORY = "00000000-0000-4000-8000-000000000022";
 const ACCOUNT = "00000000-0000-4000-8000-000000000023";
+const STATE = "00000000-0000-4000-8000-000000000024";
+const VENUE = "00000000-0000-4000-8000-000000000025";
 const draftKey = `gatherx.create.${ACCOUNT}`;
 const now = new Date("2026-12-20T16:15:00Z");
 const old = {
@@ -19,7 +21,7 @@ const old = {
   visibility: "invite_only",
   description: "Bring a racket",
   category_id: CATEGORY,
-  venue: { area_id: AREA, name: "Old arena", address: "Old address" },
+  venue: { id: VENUE, area_id: AREA, name: "Old arena", address: "Old address" },
   fee_minor_units: 800,
   payment_note: "Old payment details",
   viewer: { role: "host", actions: [] },
@@ -45,9 +47,21 @@ const entry = {
   outcome: "attended",
 };
 
-async function stub(page: Page, locale: string, theme: string) {
+async function stub(
+  page: Page,
+  locale: string,
+  theme: string,
+  ownership: "owned" | "missing" | "foreign" = "missing",
+) {
   const operations: string[] = [];
   const browse: URL[] = [];
+  const venueLookups: URL[] = [];
+  const replacement = {
+    ...old.venue,
+    id: "00000000-0000-4000-8000-000000000026",
+    name: "New court",
+    address: "Another address",
+  };
   await useProductionCsp(page);
   await page.clock.setFixedTime(now);
   await page.route("**/api/v1/**", async (route) => {
@@ -87,8 +101,9 @@ async function stub(page: Page, locale: string, theme: string) {
     if (endpoint.endsWith("/regions"))
       return reply({
         items: [
-          { id: AREA, level: "area", name: "Petaling Jaya", parent_id: null },
-          { id: HOME, level: "area", name: "Cheras", parent_id: null },
+          { id: STATE, level: "state", name: "Selangor", parent_id: null },
+          { id: AREA, level: "area", name: "Petaling Jaya", parent_id: STATE },
+          { id: HOME, level: "area", name: "Cheras", parent_id: STATE },
         ],
       });
     if (endpoint.endsWith("/category-prefs")) return reply({ category_ids: [], is_default: true });
@@ -101,12 +116,19 @@ async function stub(page: Page, locale: string, theme: string) {
       browse.push(url);
       return reply({ items: [], next_cursor: null });
     }
+    if (endpoint.endsWith("/venues")) {
+      const ownedOnly = url.searchParams.get("owned_only") === "true";
+      venueLookups.push(url);
+      if (ownership === "owned") return reply([old.venue, replacement]);
+      if (ownership === "foreign" && !ownedOnly) return reply([old.venue, replacement]);
+      return reply([{ ...replacement, name: old.venue.name }]);
+    }
     if (endpoint.endsWith(`/activities/${old.public_slug}`)) return reply(old);
     if (endpoint.endsWith(`/activities/${entry.public_slug}`))
       return reply({ ...old, viewer: { role: "visitor" } });
     return reply({ items: [], unread_count: 0, next_cursor: null });
   });
-  return { operations, browse };
+  return { operations, browse, venueLookups, replacement };
 }
 
 const copy = {
@@ -215,6 +237,40 @@ for (const locale of ["zh-CN", "ms"] as const) {
       await expectNoCspViolations(page);
     });
   }
+}
+
+for (const ownership of ["owned", "missing", "foreign"] as const) {
+  test(`Host again checks the original venue by ID when it is ${ownership}`, async ({ page }) => {
+    const backend = await stub(page, "en", "light", ownership);
+    await page.goto(`/create?from=${old.public_slug}`);
+    await expect(page).toHaveURL("/create");
+    const venue = page.getByLabel("Venue name", { exact: true });
+    const address = page.getByRole("textbox", { name: "Address", exact: true });
+    const expected = ownership === "owned" ? old.venue : undefined;
+    await expect(venue).toHaveValue(expected?.name ?? "");
+    await expect(address).toHaveValue(expected?.address ?? "");
+    expect(backend.venueLookups[0]?.searchParams.get("owned_only")).toBe("true");
+    expect(backend.venueLookups[0]?.searchParams.get("area_id")).toBe(AREA);
+    const savedValues = () =>
+      page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "{}").values, draftKey);
+    expect(await savedValues()).toMatchObject({
+      area_id: expected?.area_id ?? "",
+      venue_id: expected?.id ?? "",
+      paid: false,
+      fee: "",
+      payment_note: "",
+    });
+    if (expected) {
+      await expect(
+        page.locator(`#create-venues option[value="${backend.replacement.name}"]`),
+      ).toBeAttached();
+      await venue.fill(backend.replacement.name);
+      await expect(address).toHaveValue(backend.replacement.address);
+      await expect.poll(savedValues).toMatchObject({ venue_id: backend.replacement.id });
+    }
+    expect(backend.operations).toEqual([]);
+    await expectNoCspViolations(page);
+  });
 }
 
 test("a repeat protects the current draft and rejects another host's source", async ({ page }) => {

@@ -82,7 +82,7 @@ export const routes: RouteObject[] = [
       {
         path: "/u/:username",
         element: translatedRoute(
-          ["profile", "categories"],
+          ["profile", "categories", "badges"],
           async () => (await import("../routes/ProfileRoute")).ProfileRoute,
         ),
       },
@@ -148,7 +148,7 @@ export const routes: RouteObject[] = [
                   {
                     path: "/notifications",
                     element: translatedRoute(
-                      ["notifications", "chat", "activity"],
+                      ["notifications", "chat", "activity", "categories", "badges"],
                       async () => (await import("../routes/NotificationsRoute")).NotificationsRoute,
                     ),
                   },
