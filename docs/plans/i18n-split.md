@@ -39,10 +39,11 @@ show one cold load per locale. The arrival time of background scripts can move t
 | zh-CN | 3.03 kB | 275.42 kB | 231.12 kB |
 | ms | 2.63 kB | 274.98 kB | 230.43 kB |
 
-Both direct-route totals exceed the 225 kB reporting threshold. Login also loads the shared
+The 225 kB reporting threshold applies only to the static entry. Login also loads the shared
 form and validation chunks. The signed-in home waits for the account preference before
 requesting the public pack, even when the browser prefers English and has no saved cache.
 
-[Chinese slow-network home](i18n-split/slow-home-zh-CN.png) and
-[Malay slow-network home](i18n-split/slow-home-ms.png) use a synthetic signed-in account. A
-DOM observer checks for untranslated keys and English fallback during the load sequence.
+The Chinese and Malay slow-network screenshots use a synthetic signed-in account. Local copies
+are in the git-ignored `frontend/web/screenshots/i18n-split/slow-home-zh-CN.png` and
+`frontend/web/screenshots/i18n-split/slow-home-ms.png`. A DOM observer checks for untranslated
+keys and English fallback during the load sequence.

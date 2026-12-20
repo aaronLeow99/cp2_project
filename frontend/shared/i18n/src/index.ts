@@ -9,6 +9,7 @@ import enChat from "../en/chat.json";
 import enCommon from "../en/common.json";
 import enErrors from "../en/errors.json";
 import enExplore from "../en/explore.json";
+import enHistory from "../en/history.json";
 import enHome from "../en/home.json";
 import enNav from "../en/nav.json";
 import enNotifications from "../en/notifications.json";
@@ -24,6 +25,7 @@ import msChat from "../ms/chat.json";
 import msCommon from "../ms/common.json";
 import msErrors from "../ms/errors.json";
 import msExplore from "../ms/explore.json";
+import msHistory from "../ms/history.json";
 import msHome from "../ms/home.json";
 import msNav from "../ms/nav.json";
 import msNotifications from "../ms/notifications.json";
@@ -40,6 +42,7 @@ import zhChat from "../zh-CN/chat.json";
 import zhCommon from "../zh-CN/common.json";
 import zhErrors from "../zh-CN/errors.json";
 import zhExplore from "../zh-CN/explore.json";
+import zhHistory from "../zh-CN/history.json";
 import zhHome from "../zh-CN/home.json";
 import zhNav from "../zh-CN/nav.json";
 import zhNotifications from "../zh-CN/notifications.json";
@@ -59,6 +62,7 @@ const en = {
   status: enStatus,
   errors: enErrors,
   home: enHome,
+  history: enHistory,
   categories: enCategories,
   onboarding: enOnboarding,
   activity: enActivity,
@@ -79,6 +83,7 @@ export const resources: Record<Locale, Resources> = {
     status: zhStatus,
     errors: zhErrors,
     home: zhHome,
+    history: zhHistory,
     categories: zhCategories,
     onboarding: zhOnboarding,
     activity: zhActivity,
@@ -96,6 +101,7 @@ export const resources: Record<Locale, Resources> = {
     status: msStatus,
     errors: msErrors,
     home: msHome,
+    history: msHistory,
     categories: msCategories,
     onboarding: msOnboarding,
     activity: msActivity,

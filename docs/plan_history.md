@@ -236,3 +236,5 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 - 2026-12-19 | T-W5.03 PR 2 | Per-activity choices, defaults in Notification settings and a paginated Reminders tab in three languages; 236.15 kB initial JS gzip | Backend merge, then web merge
 
 - 2026-12-19 | T-W5.04 | Personal calendar and exports in three locales. 240.76 kB initial JS gzip and 84.61 kB calendar JS gzip. Production CSP passes on eight routes and an RSVP toast after fixing Sonner stylesheet injection and Zod's eval probe. 16 calendar screenshots and one toast screenshot. | Owner review and merge after CI
+
+- 2026-12-19 | W5 exit plan | PR #39 merged with green main CI. Recorded the real-stack plan, initial bundle attribution, the owner's offer confirmation decision and the Zod CSP fix in T-W7.05. | Owner approval to implement and run the W5 exit

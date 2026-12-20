@@ -40,7 +40,13 @@ const PANEL =
  * beside them from 1024 px (a Preview sheet below that), and a review before publishing. The
  * form is kept on the device as the host types; one action creates the draft and publishes it.
  */
-export function CreatePage({ profile }: { profile: Profile }) {
+export function CreatePage({
+  profile,
+  initialDraft,
+}: {
+  profile: Profile;
+  initialDraft?: LocalDraft;
+}) {
   const { t } = useAppTranslation();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -48,7 +54,7 @@ export function CreatePage({ profile }: { profile: Profile }) {
   const verified = profile.email_verified;
   const categories = useCategories();
   const regions = useRegions();
-  const [stored, setStored] = useState<LocalDraft | null>(() => readDraft(user));
+  const [stored, setStored] = useState<LocalDraft | null>(() => initialDraft ?? readDraft(user));
   const [draftId, setDraftId] = useState(() => stored?.draftId ?? crypto.randomUUID());
   const [review, setReview] = useState(false);
   const [preview, setPreview] = useState(false);

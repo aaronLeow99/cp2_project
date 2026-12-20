@@ -1,0 +1,243 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { expectNoCspViolations, useProductionCsp } from "./production-csp";
+
+const AREA = "00000000-0000-4000-8000-000000000020";
+const HOME = "00000000-0000-4000-8000-000000000021";
+const CATEGORY = "00000000-0000-4000-8000-000000000022";
+const ACCOUNT = "00000000-0000-4000-8000-000000000023";
+const draftKey = `gatherx.create.${ACCOUNT}`;
+const now = new Date("2026-12-20T16:15:00Z");
+const old = {
+  id: "old",
+  public_slug: "OldGame001",
+  title: "Saturday doubles",
+  starts_at: "2026-12-10T09:00:00Z",
+  ends_at: "2026-12-10T11:00:00Z",
+  status: "completed",
+  organiser_id: ACCOUNT,
+  visibility: "invite_only",
+  description: "Bring a racket",
+  category_id: CATEGORY,
+  venue: { area_id: AREA, name: "Old arena", address: "Old address" },
+  fee_minor_units: 800,
+  payment_note: "Old payment details",
+  viewer: { role: "host", actions: [] },
+};
+const future = {
+  ...old,
+  id: "next",
+  title: "Next doubles",
+  public_slug: "NextGame01",
+  starts_at: "2026-12-22T09:00:00Z",
+  ends_at: "2026-12-22T11:00:00Z",
+  status: "published",
+};
+const entry = {
+  activity_id: "joined",
+  public_slug: "JoinedGame",
+  title: "Night training",
+  starts_at: "2026-11-30T16:05:00Z",
+  ends_at: "2026-11-30T17:00:00Z",
+  category_id: CATEGORY,
+  area_name: "Petaling Jaya",
+  status: "completed",
+  outcome: "attended",
+};
+
+async function stub(page: Page, locale: string, theme: string) {
+  const operations: string[] = [];
+  const browse: URL[] = [];
+  await useProductionCsp(page);
+  await page.clock.setFixedTime(now);
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const endpoint = url.pathname;
+    if (request.method() !== "GET") operations.push(request.method());
+    const reply = (json: unknown) => route.fulfill({ json });
+    if (endpoint.endsWith("/users/me"))
+      return reply({
+        id: ACCOUNT,
+        username: "amira",
+        display_name: "Amira",
+        email: "amira@example.com",
+        email_verified: true,
+        home_area_id: HOME,
+        roles: ["participant"],
+        interests: [],
+        consents: [],
+      });
+    if (endpoint.endsWith("/users/me/settings")) return reply({ theme, locale });
+    if (endpoint.endsWith("/users/amira/history")) {
+      return reply(
+        url.searchParams.has("cursor")
+          ? { items: [entry], next_cursor: null }
+          : {
+              items: [
+                { ...entry, activity_id: "removed", title: "Weekend practice", outcome: "removed" },
+                { ...entry, activity_id: old.id, title: old.title, outcome: "hosted" },
+              ],
+              next_cursor: "next-page",
+            },
+      );
+    }
+    if (endpoint.endsWith("/categories"))
+      return reply({ items: [{ id: CATEGORY, code: "badminton", name: "Badminton" }] });
+    if (endpoint.endsWith("/regions"))
+      return reply({
+        items: [
+          { id: AREA, level: "area", name: "Petaling Jaya", parent_id: null },
+          { id: HOME, level: "area", name: "Cheras", parent_id: null },
+        ],
+      });
+    if (endpoint.endsWith("/category-prefs")) return reply({ category_ids: [], is_default: true });
+    if (endpoint.endsWith("/activities")) {
+      if (url.searchParams.get("mine") === "true")
+        return reply({
+          items: url.searchParams.has("from_at") ? [future] : [old],
+          next_cursor: null,
+        });
+      browse.push(url);
+      return reply({ items: [], next_cursor: null });
+    }
+    if (endpoint.endsWith(`/activities/${old.public_slug}`)) return reply(old);
+    if (endpoint.endsWith(`/activities/${entry.public_slug}`))
+      return reply({ ...old, viewer: { role: "visitor" } });
+    return reply({ items: [], unread_count: 0, next_cursor: null });
+  });
+  return { operations, browse };
+}
+
+const copy = {
+  "zh-CN": {
+    history: "历史",
+    hosting: "主办",
+    filter: "结果",
+    attended: "已出席",
+    more: "加载更多",
+    join: "再次参加",
+    host: "再次主办",
+    title: "活动名称",
+    date: "日期",
+    venue: "场地名称",
+  },
+  ms: {
+    history: "Sejarah",
+    hosting: "Anjuran",
+    filter: "Keputusan",
+    attended: "Hadir",
+    more: "Muatkan lagi",
+    join: "Sertai lagi",
+    host: "Anjur lagi",
+    title: "Nama aktiviti",
+    date: "Tarikh",
+    venue: "Nama tempat",
+  },
+} as const;
+
+for (const locale of ["zh-CN", "ms"] as const) {
+  for (const width of [390, 1440]) {
+    test(`history, hosting and repeat actions in ${locale} at ${width}px`, async ({
+      page,
+    }, info) => {
+      const words = copy[locale];
+      const backend = await stub(page, locale, width === 390 ? "dark" : "light");
+      if (locale === "ms" && width === 390) {
+        await page.route(`**/api/v1/activities/${entry.public_slug}`, (route) =>
+          route.fulfill({ status: 404, json: {} }),
+        );
+      }
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/history");
+      await expect(page.getByRole("heading", { name: words.history, level: 1 })).toBeVisible();
+      await expect(page.getByText(old.title)).toHaveCount(0);
+      await page.getByLabel(words.filter).selectOption("attended");
+      await expect(page.getByText("Weekend practice")).toHaveCount(0);
+      await page.getByRole("button", { name: words.more }).click();
+      await expect(page.getByRole("link", { name: entry.title })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+        locale === "zh-CN" ? "2026年12月" : "Disember 2026",
+      );
+      const shot = (name: string) =>
+        process.env.SCREENSHOTS
+          ? page.screenshot({ path: info.outputPath(`history-${locale}-${width}-${name}.png`) })
+          : undefined;
+      await shot("participation");
+      const axe = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      expect(axe.violations.map(({ id }) => id)).toEqual([]);
+      await page.getByRole("button", { name: words.join }).click();
+      await expect(page).toHaveURL(`/explore?cat=badminton&area=${AREA}`);
+      await expect
+        .poll(() =>
+          backend.browse.some(
+            ({ searchParams }) =>
+              searchParams.get("area_id") === AREA && searchParams.get("category_id") === CATEGORY,
+          ),
+        )
+        .toBe(true);
+      await page.goBack();
+      await expect(page).toHaveURL("/history?outcome=attended");
+      const hosting = page.getByRole("tab", { name: words.hosting });
+      await hosting.focus();
+      await hosting.press("Enter");
+      await expect(page).toHaveURL("/history?filter=hosting");
+      await page.goto("/hosted");
+      await expect(page).toHaveURL("/history?filter=hosting");
+      const hostPanel = page.getByRole("tabpanel", { name: words.hosting });
+      await expect(hostPanel.getByRole("link").filter({ hasText: /doubles/ })).toHaveText([
+        /Next doubles/,
+        /Saturday doubles/,
+      ]);
+      await shot("hosting");
+      await page.getByRole("link", { name: words.host }).click();
+      await expect(page).toHaveURL("/create");
+      await expect(page.getByLabel(words.title)).toHaveValue(old.title);
+      await expect(page.getByLabel(words.date, { exact: true })).toHaveValue("");
+      await expect(page.getByLabel(words.venue, { exact: true })).toHaveValue("");
+      const draft = await page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key) ?? "{}"),
+        draftKey,
+      );
+      expect(draft.values).toMatchObject({
+        visibility: "invite_only",
+        description: old.description,
+        category_id: CATEGORY,
+        address: "",
+        payment_note: "",
+        gear_items: [],
+      });
+      expect(backend.operations).toEqual([]);
+      await shot("draft");
+      await expectNoCspViolations(page);
+    });
+  }
+}
+
+test("a repeat protects the current draft and rejects another host's source", async ({ page }) => {
+  await stub(page, "en", "light");
+  await page.goto(`/create?from=${old.public_slug}`);
+  await expect(page).toHaveURL("/create");
+  const title = page.getByLabel("Activity name", { exact: true });
+  await title.fill("Draft I want to keep");
+  await expect
+    .poll(() => page.evaluate((key) => localStorage.getItem(key), draftKey))
+    .toContain("Draft I want to keep");
+  await page.goto(`/create?from=${entry.public_slug}`);
+  await expect(page.getByRole("alert")).toHaveText("This activity cannot be used as a template.");
+  await page.getByRole("link", { name: "Open Create" }).click();
+  await expect(title).toHaveValue("Draft I want to keep");
+  await page.goto(`/create?from=${old.public_slug}`);
+  await expect(page.getByText(/You have an existing draft/)).toBeVisible();
+  await page.getByRole("button", { name: "Replace draft" }).click();
+  await expect(title).toHaveValue(old.title);
+  await page.evaluate((key) => {
+    const existing = JSON.parse(localStorage.getItem(key) ?? "{}");
+    localStorage.setItem(key, JSON.stringify({ ...existing, pending: true }));
+  }, draftKey);
+  await page.goto(`/create?from=${old.public_slug}`);
+  await expect(page.getByText(/Finish or recover the existing submission/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replace draft" })).toHaveCount(0);
+});

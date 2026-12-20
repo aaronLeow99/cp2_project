@@ -178,7 +178,12 @@
     "noDrafts": "Tiada draf dengan nama ini ditemui.",
     "resume": "Guna draf ini",
     "createAnyway": "Cipta draf baharu",
-    "draftStarts": "Mula {{when}}"
+    "draftStarts": "Mula {{when}}",
+    "templateUnavailable": "Aktiviti ini tidak boleh digunakan sebagai templat.",
+    "templateLocked": "Selesaikan atau pulihkan penghantaran sedia ada sebelum memulakan draf baharu.",
+    "templateConflict": "Anda ada draf sedia ada. Kekalkan draf itu atau gantikannya dengan draf baharu berdasarkan aktiviti ini.",
+    "continueDraft": "Buka halaman cipta",
+    "replaceDraft": "Ganti draf"
   },
   "manage": {
     "hosted": "Aktiviti anjuran saya",

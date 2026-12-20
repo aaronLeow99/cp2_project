@@ -1,0 +1,13 @@
+{
+  "participation": "Penyertaan",
+  "hosting": "Anjuran",
+  "outcomeFilter": "Keputusan",
+  "allOutcomes": "Semua keputusan",
+  "joinAgain": "Sertai lagi",
+  "hostAgain": "Anjur lagi",
+  "notStarted": "Belum bermula",
+  "earlier": "Aktiviti terdahulu",
+  "noParticipation": "Tiada aktiviti sepadan dengan penapis sejarah ini.",
+  "loadFailed": "Sejarah tidak dapat dimuatkan.",
+  "joinAgainFailed": "Kategori dan kawasan aktiviti ini tidak dapat ditemui."
+}

@@ -178,7 +178,12 @@
     "noDrafts": "No draft with this name was found.",
     "resume": "Use this draft",
     "createAnyway": "Create a new draft",
-    "draftStarts": "Starts {{when}}"
+    "draftStarts": "Starts {{when}}",
+    "templateUnavailable": "This activity cannot be used as a template.",
+    "templateLocked": "Finish or recover the existing submission before starting a new draft.",
+    "templateConflict": "You have an existing draft. Keep it, or replace it with a fresh draft based on this activity.",
+    "continueDraft": "Open Create",
+    "replaceDraft": "Replace draft"
   },
   "manage": {
     "hosted": "My hosted activities",
