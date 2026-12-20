@@ -20,6 +20,25 @@
     "saved": "Home area saved.",
     "none": "Not set"
   },
+  "images": {
+    "title": "Profile images",
+    "avatar": "Avatar",
+    "banner": "Banner",
+    "chooseAvatar": "Choose avatar",
+    "chooseBanner": "Choose banner",
+    "uploadAvatar": "Upload avatar",
+    "uploadBanner": "Upload banner",
+    "removeAvatar": "Remove avatar",
+    "removeBanner": "Remove banner",
+    "hint": "JPEG, PNG or WebP. Up to {{limit}} MiB.",
+    "tooLarge": "The image exceeds the file size or pixel limit.",
+    "unsupported": "Choose a readable JPEG, PNG or WebP image.",
+    "loadFailed": "Could not load your profile images.",
+    "saveFailed": "Could not upload the image. Try again.",
+    "removeFailed": "Could not remove the image. Try again.",
+    "saved": "Image saved.",
+    "removed": "Image removed."
+  },
   "appearance": {
     "intro": "Quiet surfaces, clear content.",
     "theme": "Theme",

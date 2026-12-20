@@ -20,6 +20,25 @@
     "saved": "Kawasan utama disimpan.",
     "none": "Belum ditetapkan"
   },
+  "images": {
+    "title": "Imej profil",
+    "avatar": "Avatar",
+    "banner": "Sepanduk",
+    "chooseAvatar": "Pilih avatar",
+    "chooseBanner": "Pilih sepanduk",
+    "uploadAvatar": "Muat naik avatar",
+    "uploadBanner": "Muat naik sepanduk",
+    "removeAvatar": "Buang avatar",
+    "removeBanner": "Buang sepanduk",
+    "hint": "JPEG, PNG atau WebP. Sehingga {{limit}} MiB.",
+    "tooLarge": "Imej melebihi had saiz fail atau piksel.",
+    "unsupported": "Pilih imej JPEG, PNG atau WebP yang boleh dibaca.",
+    "loadFailed": "Imej profil anda tidak dapat dimuatkan.",
+    "saveFailed": "Imej gagal dimuat naik. Cuba lagi.",
+    "removeFailed": "Imej gagal dibuang. Cuba lagi.",
+    "saved": "Imej disimpan.",
+    "removed": "Imej dibuang."
+  },
   "appearance": {
     "intro": "Permukaan tenang, kandungan jelas.",
     "theme": "Tema",

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { expectNoCspViolations, useProductionCsp } from "./production-csp";
 
 /*
  * Settings (T-W1.07) with a mocked backend (page.route): theme and language saved to
@@ -57,6 +58,9 @@ async function mockBackend(page: Page, saved: Saved = { locale: null, theme: "sy
     }
     return route.fulfill({ json: me });
   });
+  await page.route("**/api/v1/users/ada", (route) =>
+    route.fulfill({ json: { avatar_url: null, banner_url: null } }),
+  );
   await page.route("**/api/v1/users/me/settings", async (route) => {
     if (route.request().method() === "PATCH") {
       const body = route.request().postDataJSON() as Partial<Saved>;
@@ -87,6 +91,110 @@ async function mockBackend(page: Page, saved: Saved = { locale: null, theme: "sy
     }),
   );
   return calls;
+}
+
+const webp = Buffer.from(
+  "UklGRkQAAABXRUJQVlA4IDgAAADwAgCdASoeAAoAPm0skUWkIqGYBABABsSgC7LoAAkUQAD+7tPfxbFIbmf/ppH/Gkf8aR8sLWAAAA==",
+  "base64",
+);
+
+for (const variant of [
+  {
+    locale: "zh-CN",
+    width: 375,
+    theme: "dark",
+    label: "头像",
+    choose: "选择头像",
+    upload: "上传头像",
+    remove: "移除头像",
+    saved: "图片已保存。",
+    removed: "图片已移除。",
+    rejected: "请选择可读取的 JPEG、PNG 或 WebP 图片。",
+    kind: "avatar",
+  },
+  {
+    locale: "ms",
+    width: 1440,
+    theme: "light",
+    label: "Sepanduk",
+    choose: "Pilih sepanduk",
+    upload: "Muat naik sepanduk",
+    remove: "Buang sepanduk",
+    saved: "Imej disimpan.",
+    removed: "Imej dibuang.",
+    rejected: "Pilih imej JPEG, PNG atau WebP yang boleh dibaca.",
+    kind: "banner",
+  },
+]) {
+  test(`profile media works with the production CSP in ${variant.locale} at ${variant.width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: variant.width, height: 1100 });
+    await useProductionCsp(page);
+    await mockBackend(page, { locale: variant.locale, theme: variant.theme });
+    await watchTheme(page, { locale: variant.locale, theme: variant.theme });
+    const url = `/media/${variant.kind}/00000000-0000-4000-8000-000000000003.webp`;
+    let current: string | null = null;
+    let uploads = 0;
+    await page.route("**/api/v1/users/ada", (route) =>
+      route.fulfill({ json: { [`${variant.kind}_url`]: current } }),
+    );
+    await page.route(`**${url}`, (route) =>
+      route.fulfill({ contentType: "image/webp", body: webp }),
+    );
+    await page.route(`**/api/v1/users/me/${variant.kind}`, (route) => {
+      const request = route.request();
+      expect(request.headers()["x-csrf-token"]).toBe("e2e");
+      if (request.method() === "DELETE") {
+        current = null;
+        return route.fulfill({ status: 204 });
+      }
+      expect(request.method()).toBe("POST");
+      expect(request.headers()["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
+      expect(request.postDataBuffer()?.includes(webp)).toBe(true);
+      expect(request.postData()).toContain('name="file"; filename="upload"');
+      uploads++;
+      if (uploads === 1) return route.fulfill({ status: 415, json: { error: { code: "X" } } });
+      current = url;
+      return route.fulfill({ json: { url } });
+    });
+
+    await page.goto("/settings/account");
+    await expect(page.locator("html")).toHaveAttribute("lang", variant.locale);
+    await expect(page.locator("html")).toHaveClass(
+      variant.theme === "dark" ? /dark/ : /^(?!.*dark)/,
+    );
+    const upload = page.getByRole("button", { name: variant.upload });
+    const image = page.getByRole("img", { name: variant.label });
+    await expect(upload).toBeDisabled();
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: variant.choose }).press("Enter");
+    await (await chooser).setFiles({ name: "original.webp", mimeType: "image/webp", buffer: webp });
+    await expect(image).toHaveAttribute("src", /^blob:/);
+    await expect
+      .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+      .toBe(30);
+    await upload.focus();
+    await upload.press("Enter");
+    await expect(page.getByRole("alert")).toHaveText(variant.rejected);
+    await upload.press("Enter");
+    await expect(page.getByText(variant.saved)).toBeVisible();
+    await expect(image).toHaveAttribute("src", url);
+    await expect
+      .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
+      .toBe(30);
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(results.violations).toEqual([]);
+    await expectNoCspViolations(page);
+    if (process.env.SCREENSHOTS === "1")
+      await page.screenshot({
+        path: info.outputPath(`profile-media-${variant.locale}.png`),
+        fullPage: true,
+      });
+    await page.getByRole("button", { name: variant.remove }).click();
+    await expect(page.getByText(variant.removed)).toBeVisible();
+    await expect(image).toHaveCount(0);
+  });
 }
 
 /**

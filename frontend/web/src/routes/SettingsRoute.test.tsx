@@ -50,6 +50,7 @@ function backend({
   let me = profile;
   server.use(
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
+    http.get("*/api/v1/users/ada", () => HttpResponse.json({ avatar_url: null, banner_url: null })),
     http.get("*/api/v1/users/me/settings", () => HttpResponse.json(current)),
     http.patch("*/api/v1/users/me/settings", async ({ request }) => {
       const body = (await request.json()) as Partial<Saved>;
@@ -122,6 +123,54 @@ describe("SettingsRoute", () => {
     localStorage.clear();
     document.documentElement.classList.remove("dark");
     initI18n("en");
+  });
+
+  it("previews a selected avatar and removes the saved image with CSRF", async () => {
+    backend();
+    const uploaded = "/media/avatar/fixture.webp";
+    let avatar: string | null = uploaded;
+    server.use(
+      http.get("*/api/v1/users/ada", () => HttpResponse.json({ avatar_url: avatar })),
+      http.delete("*/api/v1/users/me/avatar", ({ request }) => {
+        if (request.headers.get("X-CSRF-Token") !== CSRF)
+          return new HttpResponse(null, { status: 403 });
+        avatar = null;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage("/settings/account");
+    const input = await screen.findByLabelText("Avatar");
+    expect(screen.getByRole("img", { name: "Avatar" })).toHaveAttribute("src", uploaded);
+    await user.upload(input, new File(["photo"], "personal-name.png", { type: "image/png" }));
+    expect(screen.getByRole("img", { name: "Avatar" }).getAttribute("src")).toMatch(/^blob:/);
+    await user.click(screen.getByRole("button", { name: "Remove avatar" }));
+    expect(await screen.findByText("Image removed.")).toBeVisible();
+    expect(screen.queryByRole("img", { name: "Avatar" })).not.toBeInTheDocument();
+  });
+
+  it("blocks an oversized selection while preserving the saved image", async () => {
+    backend();
+    const uploaded = "/media/banner/fixture.webp";
+    let requests = 0;
+    server.use(
+      http.get("*/api/v1/users/ada", () => HttpResponse.json({ banner_url: uploaded })),
+      http.post("*/api/v1/users/me/banner", () => {
+        requests++;
+        return new HttpResponse(null, { status: 415 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage("/settings/account");
+    const input = await screen.findByLabelText("Banner");
+    await user.upload(
+      input,
+      new File([new ArrayBuffer(2 * 1024 * 1024 + 1)], "large.png", { type: "image/png" }),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("exceeds the file size or pixel limit");
+    expect(screen.getByRole("button", { name: "Upload banner" })).toBeDisabled();
+    expect(screen.getByRole("img", { name: "Banner" })).toHaveAttribute("src", uploaded);
+    expect(requests).toBe(0);
   });
 
   it("lists the four sections on phone, with no section open", async () => {
@@ -301,7 +350,7 @@ describe("SettingsRoute", () => {
     );
     expect(calls.profile).toEqual([{ home_area_id: CHERAS }]);
     expect(screen.getByText("Kuala Lumpur · Cheras")).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent("Home area saved.");
+    expect(screen.getByText("Home area saved.")).toHaveAttribute("role", "status");
     expect(screen.getByRole("button", { name: "Change Home area" })).toHaveFocus();
   });
 

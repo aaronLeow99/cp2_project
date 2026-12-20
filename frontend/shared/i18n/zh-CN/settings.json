@@ -20,6 +20,25 @@
     "saved": "常住地区已保存。",
     "none": "未设置"
   },
+  "images": {
+    "title": "个人资料图片",
+    "avatar": "头像",
+    "banner": "横幅",
+    "chooseAvatar": "选择头像",
+    "chooseBanner": "选择横幅",
+    "uploadAvatar": "上传头像",
+    "uploadBanner": "上传横幅",
+    "removeAvatar": "移除头像",
+    "removeBanner": "移除横幅",
+    "hint": "支持 JPEG、PNG 和 WebP，最大 {{limit}} MiB。",
+    "tooLarge": "图片超出文件大小或像素限制。",
+    "unsupported": "请选择可读取的 JPEG、PNG 或 WebP 图片。",
+    "loadFailed": "无法加载个人资料图片。",
+    "saveFailed": "图片上传失败，请重试。",
+    "removeFailed": "图片移除失败，请重试。",
+    "saved": "图片已保存。",
+    "removed": "图片已移除。"
+  },
   "appearance": {
     "intro": "安静的背景，清晰的内容。",
     "theme": "主题",

@@ -22,7 +22,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   runs, Zod off the first screen at 237.08 kB gzip; PR #42: journey 6, the calendar cross-check).
   [T-W6.01 profile API](docs/plans/t-w6.01.md) is done (PRs #43 and #44); the W6 week plan is in
   the roadmap. [T-W6.06 attendance badges](docs/plans/t-w6.06.md) backend merged in PR #45.
-  [T-W6.02 profile images](docs/plans/t-w6.02.md) backend is in review.
+  [T-W6.02 profile images](docs/plans/t-w6.02.md) backend and Web are in review. Merge backend PR #46 first.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -194,7 +194,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 done | W4 exit done
 W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 done | T-W5.04 done | W5 exit done
-W6 profile      T-W6.01 done | T-W6.02 backend review | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 backend merged
+W6 profile      T-W6.01 done | T-W6.02 review | T-W6.03 todo | T-W6.04 todo | T-W6.05 todo | T-W6.06 backend merged
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      frozen until W8 done (rebuild from finished web)
@@ -291,5 +291,5 @@ date       | task    | result                                                   
 2026-12-19 | T-W6.01 PR 1 | Profile API: `GET /users/{username}`, `/stats`, `/history` by `profile_visibility` (new `profiles` module; hidden, unknown and deactivated give one 404), show-up rate for the owner only, `profile_visibility` in settings; the host's name is the placeholder `Host` only for people outside the activity (`organiser_hidden`), chat and rosters keep real names. 636 backend tests | Merged in PR #43, then PR 2 (web)
 2026-12-19 | T-W6.01 PR 2 | Web: a host who keeps their name private shows as "Host (name kept private)" on the activity page (`organiser_hidden`), in en, zh-CN and ms; the Explore and chat views are unchanged. 632 Web unit tests, 237.13 kB gzip | Merged in PR #44, then T-W6.06 backend half
 2026-12-20 | T-W6.06 backend | Attendance badges: migration 0032 (`badge_attendance` ledger, `user_badges`, `notifications.badge_id`), `checkin` queues `attendance.verified` in the verification's transaction (also with an empty list, again on a correction), `badges` reconciles the ledger and awards `badges_v1` once, never revokes, one in-app `badge_awarded` notice; `backfill_badges.py` (repeatable, silent, original time); import contract `badges-same-in-both-arms` (direct and indirect). 678 backend tests | Owner review and merge after CI, then T-W6.02
-2026-12-20 | T-W6.02 backend | Avatar and banner upload, replacement and deletion with local Storage (0033), bounded decoding and metadata-free WebP. ADR 0023 applies current profile visibility before ETag revalidation. T-W7.02 tracks account media purging and T-W8.06 tracks production media routing. | Backend review, then Web PR
+2026-12-20 | T-W6.02 | Avatar and banner upload, replacement and deletion with local Storage (0033), bounded decoding and metadata-free WebP. ADR 0023 applies current profile visibility before ETag revalidation. Account settings adds upload, preview and removal in three languages; T-W7.02 tracks account media purging and T-W8.06 tracks production routing. | Backend PR #46, then Web PR
 ```
