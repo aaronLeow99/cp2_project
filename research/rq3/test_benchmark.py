@@ -7,7 +7,7 @@ import numpy as np
 
 from gatherx.ml.grouping import Problem
 from research.rq3.benchmark import run_case
-from research.rq3.cases import all_cases, timing_cases
+from research.rq3.cases import Case, all_cases, timing_cases
 from research.rq3.exact import EXACT_MAX_PLAYERS, solve
 from research.rq3.report import wilcoxon_effect
 
@@ -41,6 +41,12 @@ class BenchmarkTests(TestCase):
         self.assertEqual(test["w"], 2.5)
         self.assertTrue(isclose(test["rank_biserial"], 0.5))
         self.assertIsNone(wilcoxon_effect(np.zeros(5))["p"])
+
+    def test_optimal_bound_uses_the_integer_certificate(self) -> None:
+        # The solver's floating bound for this case is 615.9999999999995.
+        reference = solve(Case(4, 2, "bimodal", 0, 1004).problem())
+        self.assertEqual(reference.status, "OPTIMAL")
+        self.assertEqual(reference.bound, 616)
 
     def test_run_case_keeps_both_variants_and_equal_random_budget(self) -> None:
         with patch("research.rq3.benchmark.EVALUATION_CAP", 90):

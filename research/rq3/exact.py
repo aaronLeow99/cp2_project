@@ -67,6 +67,7 @@ def solve(problem: Problem) -> Reference:
     label = solver.status_name(status)
     if status in (cp_model.MODEL_INVALID, cp_model.INFEASIBLE):
         raise RuntimeError(f"Valid grouping instance returned {label}")
+    # A timeout exposes a floating-point lower bound. Round down conservatively.
     bound = max(0, floor(solver.best_objective_bound))
     if status == cp_model.UNKNOWN:
         return Reference(label, bound, None)
@@ -77,8 +78,11 @@ def solve(problem: Problem) -> Reference:
         for team in range(problem.team_count)
     )
     score = problem.score(teams)
-    if score.objective != solver.value(objective) or bound > score.objective:
+    if score.objective != solver.value(objective):
         raise RuntimeError("CP-SAT and the common objective disagree")
-    if status == cp_model.OPTIMAL and bound != score.objective:
-        raise RuntimeError("Optimal solver status did not provide a matching objective bound")
+    if status == cp_model.OPTIMAL:
+        # The integer variable is exact. The floating-point bound can sit one ULP below it.
+        bound = score.objective
+    elif bound > score.objective:
+        raise RuntimeError("CP-SAT lower bound exceeds its feasible objective")
     return Reference(label, bound, Grouping(teams, score))
