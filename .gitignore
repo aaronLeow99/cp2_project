@@ -10,6 +10,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.local-media/
 .expo/
 /frontend/mobile/android/
 /frontend/mobile/ios/

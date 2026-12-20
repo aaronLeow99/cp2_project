@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from gatherx.modules.activities import service as activities
 from gatherx.modules.checkin import service as checkin
 from gatherx.modules.checkin.schemas import CurrentLabel
+from gatherx.modules.media import service as media
+from gatherx.modules.media.exceptions import MediaNotFound
 from gatherx.modules.profiles.exceptions import InvalidHistoryCursor, ProfileNotFound
 from gatherx.modules.profiles.schemas import (
     CategoryCount,
@@ -25,7 +27,7 @@ from gatherx.modules.regions import service as regions
 from gatherx.modules.rsvp import service as rsvps
 from gatherx.modules.rsvp.schemas import Booking, RsvpStatus
 from gatherx.modules.users import service as users
-from gatherx.modules.users.schemas import ProfileVisibility
+from gatherx.modules.users.schemas import ProfileMediaKind, ProfileVisibility
 
 # Malaysia has no daylight saving: a fixed offset is the calendar day people see.
 _MYT = timezone(timedelta(hours=8))
@@ -81,11 +83,31 @@ def get_profile(session: Session, viewer: UUID | None, username: str) -> Profile
             username=subject.username,
             display_name=subject.display_name,
             bio=subject.bio,
+            avatar_url=media.media_url(ProfileMediaKind.AVATAR, subject.avatar_media_id),
+            banner_url=media.media_url(ProfileMediaKind.BANNER, subject.banner_media_id),
             member_since=subject.created_at,
             home_area_name=area,
             relation=relation,
             profile_visibility=subject.visibility if relation == ProfileRelation.SELF else None,
         )
+
+
+def get_media(
+    session: Session, viewer: UUID | None, kind: ProfileMediaKind, file_id: UUID
+) -> bytes:
+    with session.begin():
+        owner = media.owner_id(session, kind, file_id)
+        subject = users.find_profile_subject_by_id(session, owner) if owner is not None else None
+        if subject is None or not _may_open(
+            subject.visibility, _relation(session, viewer, subject)
+        ):
+            raise MediaNotFound
+        active = (
+            subject.avatar_media_id if kind is ProfileMediaKind.AVATAR else subject.banner_media_id
+        )
+        if active != file_id:
+            raise MediaNotFound
+    return media.read(kind, file_id)
 
 
 def get_stats(session: Session, viewer: UUID | None, username: str) -> ProfileStats:

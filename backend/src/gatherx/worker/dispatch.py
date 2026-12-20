@@ -12,8 +12,10 @@ from gatherx.modules.badges.schemas import AttendanceVerified
 from gatherx.modules.chat import service as chat_service
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.gear import service as gear_service
+from gatherx.modules.media import service as media_service
 from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.rsvp import service as rsvp_service
+from gatherx.modules.users.schemas import ProfileMediaKind
 from gatherx.outbox.repository import Claim, Queue
 from gatherx.outbox.service import dispatch, purge_old_work
 
@@ -109,6 +111,11 @@ def _chat_notice(claim: Claim) -> None:
 
 
 def _activity_event(claim: Claim) -> None:
+    if claim.kind == media_service.DELETE_EVENT:
+        media_service.delete_file(
+            ProfileMediaKind(str(claim.payload["kind"])), UUID(str(claim.payload["file_id"]))
+        )
+        return
     if claim.kind == "chat.system_message":
         # The composer queues its own chat.message_created; this request is not published.
         _chat_notice(claim)

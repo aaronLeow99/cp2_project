@@ -1,0 +1,29 @@
+from uuid import UUID
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from gatherx.modules.media.models import MediaFile
+from gatherx.modules.users.schemas import ProfileMediaKind
+
+
+def insert(session: Session, file: MediaFile) -> None:
+    session.add(file)
+    session.flush()
+
+
+def owner_id(session: Session, kind: ProfileMediaKind, file_id: UUID) -> UUID | None:
+    return session.scalar(
+        select(MediaFile.owner_id).where(MediaFile.id == file_id, MediaFile.kind == kind)
+    )
+
+
+def remove(session: Session, owner: UUID, kind: ProfileMediaKind, file_id: UUID) -> bool:
+    return (
+        session.scalar(
+            delete(MediaFile)
+            .where(MediaFile.id == file_id, MediaFile.owner_id == owner, MediaFile.kind == kind)
+            .returning(MediaFile.id)
+        )
+        is not None
+    )
