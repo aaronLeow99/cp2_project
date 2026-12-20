@@ -1,5 +1,12 @@
 # GatherX research
 
+## Offline environment
+
+The independent research project pins its packages in `research/pyproject.toml` and
+`research/uv.lock`. From the repository root, verify the locked environment with
+`uv run --project research --locked python -m research.smoke`. Backend dependencies
+and the application image do not include these packages.
+
 ## Generate synthetic data
 
 Run from the repository root with the existing Python 3.14 environment.
@@ -41,8 +48,12 @@ With the source CSV in the ignored research directory, run the validator from
 the repository root.
 
 ```shell
-uv run --project backend --locked python -m research.pipelines.validate_kaggle_noshow research/data/kaggle/noshowappointments/v5/KaggleV2-May-2016.csv
+uv run --project backend --locked python -m research.pipelines.validate_kaggle_noshow research/data/KaggleV2-May-2016.csv
 ```
+
+The owner confirmed the v5 source file at `research/data/KaggleV2-May-2016.csv`.
+Its SHA-256 is `9132d3e7d0246617df9041d3764f20ad6f08e7b0d9f0997fa254fc5e52eda27d`.
+The raw data path is ignored by Git.
 
 The JSON report contains the input checksum, accepted and rejected row counts,
 label counts, date range, and same-day and advance booking counts. It excludes

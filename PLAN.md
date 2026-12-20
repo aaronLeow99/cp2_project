@@ -31,11 +31,13 @@ Status board for GatherX. Agents read it at session start and update it at task 
   privacy fix merged in PR #48. [Route and locale translation loading](docs/plans/i18n-split.md)
   merged in PR #50. [T-W6.04 History](docs/plans/t-w6.04.md) merged in PR #51.
   [T-W6.06 badge wall and notices](docs/plans/t-w6.06-web.md) merged in PR #52.
-  The [W6 exit](docs/plans/w6-exit.md) is in review. Plan offline research after it merges.
+  The [W6 exit](docs/plans/w6-exit.md) merged in PR #53.
   The static entry is 209.84 kB gzip.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
-- SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
+- SIDE (research, about 30% of time): RQ3 goes first. The owner approved a separate research
+  environment, a snake-seed ablation and paired inference for the benchmark. The Kaggle v5
+  ingestion check passed. RQ2 modeling waits for a data-source decision.
 - Frozen: all Android work (`frontend/mobile/`).
 
 ## Decisions
@@ -200,7 +202,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 done | W4 exit done
 W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 done | T-W5.04 done | W5 exit done
-W6 profile      T-W6.01 done | T-W6.02 done | T-W6.03 done | T-W6.04 done | T-W6.06 done | W6 exit review
+W6 profile      T-W6.01 done | T-W6.02 done | T-W6.03 done | T-W6.04 done | T-W6.06 done | W6 exit done
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      frozen until W8 done (rebuild from finished web)
@@ -274,11 +276,11 @@ Phase 5 Attendance and notifications
 
 Phase 6 Research offline (SIDE)
 - T-6.01 synthetic generator ([plan](docs/plans/t-6.01.md)): review
-- T-6.02 Kaggle pipeline validation ([plan](docs/plans/t-6.02.md)): blocked, waits dataset approval
-- T-6.03 point-in-time features + leakage tests (execplan: yes): todo
-- T-6.04 LR, LightGBM, CatBoost, calibration, export: todo
+- T-6.02 Kaggle pipeline validation ([plan](docs/plans/t-6.02.md)): done
+- T-6.03 point-in-time features + leakage tests ([plan](docs/plans/t-6.03.md)): blocked on the RQ2 evidence decision
+- T-6.04 LR, LightGBM, CatBoost, calibration, export ([plan](docs/plans/t-6.04.md)): blocked on the RQ2 evidence decision
 - T-6.05 Poisson-binomial DP with oracle: todo (module exists in `ml/stats`)
-- T-6.06 grouping objective, random, snake, GA, property tests (execplan: yes): todo
+- T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): in_progress
 - T-6.07 CP-SAT benchmark, multi-seed, manifest: todo
 - T-6.08 recommendation scoring, MMR, offline harness: todo
 
