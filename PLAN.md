@@ -280,7 +280,7 @@ Phase 6 Research offline (SIDE)
 - T-6.03 point-in-time features + leakage tests ([plan](docs/plans/t-6.03.md)): blocked on the RQ2 evidence decision
 - T-6.04 LR, LightGBM, CatBoost, calibration, export ([plan](docs/plans/t-6.04.md)): blocked on the RQ2 evidence decision
 - T-6.05 Poisson-binomial DP with oracle: todo (module exists in `ml/stats`)
-- T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): review in PR #54
+- T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): done, merged in PR #54
 - T-6.07 CP-SAT benchmark, multi-seed, manifest ([plan](docs/plans/t-6.07.md)): review
 - T-6.08 recommendation scoring, MMR, offline harness: todo
 
@@ -302,5 +302,5 @@ date       | task    | result                                                   
 2026-12-20 | T-W6.06 web | Earned badges follow profile visibility. The badge wall and inbox notice are available in three locales. Host again matches the source venue against `GET /venues?owned_only=true`; payment stays blank. Static entry 209.84 kB gzip. T-W6.05 moved to Backlog for offline research. | Merged in PR #52, then W6 exit
 2026-12-20 | W6 exit | Real-stack badge awards and correction, silent backfill, profile visibility and media revalidation, host name handling, and History repeat actions. W3, W4, W5 and W6 each passed three times in disposable databases. Static entry 209.84 kB gzip. | Owner review and merge after CI, then the Phase 6 research plan
 2026-12-21 | T-6.06 | Locked and verified the independent research environment. Grouping uses an exact shared integer score, random and snake baselines, and both seeded GA variants. Six focused tests, 200 Hypothesis examples and 132 backend unit tests passed. T-6.02 validated the owner's local Kaggle file. | PR #54 review; T-6.07 benchmarking follows
-2026-12-21 | T-6.07 | RQ3 timing and full benchmark complete. Compared both GA initializations on 360 cases and five seeds. All 252 CP-SAT instances proved optimal. Reported paired bootstrap intervals, Wilcoxon statistics, effect sizes and plots. | Review and merge; T-6.03 and T-6.04 await the RQ2 evidence decision
+2026-12-21 | T-6.07 | RQ3 timing and full benchmark complete. Compared both GA initializations on 360 cases and five seeds. All 252 CP-SAT instances proved optimal. Published per-run data, solver gaps, paired improvements, Wilcoxon sensitivity and budget tables, and figures. | Review and merge; T-6.03 and T-6.04 await the RQ2 evidence decision
 ```

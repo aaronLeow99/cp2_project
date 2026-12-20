@@ -8,15 +8,23 @@ from pathlib import Path
 from statistics import median
 
 import numpy as np
+from matplotlib import rc_context
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from scipy.stats import PermutationMethod, rankdata, wilcoxon
 
+from research.rq3.audit import (
+    GA,
+    METHODS,
+    budget_summary,
+    exact_gaps,
+    representative,
+    summarize_gaps,
+)
 from research.rq3.cases import ALGORITHM_SEEDS, Case
 from research.rq3.exact import EXACT_MAX_PLAYERS, SOLVER_SEED
 
-GA = ("ga_snake", "ga_unseeded")
-METHODS = ("random", "snake", *GA, "random_budget", "cp_sat")
+PERMUTATIONS = 9_999
 LABELS = {
     "random": "Random draw",
     "snake": "Snake",
@@ -49,13 +57,25 @@ def wilcoxon_effect(differences: np.ndarray) -> dict:
     nonzero = differences[differences != 0]
     ties = len(differences) - len(nonzero)
     if not len(nonzero):
-        return {"ties": ties, "nonzero": 0, "w": None, "p": None, "rank_biserial": None}
+        return {
+            "ties": ties,
+            "nonzero": 0,
+            "w": None,
+            "p": None,
+            "permutation_floor_reached": False,
+            "normal_z": None,
+            "normal_p": None,
+            "rank_biserial": None,
+        }
     ranks = rankdata(abs(nonzero))
     signed = wilcoxon(
         nonzero,
         zero_method="wilcox",
         alternative="two-sided",
-        method=PermutationMethod(n_resamples=9_999, rng=np.random.default_rng(42)),
+        method=PermutationMethod(n_resamples=PERMUTATIONS, rng=np.random.default_rng(42)),
+    )
+    normal = wilcoxon(
+        nonzero, zero_method="wilcox", alternative="two-sided", method="asymptotic", correction=True
     )
     effect = np.sum(ranks * np.sign(nonzero)) / np.sum(ranks)
     return {
@@ -63,11 +83,36 @@ def wilcoxon_effect(differences: np.ndarray) -> dict:
         "nonzero": len(nonzero),
         "w": float(signed.statistic),
         "p": float(signed.pvalue),
+        "permutation_floor_reached": 2 ** len(nonzero) > PERMUTATIONS
+        and float(signed.pvalue) == 2 / (PERMUTATIONS + 1),
+        "normal_z": float(normal.zstatistic),
+        "normal_p": float(normal.pvalue),
         "rank_biserial": float(effect),
     }
 
 
-def paired_results(cases: list[Case], improvements: dict[str, list[float]]) -> list[dict]:
+def paired_case(result: dict, method: str) -> dict:
+    baseline = next(row for row in result["runs"] if row["method"] == "snake")
+    selected = representative([row for row in result["runs"] if row["method"] == method])
+    delta = baseline["objective"] - selected["objective"]
+    return {
+        "case": result["case"],
+        "method": method,
+        "representative_seed": selected["seed"],
+        "snake_f": baseline["objective"] / result["objective_scale"],
+        "ga_f": selected["objective"] / result["objective_scale"],
+        "f_improvement": delta / result["objective_scale"],
+        "relative_improvement_pct": 100 * delta / baseline["objective"]
+        if baseline["objective"]
+        else None,
+        "balance_improvement": (baseline["spread"] - selected["spread"])
+        / result["balance_denominator"],
+        "repetition_improvement": (baseline["repeated"] - selected["repeated"])
+        / max(1, result["pair_count"]),
+    }
+
+
+def paired_results(cases: list[Case], paired: dict[str, list[dict]]) -> list[dict]:
     strata = defaultdict(list)
     for index, case in enumerate(cases):
         strata[case.n, case.k, case.regime, case.density].append(index)
@@ -80,16 +125,32 @@ def paired_results(cases: list[Case], improvements: dict[str, list[float]]) -> l
         axis=1,
     )
     rows = []
-    for method, values in improvements.items():
-        differences = np.asarray(values).round(12)
-        low, high = np.percentile(np.median(differences[sampled], axis=1), [2.5, 97.5])
+    for method, values in paired.items():
+        differences = np.asarray([row["f_improvement"] for row in values]).round(12)
+        components = {}
+        for field in ("f_improvement", "balance_improvement", "repetition_improvement"):
+            component = np.asarray([row[field] for row in values]).round(12)
+            low, high = np.percentile(np.median(component[sampled], axis=1), [2.5, 97.5])
+            components.update(
+                {
+                    f"{field}_median": np.median(component),
+                    f"{field}_ci_low": low,
+                    f"{field}_ci_high": high,
+                }
+            )
+        relative = [
+            row["relative_improvement_pct"]
+            for row in values
+            if row["relative_improvement_pct"] is not None
+        ]
         rows.append(
             {
                 "method": method,
                 "instances": len(values),
-                "median_improvement": float(np.median(differences)),
-                "ci_low": low,
-                "ci_high": high,
+                **components,
+                "median_relative_improvement_pct": median(relative) if relative else None,
+                "relative_n": len(relative),
+                "relative_undefined_zero_snake": len(values) - len(relative),
                 "wins": int(sum(differences > 0)),
                 "losses": int(sum(differences < 0)),
                 **wilcoxon_effect(differences),
@@ -104,7 +165,15 @@ def paired_results(cases: list[Case], improvements: dict[str, list[float]]) -> l
     return rows
 
 
-def summaries(results: list[dict], cases: list[Case]) -> list[dict]:
+def summaries(
+    results: list[dict], cases: list[Case], paired: dict[str, list[dict]], effects: list[dict]
+) -> list[dict]:
+    relative = {
+        (row["case"], method): row["relative_improvement_pct"]
+        for method, pairs in paired.items()
+        for row in pairs
+    }
+    all_effects = {row["method"]: row for row in effects}
     rows = []
     for n in ("all", *sorted({case.n for case in cases})):
         block = [result for result, case in zip(results, cases) if n == "all" or case.n == n]
@@ -122,6 +191,9 @@ def summaries(results: list[dict], cases: list[Case]) -> list[dict]:
                 continue
             f = np.asarray([median(row["f"] for row in instance) for instance in selected])
             runtimes = [row["runtime_ms"] for instance in selected for row in instance]
+            improvement = [relative.get((result["case"], method)) for result in block]
+            defined = [value for value in improvement if value is not None]
+            effect = all_effects.get(method, {}) if n == "all" else {}
             rows.append(
                 {
                     "players": n,
@@ -131,6 +203,13 @@ def summaries(results: list[dict], cases: list[Case]) -> list[dict]:
                     "median_f": np.median(f),
                     "f_q1": np.percentile(f, 25),
                     "f_q3": np.percentile(f, 75),
+                    "median_relative_improvement_pct": median(defined) if defined else None,
+                    "relative_n": len(defined) if method in GA else None,
+                    **{
+                        f"{component}_{part}": effect.get(f"{component}_{part}")
+                        for component in ("balance_improvement", "repetition_improvement")
+                        for part in ("median", "ci_low", "ci_high")
+                    },
                     "median_balance": median(
                         median(row["balance"] for row in instance) for instance in selected
                     ),
@@ -200,10 +279,12 @@ def checkpoints(results: list[dict]) -> list[dict]:
     return rows
 
 
-def save(figure: Figure, directory: Path, name: str) -> None:
+def save(figure: Figure, directory: Path, name: str, formats: tuple[str, ...]) -> None:
     FigureCanvasAgg(figure)
-    figure.savefig(directory / f"{name}.svg", bbox_inches="tight")
-    figure.savefig(directory / f"{name}.pdf", bbox_inches="tight")
+    with rc_context({"svg.hashsalt": "gatherx-rq3"}):
+        for suffix in formats:
+            metadata = {"Date": None} if suffix == "svg" else {"CreationDate": None}
+            figure.savefig(directory / f"{name}.{suffix}", bbox_inches="tight", metadata=metadata)
 
 
 def plots(
@@ -213,6 +294,7 @@ def plots(
     summary: list[dict],
     curves: list[dict],
     improvements: dict[str, list[float]],
+    formats: tuple[str, ...],
 ) -> None:
     figure = Figure(figsize=(7, 4), layout="constrained")
     axis = figure.subplots()
@@ -229,7 +311,7 @@ def plots(
         xlabel="Objective evaluations", ylabel="Best F (lower is better)", title="GA convergence"
     )
     axis.legend()
-    save(figure, directory, "convergence")
+    save(figure, directory, "convergence", formats)
 
     figure = Figure(figsize=(9, 4), layout="constrained")
     panels = figure.subplots(1, 2, sharey=True)
@@ -243,7 +325,7 @@ def plots(
         axis.axhline(0, color="0.4", linestyle="--")
         axis.set(xlabel="Prior-pair density target", title=LABELS[method])
     panels[0].set_ylabel("Paired F improvement over snake")
-    save(figure, directory, "paired-improvement")
+    save(figure, directory, "paired-improvement", formats)
 
     figure = Figure(figsize=(7, 4), layout="constrained")
     axis = figure.subplots()
@@ -263,7 +345,7 @@ def plots(
         title="Runtime and objective by roster size",
     )
     axis.legend(fontsize=8)
-    save(figure, directory, "runtime-objective")
+    save(figure, directory, "runtime-objective", formats)
 
     figure = Figure(figsize=(8, 4), layout="constrained")
     axis = figure.subplots()
@@ -288,13 +370,21 @@ def plots(
         xlabel="Absolute predicted win probability difference from 0.5",
         title="Two-team balance under the frozen OpenSkill model",
     )
-    save(figure, directory, "predicted-win-imbalance")
+    save(figure, directory, "predicted-win-imbalance", formats)
 
 
-def export(directory: Path, cases: list[Case], results: list[dict]) -> None:
+def export(
+    directory: Path,
+    cases: list[Case],
+    results: list[dict],
+    *,
+    evaluation_cap: int = 16_000,
+    generation_cap: int = 200,
+    formats: tuple[str, ...] = ("svg", "pdf"),
+) -> None:
     if len(cases) != 360 or len({result["case"] for result in results}) != len(cases):
         raise RuntimeError("Benchmark data coverage is incomplete")
-    improvements: dict[str, list[float]] = {method: [] for method in GA}
+    paired: dict[str, list[dict]] = {method: [] for method in GA}
     for case, result in zip(cases, results, strict=True):
         if result["case"] != case.id:
             raise RuntimeError("Benchmark output does not match its case snapshot")
@@ -321,15 +411,11 @@ def export(directory: Path, cases: list[Case], results: list[dict]) -> None:
                 row["objective"],
             ):
                 raise RuntimeError("Saved grouping does not reproduce its score")
-        baseline = next(row for row in result["runs"] if row["method"] == "snake")
         for method in GA:
-            runs = [row for row in result["runs"] if row["method"] == method]
-            if [row["seed"] for row in runs] != list(ALGORITHM_SEEDS):
-                raise RuntimeError("GA seed coverage is incomplete")
-            difference = baseline["objective"] - median(row["objective"] for row in runs)
-            improvements[method].append(difference / result["objective_scale"])
+            paired[method].append(paired_case(result, method))
 
-    summary = summaries(results, cases)
+    effects = paired_results(cases, paired)
+    summary = summaries(results, cases, paired, effects)
     reference = solver_rows(results, cases)
     if len(reference) != 252:
         raise RuntimeError("Expected 252 CP-SAT attempts")
@@ -355,13 +441,14 @@ def export(directory: Path, cases: list[Case], results: list[dict]) -> None:
     )
     write_csv(directory / "summary.csv", summary)
     write_csv(directory / "solver.csv", reference)
-    write_csv(directory / "paired.csv", paired_results(cases, improvements))
-    write_csv(
-        directory / "case-paired.csv",
-        [
-            {"case": case.id, **{method: values[index] for method, values in improvements.items()}}
-            for index, case in enumerate(cases)
-        ],
-    )
+    write_csv(directory / "paired.csv", effects)
+    write_csv(directory / "case-paired.csv", (row for rows in paired.values() for row in rows))
+    gaps = exact_gaps(results, cases)
+    write_csv(directory / "solver-gaps.csv", gaps)
+    write_csv(directory / "solver-gap-summary.csv", summarize_gaps(gaps))
+    write_csv(directory / "budget.csv", budget_summary(results, evaluation_cap, generation_cap))
     write_csv(directory / "convergence.csv", curves)
-    plots(directory, cases, results, summary, curves, improvements)
+    improvements = {
+        method: [row["f_improvement"] for row in rows] for method, rows in paired.items()
+    }
+    plots(directory, cases, results, summary, curves, improvements, formats)
