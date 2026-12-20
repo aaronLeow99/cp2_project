@@ -66,6 +66,10 @@ export const routes: RouteObject[] = [
           Component: (await import("../routes/ActivityRoute")).ActivityEntryRoute,
         }),
       },
+      {
+        path: "/u/:username",
+        lazy: async () => ({ Component: (await import("../routes/ProfileRoute")).ProfileRoute }),
+      },
       // Signed-in pages; the app itself only after onboarding (T-W1.06).
       {
         element: <RequireAuth />,

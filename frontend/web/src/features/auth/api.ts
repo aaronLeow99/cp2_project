@@ -19,7 +19,7 @@ export { restoreSession, type Profile } from "../../lib/api";
 /** The signed-in profile, shared by the guards, the shell and the sign-in page. */
 
 /** The signed-in profile, or null when signed out (refreshes the session once if needed). */
-export function useSession() {
+export function useSession(enabled = true) {
   const client = useQueryClient();
   return useQuery({
     queryKey: sessionKeys.session,
@@ -33,6 +33,7 @@ export function useSession() {
       return profile;
     },
     staleTime: 60_000,
+    enabled,
   });
 }
 

@@ -25,17 +25,33 @@ export function DialogOverlay({
 type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> & {
   /** Accessible name of the close button (translated by the caller). */
   closeLabel: string;
+  /** Use the caller's stylesheet for scroll locking under a strict CSP. */
+  cssScrollLock?: boolean;
 };
 
 /**
  * Centred dialog in dense glass; it scales from the centre (there is no trigger origin to use).
  * Esc and the close button close it and focus returns to the trigger.
  */
-export function DialogContent({ className, children, closeLabel, ...props }: DialogContentProps) {
+export function DialogContent({
+  className,
+  children,
+  closeLabel,
+  cssScrollLock = false,
+  ...props
+}: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay />
+      {cssScrollLock ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-auto fixed inset-0 z-50 animate-fade-in bg-overlay"
+        />
+      ) : (
+        <DialogOverlay />
+      )}
       <DialogPrimitive.Content
+        data-css-scroll-lock={cssScrollLock ? "" : undefined}
         className={cn(
           "glass-strong fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl p-6 text-text shadow-float data-[state=closed]:animate-zoom-out data-[state=open]:animate-zoom-in",
           className,

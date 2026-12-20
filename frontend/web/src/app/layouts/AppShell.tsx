@@ -88,6 +88,9 @@ const BAR = [byKey("forYou"), byKey("explore"), CREATE, byKey("chat"), byKey("no
 /** Phone account drawer: the destinations the bottom bar leaves out. */
 const DRAWER = [byKey("profile"), byKey("history"), byKey("calendar"), byKey("settings")];
 
+const profilePath = (username?: string | null) =>
+  username ? `/u/${encodeURIComponent(username)}` : undefined;
+
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 // Rail: icon only, label in a tooltip. Sidebar: icon and label in a pill row.
 const SIDE_ITEM = cn(
@@ -212,7 +215,7 @@ function SidebarCreateButton() {
   );
 }
 
-/** Profile (no page yet) and Sign out, under the account card or the rail avatar. */
+/** Profile and Sign out, under the account card or the rail avatar. */
 function AccountMenu({ name, email, username, onSignOut, signingOut }: AccountProps) {
   const { t } = useAppTranslation();
   const navigate = useNavigate();
@@ -251,10 +254,16 @@ function AccountMenu({ name, email, username, onSignOut, signingOut }: AccountPr
           asChild
           icon={User}
           label={t("nav:profile")}
-          value={t("common:comingSoon")}
+          value={username ? undefined : t("common:comingSoon")}
           chevron
         >
-          <DropdownMenuRowItem disabled />
+          <DropdownMenuRowItem
+            disabled={!username}
+            onSelect={() => {
+              const to = profilePath(username);
+              if (to) void navigate(to);
+            }}
+          />
         </ListRow>
         <ListRow asChild icon={CalendarCheck} label={t("activity:manage.hosted")} chevron>
           <DropdownMenuRowItem onSelect={() => void navigate("/hosted")} />
@@ -281,7 +290,7 @@ type AccountProps = {
 };
 
 /** Phone account drawer from the top-left avatar (X style). */
-function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
+function AccountDrawer({ name, email, username, onSignOut, signingOut }: AccountProps) {
   const { t } = useAppTranslation();
   const [open, setOpen] = useState(false);
   return (
@@ -304,10 +313,11 @@ function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
           <ListRow asChild icon={CalendarCheck} label={t("activity:manage.hosted")} chevron>
             <Link to="/hosted" onClick={() => setOpen(false)} />
           </ListRow>
-          {DRAWER.map((item) =>
-            item.to ? (
+          {DRAWER.map((item) => {
+            const to = item.key === "profile" ? profilePath(username) : item.to;
+            return to ? (
               <ListRow key={item.key} asChild icon={item.icon} label={t(`nav:${item.key}`)} chevron>
-                <Link to={item.to} onClick={() => setOpen(false)} />
+                <Link to={to} onClick={() => setOpen(false)} />
               </ListRow>
             ) : (
               <ListRow
@@ -318,8 +328,8 @@ function AccountDrawer({ name, email, onSignOut, signingOut }: AccountProps) {
                 chevron
                 disabled
               />
-            ),
-          )}
+            );
+          })}
         </ListGroup>
         <ListGroup className="mt-auto">
           <ListRow
@@ -511,7 +521,9 @@ export function AppShell({ children }: { children?: ReactNode }) {
               {NAV.map((item) => (
                 <li key={item.key} className="flex flex-col">
                   <Destination
-                    item={item}
+                    item={
+                      item.key === "profile" ? { ...item, to: profilePath(account.username) } : item
+                    }
                     place="side"
                     dot={item.key === "chat" && chatDot}
                     count={item.key === "notifications" ? unread : 0}

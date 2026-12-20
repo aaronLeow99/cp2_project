@@ -36,6 +36,7 @@
     "qrcode.react": "4.2.0",
     "react": "19.2.9",
     "react-dom": "19.2.9",
+    "react-easy-crop": "6.2.5",
     "react-hook-form": "7.93.0",
     "react-i18next": "18.0.3",
     "react-router": "8.5.3",

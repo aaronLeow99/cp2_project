@@ -1,4 +1,4 @@
-import { Bell, ChevronLeft, Palette, Languages, User, type LucideIcon } from "lucide-react";
+import { Bell, ChevronLeft, Palette, Languages, Shield, User, type LucideIcon } from "lucide-react";
 import { useId } from "react";
 import { Link, Navigate, NavLink, useParams } from "react-router";
 import { ListGroup, ListRow } from "../components/ui/list-group";
@@ -8,13 +8,15 @@ import { AccountSettings } from "../features/settings/components/AccountSettings
 import { AppearanceSettings } from "../features/settings/components/AppearanceSettings";
 import { LanguageSettings } from "../features/settings/components/LanguageSettings";
 import { NotificationSettings } from "../features/settings/components/NotificationSettings";
+import { PrivacySettings } from "../features/settings/components/PrivacySettings";
 
-type SectionKey = "account" | "appearance" | "language" | "notifications";
+type SectionKey = "account" | "appearance" | "privacy" | "language" | "notifications";
 
 /** Only the sections built so far; later tasks add theirs (owner, T-W1.07). */
 const SECTIONS: { key: SectionKey; icon: LucideIcon; Component: () => React.JSX.Element }[] = [
   { key: "account", icon: User, Component: AccountSettings },
   { key: "appearance", icon: Palette, Component: AppearanceSettings },
+  { key: "privacy", icon: Shield, Component: PrivacySettings },
   { key: "language", icon: Languages, Component: LanguageSettings },
   { key: "notifications", icon: Bell, Component: NotificationSettings },
 ];

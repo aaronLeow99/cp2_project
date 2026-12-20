@@ -4,6 +4,7 @@
   "sections": {
     "label": "设置分类",
     "account": "账号",
+    "privacy": "隐私与安全",
     "appearance": "外观",
     "language": "语言",
     "notifications": "通知"
@@ -19,6 +20,17 @@
     "save": "保存常住地区",
     "saved": "常住地区已保存。",
     "none": "未设置"
+  },
+  "privacy": {
+    "intro": "选择谁可以查看你的个人资料。",
+    "visibility": "资料可见性",
+    "everyone": "所有人",
+    "everyoneHint": "任何人都能查看你的资料，包括未登录的访客。",
+    "members": "同活动成员",
+    "membersHint": "你和曾经或即将在同一活动中主办或拥有确认名额的人可以查看你的资料。",
+    "private": "仅自己",
+    "privateHint": "只有你能查看自己的资料。",
+    "saved": "资料可见性已保存。"
   },
   "images": {
     "title": "个人资料图片",

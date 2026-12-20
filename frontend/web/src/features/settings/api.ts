@@ -7,6 +7,7 @@ import { applyDisplay } from "../../lib/display";
 import { AppError } from "../../lib/errors";
 import { sessionKeys, useSession } from "../auth/api";
 import { isCurrentAccount, privateKey } from "../auth/session-cache";
+import { profileKeys, profileViews } from "../profile/keys";
 import { recommendKeys } from "../recommend/api";
 
 export type Settings = Schemas["Settings"];
@@ -45,8 +46,9 @@ export function useApplySettings() {
   }, [data]);
 }
 
-export function saveSettings(patch: SettingsPatch): Promise<Settings> {
+function saveSettings(patch: SettingsPatch, isCurrent: () => boolean): Promise<Settings> {
   return browserMutation(async (headers) => {
+    if (!isCurrent()) throw new AppError("errors:settings.saveFailed");
     const { data } = await api.PATCH("/api/v1/users/me/settings", { body: patch, headers });
     if (!data) throw new AppError("errors:settings.saveFailed");
     return data;
@@ -64,7 +66,8 @@ export function useSaveSettings() {
   const client = useQueryClient();
   const { i18n } = useTranslation();
   const mutation = useMutation({
-    mutationFn: saveSettings,
+    mutationFn: (patch: SettingsPatch) =>
+      saveSettings(patch, () => isCurrentAccount(client, account)),
     onMutate: async (patch: SettingsPatch) => {
       await client.cancelQueries({ queryKey: settingsKey });
       const previous = client.getQueryData<Settings>(settingsKey);
@@ -77,8 +80,11 @@ export function useSaveSettings() {
       if (context?.previous && isCurrentAccount(client, account))
         client.setQueryData(settingsKey, context.previous);
     },
-    onSuccess: (saved) => {
-      if (isCurrentAccount(client, account)) client.setQueryData(settingsKey, saved);
+    onSuccess: (saved, patch) => {
+      if (!isCurrentAccount(client, account)) return;
+      client.setQueryData(settingsKey, saved);
+      if (patch.profile_visibility)
+        void client.invalidateQueries({ queryKey: profileViews(account) });
     },
   });
   const save = (patch: SettingsPatch) => {
@@ -151,7 +157,7 @@ export function useChangeProfileImage(kind: ProfileImage) {
   const client = useQueryClient();
   const queryKey = profileImagesKey(account);
   return useMutation({
-    mutationFn: (file: File | null) =>
+    mutationFn: (file: Blob | null) =>
       browserMutation(async (headers) => {
         if (!isCurrentAccount(client, account)) throw new AppError("settings:images.saveFailed");
         const path = imagePaths[kind];
@@ -180,6 +186,16 @@ export function useChangeProfileImage(kind: ProfileImage) {
       client.setQueryData<Record<ProfileImage, string | null>>(queryKey, (images) =>
         images ? { ...images, [kind]: url } : undefined,
       );
+      const username = client.getQueryData<Profile>(sessionKeys.session)?.username;
+      if (username) {
+        const key = profileKeys(account, username).header;
+        await client.cancelQueries({ queryKey: key });
+        if (isCurrentAccount(client, account)) {
+          client.setQueryData<Schemas["ProfileView"] | null>(key, (view) =>
+            view ? { ...view, [kind === "avatar" ? "avatar_url" : "banner_url"]: url } : view,
+          );
+        }
+      }
       void client.invalidateQueries({ queryKey });
     },
   });

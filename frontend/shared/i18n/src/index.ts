@@ -13,6 +13,7 @@ import enHome from "../en/home.json";
 import enNav from "../en/nav.json";
 import enNotifications from "../en/notifications.json";
 import enOnboarding from "../en/onboarding.json";
+import enProfile from "../en/profile.json";
 import enSettings from "../en/settings.json";
 import enStatus from "../en/status.json";
 import msActivity from "../ms/activity.json";
@@ -27,6 +28,7 @@ import msHome from "../ms/home.json";
 import msNav from "../ms/nav.json";
 import msNotifications from "../ms/notifications.json";
 import msOnboarding from "../ms/onboarding.json";
+import msProfile from "../ms/profile.json";
 import msSettings from "../ms/settings.json";
 import msStatus from "../ms/status.json";
 import reviewList from "../review.json";
@@ -42,6 +44,7 @@ import zhHome from "../zh-CN/home.json";
 import zhNav from "../zh-CN/nav.json";
 import zhNotifications from "../zh-CN/notifications.json";
 import zhOnboarding from "../zh-CN/onboarding.json";
+import zhProfile from "../zh-CN/profile.json";
 import zhSettings from "../zh-CN/settings.json";
 import zhStatus from "../zh-CN/status.json";
 
@@ -72,6 +75,7 @@ const en = {
   chat: enChat,
   notifications: enNotifications,
   calendar: enCalendar,
+  profile: enProfile,
 };
 export type Resources = typeof en;
 /** Every namespace, as a tuple so typed `t` accepts `namespace:key` for each of them. */
@@ -90,6 +94,7 @@ export const namespaces = [
   "chat",
   "notifications",
   "calendar",
+  "profile",
 ] as const satisfies readonly (keyof Resources)[];
 
 export const resources: Record<Locale, Resources> = {
@@ -109,6 +114,7 @@ export const resources: Record<Locale, Resources> = {
     chat: zhChat,
     notifications: zhNotifications,
     calendar: zhCalendar,
+    profile: zhProfile,
   },
   ms: {
     common: msCommon,
@@ -125,6 +131,7 @@ export const resources: Record<Locale, Resources> = {
     chat: msChat,
     notifications: msNotifications,
     calendar: msCalendar,
+    profile: msProfile,
   },
 };
 

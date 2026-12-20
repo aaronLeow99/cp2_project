@@ -4,6 +4,7 @@
   "sections": {
     "label": "Settings sections",
     "account": "Account",
+    "privacy": "Privacy & security",
     "appearance": "Appearance",
     "language": "Language",
     "notifications": "Notifications"
@@ -19,6 +20,17 @@
     "save": "Save home area",
     "saved": "Home area saved.",
     "none": "Not set"
+  },
+  "privacy": {
+    "intro": "Choose who can see your profile.",
+    "visibility": "Profile visibility",
+    "everyone": "Everyone",
+    "everyoneHint": "Anyone can see your profile, even if they are signed out.",
+    "members": "Shared activity members",
+    "membersHint": "You and people who have hosted or held a confirmed place in the same past or upcoming activity as you can see your profile.",
+    "private": "Only you",
+    "privateHint": "Only you can see your profile.",
+    "saved": "Profile visibility saved."
   },
   "images": {
     "title": "Profile images",

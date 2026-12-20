@@ -232,3 +232,5 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 - 2026-12-19 | T-W5.02 PR 2 | Web: `/notifications` (All and Unread in the URL, rows written from the kind, Accept on an open offer, mark one or all read), bell count on the nav (9+), offer pop-up after the first screen (closed state in sessionStorage only), the bar leaves out Accept while the `?offer=1` card shows; reads again on focus, reconnect and `notification.created`. 626 Web unit tests, 235.40 kB gzip; W3, W4 and a new W5 real-stack spec pass | Merged in PR #36, then T-W5.03
 
 - 2026-12-19 | T-W5.03 PR 1 | Suppress offer popup on its activity page; reminder selection, defaults, scheduling, optional email and reminder inbox pages (0031) | Owner review, then T-W5.03 PR 2
+
+- 2026-12-19 | T-W5.03 PR 2 | Per-activity choices, defaults in Notification settings and a paginated Reminders tab in three languages; 236.15 kB initial JS gzip | Backend merge, then web merge

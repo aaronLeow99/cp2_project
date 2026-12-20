@@ -173,7 +173,7 @@ describe("SettingsRoute", () => {
     expect(requests).toBe(0);
   });
 
-  it("lists the four sections on phone, with no section open", async () => {
+  it("lists the sections on phone, with no section open", async () => {
     backend();
     renderPage();
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
@@ -182,10 +182,37 @@ describe("SettingsRoute", () => {
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Account", "/settings/account"],
       ["Appearance", "/settings/appearance"],
+      ["Privacy & security", "/settings/privacy"],
       ["Language", "/settings/language"],
       ["Notifications", "/settings/notifications"],
     ]);
     expect(screen.queryByRole("heading", { level: 2, name: "Account" })).not.toBeInTheDocument();
+  });
+
+  it("explains each visibility option and saves only the selected setting", async () => {
+    const calls = backend();
+    const user = userEvent.setup();
+    renderPage("/settings/privacy");
+    const everyone = await screen.findByRole("radio", { name: "Everyone" });
+    const members = screen.getByRole("radio", { name: "Shared activity members" });
+    const privateOption = screen.getByRole("radio", { name: "Only you" });
+    expect(everyone).toBeChecked();
+    expect(everyone).toHaveAccessibleDescription(/even if they are signed out/);
+    expect(members).toHaveAccessibleDescription(/held a confirmed place/);
+    expect(privateOption).toHaveAccessibleDescription("Only you can see your profile.");
+    await user.click(members);
+    expect(await screen.findByText("Profile visibility saved.")).toBeVisible();
+    expect(calls.settings).toEqual([{ profile_visibility: "members" }]);
+    expect(members).toBeChecked();
+  });
+
+  it("restores the saved profile visibility when the write fails", async () => {
+    backend({ failSettings: true });
+    const user = userEvent.setup();
+    renderPage("/settings/privacy");
+    await user.click(await screen.findByRole("radio", { name: "Only you" }));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Everyone" })).toBeChecked();
   });
 
   it("opens Account from 768 px, and drops an unknown section", async () => {
