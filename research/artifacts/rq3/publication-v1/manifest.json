@@ -1,0 +1,275 @@
+{
+  "experiment_id": "rq3_grouping_v1",
+  "protocol_version": "1.0",
+  "mode": "full",
+  "algorithm_version": "ga_v1",
+  "dataset_version": "rq3_synthetic_v1",
+  "badge_catalog_version": "badges_v1",
+  "code_commit": "03da318b94dfd84b5ce2a7f6d4c1fb5f7734bc24",
+  "config": {
+    "sizes": [
+      [
+        4,
+        2
+      ],
+      [
+        6,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        10,
+        2
+      ],
+      [
+        12,
+        3
+      ],
+      [
+        14,
+        3
+      ],
+      [
+        16,
+        4
+      ],
+      [
+        20,
+        4
+      ],
+      [
+        24,
+        4
+      ],
+      [
+        30,
+        5
+      ]
+    ],
+    "regimes": [
+      "equal",
+      "spread",
+      "bimodal"
+    ],
+    "densities": [
+      0,
+      25,
+      60
+    ],
+    "case_seeds": [
+      1001,
+      1002,
+      1003,
+      1004
+    ],
+    "sample_keys": [
+      [
+        4,
+        2,
+        "equal",
+        0
+      ],
+      [
+        6,
+        2,
+        "spread",
+        25
+      ],
+      [
+        8,
+        2,
+        "bimodal",
+        60
+      ],
+      [
+        10,
+        2,
+        "equal",
+        60
+      ],
+      [
+        12,
+        3,
+        "spread",
+        0
+      ],
+      [
+        14,
+        3,
+        "bimodal",
+        25
+      ],
+      [
+        16,
+        4,
+        "spread",
+        25
+      ],
+      [
+        16,
+        4,
+        "bimodal",
+        60
+      ],
+      [
+        20,
+        4,
+        "equal",
+        0
+      ],
+      [
+        24,
+        4,
+        "bimodal",
+        60
+      ],
+      [
+        30,
+        5,
+        "spread",
+        25
+      ],
+      [
+        30,
+        5,
+        "bimodal",
+        60
+      ]
+    ],
+    "seeds": [
+      11,
+      23,
+      42,
+      71,
+      101
+    ],
+    "evaluation_cap": 16000,
+    "generation_cap": 200,
+    "population": 80,
+    "elitism": 2,
+    "tournament": 3,
+    "crossover_rate": 0.9,
+    "mutation_rate": 0.15,
+    "weights": [
+      0.7,
+      0.3
+    ],
+    "rating_ticks_per_unit": 100,
+    "cp_sat": {
+      "max_players": 16,
+      "timeout_seconds": 10.0,
+      "threads": 1,
+      "seed": 42
+    },
+    "statistics": {
+      "bootstrap_samples": 10000,
+      "permutations": 9999,
+      "seed": 42
+    },
+    "win_model": {
+      "name": "PlackettLuce",
+      "sigma": 8.33
+    }
+  },
+  "config_hash": "d2d03a85854a4851c830097309c9222ea69b8c3e876d0a09d4fb2b62b2ca9bb5",
+  "dataset_sha256": "40795b93aba65f3de1afc86d8982ebcd54423e0636d8c923526a0e0cbc479093",
+  "lock_sha256": "743a07bbbfc419ae3f5e58babed66cdbe0ff494d69020409eb2478dc5feb8794",
+  "case_count": 360,
+  "environment": {
+    "python": "3.14.6",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "logical_cpus": 16,
+    "workers": 4,
+    "packages": {
+      "ortools": "9.15.6755",
+      "openskill": "6.2.0",
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "matplotlib": "3.11.2"
+    }
+  },
+  "benchmark_wall_seconds": 220.50258790003136,
+  "run_count": 7812,
+  "runs_sha256": "65ab4c01e1f307f70397edecd298ffd2f3075c196c114a051be34b9868cde234",
+  "status": "complete",
+  "lock_file": "research/uv.lock",
+  "lock_file_lf_sha256": "9340ab1d4aff8ab81b2944604d4a2a774b5e655e894564d628066161d0c065ae",
+  "publication": {
+    "source_run": "benchmark-v2",
+    "files": {
+      ".gitattributes": {
+        "bytes": 82,
+        "sha256": "b184a00a89cd9ffc2166bc1c2d3ef0f78b48a1be04d78708ffa70337b4635d63"
+      },
+      "budget.csv": {
+        "bytes": 344,
+        "sha256": "ee80a0eff9dab54e6c43760f5120540508a134735415c9f41ceceefbbbd0edbb"
+      },
+      "case-paired.csv": {
+        "bytes": 84872,
+        "sha256": "9dcac334458e0515f596d79094a293d2434b56741d418c510ff5591ae7947198"
+      },
+      "convergence.csv": {
+        "bytes": 1243,
+        "sha256": "cb160ec5f2f124ed53e2d1b11a8068ceedd17ec7b5fd1ba7f345bcf13ef73dd9"
+      },
+      "convergence.svg": {
+        "bytes": 39053,
+        "sha256": "0b942f3716439d120d29b932bc8eeb30693c5cfa8f4e6b5982eeda856b2f9fd9"
+      },
+      "instances.csv": {
+        "bytes": 142662,
+        "sha256": "dc1aec086f698aef2fd378655ba6dc3053fbbdfac1161e69b800e4d25744ca72"
+      },
+      "paired-improvement.svg": {
+        "bytes": 43515,
+        "sha256": "6dcb73c914cb71d7526b91d0dba74e860a09d381331a2ef233e1486e91927cd8"
+      },
+      "paired.csv": {
+        "bytes": 815,
+        "sha256": "a7ae432eff235f60890a651976d00a7de19850a2a4f72fc010408c2122706155"
+      },
+      "predicted-win-imbalance.svg": {
+        "bytes": 52498,
+        "sha256": "3c83cccf2bbb800ad224cdd8d3d4f53a5c02fc50e3cd80381475da4dad9323fc"
+      },
+      "runs.csv": {
+        "bytes": 1524475,
+        "sha256": "3de53eb5ed409c0666b4a2395e4bfec5353d14ad6ce2902a5eab19bf0d9b8f5f"
+      },
+      "runtime-objective.svg": {
+        "bytes": 59047,
+        "sha256": "7894a3448dcc51b2444178eb1ba50441d879c3ac31801cfb63d45ec9fb963f88"
+      },
+      "scenarios.csv": {
+        "bytes": 2481,
+        "sha256": "a193f3b2d6749c2d7cb713878f68046ece2c9bba6da001196f2f61e14f7c2c62"
+      },
+      "solver-gap-summary.csv": {
+        "bytes": 21248,
+        "sha256": "9d453136e077bace7266950beae9f2cdb887925b6fd3376fc9e16c7392c46307"
+      },
+      "solver-gaps.csv": {
+        "bytes": 296857,
+        "sha256": "3bb08c4f35180bd3656f43eba42d8fa12b755e23b92074be795e3a99be100310"
+      },
+      "solver.csv": {
+        "bytes": 30083,
+        "sha256": "dab64e666a2324b85f1e5b421ef558559ad2ec9399bcd7d87041c4d46b2b95e6"
+      },
+      "summary.csv": {
+        "bytes": 10292,
+        "sha256": "dba3d69110a0b84bb6ebaf308de2543cffd2df07b08caf2c10eed869692a622f"
+      }
+    },
+    "payload_bytes": 2309567,
+    "normal_approximation": "two-sided Wilcoxon, continuity correction",
+    "relative_paired_improvement": "100 * (F_snake - F_GA) / F_snake (F_snake > 0)",
+    "relative_gap": "100 * (F_GA - F_opt) / F_opt, excluding zero denominators",
+    "representative_ga_run": "median objective, tie-broken by seed"
+  }
+}
