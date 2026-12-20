@@ -562,14 +562,15 @@ test.describe("English", () => {
     const world = newWorld({ messages: many });
     await mock(page, world);
     await page.goto("/chat/Chat1abcde");
-    await expect(page.getByText("Message number 70")).toBeVisible();
-    await expect(page.getByText("Message number 1", { exact: true })).toHaveCount(0);
+    const timeline = page.getByRole("log");
+    await expect(timeline.getByText("Message number 70", { exact: true })).toBeVisible();
+    await expect(timeline.getByText("Message number 1", { exact: true })).toHaveCount(0);
     for (let step = 0; step < 6; step++) {
-      await page.getByRole("log").hover();
+      await timeline.hover();
       await page.mouse.wheel(0, -4000);
       await page.waitForTimeout(150);
     }
-    await expect(page.getByText("Message number 1", { exact: true })).toBeVisible();
+    await expect(timeline.getByText("Message number 1", { exact: true })).toBeVisible();
     expect(
       world.historyRequests.filter((query) => query.includes("before=")).length,
     ).toBeGreaterThan(0);
