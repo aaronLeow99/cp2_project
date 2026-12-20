@@ -137,13 +137,14 @@ integration tests. It uses the existing helpers from activities, RSVP and check-
 
 ## Web implementation results
 
-- The production build measured 241.00 kB gzip of initial JavaScript, 6.06 kB for the profile
+- The production build measured 241.05 kB gzip of initial JavaScript, 6.01 kB for the profile
   entry chunk and 9.79 kB for the editor entry chunk. The editor also loads 0.50 kB of CSS.
   Shared form and validation chunks load on first use. The browser test checks that the editor's
-  JS and CSS are absent until opening it. The W6 cumulative initial increase is 3.92 kB.
+  JS and CSS are absent until opening it. The W6 cumulative initial increase is 3.97 kB.
 - The editor keeps the Radix focus trap and restores focus on close. Its own stylesheet provides
   the scroll lock in place of the overlay's injected stylesheet. Chromium verifies the production
   CSP during editing and uploading, including keyboard movement, touch dragging and retry.
 - The browser tests check the accessibility tree for the daily count table and category/count
-  pairs. The review run captured 32 screenshots, eight for each of the four locale and width
-  combinations. The screenshots use deterministic image and role fixtures.
+  pairs. The browser runs in UTC and checks that the heatmap uses the next calendar date just
+  after midnight in Malaysia. The review run captured 32 screenshots, eight for each of the
+  four locale and width combinations. The screenshots use deterministic image and role fixtures.

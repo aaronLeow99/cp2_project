@@ -2,6 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
 
+test.use({ timezoneId: "UTC" });
+
 const initialAvatar = "/media/avatar/00000000-0000-4000-8000-000000000042.webp";
 const updatedAvatar = "/media/avatar/00000000-0000-4000-8000-000000000043.webp";
 const banner = "/media/banner/00000000-0000-4000-8000-000000000044.webp";
@@ -438,7 +440,10 @@ for (const locale of ["zh-CN", "ms"] as const) {
         await take(`${name}-stats`);
         await page.getByText(copy.daily, { exact: true }).press("Enter");
         const table = page.getByRole("table");
-        await expect(table.getByRole("cell", { name: "2", exact: true })).toBeVisible();
+        const malaysiaToday = table.getByRole("row").filter({
+          has: page.locator('time[datetime="2026-12-21"]'),
+        });
+        await expect(malaysiaToday.getByRole("cell", { name: "2", exact: true })).toBeVisible();
         await expect(table.getByRole("cell", { name: "0", exact: true }).first()).toBeVisible();
         expect(await table.ariaSnapshot()).toContain('cell "2"');
         const radar = await page.locator("main dl").ariaSnapshot();

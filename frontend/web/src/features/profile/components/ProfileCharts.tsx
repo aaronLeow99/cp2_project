@@ -1,9 +1,9 @@
 import type { Locale } from "@gatherx/i18n";
 import { useId } from "react";
 import { useAppTranslation } from "../../../lib/i18n";
-import { APP_TIME_ZONE, formatBadge, formatDate } from "../../../lib/time";
+import { calendarDayFormatter, toLocalInput } from "../../../lib/time";
 import { useCategories } from "../../activities/api";
-import { addDays, today } from "../../activities/explore-filters";
+import { addDays } from "../../activities/explore-filters";
 import type { ProfileStats } from "../api";
 
 const CELL = 15;
@@ -13,16 +13,12 @@ const PILOT = ["badminton", "futsal", "board-games"] as const;
 const CARD = "min-w-0 rounded-xl border border-border bg-surface p-4 md:p-5";
 
 export function attendanceDays(heatmap: ProfileStats["heatmap"], now: Date) {
-  const end = today(now);
+  const end = toLocalInput(now).slice(0, 10);
   const counts = new Map(heatmap.map(({ date, count }) => [date, count]));
   return Array.from({ length: DAYS }, (_, index) => {
     const day = addDays(end, index - DAYS + 1);
     return { day, count: counts.get(day) ?? 0 };
   });
-}
-
-function malaysiaDate(day: string) {
-  return `${day}T00:00:00+08:00`;
 }
 
 function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale: Locale }) {
@@ -31,7 +27,9 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
   const days = attendanceDays(heatmap, new Date());
   const firstWeekday = (new Date(`${days[0].day}T00:00:00Z`).getUTCDay() + 6) % 7;
   const total = days.reduce((sum, { count }) => sum + count, 0);
-  const weekdays = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: APP_TIME_ZONE });
+  const weekdayLabel = calendarDayFormatter(locale, { weekday: "short" });
+  const monthLabel = calendarDayFormatter(locale, { month: "short" });
+  const dateLabel = calendarDayFormatter(locale, { dateStyle: "medium" });
   const legend = [
     t("profile:chart.zero"),
     t("profile:chart.one"),
@@ -47,7 +45,7 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
       <svg viewBox="0 0 369 132" className="mt-4 w-full" aria-hidden="true" focusable="false">
         {[0, 2, 4, 6].map((index) => (
           <text key={index} x="0" y={33 + index * CELL} className="fill-text-muted text-2xs">
-            {weekdays.format(new Date(malaysiaDate(addDays("2024-01-01", index))))}
+            {weekdayLabel(addDays("2024-01-01", index))}
           </text>
         ))}
         {days.map(({ day, count }, index) => {
@@ -57,7 +55,7 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
             <g key={day}>
               {day.endsWith("-01") && (
                 <text x={45 + col * CELL} y="12" className="fill-text-muted text-2xs">
-                  {formatBadge(malaysiaDate(day), locale).month}
+                  {monthLabel(day)}
                 </text>
               )}
               <rect
@@ -70,7 +68,7 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
               >
                 <title>
                   {t("profile:chart.dayCount", {
-                    date: formatDate(malaysiaDate(day), locale),
+                    date: dateLabel(day),
                     count,
                   })}
                 </title>
@@ -110,7 +108,7 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
             {[...days].reverse().map(({ day, count }) => (
               <tr key={day}>
                 <th scope="row" className="py-1.5 text-left font-normal">
-                  <time dateTime={day}>{formatDate(malaysiaDate(day), locale)}</time>
+                  <time dateTime={day}>{dateLabel(day)}</time>
                 </th>
                 <td className="text-right tabular-nums">{count}</td>
               </tr>
