@@ -4,6 +4,7 @@
   "sections": {
     "label": "Bahagian tetapan",
     "account": "Akaun",
+    "privacy": "Privasi dan keselamatan",
     "appearance": "Penampilan",
     "language": "Bahasa",
     "notifications": "Pemberitahuan"
@@ -19,6 +20,17 @@
     "save": "Simpan kawasan utama",
     "saved": "Kawasan utama disimpan.",
     "none": "Belum ditetapkan"
+  },
+  "privacy": {
+    "intro": "Pilih siapa yang boleh melihat profil anda.",
+    "visibility": "Keterlihatan profil",
+    "everyone": "Semua orang",
+    "everyoneHint": "Sesiapa sahaja boleh melihat profil anda, termasuk pelawat yang belum log masuk.",
+    "members": "Ahli aktiviti bersama",
+    "membersHint": "Anda dan orang yang pernah menjadi penganjur atau memegang tempat yang disahkan dalam aktiviti yang sama, sama ada sudah lepas atau akan datang, boleh melihat profil anda.",
+    "private": "Anda sahaja",
+    "privateHint": "Hanya anda boleh melihat profil anda.",
+    "saved": "Keterlihatan profil disimpan."
   },
   "images": {
     "title": "Imej profil",

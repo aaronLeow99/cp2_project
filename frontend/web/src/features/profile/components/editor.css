@@ -1,0 +1,5 @@
+/* Radix's overlay injects a scroll-lock stylesheet. This editor ships its lock with its CSS. */
+body:has([data-css-scroll-lock][data-state="open"]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}

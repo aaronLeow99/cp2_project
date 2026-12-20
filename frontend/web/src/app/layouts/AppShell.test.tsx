@@ -156,7 +156,8 @@ describe("AppShell", () => {
       "href",
       "/calendar",
     );
-    const soon = ["History", "Profile"];
+    expect(within(side).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/u/ada");
+    const soon = ["History"];
     for (const name of soon) {
       expect(within(side).queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
       const item = within(side).getByRole("button", { name: `${name} Coming soon` });
@@ -206,9 +207,8 @@ describe("AppShell", () => {
     await user.click(await screen.findByRole("button", { name: "Ada Lovelace @ada" }));
     const menu = await screen.findByRole("menu");
     expect(menu).toHaveTextContent("Ada Lovelace");
-    expect(within(menu).getByRole("menuitem", { name: /Profile/ })).toHaveAttribute(
+    expect(within(menu).getByRole("menuitem", { name: /Profile/ })).not.toHaveAttribute(
       "aria-disabled",
-      "true",
     );
     await user.click(within(menu).getByRole("menuitem", { name: "Sign out" }));
     expect(await screen.findByText("Login page")).toBeInTheDocument();
@@ -220,7 +220,8 @@ describe("AppShell", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Account" }));
     const drawer = await screen.findByRole("dialog", { name: "Ada Lovelace" });
-    for (const name of ["Profile", "History"]) {
+    expect(within(drawer).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/u/ada");
+    for (const name of ["History"]) {
       expect(within(drawer).getByRole("button", { name: `${name} Coming soon` })).toHaveAttribute(
         "aria-disabled",
         "true",

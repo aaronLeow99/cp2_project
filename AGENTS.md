@@ -183,4 +183,5 @@ Never push to `main` or delete a branch the user has not named.
 - Track temporary artifacts by absolute path; ask before deleting; never clear shared caches.
 - Drop the isolated database when real-stack tests finish, without asking for confirmation.
   Keep it only if a failed run needs investigation, then drop it when diagnosis is complete.
+- At the end of every task, run `docker compose stop` from the repository root.
 - Report environment changes and leftover temp paths at task end.

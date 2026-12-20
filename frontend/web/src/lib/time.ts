@@ -28,6 +28,15 @@ export function formatDate(value: Instant, locale: Locale, zone = APP_TIME_ZONE)
   return show(value, "PP", locale, zone);
 }
 
+/** Format a calendar date (YYYY-MM-DD) whose day is already known. */
+export function calendarDayFormatter(locale: Locale, options: Intl.DateTimeFormatOptions) {
+  const formatter = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
+    ...options,
+    timeZone: "UTC",
+  });
+  return (day: string) => formatter.format(Date.parse(`${day}T00:00:00Z`));
+}
+
 /** "20:00" · "下午 8:00" · "20.00". */
 export function formatTime(value: Instant, locale: Locale, zone = APP_TIME_ZONE): string {
   return show(value, "p", locale, zone);
