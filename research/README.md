@@ -7,6 +7,13 @@ The independent research project pins its packages in `research/pyproject.toml` 
 `uv run --project research --locked python -m research.smoke`. Backend dependencies
 and the application image do not include these packages.
 
+Use the separate `test` group for the Hypothesis grouping properties:
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path 'backend/src').Path
+uv run --project research --locked --group test python -m unittest research.tests.test_grouping_properties
+```
+
 ## Generate synthetic data
 
 Run from the repository root with the existing Python 3.14 environment.

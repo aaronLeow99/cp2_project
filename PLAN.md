@@ -280,7 +280,7 @@ Phase 6 Research offline (SIDE)
 - T-6.03 point-in-time features + leakage tests ([plan](docs/plans/t-6.03.md)): blocked on the RQ2 evidence decision
 - T-6.04 LR, LightGBM, CatBoost, calibration, export ([plan](docs/plans/t-6.04.md)): blocked on the RQ2 evidence decision
 - T-6.05 Poisson-binomial DP with oracle: todo (module exists in `ml/stats`)
-- T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): in_progress
+- T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): review in PR #54
 - T-6.07 CP-SAT benchmark, multi-seed, manifest: todo
 - T-6.08 recommendation scoring, MMR, offline harness: todo
 
@@ -293,7 +293,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-19 | T-W6.01 PR 1 | Profile API: `GET /users/{username}`, `/stats`, `/history` by `profile_visibility` (new `profiles` module; hidden, unknown and deactivated give one 404), show-up rate for the owner only, `profile_visibility` in settings; the host's name is the placeholder `Host` only for people outside the activity (`organiser_hidden`), chat and rosters keep real names. 636 backend tests | Merged in PR #43, then PR 2 (web)
 2026-12-19 | T-W6.01 PR 2 | Web: a host who keeps their name private shows as "Host (name kept private)" on the activity page (`organiser_hidden`), in en, zh-CN and ms; the Explore and chat views are unchanged. 632 Web unit tests, 237.13 kB gzip | Merged in PR #44, then T-W6.06 backend half
 2026-12-20 | T-W6.06 backend | Attendance badges: migration 0032 (`badge_attendance` ledger, `user_badges`, `notifications.badge_id`), `checkin` queues `attendance.verified` in the verification's transaction (also with an empty list, again on a correction), `badges` reconciles the ledger and awards `badges_v1` once, never revokes, one in-app `badge_awarded` notice; `backfill_badges.py` (repeatable, silent, original time); import contract `badges-same-in-both-arms` (direct and indirect). 678 backend tests | Owner review and merge after CI, then T-W6.02
 2026-12-20 | T-W6.02 | Avatar and banner upload, replacement and deletion with local Storage (0033), bounded decoding and metadata-free WebP. ADR 0023 applies current profile visibility before ETag revalidation. Account settings adds upload, preview and removal in three languages; T-W7.02 tracks account media purging and T-W8.06 tracks production routing. | Backend PR #46, then Web PR
@@ -303,4 +302,5 @@ date       | task    | result                                                   
 2026-12-20 | T-W6.04 | Monthly history, Hosting with old-link redirect, category and area Explore links, and fresh Create drafts. Dashboard cancelled by the owner. Static entry 209.74 kB gzip, History chunk 2.37 kB, 12 local screenshots. | Owner review after CI
 2026-12-20 | T-W6.06 web | Earned badges follow profile visibility. The badge wall and inbox notice are available in three locales. Host again matches the source venue against `GET /venues?owned_only=true`; payment stays blank. Static entry 209.84 kB gzip. T-W6.05 moved to Backlog for offline research. | Merged in PR #52, then W6 exit
 2026-12-20 | W6 exit | Real-stack badge awards and correction, silent backfill, profile visibility and media revalidation, host name handling, and History repeat actions. W3, W4, W5 and W6 each passed three times in disposable databases. Static entry 209.84 kB gzip. | Owner review and merge after CI, then the Phase 6 research plan
+2026-12-21 | T-6.06 | Locked and verified the independent research environment. Grouping uses an exact shared integer score, random and snake baselines, and both seeded GA variants. Six focused tests, 200 Hypothesis examples and 132 backend unit tests passed. T-6.02 validated the owner's local Kaggle file. | PR #54 review; T-6.07 benchmarking follows
 ```
