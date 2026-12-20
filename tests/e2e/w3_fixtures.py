@@ -1,4 +1,4 @@
-"""Test data for the local W3, W4 and W5 browser exits (disposable loopback database only)."""
+"""Test data for the local W3 to W6 browser exits (disposable loopback databases only)."""
 
 import argparse
 import json
@@ -10,9 +10,11 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from email import message_from_bytes, policy
 from email.message import EmailMessage
+from runpy import run_path
 from typing import Any, Self
 from unittest import mock
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from pwdlib import PasswordHash
 from sqlalchemy import make_url, select, text
@@ -22,6 +24,7 @@ from sqlalchemy.orm import Session
 from gatherx.core.config import get_settings
 from gatherx.core.database import get_engine
 from gatherx.modules.activities.models import Activity, Category
+from gatherx.modules.badges.models import BadgeAttendance, UserBadge
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
 from gatherx.modules.notifications.models import Notification
 from gatherx.modules.regions.models import Region
@@ -32,7 +35,12 @@ from gatherx.outbox import service as outbox_service
 from gatherx.worker import dispatch as worker
 from gatherx.worker.dispatch import drain_email, drain_outbox
 
-DISPOSABLE_DATABASES = ("gatherx_w3_exit_", "gatherx_w4_exit_", "gatherx_w5_exit_")
+DISPOSABLE_DATABASES = (
+    "gatherx_w3_exit_",
+    "gatherx_w4_exit_",
+    "gatherx_w5_exit_",
+    "gatherx_w6_exit_",
+)
 # A chat notice queues its own chat.message_created, so one drain is not always the last one.
 MAX_OUTBOX_PASSES = 10
 
@@ -212,7 +220,11 @@ def seed(session: Session, run: str, password: str) -> dict[str, str]:
     category = session.scalars(select(Category.id).where(Category.code == "futsal")).one()
     area = session.scalars(select(Region.id).where(Region.code == "my-sgr-petaling-jaya")).one()
     password_hash = PasswordHash.recommended().hash(password)
-    for actor, name in (("host", "W3 Host"), ("a", "W3 Player A"), ("b", "W3 Player B")):
+    for actor, name in (
+        ("host", "W3 Host"),
+        ("a", "W3 Player A"),
+        ("b", "W3 Player B"),
+    ):
         user_id = uuid4()
         session.add(
             User(
@@ -275,6 +287,104 @@ def finish(session: Session, slug: str, checked_in_email: str) -> None:
     )
 
 
+def finish_w6(
+    session: Session, slug: str, days: int, label: str | None, visibility: str | None
+) -> dict[str, str]:
+    """Move a test activity into the past and optionally seed a historical label."""
+    activity = session.scalars(select(Activity).where(Activity.public_slug == slug)).one()
+    assert activity.title.startswith("W6 ") and activity.status == "published"
+    end = datetime.now(UTC) - timedelta(days=days, hours=1)
+    start = end - timedelta(hours=1)
+    activity.time_range = Range(start, end)
+    if visibility:
+        activity.visibility = visibility
+    seats = session.scalars(select(Rsvp).where(Rsvp.activity_id == activity.id)).all()
+    for seat in seats:
+        seat.time_range = Range(start, end)
+        seat.confirmed_at = start - timedelta(hours=1)
+    if label:
+        (participant,) = [seat for seat in seats if not seat.is_organiser]
+        participant.attendance_status = label
+        verified = label != "unknown"
+        session.add(
+            AttendanceLabel(
+                id=uuid4(),
+                rsvp_id=participant.id,
+                label=label,
+                label_version=1,
+                source="organiser" if verified else "timeout",
+                verified_by=activity.organiser_id if verified else None,
+                verified_at=end if verified else None,
+                created_at=end,
+            )
+        )
+    return {
+        "day": start.astimezone(ZoneInfo("Asia/Kuala_Lumpur")).date().isoformat(),
+        "verifiedAt": end.isoformat(),
+    }
+
+
+def badge_state(session: Session, slug: str) -> dict[str, Any]:
+    activity = session.scalars(select(Activity).where(Activity.public_slug == slug)).one()
+    assert activity.title.startswith("W6 ")
+    rows = session.execute(
+        text("""
+            SELECT event_type, published_at IS NOT NULL AS delivered,
+                   payload->>'revision' AS revision
+            FROM outbox_events
+            WHERE event_type IN ('attendance.verified', 'badge.awarded')
+              AND payload->>'activity_id' = :activity
+            ORDER BY event_type, (payload->>'revision')::integer
+            """),
+        {"activity": str(activity.id)},
+    )
+    return {
+        "events": [dict(row) for row in rows.mappings()],
+        "ledger": [
+            {
+                "rsvp": str(seat.rsvp_id),
+                "user": str(seat.user_id),
+                "category": str(seat.category_id),
+                "revision": seat.revision,
+                "at": seat.verified_at.isoformat(),
+            }
+            for seat in session.scalars(
+                select(BadgeAttendance)
+                .where(BadgeAttendance.activity_id == activity.id)
+                .order_by(BadgeAttendance.rsvp_id)
+            )
+        ],
+        "awards": [
+            {
+                "id": str(award.id),
+                "user": str(award.user_id),
+                "code": award.badge_code,
+                "at": award.awarded_at.isoformat(),
+            }
+            for award in session.scalars(
+                select(UserBadge)
+                .where(UserBadge.source_activity_id == activity.id)
+                .order_by(UserBadge.id)
+            )
+        ],
+        "notices": [
+            {
+                "user": str(notice.user_id),
+                "channel": notice.channel,
+                "badge": str(notice.badge_id),
+            }
+            for notice in session.scalars(
+                select(Notification)
+                .where(
+                    Notification.activity_id == activity.id,
+                    Notification.kind == "badge_awarded",
+                )
+                .order_by(Notification.id)
+            )
+        ],
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     subcommands = parser.add_subparsers(dest="command", required=True)
@@ -285,6 +395,14 @@ def main() -> None:
     finish_command.add_argument("checked_in_email")
     subcommands.add_parser("drain-email")
     subcommands.add_parser("drain-outbox")
+    subcommands.add_parser("drain-badges")
+    past = subcommands.add_parser("w6-finish")
+    past.add_argument("slug")
+    past.add_argument("--days", type=int, default=0)
+    past.add_argument("--label", choices=("attended", "no_show", "unknown"))
+    past.add_argument("--visibility", choices=("public", "unlisted", "invite_only"))
+    subcommands.add_parser("w6-badges").add_argument("slug")
+    subcommands.add_parser("w6-backfill")
     for name in ("drain-scheduled", "drain-notifications"):
         timed = subcommands.add_parser(name)
         timed.add_argument("--at", help="act as if it were this UTC time (ISO 8601)")
@@ -298,7 +416,25 @@ def main() -> None:
     settings = get_settings()
     url = make_url(settings.database_url)
     if url.host not in loopback or not (url.database or "").startswith(DISPOSABLE_DATABASES):
-        parser.error("Use a disposable loopback database named gatherx_w[345]_exit_*.")
+        parser.error("Use a disposable loopback database named gatherx_w[3456]_exit_*.")
+    if (args.command.startswith("w6-") or args.command == "drain-badges") and not (
+        url.database or ""
+    ).startswith("gatherx_w6_exit_"):
+        parser.error("Use a disposable gatherx_w6_exit_* database for the W6 fixtures.")
+    if args.command == "w6-backfill":
+        # Execute the real CLI after validating the database in this process.
+        run_path("backend/scripts/backfill_badges.py")["main"]([])
+        return
+    if args.command == "drain-badges":
+        print(
+            json.dumps(
+                {
+                    "verified": drain_fully(worker.drain_badges),
+                    "awarded": drain_fully(worker.drain_badge_notices),
+                }
+            )
+        )
+        return
     if args.command == "drain-email":
         if settings.smtp_host not in loopback:
             parser.error("Use the local Mailpit SMTP capture server.")
@@ -334,6 +470,10 @@ def main() -> None:
     with Session(get_engine()) as session, session.begin():
         if args.command == "inspect":
             print(json.dumps(inspect(session, args.slug)))
+        elif args.command == "w6-finish":
+            print(json.dumps(finish_w6(session, args.slug, args.days, args.label, args.visibility)))
+        elif args.command == "w6-badges":
+            print(json.dumps(badge_state(session, args.slug)))
         elif args.command == "seed":
             print(json.dumps(seed(session, args.run, os.environ["GATHERX_W3_TEST_PASSWORD"])))
         else:
