@@ -13,6 +13,7 @@ from matplotlib.figure import Figure
 from scipy.stats import PermutationMethod, rankdata, wilcoxon
 
 from research.rq3.cases import ALGORITHM_SEEDS, Case
+from research.rq3.exact import EXACT_MAX_PLAYERS, SOLVER_SEED
 
 GA = ("ga_snake", "ga_unseeded")
 METHODS = ("random", "snake", *GA, "random_budget", "cp_sat")
@@ -297,6 +298,29 @@ def export(directory: Path, cases: list[Case], results: list[dict]) -> None:
     for case, result in zip(cases, results, strict=True):
         if result["case"] != case.id:
             raise RuntimeError("Benchmark output does not match its case snapshot")
+        problem = case.problem()
+        expected = [("snake", None)]
+        expected.extend(
+            (method, seed)
+            for seed in ALGORITHM_SEEDS
+            for method in ("ga_snake", "ga_unseeded", "random", "random_budget")
+        )
+        if case.n <= EXACT_MAX_PLAYERS:
+            expected.append(("cp_sat", SOLVER_SEED))
+        if [(row["method"], row["seed"]) for row in result["runs"]] != expected:
+            raise RuntimeError("Benchmark method or seed coverage is incomplete")
+        for row in result["runs"]:
+            if row["teams"] is None:
+                if row["method"] != "cp_sat" or row["status"] != "UNKNOWN":
+                    raise RuntimeError("A non-solver method did not produce a grouping")
+                continue
+            score = problem.score(tuple(tuple(team) for team in row["teams"]))
+            if (score.spread, score.repeated, score.objective) != (
+                row["spread"],
+                row["repeated"],
+                row["objective"],
+            ):
+                raise RuntimeError("Saved grouping does not reproduce its score")
         baseline = next(row for row in result["runs"] if row["method"] == "snake")
         for method in GA:
             runs = [row for row in result["runs"] if row["method"] == method]
