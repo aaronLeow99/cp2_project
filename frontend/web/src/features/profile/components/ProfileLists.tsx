@@ -1,4 +1,4 @@
-import type { Locale } from "@gatherx/i18n";
+import type { Locale } from "@gatherx/i18n/metadata";
 import { ChevronRight, Users } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "../../../components/ui/button";

@@ -1,4 +1,4 @@
-import { matchLocale, resources } from "@gatherx/i18n";
+import { isCategoryCode, matchLocale } from "@gatherx/i18n/metadata";
 import { createElement } from "react";
 import { Link } from "react-router";
 import type { Schemas } from "../../lib/api";
@@ -41,8 +41,8 @@ export function ActivityCard({
   const { t, i18n } = useAppTranslation();
   const locale = matchLocale([i18n.language]);
   const categoryName = category
-    ? Object.hasOwn(resources.en.categories, category.code)
-      ? t(`categories:${category.code as keyof typeof resources.en.categories}`)
+    ? isCategoryCode(category.code)
+      ? t(`categories:${category.code}`)
       : category.name
     : "";
   const price = formatPrice(activity.fee_minor_units, activity.currency) ?? t("home:card.free");

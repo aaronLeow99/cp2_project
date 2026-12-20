@@ -1,4 +1,4 @@
-import { matchLocale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n/metadata";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "../../components/ui/button";

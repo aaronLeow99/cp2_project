@@ -1,4 +1,4 @@
-import { matchLocale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n/metadata";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { cn } from "../../../lib/cn";

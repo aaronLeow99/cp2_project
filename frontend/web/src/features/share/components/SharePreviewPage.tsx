@@ -1,4 +1,4 @@
-import { matchLocale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n/metadata";
 import { CalendarClock, MapPin, Users, Wallet } from "lucide-react";
 import { createElement } from "react";
 import { Link } from "react-router";

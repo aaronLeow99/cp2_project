@@ -1,15 +1,21 @@
-import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
-import { useAppTranslation } from "../lib/i18n";
+import { namespaces, type Namespace } from "@gatherx/i18n/metadata";
+import { lazy, Suspense, type ComponentType } from "react";
+import { createBrowserRouter, matchRoutes, Navigate, type RouteObject } from "react-router";
 import { ForYouRoute } from "../routes/ForYouRoute";
 import { RequireAuth, RequireOnboarded } from "./guards";
 import { AppShell } from "./layouts/AppShell";
+import { TranslationGate, TranslationLoading } from "../components/common/TranslationGate";
 
-function Loading() {
-  const { t } = useAppTranslation();
+function translatedRoute(required: readonly Namespace[], load: () => Promise<ComponentType>) {
+  let loaded: Promise<{ default: ComponentType }> | undefined;
+  const preload = () => (loaded ??= load().then((Component) => ({ default: Component })));
+  const Component = lazy(preload);
   return (
-    <p role="status" className="p-6">
-      {t("common:loading")}
-    </p>
+    <TranslationGate required={required} preload={preload}>
+      <Suspense fallback={<TranslationLoading />}>
+        <Component />
+      </Suspense>
+    </TranslationGate>
   );
 }
 
@@ -20,7 +26,7 @@ const auth = () => import("../routes/AuthRoutes");
 export const routes: RouteObject[] = [
   {
     // Pathless root: shows the loading text while a lazy route loads on first visit.
-    hydrateFallbackElement: <Loading />,
+    hydrateFallbackElement: <TranslationLoading />,
     children: [
       {
         lazy: async () => ({ Component: (await import("./layouts/AuthLayout")).AuthLayout }),
@@ -45,12 +51,14 @@ export const routes: RouteObject[] = [
           },
           {
             element: <RequireAuth />,
+            handle: { accountLocale: true },
             children: [
               {
                 path: "/onboarding",
-                lazy: async () => ({
-                  Component: (await import("../routes/OnboardingRoute")).OnboardingRoute,
-                }),
+                element: translatedRoute(
+                  ["onboarding", "categories"],
+                  async () => (await import("../routes/OnboardingRoute")).OnboardingRoute,
+                ),
               },
             ],
           },
@@ -58,21 +66,30 @@ export const routes: RouteObject[] = [
       },
       {
         path: "/status",
-        lazy: async () => ({ Component: (await import("../routes/StatusRoute")).StatusRoute }),
+        element: translatedRoute(
+          ["status"],
+          async () => (await import("../routes/StatusRoute")).StatusRoute,
+        ),
       },
       {
         path: "/a/:slug",
-        lazy: async () => ({
-          Component: (await import("../routes/ActivityRoute")).ActivityEntryRoute,
-        }),
+        handle: { accountLocale: true, hasSharePreview: true },
+        element: translatedRoute(
+          ["activity", "categories", "notifications"],
+          async () => (await import("../routes/ActivityRoute")).ActivityEntryRoute,
+        ),
       },
       {
         path: "/u/:username",
-        lazy: async () => ({ Component: (await import("../routes/ProfileRoute")).ProfileRoute }),
+        element: translatedRoute(
+          ["profile", "categories"],
+          async () => (await import("../routes/ProfileRoute")).ProfileRoute,
+        ),
       },
       // Signed-in pages; the app itself only after onboarding (T-W1.06).
       {
         element: <RequireAuth />,
+        handle: { accountLocale: true },
         children: [
           {
             element: <RequireOnboarded />,
@@ -80,61 +97,77 @@ export const routes: RouteObject[] = [
               {
                 element: <AppShell />,
                 children: [
-                  { path: "/", element: <ForYouRoute /> },
+                  {
+                    path: "/",
+                    element: (
+                      <TranslationGate required={["home", "explore", "categories"]}>
+                        <ForYouRoute />
+                      </TranslationGate>
+                    ),
+                  },
                   {
                     path: "/hosted",
-                    lazy: async () => ({
-                      Component: (await import("../routes/HostedRoute")).HostedRoute,
-                    }),
+                    element: translatedRoute(
+                      ["activity", "home", "categories"],
+                      async () => (await import("../routes/HostedRoute")).HostedRoute,
+                    ),
                   },
                   {
                     path: "/a/:slug/manage",
-                    lazy: async () => ({
-                      Component: (await import("../routes/ManageActivityRoute"))
-                        .ManageActivityRoute,
-                    }),
+                    element: translatedRoute(
+                      ["activity", "categories"],
+                      async () =>
+                        (await import("../routes/ManageActivityRoute")).ManageActivityRoute,
+                    ),
                   },
                   {
                     path: "/create",
-                    lazy: async () => ({
-                      Component: (await import("../routes/CreateRoute")).CreateRoute,
-                    }),
+                    element: translatedRoute(
+                      ["activity", "home", "categories", "explore"],
+                      async () => (await import("../routes/CreateRoute")).CreateRoute,
+                    ),
                   },
                   {
                     path: "/explore",
-                    lazy: async () => ({
-                      Component: (await import("../routes/ExploreRoute")).ExploreRoute,
-                    }),
+                    element: translatedRoute(
+                      ["explore", "home", "categories"],
+                      async () => (await import("../routes/ExploreRoute")).ExploreRoute,
+                    ),
                   },
                   {
                     path: "/chat/:slug?",
-                    lazy: async () => ({
-                      Component: (await import("../routes/ChatRoute")).ChatRoute,
-                    }),
+                    element: translatedRoute(
+                      ["chat", "activity", "notifications", "categories"],
+                      async () => (await import("../routes/ChatRoute")).ChatRoute,
+                    ),
                   },
                   {
                     path: "/notifications",
-                    lazy: async () => ({
-                      Component: (await import("../routes/NotificationsRoute")).NotificationsRoute,
-                    }),
+                    element: translatedRoute(
+                      ["notifications", "chat", "activity"],
+                      async () => (await import("../routes/NotificationsRoute")).NotificationsRoute,
+                    ),
                   },
                   {
                     path: "/calendar",
-                    lazy: async () => ({
-                      Component: (await import("../routes/CalendarRoute")).CalendarRoute,
-                    }),
+                    element: translatedRoute(
+                      ["calendar", "categories", "activity"],
+                      async () => (await import("../routes/CalendarRoute")).CalendarRoute,
+                    ),
                   },
                   {
                     path: "/search",
-                    lazy: async () => ({
-                      Component: (await import("../routes/SearchRoute")).SearchRoute,
-                    }),
+                    element: translatedRoute(
+                      ["explore", "home", "categories"],
+                      async () => (await import("../routes/SearchRoute")).SearchRoute,
+                    ),
                   },
                   {
                     path: "/settings/:section?",
-                    lazy: async () => ({
-                      Component: (await import("../routes/SettingsRoute")).SettingsRoute,
-                    }),
+                    element: translatedRoute(
+                      ["settings", "explore", "categories"],
+                      async () => (await import("../routes/SettingsRoute")).SettingsRoute,
+                    ),
                   },
                 ],
               },
@@ -147,7 +180,10 @@ export const routes: RouteObject[] = [
         ? [
             {
               path: "/dev/ui",
-              lazy: async () => ({ Component: (await import("../routes/DevUiRoute")).DevUiRoute }),
+              element: translatedRoute(
+                namespaces,
+                async () => (await import("../routes/DevUiRoute")).DevUiRoute,
+              ),
             },
           ]
         : []),
@@ -158,4 +194,18 @@ export const routes: RouteObject[] = [
 
 export function createAppRouter() {
   return createBrowserRouter(routes);
+}
+
+/** The public profile and public share view retain their existing access paths. */
+export function needsAccountLocale(location: Pick<Location, "pathname" | "search">) {
+  return (
+    matchRoutes(routes, location)?.some(({ route }) => {
+      const handle = route.handle as
+        { accountLocale?: boolean; hasSharePreview?: boolean } | undefined;
+      return (
+        handle?.accountLocale &&
+        !(handle.hasSharePreview && new URLSearchParams(location.search).get("preview") === "share")
+      );
+    }) ?? false
+  );
 }

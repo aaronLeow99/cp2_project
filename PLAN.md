@@ -11,6 +11,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - Design changes never happen here: ADR first, then `system_design.md`. `§n` = system_design section.
 - ExecPlan required for `execplan: yes` tasks (AGENTS.md section 3).
 - Session log keeps 10 lines; older lines go to `docs/plan_history.md`.
+- If initial JavaScript exceeds 225 kB gzip, flag it in the report. Keep reporting each
+  remaining W6 task's initial JavaScript change and the cumulative change from the W5 baseline.
 
 ## Current focus
 
@@ -23,8 +25,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
   [T-W6.01 profile API](docs/plans/t-w6.01.md) is done (PRs #43 and #44); the W6 week plan is in
   the roadmap. [T-W6.06 attendance badges](docs/plans/t-w6.06.md) backend merged in PR #45.
   [T-W6.02 profile images](docs/plans/t-w6.02.md) merged in PRs #46 and #47.
-  [T-W6.03 profile page and editing](docs/plans/t-w6.03.md) is in review. Its profile stats
-  privacy fix merged in PR #48.
+  [T-W6.03 profile page and editing](docs/plans/t-w6.03.md) is done (PR #49). Its profile stats
+  privacy fix merged in PR #48. [Route and locale translation loading](docs/plans/i18n-split.md)
+  is in review before T-W6.04. The static entry is 209.65 kB gzip.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): T-6.02 waits for owner approval of the dataset.
@@ -58,10 +61,6 @@ Status board for GatherX. Agents read it at session start and update it at task 
 
 ## Known issues
 
-- Todo, only if the initial JS passes 245 kB gzip (it was 237.08 kB after the W5 exit Zod move;
-  budget 250): load translation namespaces by route and by locale. Start with the calendar
-  namespace, keep the shell copy, language switching and direct links covered. Not before then;
-  splitting `AppShell` and `ForYouRoute` was not chosen (owner, 2026-12-19).
 - When upgrading Sonner from 2.0.8, check whether it still injects styles at runtime, whether
   the patch is still needed, and whether it applies to the new version. Rerun the production
   CSP tests, including the styled toast check.
@@ -196,7 +195,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 ```
 W4 chat         UI align 2 done | T-W4.03 done | Chat sender names done | T-W4.04 done | T-W4.05 done | W4 exit done
 W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 done | T-W5.04 done | W5 exit done
-W6 profile      T-W6.01 done | T-W6.02 done | T-W6.03 review | T-W6.04 todo | T-W6.05 todo | T-W6.06 backend merged
+W6 profile      T-W6.01 done | T-W6.02 done | T-W6.03 done | T-W6.04 todo | T-W6.05 todo | T-W6.06 backend merged
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      frozen until W8 done (rebuild from finished web)
@@ -284,7 +283,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-19 | T-W5.04 | Personal calendar and exports in three locales. 240.76 kB initial JS gzip and 84.61 kB calendar JS gzip. Production CSP passes on eight routes and an RSVP toast after fixing Sonner stylesheet injection and Zod's eval probe. 16 calendar screenshots and one toast screenshot. | Owner review and merge after CI
 2026-12-19 | W5 exit plan | PR #39 merged with green main CI. Recorded the real-stack plan, initial bundle attribution, the owner's offer confirmation decision and the Zod CSP fix in T-W7.05. | Owner approval to implement and run the W5 exit
 2026-12-19 | W5 exit | Real-stack journeys 1 to 5 (mail and `.ics`, moved reminders, email opt-out, `?offer=1` link, live bell and reconnect) with `drain-scheduled`, `drain-notifications`, `inspect` and `mail` fixtures and a process-scoped clock; W3, W4, W5 three times each on fresh databases, all pass, records identical. Zod loads with the first form route: 240.76 to 237.08 kB gzip, eight-page CSP suite passes. ADR 0022 corrected | Merged in PR #41; journey 6 follows
 2026-12-19 | W5 exit journey 6 | Calendar cross-check in the reschedule test: host and A in a New York browser see the event once at 10:00 Malaysia time on the new date; the `.ics` from the calendar has the change email's UID, SEQUENCE 2, start, end, summary and URL, only allowed fields, no address or coordinates; a person with no place gets 403 or 404. W5 spec three times on fresh databases, all pass | Owner review and merge after CI, then W6
@@ -294,4 +292,5 @@ date       | task    | result                                                   
 2026-12-20 | T-W6.02 | Avatar and banner upload, replacement and deletion with local Storage (0033), bounded decoding and metadata-free WebP. ADR 0023 applies current profile visibility before ETag revalidation. Account settings adds upload, preview and removal in three languages; T-W7.02 tracks account media purging and T-W8.06 tracks production routing. | Backend PR #46, then Web PR
 2026-12-20 | T-W6.03 profile stats | Owner approved the profile plan and backend-first split. Filter non-owner stats to public, ended, verified attendance before aggregation, with coverage for unlisted and invite-only activities. | Merge the privacy fix before starting the Web profile
 2026-12-20 | T-W6.03 Web | Profile header, own Groups, History and accessible SVG Stats, three visibility choices and a common not-found page. The lazy edit dialog uses react-easy-crop with standalone CSS and the existing media writes. | Owner review after CI
+2026-12-20 | Translation loading | One locale at startup, namespaces loaded by route and dialog, missing keys fail tests. Static entry 209.65 kB gzip. Cold direct login and signed-in home totals exceed the 225 kB reporting threshold. | Owner review and merge before T-W6.04
 ```

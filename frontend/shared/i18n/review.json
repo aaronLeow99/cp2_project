@@ -831,6 +831,10 @@
     "user_reminder.body",
     "user_reminder.subject",
     "venue_changed.body",
-    "venue_changed.subject"
+    "venue_changed.subject",
+    "nav:newMessages",
+    "nav:unreadNotifications",
+    "nav:hosted",
+    "errors:translation.loadFailed"
   ]
 }

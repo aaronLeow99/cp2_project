@@ -73,5 +73,8 @@
     "loadFailed": "Could not load your settings.",
     "saveFailed": "Could not save. Your previous choice is back.",
     "homeAreaFailed": "Could not save your home area. Try again."
+  },
+  "translation": {
+    "loadFailed": "The page language could not be loaded."
   }
 }

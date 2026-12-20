@@ -48,17 +48,9 @@ import zhProfile from "../zh-CN/profile.json";
 import zhSettings from "../zh-CN/settings.json";
 import zhStatus from "../zh-CN/status.json";
 
-export const supportedLocales = ["en", "zh-CN", "ms"] as const;
-export type Locale = (typeof supportedLocales)[number];
-export const defaultLocale: Locale = "en";
-export const defaultNamespace = "common";
+import { namespaces, type Locale } from "./metadata";
 
-/** Each language's name in that language; never translated. */
-export const localeNames: Record<Locale, string> = {
-  en: "English",
-  "zh-CN": "简体中文",
-  ms: "Bahasa Melayu",
-};
+export * from "./metadata";
 
 const en = {
   common: enCommon,
@@ -78,25 +70,6 @@ const en = {
   profile: enProfile,
 };
 export type Resources = typeof en;
-/** Every namespace, as a tuple so typed `t` accepts `namespace:key` for each of them. */
-export const namespaces = [
-  "common",
-  "nav",
-  "auth",
-  "status",
-  "errors",
-  "home",
-  "categories",
-  "onboarding",
-  "activity",
-  "explore",
-  "settings",
-  "chat",
-  "notifications",
-  "calendar",
-  "profile",
-] as const satisfies readonly (keyof Resources)[];
-
 export const resources: Record<Locale, Resources> = {
   en,
   "zh-CN": {
@@ -155,18 +128,4 @@ export function localeEntries(locale: Locale): Record<string, string> {
       flatten(resources[locale][ns] as Tree, `${ns}:`),
     ),
   );
-}
-
-/**
- * Picks the UI language from preferred languages (for example navigator.languages): the first
- * entry that matches a supported language wins; zh* becomes zh-CN; otherwise English.
- */
-export function matchLocale(preferred: readonly string[]): Locale {
-  for (const tag of preferred) {
-    const language = tag.toLowerCase().split("-")[0];
-    if (language === "en") return "en";
-    if (language === "zh") return "zh-CN";
-    if (language === "ms") return "ms";
-  }
-  return defaultLocale;
 }

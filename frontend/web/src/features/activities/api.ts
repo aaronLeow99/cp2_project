@@ -1,4 +1,4 @@
-import { resources } from "@gatherx/i18n";
+export { isCategoryCode, type CategoryCode } from "@gatherx/i18n/metadata";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api, type Schemas } from "../../lib/api";
@@ -8,8 +8,6 @@ import { privateKey } from "../auth/session-cache";
 import { useRegions } from "../onboarding/api";
 
 export type Category = Schemas["CategoryView"];
-/** A category code with a display name in the `categories` i18n namespace. */
-export type CategoryCode = keyof (typeof resources)["en"]["categories"];
 
 export const categoryKeys = { all: ["categories"] as const };
 
@@ -32,11 +30,6 @@ export function useActivityAreaNames() {
     () => new Map(data?.filter(({ level }) => level === "area").map(({ id, name }) => [id, name])),
     [data],
   );
-}
-
-/** Whether the code has a translated display name; otherwise show the API's English `name`. */
-export function isCategoryCode(code: string): code is CategoryCode {
-  return Object.hasOwn(resources.en.categories, code);
 }
 
 export type Activity = Schemas["ActivityView"];

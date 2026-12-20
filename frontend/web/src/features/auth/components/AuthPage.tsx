@@ -1,4 +1,4 @@
-import { matchLocale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n/metadata";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   registerSchema,

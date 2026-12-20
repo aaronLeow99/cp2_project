@@ -1,7 +1,8 @@
-import { matchLocale } from "@gatherx/i18n";
+import { matchLocale } from "@gatherx/i18n/metadata";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, matchPath, useLocation } from "react-router";
+import { TranslationGate } from "../../../components/common/TranslationGate";
 import { Button } from "../../../components/ui/button";
 import {
   Dialog,
@@ -20,6 +21,7 @@ import { privateKey } from "../../auth/session-cache";
 import { AcceptOfferButton } from "./NotificationRow";
 
 const CLOSED = "gatherx.offer-popup.closed";
+const offerTranslations = ["notifications"] as const;
 
 /** An offer is told apart by its RSVP and version: a new offer, even for the same activity, is new. */
 const offerKey = (rsvp: MyRsvp) => `${rsvp.id}:${rsvp.version}`;
@@ -51,8 +53,6 @@ function writeClosed(closed: Set<string>) {
  * without a reload.
  */
 export function OfferPopup() {
-  const { t, i18n } = useAppTranslation();
-  const locale = matchLocale([i18n.language]);
   const client = useQueryClient();
   const account = useSession().data?.id;
   const location = useLocation();
@@ -105,6 +105,17 @@ export function OfferPopup() {
     setClosed(next);
   }
 
+  if (offers.length === 0) return null;
+  return (
+    <TranslationGate required={offerTranslations}>
+      <OfferDialog offers={offers} close={close} />
+    </TranslationGate>
+  );
+}
+
+function OfferDialog({ offers, close }: { offers: MyRsvp[]; close: () => void }) {
+  const { t, i18n } = useAppTranslation();
+  const locale = matchLocale([i18n.language]);
   return (
     <Dialog
       open={offers.length > 0}

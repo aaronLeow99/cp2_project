@@ -1,5 +1,5 @@
-import { supportedLocales, type Locale } from "@gatherx/i18n";
-import { browserLocale, initI18n } from "./i18n";
+import { supportedLocales, type Locale } from "@gatherx/i18n/metadata";
+import { browserLocale, switchLocale } from "./i18n";
 import { applyTheme, type ThemePreference } from "./theme";
 
 /**
@@ -34,14 +34,15 @@ export function readDisplayCache(): DisplaySettings | null {
 }
 
 /** Applies the settings now (theme on <html>, UI language) and keeps a copy for the next load. */
-export function applyDisplay(settings: DisplaySettings): void {
+export async function applyDisplay(settings: DisplaySettings): Promise<boolean> {
+  applyTheme(settings.theme);
+  if (!(await switchLocale(settings.locale ?? browserLocale()))) return false;
   try {
     localStorage.setItem(DISPLAY_KEY, JSON.stringify(settings));
   } catch {
     // No storage: the settings still apply to this page.
   }
-  applyTheme(settings.theme);
-  initI18n(settings.locale ?? browserLocale());
+  return true;
 }
 
 /** After sign-out: forget the copy and go back to the OS theme and the browser language. */
@@ -52,5 +53,5 @@ export function resetDisplay(): void {
     // Nothing stored.
   }
   applyTheme("system");
-  initI18n(browserLocale());
+  void switchLocale(browserLocale()).catch(console.error);
 }

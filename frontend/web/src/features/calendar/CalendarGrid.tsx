@@ -1,4 +1,4 @@
-import type { Locale } from "@gatherx/i18n";
+import type { Locale } from "@gatherx/i18n/metadata";
 import { Calendar, type DatesSetInfo } from "fullcalendar";
 import dayGrid from "fullcalendar/daygrid";
 import en from "fullcalendar/locales/en-gb";
