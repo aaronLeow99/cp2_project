@@ -1,0 +1,18 @@
+[project]
+name = "gatherx-research"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "ortools==9.15.6755",
+    "matplotlib==3.11.2",
+    "openskill==6.2.0",
+    "scikit-learn==1.10.0",
+    "lightgbm==4.7.0",
+    "catboost==1.2.10",
+]
+
+[dependency-groups]
+test = ["hypothesis==6.177.1"]
+
+[tool.uv]
+package = false
