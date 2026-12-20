@@ -113,13 +113,21 @@ def get_media(
 def get_stats(session: Session, viewer: UUID | None, username: str) -> ProfileStats:
     with session.begin():
         subject, relation = _open(session, viewer, username)
-        bookings = [b for b in rsvps.user_bookings(session, subject.id) if not b.is_organiser]
+        own = relation == ProfileRelation.SELF
+        now = datetime.now(UTC)
+        rows = rsvps.user_bookings(
+            session,
+            subject.id,
+            among=None if own else activities.public_ended_activities(now),
+            hosted_or_in=None if own else checkin.verified_attended_bookings(),
+        )
+        bookings = [b for b in rows if not b.is_organiser]
         labels = checkin.current_labels(session, {b.id for b in bookings})
         verified = [b for b in bookings if (label := labels.get(b.id)) and label.verified]
         attended = [b for b in verified if labels[b.id].label == "attended"]
         no_show = sum(1 for b in verified if labels[b.id].label == "no_show")
 
-        today = datetime.now(UTC).astimezone(_MYT).date()
+        today = now.astimezone(_MYT).date()
         first = today - timedelta(days=HEATMAP_DAYS - 1)
         days = Counter(b.starts_at.astimezone(_MYT).date() for b in attended)
         heatmap = [
@@ -135,7 +143,7 @@ def get_stats(session: Session, viewer: UUID | None, username: str) -> ProfileSt
         ]
         rate = None
         decided = len(attended) + no_show
-        if relation == ProfileRelation.SELF and decided >= MIN_VERIFIED_FOR_RATE:
+        if own and decided >= MIN_VERIFIED_FOR_RATE:
             rate = ShowUpRate(rate=len(attended) / decided, attended=len(attended), no_show=no_show)
         return ProfileStats(heatmap=heatmap, categories=categories, show_up_rate=rate)
 

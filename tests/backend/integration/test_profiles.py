@@ -366,6 +366,56 @@ def test_stats_count_only_verified_attendance_by_malaysia_day(world: World) -> N
     assert all(date.fromisoformat(day) for day in days)
 
 
+def test_nonpublic_attendance_is_counted_only_for_the_owner(world: World) -> None:
+    owner, name = world.user()
+    member, _ = world.user()
+    stranger, _ = world.user()
+    host, _ = world.user()
+    unlisted = world.activity(host, days_ago=5, visibility="unlisted")
+    invite_only = world.activity(host, days_ago=6, category=FUTSAL, visibility="invite_only")
+    world.book(unlisted, owner, label="attended")
+    world.book(invite_only, owner, label="attended", source="checkin")
+    world.book(unlisted, member)
+
+    profile = f"/users/{name}"
+    assert world.get(profile, member)[1]["relation"] == "member"
+    assert world.get(profile, stranger)[1]["relation"] == "other"
+    empty: dict[str, object] = {"heatmap": [], "categories": [], "show_up_rate": None}
+    for viewer in (member, stranger, None):
+        assert world.get(f"{profile}/stats", viewer) == (200, empty)
+
+    status, own = world.get(f"{profile}/stats", owner)
+    assert status == 200
+    heatmap = own["heatmap"]
+    assert isinstance(heatmap, list)
+    assert [day["count"] for day in heatmap] == [1, 1]
+    assert own["categories"] == [
+        {"category_id": str(FUTSAL), "count": 1},
+        {"category_id": str(BADMINTON), "count": 1},
+    ]
+
+
+def test_others_stats_count_only_public_ended_verified_attendance(world: World) -> None:
+    owner, name = world.user()
+    viewer, _ = world.user()
+    host, _ = world.user()
+    ended = world.activity(host, days_ago=5, status="completed")
+    ongoing = world.activity(host, start=datetime.now(UTC) - timedelta(hours=1), category=FUTSAL)
+    unverified = world.activity(host, days_ago=6, category=FUTSAL)
+    cancelled = world.activity(host, days_ago=7, category=FUTSAL, status="cancelled")
+    world.book(ended, owner, label="attended")
+    world.book(ongoing, owner, label="attended")
+    world.book(unverified, owner, label="attended", source="system")
+    world.book(cancelled, owner, label="attended")
+
+    status, stats = world.get(f"/users/{name}/stats", viewer)
+    assert status == 200
+    heatmap = stats["heatmap"]
+    assert isinstance(heatmap, list)
+    assert [day["count"] for day in heatmap] == [1]
+    assert stats["categories"] == [{"category_id": str(BADMINTON), "count": 1}]
+
+
 def test_the_show_up_rate_is_for_the_owner_and_needs_three_verified_outcomes(
     world: World,
 ) -> None:
