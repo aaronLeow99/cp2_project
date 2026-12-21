@@ -24,9 +24,13 @@ for the named task. Use the archive on demand. Update status and the session log
   RQ1 favours weighted + MMR over both baselines (D-26, D-27).
 - Phase 7 and pilot-only W8 work are paused pending testers and ethics confirmation (D-25).
   W7 and the remaining W8 work stay on the [Web track](#web-track).
-- A1 plan approved (D-28, D-29). A1.00 is in progress: SDK checked, ADR 0025 and the AGENTS.md edit
-  written; blocked on the Windows path-length decision and on the emulator (`docs/plans/a1.md` section 10). Alternate W7 and A1 in one session, with each PR merged before the
-  next opens. The W7 plan comes after A1.00 and A1.01.
+- A1 plan approved (D-28, D-29). A1.00 is in review (PR for `a1/a1.00-relocate`): repository in
+  `C:\cp2`, JDK 17, the short CMake staging plugin, the debug build installed and run on the
+  `Pixel_8_Pro` emulator (`docs/plans/a1.md` section 10). Development uses the emulator; the Reno 13
+  is checked once after deployment (D-29, amended). Next: A1.01, then W7 and A1 alternate, each PR
+  merged before the next opens. The W7 plan comes after A1.00 and A1.01.
+- Putting the backend online for testers: [options](docs/plans/backend-hosting-options.md) written
+  for D-04 (plan only, owner questions in its section 5).
 - Last measured static entry: 209.85 kB gzip (PR #63 local build).
 
 ## Archive
@@ -43,7 +47,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-01 | RQ2 x RQ3 2x2 factorial randomisation (§14) | confirmed with the supervisor (T-0.01, owner-marked done) |
 | D-02 | Attendance labels with `unknown` and organiser verification (§7.3) | confirmed with the supervisor (T-0.01, owner-marked done) |
 | D-03 | Pilot framed as feasibility study; effect sizes with CIs (§14.4) | confirmed with the supervisor (T-0.01, owner-marked done) |
-| D-04 | Hosting: Oracle Always Free vs student credit vs local server | pending |
+| D-04 | Hosting: Oracle Always Free vs student credit vs local server ([options](docs/plans/backend-hosting-options.md), 2026-12-21) | pending |
 | D-05 | Ethics approval route and timeline | pending |
 | D-06 | Offline primary metrics: RQ1 NDCG@10, RQ2 Brier score, RQ3 absolute ΔF = F_snake − F_algorithm. RQ3 percentage improvement is secondary (§14.3) | offline confirmed 2026-12-21; online primary metrics deferred with the pilot (D-25) |
 | D-07 | Web first. Rebuild Android from the finished web (ADR 0010). | accepted 2026-12-10; the freeze ends for planning only under D-25 |
@@ -68,7 +72,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-26 | T-6.08 offline RQ1 replay ([plan](docs/plans/t-6.08.md)): label = confirmed RSVP within 24 h of the request and before the start, verified attendance as a supplementary analysis; popularity = non-host members confirmed at the request; separate simulator with three seeds of 600 users, 600 activities and 120 days, split 60/20/20 by date; user choices come from independently generated latent preferences, which limits what the replay can show; §11 weights and MMR λ fixed, only the normalisation rules chosen on development and validation, test evaluated once. Two simulator constants set from development support counts and rules at the edge of the grid (urgency horizon 168 h) were accepted without further adjustment | accepted 2026-12-21 (owner); results published 2026-12-21 (PR #64) |
 | D-27 | T-W8.01 during the pilot pause: weighted + MMR still replaces the v0 ranker for everyone, with no experiment arm; recommendation logging continues as usual. Reason: offline RQ1 (D-26) gave weighted + MMR about +0.2 NDCG@10 over both baselines (chronological 0.265, popularity 0.279, weighted + MMR 0.478), category coverage 0.81 to 0.98 and list diversity 0.841 to 0.883, at a cost of 0.03 NDCG@10 against plain weighted. These are simulated-world results ([limits](docs/plans/t-6.08.md)) | accepted 2026-12-21 (owner) |
 | D-28 | A1 plan decisions ([plan](docs/plans/a1.md)): ADR 0025 (Android unfrozen) and the AGENTS.md edit allowing `frontend/mobile/` work are written in A1.00. `/ws-tickets` accepts a Bearer token and records the ticket's origin (cookie or Bearer); `/ws/me` skips the Origin check only for Bearer tickets, and cookie tickets are checked as before; tests cover a missing or wrong Origin on a cookie ticket, a Bearer ticket without Origin, and no reuse across origins; A1.08 removes `/ws/activities/{id}` and updates Known issues. Push uses Expo Push with FCM, approved in principle; the Expo account and Firebase steps are written at A1.06 | accepted 2026-12-21 (owner) |
-| D-29 | A1 plan decisions, second round ([plan](docs/plans/a1.md) sections 8 and 9): emulator Pixel 8 Pro on API 36; Android Studio's JDK 25 first, JDK 21 only if the first build rejects it, set in the terminal only; the section 6 dependencies approved (with `expo-localization` and `eslint-config-expo`; no `expo-camera`, no `jest-expo` or `@testing-library/react-native`; `eas-cli@28.5.0` through `pnpm dlx`); no `frontend/shared/queries`, pure helpers move to `frontend/shared` on first use with the web switching and tests; push text in en, zh-CN and ms by the user's language with nothing identifiable, detail shown in the app, backend tests; order A1.00, A1.01, then alternate with W7; `gatherx://` and the browser for email links until D-04; sideloaded locally built release APK with the key outside the repository; this phase uses the emulator only (the W4 chat check; the Reno 13 USB-debugging steps stay in the plan for later) and the ColorOS background and power-saving push tests wait until the owner prepares testers; the release-key backup is a password-manager passphrase plus one encrypted cloud copy and one offline USB copy, with a restore test; path-length errors answered with `mklink /J`, not the registry | accepted 2026-12-21 (owner) |
+| D-29 | A1 plan decisions, second round ([plan](docs/plans/a1.md) sections 8 and 9): emulator Pixel 8 Pro on API 36; Android Studio's JDK 25 first, JDK 21 only if the first build rejects it, set in the terminal only (JDK 17 in the end, a1.md section 10); the section 6 dependencies approved (with `expo-localization` and `eslint-config-expo`; no `expo-camera`, no `jest-expo` or `@testing-library/react-native`; `eas-cli@28.5.0` through `pnpm dlx`); no `frontend/shared/queries`, pure helpers move to `frontend/shared` on first use with the web switching and tests; push text in en, zh-CN and ms by the user's language with nothing identifiable, detail shown in the app, backend tests; order A1.00, A1.01, then alternate with W7; `gatherx://` and the browser for email links until D-04; sideloaded locally built release APK with the key outside the repository; devices (item 10, amended 2026-12-21): development and automated checks on the `Pixel_8_Pro` emulator, driven by the agent from the command line, with zh-CN and ms screenshots per A1 PR in a git-ignored folder; the OPPO Reno 13 only for one final compatibility check after the backend is online, the owner sideloading the release APK as a tester without USB debugging, together with the ColorOS background and power-saving push tests; the USB steps are a fallback; the W4 mobile-web chat check is replaced by the in-app chat check in A1.05; the release-key backup is a password-manager passphrase plus one encrypted cloud copy and one offline USB copy, with a restore test; path-length errors (item 11, amended 2026-12-21) answered by an Expo config plugin that moves CMake staging directories to `C:\cp2\.cxx` on local Windows builds, not the registry (the `mklink /J` junction did not work) | accepted 2026-12-21 (owner); items 10 and 11 amended 2026-12-21 |
 
 ## Known issues
 
@@ -87,9 +91,15 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 - When upgrading Sonner from 2.0.8, check whether it still injects styles at runtime, whether
   the patch is still needed, and whether it applies to the new version. Rerun the production
   CSP tests, including the styled toast check.
-- The 375 px light invitation Playwright case can exhaust its 30-second timeout when run
-  with high local concurrency. CI has not reproduced it. Investigate the root cause if it
-  occurs in CI.
+- The invitation Playwright cases (`e2e/invites.spec.ts:235`, seen at 375 light, 768 dark and
+  1440 light) can exhaust their 30-second timeout when run with high local concurrency. CI has
+  not reproduced it. Investigate the root cause if it occurs in CI.
+- `e2e/chat.spec.ts:827` ("at the deadline the card reads the room again and closes") sets the poll
+  deadline 2.5 s after building its data; under local load (8 workers plus a running emulator, 2026-12-21)
+  the page rendered after the deadline, so `Closes ...` was never visible. It failed in 3 of 5 runs
+  with 8 workers (the first full suite and 2 of 3 isolated repeats), passed 5 of 5 with one worker,
+  and passed in the second full suite. Timing in the test, not an app fault. Widen its window if it
+  fails in CI.
 - The Playwright activity-page case for switching accounts across tabs hit an empty JSON
   response on the first local run for PR #62. The case and full suite passed on rerun.
   Investigate its root cause if it recurs. Keep the existing retry settings.
@@ -101,9 +111,12 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
   (T-W7.02), and server-approved research consent versions (T-W8.08). The other findings are assigned in the
   web roadmap's task acceptance criteria.
 
-- W4 wrap-up: the chat composer and keyboard check runs on the Android emulator in A1.00 (D-29). A real phone waits for the owner's testers.
-  The [chat and poll verification checklist](docs/plans/t-w4.04.md#w4-wrap-up-on-android)
-  covers the composer, room layout, polling and TalkBack.
+- W4 wrap-up: the mobile-web chat check is replaced by the in-app chat check in A1.05 on the
+  emulator (owner, 2026-12-21; [checklist](docs/plans/t-w4.04.md#w4-wrap-up-on-android)). Mobile-web
+  keyboard behaviour is unverified: check it in a phone browser once a deployment with HTTPS exists.
+  Finding (2026-12-21): Android Chrome 133 refuses the `__Host-gatherx-csrf` cookie on
+  `http://localhost` (`InvalidPrefix`), so the web cannot sign in on a phone over plain localhost
+  (a1.md section 10).
 - T-W4.05: a vote can remain if a poll closes between the member losing their seat and
   the worker running. A fix needs the seat-end time in `rsvp.updated`.
 - Poll code still uses `activities.gear_activity` and `rsvp.gear_seats` for shared member checks.
@@ -118,8 +131,8 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
   `GATHERX_REQUIRE_INTEGRATION=1` to fail on skipped integration tests.
 - Local uv uses the project venv. Any repo-wide line-ending normalization belongs in a
   separate change after checking Windows scripts.
-- Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
-- Device checks deferred: Android install, SecureStore, push delivery. Push behaviour under ColorOS background-kill and power saving cannot be verified on an emulator: test it on the owner's OPPO Reno 13 (steps and cases in `docs/plans/a1.md` sections 3 and 4) when the owner prepares testers.
+- Repo folder is `C:\cp2` (moved 2026-12-21), not `cp2_project/` as in the AGENTS.md map.
+- Real-device checks wait for the final check after deployment (D-29 item 10): the owner installs the release APK on the OPPO Reno 13 without USB debugging. Push behaviour under ColorOS background-kill and power saving cannot be verified on an emulator; its cases are in `docs/plans/a1.md` sections 3 and 4.
 - Android non-members (D-20, ADR 0013): the venue address is empty and directions point to the
   area centre, not the venue. Handled in the Android rebuild (A1).
 - Open audit R06: research protocol details (T-0.05).
@@ -165,7 +178,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
-A1 Android      A1.00 in progress (docs/plans/a1.md, D-28, D-29); waits on the long-path decision and the emulator; alternates with W7
+A1 Android      A1.00 review (docs/plans/a1.md, D-28, D-29) | A1.01 todo; then alternates with W7
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
@@ -249,7 +262,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-21 | Docs: plan cleanup, A1 plan, D-26 to D-28 | Committed the cleanup, closed the T-W8.01 question (D-27), recorded the A1 decisions (D-28) and drafted docs/plans/a1.md. Checked the Android Studio SDK. | Owner answers the eleven A1 questions, then A1.00; W7 plan after A1
-2026-12-21 | Docs: A1 decisions | Recorded the owner's answers to the eleven A1 questions (D-29), added the Reno 13 setup, push text and OPPO test plan, and the release-key runbook. Added Android Studio and signing files to .gitignore. | Owner reports the SDK installed, then the emulator steps and A1.00
 2026-12-21 | A1.00 (part 1) | ADR 0025, AGENTS.md thaw, key runbook simplified, T-6.01 done, T-9.05 pointed to A1. SDK complete; JDK 25 rejected by the AGP CMake step, JDK 17 works; the pnpm layout exceeds 260 characters and the junction does not shorten it. | Owner decides the long-path fix and creates the emulator
+2026-12-21 | A1.00 (part 2) | Repo moved to C:\cp2; deps and venvs rebuilt from lockfiles; Compose project name fixed to `gatherx`; JDK 17 recorded. Native build still fails on CMake object paths (~370 chars); a diagnostic short CMake staging dir builds the full debug APK. Emulator Pixel_8_Pro (API 36) runs; W4 check blocked: Chrome 133 refuses the `__Host-` CSRF cookie on http://localhost (InvalidPrefix). | Owner decides the staging-dir fix and the W4 sign-in route
+2026-12-21 | A1.00 (part 3) | Short CMake staging plugin (settings.gradle, Windows only) builds the full debug APK with no init script; installed and run on the Pixel_8_Pro emulator (register, sign in, list, detail, RSVPs, unverified join refused). D-29 items 10 and 11 amended: emulator for development, Reno 13 once after deployment; W4 web check replaced by A1.05's in-app check. Hosting options written (D-04). cp2_project clone and old Docker resources removed. | Owner reviews the PR and the hosting questions; then A1.01
 ```
