@@ -1,6 +1,9 @@
 # Putting the backend online for testers: options (plan only)
 
-Status: **plan for the owner's decision (D-04), nothing implemented.** Written 2026-12-21 during
+Status: **decided 2026-12-21 (D-04): an Azure for Students VM with a free student domain,
+Cloudflare DNS and Docker Compose, for a short test, then the resource group is deleted (a student
+credit VM, option B's last row). Tunnels (C1 to C3) and Oracle are not used. The deployment plan is
+[deploy-azure.md](deploy-azure.md).** The comparison below is kept as the record of the choice. Written 2026-12-21 during
 A1.00. Vendor facts come from web searches on 2026-12-21, mostly secondary sources that do not
 always agree; each one is marked "verify" and must be checked on the vendor's own pricing page
 before any account is created. No account, tool or file outside the repository was created.

@@ -29,8 +29,10 @@ for the named task. Use the archive on demand. Update status and the session log
   `Pixel_8_Pro` emulator (`docs/plans/a1.md` section 10). Development uses the emulator; the Reno 13
   is checked once after deployment (D-29, amended). Next: A1.01, then W7 and A1 alternate, each PR
   merged before the next opens. The W7 plan comes after A1.00 and A1.01.
-- Putting the backend online for testers: [options](docs/plans/backend-hosting-options.md) written
-  for D-04 (plan only, owner questions in its section 5).
+- Putting the backend online for testers: D-04 decided (Azure for Students VM, student domain,
+  Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; owner questions in
+  its section 11. Order: A1 main features and the W7 blockers, then deploy, release APK, the
+  owner's Reno 13 check, testers.
 - Last measured static entry: 209.85 kB gzip (PR #63 local build).
 
 ## Archive
@@ -47,7 +49,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-01 | RQ2 x RQ3 2x2 factorial randomisation (§14) | confirmed with the supervisor (T-0.01, owner-marked done) |
 | D-02 | Attendance labels with `unknown` and organiser verification (§7.3) | confirmed with the supervisor (T-0.01, owner-marked done) |
 | D-03 | Pilot framed as feasibility study; effect sizes with CIs (§14.4) | confirmed with the supervisor (T-0.01, owner-marked done) |
-| D-04 | Hosting: Oracle Always Free vs student credit vs local server ([options](docs/plans/backend-hosting-options.md), 2026-12-21) | pending |
+| D-04 | Hosting for the short tester round: an Azure for Students Linux VM (USD 100 credit, no card), a free GitHub Student Pack domain, Cloudflare DNS and proxy (Full strict, origin certificate) and Docker Compose; one week to one month, then the whole resource group is deleted. Tunnels (Cloudflare, Tailscale) and Oracle are not used; no `cloudflared` or Tailscale. Only the deploy half of T-W8.06 is brought forward and it does not depend on CI; no research data is collected during the test; the owner confirms the ethics question with the supervisor ([options](docs/plans/backend-hosting-options.md), [deployment plan](docs/plans/deploy-azure.md)) | accepted 2026-12-21 (owner); production hosting for the pilot decided later |
 | D-05 | Ethics approval route and timeline | pending |
 | D-06 | Offline primary metrics: RQ1 NDCG@10, RQ2 Brier score, RQ3 absolute ΔF = F_snake − F_algorithm. RQ3 percentage improvement is secondary (§14.3) | offline confirmed 2026-12-21; online primary metrics deferred with the pilot (D-25) |
 | D-07 | Web first. Rebuild Android from the finished web (ADR 0010). | accepted 2026-12-10; the freeze ends for planning only under D-25 |
@@ -262,7 +264,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-21 | A1.00 (part 1) | ADR 0025, AGENTS.md thaw, key runbook simplified, T-6.01 done, T-9.05 pointed to A1. SDK complete; JDK 25 rejected by the AGP CMake step, JDK 17 works; the pnpm layout exceeds 260 characters and the junction does not shorten it. | Owner decides the long-path fix and creates the emulator
 2026-12-21 | A1.00 (part 2) | Repo moved to C:\cp2; deps and venvs rebuilt from lockfiles; Compose project name fixed to `gatherx`; JDK 17 recorded. Native build still fails on CMake object paths (~370 chars); a diagnostic short CMake staging dir builds the full debug APK. Emulator Pixel_8_Pro (API 36) runs; W4 check blocked: Chrome 133 refuses the `__Host-` CSRF cookie on http://localhost (InvalidPrefix). | Owner decides the staging-dir fix and the W4 sign-in route
 2026-12-21 | A1.00 (part 3) | Short CMake staging plugin (settings.gradle, Windows only) builds the full debug APK with no init script; installed and run on the Pixel_8_Pro emulator (register, sign in, list, detail, RSVPs, unverified join refused). D-29 items 10 and 11 amended: emulator for development, Reno 13 once after deployment; W4 web check replaced by A1.05's in-app check. Hosting options written (D-04). cp2_project clone and old Docker resources removed. | Owner reviews the PR and the hosting questions; then A1.01
+2026-12-21 | Docs: deploy plan | D-04 decided (Azure for Students VM, student domain, Cloudflare, short test then delete). Wrote docs/plans/deploy-azure.md: B2s in Southeast Asia (about USD 47 a month), portal and security steps, Cloudflare Full (strict), Brevo recommended, W7 blockers (T-W7.05 security part; T-W7.02 revocation recommended), deletion steps. Plan only. | Owner answers its section 11; A1.01
 ```
