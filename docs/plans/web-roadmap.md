@@ -10,7 +10,7 @@ Scope and acceptance of web tasks. Status lives in PLAN.md. Design: `system_desi
   rewrite only what conflicts with the design (the map venue picker).
 - Backend changes are additive; the frozen Android app must keep working.
 - One Alembic revision per task that changes schema.
-- Done = AGENTS.md section 12 + web_architecture §9 checklist + the phase exit test.
+- Done = AGENTS.md + web_architecture §9 checklist + the phase exit test.
 - SIDE research tasks must be done before the W8 task that needs them.
 
 ## W0 Contract (0.5 week)
@@ -278,7 +278,8 @@ Run each of the W3 through W6 real-stack suites three times.
 
 Order (owner, 2026-12-21): W7 waits for A1 (A1.01 to A1.08). Before the deployment ([plan](deploy-azure.md))
 only two parts are done, both after A1: the security part of T-W7.05 and T-W7.02's immediate token
-revocation. The rest of W7 follows the deployment work.
+revocation. The security part of T-W7.05 includes the pre-deploy invariant tests (owner, 2026-12-22;
+list in PLAN.md Backlog). The rest of W7 follows the deployment work.
 
 | ID | Task | Acceptance |
 |---|---|---|
@@ -286,7 +287,7 @@ revocation. The rest of W7 follows the deployment work.
 | T-W7.02 | Sessions and account | Deleting an account deletes the person's poll votes (T-W4.05; the foreign key cascades, add the test); sessions list and revoke; email change with verification and password change in settings (moved from T-W1.05); revoking a session or resetting the password also rejects that session's access tokens at once, not only after their 15 min expiry (moved from T-W1.05); deactivate; delete with 30-day grace Disabling or deleting an account immediately revokes access to all private interfaces. A deleted account's chat messages stay, with `sender_name` null; the Web shows "Deleted user" (owner, 2026-12-18; no account deletion exists before this task). Test with already issued credentials across HTTP and realtime. On account deletion, remove all its avatar and banner files from Storage, including current images and any pending cleanup. Test physical removal from local disk and 404 on the old URLs. |
 | T-W7.03 | Privacy | `profile_visibility`, `invite_policy` enforced server-side with tests |
 | T-W7.04 | Translation | Human review of zh-CN and ms text; `review.json` emptied; long-string layout check |
-| T-W7.05 | Hardening audit | Authz matrix review, CSP and headers (Sonner style injection and Zod eval probe resolved and verified in T-W5.04), rate limits, `docs/security/asvs-l1.md`, `pnpm audit`, `pip-audit`, axe and Lighthouse on all routes Migrate the existing RSVP, notification and check-in raw SQL outbox producers to the outbox API (ADR 0015). Verify Uvicorn, WebSocket and proxy log redaction. Use route templates for sensitive paths and specify IP retention or masking. Test against query and path tokens, precise locations and personal data. Rate-limit `POST /api/v1/share/activity/{slug}/click` per (client IP, activity slug). Silently discard over-limit requests with the usual 204 and leave the aggregate unchanged. Test that in-limit requests increment the count, over-limit requests do not, and different IPs and slugs have independent limits. |
+| T-W7.05 | Hardening audit | Authz matrix review, CSP and headers (Sonner style injection and Zod eval probe resolved and verified in T-W5.04), rate limits, `docs/security/asvs-l1.md`, `pnpm audit`, `pip-audit`, axe and Lighthouse on all routes Migrate the existing RSVP, notification and check-in raw SQL outbox producers to the outbox API (ADR 0015). Verify Uvicorn, WebSocket and proxy log redaction. Use route templates for sensitive paths and specify IP retention or masking. Test against query and path tokens, precise locations and personal data. Rate-limit `POST /api/v1/share/activity/{slug}/click` per (client IP, activity slug). Silently discard over-limit requests with the usual 204 and leave the aggregate unchanged. Test that in-limit requests increment the count, over-limit requests do not, and different IPs and slugs have independent limits. Before the deployment, add `test_invXX_*` tests for INV-06, INV-18, INV-21, INV-24 and INV-25 (owner, 2026-12-22; PLAN.md Backlog). |
 | T-W7.06 | Google sign-in (P2, optional) | OAuth 2.0 + OIDC using `auth_identities` (§6); signing in with the same verified email as an existing account links it automatically |
 
 Exit: W1 to W7 E2E green in CI; no open high findings.
@@ -308,7 +309,7 @@ affected.
 | ID | Task | Needs | Acceptance |
 |---|---|---|---|
 | T-W8.01 | RQ1 ranker | T-6.08, T-7.01 | Experiments module; weighted + MMR replaces v0 behind `Ranker`; contract unchanged; offline join attribution in the analysis pipeline (24 h after the latest preceding impression, RSVP timestamps and `source`; ADR 0014) Recheck eligibility before persisting served impressions, and match each impression to its activity ID. Test cancellation during generation and retrying failed departure events within the same session. Separate declared sources, valid direct impression links and 24-hour inferred attribution. Validate source and impression combinations. |
-| T-W8.02 | RQ2 risk | T-6.03 to T-6.05, T-7.04, T-7.05 | Scheduled predictions, risk, interventions as research notifications; reconfirm button; INV-13; the risk endpoint authorises "is the activity's creator", not `require_roster_access` (D-12) Build supervised samples from authoritative attendance_labels and exclude host seats and unknown labels. Test label corrections and cancellation outcomes in the extract. Export cancelled_after_start without the free-text reason. Exclude removed_by_host withdrawals from participant cancellation features and labels. |
+| T-W8.02 | RQ2 risk | T-6.03 to T-6.05, T-7.04, T-7.05 | Scheduled predictions, risk, interventions as research notifications; reconfirm button; INV-13; the risk endpoint authorises "is the activity's creator", not `require_roster_access` (D-12) Build supervised samples from authoritative attendance_labels and exclude host seats and unknown labels. Test label corrections and cancellation outcomes in the extract. Export cancelled_after_start without the free-text reason. Exclude removed_by_host withdrawals from participant cancellation features and labels. INV-13 backend test (owner, 2026-12-22): no API response returns an individual attendance probability or risk; web lint alone is not enough. |
 | T-W8.03 | Web check-in | T-5.04 | Host screen shows rotating QR; participant scans, opens `/checkin/:token`; verification reuses T-5.04 |
 | T-W8.04 | RQ3 teams | T-6.06, T-6.07, T-7.06, T-7.07 | Host generates teams; result on activity page and as system message; match results; before teams are formed, members with no level for the activity's category are handled (asked at join, or the host fills it in): the task's plan decides which, and states the default initial rating when the level is missing (owner, 2026-12-17) |
 | T-W8.05 | `/admin` | T-8.02, T-8.03 | Experiments, freeze, attendance audit, moderation, pseudonymised exports (including `user_badges` and verification-reminder delivery, ADR 0011; recommendation requests, candidates and impressions for users with active research consent, per-export user pseudonyms, no correlation `request_id`, ADR 0014) |
