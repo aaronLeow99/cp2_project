@@ -6,6 +6,12 @@ from gatherx.ml.stats.poisson_binomial import expected_attendance, pmf, shortfal
 
 
 class PoissonBinomialTests(TestCase):
+    def test_fixed_roster_reports_mean_and_strict_shortfall(self) -> None:
+        probabilities = [0.2, 0.5, 0.9]
+        self.assertAlmostEqual(expected_attendance(probabilities), 1.6)
+        self.assertAlmostEqual(shortfall_probability(probabilities, 2), 0.45)
+        self.assertAlmostEqual(pmf(probabilities)[2], 0.46)
+
     def test_matches_enumeration_and_distribution_properties(self) -> None:
         for n in range(13):
             with self.subTest(n=n):

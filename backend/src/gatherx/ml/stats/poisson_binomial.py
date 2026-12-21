@@ -1,3 +1,5 @@
+"""Attendance counts under conditionally independent Bernoulli trials."""
+
 from collections.abc import Sequence
 from math import fsum
 
@@ -20,7 +22,7 @@ def pmf(p: Sequence[float]) -> list[float]:
 
 
 def shortfall_probability(p: Sequence[float], m: int) -> float:
-    """Return P(X < m), where m is the minimum attendance."""
+    """Return P(X < m) under independence, where m is the minimum attendance."""
     if 0 < m <= len(p):
         return min(1.0, fsum(pmf(p)[:m]))
     _validate(p)
@@ -28,6 +30,6 @@ def shortfall_probability(p: Sequence[float], m: int) -> float:
 
 
 def expected_attendance(p: Sequence[float]) -> float:
-    """Return the sum of the individual attendance probabilities."""
+    """Return the expected headcount from the marginals, even with dependence."""
     _validate(p)
     return fsum(p)
