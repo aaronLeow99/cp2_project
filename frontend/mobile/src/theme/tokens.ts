@@ -77,6 +77,33 @@ export const palettes: Record<ColorScheme, Palette> = {
   },
 };
 
+/** Category cover tints, keyed by `categories.cover_color_key` (the web's `--cover-*` tokens). */
+export const coverKeys = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"] as const;
+export type CoverKey = (typeof coverKeys)[number];
+export type Cover = { bg: string; fg: string };
+export const covers: Record<ColorScheme, Record<CoverKey, Cover>> = {
+  light: {
+    orange: { bg: "#f0e4d8", fg: "#52392a" },
+    green: { bg: "#dfe8dc", fg: "#34482f" },
+    violet: { bg: "#e6e1ef", fg: "#443a5e" },
+    teal: { bg: "#d9e8e6", fg: "#2a4745" },
+    slate: { bg: "#e4e6e9", fg: "#363c45" },
+    rose: { bg: "#f0dfe1", fg: "#5a3640" },
+    blue: { bg: "#dde6f0", fg: "#2e4562" },
+    amber: { bg: "#efe8d2", fg: "#54461f" },
+  },
+  dark: {
+    orange: { bg: "#33291f", fg: "#e8d5c0" },
+    green: { bg: "#222e22", fg: "#c8dcc8" },
+    violet: { bg: "#2b2638", fg: "#d8d0ea" },
+    teal: { bg: "#1f3030", fg: "#c2deda" },
+    slate: { bg: "#2a2c30", fg: "#d4d8de" },
+    rose: { bg: "#35242a", fg: "#ebd0d6" },
+    blue: { bg: "#202c3c", fg: "#c6d8ee" },
+    amber: { bg: "#332d1b", fg: "#e8dcb4" },
+  },
+};
+
 /** Corner radii in dp, from --radius-sm to --radius-2xl. */
 export const radius = { sm: 8, md: 12, lg: 16, xl: 24, xxl: 28 } as const;
 
