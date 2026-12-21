@@ -9,12 +9,13 @@ GatherX (FYP): coordination platform for recreational activities that need a min
 **Web app is the product now** (participants, hosts, role-gated `/admin`).
 **Android app is being rebuilt** (A1, ADR 0025, plan `docs/plans/a1.md`): edit `frontend/mobile/` only
 for an approved A1 task, one pull request at a time; new mobile dependencies need approval (D-13).
-Research: RQ1 recommendation, RQ2 no-show prediction + risk intervention, RQ3 GA teams vs CP-SAT.
+Research: RQ1 recommendation, RQ2 no-show prediction + risk intervention, RQ3 team formation
+(production: snake-start local search; GA and CP-SAT are comparison methods, D-22).
 Solo developer, zero budget, no iOS, no map UI.
 
 ## 2. Sources of truth (in order)
 
-1. `docs/architecture/system_design.md` (v3.16): WHAT. Frozen. Invariants `INV-xx`.
+1. `docs/architecture/system_design.md` (v3.20): WHAT. Frozen. Invariants `INV-xx`.
 2. `docs/adr/`: WHY. A design change needs a new ADR first.
 3. `PLAN.md`: status of every task, decisions, session log.
 4. `docs/plans/web-roadmap.md`: scope and acceptance of web tasks `T-Wx.yy`.
@@ -54,28 +55,32 @@ ExecPlan: for `execplan: yes`, multi-module, or > 1 hour tasks, first write `doc
 ## 4. Repository map
 
 ```
-cp2_project/
+C:\cp2\  (GitHub repository cp2_project)
 ├── AGENTS.md  PLAN.md  README.md  Makefile  compose.yaml
 ├── package.json  pnpm-workspace.yaml  pnpm-lock.yaml  .env.example  .github/workflows/ci.yml
+├── scripts/                 check-encoding.mjs
+├── patches/                 pnpm patches (sonner)
 ├── backend/
 │   ├── pyproject.toml  uv.lock  alembic.ini
+│   ├── scripts/             seed_demo.py, backfill_badges.py
 │   └── src/gatherx/
 │       ├── main.py  openapi.py
-│       ├── core/            config, database, security, permissions, errors, logging, health
+│       ├── core/            config, database, security, errors, logging, health, transactions, ...
 │       ├── modules/         one folder per module; files: router service repository models schemas
 │       │   │                [state_machine exceptions tasks]
-│       │   ├── auth/  users/  activities/  rsvp/  checkin/  notifications/     (built)
-│       │   ├── chat/  share/  media/                                          (web track)
-│       │   └── recommend/  prediction/  grouping/  skill/  experiment/  analytics/  admin/
-│       ├── integrations/    smtp, expo_push, weather: the only external I/O
+│       │   ├── auth/  users/  activities/  rsvp/  checkin/  notifications/  regions/
+│       │   ├── chat/  share/  media/  profiles/  badges/  gear/  recommend/
+│       │   └── (planned, not in the repo) prediction/  grouping/  skill/  experiment/
+│       │                    analytics/  admin/
+│       ├── integrations/    smtp, expo_push, realtime, task_queue: the only external I/O
 │       ├── outbox/          events, dispatcher
-│       ├── realtime/        WebSocket hub, Redis pub/sub, tickets (or where T-5.05 put it)
+│       ├── realtime/        WebSocket hub, Redis pub/sub, tickets
 │       ├── worker/          Celery app, Beat schedule; no business logic
-│       └── ml/              pure algorithms: stats/ features/ models/ grouping/ recommend/
+│       └── ml/              pure algorithms: grouping.py, recommend/, stats/
 ├── database/
 │   ├── init/01_extensions.sql
 │   ├── migrations/versions/ 0001_baseline ... (append only)
-│   └── seeds/               regions, categories (web track)
+│   └── seeds/               regions, categories
 ├── frontend/
 │   ├── web/                 ACTIVE. Structure in frontend/web/AGENTS.md
 │   ├── shared/
@@ -83,16 +88,26 @@ cp2_project/
 │   │   ├── i18n/            locale JSON en, zh-CN, ms (shared with the Android app)
 │   │   └── schemas/         zod form schemas (shared with the Android app)
 │   └── mobile/              Android app, rebuilt under A1 (ADR 0025); only for A1 tasks
-├── tests/backend/           unit/ integration/ concurrency/ property/
-├── research/                configs/ (read-only) protocols/ simulation/ pipelines/ benchmarks/
-│                            results/ data/ (git-ignored)
+├── tests/
+│   ├── backend/             unit/ integration/ concurrency/
+│   ├── e2e/                 real-stack fixtures
+│   └── mobile/              node tests for the Android app
+├── research/                rq1/ rq2/ rq3/ simulation/ pipelines/ tests/
+│                            artifacts/ (git-ignored except frozen and published outputs)
+│                            data/ (git-ignored)
 ├── docs/
 │   ├── architecture/        system_design.md  web_architecture.md
-│   ├── adr/                 0001 to 0011
+│   ├── adr/                 0010 to 0025
 │   ├── api/                 openapi.json  websocket.md
-│   └── plans/               web-roadmap.md, ExecPlans (<task-id>.md)
-└── infra/                   nginx/, deploy, backup, restore scripts
+│   ├── design/              ui-spec.md, refs/
+│   └── plans/               web-roadmap.md, a1.md, ExecPlans (<task-id>.md)
+└── infra/                   (planned, T-W8.06) nginx/, deploy, backup, restore scripts
 ```
+
+The repository has no Nginx configuration and no `infra/` folder yet. Online prediction and
+grouping are not built or mounted: `main.py` mounts no such router. Online code uses only
+`ml/recommend/` (`chronological-v1`); `ml/grouping.py`, `ml/stats/` and the weighted and popularity
+rankers are used by `research/` and tests only.
 
 If a real path differs from this map, the repo wins: note it in PLAN.md Known issues and ask
 before moving files.
@@ -160,6 +175,22 @@ Missing target: run the underlying command and note it in PLAN.md.
 - Each invariant has `test_invXX_*`. Concurrency tests on real PostgreSQL.
 - Algorithms: Hypothesis property tests + brute-force oracles.
 - Tests change in the same commit as the code.
+
+Screenshots and translations (web and app; owner, 2026-12-22):
+
+- Screenshots are taken in English only, at the sizes and in the light and dark themes the task
+  requires, saved in a git-ignored folder (`frontend/web/screenshots/`,
+  `frontend/mobile/screenshots/<task-id>/`) and never committed.
+- zh-CN and ms are checked by automated tests instead:
+  - keys and placeholders match English, with nothing missing;
+  - on the affected pages at the narrowest width, no horizontal overflow, clipped text or covered
+    button;
+  - the main flows still work after switching language.
+
+  First check what the existing tests cover and add only what is missing. Take a zh-CN or ms
+  screenshot only to investigate a failing test in that language.
+- New zh-CN and ms text is marked for review in `frontend/shared/i18n/review.json`. The owner
+  arranges a human review before deployment.
 
 ## 11. Boundaries
 

@@ -5,41 +5,60 @@ Activity coordination platform for recreational group activities that need a min
 play in fair teams. Final Year Project, BSc Computer Science (Software Engineering).
 
 > **Status:** web-first (ADR 0010). Backend core (auth, activities, RSVP and waitlist, outbox,
-> reminders, attendance, realtime) is built. The web app is being extended from the organiser
-> console into the full product (W0 to W8, `docs/plans/web-roadmap.md`). The Android app is frozen
-> and will be rebuilt from the finished web.
+> reminders, attendance, realtime) is built. The web app's W0 to W6 work is done; W7 (security) and
+> W8 (research features, pilot readiness) are planned (`docs/plans/web-roadmap.md`). The Android
+> app is being rebuilt on the same API (A1, ADR 0025, `docs/plans/a1.md`); progress is in `PLAN.md`.
 
 ## Research
 
 | RQ | Approach |
 |---|---|
-| RQ1 Recommendation | Hard filters + weighted ranking + MMR diversity |
-| RQ2 Attendance | Calibrated no-show prediction + Poisson-binomial shortfall risk + risk-based reminders |
-| RQ3 Team formation | Genetic algorithm with OpenSkill, benchmarked against random, snake draft, CP-SAT |
+| RQ1 Recommendation | Online today: chronological ranker (`chronological-v1`). Planned (T-W8.01): hard filters + weighted ranking + MMR diversity, which the offline replay favoured (D-26, D-27) |
+| RQ2 Attendance | Planned online (T-W8.02): Beta-Binomial reliability risk score, group shortfall risk and risk-based reminders (D-24). Logistic regression, LightGBM and CatBoost are offline comparators (D-23) |
+| RQ3 Team formation | Planned online (T-W8.04): snake-start local search (D-22). Random, snake draft, the genetic algorithm and CP-SAT are offline comparators |
 
 ## Product
 
+Fees are shown as information only; GatherX processes no payments (D-10).
+
+**Done**
+
 | Client | For | Features |
 |---|---|---|
-| Web app | Participants, hosts | For You, Explore (pinned categories, area filter), activity page, create (free or paid, slots, waitlist, visibility), RSVP and offers, group chat, calendar and email reminders, notifications, profile and stats, share links, settings (account, dashboard, appearance, security and MFA, language) |
-| Web `/admin` | Researchers, admins | Experiments, attendance audit, moderation, pseudonymised exports |
-| Android (frozen) | Participants | Rebuilt later on the same API |
+| Web app (W0 to W6) | Participants, hosts | For You, Explore (pinned categories, area filter, search), activity page, create (slots, waitlist, visibility, fee as information), RSVP and waitlist offers, invitations, host management and attendance verification, group chat with polls, gear checklist, calendar, in-app and email notifications and reminders, profile with stats and attendance badges, share links, settings (account, appearance, privacy, language, notifications) |
+
+**In progress**
+
+| Client | For | Features |
+|---|---|---|
+| Android app (A1) | Participants, hosts | Rebuilt on the same API, following the web (ADR 0025) |
+
+**Planned**
+
+| Client | For | Features |
+|---|---|---|
+| Web app, W7 | Everyone | MFA, sessions and account, privacy settings enforced server-side, translation review, hardening audit |
+| Web app, W8 | Everyone | RQ1 ranker, RQ2 risk and reminders, web QR check-in, RQ3 teams, pilot readiness |
+| Web `/admin` (W8) | Researchers, admins | Experiments, attendance audit, moderation, pseudonymised exports |
 
 Languages: English, Simplified Chinese, Bahasa Melayu. No iOS. No map UI.
 
 ## Architecture
 
 ```
- Web (React + Vite)        Android (Expo, frozen)
+ Web (React + Vite)        Android (Expo, rebuilt under A1)
           \                    /
-           +----- Nginx ------+      TLS, static SPA, /a/ /u/ previews, /media, /ws
+           +-- Nginx (planned) +     TLS, static SPA, /a/ /u/ previews, /media, /ws
                     |
        FastAPI modular monolith      REST + OpenAPI + WebSocket
           |                |
  PostgreSQL + PostGIS    Redis       source of truth / broker, pub/sub, tickets
           |                |
-       Celery workers + Beat         outbox, reminders, email, predictions, GA
+       Celery workers + Beat         outbox, reminders, email (predictions and teams: planned, W8)
 ```
+
+The repository has no Nginx configuration yet (T-W8.06). In development, Vite serves the web app and
+proxies the API. The online prediction and team-formation services are not built or mounted yet.
 
 Design: `docs/architecture/system_design.md` (backend), `docs/architecture/web_architecture.md`
 (web), `docs/adr/` (decisions). Repo map: `AGENTS.md` section 4.
@@ -49,7 +68,8 @@ Design: `docs/architecture/system_design.md` (backend), `docs/architecture/web_a
 Web: React 19, Vite, TypeScript, Tailwind v4, shadcn/ui, TanStack Query, React Hook Form + zod,
 FullCalendar, dnd-kit, ECharts, i18next. Backend: Python 3.14, uv, FastAPI, SQLAlchemy 2.0 (sync),
 Alembic, Celery. Data: PostgreSQL 16 + PostGIS, Redis 7. ML: scikit-learn, LightGBM, CatBoost,
-OpenSkill, OR-Tools. Ops: Docker Compose, Nginx, GitHub Actions. All free or open source.
+OpenSkill, OR-Tools. Ops: Docker Compose, GitHub Actions; Nginx planned (T-W8.06). All free or
+open source.
 
 ## Run locally
 

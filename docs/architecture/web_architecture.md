@@ -252,7 +252,7 @@ ETag match. Authorized images use `Cache-Control: private, no-cache` and `nosnif
 
 ## 14. Budgets and security
 
-- Initial JS < 250 KB gzip; lazy: FullCalendar, ECharts, react-easy-crop, `/admin`. LCP < 2.5 s.
+- Static entry JS gzip: 225 kB warning, 250 kB hard limit (`frontend/web/scripts/check-bundle.mjs`); lazy: FullCalendar, ECharts, react-easy-crop, `/admin`. LCP < 2.5 s.
 - axe: zero serious violations per route.
 - CSP `default-src 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; frame-ancestors 'none'`;
   HSTS, nosniff, strict-origin-when-cross-origin.
