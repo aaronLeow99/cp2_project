@@ -7,13 +7,15 @@
     "android": "expo run:android",
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test ../../tests/mobile/*.test.mjs"
+    "test": "node --import ../../tests/mobile/ts-resolve.mjs --test ../../tests/mobile/*.test.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "0.4.3",
     "@expo-google-fonts/space-grotesk": "0.4.1",
     "@gatherx/api-client": "workspace:*",
     "@gatherx/i18n": "workspace:*",
+    "@gatherx/schemas": "workspace:*",
+    "@hookform/resolvers": "7.0.12",
     "@react-native/metro-config": "0.86.3",
     "@tanstack/react-query": "5.90.2",
     "expo": "~57.0.34",
@@ -28,6 +30,7 @@
     "i18next": "27.2.11",
     "lucide-react-native": "1.89.0",
     "react": "19.2.9",
+    "react-hook-form": "7.93.0",
     "react-i18next": "18.0.3",
     "react-native": "0.86.3",
     "react-native-reanimated": "4.5.1",
@@ -35,6 +38,7 @@
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
     "react-native-worklets": "0.10.1",
+    "zod": "4.6.7",
     "zustand": "5.1.0"
   },
   "devDependencies": {
