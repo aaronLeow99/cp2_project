@@ -28,6 +28,7 @@ lint-backend:
 	$(UV_RUN) mypy --config-file backend/pyproject.toml backend/src backend/scripts database tests
 	$(UV_RUN) lint-imports backend/pyproject.toml
 	pnpm --filter mobile typecheck
+	pnpm --filter mobile lint
 
 migrate:
 	$(UV_RUN) alembic -c backend/alembic.ini upgrade head

@@ -1,181 +1,126 @@
-import { Link, useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+// Sign in and register (A1.01 moves it onto the kit and i18n; A1.02 rebuilds it). A signed-in
+// user goes straight to Explore.
+import { useQueryClient } from "@tanstack/react-query";
+import { Redirect, router } from "expo-router";
+import { useState } from "react";
 
-import type { Profile } from "../features/auth/controller";
 import { mobileSession } from "../features/auth/session";
-import { disablePush, enablePush, pushIsEnabled } from "../features/notifications/registration";
+import { useMe } from "../features/auth/use-me";
+import { errorKey, type TranslationKey } from "../lib/errors";
+import { useAppTranslation } from "../lib/i18n";
+import { useNotice } from "../lib/notice-store";
+import { meKey } from "../lib/query";
+import { AppText, Button, Card, Loading, Notice, Row, Screen, TextField } from "../ui";
 
-export default function AuthenticationScreen() {
+export default function SignInScreen() {
+  const { t } = useAppTranslation();
+  const client = useQueryClient();
+  const me = useMe();
+  const notice = useNotice();
   const [registering, setRegistering] = useState(false);
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const action = useRef(0);
+  const [message, setMessage] = useState<{ key: TranslationKey; tone: "info" | "error" } | null>(null);
 
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    function restore() {
-      const version = action.current;
-      void mobileSession.restore()
-        .then((data) => { if (active && version === action.current) setProfile(data); })
-        .catch((error: Error) => { if (active && version === action.current) setMessage(error.message); })
-        .finally(() => { if (active) setLoading(false); });
-    }
-    restore();
-    const state = AppState.addEventListener("change", (next) => {
-      if (next === "active") restore();
-    });
-    return () => { active = false; state.remove(); };
-  }, []));
+  if (me.data) return <Redirect href="/explore" />;
+  if (me.isPending) return <Loading fill label={t("common:checkingSession")} />;
 
-  const userId = profile?.id;
-  useEffect(() => {
-    let active = true;
-    setPushEnabled(false);
-    if (userId) void pushIsEnabled(userId).then((enabled) => {
-      if (active) setPushEnabled(enabled);
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, [userId]);
+  function show(key: TranslationKey, tone: "info" | "error" = "error") {
+    notice.clear();
+    setMessage({ key, tone });
+  }
 
   async function submit() {
-    if (busy || loading) return;
+    if (busy) return;
     const address = email.trim();
     if (!address || !password || (registering && (!name.trim() || password.length < 12))) {
-      setMessage(registering ? "Enter a name, email and a password of at least 12 characters." : "Enter your email and password.");
+      show(registering ? "errors:auth.registerIncomplete" : "errors:auth.signInIncomplete");
       return;
     }
-    action.current++;
     setBusy(true);
-    setMessage("");
+    setMessage(null);
+    notice.clear();
     try {
       if (registering) {
         await mobileSession.register({ email: address, password, display_name: name.trim() });
         setRegistering(false);
-        setMessage("Registration submitted. Sign in with your email and password.");
+        setPassword("");
+        show("auth:notice.registered", "info");
       } else {
-        setProfile(await mobileSession.signIn({ email: address, password }));
+        const profile = await mobileSession.signIn({ email: address, password });
+        setPassword("");
+        setMessage(null);
+        client.setQueryData(meKey, profile);
+        router.replace("/explore");
       }
-      setPassword("");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Something went wrong. Try again.");
+      show(errorKey(error, "auth:error.generic"));
     } finally {
       setBusy(false);
     }
   }
 
-  async function leave() {
-    action.current++;
-    setBusy(true);
-    setMessage("");
-    try {
-      const pushRevoked = userId ? await disablePush(userId).then(() => true, () => false) : true;
-      const revoked = await mobileSession.signOut();
-      setProfile(null);
-      setEmail("");
-      if (!revoked || !pushRevoked) setMessage("Signed out on this device. Some server changes could not be completed.");
-    } catch {
-      setMessage("Could not clear the session on this device. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const shown = notice.key
+    ? { key: notice.key, tone: "info" as const }
+    : (message ?? (me.isError ? { key: "auth:error.sessionCheck" as const, tone: "error" as const } : null));
 
-  async function updatePush() {
-    if (!userId || busy) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      if (pushEnabled) await disablePush(userId);
-      else await enablePush(userId);
-      setPushEnabled(!pushEnabled);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not update push notifications.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const disabled = busy || loading;
   return (
-    <SafeAreaView style={styles.shell}>
-      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Text style={styles.brand}>GatherX</Text>
-          <Link href="/status" style={styles.link}>System status</Link>
-        </View>
-        <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            {profile ? `Welcome, ${profile.display_name}` : registering ? "Create your account" : "Sign in to GatherX"}
-          </Text>
-          {profile ? (
-            <>
-              <Text style={styles.text}>{profile.email}</Text>
-              <Link href="/activities" style={[styles.link, styles.secondary]}>Discover activities</Link>
-              <Pressable accessibilityRole="button" disabled={disabled} onPress={() => { void updatePush(); }}>
-                <Text style={[styles.link, styles.secondary]}>{pushEnabled ? "Turn off push notifications" : "Enable push notifications"}</Text>
-              </Pressable>
-            </>
-          ) : (
-            <>
-              {registering && (
-                <>
-                  <Text style={styles.label}>Display name</Text>
-                  <TextInput accessibilityLabel="Display name" value={name} onChangeText={setName} maxLength={100} style={styles.input} editable={!disabled} />
-                </>
-              )}
-              <Text style={styles.label}>Email address</Text>
-              <TextInput accessibilityLabel="Email address" value={email} onChangeText={setEmail}
-                style={styles.input} editable={!disabled} keyboardType="email-address"
-                autoCapitalize="none" autoCorrect={false} autoComplete="email" maxLength={254} />
-              <Text style={styles.label}>Password</Text>
-              <TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword}
-                style={styles.input} editable={!disabled} secureTextEntry autoCapitalize="none"
-                autoComplete={registering ? "new-password" : "current-password"} maxLength={128} />
-              {registering && <Text style={styles.text}>Use at least 12 characters.</Text>}
-            </>
-          )}
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
-            style={[styles.action, disabled && styles.disabled]} onPress={profile ? leave : submit}>
-            <Text style={styles.actionText}>{disabled ? "Please wait…" : profile ? "Sign out" : registering ? "Create account" : "Sign in"}</Text>
-          </Pressable>
-          {!profile && (
-            <Pressable accessibilityRole="button" disabled={disabled} onPress={() => {
+    <Screen centered edges={["top", "left", "right", "bottom"]}>
+      <Row style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <AppText variant="title">GatherX</AppText>
+        <Button variant="link" accessibilityRole="link" label={t("common:systemStatus")} onPress={() => router.push("/status")} />
+      </Row>
+      <Card>
+        <AppText variant="display">{t(registering ? "auth:title.register" : "auth:title.signIn")}</AppText>
+        {registering && (
+          <TextField label={t("auth:field.displayName")} value={name} onChangeText={setName} maxLength={100} editable={!busy} />
+        )}
+        <TextField
+          label={t("auth:field.email")}
+          value={email}
+          onChangeText={setEmail}
+          editable={!busy}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          maxLength={254}
+        />
+        <TextField
+          label={t("auth:field.password")}
+          value={password}
+          onChangeText={setPassword}
+          editable={!busy}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete={registering ? "new-password" : "current-password"}
+          maxLength={128}
+          hint={registering ? t("auth:passwordNote") : undefined}
+        />
+        <Button
+          variant="primary"
+          disabled={busy}
+          label={t(busy ? "common:pleaseWait" : registering ? "auth:action.createAccount" : "auth:action.signIn")}
+          onPress={() => void submit()}
+        />
+        <Row style={{ justifyContent: "center", alignItems: "center" }}>
+          <AppText variant="muted">{t(registering ? "auth:switch.haveAccount" : "auth:switch.newHere")}</AppText>
+          <Button
+            variant="link"
+            disabled={busy}
+            label={t(registering ? "auth:action.signIn" : "auth:action.switchToRegister")}
+            onPress={() => {
               setRegistering(!registering);
               setPassword("");
-              setMessage("");
-            }}>
-              <Text style={[styles.link, styles.secondary]}>{registering ? "Already have an account? Sign in" : "Create an account"}</Text>
-            </Pressable>
-          )}
-          {!!message && <Text accessibilityLiveRegion="polite" style={styles.message}>{message}</Text>}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+              setMessage(null);
+              notice.clear();
+            }}
+          />
+        </Row>
+        {shown && <Notice tone={shown.tone} message={t(shown.key)} />}
+      </Card>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  shell: { flex: 1, backgroundColor: "#f5f5ef" },
-  screen: { flexGrow: 1, padding: 24, justifyContent: "center" },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 },
-  brand: { color: "#192e24", fontSize: 23, fontWeight: "700" },
-  card: { backgroundColor: "#fff", borderColor: "#dbe4da", borderWidth: 1, borderRadius: 20, padding: 24 },
-  heading: { color: "#192e24", fontSize: 28, fontWeight: "700", marginBottom: 20 },
-  label: { color: "#192e24", fontSize: 15, fontWeight: "600", marginBottom: 5 },
-  input: { color: "#192e24", borderWidth: 1, borderColor: "#bfcfc0", backgroundColor: "#fafbf9", borderRadius: 9, padding: 11, marginBottom: 13 },
-  text: { color: "#45584c", fontSize: 14 },
-  action: { backgroundColor: "#20503b", borderRadius: 9, padding: 13, marginTop: 16, alignItems: "center" },
-  actionText: { color: "#fff", fontWeight: "700", fontSize: 16 },
-  disabled: { opacity: 0.65 },
-  link: { color: "#20503b", textDecorationLine: "underline", fontSize: 14, fontWeight: "600" },
-  secondary: { marginTop: 16, textAlign: "center" },
-  message: { color: "#354b3f", fontSize: 14, marginTop: 14 },
-});

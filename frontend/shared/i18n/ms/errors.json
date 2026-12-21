@@ -18,13 +18,21 @@
     "linkUnusable": "Pautan ini tidak sah, telah tamat tempoh atau sudah digunakan. Minta pautan baharu.",
     "emailInvalid": "Masukkan alamat e-mel yang sah.",
     "tooManyEmails": "Terlalu banyak permintaan e-mel. Cuba lagi dalam 15 minit.",
-    "requestFailed": "Permintaan anda tidak dapat dihantar. Cuba lagi."
+    "requestFailed": "Permintaan anda tidak dapat dihantar. Cuba lagi.",
+    "registerIncomplete": "Masukkan nama, e-mel dan kata laluan sekurang-kurangnya 12 aksara.",
+    "signInIncomplete": "Masukkan e-mel dan kata laluan anda.",
+    "localSignOutFailed": "Tidak dapat mengosongkan sesi pada peranti ini. Cuba lagi."
   },
   "session": {
     "prepareFailed": "Tidak dapat menyediakan sesi pelayar yang selamat.",
     "insecureContext": "Buka GatherX melalui localhost atau HTTPS dan dayakan kuki.",
     "profileFailed": "Tidak dapat memuatkan akaun anda. Cuba lagi.",
-    "refreshFailed": "Tidak dapat memuat semula sesi anda. Cuba lagi."
+    "refreshFailed": "Tidak dapat memuat semula sesi anda. Cuba lagi.",
+    "required": "Log masuk untuk meneruskan.",
+    "saveFailed": "Tidak dapat menyimpan sesi anda dengan selamat. Cuba log masuk semula.",
+    "startFailed": "Tidak dapat memulakan sesi anda. Cuba log masuk semula.",
+    "insecureApi": "Binaan ini memerlukan alamat pelayan HTTPS.",
+    "checkFailed": "Tidak dapat menyemak sesi anda. Semak sambungan anda dan cuba lagi."
   },
   "categories": {
     "loadFailed": "Tidak dapat memuatkan jenis aktiviti."
@@ -47,7 +55,8 @@
   "home": {
     "listFailed": "Tidak dapat memuatkan aktiviti.",
     "recommendationsFailed": "Tidak dapat memuatkan pilihan anda.",
-    "nextFailed": "Tidak dapat memuatkan permainan anda yang seterusnya."
+    "nextFailed": "Tidak dapat memuatkan permainan anda yang seterusnya.",
+    "browseDenied": "Akaun ini tidak boleh melihat aktiviti."
   },
   "activity": {
     "loadFailed": "Tidak dapat memuatkan aktiviti ini.",
@@ -76,5 +85,8 @@
   },
   "translation": {
     "loadFailed": "Bahasa halaman tidak dapat dimuatkan."
+  },
+  "network": {
+    "unreachable": "Tidak dapat menghubungi GatherX. Semak sambungan anda dan cuba lagi."
   }
 }

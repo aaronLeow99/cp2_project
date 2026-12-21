@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { discoveryFilters, venueDirections } from "../../frontend/mobile/src/features/discovery/filters.ts";
-import { formatActivityFee } from "../../frontend/mobile/src/features/discovery/fee.ts";
+import { formatPrice } from "../../frontend/shared/i18n/src/format.ts";
 
 const now = new Date("2026-12-06T04:00:00Z");
 const near = { hours: null, radiusKm: 5, latitude: "3.1376", longitude: "101.6852" };
@@ -23,7 +23,7 @@ test("distance filters send a complete rounded reference point and metre radius"
     radius_m: 5000,
   });
   for (const latitude of ["", "  ", "90.001", "Infinity", "0x10", "3.2 north"]) {
-    assert.throws(() => discoveryFilters({ ...near, latitude }, now), /reference point/);
+    assert.throws(() => discoveryFilters({ ...near, latitude }, now), { name: "AppError", key: "explore:legacy.invalid" });
   }
 });
 
@@ -37,10 +37,15 @@ test("map links send the venue destination alone to each provider", () => {
   assert.deepEqual(Object.fromEntries(waze.searchParams), { ll: "-3.25,101.68", navigate: "yes" });
 });
 
-test("activity fee uses the currency's minor unit and labels zero as free", () => {
-  for (const [currency, amount] of [["MYR", 12.34], ["JPY", 1234], ["KWD", 1.234]]) {
-    const expected = new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
-    assert.equal(formatActivityFee(1234, currency, "en-US"), expected);
+test("activity fee shows as the web does and leaves zero to the free label", () => {
+  // The same table as frontend/web/src/lib/format.test.ts: the app shares that file.
+  for (const [minor, currency, shown] of [
+    [0, "MYR", null],
+    [1200, "MYR", "RM 12"],
+    [1250, "MYR", "RM 12.50"],
+    [5, "MYR", "RM 0.05"],
+    [800, "SGD", "SGD 8"],
+  ]) {
+    assert.equal(formatPrice(minor, currency), shown, `${minor} ${currency}`);
   }
-  assert.equal(formatActivityFee(0, "MYR", "en-US"), "Free");
 });

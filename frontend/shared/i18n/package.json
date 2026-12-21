@@ -4,6 +4,14 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./metadata": "./src/metadata.ts"
+    "./api-errors": "./src/api-errors.ts",
+    "./format": "./src/format.ts",
+    "./keys": "./src/keys.ts",
+    "./metadata": "./src/metadata.ts",
+    "./time": "./src/time.ts"
+  },
+  "dependencies": {
+    "@date-fns/tz": "1.5.0",
+    "date-fns": "4.4.0"
   }
 }

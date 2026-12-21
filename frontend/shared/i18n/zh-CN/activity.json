@@ -24,7 +24,11 @@
     "allLevels": "不限水平",
     "levelOne": "水平 {{level}}",
     "levelRange": "水平 {{min}} 至 {{max}}",
-    "levelHint": "带上必要物品，有疑问可以问发起人。"
+    "levelHint": "带上必要物品，有疑问可以问发起人。",
+    "starts": "开始",
+    "ends": "结束",
+    "playerLimit": "人数上限：{{count}}",
+    "mapsFailed": "无法打开导航，请试试另一个应用。"
   },
   "about": "活动介绍",
   "host": {
@@ -345,5 +349,28 @@
     "body": "保留至 {{time}}。按下按钮之前不会有任何操作。",
     "genericTitle": "关于这个链接",
     "genericBody": "这个链接来自一封名额邀请。如果你收到过邀请，请用收到邮件的账号登录后再打开链接。仍然有效的邀请会在这里显示确认按钮。"
+  },
+  "loading": "正在加载活动…",
+  "rsvp": {
+    "title": "你的报名",
+    "loading": "正在加载你的报名…",
+    "saving": "正在保存…",
+    "status": {
+      "waitlisted": "候补中",
+      "offered": "有名额待确认",
+      "confirmed": "已确认",
+      "cancelled": "已取消",
+      "expired": "邀请已过期",
+      "withdrawn": "已撤回"
+    },
+    "cancel": "取消报名",
+    "confirm": {
+      "title": "取消这个报名？",
+      "body": "你的名额或候补位置将被释放。",
+      "keep": "保留报名"
+    },
+    "mine": "我的报名",
+    "mineLoading": "正在加载你的报名…",
+    "mineEmpty": "你还没有报名任何活动。"
   }
 }

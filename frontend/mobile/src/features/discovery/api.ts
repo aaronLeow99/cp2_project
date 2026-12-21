@@ -1,5 +1,6 @@
 import { createApiClient, type components } from "@gatherx/api-client";
 import type { DiscoveryFilters } from "./filters";
+import { AppError } from "../../lib/errors";
 import { request } from "../auth/transport";
 
 export type Activity = components["schemas"]["ActivityView"];
@@ -15,8 +16,8 @@ export function createDiscoveryApi(baseUrl: string, authorize: Authorize) {
         params: { query: { ...filters, cursor: cursor ?? undefined } },
         headers: headers(token), credentials: "omit", signal: activeSignal,
       }), signal));
-      if (response.status === 403) throw new Error("This account cannot browse activities.");
-      if (!data) throw new Error("Could not load activities. Try again.");
+      if (response.status === 403) throw new AppError("errors:home.browseDenied");
+      if (!data) throw new AppError("errors:home.listFailed");
       return data;
     },
     async detail(id: string, signal?: AbortSignal): Promise<Activity | null> {
@@ -25,8 +26,8 @@ export function createDiscoveryApi(baseUrl: string, authorize: Authorize) {
         headers: headers(token), credentials: "omit", signal: activeSignal,
       }), signal));
       if ([404, 422].includes(response.status)) return null;
-      if (response.status === 403) throw new Error("This account cannot browse activities.");
-      if (!data) throw new Error("Could not load this activity. Try again.");
+      if (response.status === 403) throw new AppError("errors:home.browseDenied");
+      if (!data) throw new AppError("errors:activity.loadFailed");
       return data.status === "published" ? data : null;
     },
   };

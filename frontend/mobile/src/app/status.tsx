@@ -1,39 +1,45 @@
-import { useEffect, useState } from "react";
-import { Button, StyleSheet, Text, View } from "react-native";
+// Service status: whether the API and its dependencies are ready.
 import { fetchReadiness } from "@gatherx/api-client";
+import { useEffect, useState } from "react";
+
 import { apiUrl } from "../features/auth/session";
+import { useAppTranslation } from "../lib/i18n";
+import { AppText, Button, Card, Notice, Screen } from "../ui";
 
 export default function ReadinessScreen() {
+  const { t } = useAppTranslation();
   const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState("Checking services…");
+  // null while checking, "unavailable" when the API did not answer, else the API's own status text.
+  const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     fetchReadiness(apiUrl, controller.signal)
-      .then(setStatus)
+      // fetchReadiness answers "db ok, redis ok" (diagnostic, not translated) or an English fallback.
+      .then((text) => setStatus(text === "API unavailable" ? "unavailable" : text))
       .catch(() => {
-        if (!controller.signal.aborted) setStatus("API unavailable");
+        if (!controller.signal.aborted) setStatus("unavailable");
       });
     return () => controller.abort();
   }, [attempt]);
 
   return (
-    <View style={styles.screen}>
-      <Text accessibilityRole="header" style={styles.heading}>GatherX service status</Text>
-      <Text accessibilityLiveRegion="polite" style={styles.status}>{status}</Text>
+    <Screen>
+      <Card>
+        <AppText variant="title">{t("status:title")}</AppText>
+        <Notice
+          tone={status === "unavailable" ? "error" : "info"}
+          message={status === null ? t("status:checking") : status === "unavailable" ? t("status:unavailable") : status}
+        />
+      </Card>
       <Button
-        title="Retry"
+        label={t("common:retry")}
+        disabled={status === null}
         onPress={() => {
-          setStatus("Checking services…");
+          setStatus(null);
           setAttempt((value) => value + 1);
         }}
       />
-    </View>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  heading: { fontSize: 24, fontWeight: "600" },
-  status: { marginVertical: 16, fontSize: 16 },
-});

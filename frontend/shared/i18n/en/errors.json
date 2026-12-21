@@ -18,13 +18,21 @@
     "linkUnusable": "This link is invalid, expired, or already used. Request a new one.",
     "emailInvalid": "Enter a valid email address.",
     "tooManyEmails": "Too many emails requested. Try again in 15 minutes.",
-    "requestFailed": "Could not send your request. Try again."
+    "requestFailed": "Could not send your request. Try again.",
+    "registerIncomplete": "Enter a name, an email and a password of at least 12 characters.",
+    "signInIncomplete": "Enter your email and password.",
+    "localSignOutFailed": "Could not clear the session on this device. Try again."
   },
   "session": {
     "prepareFailed": "Could not prepare a secure browser session.",
     "insecureContext": "Open GatherX on localhost or HTTPS and enable cookies.",
     "profileFailed": "Could not load your account. Try again.",
-    "refreshFailed": "Could not refresh your session. Try again."
+    "refreshFailed": "Could not refresh your session. Try again.",
+    "required": "Sign in to continue.",
+    "saveFailed": "Could not save your session securely. Try signing in again.",
+    "startFailed": "Could not start your session. Try signing in again.",
+    "insecureApi": "This build needs an HTTPS server address.",
+    "checkFailed": "Could not check your session. Check your connection and try again."
   },
   "categories": {
     "loadFailed": "Could not load activity types."
@@ -47,7 +55,8 @@
   "home": {
     "listFailed": "Could not load activities.",
     "recommendationsFailed": "Could not load your picks.",
-    "nextFailed": "Could not load your next games."
+    "nextFailed": "Could not load your next games.",
+    "browseDenied": "This account cannot browse activities."
   },
   "activity": {
     "loadFailed": "Could not load this activity.",
@@ -76,5 +85,8 @@
   },
   "translation": {
     "loadFailed": "The page language could not be loaded."
+  },
+  "network": {
+    "unreachable": "Could not reach GatherX. Check your connection and try again."
   }
 }

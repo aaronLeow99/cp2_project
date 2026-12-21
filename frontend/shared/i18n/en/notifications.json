@@ -63,5 +63,19 @@
     "loadFailed": "Could not load your reminders.",
     "saveFailed": "Could not save your reminders. Try again.",
     "offsets": "Before this activity"
+  },
+  "push": {
+    "enable": "Enable push notifications",
+    "disable": "Turn off push notifications",
+    "updateFailed": "Could not update push notifications.",
+    "noProject": "Push notifications need a build with an Expo project ID.",
+    "disableFailed": "Could not turn off push notifications. Try again.",
+    "androidOnly": "Push notifications work only in the Android app.",
+    "rebuild": "Rebuild the Android app to enable push notifications.",
+    "channel": "Activity updates",
+    "permission": "Allow notifications in Android settings to receive activity updates.",
+    "tokenFailed": "Could not register this device for push notifications. Try again.",
+    "enableFailed": "Could not enable push notifications. Try again.",
+    "saveFailed": "Could not save the device registration. Try again."
   }
 }

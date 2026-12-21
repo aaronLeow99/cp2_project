@@ -22,14 +22,8 @@ declare module "i18next" {
   }
 }
 
-type Leaves<T, Prefix extends string = ""> = {
-  [K in keyof T & string]: T[K] extends string ? `${Prefix}${K}` : Leaves<T[K], `${Prefix}${K}.`>;
-}[keyof T & string];
-
-/** Any translation key, always written with its namespace: `namespace:dotted.key`. */
-export type TranslationKey = {
-  [N in keyof Resources & string]: `${N}:${Leaves<Resources[N]>}`;
-}[keyof Resources & string];
+/** Any translation key, `namespace:dotted.key` (frontend/shared/i18n/src/keys.ts since A1.01). */
+export type { TranslationKey } from "@gatherx/i18n/keys";
 
 /** `t` for every namespace: call it with `namespace:dotted.key`. */
 export function useAppTranslation() {

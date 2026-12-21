@@ -1,4 +1,5 @@
 import type { components } from "@gatherx/api-client";
+import { AppError } from "@gatherx/i18n/keys";
 
 export type Profile = components["schemas"]["Profile"];
 export type Credentials = components["schemas"]["Credentials"];
@@ -22,8 +23,11 @@ export type SessionTransport = {
   signOut(refreshToken: string): Promise<void>;
 };
 
-export class SessionRequired extends Error {
-  constructor() { super("Sign in to continue."); }
+export class SessionRequired extends AppError {
+  constructor() {
+    super("errors:session.required");
+    this.name = "SessionRequired";
+  }
 }
 
 export function createMobileSession(storage: SessionStorage, transport: SessionTransport) {
@@ -42,7 +46,7 @@ export function createMobileSession(storage: SessionStorage, transport: SessionT
       await storage.write(tokens);
     } catch {
       await Promise.allSettled([storage.clear(), transport.signOut(tokens.refreshToken)]);
-      throw new Error("Could not save your session securely. Try signing in again.");
+      throw new AppError("errors:session.saveFailed");
     }
     const profile = await transport.profile(tokens.accessToken);
     if (!profile) {
@@ -75,7 +79,7 @@ export function createMobileSession(storage: SessionStorage, transport: SessionT
       const tokens = await transport.signIn(credentials);
       sessionVersion++;
       const profile = await accept(tokens);
-      if (!profile) throw new Error("Could not start your session. Try signing in again.");
+      if (!profile) throw new AppError("errors:session.startFailed");
       return profile;
     });
   }

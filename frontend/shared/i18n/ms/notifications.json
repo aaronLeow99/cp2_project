@@ -63,5 +63,19 @@
     "loadFailed": "Peringatan anda tidak dapat dimuatkan.",
     "saveFailed": "Peringatan anda tidak dapat disimpan. Cuba lagi.",
     "offsets": "Sebelum aktiviti ini"
+  },
+  "push": {
+    "enable": "Hidupkan pemberitahuan tolak",
+    "disable": "Matikan pemberitahuan tolak",
+    "updateFailed": "Tidak dapat mengemas kini pemberitahuan tolak.",
+    "noProject": "Pemberitahuan tolak memerlukan binaan dengan ID projek Expo.",
+    "disableFailed": "Tidak dapat mematikan pemberitahuan tolak. Cuba lagi.",
+    "androidOnly": "Pemberitahuan tolak hanya berfungsi dalam aplikasi Android.",
+    "rebuild": "Bina semula aplikasi Android untuk menghidupkan pemberitahuan tolak.",
+    "channel": "Kemas kini aktiviti",
+    "permission": "Benarkan pemberitahuan dalam tetapan Android untuk menerima kemas kini aktiviti.",
+    "tokenFailed": "Tidak dapat mendaftarkan peranti ini untuk pemberitahuan tolak. Cuba lagi.",
+    "enableFailed": "Tidak dapat menghidupkan pemberitahuan tolak. Cuba lagi.",
+    "saveFailed": "Tidak dapat menyimpan pendaftaran peranti. Cuba lagi."
   }
 }

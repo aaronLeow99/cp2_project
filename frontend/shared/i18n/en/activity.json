@@ -24,7 +24,11 @@
     "allLevels": "All levels",
     "levelOne": "Level {{level}}",
     "levelRange": "Levels {{min}} to {{max}}",
-    "levelHint": "Bring what you need, and ask the host if you are unsure."
+    "levelHint": "Bring what you need, and ask the host if you are unsure.",
+    "starts": "Starts",
+    "ends": "Ends",
+    "playerLimit": "Player limit: {{count}}",
+    "mapsFailed": "Could not open directions. Try the other app."
   },
   "about": "About",
   "host": {
@@ -345,5 +349,28 @@
     "body": "Reserved until {{time}}. Nothing happens until you press the button.",
     "genericTitle": "About this link",
     "genericBody": "This link came with an offer of a spot. If you were offered one, sign in with the account that received the email and open the link again. An offer that is still open shows an accept button here."
+  },
+  "loading": "Loading activity…",
+  "rsvp": {
+    "title": "Your RSVP",
+    "loading": "Loading your RSVP…",
+    "saving": "Saving…",
+    "status": {
+      "waitlisted": "On the waitlist",
+      "offered": "Spot offered",
+      "confirmed": "Confirmed",
+      "cancelled": "Cancelled",
+      "expired": "Offer expired",
+      "withdrawn": "Withdrawn"
+    },
+    "cancel": "Cancel RSVP",
+    "confirm": {
+      "title": "Cancel this RSVP?",
+      "body": "Your spot or waitlist place will be released.",
+      "keep": "Keep RSVP"
+    },
+    "mine": "My RSVPs",
+    "mineLoading": "Loading your RSVPs…",
+    "mineEmpty": "You have no RSVPs yet."
   }
 }

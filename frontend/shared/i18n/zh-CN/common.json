@@ -11,5 +11,8 @@
     "home": "返回首页"
   },
   "close": "关闭",
-  "notifications": "通知"
+  "notifications": "通知",
+  "loadMore": "加载更多",
+  "loadingMore": "正在加载更多…",
+  "checkingSession": "正在检查登录状态…"
 }

@@ -1,3 +1,5 @@
+import { AppError } from "@gatherx/i18n/keys";
+
 export type FilterForm = {
   hours: number | null;
   radiusKm: number | null;
@@ -11,7 +13,7 @@ export type DiscoveryFilters = { from_at?: string; until_at?: string; radius_m?:
 function coordinate(text: string, bound: number): number {
   const value = Number(text);
   if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text.trim()) || Math.abs(value) > bound) {
-    throw new Error("Enter a valid latitude and longitude for your reference point.");
+    throw new AppError("explore:legacy.invalid");
   }
   return Number(value.toFixed(2));
 }

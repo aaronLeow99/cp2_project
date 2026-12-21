@@ -24,7 +24,11 @@
     "allLevels": "Semua tahap",
     "levelOne": "Tahap {{level}}",
     "levelRange": "Tahap {{min}} hingga {{max}}",
-    "levelHint": "Bawa apa yang anda perlukan, dan tanya penganjur jika tidak pasti."
+    "levelHint": "Bawa apa yang anda perlukan, dan tanya penganjur jika tidak pasti.",
+    "starts": "Mula",
+    "ends": "Tamat",
+    "playerLimit": "Had pemain: {{count}}",
+    "mapsFailed": "Tidak dapat membuka arah. Cuba aplikasi yang satu lagi."
   },
   "about": "Perihal",
   "host": {
@@ -345,5 +349,28 @@
     "body": "Disimpan sehingga {{time}}. Tiada apa-apa berlaku sehingga anda menekan butang.",
     "genericTitle": "Tentang pautan ini",
     "genericBody": "Pautan ini datang bersama tawaran tempat. Jika anda ditawarkan satu, log masuk dengan akaun yang menerima e-mel itu dan buka pautan sekali lagi. Tawaran yang masih terbuka memaparkan butang terima di sini."
+  },
+  "loading": "Memuatkan aktiviti…",
+  "rsvp": {
+    "title": "Tempahan anda",
+    "loading": "Memuatkan tempahan anda…",
+    "saving": "Menyimpan…",
+    "status": {
+      "waitlisted": "Dalam senarai menunggu",
+      "offered": "Tempat ditawarkan",
+      "confirmed": "Disahkan",
+      "cancelled": "Dibatalkan",
+      "expired": "Tawaran tamat tempoh",
+      "withdrawn": "Ditarik balik"
+    },
+    "cancel": "Batalkan tempahan",
+    "confirm": {
+      "title": "Batalkan tempahan ini?",
+      "body": "Tempat atau kedudukan senarai menunggu anda akan dilepaskan.",
+      "keep": "Kekalkan tempahan"
+    },
+    "mine": "Tempahan saya",
+    "mineLoading": "Memuatkan tempahan anda…",
+    "mineEmpty": "Anda belum ada tempahan."
   }
 }

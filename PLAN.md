@@ -27,13 +27,16 @@ for the named task. Use the archive on demand. Update status and the session log
 - A1 plan approved (D-28, D-29). A1.00 is in review (PR for `a1/a1.00-relocate`): repository in
   `C:\cp2`, JDK 17, the short CMake staging plugin, the debug build installed and run on the
   `Pixel_8_Pro` emulator (`docs/plans/a1.md` section 10). Development uses the emulator; the Reno 13
-  is checked once after deployment (D-29, amended). Next: A1.01, then W7 and A1 alternate, each PR
-  merged before the next opens. The W7 plan comes after A1.00 and A1.01.
+  is checked once after deployment (D-29, amended). A1.01 (foundations: i18n, theme, tabs, UI kit,
+  mobile lint) is built and verified on `a1/a1.01-foundations` ([ExecPlan](docs/plans/a1.01.md));
+  its PR opens after #68 and the deploy-plan PR merge (one PR at a time). Then W7 and A1 alternate,
+  each PR merged before the next opens. The W7 plan comes after A1.01.
 - Putting the backend online for testers: D-04 decided (Azure for Students VM, student domain,
   Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; owner questions in
   its section 11. Order: A1 main features and the W7 blockers, then deploy, release APK, the
   owner's Reno 13 check, testers.
-- Last measured static entry: 209.85 kB gzip (PR #63 local build).
+- Last measured static entry: 209.86 kB gzip (A1.01 local build; the same with the old `time.ts` back in
+  place, so moving it to `frontend/shared` changed nothing).
 
 ## Archive
 
@@ -180,7 +183,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
-A1 Android      A1.00 review (docs/plans/a1.md, D-28, D-29) | A1.01 todo; then alternates with W7
+A1 Android      A1.00 review (docs/plans/a1.md, D-28, D-29) | A1.01 built, PR after #68 (docs/plans/a1.01.md); then alternates with W7
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
@@ -264,7 +267,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-21 | A1.00 (part 2) | Repo moved to C:\cp2; deps and venvs rebuilt from lockfiles; Compose project name fixed to `gatherx`; JDK 17 recorded. Native build still fails on CMake object paths (~370 chars); a diagnostic short CMake staging dir builds the full debug APK. Emulator Pixel_8_Pro (API 36) runs; W4 check blocked: Chrome 133 refuses the `__Host-` CSRF cookie on http://localhost (InvalidPrefix). | Owner decides the staging-dir fix and the W4 sign-in route
 2026-12-21 | A1.00 (part 3) | Short CMake staging plugin (settings.gradle, Windows only) builds the full debug APK with no init script; installed and run on the Pixel_8_Pro emulator (register, sign in, list, detail, RSVPs, unverified join refused). D-29 items 10 and 11 amended: emulator for development, Reno 13 once after deployment; W4 web check replaced by A1.05's in-app check. Hosting options written (D-04). cp2_project clone and old Docker resources removed. | Owner reviews the PR and the hosting questions; then A1.01
 2026-12-21 | Docs: deploy plan | D-04 decided (Azure for Students VM, student domain, Cloudflare, short test then delete). Wrote docs/plans/deploy-azure.md: B2s in Southeast Asia (about USD 47 a month), portal and security steps, Cloudflare Full (strict), Brevo recommended, W7 blockers (T-W7.05 security part; T-W7.02 revocation recommended), deletion steps. Plan only. | Owner answers its section 11; A1.01
+2026-12-21 | A1.01 | i18n runtime on the shared JSON (59 new keys in en, zh-CN, ms), theme tokens and fonts, one query client with session-loss sign-out, Explore and Account tabs with Lucide icons, UI kit, mobile ESLint (in `make lint-backend`). Web `time.ts` and `format.ts` moved to `frontend/shared/i18n`; web and app assert the same strings. Garbled-translation test added; fixed the broken zh-CN `errors:translation.loadFailed`. Emulator run in zh-CN and ms, light and dark (frontend/mobile/screenshots/a1.01, 19 files). Web entry 209.86 kB gzip. | PR after #68 merges; then T-W7 and A1.02
 ```

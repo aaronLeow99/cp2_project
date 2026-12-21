@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import { AppError } from "../../lib/errors";
 import { createMobileSession, type SessionStorage, type StoredSession } from "./controller";
 import { createMobileTransport } from "./transport";
 
@@ -41,7 +42,7 @@ const transport = createMobileTransport(apiUrl);
 
 function requireSecureApi() {
   if (!__DEV__ && new URL(apiUrl).protocol !== "https:") {
-    throw new Error("Configure an HTTPS API address for this build.");
+    throw new AppError("errors:session.insecureApi");
   }
 }
 
