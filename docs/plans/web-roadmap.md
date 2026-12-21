@@ -296,9 +296,10 @@ T-W8.02 and T-W8.04), interventions and reconfirmation prompts (T-W8.02), the re
 flow (T-W8.08) and research exports and experiment freeze (T-W8.05). D-06's online primary
 metrics wait with them. Admin, check-in, real-stack E2E, and production deployment keep their
 place; T-W8.06 no longer waits for T-W8.08 until the pilot resumes, and its consent dry run, config
-freeze and study-end deletion steps move with the pilot. Whether T-W8.01 still swaps the v0
-ranker for weighted + MMR without an experiment arm is an open owner question (PLAN.md Known
-issues). The offline research tasks (T-6.xx) are not affected.
+freeze and study-end deletion steps move with the pilot. T-W8.01 still swaps the v0 ranker for
+weighted + MMR for everyone, with no experiment arm, and recommendation logging continues (owner,
+2026-12-21, D-27; offline RQ1 evidence in D-27). The offline research tasks (T-6.xx) are not
+affected.
 
 | ID | Task | Needs | Acceptance |
 |---|---|---|---|
