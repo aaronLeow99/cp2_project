@@ -2,6 +2,7 @@
 // started, soonest first, filtered by category, area, day and price. A browse list, not a
 // recommendation: it records no impressions and sends no recommendation events. Filters live in
 // screen state (a1.03 decision 4). Without an area choice the list is in the home area.
+import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
@@ -51,6 +52,7 @@ export default function ExploreScreen() {
   const header = (
     <View style={{ gap: space.md }}>
       <VerifyEmailBanner />
+      <Button label={t("home:search.placeholder")} accessibilityLabel={t("home:search.label")} onPress={() => router.push("/search")} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={{ gap: space.sm }}>
         <Button label={t("explore:tabs.all")} selected={active === null} accessibilityRole="tab" onPress={() => filters.setCat(null)} />
         {tabs.map((item) => (

@@ -33,20 +33,21 @@ export function BrowseList({ filters, enabled, categories, canClear, onClear, em
   const { colors, radius, space } = useTheme();
   const areas = useActivityAreaNames();
   const feed = useActivityFeed(filters, PAGE, enabled);
-  const items = feed.data?.pages.flatMap((page) => page.items) ?? [];
+  // A disabled feed (Search before a valid term) shows nothing, even if the same filters are cached.
+  const items = enabled ? (feed.data?.pages.flatMap((page) => page.items) ?? []) : [];
   const count = items.length;
   const summary = t(`explore:results.${feed.hasNextPage ? "showing" : "total"}${count === 1 ? "One" : "Many"}`, { count });
 
   let body: ReactNode = null;
   if (feed.isPending && enabled) body = <Loading label={t("explore:loading")} />;
-  else if (feed.isError && !feed.data) {
+  else if (enabled && feed.isError && !feed.data) {
     body = (
       <View style={{ gap: space.sm, alignItems: "flex-start" }}>
         <Notice tone="error" message={t("errors:home.listFailed")} />
         <Button label={t("common:retry")} onPress={() => void feed.refetch()} />
       </View>
     );
-  } else if (feed.isSuccess && count === 0) {
+  } else if (enabled && feed.isSuccess && count === 0) {
     body = (
       <View
         style={{
@@ -91,7 +92,7 @@ export function BrowseList({ filters, enabled, categories, canClear, onClear, em
       )}
       ListFooterComponent={
         <View style={{ gap: space.md }}>
-          {feed.hasNextPage && (
+          {enabled && feed.hasNextPage && (
             <Button
               label={t(feed.isFetchingNextPage ? "common:loadingMore" : "home:loadMore")}
               disabled={feed.isFetching}

@@ -48,6 +48,7 @@ export default function SignedInLayout() {
       <Stack.Protected guard={onboarded}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="activities/[id]" options={{ title: t("nav:activity") }} />
+        <Stack.Screen name="search" options={{ title: t("explore:search.title") }} />
         <Stack.Screen name="my-rsvps" options={{ title: t("activity:rsvp.mine") }} />
       </Stack.Protected>
       <Stack.Protected guard={!onboarded}>
