@@ -19,8 +19,8 @@ const method = Platform.OS === "android" && Platform.Version >= 31 ? "dimezisBlu
 
 export function GlassBar({ target, children, style }: Props) {
   const { colors, scheme } = useTheme();
-  // The tint is the page background at 62 % so the row reads as part of the page, not a slab.
-  const veil = scheme === "dark" ? "rgba(10,10,10,0.62)" : "rgba(245,245,245,0.62)";
+  // The tint is the page background at 40 % so the row reads as part of the page, not a slab.
+  const veil = scheme === "dark" ? "rgba(10,10,10,0.4)" : "rgba(245,245,245,0.4)";
   return (
     <BlurView
       blurTarget={target}

@@ -3,6 +3,7 @@
 // web's navigation; each is imported on its own so Metro does not bundle all 5,000. The bar sits
 // above the system gesture area (the tab navigator adds the bottom safe-area inset).
 import { Tabs } from "expo-router/js-tabs";
+import { Text } from "react-native";
 import Bell from "lucide-react-native/icons/bell";
 import CirclePlus from "lucide-react-native/icons/circle-plus";
 import Compass from "lucide-react-native/icons/compass";
@@ -24,7 +25,12 @@ export default function TabLayout() {
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
+        // One line that shrinks instead of cutting a long name such as "Pemberitahuan".
+        tabBarLabel: ({ children, color }) => (
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color, fontFamily: fonts.semibold, fontSize: 11, maxWidth: "100%" }}>
+            {children}
+          </Text>
+        ),
       }}
     >
       <Tabs.Screen

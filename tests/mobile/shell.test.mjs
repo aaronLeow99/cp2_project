@@ -20,9 +20,9 @@ test("a tab page exists for each tab and Search is not a separate route", () => 
   assert.throws(() => read("(app)/search.tsx"));
 });
 
-test("the drawer opens from a narrow left-edge swipe, leaving the system back gesture alone", () => {
+test("the drawer's swipe zone reaches past the system back gesture's 24 dp but stays narrow", () => {
   const width = Number(/swipeEdgeWidth:\s*(\d+)/.exec(read("(app)/(drawer)/_layout.tsx"))?.[1]);
-  assert.ok(width > 0 && width <= 24, `swipe zone ${width}`);
+  assert.ok(width > 24 && width <= 72, `swipe zone ${width}`);
 });
 
 test("only the signed-out stack hides the status bar", () => {
