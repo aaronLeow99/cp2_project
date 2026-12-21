@@ -260,3 +260,5 @@ Small tasks after T-W3.02, before T-W3.03 (owner, 2026-12-17)
 - 2026-12-20 | T-W6.04 | Monthly history, Hosting with old-link redirect, category and area Explore links, and fresh Create drafts. Dashboard cancelled by the owner. Static entry 209.74 kB gzip, History chunk 2.37 kB, 12 local screenshots. | Owner review after CI
 
 - 2026-12-20 | T-W6.06 web | Earned badges follow profile visibility. The badge wall and inbox notice are available in three locales. Host again matches the source venue against `GET /venues?owned_only=true`; payment stays blank. Static entry 209.84 kB gzip. T-W6.05 moved to Backlog for offline research. | Merged in PR #52, then W6 exit
+
+- 2026-12-20 | W6 exit | Real-stack badge awards and correction, silent backfill, profile visibility and media revalidation, host name handling, and History repeat actions. W3, W4, W5 and W6 each passed three times in disposable databases. Static entry 209.84 kB gzip. | Owner review and merge after CI, then the Phase 6 research plan

@@ -1,7 +1,8 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.19 (owner approval 2026-12-21, D-06/D-09/D-22/D-23: offline metrics,
+- Version: 3.20 (owner approval 2026-12-21, D-24, ADR 0024: Bayesian RQ2 production risk score).
+  Previous: 3.19 (owner approval 2026-12-21, D-06/D-09/D-22/D-23: offline metrics,
   self-only attendance rate, RQ3 local search and three-layer RQ2 evaluation).
   Previous: 3.18 (owner approval 2026-12-19, T-W5.01, ADR 0022: `email` and `in_app` notification
   channels, one rules table, plain deep links instead of one-click tokens, removal by the host
@@ -1051,13 +1052,13 @@ team-draft interleaving win rate (P1). Synthetic data shows algorithm behaviour 
 ```
 historical data -> point-in-time features -> temporal train/calibration/validation/test split
 -> LR | LightGBM | CatBoost -> calibration (Platt if small, isotonic if large)
--> model selection on validation only -> versioned artifact (sha256) -> frozen deployment
--> prospective evaluation
+-> record validation-selected research candidate -> frozen held-out comparison
 ```
 
 Use the same chronological split for every model. Compare LR, LightGBM and CatBoost
-with a historical no-show rate and an overall no-show rate baseline. Select once on
-validation and evaluate the frozen comparison on held-out data.
+with the historical rate, overall rate and Beta-Binomial baselines. Record the candidate
+selected on validation and evaluate all methods in the frozen held-out comparison.
+Production uses the Bayesian score defined in §12.3 (D-24).
 
 ### 12.2 Features (separate definitions for T-24h and T-2h)
 
@@ -1076,9 +1077,13 @@ reliability recomputed after the fact, statistics computed on the full pilot dat
 
 ### 12.3 Bayesian reliability
 
-`R_u = (attended + 8) / (attended + no_shows + 10)`: posterior mean of a Beta(8, 2) prior
-(assumed prior mean 0.8, strength 10). The prior is a design assumption, fixed during the formal pilot.
-Only verified labels count; `unknown` is excluded. Never shown publicly, never used alone to block users.
+Let `q_train` be the overall no-show rate among eligible verified participant outcomes in
+the GatherX training period. For `0 < q_train < 1`, the no-show probability uses a
+`Beta(10 × q_train, 10 × (1 − q_train))` prior. The attendance probability at cutoff is
+`p_u = (attended + 10 × (1 − q_train)) / (attended + no_shows + 10)`, using only eligible
+verified outcomes visible at that cutoff. Exclude `unknown` and host seats. A participant
+without eligible history has `p_u = 1 − q_train`. Freeze the population prior for the
+formal pilot. Keep individual probabilities internal and never use them alone to block users.
 
 ### 12.4 Evaluation
 
@@ -1092,7 +1097,7 @@ The evaluation has three layers (D-23).
 
 | Layer | Purpose |
 |---|---|
-| Kaggle medical appointments | Compare models and both rate baselines using features known by the day before the appointment and a chronological split. Appointment dates have day precision. |
+| Kaggle medical appointments | Compare the classifiers and three baselines using features known by the day before the appointment and a chronological split. Appointment dates have day precision. |
 | GatherX synthetic data | Verify T-24h/T-2h point-in-time features and the end-to-end workflow. |
 | GatherX pilot | Preliminary evaluation on recreational events under the frozen policy. |
 
@@ -1104,20 +1109,25 @@ stay in the external comparison; the GatherX schema uses its own feature contrac
 | Stage | Policy |
 |---|---|
 | Development | External model comparison and synthetic workflow validation |
-| Pre-pilot | Bayesian reliability baseline; collect real data |
-| Model preparation | train and calibrate on real data if sufficient |
-| Formal pilot | freeze chosen model or baseline policy |
+| Pre-pilot | Collect eligible verified GatherX outcomes and define the training period |
+| Score preparation | Estimate the training-period prior for production and keep the classifiers as research comparators |
+| Formal pilot | Freeze the Bayesian prior and risk policy for prospective evaluation |
 | Post-pilot | independent evaluation, retraining, thesis analysis |
 
-If real data is insufficient, the pilot evaluates the baseline risk policy and makes no claim about LightGBM online.
+Set policy activation for a training period missing either verified outcome class during W8 design.
+Report offline classifier results as measured; the pilot evaluates the Bayesian risk policy.
 
 ### 12.6 Risk engine
 
 `E[X] = Σ p_i`; `Risk = P(X < m)`, m = `min_players`.
+Use the posterior attendance probabilities from §12.3 for participant seats.
 Poisson-binomial DP: `dp_i(k) = dp_{i-1}(k)(1 - p_i) + dp_{i-1}(k - 1) p_i`, O(N²) time, O(N) space.
 Assumes conditional independence of attendance; this limitation is reported.
 
 ### 12.7 Intervention policy
+
+W8 evaluates the individual threshold against the Bayesian attendance probability `p_u`
+and the group threshold against the shortfall risk from those probabilities (D-24).
 
 | Time | Control | Treatment |
 |---|---|---|
