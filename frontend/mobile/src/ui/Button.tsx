@@ -12,7 +12,7 @@ type Props = {
   /** A toggle in a group, such as a filter choice. */
   selected?: boolean;
   accessibilityLabel?: string;
-  accessibilityRole?: "button" | "link";
+  accessibilityRole?: "button" | "link" | "tab";
 };
 
 /** A 48 dp touch target with pressed, selected and disabled states. */

@@ -1,5 +1,4 @@
 import { createApiClient, type components } from "@gatherx/api-client";
-import type { DiscoveryFilters } from "./filters";
 import type { ActivityFilters } from "./explore-filters";
 import type { RecommendationEvent } from "./impressions";
 import { AppError } from "../../lib/errors";
@@ -17,15 +16,6 @@ export function createDiscoveryApi(baseUrl: string, authorize: Authorize) {
   const headers = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   return {
-    async search(filters: DiscoveryFilters, cursor: string | null, signal?: AbortSignal) {
-      const { data, response } = await authorize((token) => request((activeSignal) => api.GET("/api/v1/activities", {
-        params: { query: { ...filters, cursor: cursor ?? undefined } },
-        headers: headers(token), credentials: "omit", signal: activeSignal,
-      }), signal));
-      if (response.status === 403) throw new AppError("errors:home.browseDenied");
-      if (!data) throw new AppError("errors:home.listFailed");
-      return data;
-    },
     /** One page of published, not yet started activities, soonest first (the web's `listActivities`). */
     async list(filters: ActivityFilters, limit: number, cursor?: string, signal?: AbortSignal): Promise<ActivityPage> {
       const { data, response } = await authorize((token) => request((active) => api.GET("/api/v1/activities", {

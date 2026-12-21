@@ -12,6 +12,7 @@ export { Loading } from "./Loading";
 export { Notice } from "./Notice";
 export { Screen } from "./Screen";
 export { Select, type SelectOption } from "./Select";
+export { Sheet } from "./Sheet";
 export { TextField } from "./TextField";
 
 /** Children side by side, wrapping onto new lines. */

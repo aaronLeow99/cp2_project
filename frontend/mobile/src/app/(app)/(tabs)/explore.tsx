@@ -1,155 +1,92 @@
-// The Explore tab (A1.01 moves the first app's list onto the kit and i18n; A1.03 rebuilds it
-// with the web's filters, which replace the coordinate filter and its explore:legacy keys).
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
+// The Explore tab (A1.03a), after the web's /explore: every published activity that has not
+// started, soonest first, filtered by category, area, day and price. A browse list, not a
+// recommendation: it records no impressions and sends no recommendation events. Filters live in
+// screen state (a1.03 decision 4). Without an area choice the list is in the home area.
 import { useState } from "react";
-import { FlatList, View } from "react-native";
-import { formatDateTime } from "@gatherx/i18n/time";
+import { ScrollView, View } from "react-native";
 
 import { VerifyEmailBanner } from "../../../features/auth/VerifyEmailBanner";
-import { discoveryFilters, type FilterForm } from "../../../features/discovery/filters";
-import { discoveryApi } from "../../../features/discovery/mobile";
-import { errorKey, type TranslationKey } from "../../../lib/errors";
-import { useAppTranslation, useLocale } from "../../../lib/i18n";
+import { AreaSheet } from "../../../features/discovery/AreaSheet";
+import { BrowseList } from "../../../features/discovery/BrowseList";
+import { canClear, useExploreFilters } from "../../../features/discovery/browse-store";
+import { presetDays, toActivityFilters } from "../../../features/discovery/explore-filters";
+import { FiltersButton } from "../../../features/discovery/FiltersSheet";
+import { useAreaFilter, useCategoryPrefs } from "../../../features/discovery/mobile";
+import { areaLabelText } from "../../../features/discovery/area-label";
+import { useCategories, useRegions } from "../../../features/onboarding/mobile";
+import { isCategoryCode } from "@gatherx/i18n/metadata";
+import { useAppTranslation } from "../../../lib/i18n";
 import { useTheme } from "../../../theme";
-import { AppText, Button, Card, Loading, Notice, Row, TextField } from "../../../ui";
-
-const initialForm: FilterForm = { hours: null, radiusKm: null, latitude: "", longitude: "" };
-const times = [
-  [null, "explore:when.any"],
-  [24, "explore:legacy.next24"],
-  [168, "explore:when.week"],
-] as const;
-const radii = [null, 5, 10, 25] as const;
+import { AppText, Button, Row } from "../../../ui";
 
 export default function ExploreScreen() {
   const { t } = useAppTranslation();
-  const locale = useLocale();
-  const { colors, space } = useTheme();
-  const [form, setForm] = useState(initialForm);
-  const [filters, setFilters] = useState(() => discoveryFilters(initialForm));
-  const [formError, setFormError] = useState<TranslationKey | null>(null);
-  const [showFilters, setShowFilters] = useState(false);
-  const results = useInfiniteQuery({
-    queryKey: ["activities", filters],
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) => discoveryApi.search(filters, pageParam, signal),
-    getNextPageParam: (page) => page.next_cursor ?? undefined,
+  const { space } = useTheme();
+  const filters = useExploreFilters();
+  const categories = useCategories();
+  const prefs = useCategoryPrefs();
+  const regions = useRegions();
+  const area = useAreaFilter(filters.area);
+  const [areaOpen, setAreaOpen] = useState(false);
+
+  // A category that no longer exists shows All; the filter never sends an unknown one.
+  const category = filters.cat ? categories.data?.find(({ code }) => code === filters.cat) : undefined;
+  const enabled = (!filters.cat || !categories.isPending) && area.ready;
+  const days = presetDays(filters.when, new Date());
+  const request = toActivityFilters({
+    categoryId: category?.id,
+    areaId: area.areaId,
+    from: days?.from ?? null,
+    to: days?.to ?? null,
+    price: filters.price,
   });
 
-  function applyFilters() {
-    try {
-      setFilters(discoveryFilters(form));
-      setFormError(null);
-      setShowFilters(false);
-    } catch (error) {
-      setFormError(errorKey(error, "explore:legacy.invalid"));
-    }
-  }
+  const byId = new Map((categories.data ?? []).map((item) => [item.id, item]));
+  const name = (item: { code: string; name: string }) => (isCategoryCode(item.code) ? t(`categories:${item.code}`) : item.name);
+  const pinned = (prefs.data?.category_ids ?? []).flatMap((id) => byId.get(id) ?? []);
+  // A category chosen elsewhere that is not pinned shows as a temporary tab; it is not saved.
+  const tabs = category && !pinned.includes(category) ? [...pinned, category] : pinned;
+  const active = category?.code ?? null;
 
-  function clearFilters() {
-    setForm(initialForm);
-    setFilters(discoveryFilters(initialForm));
-    setFormError(null);
-    setShowFilters(false);
-  }
+  const header = (
+    <View style={{ gap: space.md }}>
+      <VerifyEmailBanner />
+      <AppText variant="display">{t("nav:explore")}</AppText>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={{ gap: space.sm }}>
+        <Button label={t("explore:tabs.all")} selected={active === null} accessibilityRole="tab" onPress={() => filters.setCat(null)} />
+        {tabs.map((item) => (
+          <Button key={item.id} label={name(item)} selected={active === item.code} accessibilityRole="tab" onPress={() => filters.setCat(item.code)} />
+        ))}
+      </ScrollView>
+      <Row>
+        <Button
+          label={areaLabelText(area.label, t)}
+          accessibilityLabel={`${t("explore:area.label")}: ${areaLabelText(area.label, t, true)}`}
+          onPress={() => setAreaOpen(true)}
+        />
+        <FiltersButton when={filters.when} price={filters.price} onApply={({ when, price }) => {
+          filters.setWhen(when);
+          filters.setPrice(price);
+        }} />
+      </Row>
+      <AreaSheet
+        visible={areaOpen}
+        regions={regions.data ?? []}
+        selected={area.selected}
+        onSelect={filters.setArea}
+        onClose={() => setAreaOpen(false)}
+      />
+    </View>
+  );
 
   return (
-    <FlatList
-      style={{ backgroundColor: colors.bg }}
-      contentContainerStyle={{ padding: space.xl, gap: space.md }}
-      keyboardShouldPersistTaps="handled"
-      data={results.data?.pages.flatMap((page) => page.items) ?? []}
-      keyExtractor={(item) => item.id}
-      refreshing={results.isRefetching}
-      onRefresh={() => void results.refetch()}
-      ListHeaderComponent={
-        <View style={{ gap: space.md }}>
-          <VerifyEmailBanner />
-          <AppText variant="display">{t("explore:upcoming")}</AppText>
-          <Row>
-            <Button
-              label={t(showFilters ? "explore:legacy.hideFilters" : "explore:filters.open")}
-              selected={showFilters}
-              onPress={() => setShowFilters(!showFilters)}
-            />
-            {Object.keys(filters).length > 0 && <Button label={t("explore:clear")} onPress={clearFilters} />}
-          </Row>
-          {showFilters && (
-            <Card>
-              <AppText variant="label">{t("explore:when.label")}</AppText>
-              <Row>
-                {times.map(([hours, key]) => (
-                  <Button key={key} label={t(key)} selected={form.hours === hours} onPress={() => setForm({ ...form, hours })} />
-                ))}
-              </Row>
-              <AppText variant="label">{t("explore:legacy.distance")}</AppText>
-              <Row>
-                {radii.map((radiusKm) => (
-                  <Button
-                    key={String(radiusKm)}
-                    label={radiusKm === null ? t("explore:legacy.anyDistance") : t("explore:legacy.km", { count: radiusKm })}
-                    selected={form.radiusKm === radiusKm}
-                    onPress={() => setForm({ ...form, radiusKm })}
-                  />
-                ))}
-              </Row>
-              {form.radiusKm !== null && (
-                <>
-                  <AppText variant="muted">{t("explore:legacy.hint")}</AppText>
-                  <Row>
-                    <TextField
-                      label={t("explore:legacy.latitude")}
-                      keyboardType="numbers-and-punctuation"
-                      maxLength={16}
-                      value={form.latitude}
-                      onChangeText={(latitude) => setForm({ ...form, latitude })}
-                    />
-                    <TextField
-                      label={t("explore:legacy.longitude")}
-                      keyboardType="numbers-and-punctuation"
-                      maxLength={16}
-                      value={form.longitude}
-                      onChangeText={(longitude) => setForm({ ...form, longitude })}
-                    />
-                  </Row>
-                </>
-              )}
-              {formError && <Notice tone="error" message={t(formError)} />}
-              <Button variant="primary" label={t("explore:filters.apply")} onPress={applyFilters} />
-            </Card>
-          )}
-        </View>
-      }
-      ListEmptyComponent={
-        results.isPending ? (
-          <Loading label={t("explore:loading")} />
-        ) : !results.isError ? (
-          <AppText variant="muted">{t("explore:empty")}</AppText>
-        ) : null
-      }
-      renderItem={({ item }) => (
-        <Card onPress={() => router.push({ pathname: "/activities/[id]", params: { id: item.id } })}>
-          <AppText variant="heading">{item.title}</AppText>
-          <AppText variant="muted">{formatDateTime(item.starts_at, locale)}</AppText>
-          <AppText variant="muted">{item.venue.name}</AppText>
-        </Card>
-      )}
-      ListFooterComponent={
-        <View style={{ gap: space.md }}>
-          {results.isError && <Notice tone="error" message={t(errorKey(results.error, "errors:home.listFailed"))} />}
-          {results.hasNextPage && (
-            <Button
-              label={t(results.isFetchingNextPage ? "common:loadingMore" : "common:loadMore")}
-              disabled={results.isFetching}
-              onPress={() => void results.fetchNextPage()}
-            />
-          )}
-          {results.isError && !results.isFetchNextPageError && (
-            <Button label={t("common:retry")} disabled={results.isFetching} onPress={() => void results.refetch()} />
-          )}
-        </View>
-      }
+    <BrowseList
+      filters={request}
+      enabled={enabled}
+      categories={byId}
+      canClear={canClear(filters)}
+      onClear={filters.clear}
+      header={header}
     />
   );
 }
