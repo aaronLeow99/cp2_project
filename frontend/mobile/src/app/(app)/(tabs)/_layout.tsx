@@ -1,8 +1,9 @@
-// The bottom tabs (A1.01): Explore and Account. For You, Create and Chat join with A1.03 to A1.05.
+// The bottom tabs: For You (A1.03a), Explore and Account. Create and Chat join with A1.04 and A1.05.
 // Icons are Lucide, as in the web's navigation (owner decision, 2026-12-21); each is imported on
 // its own so Metro does not bundle all 5,000.
 import { Tabs } from "expo-router/js-tabs";
 import Compass from "lucide-react-native/icons/compass";
+import House from "lucide-react-native/icons/house";
 import User from "lucide-react-native/icons/user";
 
 import { useAppTranslation } from "../../../lib/i18n";
@@ -25,6 +26,10 @@ export default function TabLayout() {
         tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 12 },
       }}
     >
+      <Tabs.Screen
+        name="index"
+        options={{ title: t("nav:forYou"), tabBarIcon: ({ color, size }) => <House color={color} size={size} /> }}
+      />
       <Tabs.Screen
         name="explore"
         options={{ title: t("nav:explore"), tabBarIcon: ({ color, size }) => <Compass color={color} size={size} /> }}

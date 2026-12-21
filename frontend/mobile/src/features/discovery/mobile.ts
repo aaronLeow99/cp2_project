@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useMe } from "../auth/use-me";
 import { apiUrl, mobileSession } from "../auth/session";
 import { useRegions } from "../onboarding/mobile";
+import { listUpcomingRsvps } from "../rsvp/api";
 import { createDiscoveryApi } from "./api";
 import { resolveArea } from "./area-filter";
 import type { ActivityFilters } from "./explore-filters";
@@ -72,4 +73,11 @@ export function useAreaFilter(choice: string | null) {
   const me = useMe();
   const regions = useRegions();
   return resolveArea(choice, regions.data, regions.isPending, me.data?.home_area_id);
+}
+
+export const upcomingKey = (limit: number) => ["rsvps", "upcoming", limit] as const;
+
+/** The user's active RSVPs that have not started yet, soonest first. */
+export function useUpcomingRsvps(limit: number) {
+  return useQuery({ queryKey: upcomingKey(limit), queryFn: ({ signal }) => listUpcomingRsvps(limit, signal) });
 }

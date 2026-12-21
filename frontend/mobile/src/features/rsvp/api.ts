@@ -30,6 +30,16 @@ export function listRsvps(cursor?: string, activityId?: string, signal?: AbortSi
   }), signal);
 }
 
+export type UpcomingRsvp = Schemas["PersonalRsvp"];
+
+/** The user's active RSVPs that have not started yet, soonest first (For You's "Your next games"). */
+export async function listUpcomingRsvps(limit: number, signal?: AbortSignal): Promise<UpcomingRsvp[]> {
+  const page = await send<Schemas["PersonalRsvpPage"]>((headers, active) => api.GET("/api/v1/users/me/rsvps", {
+    params: { query: { upcoming: true, limit } }, headers, credentials: "omit", signal: active,
+  }), signal);
+  return page.items;
+}
+
 export function joinActivity(activityId: string, version: number, previousVersion: number) {
   return send<Rsvp>((headers, signal) => api.POST("/api/v1/activities/{activity_id}/rsvps", {
     params: { path: { activity_id: activityId }, header: {
