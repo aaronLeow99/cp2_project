@@ -38,8 +38,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   are archived.
 - SIDE (research, about 30% of time): RQ3 uses snake-start local search for production.
   T-6.05 fixed-probability verification and T-6.03 point-in-time features are complete.
-  T-6.04 Kaggle model comparison and calibration is in review. The deployment candidate is
-  provisional, and the portable models have no clear Brier advantage over the overall rate.
+  T-6.04 Kaggle model comparison and calibration merged in PR #61. The Bayesian baseline
+  and exploratory history-stratum follow-up is in review.
 - Frozen: all Android work (`frontend/mobile/`).
 
 ## Decisions
@@ -290,7 +290,8 @@ Phase 6 Research offline (SIDE)
 - T-6.01 synthetic generator ([plan](docs/plans/t-6.01.md)): review
 - T-6.02 Kaggle pipeline validation ([plan](docs/plans/t-6.02.md)): done
 - T-6.03 point-in-time features + leakage tests ([plan and audit](docs/plans/t-6.03.md)): done, merged in PR #59
-- T-6.04 LR, LightGBM, CatBoost, calibration, export ([protocol and results](docs/plans/t-6.04.md)): review
+- T-6.04 LR, LightGBM, CatBoost, calibration, export ([protocol and results](docs/plans/t-6.04.md)): done, merged in PR #61
+- T-6.04 Bayesian baseline and history strata ([follow-up](docs/plans/t-6.04-followup.md)): review
 - T-6.05 Poisson-binomial fixed-input verification ([plan](docs/plans/t-6.05.md)): done, merged in PR #57
 - T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): done, merged in PR #54
 - T-6.07 CP-SAT benchmark, multi-seed, manifest ([plan](docs/plans/t-6.07.md)): done, merged in PR #55
@@ -308,7 +309,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-20 | T-W6.06 web | Earned badges follow profile visibility. The badge wall and inbox notice are available in three locales. Host again matches the source venue against `GET /venues?owned_only=true`; payment stays blank. Static entry 209.84 kB gzip. T-W6.05 moved to Backlog for offline research. | Merged in PR #52, then W6 exit
 2026-12-20 | W6 exit | Real-stack badge awards and correction, silent backfill, profile visibility and media revalidation, host name handling, and History repeat actions. W3, W4, W5 and W6 each passed three times in disposable databases. Static entry 209.84 kB gzip. | Owner review and merge after CI, then the Phase 6 research plan
 2026-12-21 | T-6.06 | Locked and verified the independent research environment. Grouping uses an exact shared integer score, random and snake baselines, and both seeded GA variants. Six focused tests, 200 Hypothesis examples and 132 backend unit tests passed. T-6.02 validated the owner's local Kaggle file. | PR #54 review; T-6.07 benchmarking follows
 2026-12-21 | T-6.07 | RQ3 timing and full benchmark complete. Compared both GA initializations on 360 cases and five seeds. All 252 CP-SAT instances proved optimal. Published per-run data, solver gaps, paired improvements, Wilcoxon sensitivity and budget tables, and figures. | Review and merge; T-6.03 and T-6.04 await the RQ2 evidence decision
@@ -318,4 +318,5 @@ date       | task    | result                                                   
 2026-12-21 | T-6.03 | Implemented Kaggle D-1 and synthetic T-24h/T-2h feature inputs and whole-date folds. Cutoff excluded 38,563 Kaggle rows (1,792 no-shows); 63,272 rows share the main and supplemental masks after embargo. | Review after CI; model fitting and one held-out comparison belong to T-6.04
 2026-12-21 | CI minutes | Added path-based jobs, PR browser smoke tags, full main and manual browser runs, and cancellation of superseded runs. Documented the local verification exception. | Review local checks; run full manual CI after the reset; confirm the T-6.04 plan
 2026-12-21 | T-6.04 | Ran the frozen Kaggle benchmark once. CatBoost was the provisional validation candidate. Portable paired Brier intervals against the overall rate include zero. Published aggregate tables, calibration curves and the manifest. | Owner review under the temporary local verification rule
+2026-12-21 | T-6.04 follow-up | Published the fixed Bayesian baseline, full-cohort ranking metrics, and exploratory history strata. Bayesian Brier was 0.192946. History was available for 38.84% of test appointments. | Owner review under the temporary local verification rule
 ```
