@@ -200,7 +200,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
-A1 Android      A1.00 review (docs/plans/a1.md, D-28, D-29) | A1.01 in review (PR #70, docs/plans/a1.01.md) | A1.02 built on `a1/a1.02-auth-onboarding`, PR after #70 merges (docs/plans/a1.02.md) | A1.03 to A1.08 continuously, then T-W7.05 security part and T-W7.02 revocation, then deploy (D-25)
+A1 Android      A1.00 review (docs/plans/a1.md, D-28, D-29) | A1.01 in review (PR #70, docs/plans/a1.01.md) | A1.02 built on `a1/a1.02-auth-onboarding`, PR after #70 merges (docs/plans/a1.02.md) | A1.03 planned as A1.03a Browse and A1.03b Activity, local branch `a1/a1.03-discover-activity` (docs/plans/a1.03.md) | A1.04 to A1.08 continuously, then T-W7.05 security part and T-W7.02 revocation, then deploy (D-25)
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
