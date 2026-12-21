@@ -190,6 +190,13 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 
 ## Later (after the web and the app are done)
 
+- Move the pure helpers shared by the web and the app (`explore-filters.ts`, `activity-facts.ts`,
+  `viewerOf`, `EventQueue`) to `frontend/shared`: one separate PR after A1 is done. The web and the
+  app both import the shared version; the web changes only its imports and behaves the same, its
+  tests and e2e pass and its static entry size is unchanged. The app's copies and their parity tests
+  (A1.03) are deleted then. Ask the owner before starting (owner, 2026-12-22).
+- Online demo environment for the supervisor and testers: after development is finished (owner,
+  2026-12-22); see [deployment plan](docs/plans/deploy-azure.md).
 - Sentry (error tracking), Prometheus and Grafana (CPU, memory, API metrics). Use their built-in
   dashboards; do not build a custom dashboard.
 
