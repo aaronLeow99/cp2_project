@@ -3,6 +3,8 @@ import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
+import { i18next } from "../../lib/i18n";
+import { AppError } from "../../lib/errors";
 import { apiUrl, mobileSession, pushRegistrationKey } from "../auth/session";
 import { request } from "../auth/transport";
 
@@ -24,7 +26,7 @@ function projectId(): string {
     typeof eas === "object" && eas !== null && "projectId" in eas ? eas.projectId : undefined
   );
   if (typeof configured !== "string" || !configured) {
-    throw new Error("Push notifications require a development build with an Expo project ID.");
+    throw new AppError("notifications:push.noProject");
   }
   return configured;
 }
@@ -52,7 +54,7 @@ async function revoke(deviceId: string): Promise<void> {
     }),
   ));
   if (response.status !== 204 && response.status !== 404) {
-    throw new Error("Could not turn off push notifications. Try again.");
+    throw new AppError("notifications:push.disableFailed");
   }
 }
 
@@ -70,35 +72,35 @@ export async function disablePush(userId: string): Promise<void> {
 }
 
 export async function enablePush(userId: string): Promise<void> {
-  if (Platform.OS !== "android") throw new Error("Use the Android development build to enable push.");
+  if (Platform.OS !== "android") throw new AppError("notifications:push.androidOnly");
   const project = projectId();
   const Notifications = await notifications().catch(() => {
-    throw new Error("Rebuild the Android development app to enable push notifications.");
+    throw new AppError("notifications:push.rebuild");
   });
   await Notifications.setNotificationChannelAsync("activity-updates", {
-    name: "Activity updates", importance: Notifications.AndroidImportance.DEFAULT,
+    name: i18next.t("notifications:push.channel"), importance: Notifications.AndroidImportance.DEFAULT,
   });
   const existing = await Notifications.getPermissionsAsync();
   if (!existing.granted && !(await Notifications.requestPermissionsAsync()).granted) {
-    throw new Error("Allow notifications in Android settings to receive activity updates.");
+    throw new AppError("notifications:push.permission");
   }
   let expoToken: string;
   try {
     expoToken = (await Notifications.getExpoPushTokenAsync({ projectId: project })).data;
   } catch {
-    throw new Error("Could not register with Expo. Check the build configuration and try again.");
+    throw new AppError("notifications:push.tokenFailed");
   }
-  const { data, error } = await mobileSession.withAccessToken((token) => request((signal) =>
+  const { data } = await mobileSession.withAccessToken((token) => request((signal) =>
     api.POST("/api/v1/devices", {
       body: { expo_token: expoToken }, headers: { Authorization: `Bearer ${token}` },
       credentials: "omit", signal,
     }),
   ));
-  if (!data) throw new Error(error?.error.message ?? "Could not enable push notifications.");
+  if (!data) throw new AppError("notifications:push.enableFailed");
   try {
     await SecureStore.setItemAsync(pushRegistrationKey, JSON.stringify({ userId, deviceId: data.id }));
   } catch {
     await revoke(data.id).catch(() => undefined);
-    throw new Error("Could not save the device registration. Try again.");
+    throw new AppError("notifications:push.saveFailed");
   }
 }

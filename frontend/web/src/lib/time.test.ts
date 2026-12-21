@@ -55,6 +55,32 @@ describe("time", () => {
     expect(formatTime(EVENING, locale)).toBe(time);
   });
 
+  // The same strings as tests/mobile/time.test.mjs: the Android app shows the web's text.
+  it.each([
+    [
+      "en",
+      "10 Dec 2026, 20:00",
+      "10 Dec 2026, 20:00 – 22:00",
+      "10 Dec 2026, 20:00 – 11 Dec 2026, 01:00",
+    ],
+    [
+      "zh-CN",
+      "2026-12-10 下午 8:00",
+      "2026-12-10 下午 8:00 – 下午 10:00",
+      "2026-12-10 下午 8:00 – 2026-12-11 上午 1:00",
+    ],
+    [
+      "ms",
+      "10 Dis 2026, 20.00",
+      "10 Dis 2026, 20.00 – 22.00",
+      "10 Dis 2026, 20.00 – 11 Dis 2026, 01.00",
+    ],
+  ] as const)("shows date and time and ranges in %s", (locale, dateTime, sameDay, nextDay) => {
+    expect(formatDateTime(EVENING, locale)).toBe(dateTime);
+    expect(formatTimeRange(EVENING, "2026-12-10T14:00:00Z", locale)).toBe(sameDay);
+    expect(formatTimeRange(EVENING, "2026-12-10T17:00:00Z", locale)).toBe(nextDay);
+  });
+
   it("moves to the next local day across UTC+8 midnight", () => {
     expect(formatDateTime("2026-12-10T16:30:00Z", "en")).toBe("11 Dec 2026, 00:30");
   });

@@ -1,4 +1,7 @@
 import { createApiClient, type components } from "@gatherx/api-client";
+import { apiErrorCode, rsvpErrorKeys } from "@gatherx/i18n/api-errors";
+
+import { AppError } from "../../lib/errors";
 import { apiUrl, mobileSession } from "../auth/session";
 import { request } from "../auth/transport";
 
@@ -14,7 +17,10 @@ async function send<T>(
   const result = await mobileSession.withAccessToken((token) => request(
     (active) => operation({ Authorization: `Bearer ${token}` }, active), signal,
   ));
-  if (!result.data) throw new Error(result.error?.error.message ?? "Could not complete this RSVP request.");
+  if (!result.data) {
+    const code = apiErrorCode(result.error);
+    throw new AppError((code && rsvpErrorKeys[code]) || "errors:rsvp.failed");
+  }
   return result.data;
 }
 

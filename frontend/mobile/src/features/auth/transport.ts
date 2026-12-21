@@ -1,4 +1,5 @@
 import { createApiClient, type components } from "@gatherx/api-client";
+import { AppError, NetworkError } from "../../lib/errors";
 import type { Registration, SessionTransport, StoredSession } from "./controller";
 
 type TokenPair = components["schemas"]["TokenPair"];
@@ -17,7 +18,7 @@ export async function request<T>(send: (signal: AbortSignal) => Promise<T>, sign
     return await send(controller.signal);
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new Error("Could not reach the server. Check your connection and try again.");
+    throw new NetworkError();
   } finally {
     clearTimeout(timeout);
     signal?.removeEventListener("abort", abort);
@@ -36,24 +37,24 @@ export function createMobileTransport(baseUrl: string): SessionTransport & {
         signal,
       }));
       if (response.status === 401) return null;
-      if (!data) throw new Error("Could not load your account. Try again.");
+      if (!data) throw new AppError("errors:session.profileFailed");
       return data;
     },
     async register(body) {
       const { response } = await request((signal) => api.POST("/api/v1/auth/register", {
         body, credentials: "omit", signal,
       }));
-      if (response.status === 422) throw new Error("Enter a valid email and a password of at least 12 characters.");
-      if (response.status === 429) throw new Error("Too many attempts. Wait a minute and try again.");
-      if (response.status !== 202) throw new Error("Could not create your account. Try again.");
+      if (response.status === 422) throw new AppError("errors:auth.registerInvalid");
+      if (response.status === 429) throw new AppError("errors:auth.tooManyAttempts");
+      if (response.status !== 202) throw new AppError("errors:auth.registerFailed");
     },
     async signIn(body) {
       const { data, response } = await request((signal) => api.POST("/api/v1/auth/login", {
         body, credentials: "omit", signal,
       }));
-      if (response.status === 401) throw new Error("Check your email and password and try again.");
-      if (response.status === 429) throw new Error("Too many attempts. Wait a minute and try again.");
-      if (!data) throw new Error("Could not sign you in. Try again.");
+      if (response.status === 401) throw new AppError("errors:auth.badCredentials");
+      if (response.status === 429) throw new AppError("errors:auth.tooManyAttempts");
+      if (!data) throw new AppError("errors:auth.signInFailed");
       return stored(data);
     },
     async refresh(refreshToken) {
@@ -61,14 +62,14 @@ export function createMobileTransport(baseUrl: string): SessionTransport & {
         body: { refresh_token: refreshToken }, credentials: "omit", signal,
       }));
       if (response.status === 401) return null;
-      if (!data) throw new Error("Could not refresh your session. Try again.");
+      if (!data) throw new AppError("errors:session.refreshFailed");
       return stored(data);
     },
     async signOut(refreshToken) {
       const { response } = await request((signal) => api.POST("/api/v1/auth/logout", {
         body: { refresh_token: refreshToken }, credentials: "omit", signal,
       }));
-      if (response.status !== 204) throw new Error("The server could not end the session.");
+      if (response.status !== 204) throw new AppError("errors:auth.signOutFailed");
     },
   };
 }

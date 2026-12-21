@@ -276,6 +276,10 @@ Run each of the W3 through W6 real-stack suites three times.
 
 ## W7 Security and preferences (1.5 weeks)
 
+Order (owner, 2026-12-21): W7 waits for A1 (A1.01 to A1.08). Before the deployment ([plan](deploy-azure.md))
+only two parts are done, both after A1: the security part of T-W7.05 and T-W7.02's immediate token
+revocation. The rest of W7 follows the deployment work.
+
 | ID | Task | Acceptance |
 |---|---|---|
 | T-W7.01 | MFA | TOTP setup QR, verify, disable (password + code), 10 recovery codes, login challenge |

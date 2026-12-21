@@ -73,5 +73,18 @@
     "tooShort": "Taip sekurang-kurangnya {{count}} aksara, kemudian tekan Enter.",
     "tooLong": "Gunakan {{count}} aksara atau kurang.",
     "empty": "Tiada aktiviti yang sepadan dengan “{{term}}” bagi penapis ini."
+  },
+  "upcoming": "Aktiviti akan datang",
+  "loading": "Memuatkan aktiviti…",
+  "legacy": {
+    "hideFilters": "Sembunyikan penapis",
+    "next24": "24 jam akan datang",
+    "distance": "Jarak dari titik rujukan",
+    "anyDistance": "Sebarang jarak",
+    "km": "{{count}} km",
+    "hint": "Masukkan koordinat mercu tanda awam.",
+    "latitude": "Latitud",
+    "longitude": "Longitud",
+    "invalid": "Masukkan latitud dan longitud yang sah untuk titik rujukan anda."
   }
 }

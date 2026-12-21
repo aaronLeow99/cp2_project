@@ -11,5 +11,8 @@
     "home": "Kembali ke laman utama"
   },
   "close": "Tutup",
-  "notifications": "Pemberitahuan"
+  "notifications": "Pemberitahuan",
+  "loadMore": "Muatkan lagi",
+  "loadingMore": "Memuatkan lagi…",
+  "checkingSession": "Menyemak sesi anda…"
 }

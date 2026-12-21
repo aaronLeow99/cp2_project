@@ -13,5 +13,6 @@
   "settings": "Tetapan",
   "newMessages": "mesej baharu",
   "unreadNotifications": "{{count}} belum dibaca",
-  "hosted": "Aktiviti anjuran saya"
+  "hosted": "Aktiviti anjuran saya",
+  "activity": "Aktiviti"
 }

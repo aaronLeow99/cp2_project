@@ -11,5 +11,8 @@
     "home": "Back to home"
   },
   "close": "Close",
-  "notifications": "Notifications"
+  "notifications": "Notifications",
+  "loadMore": "Load more",
+  "loadingMore": "Loading more…",
+  "checkingSession": "Checking your session…"
 }

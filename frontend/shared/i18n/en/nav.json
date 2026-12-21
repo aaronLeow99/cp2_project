@@ -13,5 +13,6 @@
   "settings": "Settings",
   "newMessages": "new messages",
   "unreadNotifications": "{{count}} unread",
-  "hosted": "My hosted activities"
+  "hosted": "My hosted activities",
+  "activity": "Activity"
 }

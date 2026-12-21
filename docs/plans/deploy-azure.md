@@ -1,23 +1,25 @@
 # Short-term test deployment on Azure (plan only)
 
-Status: **plan for the owner's review, nothing implemented** (2026-12-21). Owner decision D-04
+Status: **plan, decisions recorded, nothing implemented** (2026-12-21). Owner decision D-04
 (2026-12-21): an Azure for Students Linux virtual machine, a free student domain, Cloudflare DNS
 and Docker Compose, for a short test of one week to one month; the whole resource group is deleted
-afterwards. Tunnels and Oracle are not used. Vendor figures come from searches on 2026-12-21, mostly
+afterwards. The owner answered the open questions on 2026-12-21; the decisions are in section 11
+and are already applied in the sections below. Tunnels and Oracle are not used. Vendor figures come from searches on 2026-12-21, mostly
 secondary sources; each is marked "verify" where it matters and must be checked on the vendor's own
 page (the Azure pricing calculator for prices) before anything is created.
 
 ## 1. Scope and order
 
-1. A1's main features (A1.01 to A1.07, or the subset the owner names) and the W7 blockers in
-   section 7 are merged.
-2. **Deploy** (the deploy half of T-W8.06, brought forward; section 9): the files in section 2,
+1. A1 is done first, continuously: A1.01 to A1.08, with no W7 task in between (owner, 2026-12-21).
+2. The pre-deploy security tasks (section 7): the security part of T-W7.05 and T-W7.02's immediate
+   token revocation, each merged before deploy.
+3. **Deploy** (the deploy half of T-W8.06, brought forward; section 9): the files in section 2,
    the VM, domain, Cloudflare and mail (sections 3 to 6).
-3. Build the release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (A1.08's signing runbook,
+4. Build the release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (A1.08's signing runbook,
    `docs/plans/a1.md` section 9).
-4. The owner tests on the OPPO Reno 13 as a tester (a1.md section 3, final check).
-5. The APK and the web address go to the testers.
-6. After the test: delete everything (section 10).
+5. The owner tests on the OPPO Reno 13 as a tester (a1.md section 3, final check).
+6. The APK and the web address go to the testers (iPhone users can use only the web address).
+7. After the test: stop the VM and delete the resource group (section 10).
 
 T-W8.06's pilot items (consent dry run, frozen configs, badge catalogue freeze, end-of-study
 deletion of research snapshots) stay with the pilot (D-25). The deploy half does not wait for
@@ -29,18 +31,19 @@ One domain serves everything, as system_design §16.2 plans: `https://<domain>/`
 `/api/v1/` and `/ws/` the API, `/media/` images, `/share/` share pages.
 
 ```
-Internet -> Cloudflare (proxy, TLS) -> VM :443 Nginx (origin certificate)
+Internet -> Cloudflare (proxy, TLS) -> VM :443 only, Nginx (Cloudflare Origin Certificate)
                                          |- /            web static files (SPA fallback)
                                          |- /api/v1 /ws  api (Uvicorn)
                                          |- /media/ /share/  api
             Docker network (not published): api, worker, beat, postgres (PostGIS), redis
 ```
 
-Files the deploy task adds (none exist yet; they need the owner's approval as a deploy change):
+Files the deploy task adds (none exist yet; approved by the owner on 2026-12-21 as part of the
+deploy task's scope):
 
 | File | Content |
 |---|---|
-| `compose.prod.yaml` | nginx, api, worker, beat, postgres (`postgis/postgis:16-3.7`, amd64), redis; pinned images, healthchecks, `restart: unless-stopped`, memory limits (section 3), log rotation (`max-size: 10m`, `max-file: 3`). Only Nginx publishes ports (80, 443). No Mailpit. Volumes: `postgres-data`, `media`. |
+| `compose.prod.yaml` | nginx, api, worker, beat, postgres (`postgis/postgis:16-3.7`, amd64), redis; pinned images, healthchecks, `restart: unless-stopped`, memory limits (section 3), log rotation (`max-size: 10m`, `max-file: 3`). Only Nginx publishes a port (443; port 80 is not opened). No Mailpit. Volumes: `postgres-data`, `media`. |
 | `infra/nginx/gatherx.conf` | TLS with the Cloudflare origin certificate; SPA fallback; `/ws/` upgrade with a 1 h read timeout (§16.2); real client IP from `CF-Connecting-IP` only for Cloudflare's address ranges (`set_real_ip_from`, `real_ip_header`), so per-IP rate limits see the tester, not Cloudflare; `limit_req` on `/api/v1/auth/`; security headers and the web CSP (T-W7.05 checks them). |
 | `infra/deploy/runbook.md` | the commands of sections 3 to 6 and 10, with no secret values. |
 | Backend: SMTP login and TLS | `integrations/smtp.py` today opens plain `smtplib.SMTP(host, port)` with no login: add `SMTP_USER`, `SMTP_PASSWORD` and STARTTLS on port 587 (both names are already in `.env.example`), with tests. |
@@ -62,8 +65,9 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
 | **Total, running all the time** | | | **about 1.55** | **about 47** |
 
 - One week costs about USD 11, one month about USD 47: inside the USD 100 credit with room for a
-  second week or a slip in the dates. Deallocating the VM when nobody tests (nights) removes the
-  VM line; the disk and the static IP keep costing about USD 0.28 a day.
+  second week or a slip in the dates. **The VM runs all the time during the test** (owner,
+  2026-12-21): no night shutdown, because the scheduled reminders need the worker and beat
+  running. It is stopped only when the test ends, just before the resource group is deleted.
 - **Not B2ms** (8 GiB, about USD 0.106 an hour, about USD 77 a month plus disk and IP): a month
   would use about 87 of the 100.
 - Memory on 4 GiB: PostgreSQL about 1 GiB (`shared_buffers=256MB`), Redis 128 MiB cap, API about
@@ -96,39 +100,40 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
    - Networking: new virtual network; public IP new, **Standard, Static**; NIC network security
      group **Advanced**, a new group `gatherx-test-nsg` with no inbound rules yet; tick "Delete
      public IP and NIC when VM is deleted".
-   - Management: boot diagnostics with a managed storage account; leave auto-shutdown off at first
-     (or on at 02:00 Malaysia time if nobody tests at night: it deallocates).
+   - Management: boot diagnostics with a managed storage account; **auto-shutdown off** (the VM
+     runs all the time during the test).
    - Monitoring: no extra agents. Tags: `project=gatherx-test`.
    - Review + create, Create. Note the public IP address.
 4. If creation fails on the region or quota, see the region note above.
 5. **Network security group `gatherx-test-nsg`, Inbound security rules** (section 4 explains why):
    - `allow-https`: port 443, TCP, source **the Cloudflare IPv4 ranges** (pasted from
-     `https://www.cloudflare.com/ips-v4`, comma separated), priority 100.
-   - `allow-http`: port 80, same source, priority 110 (only if the owner keeps port 80, section 4).
+     `https://www.cloudflare.com/ips-v4`, comma separated), priority 100. Port 80 gets no rule.
    - `allow-ssh-owner`: port 22, TCP, source **My IP address**, priority 120. When the home IP
      changes, edit this rule.
    - Nothing else. The default rules deny all other inbound traffic.
 
-### Stop when unused, start, delete
+### Stop at the end, restart, delete
 
-- **Stop (deallocate):** Virtual machines, `gatherx-test`, **Stop**, confirm. The status must read
-  "Stopped (deallocated)"; only then is compute not billed. A shutdown from inside Linux leaves it
-  "Stopped" and still billed. The static IP and the disk stay (and keep costing a little).
-- **Start:** the same page, **Start**. Containers come back by their restart policy; check
+- **During the test the VM is never stopped** (section 3, cost). After a crash or an Azure
+  maintenance restart, Docker restarts the containers by their restart policy; check
   `https://<domain>/health/ready`.
+- **Stop (deallocate) at the end:** Virtual machines, `gatherx-test`, **Stop**, confirm. The status
+  must read "Stopped (deallocated)"; a shutdown from inside Linux leaves it "Stopped" and still
+  billed. Then delete (below). **Start** on the same page brings it back if the test is extended
+  before deletion.
 - **Delete at the end (section 10):** Resource groups, `gatherx-test-rg`, **Delete resource group**,
   type the name, Delete. Then check Resource groups again: if Azure created `NetworkWatcherRG` for
   this region, delete it too. Nothing of GatherX's then remains in Azure.
 
 ## 4. Security
 
-- **Ports:** only 80 and 443 open, and only to Cloudflare's address ranges, so nobody can reach
-  the VM around Cloudflare. Port 80 is optional: Cloudflare's "Always Use HTTPS" redirects at the
-  edge, so 443 alone works (owner question). SSH 22 only from the owner's IP.
+- **Ports:** only **443** is open, and only to Cloudflare's address ranges, so nobody can reach
+  the VM around Cloudflare. **Port 80 is not opened** (owner, 2026-12-21); Cloudflare's "Always Use
+  HTTPS" redirects at the edge. SSH 22 only from the owner's IP.
 - **Docker and the firewall:** a published Docker port bypasses `ufw`, so only Nginx publishes
   ports; PostgreSQL and Redis have no `ports:` entry in `compose.prod.yaml` and are reachable only on
-  the Docker network. `ufw` still allows only 22, 80 and 443 as a second layer.
-- **SSH:** key only. Azure creates key-only logins; the runbook also sets in
+  the Docker network. `ufw` still allows only 22 and 443 as a second layer.
+- **SSH:** key only, and only from the owner's IP (the NSG rule). Azure creates key-only logins; the runbook also sets in
   `/etc/ssh/sshd_config.d/90-gatherx.conf`: `PasswordAuthentication no`,
   `KbdInteractiveAuthentication no`, `PermitRootLogin no`, `AllowUsers gatherx`, then
   `sudo systemctl reload ssh`.
@@ -149,15 +154,16 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
   precise locations (INV-16, checked in T-W7.05).
 - **Accounts:** the owner's admin account uses a long unique password; testers get ordinary
   participant accounts.
-- **Backups:** none off the VM. The data is throwaway, and every extra copy is one more thing to
-  delete. If the owner wants one, a daily `pg_dump` kept on the VM disk only (owner question).
+- **Backups:** none (owner, 2026-12-21). The data is throwaway, and every extra copy is one more
+  thing to delete. All data is deleted when the test ends.
 
 ## 5. Domain, Cloudflare and HTTPS
 
 ### A free student domain
 
-The GitHub Student Developer Pack (`education.github.com/pack`, verified with the university email
-or student ID) has offered, as reported for 2026 (verify on the pack page):
+**Decision (owner, 2026-12-21): the free Namecheap `.me` from the GitHub Student Developer Pack;
+the name is chosen at deploy time.** The pack (`education.github.com/pack`, verified with the
+university email or student ID) has offered, as reported for 2026 (verify on the pack page):
 
 | Registrar | Offer | Note |
 |---|---|---|
@@ -165,9 +171,11 @@ or student ID) has offered, as reported for 2026 (verify on the pack page):
 | get.tech | a free `.tech` domain for one year | renewal is expensive; fine for a short test |
 | Name.com | one domain for one year from 25+ endings (`.dev`, `.app`, `.live`, ...) | `.dev` and `.app` force HTTPS in browsers, which suits this setup |
 
-Steps: open the pack, claim the chosen offer, register a name (for example `gatherx-test.me`), then
-in the registrar's domain settings choose **Custom nameservers** and enter the two Cloudflare
-nameservers from the next step. Turn off any auto-renewal you do not want.
+Steps: open the pack, claim the Namecheap offer (through `nc.me`), register the name chosen at
+deploy time, then **turn off auto-renew** for the domain in the Namecheap dashboard (Domain List,
+Manage, Auto-Renew off) and check that it shows off, so the domain can expire after the test
+without a charge. In the domain settings choose **Custom DNS** and enter the two Cloudflare
+nameservers from the next step.
 
 ### Cloudflare (free plan)
 
@@ -210,11 +218,11 @@ nameservers from the next step. Turn off any auto-renewal you do not want.
 Azure blocks outbound port 25 but not 587, so all three work from the VM once the backend speaks
 STARTTLS with a login (section 2).
 
-**Recommendation: Brevo.** GatherX sends mail not only for verification and reset but also for
+**Decision (owner, 2026-12-21): Brevo.** GatherX sends mail not only for verification and reset but also for
 critical notices (`rsvp_offer`, `rsvp_changed`, `venue_changed`, `rsvp_removed` use the email
 channel, `notifications/rules.py`), so 20 to 30 active testers can pass Resend's 100 a day on a busy
-day; Brevo's 300 gives room. Resend is the fallback if Brevo's activation stalls. Gmail is not
-recommended.
+day; Brevo's 300 gives room. Resend is the fallback if Brevo's activation stalls (it would
+need the owner's say first). Gmail is not recommended.
 
 DNS records in Cloudflare (all **DNS only**; copy the exact values from the provider's domain page,
 the shapes are):
@@ -236,10 +244,13 @@ the shapes are):
 
 ## 7. W7 tasks before going public
 
+Decided by the owner (2026-12-21): both of the first two rows are done **before deploy and after
+A1**; the other tasks do not block it.
+
 | Task | Blocks going public? | Reason |
 |---|---|---|
-| **T-W7.05 Hardening audit** (security part) | **Yes** | A public server needs: the authorization matrix reviewed, security headers and CSP set behind Nginx, rate limits working on real client IPs, `pnpm audit` and `pip-audit` with no high findings, log redaction of tokens and locations checked (INV-16), and the f-string SQL review (deferred from T-W0.06). The roadmap's W7 exit is "no open high findings". Its other parts (outbox migration to the API, axe and Lighthouse on every route, the share-click limit) can follow; splitting the task needs the owner's approval. |
-| **T-W7.02 Sessions and account** | **Partly (recommended)** | Today a revoked session, a password reset or a disabled account keeps its access token for up to 15 minutes (PLAN.md Known issues, W3 follow-up). On a short, invite-only test with a full wipe at the end, the owner can cut everyone off by rotating `JWT_SECRET` and restarting, so this can wait; account deletion with a 30-day grace is not needed because all data is deleted after the test. Recommended before testers: the immediate revocation, so an abused account can be stopped at once. |
+| **T-W7.05 Hardening audit** (security part) | **Yes, before deploy, after A1** | A public server needs: the authorization matrix reviewed, security headers and CSP set behind Nginx, rate limits working on real client IPs, `pnpm audit` and `pip-audit` with no high findings, log redaction of tokens and locations checked (INV-16), and the f-string SQL review (deferred from T-W0.06). The roadmap's W7 exit is "no open high findings". Its other parts (outbox migration to the API, axe and Lighthouse on every route, the share-click limit) follow after deploy; the split is approved. |
+| **T-W7.02 Sessions and account** | **Partly: the immediate token revocation, before deploy, after A1** | Today a revoked session, a password reset or a disabled account keeps its access token for up to 15 minutes (PLAN.md Known issues, W3 follow-up). The immediate revocation lets an abused account be stopped at once. The rest (account deletion with a 30-day grace, email and password change) is not needed for the test because all data is deleted afterwards. |
 | T-W7.01 MFA | No | Testers are ordinary participants; the owner's admin account uses a long unique password. If it lands first, A1.02 adds the MFA step (a1.md section 1). |
 | T-W7.03 Privacy | No | `profile_visibility` is already enforced server-side in the profiles module (T-W6.01); the rest of the task can follow, testers being a known group. |
 | T-W7.04 Translation | No | Machine-drafted zh-CN and ms are acceptable in a test that says so; human review stays open. |
@@ -261,9 +272,11 @@ the shapes are):
 
 ## 9. The deploy task (T-W8.06, deploy half)
 
-Proposed scope, for approval as its own task when the A1 and W7 work above is merged:
+Scope approved by the owner on 2026-12-21; the task starts when A1 and the two security tasks of
+section 7 are merged:
 
-1. The files of section 2 and the two backend changes, with tests.
+1. The files of section 2 and the two backend changes (SMTP login and TLS, no API docs in
+   production), with tests.
 2. Local rehearsal: `docker compose -f compose.prod.yaml up` on the PC with a self-signed
    certificate, the full backend and web checks (the CI-minutes rule), the W3 to W6 real-stack
    journeys against it.
@@ -278,9 +291,10 @@ Proposed scope, for approval as its own task when the A1 and W7 work above is me
 ## 10. Deleting everything after the test
 
 1. Tell the testers the test is over and to uninstall the app.
-2. Optional, only if the owner and supervisor want a record: nothing is exported (section 8).
-3. Azure: delete `gatherx-test-rg` (section 3) and `NetworkWatcherRG` if created. This removes the
-   VM, its disk (the database, media, logs and `.env`), the IP and the network.
+2. Nothing is exported and no backup exists (section 8, section 4): all data is deleted.
+3. Azure: stop (deallocate) the VM, then delete `gatherx-test-rg` (section 3) and
+   `NetworkWatcherRG` if created. This removes the VM, its disk (the database, media, logs and
+   `.env`), the IP and the network.
 4. Brevo (or Resend): delete the sending domain, the contacts list and the SMTP key or API key;
    delete the transactional logs if the account allows it, or close the account.
 5. Cloudflare: revoke the origin certificate (SSL/TLS, Origin Server), delete the DNS records or the
@@ -288,24 +302,29 @@ Proposed scope, for approval as its own task when the A1 and W7 work above is me
 6. Expo (once push exists, A1.06): revoke the access token; Expo keeps no message content beyond
    its short receipt period.
 7. The owner's PC: delete any downloaded logs or dumps; remove the SSH key `gatherx_azure` if not
-   reused. The domain can be left to expire.
+   reused. The domain is left to expire (auto-renew was turned off in section 5).
 8. Record the deletion date and steps in PLAN.md.
 
-## 11. Questions for the owner
+## 11. Decisions of the owner (2026-12-21)
 
-1. Which domain offer and name (Namecheap `.me`, get.tech `.tech`, or Name.com, for example `.dev`)?
-2. Mail: Brevo as recommended, or Resend?
-3. How many testers and for how long? This sets the mail volume and whether the VM is deallocated
-   at night (auto-shutdown at 02:00) or runs all the time.
-4. Keep port 80 open (to Cloudflare only), or 443 only?
-5. Split T-W7.05 so its security part comes before deployment and the rest after? Bring T-W7.02's
-   immediate token revocation forward as well?
-6. Approve the deploy task's scope (section 9), including the two backend changes (SMTP login and
-   TLS, no API docs in production) and the new `compose.prod.yaml` and Nginx files?
-7. Testers get the web address as well as the APK, or the APK only?
-8. Backups during the test: none (recommended), or a daily `pg_dump` kept on the VM only?
-9. Ethics: confirm with the supervisor whether this test needs approval and what testers must be
-   told (section 8).
+The nine questions of the first draft were answered; the answers are applied above.
+
+1. **Domain:** the free Namecheap `.me` from the GitHub Student Developer Pack; the name is chosen
+   at deploy time. The steps say to turn auto-renew off (section 5).
+2. **Mail:** Brevo (section 6).
+3. **Testers and duration:** decided at deploy time. **The VM runs all the time during the test**,
+   with no night auto-shutdown, because the scheduled reminders need the worker and beat running.
+   After the test, stop the VM and delete the resource group (sections 3 and 10).
+4. **Ports:** only 443, and only from Cloudflare's IP ranges, with a Cloudflare Origin Certificate;
+   port 80 is not opened. SSH is key-only and limited to the owner's IP (section 4).
+5. **Security before deploy:** the security part of T-W7.05 and T-W7.02's immediate token
+   revocation are both done before deploy, after A1 (section 7).
+6. **Deploy task scope:** approved, including SMTP login and TLS, no API docs in production, and
+   the new `compose.prod.yaml` and Nginx configuration (sections 2 and 9).
+7. **Testers** get the web address as well as the APK; iPhone users can use only the web.
+8. **Backups:** none. All data is deleted at the end of the test.
+9. **Ethics:** the owner confirms with the supervisor whether the test needs approval, before
+   inviting testers (section 8).
 
 ## Sources (searched 2026-12-21; verify before use)
 

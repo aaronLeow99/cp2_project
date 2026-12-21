@@ -73,5 +73,18 @@
     "tooShort": "Type at least {{count}} characters, then press Enter.",
     "tooLong": "Use {{count}} characters or fewer.",
     "empty": "No activities match “{{term}}” with these filters."
+  },
+  "upcoming": "Upcoming activities",
+  "loading": "Loading activities…",
+  "legacy": {
+    "hideFilters": "Hide filters",
+    "next24": "Next 24 hours",
+    "distance": "Distance from a reference point",
+    "anyDistance": "Any distance",
+    "km": "{{count}} km",
+    "hint": "Enter the coordinates of a public landmark.",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "invalid": "Enter a valid latitude and longitude for your reference point."
   }
 }

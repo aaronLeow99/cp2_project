@@ -90,7 +90,7 @@ test("a storage error after rotation revokes the replacement and clears old entr
   const { session, state } = fixture({ storage: {
     async write() { throw new Error("Storage unavailable"); },
   } });
-  await assert.rejects(session.restore(), /save your session securely/);
+  await assert.rejects(session.restore(), { name: "AppError", key: "errors:session.saveFailed" });
   assert.deepEqual(state(), { saved: null, device: null, revoked: [replacement.refreshToken] });
 });
 
@@ -119,5 +119,5 @@ test("activity reads reject a reply received after logout", async () => {
   await ready;
   await session.signOut();
   finish({ response: new Response() });
-  await assert.rejects(fetching, /Sign in to continue/);
+  await assert.rejects(fetching, { name: "SessionRequired", key: "errors:session.required" });
 });

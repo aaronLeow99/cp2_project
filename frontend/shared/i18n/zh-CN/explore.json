@@ -73,5 +73,18 @@
     "tooShort": "至少输入 {{count}} 个字，然后按回车。",
     "tooLong": "最多 {{count}} 个字。",
     "empty": "在这些条件下，没有标题包含“{{term}}”的活动。"
+  },
+  "upcoming": "即将开始的活动",
+  "loading": "正在加载活动…",
+  "legacy": {
+    "hideFilters": "隐藏筛选",
+    "next24": "未来 24 小时",
+    "distance": "与参考点的距离",
+    "anyDistance": "不限距离",
+    "km": "{{count}} 公里",
+    "hint": "请输入一个公共地标的坐标。",
+    "latitude": "纬度",
+    "longitude": "经度",
+    "invalid": "请为参考点输入有效的纬度和经度。"
   }
 }

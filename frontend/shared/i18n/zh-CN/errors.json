@@ -18,13 +18,21 @@
     "linkUnusable": "此链接无效、已过期或已使用。请重新申请。",
     "emailInvalid": "请输入有效的邮箱地址。",
     "tooManyEmails": "邮件请求过多。请 15 分钟后再试。",
-    "requestFailed": "请求发送失败，请重试。"
+    "requestFailed": "请求发送失败，请重试。",
+    "registerIncomplete": "请输入名称、邮箱和至少 12 个字符的密码。",
+    "signInIncomplete": "请输入邮箱和密码。",
+    "localSignOutFailed": "无法清除此设备上的登录状态，请重试。"
   },
   "session": {
     "prepareFailed": "无法建立安全的浏览器会话。",
     "insecureContext": "请通过 localhost 或 HTTPS 打开 GatherX，并启用 Cookie。",
     "profileFailed": "无法加载你的账号，请重试。",
-    "refreshFailed": "无法刷新登录状态，请重试。"
+    "refreshFailed": "无法刷新登录状态，请重试。",
+    "required": "请先登录。",
+    "saveFailed": "无法安全保存登录状态，请重新登录。",
+    "startFailed": "无法开始会话，请重新登录。",
+    "insecureApi": "此版本需要 HTTPS 服务器地址。",
+    "checkFailed": "无法检查登录状态，请检查网络后重试。"
   },
   "categories": {
     "loadFailed": "无法加载活动类型。"
@@ -47,7 +55,8 @@
   "home": {
     "listFailed": "无法加载活动。",
     "recommendationsFailed": "无法加载推荐。",
-    "nextFailed": "无法加载你接下来的活动。"
+    "nextFailed": "无法加载你接下来的活动。",
+    "browseDenied": "此账号无法浏览活动。"
   },
   "activity": {
     "loadFailed": "无法加载这个活动。",
@@ -75,6 +84,9 @@
     "homeAreaFailed": "常住地区保存失败，请重试。"
   },
   "translation": {
-    "loadFailed": "?????????"
+    "loadFailed": "无法加载页面语言。"
+  },
+  "network": {
+    "unreachable": "无法连接 GatherX，请检查网络后重试。"
   }
 }

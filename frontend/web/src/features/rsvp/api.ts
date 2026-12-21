@@ -1,3 +1,4 @@
+import { apiErrorCode, rsvpErrorKeys } from "@gatherx/i18n/api-errors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
@@ -87,35 +88,7 @@ export class RsvpFailure extends AppError {
   }
 }
 
-/** One message per API code (T-W3.02 plan, section 6); anything else is the general one. */
-const KEYS: Record<string, TranslationKey> = {
-  ACTIVITY_FULL: "errors:rsvp.full",
-  WAITLIST_FULL: "errors:rsvp.waitlistFull",
-  RSVP_TIME_CONFLICT: "errors:rsvp.timeConflict",
-  OFFER_EXPIRED: "errors:rsvp.offerExpired",
-  ACTIVITY_CANCELLED: "errors:rsvp.cancelled",
-  EMAIL_NOT_VERIFIED: "errors:rsvp.verify",
-  INVITE_EXPIRED: "activity:invites.expired",
-  INVITE_EXHAUSTED: "activity:invites.exhausted",
-  INVITE_REVOKED: "activity:invites.revoked",
-  INVITE_INVALID: "activity:invites.invalid",
-  HOST_CANNOT_LEAVE: "errors:activity.hostCannotLeave",
-  RSVP_BLOCKED_BY_ORGANISER: "activity:manage.blocked",
-  RSVP_INVALID_TRANSITION: "errors:rsvp.changed",
-  STALE_ACTIVITY_VERSION: "errors:rsvp.stale",
-  PERMISSION_DENIED: "errors:rsvp.denied",
-};
-
 type Answer<T> = { data?: T; error?: unknown; response: Response };
-
-/** The API error code of a failed answer (core/errors.py shape), if it has one. */
-function codeOf(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null || !("error" in error)) return undefined;
-  const inner = (error as { error: unknown }).error;
-  if (typeof inner !== "object" || inner === null || !("code" in inner)) return undefined;
-  const code = (inner as { code: unknown }).code;
-  return typeof code === "string" ? code : undefined;
-}
 
 async function send<T>(request: () => Promise<Answer<T>>, notFound?: TranslationKey): Promise<T> {
   let answer: Answer<T>;
@@ -127,9 +100,9 @@ async function send<T>(request: () => Promise<Answer<T>>, notFound?: Translation
   const { data, error, response } = answer;
   if (data !== undefined) return data;
   if (response.status >= 500) throw new RsvpFailure("errors:rsvp.failed", undefined, true);
-  const code = codeOf(error);
+  const code = apiErrorCode(error);
   const key = response.status === 404 && code === "ACTIVITY_NOT_FOUND" ? notFound : undefined;
-  throw new RsvpFailure(key || (code && KEYS[code]) || "errors:rsvp.failed", code);
+  throw new RsvpFailure(key || (code && rsvpErrorKeys[code]) || "errors:rsvp.failed", code);
 }
 
 /** Where the join started, for offline RQ1 attribution (ADR 0014). Never logged. */

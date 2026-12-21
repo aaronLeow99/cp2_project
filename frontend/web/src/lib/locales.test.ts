@@ -1,5 +1,5 @@
 // Guards for frontend/shared/i18n: every locale has exactly the English keys, no empty text, the
-// same {{placeholders}}, and the review list names only keys that exist.
+// same {{placeholders}}, no text that is empty or only question marks, and the review list names only keys that exist.
 import {
   defaultLocale,
   localeEntries,
@@ -40,12 +40,19 @@ describe("locales", () => {
     },
   );
 
-  it.each(supportedLocales)("%s has no empty text and keeps every placeholder", (locale) => {
-    for (const [key, text] of Object.entries(localeEntries(locale))) {
-      expect(text.trim(), key).not.toBe("");
-      expect(placeholders(text), key).toEqual(placeholders(english[key]));
-    }
-  });
+  it.each(supportedLocales)(
+    "%s has no empty or garbled text and keeps every placeholder",
+    (locale) => {
+      for (const [key, text] of Object.entries(localeEntries(locale))) {
+        expect(text.trim(), key).not.toBe("");
+        // "?????????" is what a file saved in the wrong encoding leaves behind (zh-CN
+        // errors:translation.loadFailed had it until A1.01): never only question marks, never a run.
+        expect(text, key).not.toMatch(/^[\s?]+$/);
+        expect(text, key).not.toMatch(/\?{3,}/);
+        expect(placeholders(text), key).toEqual(placeholders(english[key]));
+      }
+    },
+  );
 
   it("lists only existing keys for review, without duplicates", () => {
     for (const [locale, keys = []] of Object.entries(review)) {

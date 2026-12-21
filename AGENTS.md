@@ -138,6 +138,10 @@ Missing target: run the underlying command and note it in PLAN.md.
 - No map library, map SDK or geocoding API.
 - Keep non-DOM logic (schemas, i18n strings, query hooks, formatters) free of browser APIs so the
   Android app can reuse it.
+- The web is the baseline and the app follows it. Do not change the web's behaviour, UI or code
+  unless truly necessary; then report the reason and the change first and wait for the owner's
+  approval. When the app and the web disagree, change the app. Moving web helpers into
+  `frontend/shared` counts as a web change: ask first, even when the output stays the same.
 
 ## 8. Database
 
@@ -160,7 +164,8 @@ Missing target: run the underlying command and note it in PLAN.md.
 ## 11. Boundaries
 
 Ask first: new dependency (web list in web_architecture §2 is pre-approved); public API or WS event
-change; schema change outside the task; CI or deploy edits; deleting, moving or renaming files.
+change; schema change outside the task; CI or deploy edits; deleting, moving or renaming files;
+any change to the web's behaviour, UI or code made for the app (section 7).
 
 Never: edit `frontend/mobile/` outside an approved A1 task; commit secrets, `.env`, participant data, raw Kaggle data or model
 artifacts; touch production; force-push; disable tests; log tokens, passwords or precise locations

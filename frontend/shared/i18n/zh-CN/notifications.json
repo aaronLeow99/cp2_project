@@ -63,5 +63,19 @@
     "loadFailed": "无法加载提醒。",
     "saveFailed": "无法保存提醒，请重试。",
     "offsets": "活动开始前"
+  },
+  "push": {
+    "enable": "开启推送通知",
+    "disable": "关闭推送通知",
+    "updateFailed": "无法更新推送通知设置。",
+    "noProject": "推送通知需要带有 Expo 项目 ID 的版本。",
+    "disableFailed": "无法关闭推送通知，请重试。",
+    "androidOnly": "推送通知仅在 Android 应用中可用。",
+    "rebuild": "请重新构建 Android 应用以开启推送通知。",
+    "channel": "活动更新",
+    "permission": "请在 Android 设置中允许通知，以接收活动更新。",
+    "tokenFailed": "无法为此设备注册推送通知，请重试。",
+    "enableFailed": "无法开启推送通知，请重试。",
+    "saveFailed": "无法保存设备注册，请重试。"
   }
 }
