@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 
 import { useTheme } from "../theme";
@@ -15,11 +15,12 @@ type Props = {
   edges?: Edge[];
 };
 
-/** A scrolling page on the theme background. */
+/** A scrolling page on the theme background; the keyboard pushes the content up instead of covering it. */
 export function Screen({ children, refreshing, onRefresh, centered = false, edges = ["left", "right"] }: Props) {
   const { colors, space } = useTheme();
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -35,6 +36,7 @@ export function Screen({ children, refreshing, onRefresh, centered = false, edge
       >
         <View style={{ gap: space.lg }}>{children}</View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

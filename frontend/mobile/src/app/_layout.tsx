@@ -25,6 +25,7 @@ export default function RootLayout() {
       <StatusBar barStyle={theme.scheme === "dark" ? "light-content" : "dark-content"} />
       <Stack screenOptions={{ ...headerOptions(theme), headerShown: false }}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="(auth)" />
         <Stack.Screen name="(app)" />
         <Stack.Screen name="status" options={{ headerShown: true, title: t("common:systemStatus") }} />
       </Stack>

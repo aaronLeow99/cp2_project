@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FlatList, View } from "react-native";
 import { formatDateTime } from "@gatherx/i18n/time";
 
+import { VerifyEmailBanner } from "../../../features/auth/VerifyEmailBanner";
 import { discoveryFilters, type FilterForm } from "../../../features/discovery/filters";
 import { discoveryApi } from "../../../features/discovery/mobile";
 import { errorKey, type TranslationKey } from "../../../lib/errors";
@@ -64,6 +65,7 @@ export default function ExploreScreen() {
       onRefresh={() => void results.refetch()}
       ListHeaderComponent={
         <View style={{ gap: space.md }}>
+          <VerifyEmailBanner />
           <AppText variant="display">{t("explore:upcoming")}</AppText>
           <Row>
             <Button

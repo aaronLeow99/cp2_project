@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 
+import { VerifyEmailBanner } from "../../../features/auth/VerifyEmailBanner";
 import { mobileSession } from "../../../features/auth/session";
 import { useMe } from "../../../features/auth/use-me";
 import { disablePush, enablePush, pushIsEnabled } from "../../../features/notifications/registration";
@@ -48,6 +49,7 @@ export default function AccountScreen() {
   const busy = togglePush.isPending || signOut.isPending;
   return (
     <Screen>
+      <VerifyEmailBanner />
       <Card>
         <AppText variant="title">{t("auth:title.welcome", { name: profile.display_name })}</AppText>
         <AppText variant="muted">{profile.email}</AppText>

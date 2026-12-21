@@ -33,8 +33,10 @@ for the named task. Use the archive on demand. Update status and the session log
   `C:\cp2`, JDK 17, the short CMake staging plugin, the debug build installed and run on the
   `Pixel_8_Pro` emulator (`docs/plans/a1.md` section 10). Development uses the emulator; the Reno 13
   is checked once after deployment (D-29, amended). A1.01 (foundations: i18n, theme, tabs, UI kit,
-  mobile lint) is built and verified on `a1/a1.01-foundations` ([ExecPlan](docs/plans/a1.01.md));
-  its PR opens once #69 is merged (one PR at a time). A1 now runs continuously, A1.01 to A1.08, with
+  mobile lint) is built and verified on `a1/a1.01-foundations` ([ExecPlan](docs/plans/a1.01.md)); its PR
+  is #70, open. A1.02 (sign in, register, forgot password, verify banner, onboarding) is built and
+  verified on `a1/a1.02-auth-onboarding` ([ExecPlan](docs/plans/a1.02.md)); its PR opens once #70 is
+  merged (one PR at a time). A1 now runs continuously, A1.01 to A1.08, with
   no W7 task in between (owner, 2026-12-21; D-25). Each A1 PR carries emulator screenshots (zh-CN
   and ms, light and dark) and a note comparing each screen with its web page. After A1 come the
   pre-deploy security tasks (the security part of T-W7.05 and T-W7.02's immediate token
@@ -43,7 +45,7 @@ for the named task. Use the archive on demand. Update status and the session log
   Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; owner questions in
   its section 11. Order (owner, 2026-12-21): A1.01 to A1.08, then the pre-deploy security tasks, then deploy,
   release APK, the owner's Reno 13 check, testers. Decisions are in its section 11.
-- Last measured static entry: 209.86 kB gzip (A1.01 local build; the same with the old `time.ts` back in
+- Last measured static entry: 209.86 kB gzip (A1.02 local build; the same with the old `time.ts` back in
   place, so moving it to `frontend/shared` changed nothing).
 
 ## Archive
@@ -92,6 +94,13 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 - Closed (D-27): during the pilot pause T-W8.01 still replaces the v0 ranker with weighted + MMR
   for everyone, with no experiment arm. Recommendation logging continues. The pilot-only part of
   T-W8.01 (experiments module) waits for the pilot.
+
+- Line endings: the repository has no `.gitattributes`, and on Windows (`core.autocrlf=true`) the
+  LF/CRLF difference makes files such as `docs/api/openapi.json` and
+  `frontend/shared/api-client/src/generated/schema.ts` show as modified after `gen-client` although
+  their content is unchanged. Do not commit them for that reason. Plan: after A1 is done, add a
+  `.gitattributes` that stores text as LF consistently, as one separate PR (check the Windows-only
+  scripts for CRLF needs first; the UTF-8 encoding gate does not depend on line endings).
 
 - Temporary Actions quota exception: the 3,000 monthly Pro minutes are exhausted
   until January 1, 2027. The owner may merge any PR after full local verification.
@@ -191,7 +200,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
-A1 Android      A1.00 review (docs/plans/a1.md, D-28, D-29) | A1.01 built, PR next (docs/plans/a1.01.md) | A1.02 to A1.08 continuously, then T-W7.05 security part and T-W7.02 revocation, then deploy (D-25)
+A1 Android      A1.00 review (docs/plans/a1.md, D-28, D-29) | A1.01 in review (PR #70, docs/plans/a1.01.md) | A1.02 built on `a1/a1.02-auth-onboarding`, PR after #70 merges (docs/plans/a1.02.md) | A1.03 to A1.08 continuously, then T-W7.05 security part and T-W7.02 revocation, then deploy (D-25)
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
@@ -275,7 +284,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-21 | Docs: deploy plan | D-04 decided (Azure for Students VM, student domain, Cloudflare, short test then delete). Wrote docs/plans/deploy-azure.md: B2s in Southeast Asia (about USD 47 a month), portal and security steps, Cloudflare Full (strict), Brevo recommended, W7 blockers (T-W7.05 security part; T-W7.02 revocation recommended), deletion steps. Plan only. | Owner answers its section 11; A1.01
 2026-12-21 | A1.01 | i18n runtime on the shared JSON (59 new keys in en, zh-CN, ms), theme tokens and fonts, one query client with session-loss sign-out, Explore and Account tabs with Lucide icons, UI kit, mobile ESLint (in `make lint-backend`). Web `time.ts` and `format.ts` moved to `frontend/shared/i18n`; web and app assert the same strings. Garbled-translation test added; fixed the broken zh-CN `errors:translation.loadFailed`. Emulator run in zh-CN and ms, light and dark (frontend/mobile/screenshots/a1.01, 19 files). Web entry 209.86 kB gzip. | PR after #68 merges; then T-W7 and A1.02
 2026-12-21 | Docs: owner rules | PR #69 merged. New rules: the web is the baseline and the app follows it (AGENTS.md section 7); A1 runs continuously, then the pre-deploy security tasks, then deploy (D-25, D-29, roadmap). Recorded the nine deploy decisions in docs/plans/deploy-azure.md section 11 (Namecheap .me with auto-renew off, Brevo, VM always on, 443 only from Cloudflare with an origin certificate, no backups). | Push A1.01 and open its PR; then A1.02 (auth and onboarding)
+2026-12-22 | A1.02 | Sign in, register, forgot password, verify banner and onboarding on the shared Zod schemas (react-hook-form, `@hookform/resolvers`, `zod`); `Stack.Protected` gate (signed out to sign-in, no username to onboarding); `Select`, `Chip`, `CheckRow`, `FormTextField`; `Screen` avoids the keyboard. Node tests 31. Emulator run in en, zh-CN and ms, light and dark (frontend/mobile/screenshots/a1.02). Full local gate green: pytest 705, web unit 647, e2e 301 passed, entry 209.86 kB gzip, no web file changed. | PR after #70 merges; then A1.03
 ```

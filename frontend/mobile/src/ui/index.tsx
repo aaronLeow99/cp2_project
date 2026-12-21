@@ -6,9 +6,12 @@ import { useTheme } from "../theme";
 export { AppText, type TextVariant } from "./AppText";
 export { Button, type ButtonVariant } from "./Button";
 export { Card } from "./Card";
+export { Chip, CheckRow } from "./Choice";
+export { FormTextField } from "./FormTextField";
 export { Loading } from "./Loading";
 export { Notice } from "./Notice";
 export { Screen } from "./Screen";
+export { Select, type SelectOption } from "./Select";
 export { TextField } from "./TextField";
 
 /** Children side by side, wrapping onto new lines. */
