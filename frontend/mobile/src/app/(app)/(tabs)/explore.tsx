@@ -17,7 +17,7 @@ import { useCategories, useRegions } from "../../../features/onboarding/mobile";
 import { isCategoryCode } from "@gatherx/i18n/metadata";
 import { useAppTranslation } from "../../../lib/i18n";
 import { useTheme } from "../../../theme";
-import { AppText, Button, Row } from "../../../ui";
+import { Button, Row } from "../../../ui";
 
 export default function ExploreScreen() {
   const { t } = useAppTranslation();
@@ -51,7 +51,6 @@ export default function ExploreScreen() {
   const header = (
     <View style={{ gap: space.md }}>
       <VerifyEmailBanner />
-      <AppText variant="display">{t("nav:explore")}</AppText>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={{ gap: space.sm }}>
         <Button label={t("explore:tabs.all")} selected={active === null} accessibilityRole="tab" onPress={() => filters.setCat(null)} />
         {tabs.map((item) => (
