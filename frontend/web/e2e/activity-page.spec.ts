@@ -419,29 +419,33 @@ const failed = (status: number, code: string) => ({
   json: { error: { code, message: code } },
 });
 
-test("a visitor joins from For You with the source, the impression and a key", async ({ page }) => {
-  const world: World = { ...VISITOR, after: { ...MEMBER } };
-  const sent = await mockBackend(page, world);
-  await page.goto("/");
-  await page
-    .getByRole("region", { name: "Picked for you" })
-    .getByRole("link", { name: /Doubles night/ })
-    .click();
-  await page.getByRole("button", { name: "Join activity" }).click();
+test(
+  "a visitor joins from For You with the source, the impression and a key",
+  { tag: "@pr-smoke" },
+  async ({ page }) => {
+    const world: World = { ...VISITOR, after: { ...MEMBER } };
+    const sent = await mockBackend(page, world);
+    await page.goto("/");
+    await page
+      .getByRole("region", { name: "Picked for you" })
+      .getByRole("link", { name: /Doubles night/ })
+      .click();
+    await page.getByRole("button", { name: "Join activity" }).click();
 
-  // A toast says so and takes no focus.
-  const message = toast(page, "status", "You're in. See you there.");
-  await expect(message).toBeVisible();
-  await expect(message).not.toBeFocused();
-  // The page shows the server's state after a refetch, never an optimistic one.
-  await expect(page.getByText(ADDRESS)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Leave activity" })).toBeVisible();
-  expect(sent).toHaveLength(1);
-  expect(sent[0]?.body).toEqual({ version: 1, source: "for_you", impression_id: IMPRESSION });
-  expect(sent[0]?.key).toMatch(KEY);
-  // The source never reaches the URL, so a shared link carries no impression.
-  await expect(page).toHaveURL(/\/a\/Game1abcde$/);
-});
+    // A toast says so and takes no focus.
+    const message = toast(page, "status", "You're in. See you there.");
+    await expect(message).toBeVisible();
+    await expect(message).not.toBeFocused();
+    // The page shows the server's state after a refetch, never an optimistic one.
+    await expect(page.getByText(ADDRESS)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Leave activity" })).toBeVisible();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toEqual({ version: 1, source: "for_you", impression_id: IMPRESSION });
+    expect(sent[0]?.key).toMatch(KEY);
+    // The source never reaches the URL, so a shared link carries no impression.
+    await expect(page).toHaveURL(/\/a\/Game1abcde$/);
+  },
+);
 
 test("a typed link joins as `other`, and the waitlist shows how many wait", async ({ page }) => {
   const world: World = { role: "visitor", actions: ["join_waitlist"], confirmed: 8, waiting: 2 };
@@ -925,39 +929,41 @@ const offerCard = (page: Page) =>
   page.getByRole("region", { name: "A spot is being held for you" });
 const offerGeneric = (page: Page) => page.getByRole("region", { name: "About this link" });
 
-test("an offer link signs in first, returns to the same page, and accepts nothing until the button", async ({
-  page,
-}) => {
-  const sent = await mockBackend(page, OFFERED);
-  let signedIn = false;
-  await page.route("**/api/v1/users/me", (route) =>
-    signedIn
-      ? route.fulfill({ json: profile })
-      : route.fulfill({ status: 401, json: { error: { code: "AUTH_REQUIRED", message: "x" } } }),
-  );
-  await page.route("**/api/v1/auth/login", (route) => {
-    signedIn = true;
-    return route.fulfill({ status: 204 });
-  });
-  await page.goto("/a/Game1abcde?offer=1");
-  await expect(page).toHaveURL(/\/login\?next=%2Fa%2FGame1abcde%3Foffer%3D1$/);
-  await page.getByLabel("Email or username").fill("ada@example.com");
-  await page.getByLabel("Password").fill("correct horse battery");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+test(
+  "an offer link signs in first, returns to the same page, and accepts nothing until the button",
+  { tag: "@pr-smoke" },
+  async ({ page }) => {
+    const sent = await mockBackend(page, OFFERED);
+    let signedIn = false;
+    await page.route("**/api/v1/users/me", (route) =>
+      signedIn
+        ? route.fulfill({ json: profile })
+        : route.fulfill({ status: 401, json: { error: { code: "AUTH_REQUIRED", message: "x" } } }),
+    );
+    await page.route("**/api/v1/auth/login", (route) => {
+      signedIn = true;
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto("/a/Game1abcde?offer=1");
+    await expect(page).toHaveURL(/\/login\?next=%2Fa%2FGame1abcde%3Foffer%3D1$/);
+    await page.getByLabel("Email or username").fill("ada@example.com");
+    await page.getByLabel("Password").fill("correct horse battery");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
-  await expect(page).toHaveURL(/\/a\/Game1abcde\?offer=1$/);
-  await expect(offerCard(page)).toBeVisible();
-  await expect(offerCard(page)).toContainText("Reserved until");
-  await page.waitForTimeout(500);
-  expect(sent).toHaveLength(0);
+    await expect(page).toHaveURL(/\/a\/Game1abcde\?offer=1$/);
+    await expect(offerCard(page)).toBeVisible();
+    await expect(offerCard(page)).toContainText("Reserved until");
+    await page.waitForTimeout(500);
+    expect(sent).toHaveLength(0);
 
-  await offerCard(page).getByRole("button", { name: "Accept spot" }).click();
-  // Both the toast and the card's own line say it (one is gone once the other is read).
-  await expect(toast(page, "status", "You're in. See you there.").first()).toBeVisible();
-  expect(sent).toHaveLength(1);
-  expect(sent[0]?.path).toBe(`/api/v1/rsvps/${RSVP_ID}/accept`);
-  expect(sent[0]?.key).toBeTruthy();
-});
+    await offerCard(page).getByRole("button", { name: "Accept spot" }).click();
+    // Both the toast and the card's own line say it (one is gone once the other is read).
+    await expect(toast(page, "status", "You're in. See you there.").first()).toBeVisible();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.path).toBe(`/api/v1/rsvps/${RSVP_ID}/accept`);
+    expect(sent[0]?.key).toBeTruthy();
+  },
+);
 
 test("an offer link opened by another account, or with nothing to accept, says one thing", async ({
   page,

@@ -4,11 +4,50 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.paths.outputs.web }}
+      research_only: ${{ steps.paths.outputs.research_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: paths
+        name: Classify changed paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          web=true
+          research_only=false
+          if [[ -n "$BASE_SHA" ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            # Check both paths of a move, including moves out of research.
+            git diff --no-renames --name-only -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/ci-paths"
+            if [[ -s "$RUNNER_TEMP/ci-paths" ]]; then
+              web=false
+              research_only=true
+              while IFS= read -r -d '' path; do
+                case "$path" in
+                  research/*) ;;
+                  docs/*|*.md) research_only=false ;;
+                  *) web=true; research_only=false ;;
+                esac
+              done < "$RUNNER_TEMP/ci-paths"
+            fi
+          fi
+          printf 'web=%s\nresearch_only=%s\n' "$web" "$research_only" >> "$GITHUB_OUTPUT"
+
   foundation:
+    needs: changes
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql+psycopg://gatherx@127.0.0.1:5432/gatherx
@@ -18,7 +57,7 @@ jobs:
       GATHERX_REQUIRE_INTEGRATION: "1"
     services:
       postgres:
-        image: postgis/postgis:16-3.7
+        image: ${{ needs.changes.outputs.research_only != 'true' && 'postgis/postgis:16-3.7' || '' }}
         env:
           POSTGRES_USER: gatherx
           POSTGRES_DB: gatherx
@@ -29,7 +68,7 @@ jobs:
           --health-cmd "pg_isready -U gatherx -d gatherx -h 127.0.0.1"
           --health-interval 5s --health-timeout 3s --health-retries 12
       redis:
-        image: redis:7-alpine
+        image: ${{ needs.changes.outputs.research_only != 'true' && 'redis:7-alpine' || '' }}
         ports:
           - 6379:6379
         options: >-
@@ -37,7 +76,7 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 12
       # Email capture for the delivery smoke test (T-W1.05); no relay, mail stays in the job.
       mailpit:
-        image: axllent/mailpit:v1.34.1
+        image: ${{ needs.changes.outputs.research_only != 'true' && 'axllent/mailpit:v1.34.1' || '' }}
         env:
           MP_DISABLE_VERSION_CHECK: "true"
         ports:
@@ -52,28 +91,51 @@ jobs:
         with:
           python-version: "3.14"
       - uses: astral-sh/setup-uv@v7
+      - name: Verify locked research environment and tests
+        if: needs.changes.outputs.research_only == 'true'
+        env:
+          PYTHONPATH: ${{ github.workspace }}/backend/src
+        run: |
+          uv run --project research --locked --group test python -m research.smoke
+          uv run --project research --locked --group test python -m unittest discover -s research/tests
+          uv run --project research --locked --group test python -m unittest discover -s research/rq3
       - uses: pnpm/action-setup@v6
+        if: needs.changes.outputs.research_only != 'true'
       - uses: actions/setup-node@v7
+        if: needs.changes.outputs.research_only != 'true'
         with:
           node-version: "26"
           cache: pnpm
       - run: uv sync --project backend --locked
+        if: needs.changes.outputs.research_only != 'true'
       - run: pnpm install --frozen-lockfile
+        if: needs.changes.outputs.research_only != 'true'
       - run: pnpm check:encoding
+        if: needs.changes.outputs.research_only != 'true'
       - name: Initialise database extensions
+        if: needs.changes.outputs.research_only != 'true'
         run: docker exec -i ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U gatherx -d gatherx < database/init/01_extensions.sql
       - run: make migrate
+        if: needs.changes.outputs.research_only != 'true'
       - run: make test-backend
+        if: needs.changes.outputs.research_only != 'true'
       - run: make gen-client
+        if: needs.changes.outputs.research_only != 'true'
       - name: Verify checked-in OpenAPI and client
+        if: needs.changes.outputs.research_only != 'true'
         run: |
           git diff --exit-code -- docs/api/openapi.json frontend/shared/api-client/src/generated
           test -z "$(git status --porcelain -- docs/api/openapi.json frontend/shared/api-client/src/generated)"
       - run: make lint-backend
+        if: needs.changes.outputs.research_only != 'true'
       - run: uv run --project backend --locked ruff format --check --config backend/pyproject.toml backend database tests
+        if: needs.changes.outputs.research_only != 'true'
       - run: pnpm --filter mobile exec expo config --type public
+        if: needs.changes.outputs.research_only != 'true'
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -90,7 +152,13 @@ jobs:
       # Initial JS < 250 kB gzip (web_architecture §14).
       - run: pnpm --filter web size
       - run: pnpm --filter web exec playwright install --with-deps chromium
-      - run: pnpm --filter web e2e
+      - name: Playwright PR smoke
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 5
+        run: pnpm --filter web e2e --grep '@pr-smoke\b'
+      - name: Full Playwright suite
+        if: github.event_name != 'pull_request'
+        run: pnpm --filter web e2e
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7

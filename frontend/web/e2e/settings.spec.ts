@@ -336,26 +336,28 @@ test("the home area changes in Settings, and For You follows", async ({ page }) 
   expect(calls.recommendations).toBeGreaterThan(before);
 });
 
-test("the email switch saves at once, survives a reload, and says what is always sent", async ({
-  page,
-}) => {
-  const calls = await mockBackend(page, {
-    theme: "light",
-    locale: "en",
-    email_notifications: true,
-  });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/settings/notifications");
-  const toggle = page.getByRole("switch", { name: "Optional emails" });
-  await expect(toggle).toBeChecked();
-  await expect(page.getByText("are always sent.", { exact: false })).toBeVisible();
-  await toggle.focus();
-  await page.keyboard.press("Space");
-  await expect(toggle).not.toBeChecked();
-  await expect.poll(() => calls.settings).toEqual([{ email_notifications: false }]);
-  await page.reload();
-  await expect(page.getByRole("switch", { name: "Optional emails" })).not.toBeChecked();
-});
+test(
+  "the email switch saves at once, survives a reload, and says what is always sent",
+  { tag: "@pr-smoke" },
+  async ({ page }) => {
+    const calls = await mockBackend(page, {
+      theme: "light",
+      locale: "en",
+      email_notifications: true,
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/settings/notifications");
+    const toggle = page.getByRole("switch", { name: "Optional emails" });
+    await expect(toggle).toBeChecked();
+    await expect(page.getByText("are always sent.", { exact: false })).toBeVisible();
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    await expect(toggle).not.toBeChecked();
+    await expect.poll(() => calls.settings).toEqual([{ email_notifications: false }]);
+    await page.reload();
+    await expect(page.getByRole("switch", { name: "Optional emails" })).not.toBeChecked();
+  },
+);
 
 test("booking reminder defaults save from the keyboard and survive a reload", async ({ page }) => {
   const calls = await mockBackend(page, {

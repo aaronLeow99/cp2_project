@@ -261,26 +261,28 @@ test.describe("notification center", () => {
     await expect(page.getByText("Futsal was cancelled.")).toHaveCount(0);
   });
 
-  test("the bell shows the unread count, and the list is still there after a refresh", async ({
-    page,
-  }) => {
-    const world = newWorld();
-    await mock(page, world);
-    await page.goto("/");
-    await expect(bell(page)).toContainText("2 unread", { timeout: 10_000 });
-    await bell(page).click();
-    await expect(page).toHaveURL(/\/notifications$/);
-    await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
-    await expect(status(page)).toHaveText("2 unread");
-    await expect(page.getByText("A spot opened up for you in Sunday hike.")).toBeVisible();
-    await expect(page.getByText("Doubles night starts in about a day.")).toBeVisible();
-    await expect(page.getByText("Futsal was cancelled.")).toBeVisible();
-    // Times are Malaysia time: 10:00 UTC is 18:00 in Kuala Lumpur.
-    await expect(page.getByText("Starts 20 Dec 2026, 18:00").first()).toBeVisible();
-    await page.reload();
-    await expect(page.getByText("A spot opened up for you in Sunday hike.")).toBeVisible();
-    await expect(status(page)).toHaveText("2 unread");
-  });
+  test(
+    "the bell shows the unread count, and the list is still there after a refresh",
+    { tag: "@pr-smoke" },
+    async ({ page }) => {
+      const world = newWorld();
+      await mock(page, world);
+      await page.goto("/");
+      await expect(bell(page)).toContainText("2 unread", { timeout: 10_000 });
+      await bell(page).click();
+      await expect(page).toHaveURL(/\/notifications$/);
+      await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
+      await expect(status(page)).toHaveText("2 unread");
+      await expect(page.getByText("A spot opened up for you in Sunday hike.")).toBeVisible();
+      await expect(page.getByText("Doubles night starts in about a day.")).toBeVisible();
+      await expect(page.getByText("Futsal was cancelled.")).toBeVisible();
+      // Times are Malaysia time: 10:00 UTC is 18:00 in Kuala Lumpur.
+      await expect(page.getByText("Starts 20 Dec 2026, 18:00").first()).toBeVisible();
+      await page.reload();
+      await expect(page.getByText("A spot opened up for you in Sunday hike.")).toBeVisible();
+      await expect(status(page)).toHaveText("2 unread");
+    },
+  );
 
   test("opening a row marks it read and goes to the activity; an offer opens the offer card", async ({
     page,
