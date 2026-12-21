@@ -95,6 +95,13 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
   for everyone, with no experiment arm. Recommendation logging continues. The pilot-only part of
   T-W8.01 (experiments module) waits for the pilot.
 
+- Line endings: the repository has no `.gitattributes`, and on Windows (`core.autocrlf=true`) the
+  LF/CRLF difference makes files such as `docs/api/openapi.json` and
+  `frontend/shared/api-client/src/generated/schema.ts` show as modified after `gen-client` although
+  their content is unchanged. Do not commit them for that reason. Plan: after A1 is done, add a
+  `.gitattributes` that stores text as LF consistently, as one separate PR (check the Windows-only
+  scripts for CRLF needs first; the UTF-8 encoding gate does not depend on line endings).
+
 - Temporary Actions quota exception: the 3,000 monthly Pro minutes are exhausted
   until January 1, 2027. The owner may merge any PR after full local verification.
   Every PR description lists executed commands and results for full backend tests,
