@@ -28,16 +28,17 @@ Status board for GatherX. Agents read it at session start and update it at task 
   the roadmap. [T-W6.06 attendance badges](docs/plans/t-w6.06.md) backend merged in PR #45.
   [T-W6.02 profile images](docs/plans/t-w6.02.md) merged in PRs #46 and #47.
   [T-W6.03 profile page and editing](docs/plans/t-w6.03.md) is done (PR #49). Its profile stats
-  privacy fix merged in PR #48. [Route and locale translation loading](docs/plans/i18n-split.md)
+  privacy fix merged in PR #48. Its D-09 self-only attendance rate follow-up is in review.
+  [Route and locale translation loading](docs/plans/i18n-split.md)
   merged in PR #50. [T-W6.04 History](docs/plans/t-w6.04.md) merged in PR #51.
   [T-W6.06 badge wall and notices](docs/plans/t-w6.06-web.md) merged in PR #52.
   The [W6 exit](docs/plans/w6-exit.md) merged in PR #53.
   The static entry is 209.84 kB gzip.
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
-- SIDE (research, about 30% of time): Finish T-6.05 using fixed probabilities. RQ3 is
-  paused pending the advisor discussion following the v2 benchmark. The Kaggle v5 ingestion
-  check passed. RQ2 modeling waits for a data-source decision.
+- SIDE (research, about 30% of time): RQ3 uses snake-start local search for production.
+  T-6.05 fixed-probability verification is complete. Plan T-6.03 for the approved
+  three-layer RQ2 evidence design before extracting features or fitting models.
 - Frozen: all Android work (`frontend/mobile/`).
 
 ## Decisions
@@ -49,10 +50,10 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-03 | Pilot framed as feasibility study; effect sizes with CIs (§14.4) | confirmed with the supervisor (T-0.01, owner-marked done) |
 | D-04 | Hosting: Oracle Always Free vs student credit vs local server | pending |
 | D-05 | Ethics approval route and timeline | pending |
-| D-06 | Primary metric per RQ, fixed before pilot (§14.3) | pending |
+| D-06 | Offline primary metrics: RQ1 NDCG@10, RQ2 Brier score, RQ3 absolute ΔF = F_snake − F_algorithm. RQ3 percentage improvement is secondary (§14.3) | offline confirmed 2026-12-21; online pilot primary metrics pending owner and supervisor |
 | D-07 | Web first; Android frozen and rebuilt from the finished web (ADR 0010) | accepted 2026-12-10 |
 | D-08 | Share previews hide addresses, coordinates, payment notes, participants, chat and cancellation reasons (INV-20) | default, confirm with supervisor |
-| D-09 | Show-up rate visible only to the user | default, confirm with supervisor |
+| D-09 | Owner-only attendance rate = verified attended / (verified attended + verified absent), with “Insufficient records” below three eligible verifications. Cancelled activities, waitlist and unaccepted offers, pre-start cancellations, unverified outcomes and activities still underway are excluded. Internal Beta-Binomial reliability is separate. Count participant cancellations in the last two hours before start as a separate point-in-time RQ2 feature from existing timestamps (§§7.3, 12.2, 12.3) | confirmed 2026-12-21 |
 | D-10 | Fees are information only; no payment processing | default, confirm with supervisor |
 | D-11 | Python 3.14 + uv (resolves review R01) | accepted |
 | D-12 | No organiser account role or organiser UI. Every signed-in user can create and join activities; the host is a per-activity identity (the activity's creator), not an account role | accepted 2026-12-10; code in T-W3.01 |
@@ -65,6 +66,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-19 | For You v0 and RQ1 logging (ADR 0014, system_design 3.4): default pins = the first 3 onboarding interests, pilot categories first, then catalogue order; 1 to 3 explicit pins. Each request stores its candidates (up to 200, total kept), point-in-time features, v0 score and rank, `ranker_version` and config hash. No runtime join attribution: `recommend` never observes RSVPs; W8 attributes joins offline from timestamps and the T-W3.02 RSVP `source`. Research consent withdrawal deletes the user's recommendation data; exports pseudonymised. No randomised exposure until decided with the supervisor | accepted 2026-12-11 (owner); randomisation pending supervisor |
 | D-20 | Limited venue coordinates (ADR 0013, system_design 3.3): non-members, waitlisted and cancelled users included, get a null venue address and the venue area's centroid as numeric latitude and longitude; the host and confirmed or offered participants get the address and the venue point. Replaces the earlier "non-member coordinates are null" answer, which would break the frozen Android app | accepted 2026-12-11 (owner, option (a)) |
 | D-21 | T-W2.07 hardening (ADR 0015, system_design 3.5): activity row first, then sorted RSVP user keys, with one deadlock retry. Only active research consent allows recommendation snapshots. Matching snapshots can be reused for ten minutes. Mail has its own queue on the existing worker | accepted 2026-12-13 (owner) |
+| D-22 | RQ3 Option A (§§13–14): snake-start local search for production; GA remains an offline comparator. Report v1 and v2 as measured. Memetic GA is declined. E-RQ3 compares snake with local search and is exploratory; the offline benchmark supplies the primary evidence | confirmed 2026-12-21 |
+| D-23 | RQ2 three-layer evidence (§12): Kaggle compares LR, LightGBM, CatBoost, historical no-show rate and overall no-show rate. GatherX synthetic data checks T-24h/T-2h features and workflows. The pilot provides preliminary evaluation. Report the domain shift and scope Kaggle performance to appointments | confirmed 2026-12-21 |
 
 ## Known issues
 
@@ -277,13 +280,14 @@ Phase 5 Attendance and notifications
 Phase 6 Research offline (SIDE)
 - T-6.01 synthetic generator ([plan](docs/plans/t-6.01.md)): review
 - T-6.02 Kaggle pipeline validation ([plan](docs/plans/t-6.02.md)): done
-- T-6.03 point-in-time features + leakage tests ([plan](docs/plans/t-6.03.md)): blocked on the RQ2 evidence decision
-- T-6.04 LR, LightGBM, CatBoost, calibration, export ([plan](docs/plans/t-6.04.md)): blocked on the RQ2 evidence decision
-- T-6.05 Poisson-binomial fixed-input verification ([plan](docs/plans/t-6.05.md)): review
+- T-6.03 point-in-time features + leakage tests ([plan](docs/plans/t-6.03.md)): todo, plan only
+- T-6.04 LR, LightGBM, CatBoost, calibration, export ([plan](docs/plans/t-6.04.md)): todo after T-6.03
+- T-6.05 Poisson-binomial fixed-input verification ([plan](docs/plans/t-6.05.md)): done, merged in PR #57
 - T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): done, merged in PR #54
 - T-6.07 CP-SAT benchmark, multi-seed, manifest ([plan](docs/plans/t-6.07.md)): done, merged in PR #55
 - T-6.07 stronger RQ3 baselines and sensitivity ([plan](docs/plans/t-6.07-followup.md)): done, merged in PR #56
-- T-6.07 memetic GA ([proposal](docs/plans/t-6.07-memetic.md)): blocked pending the advisor discussion and owner decision
+- T-6.07 single-process local-search latency ([results](docs/plans/t-6.07-followup.md#single-process-latency-for-the-production-candidate)): review
+- T-6.07 memetic GA ([proposal](docs/plans/t-6.07-memetic.md)): declined (D-22)
 - T-6.08 recommendation scoring, MMR, offline harness: todo
 
 Phase 7 Research online: delivered through W8 (T-7.01 to T-7.07).
@@ -295,7 +299,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-20 | T-W6.03 profile stats | Owner approved the profile plan and backend-first split. Filter non-owner stats to public, ended, verified attendance before aggregation, with coverage for unlisted and invite-only activities. | Merge the privacy fix before starting the Web profile
 2026-12-20 | T-W6.03 Web | Profile header, own Groups, History and accessible SVG Stats, three visibility choices and a common not-found page. The lazy edit dialog uses react-easy-crop with standalone CSS and the existing media writes. | Owner review after CI
 2026-12-20 | Translation loading | One locale at startup, namespaces loaded by route and dialog, missing keys fail tests. Static entry 209.66 kB gzip. Cold direct login and signed-in home totals recorded for reference. | Merged in PR #50
 2026-12-20 | T-W6.04 | Monthly history, Hosting with old-link redirect, category and area Explore links, and fresh Create drafts. Dashboard cancelled by the owner. Static entry 209.74 kB gzip, History chunk 2.37 kB, 12 local screenshots. | Owner review after CI
@@ -305,4 +308,5 @@ date       | task    | result                                                   
 2026-12-21 | T-6.07 | RQ3 timing and full benchmark complete. Compared both GA initializations on 360 cases and five seeds. All 252 CP-SAT instances proved optimal. Published per-run data, solver gaps, paired improvements, Wilcoxon sensitivity and budget tables, and figures. | Review and merge; T-6.03 and T-6.04 await the RQ2 evidence decision
 2026-12-21 | T-6.07 follow-up | Published version 2 with both budget-matched baselines, balance-loss and density analyses, three weight settings, and one Holm family for the 18 paired F contrasts. | Owner review after CI; T-6.03 and T-6.04 await the RQ2 evidence decision
 2026-12-21 | T-6.05 and RQ3 pause | Verified fixed-input headcount and strict shortfall against exact enumeration for N <= 12. Recorded the memetic proposal and Option A without running any RQ3 experiment. | Review T-6.05 after CI; RQ3 awaits the advisor discussion
+2026-12-21 | D-06/D-09/D-22/D-23 | Recorded the research and attendance-rate decisions. Local search completed 180/180 serial timings within 2 s. Added the owner-only attendance rate and planned the two RQ2 feature contracts. | Review the profile change; T-6.03 implementation awaits approval
 ```

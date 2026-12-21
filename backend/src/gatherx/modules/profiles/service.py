@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from gatherx.modules.activities import service as activities
+from gatherx.modules.activities.schemas import ActivityStatus, HistoryActivity
 from gatherx.modules.badges import service as badges
 from gatherx.modules.checkin import service as checkin
 from gatherx.modules.checkin.schemas import CurrentLabel
@@ -118,6 +119,22 @@ def get_media(
     return media.read(kind, file_id)
 
 
+def _counts_for_rate(booking: Booking, activity: HistoryActivity, now: datetime) -> bool:
+    if activity.status not in (ActivityStatus.PUBLISHED, ActivityStatus.COMPLETED):
+        return False
+    if activity.ends_at > now or booking.cancellation_reason == "removed_by_host":
+        return False
+    if booking.status == RsvpStatus.CONFIRMED:
+        return True
+    return (
+        booking.status in (RsvpStatus.CANCELLED, RsvpStatus.WITHDRAWN)
+        and booking.confirmed_at is not None
+        and booking.cancelled_at is not None
+        and booking.confirmed_at <= booking.cancelled_at
+        and activity.starts_at <= booking.cancelled_at
+    )
+
+
 def get_stats(session: Session, viewer: UUID | None, username: str) -> ProfileStats:
     with session.begin():
         subject, relation = _open(session, viewer, username)
@@ -133,7 +150,9 @@ def get_stats(session: Session, viewer: UUID | None, username: str) -> ProfileSt
         labels = checkin.current_labels(session, {b.id for b in bookings})
         verified = [b for b in bookings if (label := labels.get(b.id)) and label.verified]
         attended = [b for b in verified if labels[b.id].label == "attended"]
-        no_show = sum(1 for b in verified if labels[b.id].label == "no_show")
+        outcomes = (
+            [b for b in verified if labels[b.id].label in ("attended", "no_show")] if own else []
+        )
 
         today = now.astimezone(_MYT).date()
         first = today - timedelta(days=HEATMAP_DAYS - 1)
@@ -143,16 +162,25 @@ def get_stats(session: Session, viewer: UUID | None, username: str) -> ProfileSt
             for day, count in sorted(days.items())
             if first <= day <= today
         ]
-        cards = activities.history_activities(session, {b.activity_id for b in attended})
+        cards = activities.history_activities(
+            session, {b.activity_id for b in (outcomes if own else attended)}
+        )
         mix = Counter(cards[b.activity_id].category_id for b in attended)
         categories = [
             CategoryCount(category_id=category, count=count)
             for category, count in sorted(mix.items(), key=lambda item: (-item[1], str(item[0])))
         ]
         rate = None
-        decided = len(attended) + no_show
-        if own and decided >= MIN_VERIFIED_FOR_RATE:
-            rate = ShowUpRate(rate=len(attended) / decided, attended=len(attended), no_show=no_show)
+        counts = Counter(
+            labels[b.id].label for b in outcomes if _counts_for_rate(b, cards[b.activity_id], now)
+        )
+        total = counts.total()
+        if total >= MIN_VERIFIED_FOR_RATE:
+            rate = ShowUpRate(
+                rate=counts["attended"] / total,
+                attended=counts["attended"],
+                no_show=counts["no_show"],
+            )
         return ProfileStats(heatmap=heatmap, categories=categories, show_up_rate=rate)
 
 

@@ -13,6 +13,8 @@ const names = {
     groups: "小组",
     history: "历史",
     stats: "统计",
+    attendanceRate: "出勤率",
+    insufficient: "记录不足",
     edit: "编辑资料",
     name: "昵称",
     saveDetails: "保存资料",
@@ -41,6 +43,8 @@ const names = {
     groups: "Kumpulan",
     history: "Sejarah",
     stats: "Statistik",
+    attendanceRate: "Kadar kehadiran",
+    insufficient: "Rekod tidak mencukupi",
     edit: "Edit profil",
     name: "Nama paparan",
     saveDetails: "Simpan butiran",
@@ -107,6 +111,7 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
   let viewer: Viewer = "self";
   let visibility: Visibility = "everyone";
   let avatar = initialAvatar;
+  let hasAttendanceRate = true;
   let uploads = 0;
   let displayName = "Amira Tan";
   let bio = "A regular on the doubles court.";
@@ -297,7 +302,10 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
           return reply({
             heatmap: [{ date: "2026-12-21", count: 2 }],
             categories: [{ category_id: "badminton", count: 2 }],
-            show_up_rate: viewer === "self" ? { rate: 0.91, attended: 43, no_show: 4 } : null,
+            show_up_rate:
+              viewer === "self" && hasAttendanceRate
+                ? { rate: 43 / 47, attended: 43, no_show: 4 }
+                : null,
           });
         }
         if (endpoint.endsWith("/badges")) {
@@ -328,6 +336,9 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
     switchTo: (relation: Viewer, setting: Visibility) => {
       viewer = relation;
       visibility = setting;
+    },
+    clearAttendanceRate: () => {
+      hasAttendanceRate = false;
     },
     writtenSettings,
     personalReads,
@@ -360,6 +371,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
       const take = (name: string) => capture(page, info, `profile-${locale}-${width}-${name}`);
       const takeBadge = (name: string) => capture(page, info, `badge-${locale}-${width}-${name}`);
       const wall = page.getByRole("region", { name: copy.badges });
+      const rate = page.getByRole("region", { name: copy.attendanceRate });
       await page.goto("/u/amira");
       await expect(page.getByRole("heading", { name: "Amira Tan" })).toBeVisible();
       await expect(page.getByRole("tab", { name: copy.groups })).toHaveAttribute(
@@ -376,12 +388,23 @@ for (const locale of ["zh-CN", "ms"] as const) {
       await take("self");
       await page.getByRole("tab", { name: copy.stats }).click();
       await expect(page.getByText(copy.badminton, { exact: true }).last()).toBeVisible();
-      await expect(page.getByText("91%", { exact: true })).toHaveCount(0);
+      await expect(
+        rate.getByText(
+          new Intl.NumberFormat(locale, {
+            style: "percent",
+            maximumFractionDigits: 1,
+          }).format(43 / 47),
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await take("attendance-rate");
       if (width === 390) {
         await page.setViewportSize({ width: 375, height: 1020 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-        const narrowAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-        expect(narrowAxe.violations).toEqual([]);
+      }
+      const ownerAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(ownerAxe.violations).toEqual([]);
+      if (width === 390) {
         await page.setViewportSize({ width, height: 1020 });
       }
       await page.getByRole("tab", { name: copy.groups }).click();
@@ -489,6 +512,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
         await expect(
           page.locator("main dl").getByText(copy.badminton, { exact: true }),
         ).toBeVisible();
+        await expect(rate).toHaveCount(0);
         await take(`${name}-stats`);
         await page.getByText(copy.daily, { exact: true }).press("Enter");
         const table = page.getByRole("table");
@@ -516,6 +540,12 @@ for (const locale of ["zh-CN", "ms"] as const) {
       await page.goto("/u/unknown");
       await expect(page.getByRole("heading", { name: copy.missing })).toBeVisible();
       expect(await page.getByRole("main").innerText()).toBe(privateView);
+
+      backend.switchTo("self", "everyone");
+      backend.clearAttendanceRate();
+      await page.goto("/u/amira?tab=stats");
+      await expect(rate.getByText(copy.insufficient, { exact: true })).toBeVisible();
+      await take("attendance-insufficient");
       await expectNoCspViolations(page);
     });
   }

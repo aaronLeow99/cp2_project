@@ -813,6 +813,8 @@ def _booking(row: Rsvp) -> Booking:
         status=RsvpStatus(row.status),
         is_organiser=row.is_organiser,
         cancellation_reason=row.cancellation_reason,
+        confirmed_at=row.confirmed_at,
+        cancelled_at=row.cancelled_at,
         starts_at=row.time_range.lower,
         ends_at=row.time_range.upper,
     )

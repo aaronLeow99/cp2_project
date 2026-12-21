@@ -45,6 +45,8 @@ class Booking(BaseModel):
     status: RsvpStatus
     is_organiser: bool
     cancellation_reason: str | None
+    confirmed_at: datetime | None
+    cancelled_at: datetime | None
     starts_at: datetime
     ends_at: datetime
 

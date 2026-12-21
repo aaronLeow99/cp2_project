@@ -229,9 +229,39 @@ function Radar({ counts }: { counts: ProfileStats["categories"] }) {
   );
 }
 
-export function ProfileCharts({ stats, locale }: { stats: ProfileStats; locale: Locale }) {
+export function ProfileCharts({
+  stats,
+  locale,
+  own,
+}: {
+  stats: ProfileStats;
+  locale: Locale;
+  own: boolean;
+}) {
+  const { t } = useAppTranslation();
+  const rateHeading = useId();
+  const rate = stats.show_up_rate;
   return (
     <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {own && (
+        <section aria-labelledby={rateHeading} className={`${CARD} lg:col-span-2`}>
+          <h2 id={rateHeading} className="font-display text-lg font-semibold">
+            {t("profile:attendanceRate.title")}
+          </h2>
+          {rate ? (
+            <p className="mt-1 font-display text-2xl font-semibold tabular-nums">
+              {new Intl.NumberFormat(locale, {
+                style: "percent",
+                maximumFractionDigits: 1,
+              }).format(rate.rate)}
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-text-muted">
+              {t("profile:attendanceRate.insufficient")}
+            </p>
+          )}
+        </section>
+      )}
       <Heatmap heatmap={stats.heatmap} locale={locale} />
       <Radar counts={stats.categories} />
     </div>

@@ -158,6 +158,7 @@ class World:
         *,
         organiser: bool = False,
         reason: str | None = None,
+        cancelled_at: datetime | None = None,
         label: str | None = None,
         source: str = "organiser",
     ) -> UUID:
@@ -171,7 +172,14 @@ class World:
                     status=status,
                     is_organiser=organiser,
                     time_range=activity.time_range,
-                    confirmed_at=datetime.now(UTC) if status == "confirmed" else None,
+                    confirmed_at=(
+                        activity.starts_at - timedelta(days=1)
+                        if cancelled_at is not None
+                        else datetime.now(UTC)
+                        if status == "confirmed"
+                        else None
+                    ),
+                    cancelled_at=cancelled_at,
                     cancellation_reason=reason,
                     offer_expires_at=(
                         datetime.now(UTC) + timedelta(hours=1) if status == "offered" else None
@@ -447,20 +455,43 @@ def test_the_show_up_rate_is_for_the_owner_and_needs_three_verified_outcomes(
     world: World,
 ) -> None:
     owner, name = world.user()
+    member, _ = world.user()
     viewer, _ = world.user()
     host, _ = world.user()
-    for index, label in enumerate(("attended", "attended")):
-        world.book(world.activity(host, days_ago=5 + index), owner, label=label)
+    past = world.activity(host, days_ago=5)
+    world.book(past, owner, label="attended")
+    world.book(past, member)
+    world.book(world.activity(host, days_ago=6, visibility="unlisted"), owner, label="attended")
+    world.book(world.activity(host, days_ago=10), owner, label="unknown", source="timeout")
+    world.book(world.activity(host, days_ago=11), owner, label="attended", source="system")
+    world.book(world.activity(host, days_ago=12, status="cancelled"), owner, label="attended")
+    world.book(world.activity(host, days_ago=13), owner, "waitlisted", label="no_show")
+    world.book(world.activity(host, days_ago=14), owner, "offered", label="no_show")
+    world.book(
+        world.activity(host, start=datetime.now(UTC) - timedelta(hours=1)),
+        owner,
+        label="attended",
+        source="checkin",
+    )
+    early = world.activity(host, days_ago=15)
+    world.book(
+        early,
+        owner,
+        "cancelled",
+        cancelled_at=early.starts_at - timedelta(hours=1),
+        label="no_show",
+    )
     assert world.get(f"/users/{name}/stats", owner)[1]["show_up_rate"] is None
 
-    world.book(world.activity(host, days_ago=9), owner, label="no_show")
-    # An unverified timeout never counts toward the three or the rate.
-    world.book(world.activity(host, days_ago=10), owner, label="unknown", source="timeout")
+    late = world.activity(host, days_ago=9, status="completed")
+    world.book(
+        late, owner, "cancelled", cancelled_at=late.ends_at + timedelta(minutes=1), label="no_show"
+    )
 
     mine = world.get(f"/users/{name}/stats", owner)[1]["show_up_rate"]
     assert mine == {"rate": pytest.approx(2 / 3), "attended": 2, "no_show": 1}
-    assert world.get(f"/users/{name}/stats", viewer)[1]["show_up_rate"] is None
-    assert world.get(f"/users/{name}/stats")[1]["show_up_rate"] is None
+    for visitor in (member, viewer, None):
+        assert world.get(f"/users/{name}/stats", visitor)[1]["show_up_rate"] is None
 
 
 def test_a_hosts_own_seat_never_counts(world: World) -> None:

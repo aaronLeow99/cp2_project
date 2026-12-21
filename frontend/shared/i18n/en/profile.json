@@ -5,6 +5,10 @@
   "groups": "Groups",
   "history": "History",
   "stats": "Stats",
+  "attendanceRate": {
+    "title": "Attendance rate",
+    "insufficient": "Insufficient records"
+  },
   "joined": "Joined {{date}}",
   "upcoming": "Upcoming groups",
   "recent": "Recent activity",

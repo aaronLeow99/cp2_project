@@ -707,6 +707,8 @@
     "onboarding:title",
     "onboarding:username.label",
     "onboarding:username.note",
+    "profile:attendanceRate.insufficient",
+    "profile:attendanceRate.title",
     "profile:chart.allTime",
     "profile:chart.attended",
     "profile:chart.date",
