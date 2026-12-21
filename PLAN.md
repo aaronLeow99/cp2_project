@@ -20,12 +20,13 @@ for the named task. Use the archive on demand. Update status and the session log
 
 ## Current focus
 
-- Research: [T-6.08 offline recommendation replay](docs/plans/t-6.08.md) is approved and in progress.
-  The T-6.04 appendix remains in PR #63 for the owner's merge.
+- Research: [T-6.08 offline recommendation replay](docs/plans/t-6.08.md) is done (PR #64). Offline
+  RQ1 favours weighted + MMR over both baselines (D-26, D-27).
 - Phase 7 and pilot-only W8 work are paused pending testers and ethics confirmation (D-25).
   W7 and the remaining W8 work stay on the [Web track](#web-track).
-- A1 is open for planning. Approve `docs/plans/a1.md` before any mobile edits. Alternate W7,
-  T-6.08 and A1 in one session, with each PR merged before the next opens.
+- A1 is open for planning. The plan `docs/plans/a1.md` is in the docs PR with the owner's first
+  decisions (D-28); eleven questions remain before A1.00 starts. Alternate W7 and A1 in one
+  session, with each PR merged before the next opens. The W7 plan comes after the A1 plan.
 - Last measured static entry: 209.85 kB gzip (PR #63 local build).
 
 ## Archive
@@ -64,13 +65,15 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-23 | RQ2 evidence: Kaggle model comparison, GatherX synthetic T-24h/T-2h workflow checks, and a preliminary GatherX pilot. Report domain shift and scope Kaggle results to appointments. | confirmed 2026-12-21 |
 | D-24 | RQ2 production risk (§12, ADR 0024): Beta-Binomial reliability uses a prior of ten virtual appointments centered on the GatherX training-period no-show rate. W8 uses its posterior attendance probabilities for group shortfall risk and individual intervention thresholds such as p < 0.70. LR, LightGBM and CatBoost remain comparison methods. Report all results as measured | confirmed 2026-12-21 |
 | D-25 | Phase adjustment: the online pilot (Phase 7) is paused until the owner finds testers and confirms the ethics requirements. The pilot-only parts of W8 wait for that: experiment arms, interventions, the research consent flow and research exports; so do D-06's online primary metrics. The rest of W8 (admin, production deployment) keeps its place. Offline research continues. Android (A1) is unfrozen: its plan comes first, and W7, T-6.08 and A1 then alternate in one session, with each PR merged before the next one opens | accepted 2026-12-21 (owner) |
-| D-26 | T-6.08 offline RQ1 replay ([plan](docs/plans/t-6.08.md)): label = confirmed RSVP within 24 h of the request and before the start, verified attendance as a supplementary analysis; popularity = non-host members confirmed at the request; separate simulator with three seeds of 600 users, 600 activities and 120 days, split 60/20/20 by date; user choices come from independently generated latent preferences, which limits what the replay can show; §11 weights and MMR λ fixed, only the normalisation rules chosen on development and validation, test evaluated once | accepted 2026-12-21 (owner) |
+| D-26 | T-6.08 offline RQ1 replay ([plan](docs/plans/t-6.08.md)): label = confirmed RSVP within 24 h of the request and before the start, verified attendance as a supplementary analysis; popularity = non-host members confirmed at the request; separate simulator with three seeds of 600 users, 600 activities and 120 days, split 60/20/20 by date; user choices come from independently generated latent preferences, which limits what the replay can show; §11 weights and MMR λ fixed, only the normalisation rules chosen on development and validation, test evaluated once. Two simulator constants set from development support counts and rules at the edge of the grid (urgency horizon 168 h) were accepted without further adjustment | accepted 2026-12-21 (owner); results published 2026-12-21 (PR #64) |
+| D-27 | T-W8.01 during the pilot pause: weighted + MMR still replaces the v0 ranker for everyone, with no experiment arm; recommendation logging continues as usual. Reason: offline RQ1 (D-26) gave weighted + MMR about +0.2 NDCG@10 over both baselines (chronological 0.265, popularity 0.279, weighted + MMR 0.478), category coverage 0.81 to 0.98 and list diversity 0.841 to 0.883, at a cost of 0.03 NDCG@10 against plain weighted. These are simulated-world results ([limits](docs/plans/t-6.08.md)) | accepted 2026-12-21 (owner) |
+| D-28 | A1 plan decisions ([plan](docs/plans/a1.md)): ADR 0025 (Android unfrozen) and the AGENTS.md edit allowing `frontend/mobile/` work are written in A1.00. `/ws-tickets` accepts a Bearer token and records the ticket's origin (cookie or Bearer); `/ws/me` skips the Origin check only for Bearer tickets, and cookie tickets are checked as before; tests cover a missing or wrong Origin on a cookie ticket, a Bearer ticket without Origin, and no reuse across origins; A1.08 removes `/ws/activities/{id}` and updates Known issues. Push uses Expo Push with FCM, approved in principle; the Expo account and Firebase steps are written at A1.06 | accepted 2026-12-21 (owner) |
 
 ## Known issues
 
-- Open owner question (D-25): with the pilot paused, does T-W8.01 still replace the v0 ranker
-  with weighted + MMR for everyone (no experiment arm), or does it wait for the pilot with the rest of
-  the experiments module? Until answered it stays `todo`, and nothing in the web code changes.
+- Closed (D-27): during the pilot pause T-W8.01 still replaces the v0 ranker with weighted + MMR
+  for everyone, with no experiment arm. Recommendation logging continues. The pilot-only part of
+  T-W8.01 (experiments module) waits for the pilot.
 
 - Temporary Actions quota exception: the 3,000 monthly Pro minutes are exhausted
   until January 1, 2027. The owner may merge any PR after full local verification.
@@ -161,7 +164,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
-A1 Android      plan only (docs/plans/a1.md, awaiting owner approval); alternates with W7 and T-6.08
+A1 Android      plan only (docs/plans/a1.md, first decisions in D-28, eleven questions open); alternates with W7
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
@@ -233,8 +236,8 @@ Phase 5 Attendance and notifications
 
 Phase 6 Research offline (SIDE)
 - T-6.01 synthetic generator ([plan](docs/plans/t-6.01.md)): review
-- T-6.04 prior-strength sensitivity ([appendix](docs/plans/t-6.04-followup.md#appendix-sensitivity-to-prior-strength)): review
-- T-6.08 recommendation scoring, MMR, offline harness ([plan](docs/plans/t-6.08.md)): in_progress, plan approved 2026-12-21 (D-26)
+- T-6.04 prior-strength sensitivity ([appendix](docs/plans/t-6.04-followup.md#appendix-sensitivity-to-prior-strength)): done, merged in PR #63
+- T-6.08 recommendation scoring, MMR, offline harness ([plan](docs/plans/t-6.08.md)): done, merged in PR #64 (D-26)
 
 Phase 7 Research online: paused (D-25); delivered through W8 (T-7.01 to T-7.07) once resumed.
 Phase 8 Product: T-8.02 and T-8.03 via T-W8.05; T-8.04 SHAP (P1) todo.
@@ -245,6 +248,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-21 | T-6.04 prior sensitivity and D-24 | Published strengths 5 and 20 around the prespecified 10. Recorded Bayesian production risk, documented the cross-tab browser flake, and drafted the T-6.08 offline replay protocol. | Owner PR review and T-6.08 plan decisions
 2026-12-21 | Plan cleanup | Archived closed work and older sessions, linked reference details and kept active statuses on the board. | Continue T-6.08 and follow D-25 for W7 and A1
+2026-12-21 | T-6.08 | Built the weighted and popularity rankers and the independent RQ1 simulator, froze the normalisation rules on validation and evaluated the test fold once. Weighted + MMR 0.478 NDCG@10 against 0.265 and 0.279 for the baselines, 0.508 for weighted alone. | Owner review (PR #64 merged)
+2026-12-21 | Docs: plan cleanup, A1 plan, D-26 to D-28 | Committed the cleanup, closed the T-W8.01 question (D-27), recorded the A1 decisions (D-28) and drafted docs/plans/a1.md. Checked the Android Studio SDK. | Owner answers the eleven A1 questions, then A1.00; W7 plan after A1
 ```
