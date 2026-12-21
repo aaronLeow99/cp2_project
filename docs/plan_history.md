@@ -427,6 +427,7 @@ Open checks and current rules remain indexed in [PLAN.md](../PLAN.md#known-issue
 
 ## Older session log
 
+- 2026-12-21 | A1.00 (part 1) | ADR 0025, AGENTS.md thaw, key runbook simplified, T-6.01 done, T-9.05 pointed to A1. SDK complete; JDK 25 rejected by the AGP CMake step, JDK 17 works; the pnpm layout exceeds 260 characters and the junction does not shorten it. | Owner decides the long-path fix and creates the emulator
 - 2026-12-21 | Docs: A1 decisions | Recorded the owner's answers to the eleven A1 questions (D-29), added the Reno 13 setup, push text and OPPO test plan, and the release-key runbook. Added Android Studio and signing files to .gitignore. | Owner reports the SDK installed, then the emulator steps and A1.00
 - 2026-12-21 | T-6.06 | Locked and verified the independent research environment. Grouping uses an exact shared integer score, random and snake baselines, and both seeded GA variants. Six focused tests, 200 Hypothesis examples and 132 backend unit tests passed. T-6.02 validated the owner's local Kaggle file. | PR #54 review; T-6.07 benchmarking follows
 - 2026-12-21 | T-6.07 | RQ3 timing and full benchmark complete. Compared both GA initializations on 360 cases and five seeds. All 252 CP-SAT instances proved optimal. Published per-run data, solver gaps, paired improvements, Wilcoxon sensitivity and budget tables, and figures. | Review and merge; T-6.03 and T-6.04 await the RQ2 evidence decision
