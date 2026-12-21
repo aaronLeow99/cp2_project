@@ -1,3 +1,6 @@
+# A fixed project name, so containers and volumes keep their names when the folder moves.
+name: gatherx
+
 services:
   postgres:
     image: postgis/postgis:16-3.7

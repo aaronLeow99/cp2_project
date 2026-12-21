@@ -25,7 +25,9 @@ for the named task. Use the archive on demand. Update status and the session log
 - Phase 7 and pilot-only W8 work are paused pending testers and ethics confirmation (D-25).
   W7 and the remaining W8 work stay on the [Web track](#web-track).
 - A1 plan approved (D-28, D-29). A1.00 is in progress: SDK checked, ADR 0025 and the AGENTS.md edit
-  written; blocked on the Windows path-length decision and on the emulator (`docs/plans/a1.md` section 10). Alternate W7 and A1 in one session, with each PR merged before the
+  written; repository moved to `C:\cp2`, emulator running. Blocked on two owner decisions: a short
+  CMake staging directory for the native build, and how to sign in for the W4 check on the emulator
+  (`docs/plans/a1.md` section 10). Alternate W7 and A1 in one session, with each PR merged before the
   next opens. The W7 plan comes after A1.00 and A1.01.
 - Last measured static entry: 209.85 kB gzip (PR #63 local build).
 
@@ -102,6 +104,8 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
   web roadmap's task acceptance criteria.
 
 - W4 wrap-up: the chat composer and keyboard check runs on the Android emulator in A1.00 (D-29). A real phone waits for the owner's testers.
+  Blocked 2026-12-21: the emulator's Chrome 133 refuses the `__Host-gatherx-csrf` cookie on
+  `http://localhost` (`InvalidPrefix`), so sign-in fails (a1.md section 10).
   The [chat and poll verification checklist](docs/plans/t-w4.04.md#w4-wrap-up-on-android)
   covers the composer, room layout, polling and TalkBack.
 - T-W4.05: a vote can remain if a poll closes between the member losing their seat and
@@ -118,7 +122,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
   `GATHERX_REQUIRE_INTEGRATION=1` to fail on skipped integration tests.
 - Local uv uses the project venv. Any repo-wide line-ending normalization belongs in a
   separate change after checking Windows scripts.
-- Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
+- Repo folder is `C:\cp2` (moved 2026-12-21), not `cp2_project/` as in the AGENTS.md map.
 - Device checks deferred: Android install, SecureStore, push delivery. Push behaviour under ColorOS background-kill and power saving cannot be verified on an emulator: test it on the owner's OPPO Reno 13 (steps and cases in `docs/plans/a1.md` sections 3 and 4) when the owner prepares testers.
 - Android non-members (D-20, ADR 0013): the venue address is empty and directions point to the
   area centre, not the venue. Handled in the Android rebuild (A1).
@@ -165,7 +169,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
-A1 Android      A1.00 in progress (docs/plans/a1.md, D-28, D-29); waits on the long-path decision and the emulator; alternates with W7
+A1 Android      A1.00 in progress (docs/plans/a1.md, D-28, D-29); waits on the CMake staging-dir and W4 sign-in decisions; alternates with W7
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
@@ -249,7 +253,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-21 | Docs: plan cleanup, A1 plan, D-26 to D-28 | Committed the cleanup, closed the T-W8.01 question (D-27), recorded the A1 decisions (D-28) and drafted docs/plans/a1.md. Checked the Android Studio SDK. | Owner answers the eleven A1 questions, then A1.00; W7 plan after A1
 2026-12-21 | Docs: A1 decisions | Recorded the owner's answers to the eleven A1 questions (D-29), added the Reno 13 setup, push text and OPPO test plan, and the release-key runbook. Added Android Studio and signing files to .gitignore. | Owner reports the SDK installed, then the emulator steps and A1.00
 2026-12-21 | A1.00 (part 1) | ADR 0025, AGENTS.md thaw, key runbook simplified, T-6.01 done, T-9.05 pointed to A1. SDK complete; JDK 25 rejected by the AGP CMake step, JDK 17 works; the pnpm layout exceeds 260 characters and the junction does not shorten it. | Owner decides the long-path fix and creates the emulator
+2026-12-21 | A1.00 (part 2) | Repo moved to C:\cp2; deps and venvs rebuilt from lockfiles; Compose project name fixed to `gatherx`; JDK 17 recorded. Native build still fails on CMake object paths (~370 chars); a diagnostic short CMake staging dir builds the full debug APK. Emulator Pixel_8_Pro (API 36) runs; W4 check blocked: Chrome 133 refuses the `__Host-` CSRF cookie on http://localhost (InvalidPrefix). | Owner decides the staging-dir fix and the W4 sign-in route
 ```
