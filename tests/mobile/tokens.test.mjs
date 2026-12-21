@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { covers, coverKeys, cssNames, palettes, radius } from "../../frontend/mobile/src/theme/tokens.ts";
+import { covers, coverKeys, cssNames, palettes, radius } from "../../frontend/mobile/src/l0-foundations/tokens.ts";
 
 const css = readFileSync(new URL("../../frontend/web/src/styles/tokens.css", import.meta.url), "utf8");
 

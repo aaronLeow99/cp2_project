@@ -3,8 +3,7 @@
 import { focusManager, MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { AppState, type AppStateStatus } from "react-native";
 
-import { SessionRequired } from "../features/auth/controller";
-import { shouldRetry } from "./errors";
+import { SessionRequired, shouldRetry } from "./errors";
 import { applyLocale, deviceLanguages } from "./i18n";
 import { chooseLocale } from "./preferences";
 import { usePreferences } from "./preferences-store";

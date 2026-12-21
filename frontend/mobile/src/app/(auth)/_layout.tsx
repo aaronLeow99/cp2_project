@@ -2,11 +2,11 @@
 // the app (the signed-in gate then asks for onboarding if the account has no username yet).
 import { Redirect, Stack } from "expo-router";
 
-import { useMe } from "../../features/auth/use-me";
+import { useMe } from "../../l4-features/auth/use-me";
 import { useAppTranslation } from "../../lib/i18n";
-import { useTheme } from "../../theme";
-import { headerOptions } from "../../theme/navigation";
-import { Loading } from "../../ui";
+import { useTheme } from "../../l0-foundations";
+import { headerOptions } from "../../l5-shell/navigation-theme";
+import { Loading } from "../../l1-controls";
 
 export default function AuthLayout() {
   const { t } = useAppTranslation();

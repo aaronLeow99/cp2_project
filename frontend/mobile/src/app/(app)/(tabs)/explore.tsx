@@ -6,19 +6,19 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
-import { VerifyEmailBanner } from "../../../features/auth/VerifyEmailBanner";
-import { AreaSheet } from "../../../features/discovery/AreaSheet";
-import { BrowseList } from "../../../features/discovery/BrowseList";
-import { canClear, useExploreFilters } from "../../../features/discovery/browse-store";
-import { presetDays, toActivityFilters } from "../../../features/discovery/explore-filters";
-import { FiltersButton } from "../../../features/discovery/FiltersSheet";
-import { useAreaFilter, useCategoryPrefs } from "../../../features/discovery/mobile";
-import { areaLabelText } from "../../../features/discovery/area-label";
-import { useCategories, useRegions } from "../../../features/onboarding/mobile";
+import { VerifyEmailBanner } from "../../../l4-features/auth/VerifyEmailBanner";
+import { AreaSheet } from "../../../l4-features/discovery/AreaSheet";
+import { BrowseList } from "../../../l4-features/discovery/BrowseList";
+import { canClear, useExploreFilters } from "../../../l4-features/discovery/browse-store";
+import { presetDays, toActivityFilters } from "../../../l4-features/discovery/explore-filters";
+import { FiltersButton } from "../../../l4-features/discovery/FiltersSheet";
+import { useAreaFilter, useCategoryPrefs } from "../../../l4-features/discovery/mobile";
+import { areaLabelText } from "../../../l4-features/discovery/area-label";
+import { useCategories, useRegions } from "../../../l4-features/onboarding/mobile";
 import { isCategoryCode } from "@gatherx/i18n/metadata";
 import { useAppTranslation } from "../../../lib/i18n";
-import { useTheme } from "../../../theme";
-import { Button, Row } from "../../../ui";
+import { useTheme } from "../../../l0-foundations";
+import { Button, Row } from "../../../l1-controls";
 
 export default function ExploreScreen() {
   const { t } = useAppTranslation();

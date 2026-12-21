@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { venueDirections } from "../../frontend/mobile/src/features/discovery/filters.ts";
+import { venueDirections } from "../../frontend/mobile/src/l4-features/discovery/filters.ts";
 import { formatPrice } from "../../frontend/shared/i18n/src/format.ts";
 
 test("map links send the venue destination alone to each provider", () => {

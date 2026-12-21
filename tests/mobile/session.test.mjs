@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createMobileSession } from "../../frontend/mobile/src/features/auth/controller.ts";
+import { createMobileSession } from "../../frontend/mobile/src/l4-features/auth/controller.ts";
 
 const expired = { accessToken: "expired-access", refreshToken: "valid-refresh" };
 const replacement = { accessToken: "fresh-access", refreshToken: "rotated-refresh" };

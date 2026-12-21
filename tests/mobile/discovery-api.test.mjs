@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createDiscoveryApi } from "../../frontend/mobile/src/features/discovery/api.ts";
+import { createDiscoveryApi } from "../../frontend/mobile/src/l4-features/discovery/api.ts";
 
 async function withFetch(replies, work) {
   const original = globalThis.fetch;

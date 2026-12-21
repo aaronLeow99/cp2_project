@@ -9,26 +9,27 @@ import MapPin from "lucide-react-native/icons/map-pin";
 import { createElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState, FlatList, ScrollView, View, type ViewToken } from "react-native";
 
-import { VerifyEmailBanner } from "../../../features/auth/VerifyEmailBanner";
-import { ActivityCard } from "../../../features/discovery/ActivityCard";
-import { openActivity } from "../../../features/discovery/BrowseList";
-import { PinsEditorButton } from "../../../features/discovery/PinsEditor";
-import { Empty, Failed, NextGames, PinnedSections, Section } from "../../../features/discovery/ForYouSections";
-import { areaLabelText } from "../../../features/discovery/area-label";
-import type { Activity } from "../../../features/discovery/api";
-import type { ActivityFilters } from "../../../features/discovery/explore-filters";
-import { ImpressionTracker } from "../../../features/discovery/impressions";
+import { VerifyEmailBanner } from "../../../l4-features/auth/VerifyEmailBanner";
+import { ActivityCard } from "../../../l3-components/ActivityCard";
+import { openActivity } from "../../../l4-features/discovery/BrowseList";
+import { PinsEditorButton } from "../../../l4-features/discovery/PinsEditor";
+import { Empty, Failed, NextGames, PinnedSections, Section } from "../../../l4-features/discovery/ForYouSections";
+import { areaLabelText } from "../../../l4-features/discovery/area-label";
+import type { Activity } from "../../../l4-features/discovery/api";
+import type { ActivityFilters } from "../../../l4-features/discovery/explore-filters";
+import { ImpressionTracker } from "../../../l4-features/discovery/impressions";
 import {
   discoveryApi,
   useActivityAreaNames,
   useActivityFeed,
   useAreaFilter,
   useRecommendations,
-} from "../../../features/discovery/mobile";
-import { useCategories } from "../../../features/onboarding/mobile";
+} from "../../../l4-features/discovery/mobile";
+import { useCategories } from "../../../l4-features/onboarding/mobile";
 import { useAppTranslation } from "../../../lib/i18n";
-import { useTheme } from "../../../theme";
-import { AppText, Button, Loading, Notice } from "../../../ui";
+import { useTheme } from "../../../l0-foundations";
+import { AppText, Button, Loading } from "../../../l1-controls";
+import { Notice } from "../../../l2-compositions";
 
 const TABS = ["forYou", "nearby", "thisWeekend", "free"] as const;
 type Tab = (typeof TABS)[number];

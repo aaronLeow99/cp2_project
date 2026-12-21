@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { createAuthApi } from "../../frontend/mobile/src/features/auth/api.ts";
-import { createOnboardingApi } from "../../frontend/mobile/src/features/onboarding/api.ts";
+import { createAuthApi } from "../../frontend/mobile/src/l4-features/auth/api.ts";
+import { createOnboardingApi } from "../../frontend/mobile/src/l4-features/onboarding/api.ts";
 import { signInBody, signInSchema } from "../../frontend/mobile/src/lib/schemas.ts";
 
 /** Runs `work` with a stub fetch that answers from `replies` in order and records each request. */
@@ -115,10 +115,10 @@ test("regions and categories need no token and fail with their own keys", async 
 
 test("every translation key the A1.02 screens use exists in en, zh-CN and ms", () => {
   const files = [
-    "frontend/mobile/src/features/auth/AuthScreen.tsx",
-    "frontend/mobile/src/features/auth/VerifyEmailBanner.tsx",
-    "frontend/mobile/src/features/auth/api.ts",
-    "frontend/mobile/src/features/onboarding/api.ts",
+    "frontend/mobile/src/l4-features/auth/AuthScreen.tsx",
+    "frontend/mobile/src/l4-features/auth/VerifyEmailBanner.tsx",
+    "frontend/mobile/src/l4-features/auth/api.ts",
+    "frontend/mobile/src/l4-features/onboarding/api.ts",
     "frontend/mobile/src/app/(auth)/forgot-password.tsx",
     "frontend/mobile/src/app/(app)/onboarding.tsx",
     "frontend/shared/schemas/src/messages.ts",

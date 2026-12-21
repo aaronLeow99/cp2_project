@@ -14,7 +14,7 @@ import {
   MAX_ATTEMPTS,
   VIEW_MS,
   resetViewed,
-} from "../../frontend/mobile/src/features/discovery/impressions.ts";
+} from "../../frontend/mobile/src/l4-features/discovery/impressions.ts";
 
 let serial = 0;
 /** A fresh impression id: views are counted once per id for the whole app run. */

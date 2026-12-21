@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { viewerOf } from "../../frontend/mobile/src/features/discovery/viewer.ts";
+import { viewerOf } from "../../frontend/mobile/src/lib/viewer.ts";
 
 const rsvp = (status, offer_expires_at = null) => ({
   id: "rsvp-1",

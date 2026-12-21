@@ -1,9 +1,9 @@
 // The app's entry: a signed-in user goes to Explore, anyone else to the sign-in screen.
 import { Redirect } from "expo-router";
 
-import { useMe } from "../features/auth/use-me";
+import { useMe } from "../l4-features/auth/use-me";
 import { useAppTranslation } from "../lib/i18n";
-import { Loading } from "../ui";
+import { Loading } from "../l1-controls";
 
 export default function Index() {
   const { t } = useAppTranslation();

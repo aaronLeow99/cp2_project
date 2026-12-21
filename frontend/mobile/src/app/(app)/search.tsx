@@ -5,17 +5,18 @@
 import { useState } from "react";
 import { View } from "react-native";
 
-import { AreaSheet } from "../../features/discovery/AreaSheet";
-import { BrowseList } from "../../features/discovery/BrowseList";
-import { areaLabelText } from "../../features/discovery/area-label";
-import { canClear, useSearchFilters } from "../../features/discovery/browse-store";
-import { SEARCH_MAX, SEARCH_MIN, presetDays, readSearchTerm, toActivityFilters } from "../../features/discovery/explore-filters";
-import { FiltersButton } from "../../features/discovery/FiltersSheet";
-import { useAreaFilter } from "../../features/discovery/mobile";
-import { useCategories, useRegions } from "../../features/onboarding/mobile";
+import { AreaSheet } from "../../l4-features/discovery/AreaSheet";
+import { BrowseList } from "../../l4-features/discovery/BrowseList";
+import { areaLabelText } from "../../l4-features/discovery/area-label";
+import { canClear, useSearchFilters } from "../../l4-features/discovery/browse-store";
+import { SEARCH_MAX, SEARCH_MIN, presetDays, readSearchTerm, toActivityFilters } from "../../l4-features/discovery/explore-filters";
+import { FiltersButton } from "../../l4-features/discovery/FiltersSheet";
+import { useAreaFilter } from "../../l4-features/discovery/mobile";
+import { useCategories, useRegions } from "../../l4-features/onboarding/mobile";
 import { useAppTranslation } from "../../lib/i18n";
-import { useTheme } from "../../theme";
-import { AppText, Button, Row, TextField } from "../../ui";
+import { useTheme } from "../../l0-foundations";
+import { AppText, Button, Row } from "../../l1-controls";
+import { TextField } from "../../l2-compositions";
 
 export default function SearchScreen() {
   const { t } = useAppTranslation();

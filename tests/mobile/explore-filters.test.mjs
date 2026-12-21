@@ -12,7 +12,7 @@ import {
   readSearchTerm,
   toActivityFilters,
   today,
-} from "../../frontend/mobile/src/features/discovery/explore-filters.ts";
+} from "../../frontend/mobile/src/l4-features/discovery/explore-filters.ts";
 
 // Kuala Lumpur is UTC+8 with no daylight saving: 00:00 there is 16:00 UTC the day before.
 const kl = (local) => new Date(`${local}+08:00`);

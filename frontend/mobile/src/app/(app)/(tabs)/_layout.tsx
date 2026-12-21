@@ -7,7 +7,7 @@ import House from "lucide-react-native/icons/house";
 import User from "lucide-react-native/icons/user";
 
 import { useAppTranslation } from "../../../lib/i18n";
-import { useTheme } from "../../../theme";
+import { useTheme } from "../../../l0-foundations";
 
 export default function TabLayout() {
   const { t } = useAppTranslation();

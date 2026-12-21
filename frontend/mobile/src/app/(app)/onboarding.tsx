@@ -7,14 +7,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { View } from "react-native";
 import { Controller, useController, useForm, useWatch } from "react-hook-form";
 
-import { mobileSession } from "../../features/auth/session";
-import { onboardingApi, useCategories, useRegions } from "../../features/onboarding/mobile";
+import { mobileSession } from "../../l4-features/auth/session";
+import { onboardingApi, useCategories, useRegions } from "../../l4-features/onboarding/mobile";
 import { AppError, errorKey, type TranslationKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
 import { clearSignedInState, meKey } from "../../lib/query";
 import { MAX_INTERESTS, onboardingSchema, type OnboardingValues } from "../../lib/schemas";
-import { useTheme } from "../../theme";
-import { AppText, Button, CheckRow, Chip, FormTextField, Loading, Notice, Row, Screen, Select } from "../../ui";
+import { useTheme } from "../../l0-foundations";
+import { AppText, Button, Loading, Row } from "../../l1-controls";
+import { CheckRow, Chip, FormTextField, Notice, Screen, Select } from "../../l2-compositions";
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
 /** 0 = no level chosen yet; the schema asks for 1 to 5 (nothing preselected). */

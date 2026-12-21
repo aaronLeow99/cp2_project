@@ -5,15 +5,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Redirect, Stack } from "expo-router";
 import { useEffect } from "react";
 
-import { useMe } from "../../features/auth/use-me";
-import { fetchDisplaySettings } from "../../features/settings/api";
+import { useMe } from "../../l4-features/auth/use-me";
+import { fetchDisplaySettings } from "../../l4-features/settings/api";
 import { applyLocale, deviceLanguages, useAppTranslation } from "../../lib/i18n";
 import { chooseLocale } from "../../lib/preferences";
 import { usePreferences } from "../../lib/preferences-store";
 import { settingsKey } from "../../lib/query";
-import { useTheme } from "../../theme";
-import { headerOptions } from "../../theme/navigation";
-import { Button, Loading, Notice, Screen } from "../../ui";
+import { useTheme } from "../../l0-foundations";
+import { headerOptions } from "../../l5-shell/navigation-theme";
+import { Button, Loading } from "../../l1-controls";
+import { Notice, Screen } from "../../l2-compositions";
 
 
 export default function SignedInLayout() {

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { movePin, removeInterest, rowRules, setLevel, togglePin, validPins } from "../../frontend/mobile/src/features/discovery/pins.ts";
+import { movePin, removeInterest, rowRules, setLevel, togglePin, validPins } from "../../frontend/mobile/src/l4-features/discovery/pins.ts";
 
 test("movePin swaps with the neighbour and ignores moves past either end", () => {
   assert.deepEqual(movePin(["a", "b", "c"], 2, -1), ["a", "c", "b"]);

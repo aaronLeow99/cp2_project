@@ -3,11 +3,12 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { formatDateTime } from "@gatherx/i18n/time";
 
-import { listRsvps } from "../../features/rsvp/api";
-import { RsvpControls } from "../../features/rsvp/Controls";
+import { listRsvps } from "../../l4-features/rsvp/api";
+import { RsvpControls } from "../../l4-features/rsvp/Controls";
 import { errorKey } from "../../lib/errors";
 import { useAppTranslation, useLocale } from "../../lib/i18n";
-import { AppText, Button, Card, Loading, Notice, Screen } from "../../ui";
+import { AppText, Button, Card, Loading } from "../../l1-controls";
+import { Notice, Screen } from "../../l2-compositions";
 
 export default function MyRsvps() {
   const { t } = useAppTranslation();

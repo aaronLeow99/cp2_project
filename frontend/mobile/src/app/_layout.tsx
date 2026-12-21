@@ -7,9 +7,9 @@ import { StatusBar, View } from "react-native";
 
 import { useAppTranslation } from "../lib/i18n";
 import { createQueryClient, followAppState } from "../lib/query";
-import { useTheme } from "../theme";
-import { useAppFonts } from "../theme/fonts";
-import { headerOptions } from "../theme/navigation";
+import { useTheme } from "../l0-foundations";
+import { useAppFonts } from "../l0-foundations/fonts";
+import { headerOptions } from "../l5-shell/navigation-theme";
 
 export default function RootLayout() {
   const [client] = useState(createQueryClient);

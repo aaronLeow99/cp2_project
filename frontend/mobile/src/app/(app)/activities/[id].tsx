@@ -6,12 +6,13 @@ import { Linking } from "react-native";
 import { formatPrice } from "@gatherx/i18n/format";
 import { formatDateTime } from "@gatherx/i18n/time";
 
-import { venueDirections } from "../../../features/discovery/filters";
-import { discoveryApi } from "../../../features/discovery/mobile";
-import { ActivityRsvp } from "../../../features/rsvp/Controls";
+import { venueDirections } from "../../../l4-features/discovery/filters";
+import { discoveryApi } from "../../../l4-features/discovery/mobile";
+import { ActivityRsvp } from "../../../l4-features/rsvp/Controls";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation, useLocale } from "../../../lib/i18n";
-import { AppText, Button, Card, Loading, Notice, Row, Screen } from "../../../ui";
+import { AppText, Button, Card, Loading, Row } from "../../../l1-controls";
+import { Notice, Screen } from "../../../l2-compositions";
 
 export default function ActivityDetail() {
   const { t } = useAppTranslation();

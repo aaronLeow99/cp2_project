@@ -3,15 +3,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 
-import { VerifyEmailBanner } from "../../../features/auth/VerifyEmailBanner";
-import { mobileSession } from "../../../features/auth/session";
-import { useMe } from "../../../features/auth/use-me";
-import { disablePush, enablePush, pushIsEnabled } from "../../../features/notifications/registration";
+import { VerifyEmailBanner } from "../../../l4-features/auth/VerifyEmailBanner";
+import { mobileSession } from "../../../l4-features/auth/session";
+import { useMe } from "../../../l4-features/auth/use-me";
+import { disablePush, enablePush, pushIsEnabled } from "../../../l4-features/notifications/registration";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { useNotice } from "../../../lib/notice-store";
 import { clearSignedInState } from "../../../lib/query";
-import { AppText, Button, Card, Notice, Screen } from "../../../ui";
+import { AppText, Button, Card } from "../../../l1-controls";
+import { Notice, Screen } from "../../../l2-compositions";
 
 export default function AccountScreen() {
   const { t } = useAppTranslation();

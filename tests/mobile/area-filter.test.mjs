@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { resolveArea } from "../../frontend/mobile/src/features/discovery/area-filter.ts";
+import { resolveArea } from "../../frontend/mobile/src/l4-features/discovery/area-filter.ts";
 
 const regions = [
   { id: "sel", name: "Selangor", level: "state", parent_id: null, sort_order: 2 },
