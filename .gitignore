@@ -29,3 +29,18 @@ exports/
 *.ubj
 # Review screenshots from frontend/web/e2e/screenshots.spec.ts
 /frontend/web/screenshots/
+# Android Studio, Gradle and signing files (A1). Never commit keys or google-services.json.
+.idea/
+*.iml
+local.properties
+.gradle/
+.kotlin/
+.cxx/
+*.apk
+*.aab
+*.hprof
+*.jks
+*.keystore
+google-services.json
+*service-account*.json
+/secrets/
