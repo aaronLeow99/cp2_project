@@ -72,4 +72,16 @@ The supervised row count includes only `attended` and `no_show`.
 The dataset provides appointment dates. Comparing calendar dates preserves
 same-day bookings when a date is represented by a midnight value. Verify exact
 prediction horizons and label availability with the timestamped GatherX fixtures
-in T-6.03. Use Kaggle validation as pipeline evidence under §12.5.
+in T-6.03.
+
+## Verify point-in-time feature inputs
+
+```shell
+uv run --project research --locked python -m research.pipelines.report_asof research/data/KaggleV2-May-2016.csv --seed 42
+```
+
+The T-6.03 verifier checks the authorised source hash, reports cutoff exclusions
+and diagnostic counts, and reproduces date partitions for the Kaggle feature groups
+and the synthetic T-24h/T-2h cohorts. It prints only aggregates and hashes.
+The exact column lists, availability assumptions and fold audit are in
+[the T-6.03 plan](../docs/plans/t-6.03.md). T-6.04 owns the model comparison.

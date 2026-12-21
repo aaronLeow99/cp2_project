@@ -28,7 +28,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
   the roadmap. [T-W6.06 attendance badges](docs/plans/t-w6.06.md) backend merged in PR #45.
   [T-W6.02 profile images](docs/plans/t-w6.02.md) merged in PRs #46 and #47.
   [T-W6.03 profile page and editing](docs/plans/t-w6.03.md) is done (PR #49). Its profile stats
-  privacy fix merged in PR #48. Its D-09 self-only attendance rate follow-up is in review.
+  privacy fix merged in PR #48. Its D-09 self-only attendance rate follow-up merged in PR #58.
   [Route and locale translation loading](docs/plans/i18n-split.md)
   merged in PR #50. [T-W6.04 History](docs/plans/t-w6.04.md) merged in PR #51.
   [T-W6.06 badge wall and notices](docs/plans/t-w6.06-web.md) merged in PR #52.
@@ -37,8 +37,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
   The [completed Web milestones](docs/plan_history.md#completed-web-track-through-t-w402)
   are archived.
 - SIDE (research, about 30% of time): RQ3 uses snake-start local search for production.
-  T-6.05 fixed-probability verification is complete. Plan T-6.03 for the approved
-  three-layer RQ2 evidence design before extracting features or fitting models.
+  T-6.05 fixed-probability verification is complete. T-6.03 point-in-time feature
+  contracts and the date-split audit are in review before T-6.04 model fitting.
 - Frozen: all Android work (`frontend/mobile/`).
 
 ## Decisions
@@ -280,13 +280,13 @@ Phase 5 Attendance and notifications
 Phase 6 Research offline (SIDE)
 - T-6.01 synthetic generator ([plan](docs/plans/t-6.01.md)): review
 - T-6.02 Kaggle pipeline validation ([plan](docs/plans/t-6.02.md)): done
-- T-6.03 point-in-time features + leakage tests ([plan](docs/plans/t-6.03.md)): todo, plan only
+- T-6.03 point-in-time features + leakage tests ([plan and audit](docs/plans/t-6.03.md)): review
 - T-6.04 LR, LightGBM, CatBoost, calibration, export ([plan](docs/plans/t-6.04.md)): todo after T-6.03
 - T-6.05 Poisson-binomial fixed-input verification ([plan](docs/plans/t-6.05.md)): done, merged in PR #57
 - T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): done, merged in PR #54
 - T-6.07 CP-SAT benchmark, multi-seed, manifest ([plan](docs/plans/t-6.07.md)): done, merged in PR #55
 - T-6.07 stronger RQ3 baselines and sensitivity ([plan](docs/plans/t-6.07-followup.md)): done, merged in PR #56
-- T-6.07 single-process local-search latency ([results](docs/plans/t-6.07-followup.md#single-process-latency-for-the-production-candidate)): review
+- T-6.07 single-process local-search latency ([results](docs/plans/t-6.07-followup.md#single-process-latency-for-the-production-candidate)): done, merged in PR #58
 - T-6.07 memetic GA ([proposal](docs/plans/t-6.07-memetic.md)): declined (D-22)
 - T-6.08 recommendation scoring, MMR, offline harness: todo
 
@@ -299,7 +299,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-20 | T-W6.03 Web | Profile header, own Groups, History and accessible SVG Stats, three visibility choices and a common not-found page. The lazy edit dialog uses react-easy-crop with standalone CSS and the existing media writes. | Owner review after CI
 2026-12-20 | Translation loading | One locale at startup, namespaces loaded by route and dialog, missing keys fail tests. Static entry 209.66 kB gzip. Cold direct login and signed-in home totals recorded for reference. | Merged in PR #50
 2026-12-20 | T-W6.04 | Monthly history, Hosting with old-link redirect, category and area Explore links, and fresh Create drafts. Dashboard cancelled by the owner. Static entry 209.74 kB gzip, History chunk 2.37 kB, 12 local screenshots. | Owner review after CI
 2026-12-20 | T-W6.06 web | Earned badges follow profile visibility. The badge wall and inbox notice are available in three locales. Host again matches the source venue against `GET /venues?owned_only=true`; payment stays blank. Static entry 209.84 kB gzip. T-W6.05 moved to Backlog for offline research. | Merged in PR #52, then W6 exit
@@ -309,4 +308,5 @@ date       | task    | result                                                   
 2026-12-21 | T-6.07 follow-up | Published version 2 with both budget-matched baselines, balance-loss and density analyses, three weight settings, and one Holm family for the 18 paired F contrasts. | Owner review after CI; T-6.03 and T-6.04 await the RQ2 evidence decision
 2026-12-21 | T-6.05 and RQ3 pause | Verified fixed-input headcount and strict shortfall against exact enumeration for N <= 12. Recorded the memetic proposal and Option A without running any RQ3 experiment. | Review T-6.05 after CI; RQ3 awaits the advisor discussion
 2026-12-21 | D-06/D-09/D-22/D-23 | Recorded the research and attendance-rate decisions. Local search completed 180/180 serial timings within 2 s. Added the owner-only attendance rate and planned the two RQ2 feature contracts. | Review the profile change; T-6.03 implementation awaits approval
+2026-12-21 | T-6.03 | Implemented Kaggle D-1 and synthetic T-24h/T-2h feature inputs and whole-date folds. Cutoff excluded 38,563 Kaggle rows (1,792 no-shows); 63,272 rows share the main and supplemental masks after embargo. | Review after CI; model fitting and one held-out comparison belong to T-6.04
 ```
