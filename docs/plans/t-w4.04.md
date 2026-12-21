@@ -69,6 +69,12 @@ light and dark, first-screen requests (no `/chats` before idle).
 
 ## W4 wrap-up on Android
 
+**Replaced (owner decision, 2026-12-21).** Android Chrome refuses the `__Host-` CSRF cookie on
+`http://localhost` (`InvalidPrefix`), so the web cannot sign in on a phone without local HTTPS,
+and testers use the app. A1.05 runs the checklist below against the app's native chat screen on
+the emulator ([a1.md](a1.md) section 3). Mobile-web keyboard behaviour stays unverified until a
+deployment with HTTPS exists (PLAN.md Known issues). The original plan follows for reference.
+
 Owner decision (2026-12-19): run this on Android at the start of A1, alongside
 the initial device checks. Use an Android Studio emulator or a USB-connected Android phone.
 Run `adb reverse tcp:5173 tcp:5173` and open

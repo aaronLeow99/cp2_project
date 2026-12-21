@@ -181,8 +181,8 @@ Three people: the host, A and B (the fixture accounts keep their W3 names). The 
    `CHAT_READ_ONLY`.
 10. B reads the list and the room again and sees the same state.
 
-The check on real phones is not part of this run (PLAN.md, W4 wrap-up note: Android, at the start of
-A1).
+The check on real phones is not part of this run. It is replaced by the in-app chat check in A1.05
+on the emulator (PLAN.md, W4 wrap-up note; owner decision 2026-12-21).
 
 ## W5 Calendar and notifications (1.5 weeks)
 

@@ -29,6 +29,8 @@ exports/
 *.ubj
 # Review screenshots from frontend/web/e2e/screenshots.spec.ts
 /frontend/web/screenshots/
+# Emulator screenshots for A1 pull requests (docs/plans/a1.md section 1)
+/frontend/mobile/screenshots/
 # Android Studio, Gradle and signing files (A1). Never commit keys or google-services.json.
 .idea/
 *.iml
