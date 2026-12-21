@@ -1,7 +1,9 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.18 (owner approval 2026-12-19, T-W5.01, ADR 0022: `email` and `in_app` notification
+- Version: 3.19 (owner approval 2026-12-21, D-06/D-09/D-22/D-23: offline metrics,
+  self-only attendance rate, RQ3 local search and three-layer RQ2 evaluation).
+  Previous: 3.18 (owner approval 2026-12-19, T-W5.01, ADR 0022: `email` and `in_app` notification
   channels, one rules table, plain deep links instead of one-click tokens, removal by the host
   added to INV-24, `notifications` columns `schedule_version` and `research_snapshot_at`, status
   `delivered`, `user_settings.email_notifications` served). Previous: 3.17 (owner approval
@@ -54,7 +56,8 @@ locations are a region list plus a venue address.
 
 - **RQ1** Recommendation: does weighted ranking with MMR diversification beat baselines?
 - **RQ2** Attendance: does a risk-based intervention policy reduce no-shows compared with standard reminders?
-- **RQ3** Team formation: does a GA produce fairer teams than random and snake draft, and how close is it to CP-SAT?
+- **RQ3** Team formation: how do snake-start local search and GA compare with simpler
+  baselines, and how close do their solutions come to CP-SAT?
 
 ### 1.3 Non-goals
 
@@ -603,7 +606,7 @@ The catalogue (codes, thresholds, `badges_v1`) lives in code. The `badges` consu
 then inserts every threshold the user has reached (`ON CONFLICT DO NOTHING`); each inserted badge
 emits `badge.awarded`, which `notifications` turns into one in-app notification (no email, no
 push). Badges are never revoked; a later correction changes only the ledger. Earned badges follow
-`profile_visibility`; progress to the next badge is shown to the user only (D-09).
+`profile_visibility`; progress to the next badge is shown to the user only (ADR 0011).
 
 ---
 
@@ -709,6 +712,14 @@ Organiser verification screen: checked-in participants are locked as present; ev
 participant without check-in must be resolved explicitly (present or absent). A bulk
 "mark remaining present" action is allowed and recorded in `attendance_events`.
 Corrections create a new label version with `supersedes_id`; nothing is overwritten.
+
+Under D-09, the owner's profile shows verified attendances divided by verified
+attendances plus verified absences. With fewer than three eligible outcomes it
+shows “Insufficient records.” Count verified participant outcomes for activities
+that finished. Exclude cancelled activities, waitlist entries, unaccepted offers,
+pre-start RSVP cancellations, unverified or unresolved records, and host seats.
+Other viewers receive no rate or underlying counts. Internal Bayesian reliability
+remains a separate measure (§12.3).
 
 Verified attendance (ADR 0011): when a verification call leaves no participant pending, `checkin`
 emits `attendance.verified` (activity, category, attended RSVPs with user ids; checked-in
@@ -955,7 +966,7 @@ External push can still duplicate on rare network failures; this is accepted and
 |---|---|
 | notifications | push and receipts (time-sensitive) |
 | email | verification and reset mail on the same worker |
-| compute | GA, CP-SAT, batch prediction, MV refresh |
+| compute | team grouping, batch prediction, MV refresh |
 | default | outbox dispatch, label finalisation, misc |
 
 | Schedule | Frequency |
@@ -1027,7 +1038,8 @@ timestamps and the RSVP `source` (T-W3.02). `recommend` does not observe RSVP wr
 | Weighted ranking + MMR | Proposed |
 | Content-based | Optional baseline (P2) |
 
-Metrics: Precision@K, NDCG@K, intra-list diversity, category coverage, join-through rate,
+NDCG@10 is the primary offline metric (D-06). Other metrics include Precision@K,
+intra-list diversity, category coverage, join-through rate,
 team-draft interleaving win rate (P1). Synthetic data shows algorithm behaviour only, not user satisfaction.
 
 ---
@@ -1037,13 +1049,15 @@ team-draft interleaving win rate (P1). Synthetic data shows algorithm behaviour 
 ### 12.1 Model pipeline
 
 ```
-historical data -> point-in-time features -> temporal train/validation/test split
+historical data -> point-in-time features -> temporal train/calibration/validation/test split
 -> LR | LightGBM | CatBoost -> calibration (Platt if small, isotonic if large)
 -> model selection on validation only -> versioned artifact (sha256) -> frozen deployment
 -> prospective evaluation
 ```
 
-Model selection is decided by results; LightGBM is not assumed to win.
+Use the same chronological split for every model. Compare LR, LightGBM and CatBoost
+with a historical no-show rate and an overall no-show rate baseline. Select once on
+validation and evaluate the frozen comparison on held-out data.
 
 ### 12.2 Features (separate definitions for T-24h and T-2h)
 
@@ -1051,6 +1065,11 @@ Historical behaviour (attended, no-shows, reliability as of cutoff), booking beh
 (lead time, past cancellation rate), activity (category, time, size, fee), geography (distance,
 from home point or area centroid),
 temporal (weekday, hour), notifications sent before cutoff, weather forecast available at cutoff.
+
+Keep late participant cancellations as a separate past-behaviour feature, using
+existing cancellation timestamps without new storage. The window is the two
+hours before the activity starts. Use only cancellations already observable at
+the feature cutoff. Exclude host removals from participant cancellation features.
 
 Forbidden: future check-ins, actual weather, notifications opened after cutoff,
 reliability recomputed after the fact, statistics computed on the full pilot dataset.
@@ -1063,14 +1082,28 @@ Only verified labels count; `unknown` is excluded. Never shown publicly, never u
 
 ### 12.4 Evaluation
 
-Brier score, log loss, calibration curve, ROC-AUC, PR-AUC, ECE, threshold metrics, SHAP (P1).
-The primary metric is fixed before the pilot (D-06).
+Brier score is the primary offline metric (D-06). Secondary analyses include
+log loss, calibration curves, ROC-AUC, PR-AUC, ECE, threshold metrics and SHAP (P1).
+The owner and supervisor will confirm the online pilot primary metrics separately.
 
-### 12.5 Cold start
+### 12.5 Evidence and cold start
+
+The evaluation has three layers (D-23).
+
+| Layer | Purpose |
+|---|---|
+| Kaggle medical appointments | Compare models and both rate baselines using features known by the day before the appointment and a chronological split. Appointment dates have day precision. |
+| GatherX synthetic data | Verify T-24h/T-2h point-in-time features and the end-to-end workflow. |
+| GatherX pilot | Preliminary evaluation on recreational events under the frozen policy. |
+
+The thesis reports domain differences in participants, booking and reminder
+behaviour, and labels. Kaggle accuracy and calibration describe the appointment
+dataset. GatherX performance is estimated from GatherX evidence. Medical features
+stay in the external comparison; the GatherX schema uses its own feature contract.
 
 | Stage | Policy |
 |---|---|
-| Development | Kaggle for pipeline validation only; synthetic data for algorithms |
+| Development | External model comparison and synthetic workflow validation |
 | Pre-pilot | Bayesian reliability baseline; collect real data |
 | Model preparation | train and calibrate on real data if sufficient |
 | Formal pilot | freeze chosen model or baseline policy |
@@ -1130,7 +1163,14 @@ minimise `F = α B_norm + β R_norm`, α + β = 1 (default α = 0.70, β = 0.30)
 - `B_norm = (max team mean μ - min team mean μ) / (max μ - min μ over participants)`, 0 if all equal.
 - `R_norm = repeated within-team pairs / total within-team pairs`.
 
-### 13.2 GA
+### 13.2 Production local search and GA comparator
+
+Use snake-start local search for production (D-22). Scan cross-team swaps in
+deterministic seat-pair order, accept the first improvement, and restart from the
+best partition with a seeded perturbation after a full unsuccessful scan. Use the
+shared integer score. Keep a valid best-so-far partition for the 2 s online
+compute budget. The offline v2 comparison uses 15,680 scored candidates per run.
+GA remains an offline comparator with both initializations.
 
 | Component | Choice |
 |---|---|
@@ -1141,7 +1181,7 @@ minimise `F = α B_norm + β R_norm`, α + β = 1 (default α = 0.70, β = 0.30)
 | Mutation | cross-team swap, rate 0.15 |
 | Elitism | 2 |
 | Evaluation | delta evaluation after swaps |
-| Termination | offline: evaluation budget; online: 2000 ms time budget |
+| Termination | offline evaluation or generation cap |
 | Reproducibility | seed + input snapshot + algorithm version |
 
 ```yaml
@@ -1154,18 +1194,21 @@ genetic_algorithm:
   balance_weight: 0.70
   repeat_weight: 0.30
   max_generations: 200
-  online_time_budget_ms: 2000
   offline_evaluation_budget: 16000
 ```
 
 ### 13.3 Benchmark
 
-Methods: random, snake draft, GA (proposed), CP-SAT (exact for N <= 16), greedy + 2-swap (P2), NSGA-II (P2).
+Retain the v1 and v2 results as measured. Methods include random sampling and
+budget-matched random search, snake draft, both GA variants, budget-matched
+snake-start local search, and CP-SAT on the original exact-solver subset.
 All use the same input, objective, constraints. CP-SAT uses an integer-scaled objective; the scale is recorded.
 Report solver status (OPTIMAL / FEASIBLE); never call a FEASIBLE solution proven optimal.
 Offline: fixed evaluation budget, seeds `[11, 23, 42, 71, 101]`, report median and spread.
 
-Metrics: objective, B_norm, R_norm, runtime, gap to optimum or bound, convergence curve,
+The primary offline metric is absolute `ΔF = F_snake − F_algorithm` (D-06).
+Percentage improvement is secondary and excludes a zero snake denominator.
+Also report objective, B_norm, R_norm, runtime, gap to optimum or bound, convergence curve,
 predicted win probability (two-team activities), actual score difference (pilot, exploratory).
 
 ### 13.4 OpenSkill
@@ -1181,7 +1224,7 @@ Model choice (e.g. PlackettLuce) is validated per category.
 
 ---
 
-## 14. Experiments  `PENDING D-01, D-03`
+## 14. Experiments
 
 ### 14.1 Structure
 
@@ -1189,7 +1232,7 @@ Model choice (e.g. PlackettLuce) is validated per category.
 |---|---|---|---|
 | E-RQ1 | recommendation request | baseline vs weighted + MMR | offline replay + team-draft interleaving (P1) |
 | E-RQ2 | activity | control vs treatment (§12.7) | stratified randomisation |
-| E-RQ3 | team-based activity | snake vs GA | stratified randomisation, independent of E-RQ2 |
+| E-RQ3 | team-based activity | snake vs snake-start local search | stratified randomisation, independent of E-RQ2 |
 
 E-RQ2 and E-RQ3 form a 2x2 factorial: assignments are independent, so both main effects are
 estimated from the same activities. Teams are formed after check-in, so grouping cannot affect
@@ -1204,6 +1247,10 @@ Stratified by category, permuted blocks of size 2 or 4.
 Stored in `experiment_assignments`; stable and unique per unit (INV-12).
 
 ### 14.3 Protocol requirements
+
+The offline primary metrics are RQ1 NDCG@10, RQ2 Brier score, and RQ3 absolute
+`ΔF = F_snake − F_algorithm`. RQ3 percentage improvement is secondary. The online
+primary metrics remain pending owner and supervisor confirmation (D-06).
 
 Pre-defined before the pilot: unit, eligibility, primary and secondary outcomes, exclusions,
 missing-data rule, analysis method, stopping rule. Analysis is intention-to-treat with delivery
