@@ -66,3 +66,29 @@ unread dot rule (muted chats do not count). Playwright with a mocked API and soc
 unread, send with pending then confirmed, failure and retry, live message, older page, read-only
 with reason, the four notices in zh-CN and ms, leave, mute, keyboard, axe at 390 and 1440 px in
 light and dark, first-screen requests (no `/chats` before idle).
+
+## W4 wrap-up on Android
+
+Owner decision (2026-12-19): run this on Android at the start of A1, alongside
+the initial device checks. Use an Android Studio emulator or a USB-connected Android phone.
+Run `adb reverse tcp:5173 tcp:5173` and open
+`http://localhost:5173` in the phone's Chrome. Chrome treats localhost as a secure origin,
+so the `__Host-` cookies work and `WEB_ORIGIN=http://localhost:5173` stays the same.
+The localhost setup needs no HTTPS or firewall change.
+Run the API and Vite as in the [W4 exit run](web-roadmap.md#w4-exit-run-real-stack)
+and sign in as a second member in a browser on the PC. Record the device, Android and Chrome
+versions, pass or fail, and a screenshot for each check. Record failures in PLAN.md Known issues.
+
+- Composer: with the keyboard open the box and Send are above it, with the header and the last
+  message in view; the box grows to about 120 px and stops; Enter on the keyboard and the Send
+  button both send; closing the keyboard restores the layout; rotating keeps it right; the
+  Android back gesture goes from the room to the list.
+- Phone room: the bottom bar shows in the list, is gone in the room, and does not return when
+  the keyboard opens.
+- Poll card: readable from 360 to 430 px wide, long options wrap, each option is easy to tap;
+  voting, changing and withdrawing work; counts follow a second account live; a closed poll and
+  a read-only chat show it frozen; look at zh-CN, ms and dark mode once.
+- Poll dialog: with the keyboard open the Start poll button can still be reached; adding and
+  removing options, the deadline choices, the error messages and closing (focus returns to the
+  button) work.
+- TalkBack: the options are read as a group named by the question, and each count as "N votes".
