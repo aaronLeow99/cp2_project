@@ -31,8 +31,10 @@ V1 = ROOT / "research/artifacts/rq2/publication-v1"
 LOCAL = ROOT / "research/artifacts/rq2-local"
 
 
-def bayesian_no_show(appointments: int, misses: int, prior_mean: float) -> float:
-    return (misses + PRIOR_STRENGTH * prior_mean) / (appointments + PRIOR_STRENGTH)
+def bayesian_no_show(
+    appointments: int, misses: int, prior_mean: float, *, strength: int = PRIOR_STRENGTH
+) -> float:
+    return (misses + strength * prior_mean) / (appointments + strength)
 
 
 def strata(target: Targets, prior: Targets, predictions: dict[Key, Probabilities]) -> list[dict]:
