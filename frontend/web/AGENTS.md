@@ -43,6 +43,7 @@ pnpm --filter web build
 
 - Component tests: happy, validation, server error, empty (MSW). Playwright when the phase exit needs it.
 - axe clean on touched routes; checked at 375 and 1440 px, light and dark; §9 checklist passes.
-- New UI text is written in en, zh-CN and ms together (`frontend/shared/i18n`); every new ms key goes
-  into `frontend/shared/i18n/review.json`. The owner checks zh-CN on `/dev/ui`; T-W7.04 does the human review.
+- New UI text is written in en, zh-CN and ms together (`frontend/shared/i18n`). Review marking,
+  screenshots and the zh-CN and ms layout checks follow the root `AGENTS.md` section 10 (English
+  screenshots only; the other languages are checked by tests).
 - lint, typecheck, test green; `make gen-client` leaves no diff.
