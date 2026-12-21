@@ -6,6 +6,7 @@ import hashlib
 import json
 import sys
 from collections import Counter
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from io import StringIO
@@ -18,6 +19,7 @@ LABELS = {"yes": "no_show", "no": "attended", "": "unknown", "unknown": "unknown
 
 @dataclass(frozen=True)
 class Booking:
+    appointment_id: str
     day: date
     lead_days: int
     label: str
@@ -46,38 +48,54 @@ def _parse_booking(
     if label is None:
         return "invalid_label"
     seen.add(number)
-    return Booking(day, lead_days, label)
+    return Booking(number, day, lead_days, label)
 
 
-def validate_csv(raw: bytes) -> dict[str, object]:
+def read_bookings(
+    raw: bytes, additional_fields: Collection[str] = ()
+) -> Iterator[tuple[dict[str, str], Booking | str]]:
     source = StringIO(raw.decode("utf-8-sig"), newline="")
     reader = csv.DictReader(source, strict=True)
     fields = reader.fieldnames or []
-    if not REQUIRED.issubset(fields):
+    required = REQUIRED.union(additional_fields)
+    if not required.issubset(fields):
         raise ValueError("CSV is missing required appointment columns")
     if len(set(fields)) != len(fields):
         raise ValueError("CSV contains duplicate column names")
 
     seen: set[str] = set()
+    for row in reader:
+        if None in row or any(row[key] is None for key in required):
+            yield row, "malformed_row"
+        else:
+            yield (
+                row,
+                _parse_booking(
+                    row["AppointmentID"],
+                    row["ScheduledDay"],
+                    row["AppointmentDay"],
+                    row["No-show"],
+                    seen,
+                ),
+            )
+
+
+def validate_csv(raw: bytes) -> dict[str, object]:
+    accepted = 0
     dates: set[date] = set()
     labels = Counter({"attended": 0, "no_show": 0, "unknown": 0})
     lead_times = Counter({"same_day": 0, "advance": 0})
     rejected: Counter[str] = Counter()
-    for row in reader:
-        if None in row or any(row[key] is None for key in REQUIRED):
-            rejected["malformed_row"] += 1
-            continue
-        booking = _parse_booking(
-            row["AppointmentID"], row["ScheduledDay"], row["AppointmentDay"], row["No-show"], seen
-        )
+    for _, booking in read_bookings(raw):
         if isinstance(booking, str):
             rejected[booking] += 1
             continue
+        accepted += 1
         dates.add(booking.day)
         labels[booking.label] += 1
         lead_times["same_day" if booking.lead_days == 0 else "advance"] += 1
 
-    if not seen:
+    if not accepted:
         raise ValueError("CSV contains no valid appointment rows")
     return {
         "profile": PROFILE,
@@ -88,8 +106,8 @@ def validate_csv(raw: bytes) -> dict[str, object]:
         "booking_lead_days": dict(lead_times),
         "labels": dict(labels),
         "rows": {
-            "read": len(seen) + rejected.total(),
-            "accepted": len(seen),
+            "read": accepted + rejected.total(),
+            "accepted": accepted,
             "supervised": labels["attended"] + labels["no_show"],
             "rejected": dict(rejected),
         },
