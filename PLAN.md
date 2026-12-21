@@ -40,8 +40,12 @@ Status board for GatherX. Agents read it at session start and update it at task 
   T-6.05 fixed-probability verification and T-6.03 point-in-time features are complete.
   T-6.04 Kaggle model comparison and calibration merged in PR #61. The Bayesian baseline
   and exploratory history strata merged in PR #62. The prior-strength appendix and D-24
-  are in review. [T-6.08 offline recommendation replay](docs/plans/t-6.08.md) awaits plan approval.
-- Frozen: all Android work (`frontend/mobile/`).
+  are in PR #63, which the owner merges. [T-6.08 offline recommendation replay](docs/plans/t-6.08.md)
+  is approved and in progress.
+- Online research (Phase 7 pilot) is paused until the owner finds testers and confirms the ethics
+  requirements (D-25). Offline research continues with T-6.08. Android (A1) is unfrozen but plan
+  only: [docs/plans/a1.md](docs/plans/a1.md) must be approved before any change to
+  `frontend/mobile/`. One session alternates W7, T-6.08 and A1; each PR merges before the next opens.
 
 ## Decisions
 
@@ -52,8 +56,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-03 | Pilot framed as feasibility study; effect sizes with CIs (§14.4) | confirmed with the supervisor (T-0.01, owner-marked done) |
 | D-04 | Hosting: Oracle Always Free vs student credit vs local server | pending |
 | D-05 | Ethics approval route and timeline | pending |
-| D-06 | Offline primary metrics: RQ1 NDCG@10, RQ2 Brier score, RQ3 absolute ΔF = F_snake − F_algorithm. RQ3 percentage improvement is secondary (§14.3) | offline confirmed 2026-12-21; online pilot primary metrics pending owner and supervisor |
-| D-07 | Web first; Android frozen and rebuilt from the finished web (ADR 0010) | accepted 2026-12-10 |
+| D-06 | Offline primary metrics: RQ1 NDCG@10, RQ2 Brier score, RQ3 absolute ΔF = F_snake − F_algorithm. RQ3 percentage improvement is secondary (§14.3) | offline confirmed 2026-12-21; online primary metrics deferred with the pilot (D-25) |
+| D-07 | Web first; Android frozen and rebuilt from the finished web (ADR 0010) | accepted 2026-12-10; the freeze ends for planning only under D-25 |
 | D-08 | Share previews hide addresses, coordinates, payment notes, participants, chat and cancellation reasons (INV-20) | default, confirm with supervisor |
 | D-09 | Owner-only attendance rate = verified attended / (verified attended + verified absent), with “Insufficient records” below three eligible verifications. Cancelled activities, waitlist and unaccepted offers, pre-start cancellations, unverified outcomes and activities still underway are excluded. Internal Beta-Binomial reliability is separate. Count participant cancellations in the last two hours before start as a separate point-in-time RQ2 feature from existing timestamps (§§7.3, 12.2, 12.3) | confirmed 2026-12-21 |
 | D-10 | Fees are information only; no payment processing | default, confirm with supervisor |
@@ -71,8 +75,14 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-22 | RQ3 Option A (§§13–14): snake-start local search for production; GA remains an offline comparator. Report v1 and v2 as measured. Memetic GA is declined. E-RQ3 compares snake with local search and is exploratory; the offline benchmark supplies the primary evidence | confirmed 2026-12-21 |
 | D-23 | RQ2 three-layer evidence (§12): Kaggle compares LR, LightGBM, CatBoost, historical no-show rate and overall no-show rate. GatherX synthetic data checks T-24h/T-2h features and workflows. The pilot provides preliminary evaluation. Report the domain shift and scope Kaggle performance to appointments | confirmed 2026-12-21 |
 | D-24 | RQ2 production risk (§12, ADR 0024): Beta-Binomial reliability uses a prior of ten virtual appointments centered on the GatherX training-period no-show rate. W8 uses its posterior attendance probabilities for group shortfall risk and individual intervention thresholds such as p < 0.70. LR, LightGBM and CatBoost remain comparison methods. Report all results as measured | confirmed 2026-12-21 |
+| D-25 | Phase adjustment: the online pilot (Phase 7) is paused until the owner finds testers and confirms the ethics requirements. The pilot-only parts of W8 wait for that: experiment arms, interventions, the research consent flow and research exports; so do D-06's online primary metrics. The rest of W8 (admin, production deployment) keeps its place. Offline research continues. Android (A1) is unfrozen: its plan comes first, and W7, T-6.08 and A1 then alternate in one session, with each PR merged before the next one opens | accepted 2026-12-21 (owner) |
+| D-26 | T-6.08 offline RQ1 replay ([plan](docs/plans/t-6.08.md)): label = confirmed RSVP within 24 h of the request and before the start, verified attendance as a supplementary analysis; popularity = non-host members confirmed at the request; separate simulator with three seeds of 600 users, 600 activities and 120 days, split 60/20/20 by date; user choices come from independently generated latent preferences, which limits what the replay can show; §11 weights and MMR λ fixed, only the normalisation rules chosen on development and validation, test evaluated once | accepted 2026-12-21 (owner) |
 
 ## Known issues
+
+- Open owner question (D-25): with the pilot paused, does T-W8.01 still replace the v0 ranker
+  with weighted + MMR for everyone (no experiment arm), or does it wait for the pilot with the rest of
+  the experiments module? Until answered it stays `todo`, and nothing in the web code changes.
 
 - Temporary Actions quota exception: the 3,000 monthly Pro minutes are exhausted
   until January 1, 2027. The owner may merge any PR after full local verification.
@@ -222,7 +232,8 @@ W5 calendar     T-W5.01 done | T-W5.02 done | T-W5.03 done | T-W5.04 done | W5 e
 W6 profile      T-W6.01 done | T-W6.02 done | T-W6.03 done | T-W6.04 done | T-W6.06 done | W6 exit done
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
-A1 Android      frozen until W8 done (rebuild from finished web)
+A1 Android      plan only (docs/plans/a1.md, awaiting owner approval); alternates with W7 and T-6.08
+W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
 Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
@@ -304,9 +315,9 @@ Phase 6 Research offline (SIDE)
 - T-6.07 stronger RQ3 baselines and sensitivity ([plan](docs/plans/t-6.07-followup.md)): done, merged in PR #56
 - T-6.07 single-process local-search latency ([results](docs/plans/t-6.07-followup.md#single-process-latency-for-the-production-candidate)): done, merged in PR #58
 - T-6.07 memetic GA ([proposal](docs/plans/t-6.07-memetic.md)): declined (D-22)
-- T-6.08 recommendation scoring, MMR, offline harness ([plan](docs/plans/t-6.08.md)): todo, plan awaiting owner approval
+- T-6.08 recommendation scoring, MMR, offline harness ([plan](docs/plans/t-6.08.md)): in_progress, plan approved 2026-12-21 (D-26)
 
-Phase 7 Research online: delivered through W8 (T-7.01 to T-7.07).
+Phase 7 Research online: paused (D-25); delivered through W8 (T-7.01 to T-7.07) once resumed.
 Phase 8 Product: T-8.01 chat via W4; T-8.02, T-8.03 via T-W8.05; T-8.04 SHAP (P1) todo.
 Phase 9 Release: T-9.01 to T-9.04 via T-W8.06; T-9.05 APK frozen.
 Phase 10 Pilot and thesis: human-led.

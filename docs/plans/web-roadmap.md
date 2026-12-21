@@ -289,6 +289,17 @@ Exit: W1 to W7 E2E green in CI; no open high findings.
 
 ## W8 Research and pilot readiness (3 weeks)
 
+**Pilot pause (owner, 2026-12-21, D-25).** The online pilot waits until the owner has testers and the
+ethics requirements are confirmed. Until then these parts of W8 are `deferred`, not scheduled:
+experiment arms and randomisation (T-W8.01 experiments module, the arm-dependent behaviour in
+T-W8.02 and T-W8.04), interventions and reconfirmation prompts (T-W8.02), the research consent
+flow (T-W8.08) and research exports and experiment freeze (T-W8.05). D-06's online primary
+metrics wait with them. Admin, check-in, real-stack E2E, and production deployment keep their
+place; T-W8.06 no longer waits for T-W8.08 until the pilot resumes, and its consent dry run, config
+freeze and study-end deletion steps move with the pilot. Whether T-W8.01 still swaps the v0
+ranker for weighted + MMR without an experiment arm is an open owner question (PLAN.md Known
+issues). The offline research tasks (T-6.xx) are not affected.
+
 | ID | Task | Needs | Acceptance |
 |---|---|---|---|
 | T-W8.01 | RQ1 ranker | T-6.08, T-7.01 | Experiments module; weighted + MMR replaces v0 behind `Ranker`; contract unchanged; offline join attribution in the analysis pipeline (24 h after the latest preceding impression, RSVP timestamps and `source`; ADR 0014) Recheck eligibility before persisting served impressions, and match each impression to its activity ID. Test cancellation during generation and retrying failed departure events within the same session. Separate declared sources, valid direct impression links and 24-hour inferred attribution. Validate source and impression combinations. |
@@ -304,7 +315,11 @@ Verify query plans with `EXPLAIN (ANALYZE, BUFFERS)` for discovery, recommendati
 
 Exit: dry-run week with 5 to 10 friends. The export contains every label the analysis needs.
 
-## A1 Android rebuild (after W8, not scheduled)
+## A1 Android rebuild (unfrozen 2026-12-21, plan only)
+
+Owner decision, 2026-12-21 (D-25): A1 no longer waits for W8. The plan is `docs/plans/a1.md`; no
+change to `frontend/mobile/` before the owner approves it. W7, T-6.08 and A1 tasks run one after the
+other in the same session, and each PR is merged before the next one opens.
 
 Rebuild `frontend/mobile` from the finished web: same API, flows, `shared/i18n`, `shared/schemas`,
 tokens; add push, camera QR, GPS check-in, App Links for `/a/` and `/u/`. Detail before starting.
