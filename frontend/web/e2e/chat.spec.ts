@@ -486,27 +486,29 @@ test.describe("English", () => {
       .toBe(true);
   });
 
-  test("send: pending, then confirmed; markup stays text; Enter and Shift+Enter", async ({
-    page,
-  }) => {
-    const world = newWorld();
-    await mock(page, world);
-    await page.goto("/chat/Chat1abcde");
-    const box = page.getByRole("textbox", { name: "Message" });
-    await expect(box).toHaveAttribute("enterkeyhint", "send");
-    await box.fill("line one");
-    await box.press("Shift+Enter");
-    await box.type("<u>two</u>");
-    await box.press("Enter");
-    await expect(
-      page.getByRole("log").getByText("line one", { exact: false }).last(),
-    ).toBeVisible();
-    await expect(page.getByRole("log").locator("u")).toHaveCount(0);
-    expect(world.sends).toHaveLength(1);
-    expect(world.sends[0]?.body).toBe("line one\n<u>two</u>");
-    await expect(box).toHaveValue("");
-    await expect(page.getByText("Sending…")).toHaveCount(0);
-  });
+  test(
+    "send: pending, then confirmed; markup stays text; Enter and Shift+Enter",
+    { tag: "@pr-smoke" },
+    async ({ page }) => {
+      const world = newWorld();
+      await mock(page, world);
+      await page.goto("/chat/Chat1abcde");
+      const box = page.getByRole("textbox", { name: "Message" });
+      await expect(box).toHaveAttribute("enterkeyhint", "send");
+      await box.fill("line one");
+      await box.press("Shift+Enter");
+      await box.type("<u>two</u>");
+      await box.press("Enter");
+      await expect(
+        page.getByRole("log").getByText("line one", { exact: false }).last(),
+      ).toBeVisible();
+      await expect(page.getByRole("log").locator("u")).toHaveCount(0);
+      expect(world.sends).toHaveLength(1);
+      expect(world.sends[0]?.body).toBe("line one\n<u>two</u>");
+      await expect(box).toHaveValue("");
+      await expect(page.getByText("Sending…")).toHaveCount(0);
+    },
+  );
 
   test("a failed send shows Retry and sends the same message id again", async ({ page }) => {
     const world = newWorld({ sendStatus: [500] });

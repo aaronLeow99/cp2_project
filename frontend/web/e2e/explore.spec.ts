@@ -198,73 +198,75 @@ async function mockBackend(
 const heading = (page: Page) => page.getByRole("heading", { level: 1, name: "Explore" });
 const tabs = (page: Page) => page.getByRole("tablist", { name: "Activity types" }).getByRole("tab");
 
-test("W2 exit: Badminton in Petaling Jaya this weekend, open one, back and reload keep the filters", async ({
-  page,
-}) => {
-  const calls = await mockBackend(page);
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/explore");
-  await expect(heading(page)).toBeVisible();
-  // Petaling Jaya through the area picker (T-W2.05): state first, then area.
-  await page.getByRole("button", { name: "Area: Cheras" }).click();
-  const picker = page.getByRole("dialog", { name: "Choose an area" });
-  await picker.getByRole("button", { name: "Selangor" }).click();
-  await picker.getByRole("button", { name: "Petaling Jaya" }).click();
-  await expect(picker).toBeHidden();
-  // On phone the chip shows only the area name.
-  await expect(page.getByRole("button", { name: "Area: Selangor · Petaling Jaya" })).toHaveText(
-    "Petaling Jaya",
-    { useInnerText: true },
-  );
+test(
+  "W2 exit: Badminton in Petaling Jaya this weekend, open one, back and reload keep the filters",
+  { tag: "@pr-smoke" },
+  async ({ page }) => {
+    const calls = await mockBackend(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/explore");
+    await expect(heading(page)).toBeVisible();
+    // Petaling Jaya through the area picker (T-W2.05): state first, then area.
+    await page.getByRole("button", { name: "Area: Cheras" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose an area" });
+    await picker.getByRole("button", { name: "Selangor" }).click();
+    await picker.getByRole("button", { name: "Petaling Jaya" }).click();
+    await expect(picker).toBeHidden();
+    // On phone the chip shows only the area name.
+    await expect(page.getByRole("button", { name: "Area: Selangor · Petaling Jaya" })).toHaveText(
+      "Petaling Jaya",
+      { useInnerText: true },
+    );
 
-  await page.getByRole("tab", { name: "Badminton" }).click();
-  // Below 768 px the day filter is in the Filters sheet.
-  const filters = page.getByRole("button", { name: "Filters" });
-  await filters.click();
-  const sheet = page.getByRole("dialog", { name: "Filters" });
-  await sheet.getByRole("button", { name: "This weekend" }).click();
-  await sheet.getByRole("button", { name: "Apply" }).click();
-  await expect(sheet).toBeHidden();
-  await expect(page.getByRole("button", { name: "Filters (1 selected)" })).toBeFocused();
-  const filtered = `/explore?area=${PJ}&cat=badminton&from=2026-12-19&to=2026-12-20`;
-  await expect(page).toHaveURL(filtered);
-  await expect
-    .poll(() => Object.fromEntries(calls.lists.at(-1) ?? []))
-    .toMatchObject({
-      area_id: PJ,
-      category_id: id("badminton"),
-      // Saturday 00:00 to Monday 00:00 in Kuala Lumpur.
-      from_at: "2026-12-18T16:00:00.000Z",
-      until_at: "2026-12-20T16:00:00.000Z",
-    });
-  // Joined and hosted cards are tagged; no other participant is shown.
-  await expect(page.getByRole("link", { name: /Doubles night/ })).toContainText("Joined");
-  await expect(page.getByRole("link", { name: /Sunday social badminton/ })).toContainText(
-    "Hosting",
-  );
+    await page.getByRole("tab", { name: "Badminton" }).click();
+    // Below 768 px the day filter is in the Filters sheet.
+    const filters = page.getByRole("button", { name: "Filters" });
+    await filters.click();
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    await sheet.getByRole("button", { name: "This weekend" }).click();
+    await sheet.getByRole("button", { name: "Apply" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole("button", { name: "Filters (1 selected)" })).toBeFocused();
+    const filtered = `/explore?area=${PJ}&cat=badminton&from=2026-12-19&to=2026-12-20`;
+    await expect(page).toHaveURL(filtered);
+    await expect
+      .poll(() => Object.fromEntries(calls.lists.at(-1) ?? []))
+      .toMatchObject({
+        area_id: PJ,
+        category_id: id("badminton"),
+        // Saturday 00:00 to Monday 00:00 in Kuala Lumpur.
+        from_at: "2026-12-18T16:00:00.000Z",
+        until_at: "2026-12-20T16:00:00.000Z",
+      });
+    // Joined and hosted cards are tagged; no other participant is shown.
+    await expect(page.getByRole("link", { name: /Doubles night/ })).toContainText("Joined");
+    await expect(page.getByRole("link", { name: /Sunday social badminton/ })).toContainText(
+      "Hosting",
+    );
 
-  await page.getByRole("link", { name: /Doubles night/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: /Doubles night/ })).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(filtered);
-  await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await page.reload();
-  await expect(page).toHaveURL(filtered);
-  await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await page.getByRole("button", { name: "Filters (1 selected)" }).click();
-  await expect(sheet.getByRole("button", { name: "This weekend" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  // Explore is a browse list: nothing is sent to the recommender.
-  expect(calls.recommendations).toEqual([]);
-});
+    await page.getByRole("link", { name: /Doubles night/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: /Doubles night/ })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(filtered);
+    await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.reload();
+    await expect(page).toHaveURL(filtered);
+    await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.getByRole("button", { name: "Filters (1 selected)" }).click();
+    await expect(sheet.getByRole("button", { name: "This weekend" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    // Explore is a browse list: nothing is sent to the recommender.
+    expect(calls.recommendations).toEqual([]);
+  },
+);
 
 test("pins are reordered with the keyboard and saved", async ({ page }) => {
   const calls = await mockBackend(page);

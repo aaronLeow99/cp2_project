@@ -35,6 +35,13 @@ Code, PLAN and design disagree: stop and ask. Read only the sections the task re
    A task is not done until the branch is pushed, the PR is open and CI is green.
 8. Stop and report the result.
 
+Temporary Actions quota exception. The 3,000 monthly Pro Actions minutes are exhausted
+until the January 1, 2027 reset. The owner may merge any PR after full local verification.
+List the executed commands and results in each PR description: full backend tests, import-linter,
+Ruff, mypy, Web lint, typecheck, unit tests, build, size, the full `pnpm --filter web e2e`
+suite, and any affected W3–W6 real-stack journeys. After the quota resets, run full CI on
+`main` with `workflow_dispatch`. Remove this exception and its PLAN.md entry after CI passes.
+
 Stop and ask for approval before adding anything outside the approved scope, including features,
 fields, UI elements, dependencies, or behavior changes. Wait for approval before making the
 change. Reporting it afterward does not replace approval. If meeting the acceptance criteria
