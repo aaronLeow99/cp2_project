@@ -85,3 +85,17 @@ and diagnostic counts, and reproduces date partitions for the Kaggle feature gro
 and the synthetic T-24h/T-2h cohorts. It prints only aggregates and hashes.
 The exact column lists, availability assumptions and fold audit are in
 [the T-6.03 plan](../docs/plans/t-6.03.md). T-6.04 owns the model comparison.
+
+## RQ1 offline recommendation replay
+
+T-6.08 compares Chronological, Popularity, Weighted and Weighted + MMR rankers on a separate
+synthetic world. The protocol, simulator design and its limits are in
+[the T-6.08 plan](../docs/plans/t-6.08.md). Tests and stages:
+
+```powershell
+$env:PYTHONPATH = "$PWD;$PWD\backend\src"
+uv run --project research --locked --group test python -m unittest research.tests.test_rq1_protocol
+uv run --project research --locked python -m research.rq1.run freeze --freeze-dir research/artifacts/rq1/freeze-v1
+```
+
+`evaluate` is documented in the plan. It spends the test fold once per `--work` directory.
