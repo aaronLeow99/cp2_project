@@ -17,7 +17,6 @@
     "@gatherx/schemas": "workspace:*",
     "@hookform/resolvers": "7.0.12",
     "@react-native/metro-config": "0.86.3",
-    "@react-navigation/drawer": "7.14.7",
     "@tanstack/react-query": "5.90.2",
     "expo": "~57.0.34",
     "expo-blur": "57.0.3",

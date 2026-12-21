@@ -1,4 +1,4 @@
-// The app's entry: a signed-in user goes to Explore, anyone else to the sign-in screen.
+// The app's entry: a signed-in user goes to Home, anyone else to the sign-in screen.
 import { Redirect } from "expo-router";
 
 import { useMe } from "../l4-features/auth/use-me";
@@ -9,5 +9,5 @@ export default function Index() {
   const { t } = useAppTranslation();
   const me = useMe();
   if (me.isPending) return <Loading fill label={t("common:checkingSession")} />;
-  return <Redirect href={me.data ? "/explore" : "/login"} />;
+  return <Redirect href={me.data ? "/home" : "/login"} />;
 }

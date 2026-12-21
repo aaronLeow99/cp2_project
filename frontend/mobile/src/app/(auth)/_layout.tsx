@@ -14,7 +14,7 @@ export default function AuthLayout() {
   const { t } = useAppTranslation();
   const theme = useTheme();
   const me = useMe();
-  if (me.data) return <Redirect href="/explore" />;
+  if (me.data) return <Redirect href="/home" />;
   if (me.isPending) return <Loading fill label={t("common:checkingSession")} />;
   return (
     <>

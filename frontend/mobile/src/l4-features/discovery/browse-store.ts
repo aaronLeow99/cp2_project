@@ -1,6 +1,6 @@
 // The browse lists' filters live in screen state, not in a URL (a1.03 decision 4): they survive
-// switching tabs, not an app restart. One store for Explore and one for Search, as the web gives
-// each its own URL.
+// switching tabs, not an app restart. One store for Explore, which holds the search
+// too (a1.03 shell: Search is part of Explore).
 import { create } from "zustand";
 
 import type { Price, When } from "./explore-filters";
@@ -35,7 +35,6 @@ function createBrowseStore() {
 }
 
 export const useExploreFilters = createBrowseStore();
-export const useSearchFilters = createBrowseStore();
 
 /** True when something other than the defaults is set, so "Clear filters" has an effect. */
 export function canClear(state: Pick<BrowseState, "area" | "when" | "price">): boolean {

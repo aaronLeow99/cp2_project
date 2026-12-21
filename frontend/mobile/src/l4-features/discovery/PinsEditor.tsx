@@ -22,35 +22,43 @@ import { movePin, removeInterest, rowRules, setLevel, togglePin, validPins, type
 type Category = { id: string; code: string; name: string; icon?: string };
 const LEVELS = [1, 2, 3, 4, 5] as const;
 
-/** The "+" beside the pinned sections; opens the editor once the categories, pins and profile load. */
-export function PinsEditorButton({ onSaved }: { onSaved: (unpinned: string[]) => void }) {
-  const { t } = useAppTranslation();
-  const { colors, radius } = useTheme();
+/** The editor's state: `show` opens it once the categories, pins and profile load; `sheet` is the dialog. */
+export function usePinsEditor(onSaved: (unpinned: string[]) => void) {
   const categories = useCategories();
   const prefs = useCategoryPrefs();
   const me = useMe();
   const [open, setOpen] = useState(false);
   const ready = categories.isSuccess && prefs.isSuccess && me.data != null;
+  const sheet =
+    open && ready && me.data ? (
+      <PinsSheet
+        categories={categories.data}
+        pinned={prefs.data.category_ids}
+        interests={me.data.interests}
+        onClose={() => setOpen(false)}
+        onSaved={onSaved}
+      />
+    ) : null;
+  return { ready, show: () => setOpen(true), sheet };
+}
+
+/** A "+" button that opens the editor. */
+export function PinsEditorButton({ onSaved }: { onSaved: (unpinned: string[]) => void }) {
+  const { t } = useAppTranslation();
+  const { colors, radius } = useTheme();
+  const editor = usePinsEditor(onSaved);
   return (
     <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("explore:pins.edit")}
-        disabled={!ready}
-        onPress={() => setOpen(true)}
-        style={{ width: 48, height: 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center", opacity: ready ? 1 : 0.5 }}
+        disabled={!editor.ready}
+        onPress={editor.show}
+        style={{ width: 48, height: 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center", opacity: editor.ready ? 1 : 0.5 }}
       >
         {createElement(Plus, { size: 24, color: colors.text })}
       </Pressable>
-      {open && ready && me.data && (
-        <PinsSheet
-          categories={categories.data}
-          pinned={prefs.data.category_ids}
-          interests={me.data.interests}
-          onClose={() => setOpen(false)}
-          onSaved={onSaved}
-        />
-      )}
+      {editor.sheet}
     </>
   );
 }
