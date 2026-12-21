@@ -8,6 +8,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from research.rq2.followup import BAYES_KEY, bayesian_no_show, strata, verify_brier
+from research.rq2.prior_sensitivity import verify_primary
 
 
 class FollowupTests(TestCase):
@@ -49,3 +50,18 @@ class FollowupTests(TestCase):
         verify_brier(metrics, target, {key: np.asarray([0.5, 0.5])})
         with self.assertRaisesRegex(ValueError, "Brier score differs"):
             verify_brier(metrics, target, {key: np.asarray([0.75, 0.5])})
+
+    @given(misses=st.integers(0, 30), shows=st.integers(0, 30), strength=st.sampled_from([5, 20]))
+    def test_alternate_strengths_match_exact_posterior(
+        self, misses: int, shows: int, strength: int
+    ) -> None:
+        prior = Fraction(3, 10)
+        expected = (misses + strength * prior) / (misses + shows + strength)
+        observed = bayesian_no_show(misses + shows, misses, float(prior), strength=strength)
+        self.assertAlmostEqual(observed, float(expected))
+
+    def test_appendix_detects_a_change_in_primary_metrics(self) -> None:
+        published = [{"method": "beta_binomial", "brier": "0.194"}]
+        verify_primary([{"method": "beta_binomial", "brier": 0.194}], published)
+        with self.assertRaisesRegex(ValueError, "Strength 10 differs"):
+            verify_primary([{"method": "beta_binomial", "brier": 0.195}], published)

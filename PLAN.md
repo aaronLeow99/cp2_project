@@ -39,7 +39,8 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - SIDE (research, about 30% of time): RQ3 uses snake-start local search for production.
   T-6.05 fixed-probability verification and T-6.03 point-in-time features are complete.
   T-6.04 Kaggle model comparison and calibration merged in PR #61. The Bayesian baseline
-  and exploratory history-stratum follow-up is in review.
+  and exploratory history strata merged in PR #62. The prior-strength appendix and D-24
+  are in review. [T-6.08 offline recommendation replay](docs/plans/t-6.08.md) awaits plan approval.
 - Frozen: all Android work (`frontend/mobile/`).
 
 ## Decisions
@@ -69,6 +70,7 @@ Status board for GatherX. Agents read it at session start and update it at task 
 | D-21 | T-W2.07 hardening (ADR 0015, system_design 3.5): activity row first, then sorted RSVP user keys, with one deadlock retry. Only active research consent allows recommendation snapshots. Matching snapshots can be reused for ten minutes. Mail has its own queue on the existing worker | accepted 2026-12-13 (owner) |
 | D-22 | RQ3 Option A (§§13–14): snake-start local search for production; GA remains an offline comparator. Report v1 and v2 as measured. Memetic GA is declined. E-RQ3 compares snake with local search and is exploratory; the offline benchmark supplies the primary evidence | confirmed 2026-12-21 |
 | D-23 | RQ2 three-layer evidence (§12): Kaggle compares LR, LightGBM, CatBoost, historical no-show rate and overall no-show rate. GatherX synthetic data checks T-24h/T-2h features and workflows. The pilot provides preliminary evaluation. Report the domain shift and scope Kaggle performance to appointments | confirmed 2026-12-21 |
+| D-24 | RQ2 production risk (§12, ADR 0024): Beta-Binomial reliability uses a prior of ten virtual appointments centered on the GatherX training-period no-show rate. W8 uses its posterior attendance probabilities for group shortfall risk and individual intervention thresholds such as p < 0.70. LR, LightGBM and CatBoost remain comparison methods. Report all results as measured | confirmed 2026-12-21 |
 
 ## Known issues
 
@@ -86,6 +88,9 @@ Status board for GatherX. Agents read it at session start and update it at task 
 - The 375 px light invitation Playwright case can exhaust its 30-second timeout when run
   with high local concurrency. CI has not reproduced it. Investigate the root cause if it
   occurs in CI.
+- The Playwright activity-page case for switching accounts across tabs hit an empty JSON
+  response on the first local run for PR #62. The case and full suite passed on rerun.
+  Investigate its root cause if it recurs. Keep the existing retry settings.
 - Until T-W8.07 adds the real-stack workflow to CI, rerun the [W3 real-stack journey](docs/plans/t-w3.06.md#run-the-local-browser-exit)
   locally for every PR that changes RSVP, waitlisting, sharing or attendance, and record the
   result in the PR description.
@@ -291,14 +296,15 @@ Phase 6 Research offline (SIDE)
 - T-6.02 Kaggle pipeline validation ([plan](docs/plans/t-6.02.md)): done
 - T-6.03 point-in-time features + leakage tests ([plan and audit](docs/plans/t-6.03.md)): done, merged in PR #59
 - T-6.04 LR, LightGBM, CatBoost, calibration, export ([protocol and results](docs/plans/t-6.04.md)): done, merged in PR #61
-- T-6.04 Bayesian baseline and history strata ([follow-up](docs/plans/t-6.04-followup.md)): review
+- T-6.04 Bayesian baseline and history strata ([follow-up](docs/plans/t-6.04-followup.md)): done, merged in PR #62
+- T-6.04 prior-strength sensitivity ([appendix](docs/plans/t-6.04-followup.md#appendix-sensitivity-to-prior-strength)): review
 - T-6.05 Poisson-binomial fixed-input verification ([plan](docs/plans/t-6.05.md)): done, merged in PR #57
 - T-6.06 grouping objective, random, snake, GA, property tests ([plan](docs/plans/t-6.06.md)): done, merged in PR #54
 - T-6.07 CP-SAT benchmark, multi-seed, manifest ([plan](docs/plans/t-6.07.md)): done, merged in PR #55
 - T-6.07 stronger RQ3 baselines and sensitivity ([plan](docs/plans/t-6.07-followup.md)): done, merged in PR #56
 - T-6.07 single-process local-search latency ([results](docs/plans/t-6.07-followup.md#single-process-latency-for-the-production-candidate)): done, merged in PR #58
 - T-6.07 memetic GA ([proposal](docs/plans/t-6.07-memetic.md)): declined (D-22)
-- T-6.08 recommendation scoring, MMR, offline harness: todo
+- T-6.08 recommendation scoring, MMR, offline harness ([plan](docs/plans/t-6.08.md)): todo, plan awaiting owner approval
 
 Phase 7 Research online: delivered through W8 (T-7.01 to T-7.07).
 Phase 8 Product: T-8.01 chat via W4; T-8.02, T-8.03 via T-W8.05; T-8.04 SHAP (P1) todo.
@@ -309,7 +315,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-20 | W6 exit | Real-stack badge awards and correction, silent backfill, profile visibility and media revalidation, host name handling, and History repeat actions. W3, W4, W5 and W6 each passed three times in disposable databases. Static entry 209.84 kB gzip. | Owner review and merge after CI, then the Phase 6 research plan
 2026-12-21 | T-6.06 | Locked and verified the independent research environment. Grouping uses an exact shared integer score, random and snake baselines, and both seeded GA variants. Six focused tests, 200 Hypothesis examples and 132 backend unit tests passed. T-6.02 validated the owner's local Kaggle file. | PR #54 review; T-6.07 benchmarking follows
 2026-12-21 | T-6.07 | RQ3 timing and full benchmark complete. Compared both GA initializations on 360 cases and five seeds. All 252 CP-SAT instances proved optimal. Published per-run data, solver gaps, paired improvements, Wilcoxon sensitivity and budget tables, and figures. | Review and merge; T-6.03 and T-6.04 await the RQ2 evidence decision
 2026-12-21 | T-6.07 follow-up | Published version 2 with both budget-matched baselines, balance-loss and density analyses, three weight settings, and one Holm family for the 18 paired F contrasts. | Owner review after CI; T-6.03 and T-6.04 await the RQ2 evidence decision
@@ -319,4 +324,5 @@ date       | task    | result                                                   
 2026-12-21 | CI minutes | Added path-based jobs, PR browser smoke tags, full main and manual browser runs, and cancellation of superseded runs. Documented the local verification exception. | Review local checks; run full manual CI after the reset; confirm the T-6.04 plan
 2026-12-21 | T-6.04 | Ran the frozen Kaggle benchmark once. CatBoost was the provisional validation candidate. Portable paired Brier intervals against the overall rate include zero. Published aggregate tables, calibration curves and the manifest. | Owner review under the temporary local verification rule
 2026-12-21 | T-6.04 follow-up | Published the fixed Bayesian baseline, full-cohort ranking metrics, and exploratory history strata. Bayesian Brier was 0.192946. History was available for 38.84% of test appointments. | Owner review under the temporary local verification rule
+2026-12-21 | T-6.04 prior sensitivity and D-24 | Published strengths 5 and 20 around the prespecified 10. Recorded Bayesian production risk, documented the cross-tab browser flake, and drafted the T-6.08 offline replay protocol. | Owner PR review and T-6.08 plan decisions
 ```
