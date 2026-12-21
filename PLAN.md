@@ -24,9 +24,9 @@ for the named task. Use the archive on demand. Update status and the session log
   RQ1 favours weighted + MMR over both baselines (D-26, D-27).
 - Phase 7 and pilot-only W8 work are paused pending testers and ethics confirmation (D-25).
   W7 and the remaining W8 work stay on the [Web track](#web-track).
-- A1 is open for planning. The plan `docs/plans/a1.md` is in the docs PR with the owner's first
-  decisions (D-28); eleven questions remain before A1.00 starts. Alternate W7 and A1 in one
-  session, with each PR merged before the next opens. The W7 plan comes after the A1 plan.
+- A1 plan approved (D-28, D-29). A1.00 starts when the owner reports the Android SDK components
+  installed in Android Studio. Alternate W7 and A1 in one session, with each PR merged before the
+  next opens. The W7 plan comes after A1.00 and A1.01.
 - Last measured static entry: 209.85 kB gzip (PR #63 local build).
 
 ## Archive
@@ -68,6 +68,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-26 | T-6.08 offline RQ1 replay ([plan](docs/plans/t-6.08.md)): label = confirmed RSVP within 24 h of the request and before the start, verified attendance as a supplementary analysis; popularity = non-host members confirmed at the request; separate simulator with three seeds of 600 users, 600 activities and 120 days, split 60/20/20 by date; user choices come from independently generated latent preferences, which limits what the replay can show; §11 weights and MMR λ fixed, only the normalisation rules chosen on development and validation, test evaluated once. Two simulator constants set from development support counts and rules at the edge of the grid (urgency horizon 168 h) were accepted without further adjustment | accepted 2026-12-21 (owner); results published 2026-12-21 (PR #64) |
 | D-27 | T-W8.01 during the pilot pause: weighted + MMR still replaces the v0 ranker for everyone, with no experiment arm; recommendation logging continues as usual. Reason: offline RQ1 (D-26) gave weighted + MMR about +0.2 NDCG@10 over both baselines (chronological 0.265, popularity 0.279, weighted + MMR 0.478), category coverage 0.81 to 0.98 and list diversity 0.841 to 0.883, at a cost of 0.03 NDCG@10 against plain weighted. These are simulated-world results ([limits](docs/plans/t-6.08.md)) | accepted 2026-12-21 (owner) |
 | D-28 | A1 plan decisions ([plan](docs/plans/a1.md)): ADR 0025 (Android unfrozen) and the AGENTS.md edit allowing `frontend/mobile/` work are written in A1.00. `/ws-tickets` accepts a Bearer token and records the ticket's origin (cookie or Bearer); `/ws/me` skips the Origin check only for Bearer tickets, and cookie tickets are checked as before; tests cover a missing or wrong Origin on a cookie ticket, a Bearer ticket without Origin, and no reuse across origins; A1.08 removes `/ws/activities/{id}` and updates Known issues. Push uses Expo Push with FCM, approved in principle; the Expo account and Firebase steps are written at A1.06 | accepted 2026-12-21 (owner) |
+| D-29 | A1 plan decisions, second round ([plan](docs/plans/a1.md) sections 8 and 9): emulator Pixel 8 Pro on API 36; Android Studio's JDK 25 first, JDK 21 only if the first build rejects it, set in the terminal only; the section 6 dependencies approved (with `expo-localization` and `eslint-config-expo`; no `expo-camera`, no `jest-expo` or `@testing-library/react-native`; `eas-cli@28.5.0` through `pnpm dlx`); no `frontend/shared/queries`, pure helpers move to `frontend/shared` on first use with the web switching and tests; push text in en, zh-CN and ms by the user's language with nothing identifiable, detail shown in the app, backend tests; order A1.00, A1.01, then alternate with W7; `gatherx://` and the browser for email links until D-04; sideloaded locally built release APK with the key outside the repository; W4 chat check and push tests also on the owner's OPPO Reno 13; path-length errors answered with `mklink /J`, not the registry | accepted 2026-12-21 (owner) |
 
 ## Known issues
 
@@ -100,7 +101,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
   (T-W7.02), and server-approved research consent versions (T-W8.08). The other findings are assigned in the
   web roadmap's task acceptance criteria.
 
-- W4 wrap-up, real phone: Android at the start of A1 (emulator or connected device).
+- W4 wrap-up, real phone: A1.00, on the emulator and on the owner's OPPO Reno 13 (D-29).
   The [chat and poll verification checklist](docs/plans/t-w4.04.md#w4-wrap-up-on-android)
   covers the composer, room layout, polling and TalkBack.
 - T-W4.05: a vote can remain if a poll closes between the member losing their seat and
@@ -118,7 +119,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 - Local uv uses the project venv. Any repo-wide line-ending normalization belongs in a
   separate change after checking Windows scripts.
 - Repo folder is `cp2_project-1`, not `cp2_project/` as in the AGENTS.md map.
-- Device checks deferred: Android install, SecureStore, push delivery (frozen with the app).
+- Device checks deferred: Android install, SecureStore, push delivery, background-kill and power-saving behaviour on the Reno 13 (A1.00 and A1.06).
 - Android non-members (D-20, ADR 0013): the venue address is empty and directions point to the
   area centre, not the venue. Handled in the Android rebuild (A1).
 - Open audit R06: research protocol details (T-0.05).
@@ -164,7 +165,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
-A1 Android      plan only (docs/plans/a1.md, first decisions in D-28, eleven questions open); alternates with W7
+A1 Android      plan approved (docs/plans/a1.md, D-28, D-29); A1.00 waits for the SDK install; alternates with W7
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
@@ -248,7 +249,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-21 | Plan cleanup | Archived closed work and older sessions, linked reference details and kept active statuses on the board. | Continue T-6.08 and follow D-25 for W7 and A1
 2026-12-21 | T-6.08 | Built the weighted and popularity rankers and the independent RQ1 simulator, froze the normalisation rules on validation and evaluated the test fold once. Weighted + MMR 0.478 NDCG@10 against 0.265 and 0.279 for the baselines, 0.508 for weighted alone. | Owner review (PR #64 merged)
 2026-12-21 | Docs: plan cleanup, A1 plan, D-26 to D-28 | Committed the cleanup, closed the T-W8.01 question (D-27), recorded the A1 decisions (D-28) and drafted docs/plans/a1.md. Checked the Android Studio SDK. | Owner answers the eleven A1 questions, then A1.00; W7 plan after A1
+2026-12-21 | Docs: A1 decisions | Recorded the owner's answers to the eleven A1 questions (D-29), added the Reno 13 setup, push text and OPPO test plan, and the release-key runbook. Added Android Studio and signing files to .gitignore. | Owner reports the SDK installed, then the emulator steps and A1.00
 ```

@@ -316,10 +316,10 @@ Verify query plans with `EXPLAIN (ANALYZE, BUFFERS)` for discovery, recommendati
 
 Exit: dry-run week with 5 to 10 friends. The export contains every label the analysis needs.
 
-## A1 Android rebuild (unfrozen 2026-12-21, plan only)
+## A1 Android rebuild (unfrozen 2026-12-21, plan approved)
 
-Owner decision, 2026-12-21 (D-25): A1 no longer waits for W8. The plan is `docs/plans/a1.md`; no
-change to `frontend/mobile/` before the owner approves it. W7, T-6.08 and A1 tasks run one after the
+Owner decision, 2026-12-21 (D-25): A1 no longer waits for W8. The plan is `docs/plans/a1.md`, approved
+with D-28 and D-29; no change to `frontend/mobile/` before A1.00 starts. W7, T-6.08 and A1 tasks run one after the
 other in the same session, and each PR is merged before the next one opens.
 
 Rebuild `frontend/mobile` from the finished web: same API, flows, `shared/i18n`, `shared/schemas`,
