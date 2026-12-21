@@ -259,7 +259,9 @@ function ProfileContent({ username }: { username: string }) {
                 loadMore={() => void history.fetchNextPage()}
               />
             ) : (
-              stats.data && <ProfileCharts stats={stats.data} locale={locale} />
+              stats.data && (
+                <ProfileCharts stats={stats.data} locale={locale} own={Boolean(owner)} />
+              )
             )}
           </TabsContent>
         </Tabs>

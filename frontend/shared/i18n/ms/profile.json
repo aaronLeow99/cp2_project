@@ -5,6 +5,10 @@
   "groups": "Kumpulan",
   "history": "Sejarah",
   "stats": "Statistik",
+  "attendanceRate": {
+    "title": "Kadar kehadiran",
+    "insufficient": "Rekod tidak mencukupi"
+  },
   "joined": "Menyertai pada {{date}}",
   "upcoming": "Kumpulan akan datang",
   "recent": "Aktiviti terkini",

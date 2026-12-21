@@ -5,6 +5,10 @@
   "groups": "小组",
   "history": "历史",
   "stats": "统计",
+  "attendanceRate": {
+    "title": "出勤率",
+    "insufficient": "记录不足"
+  },
   "joined": "加入于 {{date}}",
   "upcoming": "接下来的小组活动",
   "recent": "最近活动",

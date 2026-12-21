@@ -365,7 +365,12 @@ test("profile, charts, history, badges and avatar follow all twelve visibility c
       expect(stats.show_up_rate).toEqual(own ? { rate: 0.75, attended: 3, no_show: 1 } : null);
       await viewer.getByRole("tab", { name: "Stats" }).click();
       await expect(viewer.getByText(`Last 20 weeks in Malaysia · ${count} attended`)).toBeVisible();
-      await expect(viewer.getByText(/show.up rate|75%/i)).toHaveCount(0);
+      const rate = viewer.getByRole("region", { name: "Attendance rate" });
+      if (own) {
+        await expect(rate.getByText("75%", { exact: true })).toBeVisible();
+      } else {
+        await expect(rate).toHaveCount(0);
+      }
     }
   }
   await equalMissing(

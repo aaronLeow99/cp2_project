@@ -148,3 +148,23 @@ integration tests. It uses the existing helpers from activities, RSVP and check-
   pairs. The browser runs in UTC and checks that the heatmap uses the next calendar date just
   after midnight in Malaysia. The review run captured 32 screenshots, eight for each of the
   four locale and width combinations. The screenshots use deterministic image and role fixtures.
+
+## D-09 attendance rate follow-up
+
+After D-09 approval, add a compact attendance-rate card at the start of the owner's
+existing Stats tab. Reuse `show_up_rate` from the existing profile stats endpoint.
+If fewer than three outcomes qualify, show the translated “Insufficient records.”
+Other viewers see the existing charts without the card. Format a returned rate as a
+locale-aware percentage with up to one decimal place.
+
+Keep the endpoint's response shape. Check end time and activity status, the booking's
+confirmed-seat and cancellation history, and the current verified outcome before
+counting it. Cover exclusions and non-owner access in PostgreSQL-backed tests. Verify
+both owner states and other-viewer privacy at 390 and 1440 px in Chinese and Malay.
+Save screenshots under the ignored `frontend/web/screenshots/` directory.
+
+The real-stack browser journey passed all twelve visibility cases. Four Chromium
+review combinations passed, with owner accessibility checks at 375 and 1440 px.
+Screenshots are in the local `frontend/web/screenshots/d09-review/` directory.
+The production static entry measured 209,848 bytes gzip (+3 bytes from the W6
+exit) and the profile route chunk measured 5,463 bytes gzip.

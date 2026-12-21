@@ -7,7 +7,7 @@ import { profileKeys } from "./keys";
 
 export type ProfileView = Schemas["ProfileView"];
 export type HistoryItem = Schemas["HistoryItem"];
-export type ProfileStats = Pick<Schemas["ProfileStats"], "heatmap" | "categories">;
+export type ProfileStats = Schemas["ProfileStats"];
 export type ProfileBadge = Schemas["EarnedBadge"];
 
 const VISIBLE_PAGE_OPTIONS = { refetchOnWindowFocus: "always", gcTime: 0 } as const;
@@ -70,7 +70,7 @@ export function useProfileStats(account: string | undefined, username: string, e
       });
       if (response.status === 404) return null;
       if (!data) throw new AppError("profile:loadFailed");
-      return { heatmap: data.heatmap, categories: data.categories };
+      return data;
     },
   });
 }
