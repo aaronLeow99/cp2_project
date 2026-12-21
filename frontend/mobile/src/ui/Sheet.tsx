@@ -12,10 +12,12 @@ type Props = {
   onClose: () => void;
   closeLabel: string;
   children: ReactNode;
+  /** Actions kept above the close button while the content scrolls, such as Save. */
+  footer?: ReactNode;
 };
 
 /** A bottom sheet over the screen, such as the filters; the title is its heading and the close button always shows. */
-export function Sheet({ visible, title, onClose, closeLabel, children }: Props) {
+export function Sheet({ visible, title, onClose, closeLabel, children, footer }: Props) {
   const { colors, radius, space } = useTheme();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -36,6 +38,7 @@ export function Sheet({ visible, title, onClose, closeLabel, children }: Props) 
             <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
               <View style={{ gap: space.sm }}>{children}</View>
             </ScrollView>
+            {footer}
             <Button label={closeLabel} onPress={onClose} />
           </View>
         </SafeAreaView>

@@ -12,6 +12,7 @@ import { AppState, FlatList, ScrollView, View, type ViewToken } from "react-nati
 import { VerifyEmailBanner } from "../../../features/auth/VerifyEmailBanner";
 import { ActivityCard } from "../../../features/discovery/ActivityCard";
 import { openActivity } from "../../../features/discovery/BrowseList";
+import { PinsEditorButton } from "../../../features/discovery/PinsEditor";
 import { Empty, Failed, NextGames, PinnedSections, Section } from "../../../features/discovery/ForYouSections";
 import { areaLabelText } from "../../../features/discovery/area-label";
 import type { Activity } from "../../../features/discovery/api";
@@ -27,7 +28,7 @@ import {
 import { useCategories } from "../../../features/onboarding/mobile";
 import { useAppTranslation } from "../../../lib/i18n";
 import { useTheme } from "../../../theme";
-import { AppText, Button, Loading } from "../../../ui";
+import { AppText, Button, Loading, Notice } from "../../../ui";
 
 const TABS = ["forYou", "nearby", "thisWeekend", "free"] as const;
 type Tab = (typeof TABS)[number];
@@ -43,6 +44,7 @@ export default function ForYouScreen() {
   const { colors, space } = useTheme();
   const client = useQueryClient();
   const [tab, setTab] = useState<Tab>("forYou");
+  const [unpinned, setUnpinned] = useState<string[]>([]);
   const home = useAreaFilter(null);
   const categories = useCategories();
   const areas = useActivityAreaNames();
@@ -158,6 +160,13 @@ export default function ForYouScreen() {
   const footer =
     tab === "forYou" ? (
       <View style={{ gap: space.xl, paddingTop: space.md }}>
+        <View style={{ gap: space.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md }}>
+            <AppText variant="label" accessibilityRole="header" style={{ flexShrink: 1 }}>{t("explore:pins.title")}</AppText>
+            <PinsEditorButton onSaved={setUnpinned} />
+          </View>
+          {unpinned.length > 0 && <Notice message={t("explore:pins.unpinnedLegacy", { names: unpinned.join(", ") })} />}
+        </View>
         <PinnedSections areaId={home.areaId} />
         <NextGames />
       </View>

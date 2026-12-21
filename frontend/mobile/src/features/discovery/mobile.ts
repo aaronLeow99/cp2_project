@@ -1,11 +1,12 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { meKey } from "../../lib/query";
 import { useMe } from "../auth/use-me";
 import { apiUrl, mobileSession } from "../auth/session";
 import { useRegions } from "../onboarding/mobile";
 import { listUpcomingRsvps } from "../rsvp/api";
-import { createDiscoveryApi } from "./api";
+import { createDiscoveryApi, type CategorySelection } from "./api";
 import { resolveArea } from "./area-filter";
 import type { ActivityFilters } from "./explore-filters";
 
@@ -80,4 +81,19 @@ export const upcomingKey = (limit: number) => ["rsvps", "upcoming", limit] as co
 /** The user's active RSVPs that have not started yet, soonest first. */
 export function useUpcomingRsvps(limit: number) {
   return useQuery({ queryKey: upcomingKey(limit), queryFn: ({ signal }) => listUpcomingRsvps(limit, signal) });
+}
+
+/** Saves the interests, levels and ordered pins together, then refreshes what depends on them. */
+export function useSaveCategories() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CategorySelection) => discoveryApi.saveCategories(body),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: meKey }),
+        client.invalidateQueries({ queryKey: activityKeys.categoryPrefs }),
+        client.invalidateQueries({ queryKey: activityKeys.recommendations }),
+      ]);
+    },
+  });
 }
