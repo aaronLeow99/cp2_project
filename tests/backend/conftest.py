@@ -10,7 +10,8 @@ change a result, and a run leaves nothing behind there.
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -113,3 +114,47 @@ def _test_database(request: pytest.FixtureRequest) -> Iterator[None]:
         with admin.connect() as conn:
             conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         admin.dispose()
+
+
+DRAIN_PASSES = 20
+"""How many dispatch calls `drain_until_idle` makes before it fails the test (25 rows a call)."""
+
+type Drain = Callable[[Callable[[], object], str], None]
+
+
+def _due_outbox_rows(kind: str) -> int:
+    """Rows of `kind` that a dispatch call would claim now (committed rows, as the API writes)."""
+    with get_engine().connect() as conn:
+        return int(
+            conn.execute(
+                text(
+                    "SELECT count(*) FROM outbox_events WHERE event_type = :kind"
+                    " AND status IN ('pending', 'retry_pending') AND available_at <= :now"
+                ),
+                {"kind": kind, "now": datetime.now(UTC)},
+            ).scalar_one()
+        )
+
+
+@pytest.fixture
+def drain_until_idle() -> Drain:
+    """Call `step` (one dispatch call) until no outbox row of `kind` is due.
+
+    One dispatch call handles one batch, oldest rows first, and rows that earlier tests left due
+    come before this test's own; so a single call may not reach them. The count a call returns
+    is no stop signal either: it leaves out rows whose consumer failed. Past `DRAIN_PASSES` the
+    test fails with the reason instead of looping forever.
+    """
+
+    def drain(step: Callable[[], object], kind: str) -> None:
+        for _ in range(DRAIN_PASSES):
+            step()
+            if not _due_outbox_rows(kind):
+                return
+        pytest.fail(
+            f"{_due_outbox_rows(kind)} {kind!r} outbox rows are still due after {DRAIN_PASSES}"
+            " dispatch calls: rows left behind by other tests, or a consumer that keeps adding"
+            " rows of the same kind"
+        )
+
+    return drain

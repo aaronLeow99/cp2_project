@@ -1,7 +1,7 @@
 """Profile API, host placeholder and authorized media."""
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from io import BytesIO
@@ -1019,7 +1019,10 @@ def test_media_replacement_and_delete_remove_old_files(world: World, media_root:
 
 
 def test_media_removal_queues_cleanup_after_a_disk_error(
-    world: World, media_root: Path, monkeypatch: pytest.MonkeyPatch
+    world: World,
+    media_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    drain_until_idle: Callable[[Callable[[], object], str], None],
 ) -> None:
     owner, _ = world.user()
     endpoint = "/api/v1/users/me/avatar"
@@ -1037,5 +1040,6 @@ def test_media_removal_queues_cleanup_after_a_disk_error(
         assert world.client.delete(endpoint, headers=headers).status_code == 204
     assert stored.is_file()
     assert world.client.get(url, headers=headers).status_code == 404
-    drain_outbox()
+    # Rows other tests left due may fill a dispatch call before this one's cleanup event.
+    drain_until_idle(drain_outbox, "media.file_deleted")
     assert not stored.exists()

@@ -46,13 +46,7 @@ MAX_OUTBOX_PASSES = 10
 
 
 def drain_outbox_fully() -> int:
-    total = 0
-    for _ in range(MAX_OUTBOX_PASSES):
-        processed = drain_outbox()
-        total += processed
-        if processed == 0:
-            break
-    return total
+    return drain_fully(drain_outbox)
 
 
 @contextmanager
@@ -90,13 +84,17 @@ def clock(instant: datetime | None) -> Iterator[None]:
 
 
 def drain_fully(step: Callable[[], int]) -> int:
+    """Call `step` until a call handles nothing; past the limit, fail rather than stop early."""
     total = 0
     for _ in range(MAX_OUTBOX_PASSES):
         processed = step()
         total += processed
         if processed == 0:
-            break
-    return total
+            return total
+    raise SystemExit(
+        f"Rows still handled after {MAX_OUTBOX_PASSES} dispatch calls ({total} so far): "
+        "a consumer keeps adding work, or the journey database holds more than expected."
+    )
 
 
 def inspect(session: Session, slug: str) -> dict[str, Any]:

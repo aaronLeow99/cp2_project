@@ -1415,6 +1415,8 @@ def test_cancellation_notice_wakes_the_dispatcher_after_commit(
 
 
 _SOCKET_ORIGIN = "https://gatherx.test"
+# The `drain_until_idle` fixture (tests/backend/conftest.py): dispatch calls until `kind` is idle.
+type Drain = Callable[[Callable[[], object], str], None]
 
 
 def _serve_api(listener: socket.socket, output: str) -> None:
@@ -1584,6 +1586,7 @@ def test_websocket_real_processes_ticket_privacy_and_revocation(
     roomy_activities: Activities,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    drain_until_idle: Drain,
 ) -> None:
     monkeypatch.setenv("WEB_ORIGIN", _SOCKET_ORIGIN)
     monkeypatch.setenv("JWT_SECRET", roomy_activities.secret)
@@ -1596,6 +1599,12 @@ def test_websocket_real_processes_ticket_privacy_and_revocation(
     proxy_exe = os.environ.get("GATHERX_TEST_NGINX")
     logs = [tmp_path / "first.log", tmp_path / "second.log"]
     checked_tickets: list[str] = []
+
+    def publish(kind: str) -> None:
+        drain_until_idle(
+            lambda: outbox_service.dispatch(Queue.OUTBOX, publish_activity_event, kind=kind), kind
+        )
+
     with ExitStack() as stack:
         first = stack.enter_context(_api_process(logs[0]))
         second = stack.enter_context(_api_process(logs[1]))
@@ -1672,9 +1681,7 @@ def test_websocket_real_processes_ticket_privacy_and_revocation(
                     json={"client_message_id": str(uuid4()), "body": "Text remains in REST"},
                 )
                 assert message.status_code == 201, message.text
-                outbox_service.dispatch(
-                    Queue.OUTBOX, publish_activity_event, kind="chat.message_created"
-                )
+                publish("chat.message_created")
                 return str(message.json()["id"])
 
             booking = join(1, "join-websocket")
@@ -1711,10 +1718,8 @@ def test_websocket_real_processes_ticket_privacy_and_revocation(
                 json={"option_id": court_a},
             )
             assert ballot.status_code == 200, ballot.text
-            outbox_service.dispatch(
-                Queue.OUTBOX, publish_activity_event, kind="chat.message_created"
-            )
-            outbox_service.dispatch(Queue.OUTBOX, publish_activity_event, kind="chat.poll_updated")
+            publish("chat.message_created")
+            publish("chat.poll_updated")
             for peer in [host_socket, *member_tabs, other_session]:
                 created = _receive(peer, "chat.message_created", room)
                 assert created["message_id"] == poll_id
@@ -1755,7 +1760,7 @@ def test_websocket_real_processes_ticket_privacy_and_revocation(
                 json={"option_id": court_b},
             )
             assert hosted.status_code == 200, hosted.text
-            outbox_service.dispatch(Queue.OUTBOX, publish_activity_event, kind="chat.poll_updated")
+            publish("chat.poll_updated")
             assert _receive(host_socket, "chat.poll_updated", room) == {
                 "activity_id": str(room),
                 "message_id": poll_id,
@@ -1853,6 +1858,7 @@ def test_websocket_notification_created_reaches_only_the_recipient_tabs(
     roomy_activities: Activities,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    drain_until_idle: Drain,
 ) -> None:
     """T-W5.02: after the commit and the dispatcher, every tab of the recipient gets the event
     (also once they lost the room), with no content; other members and the host get nothing."""
@@ -1865,8 +1871,19 @@ def test_websocket_notification_created_reaches_only_the_recipient_tabs(
     ]
 
     def drain() -> None:
-        outbox_service.dispatch(Queue.OUTBOX, dispatch._activity_event, kind="rsvp.updated")
-        outbox_service.dispatch(Queue.OUTBOX, publish_activity_event, kind="notification.created")
+        # Until idle: rows other tests left due come first, 25 to a dispatch call.
+        drain_until_idle(
+            lambda: outbox_service.dispatch(
+                Queue.OUTBOX, dispatch._activity_event, kind="rsvp.updated"
+            ),
+            "rsvp.updated",
+        )
+        drain_until_idle(
+            lambda: outbox_service.dispatch(
+                Queue.OUTBOX, publish_activity_event, kind="notification.created"
+            ),
+            "notification.created",
+        )
 
     def in_app(user: UUID, kind: str) -> UUID:
         with Session(get_engine()) as session:
