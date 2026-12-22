@@ -1,0 +1,48 @@
+# Codex command rules for this repository (docs/plans/guardrails.md, N6).
+# Only irreversible actions are forbidden: force push, discarding uncommitted work, deleting
+# branches, skipping git hooks and deleting the development database. Codex matches an exact
+# argument prefix, so `git push origin main --force` (option after the branch) is NOT caught here;
+# the git hooks and the CI guard are the real backstop. Codex loads this file only while the
+# project is trusted. Test: codex execpolicy check --pretty --rules .codex/rules/default.rules -- <command>
+
+FORCE_PUSH = "Force pushes rewrite shared history (AGENTS.md: needs the owner's explicit request)."
+DISCARD = "Discards uncommitted work that may not be yours (AGENTS.md: needs an explicit request)."
+BRANCH = "Deleting a branch needs the owner's explicit request (AGENTS.md)."
+HOOKS = "Skipping the git hooks bypasses the secret, screenshot and attribution checks."
+DATABASE = "Deletes the development database; back up first with pnpm db:backup and ask the owner."
+
+def forbid(pattern, why):
+    prefix_rule(pattern = pattern, decision = "forbidden", justification = why)
+
+for opt in ["--force", "-f", "--force-with-lease", "--force-if-includes", "--mirror"]:
+    forbid(["git", "push", opt], FORCE_PUSH)
+    forbid(["git", "push", "origin", opt], FORCE_PUSH)
+
+for opt in ["--delete", "-d"]:
+    forbid(["git", "push", opt], BRANCH)
+    forbid(["git", "push", "origin", opt], BRANCH)
+
+forbid(["git", "push", "--no-verify"], HOOKS)
+forbid(["git", "push", "origin", "--no-verify"], HOOKS)
+forbid(["git", "commit", "--no-verify"], HOOKS)
+forbid(["git", "commit", "-n"], HOOKS)
+
+forbid(["git", "reset", "--hard"], DISCARD)
+forbid(["git", "checkout", "--"], DISCARD)
+forbid(["git", "checkout", "-f"], DISCARD)
+forbid(["git", "checkout", "."], DISCARD)
+forbid(["git", "restore", "."], DISCARD)
+forbid(["git", "restore", "--", "."], DISCARD)
+forbid(["git", "restore", ":/"], DISCARD)
+forbid(["git", "clean"], DISCARD)
+forbid(["git", "stash", "drop"], DISCARD)
+forbid(["git", "stash", "clear"], DISCARD)
+
+forbid(["git", "branch", "-D"], BRANCH)
+
+forbid(["docker", "compose", "down", "-v"], DATABASE)
+forbid(["docker", "compose", "down", "--volumes"], DATABASE)
+forbid(["docker", "volume", "rm"], DATABASE)
+forbid(["docker", "volume", "prune"], DATABASE)
+forbid(["docker", "system", "prune"], DATABASE)
+forbid(["dropdb"], DATABASE)
