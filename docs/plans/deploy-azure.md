@@ -283,6 +283,18 @@ section 7 are merged:
 3. Owner steps: sections 3 to 6. Agent steps on the VM over SSH, with the owner's go-ahead:
    Docker install, `ufw`, `unattended-upgrades`, the `.env` and certificates, `compose up`,
    `alembic upgrade head` as a one-off job (§16.3), the checks in sections 5 and 6.
+   Every migration, the first one and each later one, keeps this order (found at 0034,
+   2026-12-22; README "Run locally" has the local commands):
+   1. back up the database first where it holds data to keep; the test VM keeps no backups
+      (section 4, owner 2026-12-21), so there this step is skipped unless that decision changes;
+   2. build or pull the new backend image from the latest `main`, starting nothing;
+   3. stop the API and Celery Beat, let the worker finish the tasks still queued (no task the
+      new code no longer registers may be left in the queue), then stop the worker;
+   4. run `alembic upgrade head` as the one-off job with the new image;
+   5. start the new worker and Beat, then the API; check `/health/ready` and that the worker log
+      has no unregistered-task error.
+   An old worker or API left running against the new schema can fail, as the 0033 worker image
+   did when 0034 dropped `user_roles`.
 4. Release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (a1.md section 9); A1.08 adds a build
    check that refuses a release without an `https://` address.
 5. Smoke test: register through the app and the web, verify the email, join an activity, chat
