@@ -29,7 +29,8 @@ Desktop, 1280 px and wider: left sidebar.
 
 768 to 1279 px: an icon rail with the same items; Create is a normal rail item. Below 768 px: a top bar with the account
 drawer and the wordmark, and a bottom bar with For You, Explore, Create, Chat, Notifications
-(ui-spec.md section 2), where Create is a normal item. The drawer holds Hosted, Profile, History, Calendar, Settings and Sign out.
+(ui-spec.md section 2), where Create is a normal item and Notifications is labelled "Alerts" (its accessible name and the
+page title stay "Notifications"). The drawer holds Hosted, Profile, History, Calendar, Settings and Sign out.
 A chat room on a phone hides both bars. A right rail appears on some pages from 1280 px.
 
 ### Pages
@@ -44,7 +45,7 @@ A chat room on a phone hides both bars. A right rail appears on some pages from 
 | Search | `/search` | Search field, the same filters and results as Explore. |
 | Activity | `/a/:slug` | Cover photo with title and date on it; category and level tag; time, seats, price and level; description; host; gear preview for members (non-members see no gear); members if allowed; action panel (right column on desktop, sticky bar on phone). Signed-out visitors get the share preview instead. Teams entry for the host and members: **Approved, not built** (T-W8.04). |
 | Manage activity | `/a/:slug/manage` | Opened by the host: edit, cancel, members, attendance, invites. Shortfall warning in words: **Approved, not built** (T-W8.02). |
-| Create | `/create` | Three numbered sections (idea; time and place; spots and fee) with a live preview beside the form on desktop; review before publishing. Location = area, venue name and address only. |
+| Create | `/create` | Three numbered sections (idea; time and place; spots and fee) with a live preview beside the form on desktop; review before publishing. Location = area, venue name and address only. The host picks the level in every category; the default is All levels. |
 | Chat | `/chat/:slug?` | Desktop: chat list, conversation, details panel (overview, members, gear, leave). Phone: list, then the conversation with Back. |
 | Notifications | `/notifications` | Filters, then one list. |
 | Calendar | `/calendar` | Month grid with an agenda for the selected day; reminders and `.ics`. |
@@ -85,7 +86,7 @@ Same features, data, wording and states as the web, arranged for a phone. Visual
 | Explore | Fixed search field and filter button; selected filters; result count; activity list. Filters open in a sheet |
 | Activity | Cover photo with title and date on it; category and level tag; time, seats, price, level; description; host; gear preview for members; members if allowed. Fixed action bar at the bottom, one state at a time |
 | Join | Level sheet when the category asks for a level, then the result on the activity screen. **Approved, not built** (ADR 0026, PR 6) |
-| Create, edit | Full screen, three steps: idea; time and place; spots and fee. Preview before publishing |
+| Create, edit | Full screen, three steps: idea; time and place; spots and fee. The host picks the level in every category, default All levels. Preview before publishing |
 | Manage activity | Opened from the activity by its host: edit, cancel, share, members, attendance, invites |
 | Teams | Opened from the activity: teams as stacked groups. The host can generate, adjust and confirm. **Approved, not built** (T-W8.04) |
 | Chat list | Rows with activity, last message, time and unread count. Waitlisted activities appear locked |

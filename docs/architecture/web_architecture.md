@@ -33,7 +33,7 @@ API names follow system_design §9.3 exactly; do not invent endpoints. Decision:
 | i18n | i18next + react-i18next, JSON in `frontend/shared/i18n` |
 | QR | qrcode.react |
 | Image crop | react-easy-crop (server re-encodes, INV-23) |
-| Fonts | @fontsource Inter, Space Grotesk (self-hosted); Chinese uses the system CJK font |
+| Fonts | @fontsource Inter, Space Grotesk (self-hosted); Chinese uses the system CJK font. ui-spec 2.1 uses Inter only (3.3); U1 removes Space Grotesk |
 | Realtime | native WebSocket wrapper `lib/ws.ts` |
 | Tests | Vitest, Testing Library, MSW, Playwright, axe-core |
 

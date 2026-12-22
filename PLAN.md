@@ -30,8 +30,8 @@ for the named task. Use the archive on demand. Update status and the session log
 - Phase 7 and the pilot arms are paused pending testers and ethics confirmation (D-25). T-W8.04,
   T-W8.01 and T-W8.02 are brought forward for everyone, with no arms (D-31).
 - Order (D-31, owner 2026-12-22), one PR at a time: ADR 0026 docs (PR 2, merged), the guardrails
-  PR ([plan](docs/plans/guardrails.md), in review), PR 3 remove roles (and the web's zustand), PR 4 remove badges, PR 5 twelve broad categories
-  and the profile statistics, PR 6 levels, the activity photo banner (plan first, D-33), then U0 to U2 ([ui-spec](docs/design/ui-spec.md) section
+  PR ([plan](docs/plans/guardrails.md), merged), PR 3 remove roles (and the web's zustand), PR 4 remove badges, PR 5 twelve broad categories
+  and the profile statistics, PR 6 levels, the activity photo banner (read-only plan and a new ADR first, D-33), then U0 to U2 ([ui-spec](docs/design/ui-spec.md) section
   14), T-W8.04 teams, T-W8.01 weighted + MMR, T-W8.02 shortfall warning, U3, A1.03 to A1.08 (U4
   with them), the pre-deploy security tasks, deploy, testers. PR 5 and PR 6 each start with a plan.
   PR 3 to PR 6 also fix the app code on main (A1.01, A1.02) so the mobile checks pass.
@@ -92,7 +92,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-30 | One user type, broad categories, levels, no badges ([ADR 0026](docs/adr/0026-one-user-type-categories-levels.md), system_design 3.21): no account roles and no admin UI, the owner's server CLI instead (T-W8.05), no reporting or blocking; twelve broad categories with no subtypes, pilots Sports and Tabletop Games; a host-chosen activity level and a level given at RSVP, which never blocks joining; badges removed, host-confirmed attendance kept; RQ3 online uses RSVP levels and OpenSkill stays offline; a one-time breaking API change for PR 3 to PR 6 | accepted 2026-12-22 (owner); not built: PR 3 to PR 6, T-W8.05, T-W8.04 |
 | D-31 | New order: PR 2, guardrails, PR 3 to PR 6, U0 to U2, T-W8.04, T-W8.01, T-W8.02, U3, A1.03 to A1.08, the pre-deploy security tasks, deploy, testers. The three T-W8 features are the same for everyone: no arms, consent or exports. The RQ3 three-level supplementary experiment comes before T-W8.04 and the RQ1 twelve-category experiment before T-W8.01. Before T-W8.02 goes live the owner confirms the use of attendance data with the supervisor; its plan lists the data used, retention and handling after account deletion. Each feature starts with a plan | accepted 2026-12-22 (owner); changes the D-25 and D-29 order |
 | D-32 | The "Observatory" look ([ui-spec](docs/design/ui-spec.md) 2.1): neutral black and grey, a star-chart negative in light theme, a generated star field with at most one faint aurora wisp, level gold for activities only, teal and violet only for the selection line, focus, links, unread dots and charts, and the text wordmark kept. Icons are coolicons Duotone (MIT) with lucide for small utility icons; Apple's Figma files and design libraries, SF Pro and SF Symbols are not used; activity cards and covers use an optional host photo with a generated placeholder (a new feature, plan first), and no other photo is used | accepted 2026-12-22 (owner); supersedes D-14; not built: U0 to U4, activity photo banner |
-| D-33 | The activity photo banner comes after PR 6 and before U0, starting with a read-only plan. There are no more full mock rounds: Explore, Chat, Create, Profile and the other screens are built straight from ui-spec 2.1 and LAYOUT, and every UI PR carries English screenshots that the owner reviews before merging | accepted 2026-12-22 (owner); changes the D-31 order |
+| D-33 | The activity photo banner comes after PR 6 and before U0, starting with a read-only plan and a new ADR (owner, 2026-12-22). There are no more full mock rounds: Explore, Chat, Create, Profile and the other screens are built straight from ui-spec 2.1 and LAYOUT, and every UI PR carries English screenshots that the owner reviews before merging | accepted 2026-12-22 (owner); changes the D-31 order |
 
 Full wording: [decision records](docs/plan_history.md#decision-records-from-planmd); D-04, D-25 and
 D-29 as amended: [wording as of 2026-12-22](docs/plan_history.md#decision-records-wording-as-of-2026-12-22).
@@ -204,7 +204,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 ADR 0026        PR 2 docs done (#75) | guardrails review (docs/plans/guardrails.md) | PR 3 roles todo | PR 4 badges todo | PR 5 categories and profile statistics todo (plan first) | PR 6 levels todo (plan first)
-Photos          activity photo banner todo (after PR 6, read-only plan first, D-33)
+Photos          activity photo banner todo (after PR 6, read-only plan and new ADR first, D-33)
 UI              U0 todo | U1 todo | U2 todo | U3 todo (after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
 W8 research     T-W8.01 todo (after T-W8.04, RQ1 twelve-category experiment first) | T-W8.02 todo (supervisor confirmation and data-use plan first) | T-W8.03 todo | T-W8.04 todo (RQ3 three-level experiment first) | T-W8.05 server CLI todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      A1.00 done (#67, #68; docs/plans/a1.md, D-28, D-29) | A1.01 done (#70, docs/plans/a1.01.md) | A1.02 done (#71, docs/plans/a1.02.md) | A1.03 in progress, paused; resumes after U3 (D-31; shell and most of A1.03a on `a1/a1.03-discover-activity`) | A1.04 to A1.08 continuously after A1.03, then T-W7.05 security part and T-W7.02 revocation, then deploy (D-31)
