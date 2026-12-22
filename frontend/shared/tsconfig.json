@@ -1,0 +1,15 @@
+{
+  "//": "Type-checks the shared i18n and schemas code without the DOM library, so window, document, localStorage, navigator and other browser APIs fail here: the web and the Android app both use this code (frontend/web/AGENTS.md rule 15). api-client is generated and excluded.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": [],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true
+  },
+  "include": ["i18n/src", "schemas/src"]
+}

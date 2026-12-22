@@ -24,6 +24,7 @@ test-backend:
 lint: lint-backend
 	pnpm --filter web typecheck
 	pnpm --filter web lint
+	pnpm --filter web exec tsc -p ../shared/tsconfig.json
 
 lint-backend:
 	$(UV_RUN) ruff check --config backend/pyproject.toml backend database tests

@@ -9,7 +9,8 @@
   "scripts": {
     "lint:backend": "uv run --project backend --locked ruff check --config backend/pyproject.toml backend database tests && uv run --project backend --locked ruff format --check --config backend/pyproject.toml backend database tests && uv run --project backend --locked mypy --config-file backend/pyproject.toml backend/src backend/scripts database tests && uv run --project backend --locked lint-imports backend/pyproject.toml && pnpm --filter mobile typecheck && pnpm --filter mobile lint",
     "lint:web": "pnpm --filter web typecheck && pnpm --filter web lint",
-    "lint": "pnpm run lint:backend && pnpm run lint:web",
+    "lint:shared": "pnpm --filter web exec tsc -p ../shared/tsconfig.json",
+    "lint": "pnpm run lint:backend && pnpm run lint:web && pnpm run lint:shared",
     "test:backend": "GATHERX_RUN_INTEGRATION=${GATHERX_RUN_INTEGRATION:-1} uv run --project backend --locked pytest -c backend/pyproject.toml tests/backend",
     "test:web": "pnpm --filter web test",
     "test:mobile": "pnpm --filter mobile test",
