@@ -52,3 +52,45 @@ Same rules: structure is binding, colours and content are not.
 | File | Shows | Used by |
 |---|---|---|
 | `glass-list.png` | Grouped list in glass: leading icon, label, trailing value and chevron; separators start at the label | `ListGroup` / `ListRow` (T-W1.09) |
+## Android app
+
+Same features, data, wording and states as the web, arranged for a phone. Visual rules are in
+`docs/design/ui-spec.md`. Feature coverage is tracked in the parity table in `docs/plans/a1.md`.
+
+### Shell
+
+- Bottom bar: Home, Explore, Create, Notifications, Chat. Five equal items, no raised button.
+- Left drawer: avatar, name, @username, Profile, History, Calendar, Settings, Sign out.
+  It opens from the avatar or by swiping from the left edge.
+- The bottom bar is hidden in a conversation, in Create, and while the keyboard is open.
+- Detail screens open above the tabs with a Back button. Each tab keeps its own scroll position.
+- Short tasks use a sheet. Long forms use a full screen.
+
+### Screens
+
+| Screen | Layout, top to bottom |
+|---|---|
+| Sign in, register, reset password | Full screen, no status bar. Wordmark, form, main button, secondary links |
+| Onboarding | One step per screen: region, then interests |
+| Home | Wordmark and avatar; fixed glass tabs (For You, pinned categories, `+`); vertical activity list |
+| Explore | Fixed search field and filter button; selected filters; result count; activity list. Filters open in a sheet |
+| Activity | Cover with title and date; time, seats, price, level; description; host; gear preview; members if allowed. Fixed action bar at the bottom, one state at a time |
+| Join | Level sheet when the category asks for a level, then the result on the activity screen |
+| Create, edit | Full screen, three steps: idea; time and place; spots and fee. Preview before publishing |
+| Manage activity | Opened from the activity by its host: edit, cancel, share, members, attendance |
+| Teams | Opened from the activity: teams as stacked groups. The host can generate, adjust and confirm |
+| Chat list | Rows with activity, last message, time and unread count. Waitlisted activities appear locked |
+| Conversation | Header with activity and date; messages; composer above the keyboard. Plus menu for poll and gear |
+| Chat details | Full screen from the header: overview, members, gear, mute, leave |
+| Notifications | Filters, then a list. Each item opens its target |
+| Calendar | Month at the top, agenda for the selected day below |
+| History | Joined and Hosted tabs, grouped by month, with join again and host again |
+| Profile | Header, then groups, history and activity charts. Edit opens a full screen |
+| Settings | Grouped list, then one screen per section |
+
+### Differences from the web
+
+- Android only: push notifications, splash screen, drawer.
+- Web only: download QR card, keyboard shortcuts, share preview page.
+- Nearby, This weekend and Free are filters in Explore, not Home tabs.
+- Any other difference needs the owner's approval and a reason in the parity table.
