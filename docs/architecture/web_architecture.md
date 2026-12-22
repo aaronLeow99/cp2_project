@@ -52,7 +52,7 @@ frontend/web/
     ├── routes/                  thin route components: read params, compose features
     ├── features/
     │   ├── auth/  onboarding/  discovery/  activities/  rsvp/  share/
-    │   ├── chat/  notifications/  calendar/  profile/  settings/  admin/
+    │   ├── chat/  notifications/  calendar/  profile/  settings/
     │   └── <feature>/ api.ts  components/  hooks/   (*.test.tsx next to code)
     ├── components/
     │   ├── ui/                  shadcn primitives (styled by tokens)
@@ -83,11 +83,10 @@ frontend/shared/
 | Chat | `/chat`, `/chat/:slug` | W4 |
 | Notifications | `/notifications` | W5 |
 | Calendar | `/calendar?view=&date=` | W5 |
-| Profile (share URL) | `/u/:username?tab=groups|history|stats`, `/u/:username/edit` | W6 |
+| Profile (share URL) | `/u/:username?tab=groups|history`, `/u/:username/edit` (PR 5: no Stats tab, the charts sit under the header; `?tab=stats` still opens the profile) | W6 |
 | History | `/history?filter=` | W6 |
 | Settings (page) | `/settings`, `/settings/account|dashboard|appearance|security|language` | W1 to W7 |
 | Check-in | `/checkin/:token` | W8 |
-| Admin | `/admin/*` (admin or researcher) | W8 |
 | Service status (operations page) | `/status` | existing (kept in T-W1.01) |
 
 Public: auth pages, `/a/:slug`, `/u/:username`, `/checkin/:token` (redirects to login), `/status`
@@ -125,7 +124,8 @@ map venue picker -> removed (area + venue fields).
 
 Keep the T-2.03 implementation. httpOnly cookies, CSRF header on writes, Origin check, single-flight
 refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-email`. MFA (W7):
-`MFA_REQUIRED` adds a code step. Guards: `RequireAuth`, `RequireRole('admin'|'researcher')`.
+`MFA_REQUIRED` adds a code step. Guards: `RequireAuth`, `RequireOnboarded`. There are no account
+roles (ADR 0026); PR 3 removes `RequireRole`.
 
 ## 7. Realtime
 
@@ -187,8 +187,8 @@ refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-ema
 - **GearList** (ADR 0011): on the activity page for members, and as an optional section of the
   create page and the manage page for the host. Personal items with the viewer's own tick;
   shared items with Claim or the claimant's name; progress "ticked x of y".
-- **BadgeWall** (ADR 0011): profile section of earned badges (total 1, 5, 10, 25, 50; per category
-  5, 20); locked badges and progress only on the user's own profile.
+- **ActivityStats** (PR 5, **Approved, not built**): the heatmap and radar under the profile
+  header (ui-spec ActivityStats). BadgeWall is removed by ADR 0026 (PR 4).
 
 ## 11. Share links
 
@@ -231,7 +231,7 @@ ETag match. Authorized images use `Cache-Control: private, no-cache` and `nosnif
 
 ## 14. Budgets and security
 
-- Static entry JS gzip: 225 kB warning, 250 kB hard limit (`frontend/web/scripts/check-bundle.mjs`); lazy: FullCalendar, ECharts, react-easy-crop, `/admin`. LCP < 2.5 s.
+- Static entry JS gzip: 225 kB warning, 250 kB hard limit (`frontend/web/scripts/check-bundle.mjs`); lazy: FullCalendar, ECharts, react-easy-crop. LCP < 2.5 s.
 - axe: zero serious violations per route.
 - CSP `default-src 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; frame-ancestors 'none'`;
   HSTS, nosniff, strict-origin-when-cross-origin.
@@ -245,4 +245,4 @@ ETag match. Authorized images use `Cache-Control: private, no-cache` and `nosnif
 | Contract | `make gen-client` diff in CI | client matches OpenAPI |
 | E2E | Playwright against `make dev` | each phase exit in web-roadmap |
 | A11y | axe in Playwright | every route |
-| Backend | pytest | authz per role (anonymous, non-member, waitlisted, member, host, admin), INV-19 to INV-25 |
+| Backend | pytest | authz per relation (anonymous, signed-in non-member, waitlisted, member, host), INV-19 to INV-25 |

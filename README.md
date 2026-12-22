@@ -1,7 +1,7 @@
 # GatherX
 
 Activity coordination platform for recreational group activities that need a minimum headcount
-(badminton, futsal, board games, mahjong and more): find an activity, fill the slots, show up,
+(sports, tabletop games and more): find an activity, fill the slots, show up,
 play in fair teams. Final Year Project, BSc Computer Science (Software Engineering).
 
 > **Status:** web-first (ADR 0010). Backend core (auth, activities, RSVP and waitlist, outbox,
@@ -39,7 +39,7 @@ Fees are shown as information only; GatherX processes no payments (D-10).
 |---|---|---|
 | Web app, W7 | Everyone | MFA, sessions and account, privacy settings enforced server-side, translation review, hardening audit |
 | Web app, W8 | Everyone | RQ1 ranker, RQ2 risk and reminders, web QR check-in, RQ3 teams, pilot readiness |
-| Web `/admin` (W8) | Researchers, admins | Experiments, attendance audit, moderation, pseudonymised exports |
+| Server CLI (T-W8.05) | The owner | Deactivate an account, take down an activity, attendance audit, experiment freeze, pseudonymised export (ADR 0026) |
 
 Languages: English, Simplified Chinese, Bahasa Melayu. No iOS. No map UI.
 
@@ -68,8 +68,8 @@ Design: `docs/architecture/system_design.md` (backend), `docs/architecture/web_a
 Web: React 19, Vite, TypeScript, Tailwind v4, shadcn/ui, TanStack Query, React Hook Form + zod,
 FullCalendar, dnd-kit, ECharts, i18next. Backend: Python 3.14, uv, FastAPI, SQLAlchemy 2.0 (sync),
 Alembic, Celery. Data: PostgreSQL 16 + PostGIS, Redis 7. ML: scikit-learn, LightGBM, CatBoost,
-OpenSkill, OR-Tools. Ops: Docker Compose, GitHub Actions; Nginx planned (T-W8.06). All free or
-open source.
+OpenSkill (offline research), OR-Tools. Ops: Docker Compose, GitHub Actions; Nginx planned
+(T-W8.06). All free or open source.
 
 ## Run locally
 

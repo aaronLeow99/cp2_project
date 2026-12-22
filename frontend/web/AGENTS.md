@@ -24,7 +24,7 @@ Page structure follows `docs/design/refs/LAYOUT.md` (Web part); visual values on
 12. Chat is plain text (INV-22); never `dangerouslySetInnerHTML`. Never show `p_attend` (INV-13).
 13. `/a/:slug` is for signed-in users only until T-W3.05; T-W3.05 adds a public preview that shows
     no address (INV-20). `/u/:username` works logged out and calls no member-only endpoint.
-14. Lazy-load FullCalendar, ECharts, react-easy-crop, `/admin`.
+14. Lazy-load FullCalendar, ECharts, react-easy-crop.
 15. `api.ts`, schemas, formatters use no browser APIs (reused by the Android rebuild).
 16. Never import from or edit `frontend/mobile/`.
 
