@@ -158,9 +158,11 @@ roles (ADR 0026); PR 3 removes `RequireRole`.
 
 ## 10. Key components
 
-- **ActivityCard**: 16:10 cover (category color + icon), PriceBadge (FREE or RM 12), slots `6/8`,
-  start time; name (2 lines) and date below. Whole card links to `/a/:slug`. The category icon and
-  name are always shown with the cover (covers are low-saturation tints, D-14).
+- **ActivityCard**: a 16:9 photo banner (the host's photo, **Approved, not built**, or a
+  placeholder generated from the activity id) with a 2 px level-gold line, then the info area:
+  category icon and name, start, name (2 lines), area and price (Free or RM 12), the level tag and
+  the seats `6/8`. Whole card links to `/a/:slug`. Visual rules: ui-spec.md section 7.2 (D-32).
+  Today's code still draws the D-14 category tint cover until U3.
 - **ListGroup / ListRow** (`components/ui/list-group.tsx`, T-W1.09): as ui-spec.md section 6.2.
   Used for menus and settings lists.
 - **Create page** (`/create`, T-W3.01; was CreateActivityDialog): the form with a live card
