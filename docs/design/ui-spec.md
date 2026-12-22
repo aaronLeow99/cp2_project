@@ -1,6 +1,6 @@
 # GatherX UI Specification
 
-Version 2.0, 2026-12-22. Replaces every earlier version of `docs/design/ui-spec.md`.
+Version 2.0, 2026-12-22, with the owner's PR 2 corrections (paths, profile statistics, rollout order). Replaces every earlier version of `docs/design/ui-spec.md`.
 Applies to the React web app (`frontend/web`) and the Expo Android app (`frontend/mobile`).
 Chinese terms in brackets match the owner's own vocabulary.
 
@@ -24,13 +24,14 @@ Chinese terms in brackets match the owner's own vocabulary.
 - **WHEN**: required only if the component or gesture exists. Do not build something just to satisfy the rule.
 - **NO**: out of scope. Do not build it, install it or prepare for it.
 - **[P]**: a proposed starting value that nobody has tested on real screens yet. Use it, and report if it feels wrong.
+- **Approved, not built** (with the ADR, PR or task that builds it): decided, not in the code yet. The PR that builds it removes the tag. The same tag is used in `LAYOUT.md`, `system_design.md` and `a1.md`.
 
 ### 0.3 Precedence
 
 1. Security, privacy and research invariants (INV-xx) and accepted ADRs
 2. Decisions in `PLAN.md` (D-xx)
 3. This file
-4. `docs/design/refs/sample/LAYOUT.md` for page structure
+4. `docs/design/refs/LAYOUT.md` for page structure (Web and Android parts)
 5. `docs/design/refs/GatherX_Refined_mono.html` for layout, interaction and copy tone only. Never port its code.
 
 If two sources disagree, stop and ask the owner. Do not pick one silently.
@@ -94,13 +95,13 @@ Do not reorganise the repository and do not create a `packages/` folder. Shared 
 | Layer | Web (existing structure) | Android |
 |---|---|---|
 | L0 | `src/styles/tokens.css` | `src/l0-foundations/` |
-| L1, L2 | `src/components/ui/` | the L1 and L2 folders already created in A1.03 |
-| L3 | `src/features/<feature>/components/`; `src/components/common/` if used by several features | the L3 folder |
-| L4 | `src/features/<feature>/`, `src/routes/` | the L4 folder |
-| L5 | `src/app/` | the L5 folder and Expo routes |
+| L1, L2 | `src/components/ui/` | `src/l1-controls/`, `src/l2-compositions/` |
+| L3 | `src/features/<feature>/components/`; `src/components/common/` if used by several features | `src/l3-components/` |
+| L4 | `src/features/<feature>/`, `src/routes/` | `src/l4-features/` |
+| L5 | `src/app/` | `src/l5-shell/` and the Expo routes in `src/app/` |
 | Services | `src/lib/`, `features/*/api.ts`, `frontend/shared/{api-client,i18n,schemas}` | same shared packages plus native adapters |
 
-If a path above does not match the repository, use the real path and correct this table in the same PR.
+The Android folders exist on the unmerged A1.03 branch (`a1/a1.03-discover-activity`); `main` still has the A1.02 layout (`src/features/`). If a path above does not match the repository, use the real path and correct this table in the same PR.
 
 Enforcement: Android uses the ESLint layer rule from A1.03. On web, add an equivalent import rule on the existing folders. Do not move web files only to match layer names.
 
@@ -475,8 +476,8 @@ Removed from the earlier list, do not build: BadgeWall, ReliabilityCard, HostMet
 |---|---|
 | ActivityCard | Generated cover with category label, `date · start`, title (2 lines), area name, level, `6/8`, price or Free. Never the address, participant names or avatars. The whole card is one link; there is no Join button on it. |
 | ActivityCover | Built from the category colour pair and icon. No photos. |
-| LevelBadge | All levels, Beginner, Intermediate, Advanced. Text always visible. Hidden for categories that do not ask for a level. |
-| LevelPicker | Shown before joining or entering the waitlist when the category asks for a level. Pre-filled with the last choice in that category, visible and editable. A mismatch shows a note and does not block joining. Only the user and the host see it. |
+| LevelBadge | **Approved, not built** (ADR 0026, PR 6). All levels, Beginner, Intermediate, Advanced. Text always visible. Hidden for categories that do not ask for a level. |
+| LevelPicker | **Approved, not built** (ADR 0026, PR 6). Shown before joining or entering the waitlist when the category asks for a level. Pre-filled with the last choice in that category, visible and editable. A mismatch shows a note and does not block joining. Only the user and the host see it. |
 | ParticipantRoster | Members only. Non-members see counts only (INV-20). |
 | MessageBubble | Plain text only (INV-22). Own messages use `primary`. Sender name and avatar appear once per group of consecutive messages. States: sending, sent, failed with Retry. |
 | ChatComposer | M3 pill, grows up to 5 lines [P]. Enter sends and Shift+Enter adds a line on desktop. On phone, Enter adds a line and the button sends. Enter during IME composition never sends. Plus menu: poll, gear. |
@@ -484,11 +485,11 @@ Removed from the earlier list, do not build: BadgeWall, ReliabilityCard, HostMet
 | GearItem | Shared item: one claimant (INV-28), states open, claiming, claimed by you, claimed by someone else. Private items are visible only to their owner. |
 | HostCard | Respects host visibility. A private host shows the placeholder to people outside the activity. |
 | PriceSelector | Free or a price. The price is information only. The app never collects or tracks payment. |
-| ActivityStats | Heatmap and radar with a text alternative. Attendance rate is not shown (D-09). |
+| ActivityStats | **Approved, not built** (PR 5; today a Stats tab with four radar axes). Heatmap (20 weeks) and radar are always shown, including with no data. Empty heatmap: the full grid in the lowest shade. Empty radar: the grid and all 12 category axes with no shape. Below them: "Your activity will show up here." Both count host-confirmed attendance only, and a short note says so. The radar scale has a minimum maximum of 5. On narrow screens the radar uses category icons, with names and counts listed below. Both have a text alternative. Loading shows a skeleton; failure shows Retry. The owner's own attendance rate is a separate card, visible only to them (D-09). It is never shown to anyone else. |
 
 ### 7.3 Categories
 
-Labels come from i18n, order from the API. Icons are [P]; confirm each name exists in the installed icon version.
+**Approved, not built** (ADR 0026, PR 5). Labels come from i18n, order from the API. Icons are [P]; confirm each name exists in the installed icon version.
 
 | Category | Icon | Asks for level |
 |---|---|---|
@@ -709,6 +710,7 @@ GatherX has no chat assistant and generates no text. These rules cover recommend
 | Diff review (差异审阅) | After "Shuffle again", show who moved. | WHEN T-W8.04 |
 | Autonomy (自主性调节) | The host can move people by hand, and the system does not override it. | WHEN T-W8.04 |
 | Trust calibration (信任校准) | Say why an activity is suggested only when the reason is true and comes from the API. Never show a no-show probability or risk (INV-13). | MUST |
+| Shortfall warning (人数不足提示) | Only the host sees it, for the whole activity, in words only, never as a percentage. It is not shown when so few people have joined that it would point to one person; the T-W8.02 plan proposes the threshold (INV-13). | WHEN T-W8.02 |
 | Ghost text (幽灵文本) | Not used. | NO |
 
 ---
@@ -724,7 +726,7 @@ GatherX has no chat assistant and generates no text. These rules cover recommend
 | Persistent local state | Theme, language, drafts, reading position | Local storage on web, native storage on Android |
 
 - Never copy server data into component state or a global store.
-- No global UI store library is needed.
+- The web needs no global UI store library; PR 3 removes zustand from the web. Android keeps its current zustand uses until U4 checks whether they can go.
 - Live events update or invalidate the query cache. REST remains the source of truth.
 - Clear all user data from cache and storage on sign-out. Tokens are never in web storage.
 - Never show membership, gear ownership or message delivery before the server confirms it.
@@ -746,7 +748,7 @@ GatherX has no chat assistant and generates no text. These rules cover recommend
 | Calendar | Month grid, Monday first, plus agenda. Today button. Joined and hosting are told apart by label or icon as well as shade. |
 | Notifications | Unread first or filtered, mark all read, each item opens its target. No archive for now. |
 | History | Grouped by month, filters, "Host again" opens a new draft with no date and no guests. |
-| Profile | Own view and public preview. Follow the visibility setting. Private and missing profiles show the same 404. |
+| Profile | Own view and public preview. Follow the visibility setting. Private and missing profiles show the same 404. Header, then ActivityStats (heatmap and radar side by side on desktop, stacked on phone), then Groups and History. There is no Stats tab; an old `?tab=stats` link still opens the profile normally. |
 | Settings | Section list left, content right; on phone, list then section. Uses ListGroup. |
 
 ### 11.1 Example: how the activity page is composed
@@ -777,7 +779,7 @@ If focus, glass or motion is wrong here, fix the layer that owns it. Do not patc
 - Raised or circular Create button
 - Photos as covers or sign-in art, chat image upload
 - Address, meeting details, member names or avatars shown to non-members
-- Public attendance rate, reliability score, no-show probability or risk
+- Anyone's attendance rate shown to another person (the owner's own rate is a separate card visible only to them, D-09), a reliability score, or an individual no-show probability or risk
 - Achievement badges
 - Organiser, researcher or admin UI, or labels that suggest different account types
 - Payment, payment status or money tracking
@@ -818,15 +820,15 @@ If focus, glass or motion is wrong here, fix the layer that owns it. Do not patc
 
 ## 14. Rollout
 
-Start after the role, badge, category and level PRs, so pages are not restyled twice. One PR at a time.
+Start after the role, badge, category and level PRs (PR 3 to PR 6), so pages are not restyled twice. One PR at a time. Order (owner, 2026-12-22, D-31): U0, U1, U2, then T-W8.04, T-W8.01 and T-W8.02, then U3, then U4.
 
 | Step | Scope | Output |
 |---|---|---|
 | U0 | Gap report, no code | A table: rule, current state, file, proposed change, size. Lists every token whose value would change, with old and new value |
 | U1 | L0 | Tokens, tests, `/dev/ui` before and after, owner approves the look |
 | U2 | L1 and L2 | Fix gaps in shared controls and overlays, web layer import rule |
-| U3 | L5 and web pages | Shell, then one page group per PR: Home and Explore, Activity and Create, Chat, the rest |
-| U4 | Android | Resume A1.03 with the same tokens and contracts |
+| U3 | L5 and web pages | After T-W8.04, T-W8.01 and T-W8.02. Shell, then one page group per PR: Home and Explore, Activity and Create, Chat, the rest |
+| U4 | Android | A1.03 to A1.08 with the same tokens and contracts. The screens already built in A1.01 to A1.03 are checked and corrected against this file too, not only new screens |
 
 Rules for the rollout:
 

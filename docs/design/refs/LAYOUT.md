@@ -1,57 +1,58 @@
-# GatherX web layout reference (approved sample)
+# GatherX layout reference
 
-Source: the owner's approved design canvas "GatherX Web 界面 Sample" (Dec 2026).
-The sample is one exported file, `GatherX Web 界面 Sample.html`, holding all the artboards
-(Login, For You, Explore, Sidebar, Create, Chat, Calendar, Profile, Notifications, History,
-Settings). Open it directly in a browser; read it for structure, spacing and content order.
+Page structure for the web app and the Android app: what is on each page and in which order.
+Visual rules (colour, type, spacing, materials, motion) are only in `docs/design/ui-spec.md`; this
+file holds no visual values. Precedence: ui-spec.md section 0.3.
 
 ## What is binding
 
 - **Layout and information structure: binding.** Build every page on this layout.
   Improving or polishing it is welcome; changing its structure needs owner approval.
-- **Colours: not binding.** Colours come from `docs/design/ui-spec.md` (the four
-  references: Apple Liquid Glass, X, Telegram, shadcn/ui) and `tokens.css`.
-  Ignore the hex values in these files.
-- **Sample content is placeholder.** Activity names, counts, prices and categories
-  are made up. Real categories come from `GET /categories`. "LAN party" was dropped.
-- **Not yet built backend features stay hidden** (for example "Continue with Google"
-  until T-W7.06). Do not draw controls that do nothing.
+- **Sample content is placeholder.** Real categories come from `GET /categories`.
+- **Unfinished features stay hidden** (ui-spec.md section 8.3). Decided features that are not in
+  the code yet are tagged **Approved, not built**, with the PR or task that builds them.
+- The original sample canvas and `glass-list.png` were removed on 2026-12-22; this file and
+  ui-spec.md replace them.
 
-## Shell (Sidebar artboard), desktop >= 1280 px
+## Web app
 
-X-style left sidebar, ~260 px:
-1. The text wordmark "GatherX" at top (no icon, never translated; D-14).
-2. Nav, 8 items, pill-shaped rows, active row bold with a light fill, unread badges:
-   For You, Explore, Notifications, Chat, History, Calendar, Profile, Settings.
-3. "Create" primary pill button under the nav.
-4. Account card pinned at the bottom (avatar, name, @username), links to Profile.
+### Shell
 
-Tablet and phone are not drawn in the sample. Proposed mapping (owner to confirm):
-768-1279 px icon rail with the same 8 items; < 768 px bottom bar with 5 items
-(For You, Explore, Create, Chat, Notifications) and the rest from the avatar menu.
+Desktop, 1280 px and wider: left sidebar.
+1. The text wordmark "GatherX" at the top, with no logo mark (ui-spec.md section 0.5; D-14).
+2. Navigation, 8 items, with unread markers: For You, Explore, Notifications, Chat, History,
+   Calendar, Profile, Settings.
+3. Create, a normal navigation item under the list (ui-spec.md section 2).
+4. The account card at the bottom (avatar, name, @username) opens the account menu: Profile,
+   Hosted (opens History on its Hosting tab), Sign out.
 
-## Pages
+768 to 1279 px: an icon rail with the same items. Below 768 px: a top bar with the account
+drawer and the wordmark, and a bottom bar with For You, Explore, Create, Chat, Notifications
+(ui-spec.md section 2). The drawer holds Hosted, Profile, History, Calendar, Settings and Sign out.
+A chat room on a phone hides both bars. A right rail appears on some pages from 1280 px.
 
-| Artboard | Route | Layout |
+### Pages
+
+| Page | Route | Layout |
 |---|---|---|
-| Login | `/login` | Two columns: left dark brand panel (wordmark, headline, one-line pitch, category chips, location line); right sign-in form (email or username, password, forgot password, Sign in pill, create account link). Floating "Get the app" card with QR code, bottom right. Phone: single column, form first, QR replaced by a download link. |
-| Home | `/` For You | Main column: search pill + region chip on one row; tabs under it; sections of activity cards in a grid (cover with category, price tag, slots and time; title; date) with "See all". Right rail (~300-340 px): "Your next games" card, "Short a player?" create prompt. |
-| Explore | `/explore` | Categories with pinned three + "+"; list of activities for the chosen category and area. |
-| Create | `/create` | Form as a dialog over the page, with a side panel (preview or summary). Location = area, venue name, address only. |
-| Chat | `/chat` | Three columns, Telegram-like: chat list, conversation, group info panel. |
-| Calendar | `/calendar` | Month grid main; side panel with the selected activity and reminders. |
-| Notifications | `/notifications` | Single list. |
-| History | `/history` | Grouped by month. |
-| Profile | `/u/:username` | Header (avatar, name), current groups, history, 20-week activity heatmap, "what they play" radar; edit profile dialog on own profile. |
-| Settings | `/settings` | Section nav on the left: Account, Dashboard, Appearance, Security and privacy, Language. |
+| Sign in | `/login` | Two columns: brand panel (wordmark, headline, one-line pitch, category chips, location line); sign-in form (email or username, password, forgot password, Sign in, create account link). "Get the app" card with a QR code. Phone: form first, download link instead of the QR code. |
+| Sign up, verify email, forgot and reset password | `/signup`, `/verify-email`, `/forgot-password`, `/reset-password` | The sign-in layout with one form each. |
+| Onboarding | `/onboarding` | Username, home area, then 1 to 5 interests. No level question (ADR 0026; today the web still asks a level per interest until PR 6). |
+| For You | `/` | Search pill and area chip on one row; tabs For You, Nearby, This weekend, Free; sections of activity cards with "See all". Right rail: the next activity and a "Short a player?" create prompt. |
+| Explore | `/explore` | Pinned categories (three) with `+` to edit and reorder; filters (when, price, area) as pills; result count; card grid. |
+| Search | `/search` | Search field, the same filters and results as Explore. |
+| Activity | `/a/:slug` | Cover with title and date; time, seats, price and level; description; host; gear preview; members if allowed; action panel (right column on desktop, sticky bar on phone). Signed-out visitors get the share preview instead. Teams entry for the host and members: **Approved, not built** (T-W8.04). |
+| Manage activity | `/a/:slug/manage` | Opened by the host: edit, cancel, members, attendance, invites. Shortfall warning in words: **Approved, not built** (T-W8.02). |
+| Create | `/create` | Three numbered sections (idea; time and place; spots and fee) with a live preview beside the form on desktop; review before publishing. Location = area, venue name and address only. |
+| Chat | `/chat/:slug?` | Desktop: chat list, conversation, details panel (overview, members, gear, leave). Phone: list, then the conversation with Back. |
+| Notifications | `/notifications` | Filters, then one list. |
+| Calendar | `/calendar` | Month grid with an agenda for the selected day; reminders and `.ics`. |
+| History | `/history` | Participation and Hosting tabs (`/hosted` redirects to the Hosting tab), grouped by month, with join again and host again. |
+| Profile | `/u/:username` | Header (avatar, name, bio); then the heatmap (20 weeks) and the category radar, side by side on desktop and stacked on phone, always shown, also with no data; then Groups (own profile only) and History. The owner also sees their own attendance rate card. Edit profile opens a dialog on the own profile. **Approved, not built** (PR 5): today the charts sit in a Stats tab. Signed-out visitors see the public layout when the profile is public. |
+| Settings | `/settings/:section?` | Section list on the left: Account, Appearance, Privacy, Language, Notifications. Phone: the list, then one section. |
 
-## Other references in this folder
+Developer pages, not for users: `/status`, `/dev/ui`.
 
-Same rules: structure is binding, colours and content are not.
-
-| File | Shows | Used by |
-|---|---|---|
-| `glass-list.png` | Grouped list in glass: leading icon, label, trailing value and chevron; separators start at the label | `ListGroup` / `ListRow` (T-W1.09) |
 ## Android app
 
 Same features, data, wording and states as the web, arranged for a phone. Visual rules are in
@@ -71,26 +72,30 @@ Same features, data, wording and states as the web, arranged for a phone. Visual
 | Screen | Layout, top to bottom |
 |---|---|
 | Sign in, register, reset password | Full screen, no status bar. Wordmark, form, main button, secondary links |
-| Onboarding | One step per screen: region, then interests |
+| Onboarding | One step per screen: username, then region, then interests |
 | Home | Wordmark and avatar; fixed glass tabs (For You, pinned categories, `+`); vertical activity list |
 | Explore | Fixed search field and filter button; selected filters; result count; activity list. Filters open in a sheet |
 | Activity | Cover with title and date; time, seats, price, level; description; host; gear preview; members if allowed. Fixed action bar at the bottom, one state at a time |
-| Join | Level sheet when the category asks for a level, then the result on the activity screen |
+| Join | Level sheet when the category asks for a level, then the result on the activity screen. **Approved, not built** (ADR 0026, PR 6) |
 | Create, edit | Full screen, three steps: idea; time and place; spots and fee. Preview before publishing |
-| Manage activity | Opened from the activity by its host: edit, cancel, share, members, attendance |
-| Teams | Opened from the activity: teams as stacked groups. The host can generate, adjust and confirm |
+| Manage activity | Opened from the activity by its host: edit, cancel, share, members, attendance, invites |
+| Teams | Opened from the activity: teams as stacked groups. The host can generate, adjust and confirm. **Approved, not built** (T-W8.04) |
 | Chat list | Rows with activity, last message, time and unread count. Waitlisted activities appear locked |
 | Conversation | Header with activity and date; messages; composer above the keyboard. Plus menu for poll and gear |
 | Chat details | Full screen from the header: overview, members, gear, mute, leave |
 | Notifications | Filters, then a list. Each item opens its target |
 | Calendar | Month at the top, agenda for the selected day below |
 | History | Joined and Hosted tabs, grouped by month, with join again and host again |
-| Profile | Header, then groups, history and activity charts. Edit opens a full screen |
+| Profile | Header, then the heatmap and the category radar (stacked, always shown), then groups and history. The owner also sees their own attendance rate card. Edit opens a full screen |
 | Settings | Grouped list, then one screen per section |
 
 ### Differences from the web
 
 - Android only: push notifications, splash screen, drawer.
-- Web only: download QR card, keyboard shortcuts, share preview page.
+- Web only: download QR card, keyboard shortcuts, the share preview page and the public profile
+  for signed-out visitors, the separate `/search` page (Android searches in Explore), and the
+  developer pages `/status` and `/dev/ui`.
 - Nearby, This weekend and Free are filters in Explore, not Home tabs.
+- Pinned categories are Home tabs on Android; on the web they are on Explore.
+- Create is three steps on Android and one page with three sections on the web.
 - Any other difference needs the owner's approval and a reason in the parity table.
