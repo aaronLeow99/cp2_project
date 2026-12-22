@@ -70,6 +70,8 @@ const labels = async (page: Page, activityId: string) =>
     ({ label, source, label_version }) => [label, source, label_version],
   );
 const drain = () => fixture(["drain-outbox"]);
+const badgeEvents = () =>
+  fixtureData<Record<string, number>>(["events", "attendance.verified", "badge.awarded"]);
 
 test("host verification and its correction send no notice and no email", async ({
   cast,
@@ -124,6 +126,7 @@ test("host verification and its correction send no notice and no email", async (
   expect(await labels(host, activity.id)).toEqual([["no_show", "organiser", 2]]);
 
   // No badges (ADR 0026): verifying queues nothing for the member to hear about.
+  expect(await badgeEvents()).toEqual({ "attendance.verified": 0, "badge.awarded": 0 });
   await drain();
   await fixture(["drain-notifications"]);
   expect((await inbox(member)).items.map(({ id }) => id)).toEqual(before.items.map(({ id }) => id));
