@@ -30,7 +30,6 @@ def preview(session: Session, slug: str) -> SharePreview | None:
             category_code=activity.category_code,
             category_name=activity.category_name,
             category_icon=activity.category_icon,
-            cover_color_key=activity.cover_color_key,
             area_name=activity.area_name,
         )
 

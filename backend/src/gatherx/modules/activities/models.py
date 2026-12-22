@@ -35,11 +35,11 @@ class Category(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(32), unique=True)
     name: Mapped[str] = mapped_column(String(100))
-    is_team_based: Mapped[bool] = mapped_column(Boolean)
     is_outdoor: Mapped[bool] = mapped_column(Boolean)
     is_pilot: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Whether a participant gives their own level when joining (ADR 0026, ui-spec 7.3).
+    asks_level: Mapped[bool] = mapped_column(Boolean, server_default="false")
     icon: Mapped[str] = mapped_column(String(32), server_default="circle")
-    cover_color_key: Mapped[str] = mapped_column(String(16), server_default="slate")
     sort_order: Mapped[int] = mapped_column(server_default="0")
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
 

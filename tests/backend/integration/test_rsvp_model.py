@@ -31,7 +31,7 @@ type Schedule = tuple[Session, list[Activity], list[User]]
 @pytest.fixture
 def schedule() -> Iterator[Schedule]:
     with Session(get_engine()) as session:
-        category = session.scalars(select(Category).where(Category.code == "futsal")).one()
+        category = session.scalars(select(Category).where(Category.code == "sports")).one()
         users = [
             User(
                 id=uuid4(),

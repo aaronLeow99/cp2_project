@@ -333,7 +333,7 @@ def search_activities(
 
 def public_share_fields(
     session: Session, slug: str, now: datetime
-) -> tuple[UUID, str, str, Range[datetime], int, str, int, str, str, str, str, UUID] | None:
+) -> tuple[UUID, str, str, Range[datetime], int, str, int, str, str, str, UUID] | None:
     """Scalar fields for share previews, with a deliberately limited projection (INV-20)."""
     query = (
         select(
@@ -347,7 +347,6 @@ def public_share_fields(
             Category.code,
             Category.name,
             Category.icon,
-            Category.cover_color_key,
             Venue.area_id,
         )
         .join(Category, Activity.category_id == Category.id)

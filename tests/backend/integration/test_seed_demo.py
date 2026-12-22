@@ -131,8 +131,15 @@ def test_seed_writes_realistic_rows_without_side_effects_and_reruns_cleanly(
     assert all(re.fullmatch(r"[0-9A-Za-z]{10}", row["public_slug"]) for row in rows)
     tomorrow = datetime(2026, 12, 12, tzinfo=UTC) - timedelta(hours=8)
     assert all(tomorrow <= row["starts"] < tomorrow + timedelta(days=22) for row in rows)
-    pilot = sum(row["code"] in {"badminton", "futsal", "board-games"} for row in rows)
-    assert pilot / len(rows) > 0.45
+    pilot = sum(row["code"] in {"sports", "tabletop-games"} for row in rows)
+    assert pilot / len(rows) > 0.6
+    assert {row["code"] for row in rows} <= {
+        "sports",
+        "tabletop-games",
+        "outdoor-adventure",
+        "fitness-wellness",
+        "music-performance",
+    }
     assert {row["fee_minor_units"] for row in rows} & {0}
     owner_bookings = conn.execute(
         text("SELECT count(*) FROM rsvps WHERE user_id = :id AND status = 'confirmed'"),

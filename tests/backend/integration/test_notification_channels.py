@@ -142,7 +142,7 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> Iterator[Setup]:
                     for id_ in (guest, host)
                 ]
             )
-            category = session.scalars(select(Category.id).where(Category.code == "futsal")).one()
+            category = session.scalars(select(Category.id).where(Category.code == "sports")).one()
             area = session.scalars(
                 select(Region.id).where(Region.code == "my-kl-city-centre")
             ).one()
@@ -726,7 +726,7 @@ def _old_rows(setup: Setup, ended_days_ago: int) -> UUID:
     """An activity that ended `ended_days_ago` days ago, with one row per user and channel."""
     activity = uuid4()
     end = NOW - timedelta(days=ended_days_ago)
-    category = setup.db.scalar(text("SELECT id FROM categories WHERE code = 'futsal'"))
+    category = setup.db.scalar(text("SELECT id FROM categories WHERE code = 'sports'"))
     venue = setup.db.scalar(
         text("SELECT venue_id FROM activities WHERE id = :id"), {"id": setup.activity}
     )

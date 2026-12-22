@@ -1042,7 +1042,7 @@ export interface paths {
         };
         /**
          * Get Stats
-         * @description 52-week heatmap and category mix from verified attendance; the show-up rate for the owner.
+         * @description 20-week heatmap and category mix from host-confirmed attendance; the owner's show-up rate.
          */
         get: operations["get_stats_api_v1_users__username__stats_get"];
         put?: never;
@@ -1485,10 +1485,13 @@ export interface components {
          * @description `name` is the English fallback; clients show the i18n name for `code`.
          */
         CategoryView: {
+            /**
+             * Asks Level
+             * @description Whether a participant gives their own level when joining or entering the waitlist (ADR 0026). It never changes the activity's own level.
+             */
+            asks_level: boolean;
             /** Code */
             code: string;
-            /** Cover Color Key */
-            cover_color_key: string;
             /** Icon */
             icon: string;
             /**
@@ -1500,8 +1503,6 @@ export interface components {
             is_outdoor: boolean;
             /** Is Pilot */
             is_pilot: boolean;
-            /** Is Team Based */
-            is_team_based: boolean;
             /** Name */
             name: string;
             /** Sort Order */
@@ -2469,8 +2470,6 @@ export interface components {
             category_icon: string;
             /** Category Name */
             category_name: string;
-            /** Cover Color Key */
-            cover_color_key: string;
             /** Currency */
             currency: string;
             /**

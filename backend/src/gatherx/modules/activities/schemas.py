@@ -39,11 +39,13 @@ class CategoryView(BaseModel):
     id: UUID
     code: str
     name: str
-    is_team_based: bool
     is_outdoor: bool
     is_pilot: bool
+    asks_level: bool = Field(
+        description="Whether a participant gives their own level when joining or entering the "
+        "waitlist (ADR 0026). It never changes the activity's own level."
+    )
     icon: str
-    cover_color_key: str
     sort_order: int
 
 

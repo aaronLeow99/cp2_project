@@ -25,10 +25,25 @@ pytestmark = [
         reason="Set GATHERX_RUN_INTEGRATION=1 with a migrated PostgreSQL database",
     ),
 ]
-ORIGINAL_CATEGORIES = {
-    "futsal": "498d10d3-df01-4dec-a2bc-2c181696f57c",
-    "badminton": "c619b919-e3e0-4168-b1d6-a2361830a622",
-    "board-games": "780a5b6b-4ec2-43e2-bd2c-ccd937ca8cb0",
+# Migration 0036 (ADR 0026): the pilot categories and their fixed ids.
+PILOT_CATEGORIES = {
+    "sports": "6a1f6a4b-f2aa-4712-8d23-d405e03c7266",
+    "tabletop-games": "3a1bae8a-1a2d-4098-93e9-a24e0de77ed6",
+}
+# The twelve in API order, and whether each asks for the participant's level (ui-spec 7.3).
+ASKS_LEVEL = {
+    "sports": True,
+    "tabletop-games": True,
+    "video-games": True,
+    "outdoor-adventure": True,
+    "fitness-wellness": True,
+    "music-performance": True,
+    "arts-crafts": True,
+    "food-drink": False,
+    "learning-workshops": True,
+    "social-meetups": False,
+    "volunteering": False,
+    "culture-trips": False,
 }
 START = datetime(2041, 3, 1, 10, tzinfo=UTC)
 
@@ -60,7 +75,7 @@ def test_regions_are_public_seeded_and_hide_centroids() -> None:
     assert {"my-kl-bangsar", "my-sgr-petaling-jaya"} <= codes
 
 
-def test_categories_are_public_active_ordered_and_keep_pilot_ids() -> None:
+def test_categories_are_the_twelve_broad_ones_public_and_ordered() -> None:
     response = TestClient(app).get("/api/v1/categories")
 
     assert response.status_code == 200
@@ -68,13 +83,12 @@ def test_categories_are_public_active_ordered_and_keep_pilot_ids() -> None:
     items = response.json()["items"]
     assert len(items) == 12
     assert [item["sort_order"] for item in items] == sorted(item["sort_order"] for item in items)
-    assert {item["code"]: item["id"] for item in items if item["is_pilot"]} == ORIGINAL_CATEGORIES
+    assert {item["code"]: item["id"] for item in items if item["is_pilot"]} == PILOT_CATEGORIES
     assert all(re.fullmatch(r"[a-z]+(-[a-z]+)*", item["code"]) for item in items)
-    assert [item["code"] for item in items[:3]] == [
-        "futsal",
-        "badminton",
-        "board-games",
-    ]
+    assert {item["code"]: item["asks_level"] for item in items} == ASKS_LEVEL
+    assert [item["code"] for item in items] == list(ASKS_LEVEL)
+    assert [item["code"] for item in items if item["is_outdoor"]] == ["outdoor-adventure"]
+    assert {"cover_color_key", "is_team_based"}.isdisjoint(items[0])
 
 
 def test_venue_area_is_required_location_optional_and_names_unique_per_creator_area(
@@ -153,7 +167,7 @@ def test_api_venue_gets_nearest_area_and_reuses_same_name_in_area(
 
     def draft(venue_name: str) -> dict[str, object]:
         return {
-            "category_id": ORIGINAL_CATEGORIES["badminton"],
+            "category_id": PILOT_CATEGORIES["sports"],
             "title": "Morning badminton",
             "starts_at": START.isoformat(),
             "ends_at": (START + timedelta(hours=2)).isoformat(),

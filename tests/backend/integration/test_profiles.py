@@ -37,8 +37,8 @@ pytestmark = [
         reason="Set GATHERX_RUN_INTEGRATION=1 with a migrated PostgreSQL database",
     ),
 ]
-BADMINTON = UUID("c619b919-e3e0-4168-b1d6-a2361830a622")
-FUTSAL = UUID("498d10d3-df01-4dec-a2bc-2c181696f57c")
+TABLETOP_GAMES = UUID("3a1bae8a-1a2d-4098-93e9-a24e0de77ed6")
+SPORTS = UUID("6a1f6a4b-f2aa-4712-8d23-d405e03c7266")
 # Every activity gets its own day, so one user's bookings never overlap.
 SOON = datetime.now(UTC).replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(days=30)
 HIDDEN = {"error": {"code": "PROFILE_NOT_FOUND", "message": "Profile not found"}}
@@ -99,7 +99,7 @@ class World:
         days_ago: int | None = None,
         start: datetime | None = None,
         title: str = "Weeknight doubles",
-        category: UUID = BADMINTON,
+        category: UUID = TABLETOP_GAMES,
         visibility: str = "public",
         status: str = "published",
     ) -> Activity:
@@ -359,11 +359,13 @@ def test_stats_count_only_verified_attendance_by_malaysia_day(world: World) -> N
     host, _ = world.user()
     # 17:30 UTC on a past day is 01:30 the next day in Malaysia.
     base = datetime.now(UTC).replace(hour=17, minute=30, second=0, microsecond=0)
-    late = world.activity(host, start=base - timedelta(days=20), category=FUTSAL)
-    other = world.activity(host, start=base - timedelta(days=21, hours=9), category=BADMINTON)
-    world.book(late, owner, label="attended", source="checkin")
+    late = world.activity(host, start=base - timedelta(days=20), category=SPORTS)
+    other = world.activity(host, start=base - timedelta(days=21, hours=9), category=TABLETOP_GAMES)
+    world.book(late, owner, label="attended")
     world.book(other, owner, label="attended")
-    # None of these count: no label, a timeout, an absence, and an attendance nobody verified.
+    # None of these count: no label, a timeout, an absence, an attendance nobody verified, and
+    # one only the check-in recorded (the charts count what the host confirmed, PR 5).
+    world.book(world.activity(host, days_ago=34), owner, label="attended", source="checkin")
     world.book(world.activity(host, days_ago=30), owner)
     world.book(world.activity(host, days_ago=31), owner, label="unknown", source="timeout")
     world.book(world.activity(host, days_ago=32), owner, label="no_show")
@@ -376,7 +378,7 @@ def test_stats_count_only_verified_attendance_by_malaysia_day(world: World) -> N
     days = {entry["date"]: entry["count"] for entry in stats["heatmap"]}  # type: ignore[attr-defined]
     assert days[malaysia.date().isoformat()] == 1
     assert sum(days.values()) == 2
-    assert {c["category_id"] for c in stats["categories"]} == {str(FUTSAL), str(BADMINTON)}  # type: ignore[attr-defined]
+    assert {c["category_id"] for c in stats["categories"]} == {str(SPORTS), str(TABLETOP_GAMES)}  # type: ignore[attr-defined]
     assert all(date.fromisoformat(day) for day in days)
 
 
@@ -386,9 +388,9 @@ def test_nonpublic_attendance_is_counted_only_for_the_owner(world: World) -> Non
     stranger, _ = world.user()
     host, _ = world.user()
     unlisted = world.activity(host, days_ago=5, visibility="unlisted")
-    invite_only = world.activity(host, days_ago=6, category=FUTSAL, visibility="invite_only")
+    invite_only = world.activity(host, days_ago=6, category=SPORTS, visibility="invite_only")
     world.book(unlisted, owner, label="attended")
-    world.book(invite_only, owner, label="attended", source="checkin")
+    world.book(invite_only, owner, label="attended")
     world.book(unlisted, member)
 
     profile = f"/users/{name}"
@@ -404,8 +406,8 @@ def test_nonpublic_attendance_is_counted_only_for_the_owner(world: World) -> Non
     assert isinstance(heatmap, list)
     assert [day["count"] for day in heatmap] == [1, 1]
     assert own["categories"] == [
-        {"category_id": str(FUTSAL), "count": 1},
-        {"category_id": str(BADMINTON), "count": 1},
+        {"category_id": str(TABLETOP_GAMES), "count": 1},
+        {"category_id": str(SPORTS), "count": 1},
     ]
 
 
@@ -414,9 +416,9 @@ def test_others_stats_count_only_public_ended_verified_attendance(world: World) 
     viewer, _ = world.user()
     host, _ = world.user()
     ended = world.activity(host, days_ago=5, status="completed")
-    ongoing = world.activity(host, start=datetime.now(UTC) - timedelta(hours=1), category=FUTSAL)
-    unverified = world.activity(host, days_ago=6, category=FUTSAL)
-    cancelled = world.activity(host, days_ago=7, category=FUTSAL, status="cancelled")
+    ongoing = world.activity(host, start=datetime.now(UTC) - timedelta(hours=1), category=SPORTS)
+    unverified = world.activity(host, days_ago=6, category=SPORTS)
+    cancelled = world.activity(host, days_ago=7, category=SPORTS, status="cancelled")
     world.book(ended, owner, label="attended")
     world.book(ongoing, owner, label="attended")
     world.book(unverified, owner, label="attended", source="system")
@@ -427,7 +429,7 @@ def test_others_stats_count_only_public_ended_verified_attendance(world: World) 
     heatmap = stats["heatmap"]
     assert isinstance(heatmap, list)
     assert [day["count"] for day in heatmap] == [1]
-    assert stats["categories"] == [{"category_id": str(BADMINTON), "count": 1}]
+    assert stats["categories"] == [{"category_id": str(TABLETOP_GAMES), "count": 1}]
 
 
 def test_the_show_up_rate_is_for_the_owner_and_needs_three_verified_outcomes(

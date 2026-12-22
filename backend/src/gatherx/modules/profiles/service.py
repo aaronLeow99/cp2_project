@@ -32,7 +32,8 @@ from gatherx.modules.users.schemas import ProfileMediaKind, ProfileVisibility
 
 # Malaysia has no daylight saving: a fixed offset is the calendar day people see.
 _MYT = timezone(timedelta(hours=8))
-HEATMAP_DAYS = 52 * 7
+# The heatmap shows 20 weeks (ui-spec ActivityStats); the server sends no more than that.
+HEATMAP_DAYS = 20 * 7
 # The show-up rate stays hidden until it rests on this many verified outcomes (D-09).
 MIN_VERIFIED_FOR_RATE = 3
 DEFAULT_HISTORY_LIMIT = 20
@@ -141,7 +142,10 @@ def get_stats(session: Session, viewer: UUID | None, username: str) -> ProfileSt
         bookings = [b for b in rows if not b.is_organiser]
         labels = checkin.current_labels(session, {b.id for b in bookings})
         verified = [b for b in bookings if (label := labels.get(b.id)) and label.verified]
-        attended = [b for b in verified if labels[b.id].label == "attended"]
+        # The heatmap and the category radar count host-confirmed attendance only (ui-spec).
+        attended = [
+            b for b in verified if labels[b.id].label == "attended" and labels[b.id].host_confirmed
+        ]
         outcomes = (
             [b for b in verified if labels[b.id].label in ("attended", "no_show")] if own else []
         )

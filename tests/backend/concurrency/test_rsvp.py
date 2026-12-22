@@ -111,7 +111,7 @@ def _seed(
     secret = token_urlsafe(48)
     starts = datetime.now(UTC) + timedelta(days=1)
     with Session(get_engine()) as session, session.begin():
-        category = session.scalar(select(Category.id).where(Category.code == "futsal"))
+        category = session.scalar(select(Category.id).where(Category.code == "sports"))
         assert category is not None
         session.add(
             Venue(

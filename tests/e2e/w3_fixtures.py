@@ -264,7 +264,7 @@ def mailbox(recipient: str) -> list[dict[str, Any]]:
 
 
 def seed(session: Session, run: str, password: str) -> dict[str, str]:
-    category = session.scalars(select(Category.id).where(Category.code == "futsal")).one()
+    category = session.scalars(select(Category.id).where(Category.code == "sports")).one()
     area = session.scalars(select(Region.id).where(Region.code == "my-sgr-petaling-jaya")).one()
     password_hash = PasswordHash.recommended().hash(password)
     for actor, name in (

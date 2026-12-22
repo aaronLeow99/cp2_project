@@ -29,7 +29,7 @@ END = START + timedelta(hours=1)
 @pytest.fixture
 def scheduled_activity() -> Iterator[tuple[Session, Activity]]:
     with Session(get_engine()) as session:
-        category = session.scalars(select(Category).where(Category.code == "futsal")).one()
+        category = session.scalars(select(Category).where(Category.code == "sports")).one()
         organiser = User(
             id=uuid4(),
             email=f"{uuid4().hex}@example.com",

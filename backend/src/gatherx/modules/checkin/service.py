@@ -48,6 +48,7 @@ def current_labels(session: Session, booking_ids: set[UUID]) -> dict[UUID, Curre
         rsvp_id: CurrentLabel(
             label=cast(AttendanceStatus, row.label),
             verified=row.source in ("checkin", "organiser"),
+            host_confirmed=row.source == "organiser",
             verified_at=row.verified_at,
         )
         for rsvp_id, row in repository.latest_labels(session, booking_ids).items()

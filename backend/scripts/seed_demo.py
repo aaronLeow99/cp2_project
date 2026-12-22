@@ -97,7 +97,7 @@ AREAS = [
 ]
 
 # Place + facility type, never a business name; road-level addresses with no house number.
-# (name, address, area, categories)
+# (name, address, area, kinds of activity)
 VENUES = [
     (
         "SS3 community hall courts",
@@ -170,7 +170,7 @@ VENUES = [
 
 @dataclass(frozen=True)
 class Plan:
-    """How one category is usually played: titles, start hours, length, size, price."""
+    """How one kind of activity is usually played: titles, start hours, length, size, price."""
 
     titles: tuple[str, ...]
     hours: tuple[float, ...]
@@ -300,7 +300,22 @@ PLANS: dict[str, Plan] = {
         ("Friday karaoke night", "Karaoke after work"), (20.5,), (15, 20), 3, (6, 8), (2000,)
     ),
 }
-# Pilot categories appear about 60% of the time (system_design §1).
+# The broad category of each kind (ADR 0026; the same mapping as migration 0036).
+CATEGORY_OF = {
+    "badminton": "sports",
+    "futsal": "sports",
+    "basketball": "sports",
+    "volleyball": "sports",
+    "pickleball": "sports",
+    "table-tennis": "sports",
+    "football": "sports",
+    "board-games": "tabletop-games",
+    "mahjong": "tabletop-games",
+    "hiking": "outdoor-adventure",
+    "running": "fitness-wellness",
+    "karaoke": "music-performance",
+}
+# Kinds in the pilot categories (Sports, Tabletop Games) are most of the demo.
 WEIGHTS = {
     "badminton": 9,
     "futsal": 8,
@@ -486,7 +501,7 @@ def seed(session: Session, *, today: date, rng: Random, join_as: str | None = No
             plan = PLANS[code]
             hours = plan.weekend_hours if weekend else plan.hours
             places = [v for v in venues if code in v[2]]
-            if not hours or not places or code not in categories:
+            if not hours or not places or CATEGORY_OF[code] not in categories:
                 continue
             hour = rng.choice(hours)
             titles = [title for title in plan.titles if _fits(title, when, hour)]
@@ -503,7 +518,7 @@ def seed(session: Session, *, today: date, rng: Random, join_as: str | None = No
             activity = Activity(
                 id=uuid4(),
                 organiser_id=hosts[area],
-                category_id=categories[code],
+                category_id=categories[CATEGORY_OF[code]],
                 venue_id=venue_id,
                 title=rng.choice(titles),
                 description="",
