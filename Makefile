@@ -11,10 +11,12 @@ dev:
 	docker compose up -d --wait --build
 	$(UV_RUN) uvicorn gatherx.main:app --reload
 
-# test and lint cover backend and web; CI runs the backend targets in the foundation job and the
-# web checks in the web job.
+# test and lint cover backend, web and the app's node tests; CI runs the backend targets in the
+# foundation job, the app tests there only when the app or shared code changed, and the web checks
+# in the web job.
 test: test-backend
 	pnpm --filter web test
+	pnpm --filter mobile test
 
 test-backend:
 	$(UV_RUN) pytest -c backend/pyproject.toml tests/backend
@@ -25,6 +27,7 @@ lint: lint-backend
 
 lint-backend:
 	$(UV_RUN) ruff check --config backend/pyproject.toml backend database tests
+	$(UV_RUN) ruff format --check --config backend/pyproject.toml backend database tests
 	$(UV_RUN) mypy --config-file backend/pyproject.toml backend/src backend/scripts database tests
 	$(UV_RUN) lint-imports backend/pyproject.toml
 	pnpm --filter mobile typecheck

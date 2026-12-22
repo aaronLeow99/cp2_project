@@ -194,7 +194,7 @@ function ruffStaged() {
   const ruff = spawnSync(
     "uv",
     ["run", "--project", "backend", "--locked", "ruff", "check", "--config", "backend/pyproject.toml", ...files],
-    { cwd: root, stdio: "inherit", shell: process.platform === "win32" },
+    { cwd: root, stdio: "inherit" },
   );
   return ruff.status === 0 ? 0 : 1;
 }
