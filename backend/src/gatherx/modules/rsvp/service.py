@@ -910,11 +910,6 @@ class AttendanceBooking:
     user_id: UUID
 
 
-def activity_ids_of_bookings(session: Session, booking_ids: Select[tuple[UUID]]) -> list[UUID]:
-    """The activities that own these bookings (the badge backfill walks them)."""
-    return repository.activity_ids_of(session, booking_ids)
-
-
 def attendance_bookings(
     session: Session,
     activity_id: UUID,

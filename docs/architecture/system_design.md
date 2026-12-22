@@ -614,9 +614,11 @@ or cancellation (§15.4; ADR 0019).
 
 ### 6.12 Attendance badges: removed
 
-Removed by ADR 0026 (PR 4). Migration 0032 created `badge_attendance` and `user_badges`; PR 4 drops
-them with a new migration after a backup and a rehearsal on a copy. Host verification of attendance
-and the verification reminders (§7.3) stay.
+Removed by ADR 0026 (PR 4). Migration 0032 created `badge_attendance` and `user_badges`; migration
+0035 drops them and `notifications.badge_id`, and deletes the badge notices and the
+`attendance.verified` and `badge.awarded` outbox rows. Its downgrade restores the structure only;
+the data comes back only from a backup. Host verification of attendance and the verification
+reminders (§7.3) stay.
 
 ---
 
@@ -731,11 +733,9 @@ pre-start RSVP cancellations, unverified or unresolved records, and host seats.
 Other viewers receive no rate or underlying counts. Internal Bayesian reliability
 remains a separate measure (§12.3).
 
-Verified attendance (ADR 0011): when a verification call leaves no participant pending, `checkin`
-emits `attendance.verified` (activity, category, attended RSVPs with user ids; checked-in
-participants included, the host's own RSVP excluded). Each later correction emits it again.
-`finalise` (timeout) emits nothing. Its only consumer was badges; PR 4 removes the event if
-nothing else consumes it (ADR 0026).
+Verified attendance: host verification and its corrections change the attendance labels and emit
+no event. The `attendance.verified` event (ADR 0011) had only the badges as consumer and was
+removed with them (ADR 0026, PR 4).
 
 Verification reminders: at the activity's end the host gets an in-app notification to verify
 before the 24 h deadline (`verify_reminder`), and one more 4 h before the deadline if anyone is

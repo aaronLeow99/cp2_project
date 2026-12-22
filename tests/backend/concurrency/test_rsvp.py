@@ -799,7 +799,6 @@ def test_attendance_operations_serialize_on_activity(
                         activity_id,
                         host,
                         MarkRemainingPresent(action="mark_remaining_present", activity_version=1),
-                        "request-id",
                     )
                 elif operation == "cancel":
                     activities_service.transition_activity(

@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from gatherx.modules.activities import service as activities
 from gatherx.modules.activities.schemas import ActivityStatus, HistoryActivity
-from gatherx.modules.badges import service as badges
 from gatherx.modules.checkin import service as checkin
 from gatherx.modules.checkin.schemas import CurrentLabel
 from gatherx.modules.media import service as media
@@ -20,7 +19,6 @@ from gatherx.modules.profiles.schemas import (
     HistoryItem,
     HistoryOutcome,
     HistoryPage,
-    ProfileBadges,
     ProfileRelation,
     ProfileStats,
     ProfileView,
@@ -93,12 +91,6 @@ def get_profile(session: Session, viewer: UUID | None, username: str) -> Profile
             relation=relation,
             profile_visibility=subject.visibility if relation == ProfileRelation.SELF else None,
         )
-
-
-def get_badges(session: Session, viewer: UUID | None, username: str) -> ProfileBadges:
-    with session.begin():
-        subject, _ = _open(session, viewer, username)
-        return ProfileBadges(items=badges.earned_for_user(session, subject.id))
 
 
 def get_media(

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createQueryClient } from "../app/providers";
 import { sessionKeys } from "../features/auth/session-cache";
 import { attendanceDays } from "../features/profile/components/ProfileCharts";
@@ -62,16 +62,6 @@ function openProfile(account?: Profile, path = "/u/ada") {
 }
 
 describe("ProfileRoute", () => {
-  beforeEach(() => {
-    server.use(
-      http.get("*/api/v1/users/ada/badges", () =>
-        HttpResponse.json({
-          items: [{ badge_code: "attended_1", category_id: null }],
-        }),
-      ),
-    );
-  });
-
   it("shows history by default to signed-out visitors and never fetches personal data", async () => {
     const requests: string[] = [];
     server.use(
@@ -93,7 +83,6 @@ describe("ProfileRoute", () => {
     );
     openProfile();
     expect(await screen.findByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
-    expect(await screen.findByText("First verified attendance")).toBeVisible();
     expect(screen.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("tab", { name: "Groups" })).not.toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /Doubles/ })).toHaveAttribute(
@@ -113,11 +102,8 @@ describe("ProfileRoute", () => {
           ? new HttpResponse(null, { status: 404 })
           : HttpResponse.json({ ...ada, relation: "member" }),
       ),
-      http.get("*/api/v1/users/ada/history", () => HttpResponse.json(ok("Doubles"))),
-      http.get("*/api/v1/users/ada/badges", () =>
-        denied
-          ? new HttpResponse(null, { status: 404 })
-          : HttpResponse.json({ items: [{ badge_code: "attended_1", category_id: null }] }),
+      http.get("*/api/v1/users/ada/history", () =>
+        denied ? new HttpResponse(null, { status: 404 }) : HttpResponse.json(ok("Doubles")),
       ),
       http.get("*/api/v1/users/unknown", () => new HttpResponse(null, { status: 404 })),
       http.get("*/api/v1/users/me/settings", () =>
@@ -127,15 +113,13 @@ describe("ProfileRoute", () => {
     );
     const { client, router } = openProfile(me, "/u/ada?tab=groups");
     expect(await screen.findByRole("link", { name: /Doubles/ })).toBeVisible();
-    expect(await screen.findByText("First verified attendance")).toBeVisible();
     expect(screen.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("tab", { name: "Groups" })).not.toBeInTheDocument();
     denied = true;
-    await act(() => client.invalidateQueries({ queryKey: profileKeys(me.id, "ada").badges }));
+    await act(() => client.invalidateQueries({ queryKey: profileKeys(me.id, "ada").history }));
     expect(await screen.findByRole("heading", { name: "User not found" })).toBeVisible();
     expect(screen.queryByRole("link", { name: /Doubles/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Ada Lovelace" })).not.toBeInTheDocument();
-    expect(screen.queryByText("First verified attendance")).not.toBeInTheDocument();
     await act(() => router.navigate("/u/unknown"));
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "User not found" })).toBeVisible(),

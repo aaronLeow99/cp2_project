@@ -110,15 +110,6 @@ export function finish(item: Activity, ...options: string[]) {
   ]);
 }
 
-export function state(item: Activity) {
-  return fixtureData<{
-    events: { event_type: string; delivered: boolean; revision: string | null }[];
-    awards: { id: string; user: string; code: string; at: string }[];
-    ledger: { rsvp: string; user: string; category: string; revision: number; at: string }[];
-    notices: { user: string; channel: string; badge: string }[];
-  }>(["w6-badges", item.public_slug]);
-}
-
 /** Observe the actual socket upgrade before sending an event to the open page. */
 export async function watchInbox(page: Page) {
   const cdp = await page.context().newCDPSession(page);

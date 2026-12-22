@@ -25,7 +25,7 @@ Fees are shown as information only; GatherX processes no payments (D-10).
 
 | Client | For | Features |
 |---|---|---|
-| Web app (W0 to W6) | Participants, hosts | For You, Explore (pinned categories, area filter, search), activity page, create (slots, waitlist, visibility, fee as information), RSVP and waitlist offers, invitations, host management and attendance verification, group chat with polls, gear checklist, calendar, in-app and email notifications and reminders, profile with stats and attendance badges, share links, settings (account, appearance, privacy, language, notifications) |
+| Web app (W0 to W6) | Participants, hosts | For You, Explore (pinned categories, area filter, search), activity page, create (slots, waitlist, visibility, fee as information), RSVP and waitlist offers, invitations, host management and attendance verification, group chat with polls, gear checklist, calendar, in-app and email notifications and reminders, profile with stats, share links, settings (account, appearance, privacy, language, notifications) |
 
 **In progress**
 

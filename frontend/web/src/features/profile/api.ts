@@ -8,7 +8,6 @@ import { profileKeys } from "./keys";
 export type ProfileView = Schemas["ProfileView"];
 export type HistoryItem = Schemas["HistoryItem"];
 export type ProfileStats = Schemas["ProfileStats"];
-export type ProfileBadge = Schemas["EarnedBadge"];
 
 const VISIBLE_PAGE_OPTIONS = { refetchOnWindowFocus: "always", gcTime: 0 } as const;
 
@@ -71,24 +70,6 @@ export function useProfileStats(account: string | undefined, username: string, e
       if (response.status === 404) return null;
       if (!data) throw new AppError("profile:loadFailed");
       return data;
-    },
-  });
-}
-
-export function useProfileBadges(account: string | undefined, username: string, enabled: boolean) {
-  return useQuery({
-    ...VISIBLE_PAGE_OPTIONS,
-    queryKey: profileKeys(account, username).badges,
-    enabled,
-    queryFn: async ({ signal }): Promise<ProfileBadge[] | null> => {
-      const { data, response } = await api.GET("/api/v1/users/{username}/badges", {
-        params: { path: { username } },
-        cache: "no-store",
-        signal,
-      });
-      if (response.status === 404) return null;
-      if (!data) throw new AppError("badges:loadFailed");
-      return data.items;
     },
   });
 }

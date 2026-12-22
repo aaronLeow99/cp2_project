@@ -1013,26 +1013,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/{username}/badges": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Badges
-         * @description Earned attendance badges, subject to the owner's current profile visibility.
-         */
-        get: operations["get_badges_api_v1_users__username__badges_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/users/{username}/history": {
         parameters: {
             query?: never;
@@ -1638,16 +1618,6 @@ export interface components {
             id: string;
         };
         /**
-         * EarnedBadge
-         * @description A badge as a notice or a profile names it.
-         */
-        EarnedBadge: {
-            /** Badge Code */
-            badge_code: string;
-            /** Category Id */
-            category_id: string | null;
-        };
-        /**
          * EffectiveCategoryPrefs
          * @description The pins in effect, in display order (D-19).
          *
@@ -2010,22 +1980,11 @@ export interface components {
             title: string;
         };
         /**
-         * NotificationBadge
-         * @description The badge a `badge_awarded` row is about.
-         */
-        NotificationBadge: {
-            /** Category Id */
-            category_id: string | null;
-            /** Code */
-            code: string;
-        };
-        /**
          * NotificationItem
          * @description One in-app notification. The client writes the text from `kind` (rows store no text).
          */
         NotificationItem: {
             activity: components["schemas"]["NotificationActivity"];
-            badge?: components["schemas"]["NotificationBadge"] | null;
             /**
              * Created At
              * Format: date-time
@@ -2180,11 +2139,6 @@ export interface components {
             interests: components["schemas"]["Interest"][];
             /** Username */
             username: string | null;
-        };
-        /** ProfileBadges */
-        ProfileBadges: {
-            /** Items */
-            items: components["schemas"]["EarnedBadge"][];
         };
         /** ProfilePatch */
         ProfilePatch: {
@@ -7430,64 +7384,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileView"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    get_badges_api_v1_users__username__badges_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                username: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProfileBadges"];
                 };
             };
             /** @description Unauthorized */

@@ -27,7 +27,6 @@ def add(
     rsvp_version: int | None = None,
     schedule_version: int | None = None,
     reminder_offset_minutes: int | None = None,
-    badge_id: UUID | None = None,
 ) -> UUID | None:
     """Insert one notification row, idempotently by `key`; None if it already exists."""
     id_ = session.scalar(
@@ -40,7 +39,6 @@ def add(
             rsvp_version=rsvp_version,
             schedule_version=schedule_version,
             reminder_offset_minutes=reminder_offset_minutes,
-            badge_id=badge_id,
             device_id=device_id,
             device_generation=generation,
             kind=kind,
