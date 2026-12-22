@@ -1,6 +1,6 @@
 # ADR 0011: Attendance badges, gear checklist, group polls
 
-- Status: Accepted 2026-12-10 (owner). The research conditions in Decision 5 go to the supervisor
+- Status: Accepted 2026-12-10 (owner). Superseded in part by ADR 0026 (badges: decisions 1 and 2, and the badge parts of 6 to 8; gear, polls and verification reminders stay). The research conditions in Decision 5 go to the supervisor
   with D-01 to D-03.
 - Changes: `system_design.md` 3.0 -> 3.1 (applied in place), `web_architecture.md`,
   `web-roadmap.md` (T-W3.07, T-W4.05, T-W6.06; T-W3.03, T-W2.03, T-W8.05, T-W8.06 amended).
