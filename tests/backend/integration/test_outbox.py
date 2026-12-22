@@ -173,3 +173,68 @@ def test_dispatch_bounds_retries(local_queue: Connection) -> None:
             text("SELECT status, attempts FROM outbox_events WHERE id=:id"), {"id": event}
         ).one()
         assert row == ("failed", repository.MAX_ATTEMPTS)
+
+
+def test_only_listed_events_reach_the_activity_channel(
+    local_queue: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every listed outbox event is published to its activity channel. Another kind reaches no
+    one: it is logged as an error without its payload and finished, so the queue moves on."""
+    from structlog.testing import capture_logs
+
+    from gatherx.modules.notifications import service as notifications_service
+    from gatherx.worker import dispatch as worker
+
+    # rsvp.updated also queues notifications; that path has its own tests.
+    monkeypatch.setattr(notifications_service, "enqueue_rsvp_update", lambda *_: None)
+    activity, person = uuid4(), uuid4()
+    events = {kind: uuid4() for kind in [*sorted(worker.PUSHED_EVENTS), "fixture.unlisted"]}
+    with local_queue.begin():
+        for kind, event in events.items():
+            local_queue.execute(
+                text("""
+                INSERT INTO outbox_events (id, event_type, event_version, aggregate_type,
+                    aggregate_id, payload, correlation_id, idempotency_key, available_at)
+                VALUES (:event, :kind, 1, 'activity', :activity,
+                    jsonb_build_object('activity_id', CAST(:activity AS uuid),
+                        'user_id', CAST(:person AS uuid), 'status', 'confirmed'),
+                    'fixture', :key, :now)
+            """),
+                {
+                    "event": event,
+                    "kind": kind,
+                    "activity": activity,
+                    "person": person,
+                    "key": str(event),
+                    "now": NOW,
+                },
+            )
+    real = get_redis()
+    try:
+        open_subscription = cast(Callable[..., PubSub], real.pubsub)
+        with open_subscription(ignore_subscribe_messages=True) as subscriber:
+            subscribe = cast(Callable[[str], None], subscriber.subscribe)
+            subscribe(f"gatherx:activity:{activity}")
+            subscriber.get_message(timeout=1)
+            with capture_logs() as logs:
+                handled = service.dispatch(Queue.OUTBOX, worker._activity_event, now=lambda: NOW)
+            assert handled == len(events)
+            published = []
+            while (message := subscriber.get_message(timeout=1)) is not None:
+                published.append(json.loads(message["data"])["event_type"])
+        assert sorted(published) == sorted(worker.PUSHED_EVENTS)
+        assert [entry for entry in logs if entry["log_level"] == "error"] == [
+            {
+                "event": "realtime_event_not_listed",
+                "event_type": "fixture.unlisted",
+                "event_id": str(events["fixture.unlisted"]),
+                "log_level": "error",
+            }
+        ]
+        with local_queue.begin():
+            rows = local_queue.execute(
+                text("SELECT DISTINCT status, last_error FROM outbox_events")
+            ).all()
+        assert [tuple(row) for row in rows] == [("published", None)]  # finished, none to retry
+    finally:
+        real.delete(*(f"gatherx:broker-publish:{event}" for event in events.values()))

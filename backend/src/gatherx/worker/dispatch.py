@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
+import structlog
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_engine
@@ -16,6 +17,20 @@ from gatherx.modules.rsvp import service as rsvp_service
 from gatherx.modules.users.schemas import ProfileMediaKind
 from gatherx.outbox.repository import Claim, Queue
 from gatherx.outbox.service import dispatch, purge_old_work
+
+logger = structlog.get_logger()
+# The outbox events the sockets push (system_design section 9.4), and only these. Another kind
+# is logged and finished, so it reaches no one and does not hold the queue.
+PUSHED_EVENTS = frozenset(
+    {
+        "activity.updated",
+        "activity.cancelled",
+        "rsvp.updated",
+        "chat.message_created",
+        "chat.poll_updated",
+        "notification.created",
+    }
+)
 
 
 def _scheduled_rsvp_job(claim: Claim) -> None:
@@ -117,6 +132,10 @@ def _activity_event(claim: Claim) -> None:
     if claim.kind == "chat.system_message":
         # The composer queues its own chat.message_created; this request is not published.
         _chat_notice(claim)
+        return
+    if claim.kind not in PUSHED_EVENTS:
+        # The type and the row only: no payload, which may name a person.
+        logger.error("realtime_event_not_listed", event_type=claim.kind, event_id=str(claim.id))
         return
     if claim.kind == "rsvp.updated":
         if claim.payload["status"] in ("cancelled", "withdrawn", "expired"):
