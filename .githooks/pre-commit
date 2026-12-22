@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks env files, keys, secrets, screenshots and edits to protected files; runs Ruff on staged
+# Python files. Enable once per clone: git config core.hooksPath .githooks (docs/plans/guardrails.md)
+exec node scripts/guard.mjs staged
