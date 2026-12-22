@@ -61,7 +61,7 @@ The repository has no Nginx configuration yet (T-W8.06). In development, Vite se
 proxies the API. The online prediction and team-formation services are not built or mounted yet.
 
 Design: `docs/architecture/system_design.md` (backend), `docs/architecture/web_architecture.md`
-(web), `docs/adr/` (decisions). Repo map: `AGENTS.md` section 4.
+(web), `docs/adr/` (decisions).
 
 ## Stack
 

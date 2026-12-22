@@ -79,7 +79,7 @@ Costs of every tunnel option:
   PDPA notes (D-05) must allow that, or testers use made-up details only.
 - Docker and the API run in the background during tests, so tests and Android builds on the same PC
   compete for CPU (the e2e runs in this session already showed timing failures under load).
-- `cloudflared` or Tailscale is a new tool on the machine: approval needed (AGENTS.md section 14).
+- `cloudflared` or Tailscale is a new tool on the machine: approval needed (AGENTS.md).
 - Real SMTP is still needed for verification mail, or the owner verifies testers by hand.
 
 ### D. Bringing T-W8.06 forward
