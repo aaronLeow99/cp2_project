@@ -83,7 +83,7 @@ frontend/shared/
 | Chat | `/chat`, `/chat/:slug` | W4 |
 | Notifications | `/notifications` | W5 |
 | Calendar | `/calendar?view=&date=` | W5 |
-| Profile (share URL) | `/u/:username?tab=groups|history`, `/u/:username/edit` (PR 5: no Stats tab, the charts sit under the header; `?tab=stats` still opens the profile) | W6 |
+| Profile (share URL) | `/u/:username?tab=groups|history`, `/u/:username/edit` (no Stats tab since PR 5: the charts sit under the header; `?tab=stats` still opens the profile) | W6 |
 | History | `/history?filter=` | W6 |
 | Settings (page) | `/settings`, `/settings/account|dashboard|appearance|security|language` | W1 to W7 |
 | Check-in | `/checkin/:token` | W8 |
@@ -189,8 +189,8 @@ roles (ADR 0026); PR 3 removed `RequireRole`.
 - **GearList** (ADR 0011): on the activity page for members, and as an optional section of the
   create page and the manage page for the host. Personal items with the viewer's own tick;
   shared items with Claim or the claimant's name; progress "ticked x of y".
-- **ActivityStats** (PR 5, **Approved, not built**): the heatmap and radar under the profile
-  header (ui-spec ActivityStats). BadgeWall was removed by ADR 0026 (PR 4).
+- **ActivityStats** (PR 5, `features/profile/components/ProfileCharts.tsx`): the heatmap and radar
+  under the profile header (ui-spec ActivityStats). BadgeWall was removed by ADR 0026 (PR 4).
 
 ## 11. Share links
 

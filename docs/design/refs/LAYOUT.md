@@ -50,7 +50,7 @@ A chat room on a phone hides both bars. A right rail appears on some pages from 
 | Notifications | `/notifications` | Filters, then one list. |
 | Calendar | `/calendar` | Month grid with an agenda for the selected day; reminders and `.ics`. |
 | History | `/history` | Participation and Hosting tabs (`/hosted` redirects to the Hosting tab), grouped by month, with join again and host again. |
-| Profile | `/u/:username` | Header (avatar, name, bio); then the heatmap (20 weeks) and the category radar, side by side on desktop and stacked on phone, always shown, also with no data; then Groups (own profile only) and History. The owner also sees their own attendance rate card. Edit profile opens a dialog on the own profile. **Approved, not built** (PR 5): today the charts sit in a Stats tab. Signed-out visitors see the public layout when the profile is public. |
+| Profile | `/u/:username` | Header (avatar, name, bio); then the heatmap (20 weeks) and the category radar, side by side on desktop and stacked on phone, always shown, also with no data; then Groups (own profile only) and History. The owner also sees their own attendance rate card. Edit profile opens a dialog on the own profile. Built in PR 5 (there is no Stats tab). Signed-out visitors see the public layout when the profile is public. |
 | Settings | `/settings/:section?` | Section list on the left: Account, Appearance, Privacy, Language, Notifications. Phone: the list, then one section. |
 
 Activity card, everywhere it appears: a 16:9 photo banner on top (the host's photo, or a
