@@ -167,7 +167,7 @@ function inspect(diffArgs, existsAtBase, { secrets = true } = {}) {
     for (const { file, line, text } of addedLines(diff)) {
       for (const name of secretsIn(text)) {
         problems.push(
-          `${file}:${line}: looks like a ${name}. Root cause: a secret in git history is leaked for good. Fix: remove it, keep the value in .env, and rotate it if it was real.`,
+          `${file}:${line}: matches the ${name} format. Root cause: a secret in git history is leaked for good. Fix: remove it, keep the value in .env, and rotate it if it was real.`,
         );
       }
     }
