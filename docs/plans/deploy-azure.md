@@ -21,7 +21,7 @@ page (the Azure pricing calculator for prices) before anything is created.
 6. The APK and the web address go to the testers (iPhone users can use only the web address).
 7. After the test: stop the VM and delete the resource group (section 10).
 
-T-W8.06's pilot items (consent dry run, frozen configs, badge catalogue freeze, end-of-study
+T-W8.06's pilot items (consent dry run, frozen configs, end-of-study
 deletion of research snapshots) stay with the pilot (D-25). The deploy half does not wait for
 T-W8.07's CI job or the Actions quota: its checks run locally and against the server (section 9).
 
@@ -152,8 +152,8 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
 - **Application:** `APP_ENV=production` turns off `/docs` (section 2); no SQLAdmin route is exposed;
   rate limits work on real client IPs (Nginx real IP from Cloudflare only); logs keep no tokens or
   precise locations (INV-16, checked in T-W7.05).
-- **Accounts:** the owner's admin account uses a long unique password; testers get ordinary
-  participant accounts.
+- **Accounts:** there is one user type (ADR 0026); the owner's own account uses a long unique
+  password, and account and activity actions go through the server CLI over SSH (T-W8.05).
 - **Backups:** none (owner, 2026-12-21). The data is throwaway, and every extra copy is one more
   thing to delete. All data is deleted when the test ends.
 
@@ -251,7 +251,7 @@ A1**; the other tasks do not block it.
 |---|---|---|
 | **T-W7.05 Hardening audit** (security part) | **Yes, before deploy, after A1** | A public server needs: the authorization matrix reviewed, security headers and CSP set behind Nginx, rate limits working on real client IPs, `pnpm audit` and `pip-audit` with no high findings, log redaction of tokens and locations checked (INV-16), and the f-string SQL review (deferred from T-W0.06). The roadmap's W7 exit is "no open high findings". Its other parts (outbox migration to the API, axe and Lighthouse on every route, the share-click limit) follow after deploy; the split is approved. |
 | **T-W7.02 Sessions and account** | **Partly: the immediate token revocation, before deploy, after A1** | Today a revoked session, a password reset or a disabled account keeps its access token for up to 15 minutes (PLAN.md Known issues, W3 follow-up). The immediate revocation lets an abused account be stopped at once. The rest (account deletion with a 30-day grace, email and password change) is not needed for the test because all data is deleted afterwards. |
-| T-W7.01 MFA | No | Testers are ordinary participants; the owner's admin account uses a long unique password. If it lands first, A1.02 adds the MFA step (a1.md section 1). |
+| T-W7.01 MFA | No | Every account is an ordinary user (ADR 0026); the owner's account uses a long unique password. If it lands first, A1.02 adds the MFA step (a1.md section 1). |
 | T-W7.03 Privacy | No | `profile_visibility` is already enforced server-side in the profiles module (T-W6.01); the rest of the task can follow, testers being a known group. |
 | T-W7.04 Translation | No | Machine-drafted zh-CN and ms are acceptable in a test that says so; human review stays open. |
 | T-W7.06 Google sign-in | No | Optional (P2); email sign-in is enough. |

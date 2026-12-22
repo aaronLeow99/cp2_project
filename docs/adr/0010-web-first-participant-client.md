@@ -1,6 +1,6 @@
 # ADR 0010: Web-first client, share links, map-free locations
 
-- Status: Accepted 2026-12-10. D-08, D-09, D-10 await supervisor confirmation.
+- Status: Accepted 2026-12-10. D-08, D-09, D-10 await supervisor confirmation. Superseded in part by ADR 0026 (the role-gated `/admin` and SQLAdmin in decision 1, the online `skill` module in decision 11, the `user_roles` note on D-12).
 - Changes: `system_design.md` 2.1 -> 3.0 (applied in place).
 
 ## Context

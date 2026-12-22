@@ -86,7 +86,7 @@ Costs of every tunnel option:
 
 T-W8.06 (pilot readiness) is the planned production deployment: prod Compose, Nginx, TLS, `/share/`
 and `/media/` forwarding, production SMTP, backup and restore drill, monitoring and runbook. It also
-holds pilot-only items: consent dry run, frozen configs and badge catalogue, end-of-study deletion.
+holds pilot-only items: consent dry run, frozen configs, end-of-study deletion (the badge catalogue went with ADR 0026).
 
 - **Blocked today:** it needs T-9.01 to T-9.04, T-W8.07 (real-stack e2e, including a CI job, while CI
   minutes are exhausted until 2027-01-01) and T-W8.08 (ethics-approved consent text).
