@@ -62,11 +62,11 @@ from gatherx.modules.rsvp.state_machine import (
     transition,
 )
 from gatherx.modules.users.service import (
-    get_account_roles,
     get_category_skill,
     get_display_names,
     lock_research_consent,
     reminder_defaults,
+    require_active_account,
     require_verified_email,
 )
 
@@ -97,9 +97,9 @@ def _published(activity: RsvpActivity) -> None:
         raise ActivityNotFound
 
 
-def _participant(session: Session, user_id: UUID) -> None:
-    if not {"participant", "organiser"}.intersection(get_account_roles(session, user_id)):
-        raise RsvpNotEligible
+def _active(session: Session, user_id: UUID) -> None:
+    """A deactivated or unknown account gets 401 AUTH_REQUIRED (InvalidCredentials)."""
+    require_active_account(session, user_id)
 
 
 def _eligible_skill(session: Session, activity: RsvpActivity, user_id: UUID) -> None:
@@ -277,7 +277,7 @@ def _promote(
         if candidate.status != RsvpStatus.WAITLISTED:
             continue
         try:
-            _participant(session, candidate.user_id)
+            _active(session, candidate.user_id)
             _eligible_skill(session, activity, candidate.user_id)
         except InvalidCredentials, RsvpNotEligible:
             continue
@@ -336,7 +336,7 @@ def join(
                 invite_id = check_invite(
                     session, activity_id, user_id, invite_token, now, known=False, lock=True
                 )
-        _participant(session, user_id)
+        _active(session, user_id)
         # system_design §15.1: joining needs a verified email (EMAIL_NOT_VERIFIED, 403).
         require_verified_email(session, user_id)
         receipt = repository.claim_receipt(session, user_id, "join", key, activity_id, version)
@@ -405,7 +405,7 @@ def accept(
 ) -> RsvpView:
     with _transaction(session):
         activity, rsvp = _owned(session, rsvp_id, user_id)
-        _participant(session, user_id)
+        _active(session, user_id)
         repository.lock_user_joins(session, user_id)
         receipt = repository.claim_receipt(session, user_id, "accept", key, rsvp_id, version)
         replay = _replay(receipt, rsvp_id, version)
@@ -436,7 +436,7 @@ def cancel(
 ) -> RsvpView:
     with _transaction(session):
         activity, rsvp = _owned(session, rsvp_id, user_id)
-        _participant(session, user_id)
+        _active(session, user_id)
         if rsvp.is_organiser:
             raise HostCannotLeave
         if rsvp.status == RsvpStatus.CANCELLED:
@@ -662,7 +662,7 @@ def set_reminders(
 ) -> ReminderSelection:
     with _transaction(session):
         activity, rsvp = _owned(session, rsvp_id, user_id)
-        _participant(session, user_id)
+        _active(session, user_id)
         _published(activity)
         now = datetime.now(UTC)
         if rsvp.status != RsvpStatus.CONFIRMED or now >= activity.starts_at:
@@ -946,7 +946,7 @@ def my_rsvps(
 ) -> PersonalRsvpPage:
     """`upcoming`: only confirmed, offered and waitlisted RSVPs not yet started, soonest first."""
     with session.begin():
-        _participant(session, user_id)
+        _active(session, user_id)
         rows = repository.page(
             session,
             user_id=user_id,

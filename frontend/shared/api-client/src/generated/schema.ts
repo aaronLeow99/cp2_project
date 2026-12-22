@@ -2178,8 +2178,6 @@ export interface components {
             id: string;
             /** Interests */
             interests: components["schemas"]["Interest"][];
-            /** Roles */
-            roles: components["schemas"]["Role"][];
             /** Username */
             username: string | null;
         };
@@ -2392,11 +2390,6 @@ export interface components {
             /** Offsets */
             offsets: (30 | 60 | 180)[];
         };
-        /**
-         * Role
-         * @enum {string}
-         */
-        Role: "participant" | "organiser" | "researcher" | "admin";
         /** RosterEntry */
         RosterEntry: {
             /**

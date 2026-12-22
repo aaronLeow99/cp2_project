@@ -30,8 +30,8 @@ for the named task. Use the archive on demand. Update status and the session log
 - Phase 7 and the pilot arms are paused pending testers and ethics confirmation (D-25). T-W8.04,
   T-W8.01 and T-W8.02 are brought forward for everyone, with no arms (D-31).
 - Order (D-31, owner 2026-12-22), one PR at a time: ADR 0026 docs (PR 2, merged), the guardrails
-  PR ([plan](docs/plans/guardrails.md), in review), PR 3 remove roles (and the web's zustand), PR 4 remove badges, PR 5 twelve broad categories
-  and the profile statistics, PR 6 levels, then U0 to U2 ([ui-spec](docs/design/ui-spec.md) section
+  PR ([plan](docs/plans/guardrails.md), merged), PR 3 remove roles (and the web's zustand), PR 4 remove badges, PR 5 twelve broad categories
+  and the profile statistics, PR 6 levels, the activity photo banner (read-only plan and a new ADR first, D-33), then U0 to U2 ([ui-spec](docs/design/ui-spec.md) section
   14), T-W8.04 teams, T-W8.01 weighted + MMR, T-W8.02 shortfall warning, U3, A1.03 to A1.08 (U4
   with them), the pre-deploy security tasks, deploy, testers. PR 5 and PR 6 each start with a plan.
   PR 3 to PR 6 also fix the app code on main (A1.01, A1.02) so the mobile checks pass.
@@ -42,7 +42,9 @@ for the named task. Use the archive on demand. Update status and the session log
   emulator screenshots (light and dark) and fills its rows of the parity table
   ([a1.md](docs/plans/a1.md)).
 - Before the deployment come the pre-deploy security tasks: the security part of T-W7.05, with the
-  pre-deploy invariant tests in the [Backlog](#web-track), and T-W7.02's immediate token revocation.
+  pre-deploy invariant tests in the [Backlog](#web-track), T-W7.02's immediate token revocation, and
+  T-W8.05: a deactivated account is rejected at once by every chat REST endpoint, the host's
+  remove-member and the roster, with a test for each (owner, 2026-12-22).
 - Putting the backend online for testers: D-04 decided (Azure for Students VM, student domain,
   Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; decisions in its
   section 11.
@@ -73,7 +75,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-11 | Python 3.14 and uv (R01). | accepted |
 | D-12 | Hosting is per activity and belongs to its creator; there is no organiser account role or UI. Every signed-in user can create and join activities. | accepted 2026-12-10; code in T-W3.01 |
 | D-13 | Web and mobile share one lockfile and are verified separately. Mobile dependency changes require owner approval. | accepted 2026-12-10 |
-| D-14 | Black, white and off-white with GatherX wordmark, semantic status colors and labeled categories. Cover tints are low-saturation. | accepted 2026-12-10; colour values await owner review on `/dev/ui` (T-W1.09) |
+| D-14 | Black, white and off-white with GatherX wordmark, semantic status colors and labeled categories. Cover tints are low-saturation. | accepted 2026-12-10; superseded by D-32 (2026-12-22), except the text wordmark, which D-32 keeps |
 | D-15 | Attendance badges from host-verified attendance only, awarded once through an outbox event, host verification reminders, a members-only gear checklist and single-choice chat polls, the same in both arms (ADR 0011, system_design 3.1). INV-19 and INV-22 amended; INV-26 to INV-28 added | accepted 2026-12-10 (owner); research conditions to confirm with the supervisor with D-01 to D-03; badges superseded by D-30 (ADR 0026), the rest stands |
 | D-16 | Web forms use React Hook Form and reusable Zod schemas in `frontend/shared/schemas`. | accepted 2026-12-11 (owner) |
 | D-17 | Follow system design §5.3 and the import-linter contracts for module boundaries. | accepted 2026-12-11 (owner) |
@@ -91,6 +93,8 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-29 | A1 plan decisions, second round ([plan](docs/plans/a1.md) sections 8 and 9): the `Pixel_8_Pro` emulator (API 36) driven by the agent, JDK 17, the section 6 dependencies, push text in en, zh-CN and ms, a sideloaded release APK with the key outside the repository and a tested backup, and a CMake staging plugin for Windows path length. English screenshots per A1 PR (zh-CN and ms checked by tests); the OPPO Reno 13 only for one final check after deployment, with the ColorOS push tests | accepted 2026-12-21 (owner); items 10 and 11 amended 2026-12-21; item 10 screenshots amended 2026-12-22; order superseded by D-31 |
 | D-30 | One user type, broad categories, levels, no badges ([ADR 0026](docs/adr/0026-one-user-type-categories-levels.md), system_design 3.21): no account roles and no admin UI, the owner's server CLI instead (T-W8.05), no reporting or blocking; twelve broad categories with no subtypes, pilots Sports and Tabletop Games; a host-chosen activity level and a level given at RSVP, which never blocks joining; badges removed, host-confirmed attendance kept; RQ3 online uses RSVP levels and OpenSkill stays offline; a one-time breaking API change for PR 3 to PR 6 | accepted 2026-12-22 (owner); not built: PR 3 to PR 6, T-W8.05, T-W8.04 |
 | D-31 | New order: PR 2, guardrails, PR 3 to PR 6, U0 to U2, T-W8.04, T-W8.01, T-W8.02, U3, A1.03 to A1.08, the pre-deploy security tasks, deploy, testers. The three T-W8 features are the same for everyone: no arms, consent or exports. The RQ3 three-level supplementary experiment comes before T-W8.04 and the RQ1 twelve-category experiment before T-W8.01. Before T-W8.02 goes live the owner confirms the use of attendance data with the supervisor; its plan lists the data used, retention and handling after account deletion. Each feature starts with a plan | accepted 2026-12-22 (owner); changes the D-25 and D-29 order |
+| D-32 | The "Observatory" look ([ui-spec](docs/design/ui-spec.md) 2.1): neutral black and grey, a star-chart negative in light theme, a generated star field with at most one faint aurora wisp, level gold for activities only, teal and violet only for the selection line, focus, links, unread dots and charts, and the text wordmark kept. Icons are coolicons Duotone (MIT) with lucide for small utility icons; Apple's Figma files and design libraries, SF Pro and SF Symbols are not used; activity cards and covers use an optional host photo with a generated placeholder (a new feature, plan first), and no other photo is used | accepted 2026-12-22 (owner); supersedes D-14; not built: U0 to U4, activity photo banner |
+| D-33 | The activity photo banner comes after PR 6 and before U0, starting with a read-only plan and a new ADR (owner, 2026-12-22). There are no more full mock rounds: Explore, Chat, Create, Profile and the other screens are built straight from ui-spec 2.1 and LAYOUT, and every UI PR carries English screenshots that the owner reviews before merging | accepted 2026-12-22 (owner); changes the D-31 order |
 
 Full wording: [decision records](docs/plan_history.md#decision-records-from-planmd); D-04, D-25 and
 D-29 as amended: [wording as of 2026-12-22](docs/plan_history.md#decision-records-wording-as-of-2026-12-22).
@@ -173,10 +177,10 @@ D-30's full wording is ADR 0026.
 - Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
   duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
   in flight across the deploy can be pushed twice (accepted, §10.2).
-- Owner review of the monochrome token values on `/dev/ui` is still pending (D-14).
-  The [archived token review checklist](docs/plan_history.md#archived-plan-notes)
-  lists the specific palettes and contrast targets.
-- Design follow-up (D-14): widen the 80 px rail if the 14 px wordmark reads too small.
+- The token values change to ui-spec 2.1 (D-32): U0 lists old and new values, U1 changes them
+  with the owner's review on `/dev/ui`. The archived monochrome checklist
+  (docs/plan_history.md#archived-plan-notes) is history only.
+- Design follow-up (D-32): widen the 80 px rail if the 14 px wordmark reads too small.
   Keep the original prototype reference PNGs untracked.
 
 - T-W1.08 limits: CSS menu animation restarts if interrupted. Glass contrast was checked
@@ -201,7 +205,8 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
-ADR 0026        PR 2 docs done (#75) | guardrails review (docs/plans/guardrails.md) | PR 3 roles todo | PR 4 badges todo | PR 5 categories and profile statistics todo (plan first) | PR 6 levels todo (plan first)
+ADR 0026        PR 2 docs done (#75) | guardrails review (docs/plans/guardrails.md) | PR 3 roles in review (needs the ui-spec 2.1 docs PR #77 first) | PR 4 badges todo | PR 5 categories and profile statistics todo (plan first) | PR 6 levels todo (plan first)
+Photos          activity photo banner todo (after PR 6, read-only plan and new ADR first, D-33)
 UI              U0 todo | U1 todo | U2 todo | U3 todo (after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
 W8 research     T-W8.01 todo (after T-W8.04, RQ1 twelve-category experiment first) | T-W8.02 todo (supervisor confirmation and data-use plan first) | T-W8.03 todo | T-W8.04 todo (RQ3 three-level experiment first) | T-W8.05 server CLI todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      A1.00 done (#67, #68; docs/plans/a1.md, D-28, D-29) | A1.01 done (#70, docs/plans/a1.01.md) | A1.02 done (#71, docs/plans/a1.02.md) | A1.03 in progress, paused; resumes after U3 (D-31; shell and most of A1.03a on `a1/a1.03-discover-activity`) | A1.04 to A1.08 continuously after A1.03, then T-W7.05 security part and T-W7.02 revocation, then deploy (D-31)
@@ -337,7 +342,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-22 | Docs: PLAN cleanup | Dead AGENTS.md section references fixed (PLAN, a1.md, web roadmap, hosting options, frontend/web/AGENTS.md, README). Decision rows cut to two sentences, full D-04, D-25 and D-29 wording archived. Closed the Phase 2 to 5 review tasks (owner review, merged in PR #2) and T-0.02 to T-0.04; T-0.06 deferred. Untested invariants listed in the Backlog, the pre-deploy ones added to T-W7.05 and T-W8.02. CI exception notes what `pnpm check` misses. | PR; then ADR 0026 (PR 2)
-2026-12-22 | Docs: ADR 0026 (PR 2) | ui-spec v2.0 and LAYOUT (web and Android parts) with the owner's corrections; ADR 0026 (one user type, server CLI, twelve broad categories, levels, no badges, RQ3 on RSVP levels, PR 3 to PR 6 API exception); system_design 3.21 (INV-09 retired, INV-13 and INV-26 amended, §2.3 ADR list with reasons, SQL rules §15.5, permission table by relation); D-30, D-31 and the new order; roadmap, web architecture, deploy plan, README and a1.md (parity table) synced. Docs only. | PR; then the guardrails PR
 2026-12-22 | Guardrails | ExecPlan docs/plans/guardrails.md (N1 to N9). `pnpm check` adds ruff format, the mobile tests and the protected-files check; Git hooks for secrets, blocked files, images, published migrations, research artifacts and AI attribution, run again over the PR's commits in CI; repositories-never-commit test; web UI layer import rules and `frontend/shared` without DOM types; Claude Code deny rules and Codex forbidden rules; `pnpm db:backup` and `db:restore-copy` (gatherx_rehearsal only). Every guard proved with a failing and a passing example. New CI steps not yet run in CI (quota). | PR; then design round 1; PR 3 plan after the merge
+2026-12-22 | Docs: ui-spec 2.1 | ui-spec 2.1 "Observatory" (colour and level-gold tokens, coolicons Duotone plus lucide, state layers, star field and aurora, photo banner card and cover, sidebar states, motion table, reduced motion, reference order HIG, shadcn/ui, Material 3); LAYOUT (Create activity outline button, card structure, Home at 768 to 1279 px, cover photo, gear for members, Android next activity and Alerts); D-14 superseded by D-32; D-33 adds the activity photo banner before U0 and ends full mock rounds; a1.md and web_architecture synced. Docs only. | PR; then PR 3 after the merge
+2026-12-22 | PR 3 roles | Migration 0034 drops user_roles (downgrade gives every user participant only); the role checks are replaced by an account-active check with the same 401 AUTH_REQUIRED; Profile.roles and the Role enum removed (ADR 0026 decision 7); RequireRole and the unused web zustand removed; system_design remove-member endpoint corrected. Rehearsed on gatherx_rehearsal; the development database is upgraded after the merge | owner review; after the merge upgrade gatherx, then PR 4
 ```

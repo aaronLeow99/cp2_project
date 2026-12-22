@@ -19,7 +19,6 @@ const profile = {
   email_verified: true,
   display_name: "Ada Lovelace",
   username: "ada" as string | null,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

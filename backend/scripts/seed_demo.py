@@ -30,7 +30,7 @@ from gatherx.core.config import get_settings
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 
 DEMO_DOMAIN = "demo.gatherx.localhost"
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "postgres"})
@@ -380,7 +380,6 @@ def reset(session: Session) -> int:
         ),
         # A demo venue kept because another activity still uses it must not block the users.
         ("UPDATE venues SET created_by = NULL WHERE created_by = ANY(:ids)", users),
-        ("DELETE FROM user_roles WHERE user_id = ANY(:ids)", users),
         ("DELETE FROM user_interests WHERE user_id = ANY(:ids)", users),
         ("DELETE FROM users WHERE id = ANY(:ids)", users),
     ):
@@ -434,7 +433,7 @@ def seed(session: Session, *, today: date, rng: Random, join_as: str | None = No
     password = PasswordHash.recommended().hash(token_urlsafe(32))
     verified = datetime.now(UTC)
 
-    def add_user(username: str, name: str, area: str, roles: tuple[str, ...]) -> UUID:
+    def add_user(username: str, name: str, area: str) -> UUID:
         user_id = demo_user_id(username)
         session.add(
             User(
@@ -448,15 +447,13 @@ def seed(session: Session, *, today: date, rng: Random, join_as: str | None = No
             )
         )
         session.flush()
-        session.add_all(UserRole(user_id=user_id, role=role) for role in roles)
         summary.users += 1
         return user_id
 
-    # Hosts join activities too, so they hold `participant` like every registered user.
-    hosts = {area: add_user(u, n, area, ("organiser", "participant")) for u, n, area in HOSTS}
+    # One user type (ADR 0026): a host is only the creator of an activity.
+    hosts = {area: add_user(u, n, area) for u, n, area in HOSTS}
     players = [
-        add_user(_username(name), name, AREAS[i % len(AREAS)], ("participant",))
-        for i, name in enumerate(PLAYERS)
+        add_user(_username(name), name, AREAS[i % len(AREAS)]) for i, name in enumerate(PLAYERS)
     ]
 
     venues: list[tuple[UUID, str, tuple[str, ...]]] = []

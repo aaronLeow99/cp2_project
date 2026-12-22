@@ -20,7 +20,6 @@ const profile = {
   display_name: "Ada",
   bio: null,
   home_area_id: null,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

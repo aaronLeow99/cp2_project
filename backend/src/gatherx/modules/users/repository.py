@@ -13,7 +13,6 @@ from gatherx.modules.users.models import (
     UserCategoryPref,
     UserInterest,
     UsernameHistory,
-    UserRole,
     UserSettings,
 )
 from gatherx.modules.users.schemas import ConsentGrant, HomePoint, Interest, SettingsPatch
@@ -97,15 +96,12 @@ def push_token(session: Session, user_id: UUID, device_id: UUID, generation: int
 
 
 def create_user(session: Session, email: str, password_hash: str, display_name: str) -> UUID | None:
-    user_id = session.scalar(
+    return session.scalar(
         insert(User)
         .values(id=uuid4(), email=email, password_hash=password_hash, display_name=display_name)
         .on_conflict_do_nothing(index_elements=[User.email])
         .returning(User.id)
     )
-    if user_id is not None:
-        session.add(UserRole(user_id=user_id, role="participant"))
-    return user_id
 
 
 def get_user_by_email(session: Session, email: str) -> User | None:
@@ -122,18 +118,6 @@ def username_in_history(session: Session, username: str) -> bool:
 
 def get_user(session: Session, user_id: UUID, *, lock: bool = False) -> User | None:
     return session.get(User, user_id, with_for_update=lock)
-
-
-def read_roles(session: Session, user_id: UUID) -> list[str]:
-    return list(
-        session.scalars(
-            select(UserRole.role)
-            .where(
-                UserRole.user_id == user_id,
-            )
-            .order_by(UserRole.role)
-        )
-    )
 
 
 def read_interests(session: Session, user_id: UUID) -> list[UserInterest]:

@@ -16,7 +16,6 @@ const profile = {
   email: "ada@example.com",
   email_verified: true,
   display_name: "Ada",
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

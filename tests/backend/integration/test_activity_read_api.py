@@ -20,7 +20,7 @@ from gatherx.modules.activities import service as activity_service
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 
 pytestmark = [
     pytest.mark.integration,
@@ -57,7 +57,7 @@ class World:
     def viewer(self) -> dict[str, str]:
         return self.headers(self.viewer_id)
 
-    def user(self, role: str = "participant") -> UUID:
+    def user(self) -> UUID:
         user_id = uuid4()
         with Session(get_engine()) as session, session.begin():
             session.add(
@@ -69,8 +69,6 @@ class World:
                     email_verified_at=datetime.now(UTC),
                 )
             )
-            session.flush()
-            session.add(UserRole(user_id=user_id, role=role))
         self.users.append(user_id)
         return user_id
 
@@ -155,7 +153,7 @@ def world() -> Iterator[World]:
     app.dependency_overrides[get_signing_key] = lambda: key
     with TestClient(app) as client:
         state = World(client, key, uuid4(), uuid4())
-        state.host_id = state.user("organiser")
+        state.host_id = state.user()
         state.viewer_id = state.user()
         try:
             yield state

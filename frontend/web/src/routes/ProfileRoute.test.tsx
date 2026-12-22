@@ -31,7 +31,6 @@ const me: Profile = {
   bio: null,
   home_point: null,
   interests: [],
-  roles: ["participant"],
   consents: [],
 };
 

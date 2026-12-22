@@ -30,7 +30,7 @@ from gatherx.modules.notifications.models import Notification
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp import service as rsvp_service
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserInterest, UserRole
+from gatherx.modules.users.models import User, UserInterest
 from gatherx.outbox import service as outbox_service
 from gatherx.worker import dispatch as worker
 from gatherx.worker.dispatch import drain_email, drain_outbox
@@ -238,7 +238,6 @@ def seed(session: Session, run: str, password: str) -> dict[str, str]:
             )
         )
         session.flush()
-        session.add(UserRole(user_id=user_id, role="participant"))
         session.add(UserInterest(user_id=user_id, category_id=category, self_skill=3))
     return {"categoryId": str(category), "areaId": str(area)}
 

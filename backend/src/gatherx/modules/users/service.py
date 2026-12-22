@@ -28,7 +28,6 @@ from gatherx.modules.users.schemas import (
     ProfilePatch,
     ProfileVisibility,
     RankingProfile,
-    Role,
     Settings,
     SettingsPatch,
     Theme,
@@ -262,9 +261,11 @@ def is_email_verified(session: Session, user_id: UUID) -> bool:
     return _active_user(session, user_id).email_verified_at is not None
 
 
-def get_account_roles(session: Session, user_id: UUID) -> frozenset[Role]:
+def require_active_account(session: Session, user_id: UUID) -> None:
+    """Raises InvalidCredentials (401 AUTH_REQUIRED) unless the account exists and is active.
+
+    The account check that the role lookup used to make (ADR 0026, PR 3)."""
     _active_user(session, user_id)
-    return frozenset(Role(role) for role in repository.read_roles(session, user_id))
 
 
 def get_category_skill(session: Session, user_id: UUID, category_id: UUID) -> int | None:
@@ -358,7 +359,6 @@ def _profile(session: Session, user: User) -> Profile:
         display_name=user.display_name,
         bio=user.bio,
         home_area_id=user.home_area_id,
-        roles=[Role(role) for role in repository.read_roles(session, user.id)],
         interests=[
             Interest.model_validate(row) for row in repository.read_interests(session, user.id)
         ],

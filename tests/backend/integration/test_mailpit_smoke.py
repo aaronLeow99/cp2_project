@@ -103,14 +103,6 @@ def test_signup_verify_create_and_recovery_through_mailpit(
 
         login = client.post(f"{AUTH}/login", json={"email": address, "password": password})
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-        # The organiser role stands in for D-12 until T-W3.01 removes the role check.
-        db.execute(
-            text(
-                "INSERT INTO user_roles (user_id, role) "
-                "SELECT id, 'organiser' FROM users WHERE email = :email"
-            ),
-            {"email": address},
-        )
         start = datetime(2043, 1, 4, 10, tzinfo=UTC)
         draft = {
             "category_id": "498d10d3-df01-4dec-a2bc-2c181696f57c",

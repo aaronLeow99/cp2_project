@@ -21,7 +21,7 @@ API names follow system_design §9.3 exactly; do not invent endpoints. Decision:
 | Styling | Tailwind CSS v4 + CSS variable tokens |
 | Icons, toasts | lucide-react, sonner |
 | Server state | TanStack Query v5 |
-| UI state | Zustand (sidebar, drafts, WS status only) |
+| UI state | React state and context (PR 3 removed the unused Zustand dependency) |
 | API client | openapi-typescript + openapi-fetch (generated) |
 | Forms | React Hook Form + zod (`frontend/shared/schemas`) |
 | Calendar page | `fullcalendar` 7.2.0 (MIT standard DayGrid and TimeGrid) and its required `temporal-polyfill` 1.0.9 (MIT), lazy-loaded on `/calendar`. Version 7 supplies standalone CSS. Version 6 injects styles at runtime and requires a CSP nonce. |
@@ -33,7 +33,7 @@ API names follow system_design §9.3 exactly; do not invent endpoints. Decision:
 | i18n | i18next + react-i18next, JSON in `frontend/shared/i18n` |
 | QR | qrcode.react |
 | Image crop | react-easy-crop (server re-encodes, INV-23) |
-| Fonts | @fontsource Inter, Space Grotesk (self-hosted); Chinese uses the system CJK font |
+| Fonts | @fontsource Inter, Space Grotesk (self-hosted); Chinese uses the system CJK font. ui-spec 2.1 uses Inter only (3.3); U1 removes Space Grotesk |
 | Realtime | native WebSocket wrapper `lib/ws.ts` |
 | Tests | Vitest, Testing Library, MSW, Playwright, axe-core |
 
@@ -125,7 +125,7 @@ map venue picker -> removed (area + venue fields).
 Keep the T-2.03 implementation. httpOnly cookies, CSRF header on writes, Origin check, single-flight
 refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-email`. MFA (W7):
 `MFA_REQUIRED` adds a code step. Guards: `RequireAuth`, `RequireOnboarded`. There are no account
-roles (ADR 0026); PR 3 removes `RequireRole`.
+roles (ADR 0026); PR 3 removed `RequireRole`.
 
 ## 7. Realtime
 
@@ -158,9 +158,11 @@ roles (ADR 0026); PR 3 removes `RequireRole`.
 
 ## 10. Key components
 
-- **ActivityCard**: 16:10 cover (category color + icon), PriceBadge (FREE or RM 12), slots `6/8`,
-  start time; name (2 lines) and date below. Whole card links to `/a/:slug`. The category icon and
-  name are always shown with the cover (covers are low-saturation tints, D-14).
+- **ActivityCard**: a 16:9 photo banner (the host's photo, **Approved, not built**, or a
+  placeholder generated from the activity id) with a 2 px level-gold line, then the info area:
+  category icon and name, start, name (2 lines), area and price (Free or RM 12), the level tag and
+  the seats `6/8`. Whole card links to `/a/:slug`. Visual rules: ui-spec.md section 7.2 (D-32).
+  Today's code still draws the D-14 category tint cover until U3.
 - **ListGroup / ListRow** (`components/ui/list-group.tsx`, T-W1.09): as ui-spec.md section 6.2.
   Used for menus and settings lists.
 - **Create page** (`/create`, T-W3.01; was CreateActivityDialog): the form with a live card
