@@ -18,6 +18,8 @@ __pycache__/
 !/research/data/README.md
 /research/artifacts/
 exports/
+# Database dumps from pnpm db:backup (scripts/db.mjs); they hold the accounts of the database.
+/backups/
 *.pkl
 *.pickle
 *.joblib

@@ -15,6 +15,8 @@
     "test:web": "pnpm --filter web test",
     "test:mobile": "pnpm --filter mobile test",
     "test": "pnpm run test:backend && pnpm run test:web && pnpm run test:mobile",
+    "db:backup": "node scripts/db.mjs backup",
+    "db:restore-copy": "node scripts/db.mjs restore-copy",
     "seed:demo": "uv run --project backend --locked python backend/scripts/seed_demo.py --i-am-on-dev",
     "gen-client": "uv run --project backend --locked python -m gatherx.openapi && pnpm --filter @gatherx/api-client generate",
     "check:encoding": "node scripts/check-encoding.mjs",
