@@ -21,7 +21,6 @@ const profile = {
   display_name: "Ada",
   bio: null,
   home_area_id: PJ,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

@@ -21,7 +21,7 @@ from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Category, Venue
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import RsvpStatusHistory
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 
 pytestmark = [
     pytest.mark.integration,
@@ -171,7 +171,6 @@ def world() -> Iterator[World]:
             for index, user_id in enumerate(users)
         )
         session.flush()
-        session.add_all(UserRole(user_id=user_id, role="participant") for user_id in users)
         session.add(
             Venue(
                 id=venue,

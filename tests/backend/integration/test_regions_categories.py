@@ -16,7 +16,7 @@ from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.regions.models import Region
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 
 pytestmark = [
     pytest.mark.integration,
@@ -130,8 +130,6 @@ def organiser() -> Iterator[tuple[TestClient, dict[str, str], UUID]]:
                 email_verified_at=datetime.now(UTC),  # as backfilled by migration 0012
             )
         )
-        session.flush()
-        session.add(UserRole(user_id=user_id, role="organiser"))
     app.dependency_overrides[get_signing_key] = lambda: key
     headers = {"Authorization": f"Bearer {issue_access_token(user_id, key, datetime.now(UTC))}"}
     try:

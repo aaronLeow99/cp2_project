@@ -21,7 +21,7 @@ API names follow system_design §9.3 exactly; do not invent endpoints. Decision:
 | Styling | Tailwind CSS v4 + CSS variable tokens |
 | Icons, toasts | lucide-react, sonner |
 | Server state | TanStack Query v5 |
-| UI state | Zustand (sidebar, drafts, WS status only) |
+| UI state | React state and context (PR 3 removed the unused Zustand dependency) |
 | API client | openapi-typescript + openapi-fetch (generated) |
 | Forms | React Hook Form + zod (`frontend/shared/schemas`) |
 | Calendar page | `fullcalendar` 7.2.0 (MIT standard DayGrid and TimeGrid) and its required `temporal-polyfill` 1.0.9 (MIT), lazy-loaded on `/calendar`. Version 7 supplies standalone CSS. Version 6 injects styles at runtime and requires a CSP nonce. |
@@ -125,7 +125,7 @@ map venue picker -> removed (area + venue fields).
 Keep the T-2.03 implementation. httpOnly cookies, CSRF header on writes, Origin check, single-flight
 refresh on 401, then `/login?next=`. `EMAIL_NOT_VERIFIED` routes to `/verify-email`. MFA (W7):
 `MFA_REQUIRED` adds a code step. Guards: `RequireAuth`, `RequireOnboarded`. There are no account
-roles (ADR 0026); PR 3 removes `RequireRole`.
+roles (ADR 0026); PR 3 removed `RequireRole`.
 
 ## 7. Realtime
 

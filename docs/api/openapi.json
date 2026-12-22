@@ -2667,13 +2667,6 @@
             "title": "Interests",
             "type": "array"
           },
-          "roles": {
-            "items": {
-              "$ref": "#/components/schemas/Role"
-            },
-            "title": "Roles",
-            "type": "array"
-          },
           "username": {
             "anyOf": [
               {
@@ -2694,7 +2687,6 @@
           "display_name",
           "bio",
           "home_area_id",
-          "roles",
           "interests",
           "home_point",
           "consents"
@@ -3252,16 +3244,6 @@
         ],
         "title": "ReminderSelection",
         "type": "object"
-      },
-      "Role": {
-        "enum": [
-          "participant",
-          "organiser",
-          "researcher",
-          "admin"
-        ],
-        "title": "Role",
-        "type": "string"
       },
       "RosterEntry": {
         "properties": {

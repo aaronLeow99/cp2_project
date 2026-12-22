@@ -68,7 +68,7 @@ from gatherx.modules.notifications.models import Notification
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp import repository, service
 from gatherx.modules.rsvp.models import Rsvp, RsvpRequestReceipt, RsvpStatusHistory
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 from gatherx.outbox import service as outbox_service
 from gatherx.outbox.repository import Queue, enqueue_activity_update, enqueue_chat_notice
 from gatherx.outbox.service import enqueue as real_enqueue
@@ -137,7 +137,6 @@ def _seed(
             ]
         )
         session.flush()
-        session.add_all([UserRole(user_id=id_, role="participant") for id_ in users])
         session.add_all(
             [
                 Activity(
@@ -379,7 +378,6 @@ def test_inv05_accept_racing_expiry_cannot_accept_an_expired_offer(
 def _set_waitlist_capacity(activities: Activities) -> None:
     with Session(get_engine()) as session, session.begin():
         session.get_one(Activity, activities.ids[0]).waitlist_capacity = 2
-        session.add(UserRole(user_id=activities.users[0], role="organiser"))
 
 
 def test_inv03_promotion_queues_behind_overlapping_join(

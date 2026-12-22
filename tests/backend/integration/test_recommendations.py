@@ -30,7 +30,7 @@ from gatherx.modules.recommend import repository as recommend_repository
 from gatherx.modules.recommend import service as recommendations
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserCategoryPref, UserInterest, UserRole
+from gatherx.modules.users.models import User, UserCategoryPref, UserInterest
 
 pytestmark = [
     pytest.mark.integration,
@@ -69,7 +69,6 @@ class World:
     def user(
         self,
         *,
-        role: str = "participant",
         area: bool = True,
         interests: tuple[str, ...] = ("badminton",),
         pins: tuple[str, ...] = (),
@@ -87,7 +86,6 @@ class World:
                 )
             )
             session.flush()
-            session.add(UserRole(user_id=user_id, role=role))
             session.add_all(
                 UserInterest(user_id=user_id, category_id=_category(code), self_skill=3)
                 for code in interests
@@ -97,7 +95,7 @@ class World:
                 for index, code in enumerate(pins, start=1)
             )
         self.users.append(user_id)
-        if research and role == "participant":
+        if research:
             _consent(self, user_id, "research")
         return user_id
 
@@ -177,7 +175,7 @@ def world() -> Iterator[World]:
         )
     with TestClient(app) as client:
         world = World(client, key, area_id)
-        world.host_id = world.user(role="organiser", area=False)
+        world.host_id = world.user(area=False, research=False)
         try:
             yield world
         finally:
@@ -480,14 +478,24 @@ def test_empty_requests_are_recorded(world: World) -> None:
         assert _candidates(body["recommendation_id"]) == []
 
 
-def test_response_is_not_cached_and_needs_a_participant(world: World) -> None:
+def test_response_is_not_cached_and_needs_a_signed_in_user(world: World) -> None:
     viewer = world.user()
     response = world.client.get(PATH, headers=world.headers(viewer))
     assert response.headers["Cache-Control"] == "no-store"
     assert world.client.get(PATH).status_code == 401
-    researcher = world.user(role="researcher")
-    denied = world.client.get(PATH, headers=world.headers(researcher))
-    assert (denied.status_code, denied.json()["error"]["code"]) == (403, "PERMISSION_DENIED")
+
+
+def test_a_deactivated_account_gets_no_recommendations(world: World) -> None:
+    viewer = world.user()
+    with Session(get_engine()) as session, session.begin():
+        session.execute(
+            text("UPDATE users SET account_status = 'disabled' WHERE id = :id"), {"id": viewer}
+        )
+    refused = world.client.get(PATH, headers=world.headers(viewer))
+    assert refused.status_code == 401, refused.text
+    error = refused.json()["error"]
+    assert error.pop("request_id") == refused.headers["X-Request-ID"]
+    assert error == {"code": "AUTH_REQUIRED", "message": "Authentication failed"}
 
 
 def _consent(world: World, user: UUID, consent_type: str) -> str:

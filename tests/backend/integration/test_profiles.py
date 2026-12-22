@@ -27,7 +27,7 @@ from gatherx.modules.checkin.models import AttendanceLabel
 from gatherx.modules.media.storage import LocalStorage
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserRole, UserSettings
+from gatherx.modules.users.models import User, UserSettings
 from gatherx.modules.users.schemas import ProfileMediaKind
 from gatherx.worker.dispatch import drain_outbox
 
@@ -88,7 +88,6 @@ class World:
                 )
             )
             session.flush()
-            session.add(UserRole(user_id=user_id, role="participant"))
             if visibility is not None:
                 session.add(UserSettings(user_id=user_id, profile_visibility=visibility))
         self.users.append(user_id)

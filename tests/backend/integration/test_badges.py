@@ -31,7 +31,7 @@ from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.notifications.models import Notification
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 from gatherx.outbox import service as outbox_service
 from gatherx.outbox.repository import enqueue
 from gatherx.worker import dispatch as worker
@@ -221,10 +221,6 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
                     )
                 )
             session.flush()
-            for index, user in enumerate(users):
-                session.add(
-                    UserRole(user_id=user, role="organiser" if index == HOST else "participant")
-                )
             venue_id = venue.id
 
         def get_test_session() -> Iterator[Session]:

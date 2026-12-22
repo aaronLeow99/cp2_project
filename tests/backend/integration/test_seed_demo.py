@@ -139,17 +139,6 @@ def test_seed_writes_realistic_rows_without_side_effects_and_reruns_cleanly(
         {"id": owner},
     ).scalar_one()
     assert owner_bookings == 2
-    # Every demo account holds `participant`, hosts included (owner, 2026-12-17).
-    assert (
-        conn.execute(
-            text("""
-        SELECT count(*) FROM users u WHERE u.email LIKE :demo AND NOT EXISTS (
-            SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'participant')
-    """),
-            {"demo": f"%@{seed_demo.DEMO_DOMAIN}"},
-        ).scalar_one()
-        == 0
-    )
     # Each venue's creator is its activities' host (the 0018 rule); unused venues have none.
     assert (
         conn.execute(

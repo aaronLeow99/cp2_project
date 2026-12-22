@@ -23,7 +23,6 @@ const profile = {
   display_name: "Ada",
   bio: null,
   home_area_id: PJ as string | null,
-  roles: ["participant"],
   interests: ["futsal", "badminton", "board-games"].map((code) => ({
     category_id: `cat-${code}`,
     self_skill: 3,

@@ -1,7 +1,7 @@
 import os
 from collections.abc import Iterator
 from secrets import token_urlsafe
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key
 from gatherx.main import app
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 
 pytestmark = [
     pytest.mark.integration,
@@ -50,7 +50,7 @@ def accounts() -> Iterator[tuple[TestClient, dict[str, str], dict[str, str]]]:
             session.execute(delete(User).where(User.email.in_(emails)))
 
 
-def test_profile_ownership_roles_and_location(
+def test_profile_ownership_and_location(
     accounts: tuple[TestClient, dict[str, str], dict[str, str]],
 ) -> None:
     client, owner, other = accounts
@@ -60,15 +60,13 @@ def test_profile_ownership_roles_and_location(
     original = client.get(endpoint, headers=owner).json()
     other_profile = client.get(endpoint, headers=other).json()
     assert original["id"] != other_profile["id"]
-    assert original["roles"] == ["participant"]
+    # One user type (ADR 0026): the profile has no roles and a client cannot add any.
+    assert "roles" not in original
     assert "password_hash" not in original
     assert client.patch(endpoint, headers=owner, json={"roles": ["admin"]}).status_code == 422
     assert (
         client.patch(endpoint, headers=owner, json={"id": other_profile["id"]}).status_code == 422
     )
-
-    with Session(get_engine()) as session, session.begin():
-        session.add(UserRole(user_id=UUID(original["id"]), role="organiser"))
 
     modified = client.patch(
         endpoint,
@@ -80,7 +78,6 @@ def test_profile_ownership_roles_and_location(
     )
     assert modified.status_code == 200
     assert modified.json()["home_point"] == {"latitude": 3.14, "longitude": 101.69}
-    assert modified.json()["roles"] == ["organiser", "participant"]
     assert client.get(endpoint, headers=other).json() == other_profile
     cleared = client.patch(endpoint, headers=owner, json={"home_point": None})
     assert cleared.json()["home_point"] is None
@@ -123,10 +120,6 @@ def test_consent_is_versioned_and_only_owner_can_withdraw(
     terms_record = client.post(url, headers=owner, json=terms).json()
     assert terms_record["id"] != record["id"]
     target = f"{url}/{record['id']}"
-    administrator = client.get(f"{ROOT}/users/me", headers=other).json()
-    with Session(get_engine()) as session, session.begin():
-        session.add(UserRole(user_id=UUID(administrator["id"]), role="admin"))
-    assert "admin" in client.get(f"{ROOT}/users/me", headers=other).json()["roles"]
     assert client.get(f"{ROOT}/users/me", headers=other).json()["consents"] == []
     missing = client.delete(f"{url}/{uuid4()}", headers=owner)
     forbidden = client.delete(target, headers=other)

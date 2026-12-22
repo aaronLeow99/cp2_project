@@ -289,7 +289,7 @@ A module writes its own tables. Cross-module writes go through the owning servic
 | recommend | recommendation_requests, recommendation_candidates, recommendation_impressions |
 | regions | regions (shared reference data) |
 | rsvp | rsvps, rsvp_status_history, rsvp_request_receipts |
-| users | users, user_roles (removed in PR 3, ADR 0026), user_interests, user_category_prefs, consent_records, device_tokens, username_history |
+| users | users, user_interests, user_category_prefs, consent_records, device_tokens, username_history |
 
 New outbox producers use its insertion helper. The existing RSVP, notification
 and check-in raw SQL producers migrate in T-W7.05.
@@ -316,8 +316,8 @@ users              id, email (stored lowercase, UNIQUE), email_verified_at NULL,
                    home_point geography(Point,4326) NULL  -- Android only, rounded to ~1 km
                    account_status, created_at, updated_at
 user_interests     user_id, category_id                                    PK(user_id, category_id)
-                   -- no roles table and no self_skill (ADR 0026, PR 3 and PR 6; today migration
-                   -- 0003 still has user_roles and self_skill)
+                   -- no roles table (migration 0034 dropped user_roles, ADR 0026, PR 3) and no
+                   -- self_skill (PR 6; today user_interests.self_skill still exists)
 user_category_prefs user_id, category_id, position   PK(user_id, category_id)  -- pinned Explore tabs
 user_settings      user_id PK, locale (en|zh-CN|ms), theme (system|light|dark),
                    profile_visibility (everyone|members|private) DEFAULT 'everyone',
@@ -859,7 +859,7 @@ DELETE /activities/{id}/invites/{invite_id}               (host)
 POST   /activities/{reference}/invites/redeem            (signed-in, UUID or slug, preview)
 GET    /recommendations                 POST  /recommendations/events
 POST   /activities/{id}/rsvps           GET   /activities/{id}/rsvps        (host)
-DELETE /activities/{id}/rsvps/{rsvp_id} (host removes a participant)
+POST   /activities/{id}/rsvps/{rsvp_id}/remove (host removes a participant)
 GET    /users/me/rsvps
 PUT    /rsvps/{id}/reminders            (extra reminder offsets for one RSVP)
 POST   /rsvps/{id}/accept | /rsvps/{id}/cancel | /rsvps/{id}/reconfirm

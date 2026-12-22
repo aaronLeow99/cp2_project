@@ -18,7 +18,7 @@ from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 
 pytestmark = [
     pytest.mark.integration,
@@ -49,7 +49,7 @@ def actors() -> Iterator[Actors]:
     user_ids = [uuid4() for _ in range(3)]
     venue_name = f"Activity test {uuid4()}"
     with Session(get_engine()) as session, session.begin():
-        for user_id, role in zip(user_ids, ("organiser", "organiser", "participant"), strict=True):
+        for user_id in user_ids:
             session.add(
                 User(
                     id=user_id,
@@ -59,8 +59,7 @@ def actors() -> Iterator[Actors]:
                     email_verified_at=datetime.now(UTC),  # as backfilled by migration 0012
                 )
             )
-            session.flush()
-            session.add(UserRole(user_id=user_id, role=role))
+        session.flush()
     app.dependency_overrides[get_signing_key] = lambda: key
     headers = [
         {"Authorization": f"Bearer {issue_access_token(user_id, key, datetime.now(UTC))}"}

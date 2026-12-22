@@ -39,12 +39,6 @@ REUSE_WINDOW = timedelta(minutes=10)
 _COLUMNS = {RecommendationEventType.VIEW: "viewed_at", RecommendationEventType.CLICK: "clicked_at"}
 
 
-class RecommendationPermissionDenied(ApiError):
-    status = 403
-    code = "PERMISSION_DENIED"
-    message = "Your account does not have permission to see recommendations"
-
-
 class InvalidRecommendationEvents(ApiError):
     """Unknown, foreign or impossible events: one answer, so other users' ids are not exposed."""
 
@@ -114,8 +108,7 @@ def recommend(
 ) -> RecommendationList:
     """Serve the top K and record research data only with active consent."""
     with session.begin():
-        if "participant" not in users.get_account_roles(session, user_id):
-            raise RecommendationPermissionDenied
+        users.require_active_account(session, user_id)
         has_consent = users.lock_research_consent(session, user_id)
         if has_consent:
             repository.lock_requests(session, user_id)

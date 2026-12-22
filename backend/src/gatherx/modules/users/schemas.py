@@ -31,13 +31,6 @@ def _username(value: str) -> str:
 Username = Annotated[str, StringConstraints(max_length=64), AfterValidator(_username)]
 
 
-class Role(StrEnum):
-    PARTICIPANT = "participant"
-    ORGANISER = "organiser"
-    RESEARCHER = "researcher"
-    ADMIN = "admin"
-
-
 class ConsentType(StrEnum):
     TERMS = "terms"
     RESEARCH = "research"
@@ -203,7 +196,6 @@ class Profile(BaseModel):
     display_name: str
     bio: str | None
     home_area_id: UUID | None
-    roles: list[Role]
     interests: list[Interest]
     home_point: HomePoint | None
     consents: list[Consent]
