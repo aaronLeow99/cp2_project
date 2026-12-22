@@ -27,23 +27,25 @@ for the named task. Use the archive on demand. Update status and the session log
 
 - Research: [T-6.08 offline recommendation replay](docs/plans/t-6.08.md) is done (PR #64). Offline
   RQ1 favours weighted + MMR over both baselines (D-26, D-27).
-- Phase 7 and pilot-only W8 work are paused pending testers and ethics confirmation (D-25).
-  W7 and the remaining W8 work stay on the [Web track](#web-track).
+- Phase 7 and the pilot arms are paused pending testers and ethics confirmation (D-25). T-W8.04,
+  T-W8.01 and T-W8.02 are brought forward for everyone, with no arms (D-31).
+- Order (D-31, owner 2026-12-22), one PR at a time: ADR 0026 docs (this PR, PR 2), the guardrails
+  PR, PR 3 remove roles (and the web's zustand), PR 4 remove badges, PR 5 twelve broad categories
+  and the profile statistics, PR 6 levels, then U0 to U2 ([ui-spec](docs/design/ui-spec.md) section
+  14), T-W8.04 teams, T-W8.01 weighted + MMR, T-W8.02 shortfall warning, U3, A1.03 to A1.08 (U4
+  with them), the pre-deploy security tasks, deploy, testers. PR 5 and PR 6 each start with a plan.
+  PR 3 to PR 6 also fix the app code on main (A1.01, A1.02) so the mobile checks pass.
 - A1 plan approved (D-28, D-29). A1.00 (#67, #68), A1.01 (#70) and A1.02 (#71) are merged.
   Development uses the `Pixel_8_Pro` emulator; the Reno 13 is checked once after deployment (D-29,
   amended). A1.03 (discover and activity) is partly built on `a1/a1.03-discover-activity` (the shell
-  and most of A1.03a) and is paused while the owner's batch of 2026-12-22 runs, one PR at a time:
-  the docs sync (#72, #73, merged), this PLAN cleanup, ADR 0026 (one user type, 12 broad
-  categories, levels, removing badges), the guardrails PR, removing roles, removing badges, then
-  the plans for the category replacement and for levels. The order after the batch changes with
-  ADR 0026's PR (owner, 2026-12-22; recorded there). Each A1 PR carries English emulator
-  screenshots (light and dark) and a note comparing each screen with its web page (AGENTS.md).
-  Before the deployment come the pre-deploy security tasks: the security part of T-W7.05, with the
+  and most of A1.03a) and is paused until its place in the D-31 order. Each A1 PR carries English
+  emulator screenshots (light and dark) and fills its rows of the parity table
+  ([a1.md](docs/plans/a1.md)).
+- Before the deployment come the pre-deploy security tasks: the security part of T-W7.05, with the
   pre-deploy invariant tests in the [Backlog](#web-track), and T-W7.02's immediate token revocation.
 - Putting the backend online for testers: D-04 decided (Azure for Students VM, student domain,
-  Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; owner questions in
-  its section 11. Order (owner, 2026-12-21): A1.01 to A1.08, then the pre-deploy security tasks, then deploy,
-  release APK, the owner's Reno 13 check, testers. Decisions are in its section 11.
+  Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; decisions in its
+  section 11.
 - Last measured static entry: 209.86 kB gzip (A1.02 local build; the same with the old `time.ts` back in
   place, so moving it to `frontend/shared` changed nothing).
 
@@ -72,24 +74,27 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-12 | Hosting is per activity and belongs to its creator; there is no organiser account role or UI. Every signed-in user can create and join activities. | accepted 2026-12-10; code in T-W3.01 |
 | D-13 | Web and mobile share one lockfile and are verified separately. Mobile dependency changes require owner approval. | accepted 2026-12-10 |
 | D-14 | Black, white and off-white with GatherX wordmark, semantic status colors and labeled categories. Cover tints are low-saturation. | accepted 2026-12-10; colour values await owner review on `/dev/ui` (T-W1.09) |
-| D-15 | Attendance badges from host-verified attendance only, awarded once through an outbox event, host verification reminders, a members-only gear checklist and single-choice chat polls, the same in both arms (ADR 0011, system_design 3.1). INV-19 and INV-22 amended; INV-26 to INV-28 added | accepted 2026-12-10 (owner); research conditions to confirm with the supervisor with D-01 to D-03 |
+| D-15 | Attendance badges from host-verified attendance only, awarded once through an outbox event, host verification reminders, a members-only gear checklist and single-choice chat polls, the same in both arms (ADR 0011, system_design 3.1). INV-19 and INV-22 amended; INV-26 to INV-28 added | accepted 2026-12-10 (owner); research conditions to confirm with the supervisor with D-01 to D-03; badges superseded by D-30 (ADR 0026), the rest stands |
 | D-16 | Web forms use React Hook Form and reusable Zod schemas in `frontend/shared/schemas`. | accepted 2026-12-11 (owner) |
 | D-17 | Follow system design §5.3 and the import-linter contracts for module boundaries. | accepted 2026-12-11 (owner) |
 | D-18 | Regions owns read-only reference data. Other modules use `regions.service` (ADR 0012). | accepted 2026-12-11 (owner) |
-| D-19 | For You v0 and RQ1 logging (ADR 0014, system_design 3.4): default pins come from the onboarding interests, and each request stores its candidates, point-in-time features, v0 score and rank, `ranker_version` and config hash, with joins attributed offline only. Research consent withdrawal deletes the user's recommendation data, exports are pseudonymised, and there is no randomised exposure until decided with the supervisor | accepted 2026-12-11 (owner); randomisation pending supervisor |
+| D-19 | For You v0 and RQ1 logging (ADR 0014, system_design 3.4): default pins come from the onboarding interests, and each request stores its candidates, point-in-time features, v0 score and rank, `ranker_version` and config hash, with joins attributed offline only. Research consent withdrawal deletes the user's recommendation data, exports are pseudonymised, and there is no randomised exposure until decided with the supervisor | accepted 2026-12-11 (owner); randomisation pending supervisor; only "pilot categories first" in the default pins is superseded by D-30 (ADR 0026) |
 | D-20 | Non-members get null venue address and area centroid coordinates. Hosts, confirmed participants and active offers get venue data (ADR 0013). | accepted 2026-12-11 (owner, option (a)) |
 | D-21 | RSVP locks the activity first, then sorted users, with one deadlock retry; mail has its own queue (ADR 0015). Snapshot storage requires active consent, and matching snapshots may be reused for ten minutes. | accepted 2026-12-13 (owner) |
 | D-22 | RQ3 production uses snake-start local search; GA is a comparison method, memetic GA is declined, and v1/v2 are reported as measured. E-RQ3 (snake versus local search) is exploratory; offline benchmarks supply the primary evidence. | confirmed 2026-12-21 |
 | D-23 | RQ2 evidence: Kaggle model comparison, GatherX synthetic T-24h/T-2h workflow checks, and a preliminary GatherX pilot. Report domain shift and scope Kaggle results to appointments. | confirmed 2026-12-21 |
 | D-24 | RQ2 production risk (§12, ADR 0024): Beta-Binomial reliability with a prior of ten virtual appointments centred on the GatherX training-period no-show rate, whose posterior W8 uses for group shortfall risk and individual intervention thresholds such as p < 0.70. LR, LightGBM and CatBoost remain comparison methods, and all results are reported as measured | confirmed 2026-12-21 |
-| D-25 | Phase adjustment: the online pilot (Phase 7) and the pilot-only parts of W8 (experiment arms, interventions, research consent, research exports and D-06's online metrics) wait until the owner finds testers and confirms the ethics requirements; offline research and the rest of W8 continue. Android (A1) is unfrozen and runs continuously from A1.01 to A1.08, then the pre-deploy security tasks and the deployment, with each PR merged before the next one opens | accepted 2026-12-21 (owner); order amended 2026-12-21 |
+| D-25 | Phase adjustment: the online pilot (Phase 7) and the pilot-only parts of W8 (experiment arms, interventions, research consent, research exports and D-06's online metrics) wait until the owner finds testers and confirms the ethics requirements; offline research and the rest of W8 continue. Android (A1) is unfrozen and runs continuously from A1.01 to A1.08, then the pre-deploy security tasks and the deployment, with each PR merged before the next one opens | accepted 2026-12-21 (owner); order amended 2026-12-21; superseded in part 2026-12-22: the order by D-31, the research and admin UI by the server CLI (D-30), and parts of T-W8.02 and T-W8.04 brought forward for everyone (D-31) |
 | D-26 | T-6.08 offline RQ1 replay ([plan](docs/plans/t-6.08.md)): label = confirmed RSVP within 24 h of the request and before the start, on a separate simulator (three seeds of 600 users, 600 activities and 120 days, split 60/20/20 by date) whose independently generated preferences limit what it can show. §11 weights and MMR λ were fixed, only the normalisation rules were chosen on development and validation, and the test fold was evaluated once | accepted 2026-12-21 (owner); results published 2026-12-21 (PR #64) |
 | D-27 | During the pilot pause T-W8.01 replaces the v0 ranker with weighted + MMR for everyone, with no experiment arm, and recommendation logging continues. Reason: offline RQ1 (D-26) gave weighted + MMR 0.478 NDCG@10 against 0.265 (chronological) and 0.279 (popularity) in a simulated world ([limits](docs/plans/t-6.08.md)) | accepted 2026-12-21 (owner) |
 | D-28 | A1 plan decisions ([plan](docs/plans/a1.md)): ADR 0025 unfreezes Android; `/ws-tickets` accepts a Bearer token, `/ws/me` skips the Origin check only for Bearer tickets (with tests), and A1.08 removes `/ws/activities/{id}`. Push uses Expo Push with FCM, set up in A1.06 | accepted 2026-12-21 (owner) |
-| D-29 | A1 plan decisions, second round ([plan](docs/plans/a1.md) sections 8 and 9): the `Pixel_8_Pro` emulator (API 36) driven by the agent, JDK 17, the section 6 dependencies, push text in en, zh-CN and ms, a sideloaded release APK with the key outside the repository and a tested backup, and a CMake staging plugin for Windows path length. English screenshots per A1 PR (zh-CN and ms checked by tests); the OPPO Reno 13 only for one final check after deployment, with the ColorOS push tests | accepted 2026-12-21 (owner); items 10 and 11 amended 2026-12-21; item 10 screenshots amended 2026-12-22 |
+| D-29 | A1 plan decisions, second round ([plan](docs/plans/a1.md) sections 8 and 9): the `Pixel_8_Pro` emulator (API 36) driven by the agent, JDK 17, the section 6 dependencies, push text in en, zh-CN and ms, a sideloaded release APK with the key outside the repository and a tested backup, and a CMake staging plugin for Windows path length. English screenshots per A1 PR (zh-CN and ms checked by tests); the OPPO Reno 13 only for one final check after deployment, with the ColorOS push tests | accepted 2026-12-21 (owner); items 10 and 11 amended 2026-12-21; item 10 screenshots amended 2026-12-22; order superseded by D-31 |
+| D-30 | One user type, broad categories, levels, no badges ([ADR 0026](docs/adr/0026-one-user-type-categories-levels.md), system_design 3.21): no account roles and no admin UI, the owner's server CLI instead (T-W8.05), no reporting or blocking; twelve broad categories with no subtypes, pilots Sports and Tabletop Games; a host-chosen activity level and a level given at RSVP, which never blocks joining; badges removed, host-confirmed attendance kept; RQ3 online uses RSVP levels and OpenSkill stays offline; a one-time breaking API change for PR 3 to PR 6 | accepted 2026-12-22 (owner); not built: PR 3 to PR 6, T-W8.05, T-W8.04 |
+| D-31 | New order: PR 2, guardrails, PR 3 to PR 6, U0 to U2, T-W8.04, T-W8.01, T-W8.02, U3, A1.03 to A1.08, the pre-deploy security tasks, deploy, testers. The three T-W8 features are the same for everyone: no arms, consent or exports. The RQ3 three-level supplementary experiment comes before T-W8.04 and the RQ1 twelve-category experiment before T-W8.01. Before T-W8.02 goes live the owner confirms the use of attendance data with the supervisor; its plan lists the data used, retention and handling after account deletion. Each feature starts with a plan | accepted 2026-12-22 (owner); changes the D-25 and D-29 order |
 
 Full wording: [decision records](docs/plan_history.md#decision-records-from-planmd); D-04, D-25 and
 D-29 as amended: [wording as of 2026-12-22](docs/plan_history.md#decision-records-wording-as-of-2026-12-22).
+D-30's full wording is ADR 0026.
 
 ## Known issues
 
@@ -193,8 +198,10 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
-W8 research     T-W8.01 todo | T-W8.02 todo | T-W8.03 todo | T-W8.04 todo | T-W8.05 todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
-A1 Android      A1.00 done (#67, #68; docs/plans/a1.md, D-28, D-29) | A1.01 done (#70, docs/plans/a1.01.md) | A1.02 done (#71, docs/plans/a1.02.md) | A1.03 in progress, paused for the 2026-12-22 batch (shell and most of A1.03a on `a1/a1.03-discover-activity`) | A1.04 to A1.08 continuously after A1.03, then T-W7.05 security part and T-W7.02 revocation, then deploy (D-25)
+ADR 0026        PR 2 docs in review | guardrails todo | PR 3 roles todo | PR 4 badges todo | PR 5 categories and profile statistics todo (plan first) | PR 6 levels todo (plan first)
+UI              U0 todo | U1 todo | U2 todo | U3 todo (after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
+W8 research     T-W8.01 todo (after T-W8.04, RQ1 twelve-category experiment first) | T-W8.02 todo (supervisor confirmation and data-use plan first) | T-W8.03 todo | T-W8.04 todo (RQ3 three-level experiment first) | T-W8.05 server CLI todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
+A1 Android      A1.00 done (#67, #68; docs/plans/a1.md, D-28, D-29) | A1.01 done (#70, docs/plans/a1.01.md) | A1.02 done (#71, docs/plans/a1.02.md) | A1.03 in progress, paused; resumes after U3 (D-31; shell and most of A1.03a on `a1/a1.03-discover-activity`) | A1.04 to A1.08 continuously after A1.03, then T-W7.05 security part and T-W7.02 revocation, then deploy (D-31)
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
@@ -215,7 +222,7 @@ Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
   needs to be reassessed first.
 
 - Inactive categories: todo. Must be done before any category is set inactive (for example,
-  limiting the pilot to the 3 pilot categories).
+  limiting the pilot to the pilot categories).
   - An inactive category cannot be used for a new activity or pinned (pins: done in T-W2.04).
     Today `POST /activities` checks only that the category exists, not that it is active.
   - Pins of an inactive category are ignored in recommendation candidates, For You sections and
@@ -259,8 +266,7 @@ Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
       attempt is logged, so offers, cancellations and changes always reach the member.
     - INV-25: muting a chat suppresses only chat-message notifications, never the critical ones.
   - Can wait:
-    - INV-09: a skill update is applied at most once per (formation, result version, user). The
-      skill feature is not built.
+    - INV-09: retired by ADR 0026 (there are no online skill updates); no test needed.
     - INV-12: a frozen experiment config never changes and each unit keeps one assignment.
       Experiments are paused (D-25).
 
@@ -272,10 +278,11 @@ Phase 0 Design freeze
 - T-0.04 API contract: done (owner, 2026-12-22), covered by §9, the generated `docs/api/openapi.json`
   and `docs/api/websocket.md`; no `endpoints.md`
 - T-0.05 research protocols `research/protocols/` (§11 to §14): todo (human-led); must state the
-  common conditions of §14.3 (badges, verification reminders, ADR 0011)
-- T-0.06 ADRs 0001 to 0009 (§2.3): deferred, will not be written (owner, 2026-12-22). A reason is
-  recorded for 0007 independent experiments (§14.1) and 0008 model version freeze (§11.1, §12.5).
-  0001 to 0006 and 0009 are stated as rules without a reason (§2.1, §3, §5.4, §7.2, §16.1).
+  common conditions of §14.3 (verification reminders, reminders, gear and polls; ADR 0011 as
+  amended by ADR 0026)
+- T-0.06 ADRs 0001 to 0009 (§2.3): deferred, will not be written (owner, 2026-12-22). §2.3 records
+  each decision with its reason (0001 to 0006 and 0009 recorded 2026-12-22; 0007 and 0008 point to
+  §14.1, §11.1 and §12.5).
 
 Phase 1 Foundation: T-1.08 mobile skeleton frozen (device install deferred).
 
@@ -322,7 +329,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-22 | A1.02 | Sign in, register, forgot password, verify banner and onboarding on the shared Zod schemas (react-hook-form, `@hookform/resolvers`, `zod`); `Stack.Protected` gate (signed out to sign-in, no username to onboarding); `Select`, `Chip`, `CheckRow`, `FormTextField`; `Screen` avoids the keyboard. Node tests 31. Emulator run in en, zh-CN and ms, light and dark (frontend/mobile/screenshots/a1.02). Full local gate green: pytest 705, web unit 647, e2e 301 passed, entry 209.86 kB gzip, no web file changed. | PR after #70 merges; then A1.03
 2026-12-22 | Docs: facts sync | README, AGENTS.md and PLAN.md corrected against the code: Android rebuild status, RQ1 to RQ3 online versus planned, fees as information only, the real settings sections, Nginx and online prediction and grouping marked planned, repository map, ADR range, system_design v3.20, D-14 before D-15. English-only screenshot rule (AGENTS.md section 10); bundle wording (225 kB warning, 250 kB limit); deferred audit findings in the Backlog; a1.md lists the checks owed when A1.03 resumes. zh-CN and ms screenshots deleted locally (untracked). | PR; then ADR 0026
 2026-12-22 | Docs: PLAN cleanup | Dead AGENTS.md section references fixed (PLAN, a1.md, web roadmap, hosting options, frontend/web/AGENTS.md, README). Decision rows cut to two sentences, full D-04, D-25 and D-29 wording archived. Closed the Phase 2 to 5 review tasks (owner review, merged in PR #2) and T-0.02 to T-0.04; T-0.06 deferred. Untested invariants listed in the Backlog, the pre-deploy ones added to T-W7.05 and T-W8.02. CI exception notes what `pnpm check` misses. | PR; then ADR 0026 (PR 2)
+2026-12-22 | Docs: ADR 0026 (PR 2) | ui-spec v2.0 and LAYOUT (web and Android parts) with the owner's corrections; ADR 0026 (one user type, server CLI, twelve broad categories, levels, no badges, RQ3 on RSVP levels, PR 3 to PR 6 API exception); system_design 3.21 (INV-09 retired, INV-13 and INV-26 amended, §2.3 ADR list with reasons, SQL rules §15.5, permission table by relation); D-30, D-31 and the new order; roadmap, web architecture, deploy plan, README and a1.md (parity table) synced. Docs only. | PR; then the guardrails PR
 ```
