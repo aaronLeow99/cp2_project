@@ -236,8 +236,8 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
       await guest.getByRole("textbox", { name: "Username", exact: true }).fill(`w3_${run}_guest`);
       await guest.getByLabel("State", { exact: true }).selectOption("Selangor");
       await guest.getByLabel("Area", { exact: true }).selectOption("Petaling Jaya");
-      await guest.getByRole("checkbox", { name: "Futsal" }).check();
-      await guest.getByRole("group", { name: "Your level in Futsal" }).getByText("Casual").click();
+      await guest.getByRole("checkbox", { name: "Sports" }).check();
+      await guest.getByRole("group", { name: "Your level in Sports" }).getByText("Casual").click();
       await guest.getByRole("button", { name: "Continue", exact: true }).click();
       await expect(guest).toHaveURL(baseURL + activityPath + "?from=share");
     });

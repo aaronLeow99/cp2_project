@@ -17,7 +17,7 @@ import {
   useProfileStats,
   type ProfileView,
 } from "../features/profile/api";
-import { ProfileCharts } from "../features/profile/components/ProfileCharts";
+import { ProfileCharts, ProfileChartsLoading } from "../features/profile/components/ProfileCharts";
 import { ProfileGroups, ProfileHistory } from "../features/profile/components/ProfileLists";
 import { profileKeys } from "../features/profile/keys";
 import { BRAND_NAME } from "../lib/brand";
@@ -166,14 +166,13 @@ function ProfileContent({ username }: { username: string }) {
   const own = view?.relation === "self";
   const owner = own && session?.username === username ? account : undefined;
   const [params, setParams] = useSearchParams();
-  const requested = params.get("tab");
-  const tab =
-    requested === "stats" || requested === "history" ? requested : own ? "groups" : "history";
+  // There is no Stats tab: an old ?tab=stats link opens the default tab, with the charts above it.
+  const tab = params.get("tab") === "history" || !own ? "history" : "groups";
   const edit = Boolean(owner && params.get("edit") === "1");
   const authorized = Boolean(view && !profile.isError && !profile.isFetching);
   const groups = useProfileGroups(owner, username, authorized && tab === "groups");
   const history = useProfileHistory(account, username, authorized && tab === "history");
-  const stats = useProfileStats(account, username, authorized && tab === "stats");
+  const stats = useProfileStats(account, username, authorized);
   const historyDenied = history.data?.pages.includes(null) ?? false;
   const denied = view === null || historyDenied || stats.data === null;
 
@@ -199,7 +198,7 @@ function ProfileContent({ username }: { username: string }) {
   else if (profile.isError) content = <ProfileError retry={() => void profile.refetch()} />;
   else if (!view || (!authorized && !edit)) content = <ProfileLoading />;
   else {
-    const panel = tab === "groups" ? groups : tab === "stats" ? stats : history;
+    const panel = tab === "groups" ? groups : history;
     content = (
       <>
         <ProfileHeader
@@ -209,6 +208,13 @@ function ProfileContent({ username }: { username: string }) {
           editing={edit}
           onEdit={(open) => changeParam("edit", open ? "1" : undefined)}
         />
+        {stats.isError ? (
+          <ProfileError retry={() => void stats.refetch()} />
+        ) : stats.data ? (
+          <ProfileCharts stats={stats.data} locale={locale} own={Boolean(owner)} />
+        ) : (
+          <ProfileChartsLoading />
+        )}
         <Tabs value={tab} onValueChange={(value) => changeParam("tab", value)} className="min-w-0">
           <TabsList
             aria-label={t("profile:tabsLabel")}
@@ -222,9 +228,6 @@ function ProfileContent({ username }: { username: string }) {
             <TabsTrigger className="h-10 rounded-full" value="history">
               {t("profile:history")}
             </TabsTrigger>
-            <TabsTrigger className="h-10 rounded-full" value="stats">
-              {t("profile:stats")}
-            </TabsTrigger>
           </TabsList>
           <TabsContent value={tab}>
             {panel.isError ? (
@@ -233,7 +236,7 @@ function ProfileContent({ username }: { username: string }) {
               <ProfileLoading />
             ) : tab === "groups" ? (
               <ProfileGroups items={groups.data ?? []} locale={locale} />
-            ) : tab === "history" ? (
+            ) : (
               <ProfileHistory
                 items={history.data?.pages.flatMap((page) => page?.items ?? []) ?? []}
                 own={own}
@@ -242,10 +245,6 @@ function ProfileContent({ username }: { username: string }) {
                 loadingMore={history.isFetchingNextPage}
                 loadMore={() => void history.fetchNextPage()}
               />
-            ) : (
-              stats.data && (
-                <ProfileCharts stats={stats.data} locale={locale} own={Boolean(owner)} />
-              )
             )}
           </TabsContent>
         </Tabs>

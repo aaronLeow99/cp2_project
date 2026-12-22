@@ -33,18 +33,18 @@ export const namespaces = [
 export type Namespace = (typeof namespaces)[number];
 
 const categoryCodes = [
-  "futsal",
-  "badminton",
-  "board-games",
-  "mahjong",
-  "basketball",
-  "volleyball",
-  "pickleball",
-  "table-tennis",
-  "football",
-  "hiking",
-  "running",
-  "karaoke",
+  "sports",
+  "tabletop-games",
+  "video-games",
+  "outdoor-adventure",
+  "fitness-wellness",
+  "music-performance",
+  "arts-crafts",
+  "food-drink",
+  "learning-workshops",
+  "social-meetups",
+  "volunteering",
+  "culture-trips",
 ] as const;
 export type CategoryCode = (typeof categoryCodes)[number];
 

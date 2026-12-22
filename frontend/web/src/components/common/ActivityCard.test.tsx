@@ -5,17 +5,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Schemas } from "../../lib/api";
 import { initI18n } from "../../lib/i18n";
 import { ActivityCard } from "./ActivityCard";
-import { categoryIcon, coverClasses } from "./category-visual";
+import { COVER_CLASSES, categoryIcon } from "./category-visual";
 
 const category: Schemas["CategoryView"] = {
   id: "fixture-10",
-  code: "badminton",
-  name: "badminton",
-  icon: "feather",
-  cover_color_key: "green",
+  code: "sports",
+  name: "sports",
+  icon: "trophy",
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: 20,
 };
 
@@ -79,15 +78,15 @@ describe("ActivityCard", () => {
     const link = renderCard(activity());
     expect(link).toHaveAttribute("href", "/a/Ab3dE5gH7j");
     const card = within(link);
-    expect(card.getByText("Badminton")).toBeInTheDocument();
-    expect(link.querySelector("svg.lucide-feather")).not.toBeNull();
+    expect(card.getByText("Sports")).toBeInTheDocument();
+    expect(link.querySelector("svg.lucide-trophy")).not.toBeNull();
     expect(card.getByText("RM 12")).toBeInTheDocument();
     expect(card.getByText("6/8 joined")).toBeInTheDocument();
     expect(card.getByText("20:00")).toBeInTheDocument();
     expect(card.getByRole("heading", { name: "Doubles night, intermediate" })).toBeInTheDocument();
     expect(card.getByText("Sat, 12 Dec")).toBeInTheDocument();
     expect(link).toHaveAccessibleName(
-      "Badminton RM 12 6/8 joined 20:00 Doubles night, intermediate Sat, 12 Dec",
+      "Sports RM 12 6/8 joined 20:00 Doubles night, intermediate Sat, 12 Dec",
     );
   });
 
@@ -114,7 +113,7 @@ describe("ActivityCard", () => {
   it("translates the card text", () => {
     initI18n("zh-CN");
     renderCard(activity({ confirmed_count: 8, waitlist_count: 3 }));
-    expect(screen.getByText("羽毛球")).toBeInTheDocument();
+    expect(screen.getByText("体育运动")).toBeInTheDocument();
     expect(screen.getByText("已满 · 候补 3")).toBeInTheDocument();
   });
 
@@ -128,9 +127,10 @@ describe("ActivityCard", () => {
     expect(onOpen).toHaveBeenCalledTimes(2);
   });
 
-  it("falls back to a neutral icon and the slate cover for unknown keys", () => {
+  it("falls back to a neutral icon for unknown keys, on the one slate cover", () => {
     expect(categoryIcon("unknown")).toBe(categoryIcon(undefined));
-    expect(coverClasses("purple")).toBe(coverClasses("slate"));
-    expect(coverClasses("rose")).toContain("bg-cover-rose");
+    expect(COVER_CLASSES).toBe("bg-cover-slate text-cover-slate-fg");
+    const link = renderCard(activity());
+    expect(link.querySelector(".bg-cover-slate")).not.toBeNull();
   });
 });

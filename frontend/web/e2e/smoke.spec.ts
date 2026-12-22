@@ -13,17 +13,18 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-const categories = ["futsal", "badminton", "board-games", "mahjong"].map((code, index) => ({
-  id: `00000000-0000-4000-8000-00000000000${index}`,
-  code,
-  name: code,
-  icon: "circle",
-  cover_color_key: "slate",
-  is_pilot: index < 3,
-  is_outdoor: false,
-  is_team_based: false,
-  sort_order: index,
-}));
+const categories = ["fitness-wellness", "sports", "tabletop-games", "video-games"].map(
+  (code, index) => ({
+    id: `00000000-0000-4000-8000-00000000000${index}`,
+    code,
+    name: code,
+    icon: "circle",
+    is_pilot: index < 3,
+    is_outdoor: false,
+    asks_level: true,
+    sort_order: index,
+  }),
+);
 
 for (const width of [375, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {

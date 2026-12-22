@@ -33,13 +33,12 @@ const regions = [
 ];
 const badminton = {
   id: "cat-badminton",
-  code: "badminton",
-  name: "Badminton",
-  icon: "feather",
-  cover_color_key: "green",
+  code: "sports",
+  name: "Sports",
+  icon: "trophy",
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: 1,
 };
 const ADDRESS = "Jalan SS 2/24, Petaling Jaya";

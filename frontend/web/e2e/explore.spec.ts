@@ -39,22 +39,21 @@ const regions = [
   },
   { id: CHERAS, parent_id: null, level: "area", code: "cheras", name: "Cheras", sort_order: 1 },
 ];
-const category = (n: number, code: string, icon: string, cover: string) => ({
+const category = (n: number, code: string, icon: string) => ({
   id: `00000000-0000-4000-8000-00000000003${n}`,
   code,
   name: code,
   icon,
-  cover_color_key: cover,
   is_pilot: n < 3,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: n,
 });
 const categories = [
-  category(0, "futsal", "goal", "orange"),
-  category(1, "badminton", "feather", "green"),
-  category(2, "board-games", "dices", "violet"),
-  category(3, "mahjong", "grid-3x3", "red"),
+  category(0, "fitness-wellness", "dumbbell"),
+  category(1, "sports", "trophy"),
+  category(2, "tabletop-games", "dice"),
+  category(3, "video-games", "gamepad"),
 ];
 const id = (code: string) => categories.find((item) => item.code === code)?.id ?? "";
 
@@ -97,22 +96,22 @@ function activity(n: number, title: string, code: string, overrides: object = {}
 }
 const ACTIVITIES = [
   // The server's viewer (T-W3.02) gives the Joined and Hosting tags.
-  activity(1, "Doubles night, intermediate", "badminton", {
+  activity(1, "Doubles night, intermediate", "sports", {
     viewer: { role: "member", actions: ["leave"], join_blocked: null, rsvp: null },
   }),
-  activity(2, "Sunday social badminton", "badminton", {
+  activity(2, "Sunday social badminton", "sports", {
     organiser_id: VIEWER,
     viewer: { role: "host", actions: ["manage"], join_blocked: null, rsvp: null },
   }),
-  activity(3, "Friday night futsal", "futsal"),
-  activity(4, "Catan and Avalon", "board-games"),
+  activity(3, "Friday night futsal", "fitness-wellness"),
+  activity(4, "Catan and Avalon", "tabletop-games"),
 ];
 
 type Backend = { lists: URLSearchParams[]; saves: unknown[]; recommendations: Request[] };
 
 const initialSelection = () => ({
   interests: categories.map(({ id }) => ({ category_id: id, self_skill: 3 })),
-  pins: [id("futsal"), id("badminton"), id("board-games")],
+  pins: [id("fitness-wellness"), id("sports"), id("tabletop-games")],
 });
 type Selection = ReturnType<typeof initialSelection>;
 
@@ -199,7 +198,7 @@ const heading = (page: Page) => page.getByRole("heading", { level: 1, name: "Exp
 const tabs = (page: Page) => page.getByRole("tablist", { name: "Activity types" }).getByRole("tab");
 
 test(
-  "W2 exit: Badminton in Petaling Jaya this weekend, open one, back and reload keep the filters",
+  "W2 exit: Sports in Petaling Jaya this weekend, open one, back and reload keep the filters",
   { tag: "@pr-smoke" },
   async ({ page }) => {
     const calls = await mockBackend(page);
@@ -218,7 +217,7 @@ test(
       { useInnerText: true },
     );
 
-    await page.getByRole("tab", { name: "Badminton" }).click();
+    await page.getByRole("tab", { name: "Sports" }).click();
     // Below 768 px the day filter is in the Filters sheet.
     const filters = page.getByRole("button", { name: "Filters" });
     await filters.click();
@@ -227,13 +226,13 @@ test(
     await sheet.getByRole("button", { name: "Apply" }).click();
     await expect(sheet).toBeHidden();
     await expect(page.getByRole("button", { name: "Filters (1 selected)" })).toBeFocused();
-    const filtered = `/explore?area=${PJ}&cat=badminton&from=2026-12-19&to=2026-12-20`;
+    const filtered = `/explore?area=${PJ}&cat=sports&from=2026-12-19&to=2026-12-20`;
     await expect(page).toHaveURL(filtered);
     await expect
       .poll(() => Object.fromEntries(calls.lists.at(-1) ?? []))
       .toMatchObject({
         area_id: PJ,
-        category_id: id("badminton"),
+        category_id: id("sports"),
         // Saturday 00:00 to Monday 00:00 in Kuala Lumpur.
         from_at: "2026-12-18T16:00:00.000Z",
         until_at: "2026-12-20T16:00:00.000Z",
@@ -248,13 +247,13 @@ test(
     await expect(page.getByRole("heading", { level: 1, name: /Doubles night/ })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(filtered);
-    await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
+    await expect(page.getByRole("tab", { name: "Sports" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
     await page.reload();
     await expect(page).toHaveURL(filtered);
-    await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
+    await expect(page.getByRole("tab", { name: "Sports" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -272,33 +271,33 @@ test("pins are reordered with the keyboard and saved", async ({ page }) => {
   const calls = await mockBackend(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/explore");
-  await expect(tabs(page)).toHaveText(["All", "Futsal", "Badminton", "Board games"]);
+  await expect(tabs(page)).toHaveText(["All", "Fitness & Wellness", "Sports", "Tabletop Games"]);
 
   const plus = page.getByRole("button", { name: "Edit pinned activity types" });
   await plus.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Pinned activity types" });
   await expect(dialog).toBeVisible();
-  const up = dialog.getByRole("button", { name: "Move Board games up" });
+  const up = dialog.getByRole("button", { name: "Move Tabletop Games up" });
   await up.focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await expect(up).toBeFocused();
-  await expect(dialog.getByRole("status")).toHaveText("Board games is now number 1 of 3.");
-  await dialog.getByRole("checkbox", { name: "Pin Futsal" }).focus();
+  await expect(dialog.getByRole("status")).toHaveText("Tabletop Games is now number 1 of 3.");
+  await dialog.getByRole("checkbox", { name: "Pin Fitness & Wellness" }).focus();
   await page.keyboard.press("Space");
-  await dialog.getByRole("checkbox", { name: "Pin Mahjong" }).focus();
+  await dialog.getByRole("checkbox", { name: "Pin Video Games" }).focus();
   await page.keyboard.press("Space");
   await dialog.getByRole("button", { name: "Save" }).focus();
   await page.keyboard.press("Enter");
 
   await expect(dialog).toBeHidden();
   await expect(plus).toBeFocused();
-  await expect(tabs(page)).toHaveText(["All", "Board games", "Badminton", "Mahjong"]);
+  await expect(tabs(page)).toHaveText(["All", "Tabletop Games", "Sports", "Video Games"]);
   expect(calls.saves).toEqual([
     {
       interests: initialSelection().interests,
-      pins: [id("board-games"), id("badminton"), id("mahjong")],
+      pins: [id("tabletop-games"), id("sports"), id("video-games")],
     },
   ]);
 });
@@ -319,11 +318,11 @@ test("two tabs saving different edits both refresh to the final complete selecti
   for (const tab of [page, other]) {
     await tab.getByRole("button", { name: "Edit pinned activity types" }).click();
   }
-  await first.getByRole("checkbox", { name: "Pin Futsal" }).uncheck();
-  await first.getByRole("checkbox", { name: "Pin Mahjong" }).check();
-  await first.getByRole("combobox", { name: "Level for Mahjong" }).selectOption("5");
-  await second.getByRole("checkbox", { name: "Pin Board games" }).uncheck();
-  await second.getByRole("combobox", { name: "Level for Futsal" }).selectOption("2");
+  await first.getByRole("checkbox", { name: "Pin Fitness & Wellness" }).uncheck();
+  await first.getByRole("checkbox", { name: "Pin Video Games" }).check();
+  await first.getByRole("combobox", { name: "Level for Video Games" }).selectOption("5");
+  await second.getByRole("checkbox", { name: "Pin Tabletop Games" }).uncheck();
+  await second.getByRole("combobox", { name: "Level for Fitness & Wellness" }).selectOption("2");
   const saveButton = (dialog: typeof first) => dialog.getByRole("button", { name: "Save" });
   await Promise.all([saveButton(first).click(), saveButton(second).click()]);
   await Promise.all([expect(first).toBeHidden(), expect(second).toBeHidden()]);
@@ -331,20 +330,20 @@ test("two tabs saving different edits both refresh to the final complete selecti
   expect(secondCalls.saves).toHaveLength(1);
   expect([firstCalls.saves[0], secondCalls.saves[0]]).toContainEqual(state.selection);
   await expect.poll(() => secondCalls.recommendations.length).toBeGreaterThan(1);
-  if (state.selection.pins.includes(id("mahjong"))) {
-    await expect(tabs(page)).toHaveText(["All", "Badminton", "Board games", "Mahjong"]);
-    await expect(other.getByRole("region", { name: "Mahjong" })).toBeVisible();
-    await expect(other.getByRole("region", { name: "Futsal" })).toHaveCount(0);
+  if (state.selection.pins.includes(id("video-games"))) {
+    await expect(tabs(page)).toHaveText(["All", "Sports", "Tabletop Games", "Video Games"]);
+    await expect(other.getByRole("region", { name: "Video Games" })).toBeVisible();
+    await expect(other.getByRole("region", { name: "Fitness & Wellness" })).toHaveCount(0);
   } else {
-    await expect(tabs(page)).toHaveText(["All", "Futsal", "Badminton"]);
-    await expect(other.getByRole("region", { name: "Futsal" })).toBeVisible();
-    await expect(other.getByRole("region", { name: "Board games" })).toHaveCount(0);
+    await expect(tabs(page)).toHaveText(["All", "Fitness & Wellness", "Sports"]);
+    await expect(other.getByRole("region", { name: "Fitness & Wellness" })).toBeVisible();
+    await expect(other.getByRole("region", { name: "Tabletop Games" })).toHaveCount(0);
   }
   for (const tab of [page, other]) {
     await tab.getByRole("button", { name: "Edit pinned activity types" }).click();
     for (const [name, code] of [
-      ["Futsal", "futsal"],
-      ["Mahjong", "mahjong"],
+      ["Fitness & Wellness", "fitness-wellness"],
+      ["Video Games", "video-games"],
     ]) {
       const level = state.selection.interests.find(
         (item) => item.category_id === id(code),
@@ -377,26 +376,28 @@ for (const width of [375, 768, 1440]) {
       await open();
       const dialog = page.getByRole("dialog", { name: "Pinned activity types" });
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole("combobox", { name: "Level for Futsal" })).toHaveValue("3");
+      await expect(
+        dialog.getByRole("combobox", { name: "Level for Fitness & Wellness" }),
+      ).toHaveValue("3");
       await screenshot("open");
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).toBeHidden();
 
       state.selection.interests = state.selection.interests.filter(
-        ({ category_id }) => category_id !== id("futsal"),
+        ({ category_id }) => category_id !== id("fitness-wellness"),
       );
       state.fail = true;
       await page.reload();
       await open();
-      const futsalLevel = dialog.getByRole("combobox", { name: "Level for Futsal" });
-      await expect(futsalLevel).toHaveValue("");
-      await expect(futsalLevel.locator("option:checked")).toHaveText("Needs a level");
+      const fitnessLevel = dialog.getByRole("combobox", { name: "Level for Fitness & Wellness" });
+      await expect(fitnessLevel).toHaveValue("");
+      await expect(fitnessLevel.locator("option:checked")).toHaveText("Needs a level");
       await screenshot("needs-level");
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await expect(dialog.getByRole("alert")).toHaveText(
         "Could not save your pinned activity types.",
       );
-      await expect(futsalLevel).toHaveValue("");
+      await expect(fitnessLevel).toHaveValue("");
       await screenshot("error");
       const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
       expect(violations).toEqual([]);
@@ -409,14 +410,11 @@ test("See all on For You opens Explore on that category", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page
-    .getByRole("region", { name: "Badminton" })
-    .getByRole("link", { name: "See all Badminton" })
+    .getByRole("region", { name: "Sports" })
+    .getByRole("link", { name: "See all Sports" })
     .click();
-  await expect(page).toHaveURL("/explore?cat=badminton");
-  await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page).toHaveURL("/explore?cat=sports");
+  await expect(page.getByRole("tab", { name: "Sports" })).toHaveAttribute("aria-selected", "true");
   await expect(
     page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Explore" }),
   ).toHaveAttribute("aria-current", "page");
@@ -490,8 +488,10 @@ for (const width of [375, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       // Days that match no preset show as custom dates. (page.clock makes date-fns format in the
       // browser zone, so the exact days are checked in the unit tests.)
-      await page.goto(`/explore?area=${PJ}&cat=mahjong&price=paid&from=2026-12-21&to=2026-12-23`);
-      await expect(page.getByRole("tab", { name: "Mahjong" })).toBeVisible();
+      await page.goto(
+        `/explore?area=${PJ}&cat=video-games&price=paid&from=2026-12-21&to=2026-12-23`,
+      );
+      await expect(page.getByRole("tab", { name: "Video Games" })).toBeVisible();
       const check = async () => {
         const results = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

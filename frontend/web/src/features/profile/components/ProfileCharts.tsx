@@ -1,5 +1,7 @@
-import type { Locale } from "@gatherx/i18n/metadata";
-import { useId } from "react";
+import { isCategoryCode, type Locale } from "@gatherx/i18n/metadata";
+import { createElement, useId } from "react";
+import { categoryIcon } from "../../../components/common/category-visual";
+import { Skeleton } from "../../../components/ui/skeleton";
 import { useAppTranslation } from "../../../lib/i18n";
 import { calendarDayFormatter, toLocalInput } from "../../../lib/time";
 import { useCategories } from "../../activities/api";
@@ -8,8 +10,8 @@ import type { ProfileStats } from "../api";
 
 const CELL = 15;
 const DAYS = 20 * 7;
-const HEAT = ["fill-surface-muted", "fill-text/30", "fill-text/60", "fill-text"];
-const PILOT = ["badminton", "futsal", "board-games"] as const;
+// 0, 1, 2, 3 and 4+ a day (tokens.css).
+const HEAT = ["fill-heat-0", "fill-heat-1", "fill-heat-2", "fill-heat-3", "fill-heat-4"];
 const CARD = "min-w-0 rounded-xl border border-border bg-surface p-4 md:p-5";
 
 export function attendanceDays(heatmap: ProfileStats["heatmap"], now: Date) {
@@ -34,7 +36,8 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
     t("profile:chart.zero"),
     t("profile:chart.one"),
     t("profile:chart.two"),
-    t("profile:chart.threePlus"),
+    t("profile:chart.three"),
+    t("profile:chart.fourPlus"),
   ];
   return (
     <section aria-labelledby={heading} className={CARD}>
@@ -64,7 +67,7 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
                 width="11"
                 height="11"
                 rx="2"
-                className={HEAT[Math.min(count, 3)]}
+                className={HEAT[Math.min(count, 4)]}
               >
                 <title>
                   {t("profile:chart.dayCount", {
@@ -120,34 +123,109 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
   );
 }
 
-const point = (index: number, scale: number) => {
-  const angle = (index * Math.PI) / 2 - Math.PI / 2;
-  return { x: 168 + Math.cos(angle) * 57 * scale, y: 82 + Math.sin(angle) * 57 * scale };
-};
+type Axis = { id: string; icon: string; name: string; count: number };
 
-function Radar({ counts }: { counts: ProfileStats["categories"] }) {
-  const { t } = useAppTranslation();
-  const heading = useId();
-  const categories = useCategories();
-  const named = new Map(categories.data?.map(({ id, code }) => [id, code]));
-  const values = PILOT.map((code) => ({
-    name: t(`categories:${code}`),
-    count: counts.reduce(
-      (sum, row) => sum + (named.get(row.category_id) === code ? row.count : 0),
-      0,
-    ),
-  }));
-  const total = counts.reduce((sum, row) => sum + row.count, 0);
-  const pilot = values.reduce((sum, row) => sum + row.count, 0);
-  const axes = [...values, { name: t("profile:chart.other"), count: total - pilot }];
-  const max = Math.max(1, ...axes.map((axis) => axis.count));
-  const points = (fraction: (index: number) => number) =>
+/** One radar drawing: names at the axis ends on wider screens, icons on narrow ones. */
+function RadarDrawing({
+  axes,
+  max,
+  labels,
+  className,
+}: {
+  axes: Axis[];
+  max: number;
+  labels: "names" | "icons";
+  className: string;
+}) {
+  const [width, height, radius] = labels === "names" ? [480, 280, 90] : [280, 280, 96];
+  const [cx, cy] = [width / 2, height / 2];
+  const point = (index: number, scale: number) => {
+    const angle = (index * 2 * Math.PI) / axes.length - Math.PI / 2;
+    return {
+      x: cx + Math.cos(angle) * radius * scale,
+      y: cy + Math.sin(angle) * radius * scale,
+      cos: Math.cos(angle),
+      sin: Math.sin(angle),
+    };
+  };
+  const polygon = (fraction: (index: number) => number) =>
     axes
       .map((_, index) => {
         const { x, y } = point(index, fraction(index));
         return `${x},${y}`;
       })
       .join(" ");
+  const shape = axes.some((axis) => axis.count > 0);
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+    >
+      {[0.25, 0.5, 0.75, 1].map((scale) => (
+        <polygon key={scale} points={polygon(() => scale)} className="fill-none stroke-border" />
+      ))}
+      {axes.map(({ id }, index) => {
+        const { x, y } = point(index, 1);
+        return <line key={id} x1={cx} y1={cy} x2={x} y2={y} className="stroke-border" />;
+      })}
+      {shape && (
+        <polygon
+          points={polygon((index) => axes[index].count / max)}
+          className="fill-text/25 stroke-text stroke-2"
+        />
+      )}
+      {axes.map(({ id, icon, name, count }, index) => {
+        const dot = point(index, count / max);
+        if (labels === "icons") {
+          const end = point(index, 1 + 28 / radius);
+          return (
+            <g key={id}>
+              {shape && <circle cx={dot.x} cy={dot.y} r="3" className="fill-text" />}
+              {createElement(categoryIcon(icon), {
+                x: end.x - 14,
+                y: end.y - 14,
+                width: 28,
+                height: 28,
+                className: "text-text-muted",
+              })}
+            </g>
+          );
+        }
+        const end = point(index, 1 + 12 / radius);
+        const anchor = end.cos > 0.2 ? "start" : end.cos < -0.2 ? "end" : "middle";
+        const shift = end.sin > 0.2 ? 10 : end.sin < -0.2 ? -2 : 4;
+        return (
+          <g key={id}>
+            {shape && <circle cx={dot.x} cy={dot.y} r="3" className="fill-text" />}
+            <text
+              x={end.x}
+              y={end.y + shift}
+              textAnchor={anchor}
+              className="fill-text-muted text-xs"
+            >
+              {name}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function Radar({ counts }: { counts: ProfileStats["categories"] }) {
+  const { t } = useAppTranslation();
+  const heading = useId();
+  const categories = useCategories();
+  // Every category is an axis, in the API's order; a scale of at least 5 keeps one visit small.
+  const axes: Axis[] = (categories.data ?? []).map(({ id, code, icon, name }) => ({
+    id,
+    icon,
+    name: isCategoryCode(code) ? t(`categories:${code}`) : name,
+    count: counts.reduce((sum, row) => sum + (row.category_id === id ? row.count : 0), 0),
+  }));
+  const max = Math.max(5, ...axes.map((axis) => axis.count));
   return (
     <section aria-labelledby={heading} className={CARD}>
       <h2 id={heading} className="font-display text-lg font-semibold">
@@ -164,68 +242,50 @@ function Radar({ counts }: { counts: ProfileStats["categories"] }) {
         </p>
       ) : (
         <>
-          <svg
-            viewBox="0 0 336 164"
-            className="mx-auto mt-2 h-40 w-full"
-            aria-hidden="true"
-            focusable="false"
-          >
-            {[0.25, 0.5, 0.75, 1].map((scale) => (
-              <polygon
-                key={scale}
-                points={points(() => scale)}
-                className="fill-none stroke-border"
-              />
-            ))}
-            {axes.map(({ name }, index) => {
-              const { x, y } = point(index, 1);
-              return <line key={name} x1="168" y1="82" x2={x} y2={y} className="stroke-border" />;
-            })}
-            <polygon
-              points={points((index) => axes[index].count / max)}
-              className="fill-text/25 stroke-text stroke-2"
-            />
-            {axes.map(({ name, count }, index) => {
-              const { x, y } = point(index, count / max);
-              const labels = [
-                { x: 168, y: 14, anchor: "middle" },
-                { x: 234, y: 85, anchor: "start" },
-                { x: 168, y: 158, anchor: "middle" },
-                { x: 101, y: 85, anchor: "end" },
-              ] as const;
-              const label = labels[index];
-              return (
-                <g key={name}>
-                  <circle cx={x} cy={y} r="3" className="fill-text" />
-                  <text
-                    x={label.x}
-                    y={label.y}
-                    textAnchor={label.anchor}
-                    className="fill-text-muted text-xs"
-                  >
-                    {name}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-          <dl className="grid grid-cols-2 gap-2 text-sm">
-            {axes.map(({ name, count }) => (
+          <RadarDrawing
+            axes={axes}
+            max={max}
+            labels="names"
+            className="mx-auto mt-2 hidden w-full max-w-xl sm:block"
+          />
+          <RadarDrawing
+            axes={axes}
+            max={max}
+            labels="icons"
+            className="mx-auto mt-2 w-full max-w-72 sm:hidden"
+          />
+          <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
+            {axes.map(({ id, icon, name, count }) => (
               <div
-                key={name}
+                key={id}
                 className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-surface-muted px-2 py-1.5"
               >
-                <dt className="min-w-0 break-words">{name}</dt>
+                <dt className="flex min-w-0 items-center gap-1.5 break-words">
+                  {createElement(categoryIcon(icon), {
+                    "aria-hidden": true,
+                    className: "size-5 shrink-0 text-text-muted",
+                  })}
+                  {name}
+                </dt>
                 <dd className="font-semibold tabular-nums">{count}</dd>
               </div>
             ))}
           </dl>
-          {total === 0 && (
-            <p className="mt-3 text-sm text-text-muted">{t("profile:chart.empty")}</p>
-          )}
         </>
       )}
     </section>
+  );
+}
+
+/** The charts' place while the stats load: two cards of about their final size. */
+export function ProfileChartsLoading() {
+  const { t } = useAppTranslation();
+  return (
+    <div role="status" className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <span className="sr-only">{t("common:loading")}</span>
+      <Skeleton className="h-72 rounded-xl" />
+      <Skeleton className="h-72 rounded-xl" />
+    </div>
   );
 }
 
@@ -241,8 +301,10 @@ export function ProfileCharts({
   const { t } = useAppTranslation();
   const rateHeading = useId();
   const rate = stats.show_up_rate;
+  // The radar counts all time, so no attendance there means none anywhere.
+  const empty = stats.categories.every((row) => row.count === 0);
   return (
-    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
       {own && (
         <section aria-labelledby={rateHeading} className={`${CARD} lg:col-span-2`}>
           <h2 id={rateHeading} className="font-display text-lg font-semibold">
@@ -264,6 +326,10 @@ export function ProfileCharts({
       )}
       <Heatmap heatmap={stats.heatmap} locale={locale} />
       <Radar counts={stats.categories} />
+      <div className="grid gap-1 text-sm text-text-muted lg:col-span-2">
+        {empty && <p className="font-medium text-text">{t("profile:chart.empty")}</p>}
+        <p>{t("profile:chart.note")}</p>
+      </div>
     </div>
   );
 }

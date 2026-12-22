@@ -18,11 +18,10 @@ const regions = [
 const categories = [
   {
     id: BADMINTON,
-    code: "badminton",
-    name: "Badminton",
-    icon: "feather",
-    cover_color_key: "sage",
-    is_team_based: false,
+    code: "sports",
+    name: "Sports",
+    icon: "trophy",
+    asks_level: true,
     is_outdoor: false,
     sort_order: 0,
   },
@@ -273,7 +272,7 @@ for (const width of [375, 390, 768, 1440]) {
         );
       };
       await page.goto("/create");
-      await expect(page.getByLabel("Category")).toContainText("Badminton");
+      await expect(page.getByLabel("Category")).toContainText("Sports");
       await check();
       // Errors on every required field.
       await page.getByRole("button", { name: "Review activity" }).click();

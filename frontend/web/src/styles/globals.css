@@ -52,6 +52,11 @@
   --color-cover-blue-fg: var(--cover-blue-fg);
   --color-cover-amber: var(--cover-amber-bg);
   --color-cover-amber-fg: var(--cover-amber-fg);
+  --color-heat-0: var(--heat-0);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
 
   --radius-*: initial;
   --radius-sm: var(--radius-sm);

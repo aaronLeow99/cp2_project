@@ -99,7 +99,7 @@ async function stub(
       );
     }
     if (endpoint.endsWith("/categories"))
-      return reply({ items: [{ id: CATEGORY, code: "badminton", name: "Badminton" }] });
+      return reply({ items: [{ id: CATEGORY, code: "sports", name: "Sports" }] });
     if (endpoint.endsWith("/regions"))
       return reply({
         items: [
@@ -193,7 +193,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
         .analyze();
       expect(axe.violations.map(({ id }) => id)).toEqual([]);
       await page.getByRole("button", { name: words.join }).click();
-      await expect(page).toHaveURL(`/explore?cat=badminton&area=${AREA}`);
+      await expect(page).toHaveURL(`/explore?cat=sports&area=${AREA}`);
       await expect
         .poll(() =>
           backend.browse.some(

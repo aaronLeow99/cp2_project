@@ -126,13 +126,12 @@ async function stub(page: Page, fixedNow = true) {
         items: [
           {
             id: category,
-            code: "badminton",
-            name: "Badminton",
-            icon: "feather",
-            cover_color_key: "green",
+            code: "sports",
+            name: "Sports",
+            icon: "trophy",
             is_pilot: true,
             is_outdoor: false,
-            is_team_based: false,
+            asks_level: true,
             sort_order: 0,
           },
         ],

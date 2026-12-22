@@ -6,7 +6,6 @@ import { Bell, Download, Layers, LogOut, MoreHorizontal, Play, Plus, Sparkles } 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ActivityCard } from "../../../components/common/ActivityCard";
-import { COVER_KEYS } from "../../../components/common/category-visual";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -111,17 +110,17 @@ const SIZE_CLASS: Record<(typeof SIZES)[number], string> = {
   "4xl": "text-4xl",
 };
 
-// One sample card per cover key: free and paid, open and full (T-W2.03 owner request).
+// Sample cards: free and paid, open and full (T-W2.03 owner request).
 const CARD_SAMPLES = (
   [
-    ["futsal", "goal", "5v5 friendly, Kelana Jaya", 800, 8, 10, 0],
-    ["badminton", "feather", "Doubles night, intermediate", 1200, 8, 8, 2],
-    ["board-games", "dices", "Catan and Avalon at SS15", 0, 5, 8, 0],
-    ["hiking", "mountain", "Bukit Gasing sunrise hike", 0, 12, 12, 0],
-    ["mahjong", "grid-3x3", "Need one more for a four", 0, 3, 4, 0],
-    ["volleyball", "volleyball", "Beach volleyball, beginners welcome", 1000, 4, 12, 0],
-    ["basketball", "dribbble", "Half-court three-on-three", 500, 6, 6, 4],
-    ["karaoke", "mic-vocal", "Friday night karaoke, Cheras", 2550, 7, 10, 0],
+    ["sports", "trophy", "5v5 friendly, Kelana Jaya", 800, 8, 10, 0],
+    ["sports", "trophy", "Doubles night, intermediate", 1200, 8, 8, 2],
+    ["tabletop-games", "dice", "Catan and Avalon at SS15", 0, 5, 8, 0],
+    ["outdoor-adventure", "mountain", "Bukit Gasing sunrise hike", 0, 12, 12, 0],
+    ["tabletop-games", "dice", "Need one more for a four", 0, 3, 4, 0],
+    ["food-drink", "utensils", "Nasi lemak breakfast walk", 1000, 4, 12, 0],
+    ["sports", "trophy", "Half-court three-on-three", 500, 6, 6, 4],
+    ["music-performance", "music-notes", "Friday night karaoke, Cheras", 2550, 7, 10, 0],
   ] as const
 ).map(([code, icon, title, fee, confirmed, max, waiting], index) => {
   const category: Schemas["CategoryView"] = {
@@ -129,10 +128,9 @@ const CARD_SAMPLES = (
     code,
     name: code,
     icon,
-    cover_color_key: COVER_KEYS[index],
-    is_pilot: index < 3,
-    is_outdoor: false,
-    is_team_based: false,
+    is_pilot: code === "sports" || code === "tabletop-games",
+    is_outdoor: code === "outdoor-adventure",
+    asks_level: code !== "food-drink",
     sort_order: index,
   };
   const activity: Schemas["ActivityView"] = {
@@ -696,7 +694,7 @@ export function UiGallery() {
 
         <Section title="Activity card">
           <p className="text-sm text-text-muted">
-            Every cover key, free and paid, open and full. Covers are tints: the icon and name
+            Free and paid, open and full. Every cover has the same neutral tint: the icon and name
             always name the category (D-14).
           </p>
           <div className="grid gap-4 lg:grid-cols-2">

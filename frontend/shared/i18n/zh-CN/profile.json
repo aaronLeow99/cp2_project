@@ -4,7 +4,6 @@
   "tabsLabel": "资料页栏目",
   "groups": "小组",
   "history": "历史",
-  "stats": "统计",
   "attendanceRate": {
     "title": "出勤率",
     "insufficient": "记录不足"
@@ -22,15 +21,16 @@
     "zero": "0 次",
     "one": "1 次",
     "two": "2 次",
-    "threePlus": "3 次以上",
+    "three": "3 次",
+    "fourPlus": "4 次以上",
     "days": "查看每日出席次数",
     "date": "日期",
     "attended": "出席次数",
     "dayCount": "{{date}} · 出席 {{count}} 次",
     "radar": "出席类别分布",
-    "allTime": "历次经核验的出席",
-    "other": "其他",
-    "empty": "暂无经核验的出席记录。"
+    "allTime": "历次经主办人确认的出席",
+    "note": "只计算主办人确认的出席。",
+    "empty": "你的活动会显示在这里。"
   },
   "edit": {
     "title": "编辑资料",

@@ -41,15 +41,14 @@ const regions = [
   name,
   sort_order: index,
 }));
-const categories = ["futsal", "badminton", "board-games"].map((code, index) => ({
+const categories = ["fitness-wellness", "sports", "tabletop-games"].map((code, index) => ({
   id: `20000000-0000-4000-8000-00000000000${index}`,
   code,
   name: code,
   icon: "circle",
-  cover_color_key: "slate",
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: index,
 }));
 
@@ -100,8 +99,11 @@ test("a new account signs in, onboards and lands where it was heading", async ({
   await page.getByLabel("Username").fill("ada_lovelace");
   await page.getByLabel("State").selectOption("Selangor");
   await page.getByLabel("Area").selectOption("Petaling Jaya");
-  await page.getByRole("checkbox", { name: "Futsal" }).check();
-  await page.getByRole("group", { name: "Your level in Futsal" }).getByText("Casual").click();
+  await page.getByRole("checkbox", { name: "Fitness & Wellness" }).check();
+  await page
+    .getByRole("group", { name: "Your level in Fitness & Wellness" })
+    .getByText("Casual")
+    .click();
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
@@ -120,7 +122,7 @@ test("onboarding works by keyboard", async ({ page }) => {
   await expect(page.getByLabel("Area")).toBeFocused();
   await page.getByLabel("Area").selectOption("Petaling Jaya");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("checkbox", { name: "Futsal" })).toBeFocused();
+  await expect(page.getByRole("checkbox", { name: "Fitness & Wellness" })).toBeFocused();
   await page.keyboard.press("Space");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("radio", { name: "Beginner" })).toBeFocused();
@@ -159,7 +161,7 @@ for (const width of [375, 768, 1440]) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/onboarding");
-      await page.getByRole("checkbox", { name: "Futsal" }).check();
+      await page.getByRole("checkbox", { name: "Fitness & Wellness" }).check();
       await page.getByRole("button", { name: "Continue" }).click();
       await expect(page.getByLabel("Username")).toBeFocused();
       await expect(page.getByText("Choose your level.")).toBeVisible();

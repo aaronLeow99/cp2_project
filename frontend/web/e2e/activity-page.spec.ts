@@ -27,13 +27,12 @@ const regions = [
 ];
 const badminton = {
   id: "00000000-0000-4000-8000-000000000031",
-  code: "badminton",
-  name: "badminton",
-  icon: "feather",
-  cover_color_key: "green",
+  code: "sports",
+  name: "sports",
+  icon: "trophy",
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: 1,
 };
 const ADDRESS = "Dewan Komuniti Cheras, Jalan Cheras 9, 56100 Kuala Lumpur";

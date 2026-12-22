@@ -48,8 +48,8 @@
   --qr-bg: #ffffff;
   --qr-fg: #111111;
 
-  /* Category covers, keyed by categories.cover_color_key (frozen seed keys; only the colours
-     change). Low-saturation tints: cards always show the category icon and name too (D-14). */
+  /* Category covers. Every card uses slate since PR 5 removed the per-category colour; the other
+     tints are unused. Cards always show the category icon and name too (D-14). */
   --cover-orange-bg: #f0e4d8;
   --cover-orange-fg: #52392a;
   --cover-green-bg: #dfe8dc;
@@ -66,6 +66,15 @@
   --cover-blue-fg: #2e4562;
   --cover-amber-bg: #efe8d2;
   --cover-amber-fg: #54461f;
+
+  /* Attendance heatmap: 0, 1, 2, 3 and 4+ a day (PR 5). Light to dark here, dark to light in
+     dark mode. Each step with attendance is at least 3:1 on the card (tokens.test.ts); the empty
+     step is faint on purpose, and the daily counts have a table. Greys only, so colour-blind safe. */
+  --heat-0: #d6d6d6;
+  --heat-1: #949494;
+  --heat-2: #6b6b6b;
+  --heat-3: #404040;
+  --heat-4: #0b0b0c;
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -142,6 +151,12 @@
   --cover-blue-fg: #c6d8ee;
   --cover-amber-bg: #332d1b;
   --cover-amber-fg: #e8dcb4;
+
+  --heat-0: #363636;
+  --heat-1: #6e6e6e;
+  --heat-2: #999999;
+  --heat-3: #c8c8c8;
+  --heat-4: #f5f5f5;
 }
 
 @media (prefers-reduced-motion: reduce) {

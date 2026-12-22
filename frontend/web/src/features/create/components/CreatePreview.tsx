@@ -1,7 +1,7 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
 import { activityTimes, feeMinorUnits, type CreateValues } from "../../../lib/schemas";
 import { createElement } from "react";
-import { categoryIcon, coverClasses } from "../../../components/common/category-visual";
+import { COVER_CLASSES, categoryIcon } from "../../../components/common/category-visual";
 import { cn } from "../../../lib/cn";
 import { formatPrice } from "../../../lib/format";
 import { useAppTranslation } from "../../../lib/i18n";
@@ -46,7 +46,7 @@ export function CreatePreview({
       <div
         className={cn(
           "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg pb-8",
-          coverClasses(category?.cover_color_key),
+          COVER_CLASSES,
         )}
       >
         {createElement(categoryIcon(category?.icon), { "aria-hidden": true, className: "size-7" })}

@@ -1,14 +1,14 @@
 {
-  "futsal": "五人制足球",
-  "badminton": "羽毛球",
-  "board-games": "桌游",
-  "mahjong": "麻将",
-  "basketball": "篮球",
-  "volleyball": "排球",
-  "pickleball": "匹克球",
-  "table-tennis": "乒乓球",
-  "football": "足球",
-  "hiking": "徒步",
-  "running": "跑步",
-  "karaoke": "K 歌"
+  "sports": "体育运动",
+  "tabletop-games": "桌游",
+  "video-games": "电子游戏",
+  "outdoor-adventure": "户外探险",
+  "fitness-wellness": "健身与养生",
+  "music-performance": "音乐与表演",
+  "arts-crafts": "艺术与手工",
+  "food-drink": "美食饮品",
+  "learning-workshops": "学习与工作坊",
+  "social-meetups": "社交聚会",
+  "volunteering": "志愿服务",
+  "culture-trips": "文化与旅行"
 }

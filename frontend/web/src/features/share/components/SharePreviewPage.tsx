@@ -3,7 +3,7 @@ import { CalendarClock, MapPin, Users, Wallet } from "lucide-react";
 import { createElement } from "react";
 import { Link } from "react-router";
 import { useCaptureInvite } from "../../invites/useCaptureInvite";
-import { categoryIcon, coverClasses } from "../../../components/common/category-visual";
+import { COVER_CLASSES, categoryIcon } from "../../../components/common/category-visual";
 import { Button } from "../../../components/ui/button";
 import { GlassSurface } from "../../../components/ui/glass";
 import { BRAND_NAME } from "../../../lib/brand";
@@ -25,9 +25,7 @@ function PreviewFields({ data }: { data: SharePreview }) {
     : data.category_name;
   return (
     <>
-      <div
-        className={`flex flex-col items-start gap-4 p-6 sm:p-8 ${coverClasses(data.cover_color_key)}`}
-      >
+      <div className={`flex flex-col items-start gap-4 p-6 sm:p-8 ${COVER_CLASSES}`}>
         <span className="flex items-center gap-2 text-sm font-semibold">
           {createElement(categoryIcon(data.category_icon), {
             "aria-hidden": true,

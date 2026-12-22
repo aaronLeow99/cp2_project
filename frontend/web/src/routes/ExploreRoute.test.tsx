@@ -23,7 +23,7 @@ const profile = {
   display_name: "Ada",
   bio: null,
   home_area_id: PJ as string | null,
-  interests: ["futsal", "badminton", "board-games"].map((code) => ({
+  interests: ["fitness-wellness", "sports", "tabletop-games"].map((code) => ({
     category_id: `cat-${code}`,
     self_skill: 3,
   })),
@@ -47,17 +47,16 @@ const category = (code: string, name: string, sort_order: number) => ({
   code,
   name,
   icon: "circle",
-  cover_color_key: "green",
   is_pilot: false,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order,
 });
 const categories = [
-  category("futsal", "Futsal", 0),
-  category("badminton", "Badminton", 1),
-  category("board-games", "Board games", 2),
-  category("mahjong", "Mahjong", 3),
+  category("fitness-wellness", "Fitness & Wellness", 0),
+  category("sports", "Sports", 1),
+  category("tabletop-games", "Tabletop Games", 2),
+  category("video-games", "Video Games", 3),
 ];
 
 function activity(id: string, overrides: Record<string, unknown> = {}) {
@@ -68,7 +67,7 @@ function activity(id: string, overrides: Record<string, unknown> = {}) {
     organiser_name: "Mei Ling",
     visibility: "public",
     payment_note: null,
-    category_id: "cat-badminton",
+    category_id: "cat-sports",
     title: `Game ${id}`,
     description: null,
     starts_at: "2099-12-19T12:00:00Z",
@@ -115,7 +114,9 @@ function backend({
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
     http.get("*/api/v1/categories", () => HttpResponse.json({ items: categories })),
     http.get("*/api/v1/users/me/category-prefs", () =>
-      HttpResponse.json({ category_ids: ["cat-futsal", "cat-badminton", "cat-board-games"] }),
+      HttpResponse.json({
+        category_ids: ["cat-fitness-wellness", "cat-sports", "cat-tabletop-games"],
+      }),
     ),
     http.get("*/api/v1/activities", ({ request }) => {
       const query = new URL(request.url).searchParams;
@@ -164,7 +165,9 @@ describe("ExploreRoute", () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Explore" })).toBeInTheDocument();
-    await waitFor(() => expect(tabNames()).toEqual(["All", "Futsal", "Badminton", "Board games"]));
+    await waitFor(() =>
+      expect(tabNames()).toEqual(["All", "Fitness & Wellness", "Sports", "Tabletop Games"]),
+    );
     expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByRole("link", { name: /Game a1/ })).toBeInTheDocument();
     await waitFor(() => expect(areaChip()).toHaveAccessibleName("Area: Selangor · Petaling Jaya"));
@@ -182,12 +185,12 @@ describe("ExploreRoute", () => {
     const user = userEvent.setup();
     const { search } = renderPage();
 
-    await user.click(await screen.findByRole("tab", { name: "Badminton" }));
-    expect(search().get("cat")).toBe("badminton");
+    await user.click(await screen.findByRole("tab", { name: "Sports" }));
+    expect(search().get("cat")).toBe("sports");
     await user.click(screen.getByRole("button", { name: "This weekend" }));
     await user.click(screen.getByRole("button", { name: "Free" }));
     expect(Object.fromEntries(search())).toEqual({
-      cat: "badminton",
+      cat: "sports",
       from: "2026-12-19",
       to: "2026-12-20",
       price: "free",
@@ -198,7 +201,7 @@ describe("ExploreRoute", () => {
     );
     await waitFor(() => expect(calls.lists.at(-1)?.get("price")).toBe("free"));
     const last = calls.lists.at(-1)!;
-    expect(last.get("category_id")).toBe("cat-badminton");
+    expect(last.get("category_id")).toBe("cat-sports");
     expect(last.get("from_at")).toBe("2026-12-18T16:00:00.000Z");
     expect(last.get("until_at")).toBe("2026-12-20T16:00:00.000Z");
 
@@ -209,10 +212,16 @@ describe("ExploreRoute", () => {
 
   it("opens a shared link with an unpinned category as a temporary tab", async () => {
     backend();
-    renderPage("/explore?cat=mahjong");
-    const tab = await screen.findByRole("tab", { name: "Mahjong" });
+    renderPage("/explore?cat=video-games");
+    const tab = await screen.findByRole("tab", { name: "Video Games" });
     expect(tab).toHaveAttribute("aria-selected", "true");
-    expect(tabNames()).toEqual(["All", "Futsal", "Badminton", "Board games", "Mahjong"]);
+    expect(tabNames()).toEqual([
+      "All",
+      "Fitness & Wellness",
+      "Sports",
+      "Tabletop Games",
+      "Video Games",
+    ]);
   });
 
   it("drops an unknown category, area, price or day range from the URL", async () => {
@@ -250,7 +259,7 @@ describe("ExploreRoute", () => {
   it("picks an area from the picker, state first, and returns focus to the chip", async () => {
     const calls = backend();
     const user = userEvent.setup();
-    const { search } = renderPage("/explore?cat=badminton");
+    const { search } = renderPage("/explore?cat=sports");
     const chip = await screen.findByRole("button", { name: "Area: Selangor · Petaling Jaya" });
     // On phone the chip shows only the area name; the full name is in its accessible name.
     expect(within(chip).getByText("Petaling Jaya")).toHaveClass("md:hidden");
@@ -270,7 +279,7 @@ describe("ExploreRoute", () => {
     await user.click(within(picker).getByRole("button", { name: "Shah Alam" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(Object.fromEntries(search())).toEqual({ cat: "badminton", area: SHAH_ALAM });
+    expect(Object.fromEntries(search())).toEqual({ cat: "sports", area: SHAH_ALAM });
     const moved = screen.getByRole("button", { name: "Area: Selangor · Shah Alam" });
     expect(moved).toHaveFocus();
     await waitFor(() => expect(calls.lists.at(-1)?.get("area_id")).toBe(SHAH_ALAM));
@@ -339,31 +348,31 @@ describe("ExploreRoute", () => {
     await waitFor(() => expect(plus).toBeEnabled());
     await user.click(plus);
     const dialog = await screen.findByRole("dialog", { name: "Pinned activity types" });
-    for (const name of ["Badminton", "Board games"])
+    for (const name of ["Sports", "Tabletop Games"])
       await user.click(within(dialog).getByRole("checkbox", { name: `Pin ${name}` }));
     await user.selectOptions(
-      within(dialog).getByRole("combobox", { name: "Level for Mahjong" }),
+      within(dialog).getByRole("combobox", { name: "Level for Video Games" }),
       "4",
     );
-    await user.click(within(dialog).getByRole("checkbox", { name: "Pin Mahjong" }));
-    await user.click(within(dialog).getByRole("button", { name: "Move Mahjong up" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Pin Video Games" }));
+    await user.click(within(dialog).getByRole("button", { name: "Move Video Games up" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(saves).toEqual([
         {
           body: {
-            interests: [...profile.interests, { category_id: "cat-mahjong", self_skill: 4 }],
-            pins: ["cat-mahjong", "cat-futsal"],
+            interests: [...profile.interests, { category_id: "cat-video-games", self_skill: 4 }],
+            pins: ["cat-video-games", "cat-fitness-wellness"],
           },
           csrf: CSRF,
         },
       ]),
     );
-    expect(tabNames(true)).toEqual(["All", "Futsal", "Badminton", "Board games"]);
+    expect(tabNames(true)).toEqual(["All", "Fitness & Wellness", "Sports", "Tabletop Games"]);
     expect(dialog).toBeVisible();
     release();
-    await waitFor(() => expect(tabNames()).toEqual(["All", "Mahjong", "Futsal"]));
+    await waitFor(() => expect(tabNames()).toEqual(["All", "Video Games", "Fitness & Wellness"]));
     await waitFor(() => expect(plus).toHaveFocus());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -385,15 +394,17 @@ describe("ExploreRoute", () => {
     await waitFor(() => expect(plus).toBeEnabled());
     await user.click(plus);
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Pin Futsal" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Pin Fitness & Wellness" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not save your pinned activity types.",
     );
-    expect(tabNames(true)).toEqual(["All", "Futsal", "Badminton", "Board games"]);
+    expect(tabNames(true)).toEqual(["All", "Fitness & Wellness", "Sports", "Tabletop Games"]);
     expect(dialog).toBeVisible();
-    expect(within(dialog).getByRole("checkbox", { name: "Pin Futsal" })).not.toBeChecked();
+    expect(
+      within(dialog).getByRole("checkbox", { name: "Pin Fitness & Wellness" }),
+    ).not.toBeChecked();
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
@@ -418,11 +429,11 @@ describe("ExploreRoute", () => {
     backend({ pages: [{ items: [], next_cursor: null }] });
     const user = userEvent.setup();
     const { search } = renderPage(
-      `/explore?cat=badminton&area=${SELANGOR}&price=paid&from=2099-12-19&to=2099-12-20`,
+      `/explore?cat=sports&area=${SELANGOR}&price=paid&from=2099-12-19&to=2099-12-20`,
     );
     expect(await screen.findByText("No activities match these filters.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(Object.fromEntries(search())).toEqual({ cat: "badminton" });
+    expect(Object.fromEntries(search())).toEqual({ cat: "sports" });
   });
 
   it("applies days and price from the Filters sheet and returns focus to its button", async () => {
@@ -430,7 +441,7 @@ describe("ExploreRoute", () => {
     vi.setSystemTime(new Date("2026-12-18T15:30:00Z"));
     const calls = backend();
     const user = userEvent.setup();
-    const { search } = renderPage("/explore?cat=badminton");
+    const { search } = renderPage("/explore?cat=sports");
 
     const open = await screen.findByRole("button", { name: "Filters" });
     expect(open).toHaveAttribute("aria-haspopup", "dialog");
@@ -439,12 +450,12 @@ describe("ExploreRoute", () => {
     await user.click(within(sheet).getByRole("button", { name: "This weekend" }));
     await user.click(within(sheet).getByRole("button", { name: "Free" }));
     // Nothing changes until Apply.
-    expect(Object.fromEntries(search())).toEqual({ cat: "badminton" });
+    expect(Object.fromEntries(search())).toEqual({ cat: "sports" });
     await user.click(within(sheet).getByRole("button", { name: "Apply" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(Object.fromEntries(search())).toEqual({
-      cat: "badminton",
+      cat: "sports",
       from: "2026-12-19",
       to: "2026-12-20",
       price: "free",
@@ -470,7 +481,7 @@ describe("ExploreRoute", () => {
     sheet = await screen.findByRole("dialog", { name: "Filters" });
     await user.click(within(sheet).getByRole("button", { name: "Clear" }));
     await user.click(within(sheet).getByRole("button", { name: "Apply" }));
-    await waitFor(() => expect(Object.fromEntries(search())).toEqual({ cat: "badminton" }));
+    await waitFor(() => expect(Object.fromEntries(search())).toEqual({ cat: "sports" }));
     expect(screen.getByRole("button", { name: "Filters" })).toHaveFocus();
   });
 
@@ -479,7 +490,7 @@ describe("ExploreRoute", () => {
     vi.setSystemTime(new Date("2026-12-18T15:30:00Z"));
     const calls = backend();
     const user = userEvent.setup();
-    const { search } = renderPage("/explore?cat=badminton&from=2026-12-21&to=2026-12-23");
+    const { search } = renderPage("/explore?cat=sports&from=2026-12-21&to=2026-12-23");
 
     const when = await screen.findByRole("group", { name: "When" });
     expect(within(when).getByText("Custom dates: Mon, 21 Dec – Wed, 23 Dec")).toBeInTheDocument();
@@ -495,7 +506,7 @@ describe("ExploreRoute", () => {
     await user.click(
       within(when).getByRole("button", { name: "Clear custom dates Mon, 21 Dec – Wed, 23 Dec" }),
     );
-    expect(Object.fromEntries(search())).toEqual({ cat: "badminton" });
+    expect(Object.fromEntries(search())).toEqual({ cat: "sports" });
     expect(within(when).queryByText(/Custom dates/)).not.toBeInTheDocument();
     expect(within(when).getByRole("button", { name: "Any time" })).toHaveAttribute(
       "aria-pressed",

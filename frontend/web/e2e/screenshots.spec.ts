@@ -29,19 +29,23 @@ const profile: Profile = {
   consents: [],
 };
 
-const categories = ["futsal", "badminton", "board-games", "mahjong", "basketball", "hiking"].map(
-  (code, index) => ({
-    id: `00000000-0000-4000-8000-00000000001${index}`,
-    code,
-    name: code,
-    icon: "circle",
-    cover_color_key: "slate",
-    is_pilot: index < 3,
-    is_outdoor: false,
-    is_team_based: false,
-    sort_order: index,
-  }),
-);
+const categories = [
+  "fitness-wellness",
+  "sports",
+  "tabletop-games",
+  "video-games",
+  "music-performance",
+  "outdoor-adventure",
+].map((code, index) => ({
+  id: `00000000-0000-4000-8000-00000000001${index}`,
+  code,
+  name: code,
+  icon: "circle",
+  is_pilot: index < 3,
+  is_outdoor: false,
+  asks_level: true,
+  sort_order: index,
+}));
 
 async function setUp(
   page: Page,
@@ -205,8 +209,8 @@ for (const scheme of SCHEMES) {
           await page.getByLabel("State").selectOption("Selangor");
           await page.getByLabel("Area").selectOption("Petaling Jaya");
           for (const [name, level] of [
-            ["Futsal", "Intermediate"],
-            ["Board games", "Beginner"],
+            ["Fitness & Wellness", "Intermediate"],
+            ["Tabletop Games", "Beginner"],
           ]) {
             await page.getByRole("checkbox", { name }).check();
             await page

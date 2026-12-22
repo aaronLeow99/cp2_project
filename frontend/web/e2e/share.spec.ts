@@ -23,13 +23,12 @@ const state = region("00000000-0000-4000-8000-000000001001", country.id, "state"
 const area = region("00000000-0000-4000-8000-000000001002", state.id, "area", "Petaling Jaya");
 const category = {
   id: "00000000-0000-4000-8000-000000001003",
-  code: "futsal",
-  name: "Futsal",
-  icon: "goal",
-  cover_color_key: "orange",
+  code: "fitness-wellness",
+  name: "Fitness & Wellness",
+  icon: "dumbbell",
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: true,
+  asks_level: true,
   sort_order: 0,
 };
 const account: Profile = {
@@ -101,7 +100,6 @@ const preview = {
   category_code: category.code,
   category_name: category.name,
   category_icon: category.icon,
-  cover_color_key: category.cover_color_key,
   area_name: area.name,
 };
 const activityNotFound = { error: { code: "ACTIVITY_NOT_FOUND" } };
@@ -341,8 +339,11 @@ for (const width of [375, 768, 1440]) {
       await page.getByRole("textbox", { name: "Username", exact: true }).fill("sam_lee");
       await page.getByLabel("State").selectOption("Selangor");
       await page.getByLabel("Area").selectOption("Petaling Jaya");
-      await page.getByRole("checkbox", { name: "Futsal" }).check();
-      await page.getByRole("group", { name: "Your level in Futsal" }).getByText("Casual").click();
+      await page.getByRole("checkbox", { name: "Fitness & Wellness" }).check();
+      await page
+        .getByRole("group", { name: "Your level in Fitness & Wellness" })
+        .getByText("Casual")
+        .click();
       await page.getByRole("button", { name: "Continue" }).click();
 
       const joinActivity = page.getByRole("button", { name: "Join activity" });
