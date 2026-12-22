@@ -234,7 +234,7 @@ Android blur (Expo SDK 57):
 | Token | Size / line height | Weight | Use |
 |---|---|---|---|
 | `display` | 44 / 48, phone 36 / 40 | 600 | The activity title on the detail page and the time in Your next activity. Nothing else |
-| `h1` | 32 / 38, phone 27 / 34 | 600 | Page title; on the phone also an activity title longer than 40 characters |
+| `h1` | 32 / 38, phone 27 / 34 | 600 | Page title; below 1024 px also an activity title longer than 40 characters |
 | `h2` | 22 / 28 | 600 | Section title, dialog title |
 | `h3` | 17 / 24 | 600 | Card title |
 | `body` | 14 / 21, phone 16 / 24 | 400 | Default text. Desktop 14 / 21; phone web and Android 16 / 24 |
@@ -249,7 +249,7 @@ Android blur (Expo SDK 57):
 - Phone inputs use 16 px so iOS browsers do not zoom.
 - Times, counts and prices use tabular numbers. Never a monospace font.
 - Web sizes are in `rem`. Android respects the system font scale. Layouts must hold at 200% on web and at 1.3 on Android without lost actions.
-- Titles clamp at 2 lines. Buttons never truncate in any of the three languages; let them wrap or grow.
+- Titles clamp at 2 lines, except the activity title on the detail page, which is always shown in full. A long word in any title wraps (`overflow-wrap: anywhere`) and never runs past its container or the cover. Buttons never truncate in any of the three languages; let them wrap or grow.
 
 ### 3.4 Space, size and shape
 
@@ -377,6 +377,7 @@ If the existing shadow tokens already look right, keep their values and map them
 | Card grid | `repeat(auto-fill, minmax(220px, 1fr))`, gap 20; two columns on phone. Home: three columns from 1280 px, two columns from 768 to 1279 px |
 
 - Home right rail: from 1024 px it stays on the right; from 768 to 1023 px its content moves above the card list.
+- Activity detail: two columns from 1024 px (cover and content on the left, the info card with Join on the right). Below 1024 px one column: the cover, then the info card (time, place, seats and Join), then the description and the rest. On the phone (below 768 px) the sticky action bar stays as well.
 - Use container queries (容器查询) when a component appears in both wide and narrow places, such as `ActivityCard`. Use breakpoints for page layout.
 - Density: one density only. No density setting.
 - Safe areas: top bar, bottom bar, composer and sticky action bars respect insets on both platforms. Fixed bars never cover the last item of a list.
@@ -819,7 +820,7 @@ GatherX has no chat assistant and generates no text. These rules cover recommend
 | Onboarding | Region, then 1 to 5 interests. No level question. |
 | Home | Web: the star field at the top; search and region on one row (the region button on glass), tabs, card sections, right rail with the next activity and a create prompt (3.9 for 768 to 1279 px). Android: see 8.1. Do not call an unranked section "For You". |
 | Explore | Search, filter pills, result count, card grid. Empty result offers "Clear filters". |
-| Activity | Cover photo with title and date, then category and LevelBadge, time, seats, price and level, description, host, gear preview for members only (the gear API refuses non-members), members if allowed. Right column on desktop. Sticky action bar on phone, one state at a time. Address only for members. |
+| Activity | Cover photo with title and date, then category and LevelBadge, time, seats, price and level, description, host, gear preview for members only (the gear API refuses non-members), members if allowed. The info card (time, place, seats, Join) is the right column from 1024 px; below 1024 px the page is one column with the info card right after the cover (3.9). Sticky action bar on phone, one state at a time. The cover grows with a long title instead of cutting it. Address only for members. |
 | Create | Three numbered sections: idea; time and place; spots and fee. Live preview beside the form on desktop. Draft saved locally. Review before publishing. Region plus venue name and address, never coordinates. Capacity includes the host. The title field hints at a concrete name such as "Badminton doubles". The host picks the activity level in every category; the default is All levels. |
 | Leave, cancel | Confirm dialog with consequences: seat released, claimed gear released, chat closes. Cancelling needs a reason that members can read. The host cannot leave and sees only the actions the API allows. |
 | Chat | Desktop: list, conversation, details panel. Phone: list, then conversation with Back. Header shows date, time, venue and price. Waitlisted activities appear locked. Details panel: overview, members, gear. |

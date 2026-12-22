@@ -42,7 +42,9 @@ for the named task. Use the archive on demand. Update status and the session log
   emulator screenshots (light and dark) and fills its rows of the parity table
   ([a1.md](docs/plans/a1.md)).
 - Before the deployment come the pre-deploy security tasks: the security part of T-W7.05, with the
-  pre-deploy invariant tests in the [Backlog](#web-track), and T-W7.02's immediate token revocation.
+  pre-deploy invariant tests in the [Backlog](#web-track), T-W7.02's immediate token revocation, and
+  T-W8.05: a deactivated account is rejected at once by every chat REST endpoint, the host's
+  remove-member and the roster, with a test for each (owner, 2026-12-22).
 - Putting the backend online for testers: D-04 decided (Azure for Students VM, student domain,
   Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; decisions in its
   section 11.
