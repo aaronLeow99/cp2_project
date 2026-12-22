@@ -1,14 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { waitForFiniteAnimations } from "./animations";
+import type { Profile } from "../src/lib/api";
 
 // Verification and recovery pages and the verification banner (T-W1.05), with a mocked backend.
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: false,
+  bio: null,
+  home_area_id: null,
+  username: "ada",
   display_name: "Ada Lovelace",
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

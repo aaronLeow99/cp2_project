@@ -4,6 +4,7 @@ import path from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Manifest } from "vite";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
+import type { Profile } from "../src/lib/api";
 
 const dist = path.join(import.meta.dirname, "../dist");
 const locales = {
@@ -31,11 +32,12 @@ async function mockScreen(page: Page, locale: Locale, signedIn: boolean) {
           display_name: "Amira",
           email: "amira@example.com",
           email_verified: true,
-          roles: ["participant"],
+          bio: null,
+          home_point: null,
           interests: [],
           consents: [],
           home_area_id: null,
-        },
+        } satisfies Profile,
       });
     }
     if (url.pathname === "/api/v1/auth/refresh") return route.fulfill({ status: 401, json: {} });

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Chat (T-W4.04) with a mocked backend and socket. The browser runs in New York; every time shown
@@ -14,7 +15,7 @@ const ACTIVITY = "00000000-0000-4000-8000-000000000101";
 const SECOND = "00000000-0000-4000-8000-000000000102";
 const AREA = "00000000-0000-4000-8000-000000000020";
 const RSVP = "00000000-0000-4000-8000-000000000201";
-const profile = {
+const profile: Profile = {
   id: VIEWER,
   email: "ada@example.com",
   email_verified: true,
@@ -22,7 +23,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: AREA,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

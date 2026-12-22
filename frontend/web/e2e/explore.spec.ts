@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { join } from "node:path";
 import { expect, test, type Page, type Request } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Explore (T-W2.04) with a mocked backend (page.route). The browser runs in New York and the
@@ -14,7 +15,7 @@ const SELANGOR = "00000000-0000-4000-8000-000000000021";
 const PJ = "00000000-0000-4000-8000-000000000020";
 const CHERAS = "00000000-0000-4000-8000-000000000022";
 const VIEWER = "00000000-0000-4000-8000-000000000001";
-const profile = {
+const profile: Profile = {
   id: VIEWER,
   email: "ada@example.com",
   email_verified: true,
@@ -22,7 +23,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: CHERAS,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

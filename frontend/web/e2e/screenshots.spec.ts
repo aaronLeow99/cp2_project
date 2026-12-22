@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Review screenshots, not assertions on pixels. Skipped unless SCREENSHOTS=1:
@@ -15,12 +16,14 @@ const dir = path.join(import.meta.dirname, "..", "screenshots", commit);
 const WIDTHS = [375, 768, 1440];
 const SCHEMES = ["light", "dark"] as const;
 
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: true,
+  bio: null,
+  home_area_id: null,
+  username: "ada",
   display_name: "Ada Lovelace",
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

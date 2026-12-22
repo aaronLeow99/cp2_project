@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
+import type { Profile } from "../src/lib/api";
 
 test.use({ timezoneId: "UTC" });
 
@@ -100,12 +101,11 @@ async function stub(page: Page, fixedNow = true) {
             display_name: account === host ? "Mei Tan" : "Sam Lee",
             username: "player",
             home_area_id: area,
-            roles: ["participant"],
             bio: null,
             interests: [],
             home_point: null,
             consents: [],
-          },
+          } satisfies Profile,
         })
       : route.fulfill({ status: 401, json: {} }),
   );

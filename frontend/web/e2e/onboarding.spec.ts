@@ -1,12 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Onboarding (T-W1.06) with a mocked backend: sign in -> /onboarding -> the app. The same flow
  * on the real stack (sign up, verify in Mailpit, onboard) is T-W8.07; the backend Mailpit smoke
  * test covers verification until then.
  */
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: true,
@@ -14,7 +15,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: null as string | null,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

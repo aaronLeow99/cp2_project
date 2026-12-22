@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 // For You with a mocked backend (page.route): cards, view and click events, keyboard, axe.
 const AREA = "00000000-0000-4000-8000-000000000020";
 const STATE = "00000000-0000-4000-8000-000000000021";
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: true,
@@ -12,7 +13,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: AREA,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

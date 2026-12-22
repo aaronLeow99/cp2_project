@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Create (T-W3.01) with a mocked backend (page.route): the form, the live preview, the review,
@@ -26,7 +27,7 @@ const categories = [
     sort_order: 0,
   },
 ];
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: true,
@@ -34,7 +35,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: PJ,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

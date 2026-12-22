@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
+import type { Profile } from "../src/lib/api";
 
 test.use({ timezoneId: "UTC" });
 
@@ -129,7 +130,7 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
     { id: "futsal", code: "futsal", name: "Futsal" },
     { id: "board", code: "board-games", name: "Board games" },
   ];
-  function current() {
+  function current(): Profile {
     return {
       id: viewer,
       username: viewer === "self" ? "amira" : viewer === "member" ? "lina" : "izwan",
@@ -137,7 +138,6 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
       email_verified: true,
       display_name: viewer === "self" ? displayName : viewer === "member" ? "Lina Ng" : "Izwan Lim",
       bio: viewer === "self" ? bio : null,
-      roles: ["participant"],
       interests: [],
       consents: [],
       home_area_id: null,

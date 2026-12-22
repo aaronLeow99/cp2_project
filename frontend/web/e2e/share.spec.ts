@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { join } from "node:path";
+import type { Profile } from "../src/lib/api";
 
 const publicSlug = "SharePubl1";
 const unlistedSlug = "ShareList1";
@@ -31,11 +32,10 @@ const category = {
   is_team_based: true,
   sort_order: 0,
 };
-const account = {
+const account: Profile = {
   id: "00000000-0000-4000-8000-000000001004",
   email: signupEmail,
   email_verified: false,
-  roles: ["participant"],
   username: null as string | null,
   home_area_id: null,
   home_point: null,
