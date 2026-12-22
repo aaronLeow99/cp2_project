@@ -174,6 +174,10 @@ D-30's full wording is ADR 0026.
     **T-W7.05** hardening audit.
 - Web ESLint is pinned to 9.39.5 until `eslint-plugin-jsx-a11y` supports ESLint 10.
   New entries on the web lint `LEGACY` exemption list need owner approval.
+- Every migration, on the development database and on the deploy: rebuild the backend image
+  first, then stop the Celery worker and Beat, then migrate, then start the new worker and Beat,
+  then the API. The worker and Beat run the code in their image, so an old image can use a table
+  the migration removed (found at 0034, 2026-12-22). Commands: README "Run locally".
 - Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
   duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
   in flight across the deploy can be pushed twice (accepted, §10.2).

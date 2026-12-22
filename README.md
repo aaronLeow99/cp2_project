@@ -101,6 +101,17 @@ pnpm db:backup                          # backups/gatherx-<revision>-<UTC time>.
 pnpm db:restore-copy --upgrade          # newest dump -> gatherx_rehearsal, compare rows, alembic upgrade
 ```
 
+Apply every new migration in this order. The worker and Beat run the code built into their image,
+not your checkout, so an old image can still use a table the migration removes.
+
+```bash
+docker compose build worker beat        # 1. rebuild the backend image; nothing starts yet
+docker compose stop beat                # 2. stop Beat, then the worker once its running tasks end
+docker compose stop -t 120 worker
+make migrate                            # 3. with the API stopped (back up first, as above)
+docker compose up -d --no-deps --no-build worker beat   # 4. the new worker and Beat, then the API
+```
+
 ## Data policy
 
 No participant data, raw Kaggle data or model artifacts in git. Pilot data only with research
