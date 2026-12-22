@@ -190,7 +190,7 @@ roles (ADR 0026); PR 3 removed `RequireRole`.
   create page and the manage page for the host. Personal items with the viewer's own tick;
   shared items with Claim or the claimant's name; progress "ticked x of y".
 - **ActivityStats** (PR 5, **Approved, not built**): the heatmap and radar under the profile
-  header (ui-spec ActivityStats). BadgeWall is removed by ADR 0026 (PR 4).
+  header (ui-spec ActivityStats). BadgeWall was removed by ADR 0026 (PR 4).
 
 ## 11. Share links
 

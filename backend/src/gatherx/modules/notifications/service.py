@@ -10,8 +10,6 @@ from gatherx.core.database import get_engine
 from gatherx.integrations import expo_push, smtp
 from gatherx.modules.activities import service as activities
 from gatherx.modules.activities.schemas import ActivityStatus
-from gatherx.modules.badges import service as badges
-from gatherx.modules.badges.schemas import BadgeAwarded
 from gatherx.modules.notifications import ics, repository, templates
 from gatherx.modules.notifications.exceptions import (
     InvalidNotificationCursor,
@@ -21,7 +19,6 @@ from gatherx.modules.notifications.models import Notification
 from gatherx.modules.notifications.rules import REMINDER_KINDS, RULES, Rule, kind_for_update
 from gatherx.modules.notifications.schemas import (
     NotificationActivity,
-    NotificationBadge,
     NotificationItem,
     NotificationOffer,
     NotificationPage,
@@ -62,24 +59,6 @@ def enqueue_rsvp_update(event_id: UUID, payload: dict[str, object], request_id: 
             # stale. Other kinds are about a change that stays true.
             version=version if RULES[kind].stale_check in ("offer", "confirmed") else None,
         )
-
-
-def enqueue_badge_awarded(payload: dict[str, object], request_id: str) -> None:
-    """The in-app notice for one earned badge (T-W6.06): one row per badge, whatever the retries."""
-    event = BadgeAwarded.model_validate(payload)
-    with Session(get_engine()) as session, session.begin():
-        if "in_app" in RULES["badge_awarded"].channels:
-            repository.add(
-                session,
-                user_id=event.user_id,
-                activity_id=event.activity_id,
-                rsvp_id=event.rsvp_id,
-                kind="badge_awarded",
-                channel="in_app",
-                key=f"badge-notification:{event.badge_id}",
-                request_id=request_id,
-                badge_id=event.badge_id,
-            )
 
 
 def _enqueue_for_user(
@@ -457,7 +436,6 @@ def inbox(
         more = len(rows) > limit
         rows = rows[:limit]
         found = activities.notice_activities(session, [row.activity_id for row in rows])
-        badge_rows = badges.earned(session, [row.badge_id for row in rows if row.badge_id])
         items = []
         for row in rows:
             activity = found.get(row.activity_id)
@@ -484,14 +462,6 @@ def inbox(
                         status=ActivityStatus(activity.status),
                     ),
                     offer=offer,
-                    badge=(
-                        NotificationBadge(
-                            code=badge_rows[row.badge_id].badge_code,
-                            category_id=badge_rows[row.badge_id].category_id,
-                        )
-                        if row.badge_id in badge_rows
-                        else None
-                    ),
                 )
             )
         return NotificationPage(

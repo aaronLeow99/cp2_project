@@ -174,6 +174,10 @@ D-30's full wording is ADR 0026.
     **T-W7.05** hardening audit.
 - Web ESLint is pinned to 9.39.5 until `eslint-plugin-jsx-a11y` supports ESLint 10.
   New entries on the web lint `LEGACY` exemption list need owner approval.
+- Every migration, on the development database and on the deploy: rebuild the backend image
+  first, then stop the Celery worker and Beat, then migrate, then start the new worker and Beat,
+  then the API. The worker and Beat run the code in their image, so an old image can use a table
+  the migration removed (found at 0034, 2026-12-22). Commands: README "Run locally".
 - Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
   duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
   in flight across the deploy can be pushed twice (accepted, §10.2).
@@ -205,7 +209,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
-ADR 0026        PR 2 docs done (#75) | guardrails review (docs/plans/guardrails.md) | PR 3 roles in review (needs the ui-spec 2.1 docs PR #77 first) | PR 4 badges todo | PR 5 categories and profile statistics todo (plan first) | PR 6 levels todo (plan first)
+ADR 0026        PR 2 docs done (#75) | guardrails review (docs/plans/guardrails.md) | PR 3 roles done (#78) | PR 4 badges in review | PR 5 categories and profile statistics todo (plan first) | PR 6 levels todo (plan first)
 Photos          activity photo banner todo (after PR 6, read-only plan and new ADR first, D-33)
 UI              U0 todo | U1 todo | U2 todo | U3 todo (after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
 W8 research     T-W8.01 todo (after T-W8.04, RQ1 twelve-category experiment first) | T-W8.02 todo (supervisor confirmation and data-use plan first) | T-W8.03 todo | T-W8.04 todo (RQ3 three-level experiment first) | T-W8.05 server CLI todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
@@ -342,7 +346,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-22 | Guardrails | ExecPlan docs/plans/guardrails.md (N1 to N9). `pnpm check` adds ruff format, the mobile tests and the protected-files check; Git hooks for secrets, blocked files, images, published migrations, research artifacts and AI attribution, run again over the PR's commits in CI; repositories-never-commit test; web UI layer import rules and `frontend/shared` without DOM types; Claude Code deny rules and Codex forbidden rules; `pnpm db:backup` and `db:restore-copy` (gatherx_rehearsal only). Every guard proved with a failing and a passing example. New CI steps not yet run in CI (quota). | PR; then design round 1; PR 3 plan after the merge
 2026-12-22 | Docs: ui-spec 2.1 | ui-spec 2.1 "Observatory" (colour and level-gold tokens, coolicons Duotone plus lucide, state layers, star field and aurora, photo banner card and cover, sidebar states, motion table, reduced motion, reference order HIG, shadcn/ui, Material 3); LAYOUT (Create activity outline button, card structure, Home at 768 to 1279 px, cover photo, gear for members, Android next activity and Alerts); D-14 superseded by D-32; D-33 adds the activity photo banner before U0 and ends full mock rounds; a1.md and web_architecture synced. Docs only. | PR; then PR 3 after the merge
 2026-12-22 | PR 3 roles | Migration 0034 drops user_roles (downgrade gives every user participant only); the role checks are replaced by an account-active check with the same 401 AUTH_REQUIRED; Profile.roles and the Role enum removed (ADR 0026 decision 7); RequireRole and the unused web zustand removed; system_design remove-member endpoint corrected. Rehearsed on gatherx_rehearsal; the development database is upgraded after the merge | owner review; after the merge upgrade gatherx, then PR 4
+2026-12-23 | PR 4 badges | Upgraded gatherx to 0034 (backend image rebuilt first, worker and Beat stopped, then migrated; fixed order now in README and here). Test fix: the outbox drain runs until no row is due, with a pass limit. Badges removed (ADR 0026 decision 5): the `badges` module, `attendance.verified` and `badge.awarded`, `GET /users/{username}/badges`, `NotificationItem.badge`, the profile badge section and its text in three languages, the RQ3 `badge_catalog_version` field. Migration 0035 deletes the badge notices and their outbox rows and drops the tables and `notifications.badge_id`; its downgrade restores the structure only. Rehearsed on gatherx_rehearsal; the development database is upgraded after the merge | owner review; after the merge upgrade gatherx, then the PR 5 plan review
 ```

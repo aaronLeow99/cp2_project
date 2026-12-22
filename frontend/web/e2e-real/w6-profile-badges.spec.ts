@@ -16,7 +16,6 @@ import {
   publish,
   read,
   signIn,
-  state,
   watchInbox,
   type Seed,
   type Venue,
@@ -30,7 +29,6 @@ type Cast = {
   seed: Seed;
 };
 const api = "/api/v1";
-const firstBadge = "First verified attendance";
 const hiddenHost = "Host (name kept private)";
 
 const test = base.extend<{ cast: Cast }>({
@@ -65,14 +63,15 @@ const test = base.extend<{ cast: Cast }>({
   },
 });
 
-const badgeRows = (page: Page, username: string) =>
-  read<Schemas["ProfileBadges"]>(page, `/users/${username}/badges`);
 const inbox = (page: Page) => read<Schemas["NotificationPage"]>(page, "/notifications");
-const badgeMail = (email: string) =>
-  fixtureData<{ subject: string; id: string }[]>(["mail", email]);
+const mail = (email: string) => fixtureData<{ subject: string; id: string }[]>(["mail", email]);
+const labels = async (page: Page, activityId: string) =>
+  (await read<Schemas["AttendancePage"]>(page, `/activities/${activityId}/attendance`)).items.map(
+    ({ label, source, label_version }) => [label, source, label_version],
+  );
 const drain = () => fixture(["drain-outbox"]);
 
-test("verified attendance awards once, updates the inbox live and survives correction", async ({
+test("host verification and its correction send no notice and no email", async ({
   cast,
   request,
 }) => {
@@ -84,14 +83,13 @@ test("verified attendance awards once, updates the inbox live and survives corre
 
   const host = await cast.open("host");
   const member = await cast.open("a");
-  const participant = await read<Schemas["Profile"]>(member, "/users/me");
   const venue = await makeVenue(host, cast.seed.areaId, "W6 Live Court");
-  const activity = await publish(host, cast.seed, "W6 Live award", venue, 2);
+  const activity = await publish(host, cast.seed, "W6 Live verification", venue, 2);
   expect(activity.confirmed_count).toBe(1);
   await join(member, activity);
   await drain();
   await fixture(["drain-notifications"]);
-  const mailBefore = await badgeMail(cast.email("a"));
+  const mailBefore = await mail(cast.email("a"));
   expect(mailBefore.length).toBeGreaterThan(0);
   await finish(activity);
 
@@ -99,8 +97,6 @@ test("verified attendance awards once, updates the inbox live and survives corre
   await watchInbox(member);
   const bell = member.locator('a[href="/notifications"]:visible');
   await expect(bell).toContainText(`${before.unread_count} unread`);
-  const notice = member.getByText(`Badge earned: ${firstBadge}.`, { exact: false });
-  await expect(notice).toHaveCount(0);
   await host.goto(`/a/${activity.public_slug}/manage`);
   await host.getByRole("tab", { name: "Attendance", exact: true }).click();
   const row = host.getByRole("tabpanel", { name: "Attendance" });
@@ -115,34 +111,7 @@ test("verified attendance awards once, updates the inbox live and survives corre
   await row.getByRole("button", { name: "Present: W3 Player A" }).click();
   expect((await verified).ok()).toBe(true);
   await expect(row.getByRole("button", { name: "Present: W3 Player A" })).toBeDisabled();
-  expect(await state(activity)).toEqual({
-    events: [{ event_type: "attendance.verified", delivered: false, revision: "1" }],
-    awards: [],
-    ledger: [],
-    notices: [],
-  });
-  expect(await fixtureData(["drain-badges"])).toEqual({ verified: 1, awarded: 1 });
-  await drain();
-  await expect(notice).toHaveCount(1, { timeout: 1_000 });
-  await expect(bell).toContainText(`${before.unread_count + 1} unread`, { timeout: 1_000 });
-  const awarded = await state(activity);
-  expect(awarded.ledger).toMatchObject([{ user: participant.id, revision: 1 }]);
-  expect(awarded.events).toEqual([
-    { event_type: "attendance.verified", delivered: true, revision: "1" },
-    { event_type: "badge.awarded", delivered: true, revision: null },
-  ]);
-  expect(awarded.awards).toEqual([
-    { id: expect.any(String), at: expect.any(String), user: participant.id, code: "attended_1" },
-  ]);
-  expect(awarded.notices).toEqual([
-    { user: participant.id, channel: "in_app", badge: awarded.awards[0].id },
-  ]);
-  expect((await badgeRows(host, cast.profile("host"))).items).toEqual([]);
-  expect((await inbox(host)).items.filter(({ kind }) => kind === "badge_awarded")).toEqual([]);
-  await member.goto(`/u/${cast.profile("a")}`);
-  await expect(
-    member.getByRole("region", { name: "Attendance badges" }).getByText(firstBadge),
-  ).toBeVisible();
+  expect(await labels(host, activity.id)).toEqual([["attended", "organiser", 1]]);
 
   const absent = row.getByRole("button", { name: "Absent: W3 Player A" });
   await absent.click();
@@ -152,60 +121,18 @@ test("verified attendance awards once, updates the inbox live and survives corre
   await correction.getByRole("button", { name: "Save changes" }).click();
   expect((await correctedResponse).ok()).toBe(true);
   await expect(absent).toBeDisabled();
-  expect(await fixtureData(["drain-badges"])).toEqual({ verified: 1, awarded: 0 });
-  await drain();
-  expect(await fixtureData(["drain-badges"])).toEqual({ verified: 0, awarded: 0 });
-  const corrected = await state(activity);
-  expect(corrected).toMatchObject({ ledger: [], awards: awarded.awards, notices: awarded.notices });
-  expect(corrected.events).toContainEqual({
-    event_type: "attendance.verified",
-    delivered: true,
-    revision: "2",
-  });
-  await member.reload();
-  await expect(
-    member.getByRole("region", { name: "Attendance badges" }).getByText(firstBadge),
-  ).toBeVisible();
-  await fixture(["drain-notifications"]);
-  expect(await badgeMail(cast.email("a"))).toEqual(mailBefore);
-  console.log("W6-RECORD live badge=1 inbox=1 host=0 corrected-ledger=0 revoked=0 badge-mail=0");
-});
+  expect(await labels(host, activity.id)).toEqual([["no_show", "organiser", 2]]);
 
-test("backfill is silent, repeatable and uses the original verification time", async ({ cast }) => {
-  const host = await cast.open("host");
-  const member = await cast.open("a");
-  const venue = await makeVenue(host, cast.seed.areaId, "W6 Historical Court");
-  const activity = await publish(host, cast.seed, "W6 Historical verification", venue, 2);
-  await join(member, activity);
-  await drain();
-  await fixture(["drain-notifications"]);
-  const mailBefore = await badgeMail(cast.email("a"));
-  const before = await inbox(member);
-  // Seed the historical label through the guarded fixture, before the badge machinery existed.
-  const historical = await finish(activity, "--days", "3", "--label", "attended");
-  expect((await state(activity)).awards).toEqual([]);
-  expect(await fixture(["w6-backfill"])).toMatch(/awarded 1 new badges/);
-  const awarded = await state(activity);
-  expect(awarded.awards).toEqual([
-    {
-      id: expect.any(String),
-      user: expect.any(String),
-      code: "attended_1",
-      at: historical.verifiedAt,
-    },
-  ]);
-  expect(awarded.ledger).toMatchObject([
-    { user: awarded.awards[0].user, revision: 1, at: historical.verifiedAt },
-  ]);
-  expect(awarded.events).toEqual([]);
-  expect(awarded.notices).toEqual([]);
-  expect(await fixture(["w6-backfill"])).toMatch(/awarded 0 new badges/);
-  expect(await state(activity)).toEqual(awarded);
+  // No badges (ADR 0026): verifying queues nothing for the member to hear about.
   await drain();
   await fixture(["drain-notifications"]);
   expect((await inbox(member)).items.map(({ id }) => id)).toEqual(before.items.map(({ id }) => id));
-  expect(await badgeMail(cast.email("a"))).toEqual(mailBefore);
-  console.log("W6-RECORD backfill=1,0 original-time=verified notices=0 mail=0");
+  await expect(bell).toContainText(`${before.unread_count} unread`);
+  expect(await mail(cast.email("a"))).toEqual(mailBefore);
+  await member.goto(`/u/${cast.profile("a")}`);
+  await expect(member.getByRole("heading", { name: "W3 Player A", exact: true })).toBeVisible();
+  await expect(member.getByRole("region", { name: "Attendance badges" })).toHaveCount(0);
+  console.log("W6-RECORD verified=attended,no_show notices=0 mail=0 badge-section=none");
 });
 
 async function visibility(page: Page, label: string) {
@@ -256,9 +183,7 @@ async function equalMissing(denied: APIResponse, absent: APIResponse) {
   expect(await signature(denied)).toEqual(await signature(absent));
 }
 
-test("profile, charts, history, badges and avatar follow all twelve visibility cases", async ({
-  cast,
-}) => {
+test("profile, charts, history and avatar follow all twelve visibility cases", async ({ cast }) => {
   const [owner, member, stranger, guest] = await Promise.all(
     (["a", "host", "b", "guest"] as const).map(cast.open),
   );
@@ -283,7 +208,6 @@ test("profile, charts, history, badges and avatar follow all twelve visibility c
         .day,
     );
   }
-  expect(await fixture(["w6-backfill"])).toMatch(/awarded 1 new badges/);
   const avatar = await uploadAvatar(owner, username);
   const missingAvatar = "/media/avatar/00000000-0000-4000-8000-000000000000.webp";
   const first = await stranger.request.get(avatar);
@@ -306,7 +230,7 @@ test("profile, charts, history, badges and avatar follow all twelve visibility c
       await viewer.goto(`/u/${username}`);
       if (index >= allowedCount) {
         await expect(viewer.getByRole("heading", { name: "User not found" })).toBeVisible();
-        for (const suffix of ["", "/stats", "/history", "/badges"]) {
+        for (const suffix of ["", "/stats", "/history"]) {
           await equalMissing(
             await viewer.request.get(`${api}/users/${username}${suffix}`),
             await viewer.request.get(`${api}/users/w6_nonexistent${suffix}`),
@@ -324,9 +248,7 @@ test("profile, charts, history, badges and avatar follow all twelve visibility c
       await expect(viewer.getByRole("heading", { name: "W3 Player A", exact: true })).toBeVisible();
       await expect(viewer.locator(`img[src="${avatar}"]`)).toBeVisible();
       await expect(viewer.getByRole("tab", { name: "Groups" })).toHaveCount(own ? 1 : 0);
-      await expect(
-        viewer.getByRole("region", { name: "Attendance badges" }).getByText(firstBadge),
-      ).toBeVisible();
+      await expect(viewer.getByRole("region", { name: "Attendance badges" })).toHaveCount(0);
       const photo = await viewer.request.get(avatar);
       await expect(photo).toBeOK();
       expect(photo.headers()).toMatchObject({
@@ -336,9 +258,6 @@ test("profile, charts, history, badges and avatar follow all twelve visibility c
       });
       const profile = await read<Schemas["ProfileView"]>(viewer, `/users/${username}`);
       expect(profile.avatar_url).toBe(avatar);
-      expect((await badgeRows(viewer, username)).items).toMatchObject([
-        { badge_code: "attended_1" },
-      ]);
       const history = await read<Schemas["HistoryPage"]>(viewer, `/users/${username}/history`);
       const titles = own
         ? [hosted.title, ...records.map(([title]) => title)]

@@ -52,8 +52,6 @@ class Notification(Base):
     reminder_offset_minutes: Mapped[int | None]
     device_id: Mapped[UUID | None] = mapped_column(ForeignKey("device_tokens.id"))
     device_generation: Mapped[int | None]
-    # The earned badge a `badge_awarded` notice is about (T-W6.06); null for every other kind.
-    badge_id: Mapped[UUID | None] = mapped_column(ForeignKey("user_badges.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(48))
     channel: Mapped[str] = mapped_column(String(16), server_default="push")
     idempotency_key: Mapped[str] = mapped_column(Text, unique=True)

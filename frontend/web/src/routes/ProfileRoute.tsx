@@ -11,14 +11,12 @@ import { Dialog, DialogTrigger } from "../components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSession } from "../features/auth/api";
 import {
-  useProfileBadges,
   useProfileGroups,
   useProfileHeader,
   useProfileHistory,
   useProfileStats,
   type ProfileView,
 } from "../features/profile/api";
-import { BadgeWall } from "../features/profile/components/BadgeWall";
 import { ProfileCharts } from "../features/profile/components/ProfileCharts";
 import { ProfileGroups, ProfileHistory } from "../features/profile/components/ProfileLists";
 import { profileKeys } from "../features/profile/keys";
@@ -39,18 +37,12 @@ function ProfileLoading() {
   );
 }
 
-function ProfileError({
-  retry,
-  message = "profile:loadFailed",
-}: {
-  retry: () => void;
-  message?: "profile:loadFailed" | "badges:loadFailed";
-}) {
+function ProfileError({ retry }: { retry: () => void }) {
   const { t } = useAppTranslation();
   return (
     <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-surface p-6">
       <p role="alert" className="text-text-muted">
-        {t(message)}
+        {t("profile:loadFailed")}
       </p>
       <Button variant="outline" onClick={retry}>
         {t("common:retry")}
@@ -182,15 +174,14 @@ function ProfileContent({ username }: { username: string }) {
   const groups = useProfileGroups(owner, username, authorized && tab === "groups");
   const history = useProfileHistory(account, username, authorized && tab === "history");
   const stats = useProfileStats(account, username, authorized && tab === "stats");
-  const badges = useProfileBadges(account, username, authorized);
   const historyDenied = history.data?.pages.includes(null) ?? false;
-  const denied = view === null || historyDenied || stats.data === null || badges.data === null;
+  const denied = view === null || historyDenied || stats.data === null;
 
   useEffect(() => {
     if (!denied) return;
     const keys = profileKeys(account, username);
     if (view !== null) client.setQueryData(keys.header, null);
-    for (const queryKey of [keys.history, keys.stats, keys.groups, keys.badges]) {
+    for (const queryKey of [keys.history, keys.stats, keys.groups]) {
       void client.cancelQueries({ queryKey, exact: true });
       client.removeQueries({ queryKey, exact: true });
     }
@@ -218,13 +209,6 @@ function ProfileContent({ username }: { username: string }) {
           editing={edit}
           onEdit={(open) => changeParam("edit", open ? "1" : undefined)}
         />
-        {badges.isError ? (
-          <ProfileError retry={() => void badges.refetch()} message="badges:loadFailed" />
-        ) : badges.isFetching || badges.isPending ? (
-          <ProfileLoading />
-        ) : (
-          badges.data && <BadgeWall items={badges.data} />
-        )}
         <Tabs value={tab} onValueChange={(value) => changeParam("tab", value)} className="min-w-0">
           <TabsList
             aria-label={t("profile:tabsLabel")}

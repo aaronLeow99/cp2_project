@@ -1,6 +1,5 @@
 {
   "title": "Notifications",
-  "badgeEarned": "Badge earned: {{badge}}.",
   "unreadSummary": "{{count}} unread",
   "caughtUp": "You're all caught up",
   "markAll": "Mark all as read",
@@ -35,7 +34,6 @@
     "rsvp_expired": "Your held spot in {{title}} ran out.",
     "t24_standard": "{{title}} starts in about a day.",
     "t2_standard": "{{title}} starts in about 2 hours.",
-    "badge_awarded": "You earned an attendance badge.",
     "other": "An update about {{title}}.",
     "user_reminder": "Your reminder for {{title}}"
   },

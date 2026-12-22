@@ -986,8 +986,7 @@ def test_the_list_shows_only_the_callers_in_app_rows_newest_first_without_snapsh
         "starts_at": item["activity"]["starts_at"],
         "status": "published",
     }
-    assert set(item) == {"id", "kind", "created_at", "read_at", "activity", "offer", "badge"}
-    assert item["badge"] is None
+    assert set(item) == {"id", "kind", "created_at", "read_at", "activity", "offer"}
     body = setup.client.get(INBOX, headers=setup.headers(setup.guest)).text
     for word in (ADDRESS, "Secret Court", "101.654321", "Channels fixture"):
         assert word not in body

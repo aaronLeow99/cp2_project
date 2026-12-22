@@ -102,8 +102,7 @@ layers = [
     # recommend reads users, activities, rsvp and regions; nothing imports it (ADR 0014).
     "chat | checkin | gear | notifications | recommend | share",
     "rsvp",
-    # badges reads only users and acts on `attendance.verified` (ADR 0011, INV-26).
-    "activities | auth | badges | media",
+    "activities | auth | media",
     "users",
     "regions",
 ]
@@ -133,23 +132,6 @@ forbidden_modules = [
     "gatherx.modules.*.tasks",
 ]
 allow_indirect_imports = true
-
-[[tool.importlinter.contracts]]
-id = "badges-same-in-both-arms"
-name = "badges never reaches the experiment, prediction, recommend or grouping code (INV-26)"
-type = "forbidden"
-# Badges are a co-intervention that must be identical in every study condition (ADR 0011
-# decision 7): the badge code may not import code that reads a study assignment, directly or
-# through another module. experiment, prediction and grouping do not exist yet; the wildcards
-# keep the contract valid now and bind when those packages appear.
-source_modules = ["gatherx.modules.badges"]
-forbidden_modules = [
-    "gatherx.modules.experiment.**",
-    "gatherx.modules.prediction.**",
-    "gatherx.modules.recommend",
-    "gatherx.modules.grouping.**",
-]
-allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
 id = "routers-in-main"
