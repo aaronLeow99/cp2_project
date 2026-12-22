@@ -86,6 +86,21 @@ make test && make lint
 
 Mailpit (dev email): http://localhost:8025. Celery runs in Docker (not native Windows).
 
+Once per clone, turn on the repository's Git hooks (secrets, screenshots, published migrations and
+research artifacts, commit-message checks; see [the guardrails plan](docs/plans/guardrails.md)):
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Before a migration that removes or merges data, back up the dev database and rehearse on a copy.
+`db:restore-copy` only ever writes to `gatherx_rehearsal`; dumps go to `backups/` (git-ignored).
+
+```bash
+pnpm db:backup                          # backups/gatherx-<revision>-<UTC time>.dump
+pnpm db:restore-copy --upgrade          # newest dump -> gatherx_rehearsal, compare rows, alembic upgrade
+```
+
 ## Data policy
 
 No participant data, raw Kaggle data or model artifacts in git. Pilot data only with research

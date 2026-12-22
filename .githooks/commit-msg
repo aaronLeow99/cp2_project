@@ -1,0 +1,3 @@
+#!/bin/sh
+# Rejects AI attribution lines in the commit message (AGENTS.md).
+exec node scripts/guard.mjs commit-msg "$1"

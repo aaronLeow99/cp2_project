@@ -32,7 +32,7 @@ const IMPORTS = {
   mapLibraries: /** @type {Pattern} */ ({
     group: MAP_LIBRARIES,
     message:
-      "Map libraries are banned. Root cause: no map UI, map SDK or geocoding API in GatherX (ADR 0010, AGENTS.md section 7). Fix: show the area name and venue address as text, with the server-built maps_url link (T-W3.01).",
+      "Map libraries are banned. Root cause: no map UI, map SDK or geocoding API in GatherX; maps are out of scope (ADR 0010, root AGENTS.md). Fix: show the area name and venue address as text, with the server-built maps_url link (T-W3.01).",
   }),
   bannedStack: /** @type {Pattern} */ ({
     group: [
@@ -50,7 +50,7 @@ const IMPORTS = {
   mobile: /** @type {Pattern} */ ({
     group: ["**/mobile/**", "mobile/*"],
     message:
-      "Importing frontend/mobile is banned. Root cause: the Android app is frozen and will be rebuilt from the web. Fix: put shared code in frontend/shared (schemas, i18n) or in the web app.",
+      "Importing frontend/mobile is banned. Root cause: the web and the Android app are separate clients and the web never imports the app (frontend/web/AGENTS.md rule 16). Fix: keep the code in the web app; moving web code to frontend/shared needs the owner's approval (root AGENTS.md).",
   }),
   sharedSchemas: /** @type {Pattern} */ ({
     group: ["@gatherx/schemas"],
@@ -154,6 +154,61 @@ const LAYERS = {
 };
 
 /**
+ * UI layers inside src/components (ui-spec section 1.1). Checked with the typescript-eslint rule,
+ * which lets `import type` through, so it never replaces the no-restricted-imports blocks above.
+ * components/ui is L1/L2 (no business, no data, no routing); components/common is L3 (no data,
+ * no imperative navigation; a plain <Link> is fine). Violations at the start: 0 for both.
+ */
+const UI_LAYER_MESSAGE =
+  "This import breaks the ui-spec layer rules (section 1.1). Root cause: components/ui (L1, L2) may use only tokens and other primitives, and components/common (L3) receives data and actions through props; neither fetches, mutates or navigates. Fix: move the call up into the feature or route and pass the result or a callback (onJoin, onVote) down as props.";
+const DATA_IMPORTS = [
+  "@tanstack/react-query",
+  "@gatherx/api-client",
+  "**/lib/api",
+  "**/lib/api.ts",
+  "**/lib/ws",
+  "**/lib/ws.ts",
+  "**/api",
+  "**/api.ts",
+];
+const UI_LAYERS = {
+  "src/components/ui/**/*.{ts,tsx}": {
+    patterns: [
+      {
+        group: [
+          ...DATA_IMPORTS,
+          "**/components/common/**",
+          "../common/**",
+          "**/features/**",
+          "**/routes/**",
+          "**/app/**",
+          "react-router",
+          "react-router/*",
+        ],
+        allowTypeImports: true,
+        message: UI_LAYER_MESSAGE,
+      },
+    ],
+  },
+  "src/components/common/**/*.{ts,tsx}": {
+    paths: [
+      {
+        name: "react-router",
+        importNames: ["useNavigate", "redirect"],
+        message: UI_LAYER_MESSAGE,
+      },
+    ],
+    patterns: [
+      {
+        group: [...DATA_IMPORTS, "**/features/**", "**/routes/**", "**/app/**"],
+        allowTypeImports: true,
+        message: UI_LAYER_MESSAGE,
+      },
+    ],
+  },
+};
+
+/**
  * File-scoped exemptions from named restrictions: file path -> restriction keys. Emptied in
  * T-W1.01; adding an entry needs the owner's approval and a removal task in PLAN.md.
  * @type {Record<string, string[]>}
@@ -228,6 +283,11 @@ export default defineConfig(
     files: ["src/features/*/api.ts", "src/lib/time.ts", "src/lib/format*.ts", "src/**/schemas*.ts"],
     rules: { "no-restricted-globals": ["error", ...BROWSER_GLOBALS] },
   },
+  ...Object.entries(UI_LAYERS).map(([files, options]) => ({
+    files: [files],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: { "@typescript-eslint/no-restricted-imports": ["error", options] },
+  })),
   ...Object.entries(LEGACY).flatMap(([file, skip]) => checked([file], { skip })),
   {
     // Plain scripts served as they are (public/theme-init.js runs before the app).

@@ -29,8 +29,8 @@ for the named task. Use the archive on demand. Update status and the session log
   RQ1 favours weighted + MMR over both baselines (D-26, D-27).
 - Phase 7 and the pilot arms are paused pending testers and ethics confirmation (D-25). T-W8.04,
   T-W8.01 and T-W8.02 are brought forward for everyone, with no arms (D-31).
-- Order (D-31, owner 2026-12-22), one PR at a time: ADR 0026 docs (this PR, PR 2), the guardrails
-  PR, PR 3 remove roles (and the web's zustand), PR 4 remove badges, PR 5 twelve broad categories
+- Order (D-31, owner 2026-12-22), one PR at a time: ADR 0026 docs (PR 2, merged), the guardrails
+  PR ([plan](docs/plans/guardrails.md), in review), PR 3 remove roles (and the web's zustand), PR 4 remove badges, PR 5 twelve broad categories
   and the profile statistics, PR 6 levels, then U0 to U2 ([ui-spec](docs/design/ui-spec.md) section
   14), T-W8.04 teams, T-W8.01 weighted + MMR, T-W8.02 shortfall warning, U3, A1.03 to A1.08 (U4
   with them), the pre-deploy security tasks, deploy, testers. PR 5 and PR 6 each start with a plan.
@@ -110,10 +110,13 @@ D-30's full wording is ADR 0026.
   Every PR description lists executed commands and results for full backend tests,
   import-linter, Ruff, mypy, Web lint, typecheck, unit tests, build, size, full
   `pnpm --filter web e2e`, and affected W3–W6 real-stack journeys.
-  `pnpm check` does not run `ruff format --check` or the mobile tests (`pnpm --filter mobile test`):
-  run both separately.
+  Since the guardrails PR, `pnpm check` also runs `ruff format --check`, the mobile tests and the
+  protected-files check.
   Follow-up: after the reset, dispatch full CI on `main` with `workflow_dispatch`, and remove this
-  entry after that run passes.
+  entry after that run passes. That run must also verify the CI steps the guardrails PR added but
+  could not run in CI: the "Guard commits and files" step, the mobile tests running only when
+  `frontend/mobile` or `frontend/shared` changed, and `lint:shared`. Then the owner adds the
+  required status checks to the `main` ruleset ([guardrails N8](docs/plans/guardrails.md#n8-github-ruleset-owner)).
 
 - When upgrading Sonner from 2.0.8, check whether it still injects styles at runtime, whether
   the patch is still needed, and whether it applies to the new version. Rerun the production
@@ -198,7 +201,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
-ADR 0026        PR 2 docs in review | guardrails todo | PR 3 roles todo | PR 4 badges todo | PR 5 categories and profile statistics todo (plan first) | PR 6 levels todo (plan first)
+ADR 0026        PR 2 docs done (#75) | guardrails review (docs/plans/guardrails.md) | PR 3 roles todo | PR 4 badges todo | PR 5 categories and profile statistics todo (plan first) | PR 6 levels todo (plan first)
 UI              U0 todo | U1 todo | U2 todo | U3 todo (after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
 W8 research     T-W8.01 todo (after T-W8.04, RQ1 twelve-category experiment first) | T-W8.02 todo (supervisor confirmation and data-use plan first) | T-W8.03 todo | T-W8.04 todo (RQ3 three-level experiment first) | T-W8.05 server CLI todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      A1.00 done (#67, #68; docs/plans/a1.md, D-28, D-29) | A1.01 done (#70, docs/plans/a1.01.md) | A1.02 done (#71, docs/plans/a1.02.md) | A1.03 in progress, paused; resumes after U3 (D-31; shell and most of A1.03a on `a1/a1.03-discover-activity`) | A1.04 to A1.08 continuously after A1.03, then T-W7.05 security part and T-W7.02 revocation, then deploy (D-31)
@@ -250,6 +253,11 @@ Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
     separate PR moves the pure functions to `frontend/shared` with no behaviour change and widens
     the lint coverage.
   - The SPA fallback for production stays with T-W8.06 (Known issues, "No Nginx config").
+  - Web layer rules not yet in lint (owner, 2026-12-22; handled in U0 and U2): 87 imports of a
+    feature's `api` from `features/*/components` (L3 in ui-spec section 1.2), plus 10 files with
+    `useMutation`, 8 with `useQueryClient`, 2 with `useNavigate` and 1 with `useQuery`; and 108
+    imports of another feature's internal files. Details and the other later guardrails, the
+    Claude Code Stop hook included: [guardrails plan](docs/plans/guardrails.md#later).
 
 - Invariants without a `test_invXX_*` test (owner, 2026-12-22):
   - Before the deployment (privacy, permissions, data correctness); the tests belong to the
@@ -329,7 +337,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-22 | Docs: facts sync | README, AGENTS.md and PLAN.md corrected against the code: Android rebuild status, RQ1 to RQ3 online versus planned, fees as information only, the real settings sections, Nginx and online prediction and grouping marked planned, repository map, ADR range, system_design v3.20, D-14 before D-15. English-only screenshot rule (AGENTS.md section 10); bundle wording (225 kB warning, 250 kB limit); deferred audit findings in the Backlog; a1.md lists the checks owed when A1.03 resumes. zh-CN and ms screenshots deleted locally (untracked). | PR; then ADR 0026
 2026-12-22 | Docs: PLAN cleanup | Dead AGENTS.md section references fixed (PLAN, a1.md, web roadmap, hosting options, frontend/web/AGENTS.md, README). Decision rows cut to two sentences, full D-04, D-25 and D-29 wording archived. Closed the Phase 2 to 5 review tasks (owner review, merged in PR #2) and T-0.02 to T-0.04; T-0.06 deferred. Untested invariants listed in the Backlog, the pre-deploy ones added to T-W7.05 and T-W8.02. CI exception notes what `pnpm check` misses. | PR; then ADR 0026 (PR 2)
 2026-12-22 | Docs: ADR 0026 (PR 2) | ui-spec v2.0 and LAYOUT (web and Android parts) with the owner's corrections; ADR 0026 (one user type, server CLI, twelve broad categories, levels, no badges, RQ3 on RSVP levels, PR 3 to PR 6 API exception); system_design 3.21 (INV-09 retired, INV-13 and INV-26 amended, §2.3 ADR list with reasons, SQL rules §15.5, permission table by relation); D-30, D-31 and the new order; roadmap, web architecture, deploy plan, README and a1.md (parity table) synced. Docs only. | PR; then the guardrails PR
+2026-12-22 | Guardrails | ExecPlan docs/plans/guardrails.md (N1 to N9). `pnpm check` adds ruff format, the mobile tests and the protected-files check; Git hooks for secrets, blocked files, images, published migrations, research artifacts and AI attribution, run again over the PR's commits in CI; repositories-never-commit test; web UI layer import rules and `frontend/shared` without DOM types; Claude Code deny rules and Codex forbidden rules; `pnpm db:backup` and `db:restore-copy` (gatherx_rehearsal only). Every guard proved with a failing and a passing example. New CI steps not yet run in CI (quota). | PR; then design round 1; PR 3 plan after the merge
 ```
