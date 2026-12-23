@@ -112,10 +112,17 @@ def get_media(
     return media.read(kind, file_id)
 
 
+def _counts_on_profile(booking: Booking, activity: HistoryActivity) -> bool:
+    """A cancelled activity and a booking the host removed count nowhere in the profile
+    statistics (attendance rate, heatmap, radar), whatever label they carry."""
+    return (
+        activity.status in (ActivityStatus.PUBLISHED, ActivityStatus.COMPLETED)
+        and booking.cancellation_reason != "removed_by_host"
+    )
+
+
 def _counts_for_rate(booking: Booking, activity: HistoryActivity, now: datetime) -> bool:
-    if activity.status not in (ActivityStatus.PUBLISHED, ActivityStatus.COMPLETED):
-        return False
-    if activity.ends_at > now or booking.cancellation_reason == "removed_by_host":
+    if not _counts_on_profile(booking, activity) or activity.ends_at > now:
         return False
     if booking.status == RsvpStatus.CONFIRMED:
         return True
@@ -142,13 +149,19 @@ def get_stats(session: Session, viewer: UUID | None, username: str) -> ProfileSt
         bookings = [b for b in rows if not b.is_organiser]
         labels = checkin.current_labels(session, {b.id for b in bookings})
         verified = [b for b in bookings if (label := labels.get(b.id)) and label.verified]
-        # The heatmap and the category radar count host-confirmed attendance only (ui-spec).
-        attended = [
-            b for b in verified if labels[b.id].label == "attended" and labels[b.id].host_confirmed
-        ]
         outcomes = (
             [b for b in verified if labels[b.id].label in ("attended", "no_show")] if own else []
         )
+        cards = activities.history_activities(session, {b.activity_id for b in verified})
+        # The heatmap and the category radar count host-confirmed attendance only (ui-spec), and
+        # like the rate never a cancelled activity or a booking the host removed.
+        attended = [
+            b
+            for b in verified
+            if labels[b.id].label == "attended"
+            and labels[b.id].host_confirmed
+            and _counts_on_profile(b, cards[b.activity_id])
+        ]
 
         today = now.astimezone(_MYT).date()
         first = today - timedelta(days=HEATMAP_DAYS - 1)
@@ -158,9 +171,6 @@ def get_stats(session: Session, viewer: UUID | None, username: str) -> ProfileSt
             for day, count in sorted(days.items())
             if first <= day <= today
         ]
-        cards = activities.history_activities(
-            session, {b.activity_id for b in (outcomes if own else attended)}
-        )
         mix = Counter(cards[b.activity_id].category_id for b in attended)
         categories = [
             CategoryCount(category_id=category, count=count)

@@ -446,6 +446,8 @@ def test_the_show_up_rate_is_for_the_owner_and_needs_three_verified_outcomes(
     world.book(world.activity(host, days_ago=10), owner, label="unknown", source="timeout")
     world.book(world.activity(host, days_ago=11), owner, label="attended", source="system")
     world.book(world.activity(host, days_ago=12, status="cancelled"), owner, label="attended")
+    removed = world.activity(host, days_ago=16)
+    world.book(removed, owner, "cancelled", reason="removed_by_host", label="attended")
     world.book(world.activity(host, days_ago=13), owner, "waitlisted", label="no_show")
     world.book(world.activity(host, days_ago=14), owner, "offered", label="no_show")
     world.book(
@@ -469,8 +471,14 @@ def test_the_show_up_rate_is_for_the_owner_and_needs_three_verified_outcomes(
         late, owner, "cancelled", cancelled_at=late.ends_at + timedelta(minutes=1), label="no_show"
     )
 
-    mine = world.get(f"/users/{name}/stats", owner)[1]["show_up_rate"]
-    assert mine == {"rate": pytest.approx(2 / 3), "attended": 2, "no_show": 1}
+    stats = world.get(f"/users/{name}/stats", owner)[1]
+    assert stats["show_up_rate"] == {"rate": pytest.approx(2 / 3), "attended": 2, "no_show": 1}
+    # The owner's charts leave out what the rate leaves out: the cancelled activity and the
+    # booking the host removed, though both carry a host-confirmed "attended" label. Two remain.
+    heatmap, categories = stats["heatmap"], stats["categories"]
+    assert isinstance(heatmap, list) and isinstance(categories, list)
+    assert sum(day["count"] for day in heatmap) == 2
+    assert sum(row["count"] for row in categories) == 2
     for visitor in (member, viewer, None):
         assert world.get(f"/users/{name}/stats", visitor)[1]["show_up_rate"] is None
 
