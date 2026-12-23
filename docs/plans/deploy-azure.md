@@ -299,6 +299,11 @@ section 7 are merged:
       error.
    An old worker or API left running against the new schema can fail, as the 0033 worker image
    did when 0034 dropped `user_roles`.
+   Migration 0036 (PR 5, twelve broad categories) and PR 6 (levels) are deployed together, never
+   0036 alone, and the service is not open to anyone between them (owner, 2026-12-23): 0036
+   merges each user's interests at the higher self-rated level, which then applies to every
+   activity of the broad category, while joins still check the old `skill_min` and `skill_max`
+   range until PR 6 removes that check (PLAN.md D-34).
 4. Release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (a1.md section 9); A1.08 adds a build
    check that refuses a release without an `https://` address.
 5. Smoke test: register through the app and the web, verify the email, join an activity, chat
