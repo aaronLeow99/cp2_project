@@ -33,6 +33,8 @@
     "sending": "发送中…",
     "notSent": "未发送",
     "retry": "重试",
+    "notSentOne": "1 条消息未发送",
+    "notSentMany": "{{count}} 条消息未发送",
     "messageLabel": "消息",
     "placeholder": "和群里的伙伴聊聊…",
     "send": "发送消息",

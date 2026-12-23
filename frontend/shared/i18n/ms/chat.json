@@ -33,6 +33,8 @@
     "sending": "Menghantar…",
     "notSent": "Tidak dihantar",
     "retry": "Cuba lagi",
+    "notSentOne": "1 mesej tidak dihantar",
+    "notSentMany": "{{count}} mesej tidak dihantar",
     "messageLabel": "Mesej",
     "placeholder": "Mesej kumpulan anda…",
     "send": "Hantar mesej",

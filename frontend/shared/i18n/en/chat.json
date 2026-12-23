@@ -33,6 +33,8 @@
     "sending": "Sending…",
     "notSent": "Not sent",
     "retry": "Retry",
+    "notSentOne": "1 message not sent",
+    "notSentMany": "{{count}} messages not sent",
     "messageLabel": "Message",
     "placeholder": "Message your group…",
     "send": "Send message",

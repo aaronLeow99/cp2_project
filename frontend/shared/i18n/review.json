@@ -450,6 +450,8 @@
     "chat:room.members",
     "chat:room.messageLabel",
     "chat:room.notSent",
+    "chat:room.notSentMany",
+    "chat:room.notSentOne",
     "chat:room.placeholder",
     "chat:room.readOnly",
     "chat:room.reason",

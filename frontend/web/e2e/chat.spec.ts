@@ -46,6 +46,19 @@ function text(user: string, name: string | null, host: boolean, body: string, at
     sender_is_organiser: host,
   };
 }
+/** Plain messages from another member, an hour apart, to make the room scroll. */
+function longer(count: number): Msg[] {
+  return Array.from({ length: count }, (_, index) =>
+    text(
+      MEMBER,
+      "Sam Tan",
+      false,
+      `Message ${index + 1}`,
+      new Date(Date.UTC(2026, 11, 1, index)).toISOString(),
+    ),
+  );
+}
+
 function notice(code: string, at: string, params: Record<string, string> | null = null): Msg {
   return {
     id: id(),
@@ -113,6 +126,10 @@ interface World {
   unread: number;
   mutedUntil: string | null;
   sendStatus: number[];
+  /** While set, the server holds each send until this settles; the test settles it. */
+  sendHold: Promise<void> | null;
+  /** How long the server takes to answer a history request, in milliseconds. */
+  historyDelayMs: number;
   sends: { body: string; client: string }[];
   reads: string[];
   mutes: (string | null)[];
@@ -145,6 +162,8 @@ function newWorld(over: Partial<World> = {}): World {
     unread: 0,
     mutedUntil: null,
     sendStatus: [],
+    sendHold: null,
+    historyDelayMs: 0,
     sends: [],
     reads: [],
     mutes: [],
@@ -345,6 +364,7 @@ async function mock(page: Page, world: World) {
       const body = request.postDataJSON() as { body: string; client_message_id: string };
       world.sends.push({ body: body.body, client: body.client_message_id });
       const status = world.sendStatus.shift() ?? 201;
+      if (world.sendHold) await world.sendHold;
       if (status !== 201)
         return route.fulfill({ status, json: { error: { code: "X", message: "x" } } });
       const message = text(VIEWER, "Ada Lovelace", false, body.body, "2026-12-12T05:00:00Z");
@@ -353,6 +373,7 @@ async function mock(page: Page, world: World) {
       return route.fulfill({ status: 201, json: message });
     }
     world.historyRequests.push(url.search);
+    if (world.historyDelayMs) await new Promise((done) => setTimeout(done, world.historyDelayMs));
     const limit = Number(url.searchParams.get("limit") ?? 30);
     const before = url.searchParams.get("before");
     const after = url.searchParams.get("after");
@@ -523,6 +544,108 @@ test.describe("English", () => {
     await expect(page.getByText("Not sent")).toHaveCount(0);
     expect(world.sends).toHaveLength(2);
     expect(world.sends[1]?.client).toBe(world.sends[0]?.client);
+  });
+
+  test("a send right after opening, before the list settles, shows Not sent in view", async ({
+    page,
+  }) => {
+    // Short rows first and tall ones last: the list's first guess at the row heights is far off,
+    // so a scroll made before it has measured them stops short of the end.
+    const tall = longer(6).map((message, index) => ({
+      ...message,
+      body: Array.from({ length: 12 }, (_, line) => `Tall ${index + 1}, line ${line + 1}`).join(
+        "\n",
+      ),
+    }));
+    const world = newWorld({ sendStatus: [500], messages: [...longer(30), ...tall] });
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    const box = page.getByRole("textbox", { name: "Message" });
+    await box.fill("try me");
+    // Send the moment the list appears, before it has measured its rows and settled at the end.
+    await page.locator("[data-virtuoso-scroller]").waitFor({ state: "attached" });
+    await box.press("Enter");
+    await expect(page.getByText("Not sent", { exact: true })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: /not sent/ })).toHaveCount(0);
+  });
+
+  test("a send that fails after scrolling up keeps the place and offers a jump", async ({
+    page,
+  }) => {
+    let answer: () => void = () => undefined;
+    const world = newWorld({
+      sendStatus: [500, 500],
+      sendHold: new Promise<void>((done) => {
+        answer = done;
+      }),
+      messages: longer(60),
+    });
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    const log = page.getByRole("log");
+    await expect(log.getByText("Message 60", { exact: true })).toBeVisible();
+    const box = page.getByRole("textbox", { name: "Message" });
+    for (const body of ["first try", "second try"]) {
+      await box.fill(body);
+      await box.press("Enter");
+    }
+    await expect(page.getByText("Sending…")).toHaveCount(2);
+    // The viewer scrolls up to older messages before the server answers.
+    const scroller = page.locator("[data-virtuoso-scroller]");
+    const top = () => scroller.evaluate((element) => Math.round(element.scrollTop));
+    const fromBottom = () =>
+      scroller.evaluate((element) =>
+        Math.round(element.scrollHeight - element.scrollTop - element.clientHeight),
+      );
+    const scrollUp = async () => {
+      await log.hover();
+      for (let step = 0; step < 40 && (await fromBottom()) < 1000; step += 1) {
+        await page.mouse.wheel(0, -400);
+        await page.waitForTimeout(50);
+      }
+      await expect.poll(fromBottom).toBeGreaterThan(1000);
+      // Wheel scrolling animates: wait until the list has stopped.
+      await expect
+        .poll(async () => {
+          const before = await top();
+          await page.waitForTimeout(150);
+          return (await top()) === before;
+        })
+        .toBe(true);
+    };
+    await scrollUp();
+    // Only now does the server answer: both sends fail while the viewer reads older messages.
+    answer();
+    const jump = page.getByRole("button", { name: "2 messages not sent" });
+    await expect(jump).toBeVisible();
+    const place = await top();
+    await page.waitForTimeout(300);
+    expect(Math.abs((await top()) - place)).toBeLessThan(2);
+    for (const line of await page.getByText("Not sent", { exact: true }).all())
+      await expect(line).not.toBeInViewport();
+
+    // Keyboard: the button takes the viewer to the message and onto its Retry.
+    await jump.focus();
+    await page.keyboard.press("Enter");
+    const retry = page.getByRole("button", { name: "Retry" }).first();
+    await expect(retry).toBeFocused();
+    await expect(page.getByText("Not sent", { exact: true }).first()).toBeInViewport();
+    await expect(jump).toHaveCount(0);
+    world.sendHold = null;
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Not sent", { exact: true })).toHaveCount(1);
+
+    // Scrolled up again with one still unsent: the count follows, and a retry that works clears it.
+    await scrollUp();
+    const one = page.getByRole("button", { name: "1 message not sent" });
+    await expect(one).toBeVisible();
+    await one.click();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("Not sent", { exact: true })).toHaveCount(0);
+    await scrollUp();
+    await expect(page.getByRole("button", { name: /not sent/ })).toHaveCount(0);
+    expect(world.sends).toHaveLength(4);
   });
 
   test("the rate limit shows the retry message", async ({ page }) => {
