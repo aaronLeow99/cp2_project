@@ -253,7 +253,7 @@ A1**; the other tasks do not block it.
 | Task | Blocks going public? | Reason |
 |---|---|---|
 | **T-W7.05 Hardening audit** (security part) | **Yes, before deploy, after A1** | A public server needs: the authorization matrix reviewed, security headers and CSP set behind Nginx, rate limits working on real client IPs, `pnpm audit` and `pip-audit` with no high findings, log redaction of tokens and locations checked (INV-16), and the f-string SQL review (deferred from T-W0.06). The roadmap's W7 exit is "no open high findings". Its other parts (outbox migration to the API, axe and Lighthouse on every route, the share-click limit) follow after deploy; the split is approved. |
-| **T-W7.02 Sessions and account** | **Partly: the immediate token revocation, before deploy, after A1** | Today a revoked session, a password reset or a disabled account keeps its access token for up to 15 minutes (PLAN.md Known issues, W3 follow-up). The immediate revocation lets an abused account be stopped at once. The rest (account deletion with a 30-day grace, email and password change) is not needed for the test because all data is deleted afterwards. |
+| **T-W7.02 Sessions and account** | **Partly: the immediate token revocation, before deploy, after A1** | Today a revoked session, a password reset or a disabled account keeps its access token for up to 15 minutes (PLAN.md Known issues, W3 follow-up). The immediate revocation lets an abused account be stopped at once. The rest (account deletion, now ADR 0028 with no grace period, and email and password change) is not needed for the test because all data is deleted afterwards. |
 | T-W7.01 MFA | No | Every account is an ordinary user (ADR 0026); the owner's account uses a long unique password. If it lands first, A1.02 adds the MFA step (a1.md section 1). |
 | T-W7.03 Privacy | No | `profile_visibility` is already enforced server-side in the profiles module (T-W6.01); the rest of the task can follow, testers being a known group. |
 | T-W7.04 Translation | No | Machine-drafted zh-CN and ms are acceptable in a test that says so; human review stays open. |
@@ -270,7 +270,7 @@ A1**; the other tasks do not block it.
   is stored because the app needs it, and is deleted with the VM.
 - Testers are told in writing: a short test, what is stored, that everything is deleted on a stated
   date, and to use details they are happy to have stored (a real email is needed for verification).
-- Whether this informal test needs ethics approval: the owner confirms with the supervisor (D-05)
+- Whether this informal test needs ethics approval: the project lead decides (D-05, D-41)
   before inviting testers.
 
 ## 9. The deploy task (T-W8.06, deploy half)
@@ -349,7 +349,7 @@ The nine questions of the first draft were answered; the answers are applied abo
    holds data, it is dumped before every migration and the dump is deleted once the migration is
    checked (section 9; amended 2026-12-23). Nothing else is kept, and all data is deleted at the
    end of the test.
-9. **Ethics:** the owner confirms with the supervisor whether the test needs approval, before
+9. **Ethics:** the project lead decides whether the test needs approval, before
    inviting testers (section 8).
 
 ## Sources (searched 2026-12-21; verify before use)

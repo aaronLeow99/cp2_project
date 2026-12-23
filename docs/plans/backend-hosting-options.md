@@ -144,7 +144,7 @@ T-W8.06, after the W7 security work. A is not recommended.
 ## 5. Questions for the owner
 
 1. Who are the first testers and how long is the test (days or weeks)? Is the test informal app
-   testing outside the research pilot, and does the supervisor or the ethics route (D-05) allow it
+   testing outside the research pilot, and does the project lead (D-41) or the ethics route (D-05) allow it
    before approval, with real or made-up personal details?
 2. Is a domain available (university, existing, or one you would buy)? This decides C2 against C3 and
    the HTTPS route for B.

@@ -74,10 +74,10 @@ frontend/shared/
 |---|---|---|
 | Auth | `/login` `/signup` `/verify-email` `/forgot-password` `/reset-password` | W1 |
 | Onboarding | `/onboarding` | W1 |
-| For You (logo) | `/` | W2 |
-| Explore | `/explore?cat=&area=&from=&to=&price=` | W2 |
-| Search | `/search?q=` | W2 |
-| Activity and public share preview | `/a/:slug`; `/share/activity/:slug` | W2, W3 |
+| For You (logo; renamed Home, **Approved, not built** (D-39)) | `/` | W2 |
+| Explore | `/explore?cat=&area=&from=&to=&price=` (`area` goes when the browse region comes, ADR 0027; `q` and the new filters come with Explore, **Approved, not built** (D-39)) | W2 |
+| Search | `/search?q=` (redirects to `/explore?q=`, **Approved, not built** (D-39)) | W2 |
+| Activity and public share preview | `/a/:slug`; `/share/activity/:slug`. From a card in a list, `/a/:slug` opens as the activity panel over the list (history state marks it); a direct link or a refresh renders the full page (**Approved, not built** (D-39)) | W2, W3 |
 | Host manage | `/a/:slug/manage` | W3 |
 | Create (page), edit | `/create`, `/a/:slug/edit` | W3 |
 | Chat | `/chat`, `/chat/:slug` | W4 |
@@ -119,6 +119,12 @@ map venue picker -> removed (area + venue fields).
   Explore, Search); without state the join sends `other`. Never in the URL, never logged.
 - Impressions: discovery cards report view (50% visible 1 s) and click in batches to
   `POST /recommendations/events`. Explore tabs and search are not impressions.
+- **Approved, not built** (D-39): the activity panel shows the list's cached card data first; seats, the viewer's
+  place and Join come only from `GET /activities/{id}`. Hover or focus reads route code and
+  translations ahead, never data; data is read on press. Filter changes keep the previous results
+  (`placeholderData`) until the new ones arrive. Waiting states follow ui-spec 9.3.
+- Browse region (ADR 0027, not built): `GET/PATCH /users/me/settings`, read by Home and Explore;
+  never in the URL.
 
 ## 6. Auth
 
@@ -206,6 +212,8 @@ to the SPA at `/a/{slug}?preview=share`. Unlisted and generic HTML carry `noinde
 Static product images are in `public/og/`. The preview API uses the same metadata allowlist
 for guests, hosts and members (INV-20, D-08). The browser counts each interactive share entry by
 day using the nil-ref bucket or an explicit valid ref. Share buttons and QR codes use clean URLs.
+The share button copies the link and shows "Link copied" (**Approved, not built** (D-39)); today ShareDialog also offers
+the native share sheet, WhatsApp, Telegram and a QR code.
 
 The browser carries the activity link through registration, sign-in and onboarding and sends
 `source=share_link` on RSVP. Invitation secrets stay in sessionStorage for one hour from capture.
