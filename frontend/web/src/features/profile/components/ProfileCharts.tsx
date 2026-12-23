@@ -310,7 +310,8 @@ export function ProfileCharts({
   // The radar counts all time, so no attendance there means none anywhere.
   const empty = stats.categories.every((row) => row.count === 0);
   return (
-    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+    // Top-aligned: side by side, each card keeps its own height (the radar is the taller one).
+    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
       {own && (
         <section aria-labelledby={rateHeading} className={`${CARD} lg:col-span-2`}>
           <h2 id={rateHeading} className="font-display text-lg font-semibold">
