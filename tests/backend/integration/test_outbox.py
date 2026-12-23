@@ -24,6 +24,16 @@ pytestmark = [
     ),
 ]
 NOW = datetime(2030, 1, 1, tzinfo=UTC)
+# The six outbox events the activity sockets get (ADR 0021), written out rather than read from
+# worker.PUSHED_EVENTS, so dropping one from the code fails the test below.
+PUSHED = (
+    "activity.cancelled",
+    "activity.updated",
+    "chat.message_created",
+    "chat.poll_updated",
+    "notification.created",
+    "rsvp.updated",
+)
 
 
 @pytest.fixture
@@ -188,7 +198,7 @@ def test_only_listed_events_reach_the_activity_channel(
     # rsvp.updated also queues notifications; that path has its own tests.
     monkeypatch.setattr(notifications_service, "enqueue_rsvp_update", lambda *_: None)
     activity, person = uuid4(), uuid4()
-    events = {kind: uuid4() for kind in [*sorted(worker.PUSHED_EVENTS), "fixture.unlisted"]}
+    events = {kind: uuid4() for kind in [*PUSHED, "fixture.unlisted"]}
     with local_queue.begin():
         for kind, event in events.items():
             local_queue.execute(
@@ -222,7 +232,7 @@ def test_only_listed_events_reach_the_activity_channel(
             published = []
             while (message := subscriber.get_message(timeout=1)) is not None:
                 published.append(json.loads(message["data"])["event_type"])
-        assert sorted(published) == sorted(worker.PUSHED_EVENTS)
+        assert sorted(published) == list(PUSHED)
         assert [entry for entry in logs if entry["log_level"] == "error"] == [
             {
                 "event": "realtime_event_not_listed",
