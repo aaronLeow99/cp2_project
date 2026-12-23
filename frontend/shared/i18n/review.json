@@ -705,6 +705,7 @@
     "profile:chart.dayCount",
     "profile:chart.days",
     "profile:chart.empty",
+    "profile:chart.emptyOther",
     "profile:chart.heatmap",
     "profile:chart.legend",
     "profile:chart.one",

@@ -30,7 +30,8 @@
     "radar": "Attendance by category",
     "allTime": "Host-confirmed attendance across all time",
     "note": "Only attendance confirmed by the host counts.",
-    "empty": "Your activity will show up here."
+    "empty": "Your activity will show up here.",
+    "emptyOther": "No activity to show yet."
   },
   "edit": {
     "title": "Edit profile",

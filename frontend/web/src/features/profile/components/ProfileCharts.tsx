@@ -333,7 +333,11 @@ export function ProfileCharts({
       <Heatmap heatmap={stats.heatmap} locale={locale} />
       <Radar counts={stats.categories} />
       <div className="grid gap-1 text-sm text-text-muted lg:col-span-2">
-        {empty && <p className="font-medium text-text">{t("profile:chart.empty")}</p>}
+        {empty && (
+          <p className="font-medium text-text">
+            {t(own ? "profile:chart.empty" : "profile:chart.emptyOther")}
+          </p>
+        )}
         <p>{t("profile:chart.note")}</p>
       </div>
     </div>

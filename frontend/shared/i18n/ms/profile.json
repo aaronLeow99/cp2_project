@@ -30,7 +30,8 @@
     "radar": "Kehadiran mengikut kategori",
     "allTime": "Kehadiran yang disahkan oleh hos sepanjang masa",
     "note": "Hanya kehadiran yang disahkan oleh hos dikira.",
-    "empty": "Aktiviti anda akan dipaparkan di sini."
+    "empty": "Aktiviti anda akan dipaparkan di sini.",
+    "emptyOther": "Belum ada aktiviti untuk dipaparkan."
   },
   "edit": {
     "title": "Edit profil",

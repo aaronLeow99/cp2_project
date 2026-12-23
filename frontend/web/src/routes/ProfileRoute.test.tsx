@@ -192,7 +192,9 @@ describe("ProfileRoute", () => {
     openProfile(undefined, "/u/ada?tab=stats");
     expect(await screen.findByRole("heading", { name: "Attendance over time" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Attendance by category" })).toBeVisible();
-    expect(await screen.findByText("Your activity will show up here.")).toBeVisible();
+    // Someone else's profile says so neutrally; "Your activity" is for the owner alone.
+    expect(await screen.findByText("No activity to show yet.")).toBeVisible();
+    expect(screen.queryByText("Your activity will show up here.")).not.toBeInTheDocument();
     expect(screen.getByText("Only attendance confirmed by the host counts.")).toBeVisible();
     // Every category is an axis and a row, at 0; the scale has five steps.
     await waitFor(() => expect(screen.getAllByRole("term")).toHaveLength(12));
@@ -218,7 +220,24 @@ describe("ProfileRoute", () => {
     await waitFor(() => expect(screen.getAllByRole("term")).toHaveLength(12));
     const rows = screen.getAllByRole("term").map((term) => term.parentElement?.textContent);
     expect(rows.filter((row) => !row?.endsWith("0"))).toEqual(["Tabletop Games3"]);
-    expect(screen.queryByText("Your activity will show up here.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No activity to show yet.")).not.toBeInTheDocument();
+  });
+
+  it("tells the owner with no attendance that their activity will show up here", async () => {
+    visitor(() => HttpResponse.json({ heatmap: [], categories: [], show_up_rate: null }));
+    server.use(
+      http.get("*/api/v1/users/ada", () => HttpResponse.json({ ...ada, relation: "self" })),
+      http.get("*/api/v1/users/me/settings", () =>
+        HttpResponse.json({ theme: "system", locale: "en" }),
+      ),
+      http.get("*/api/v1/users/me/rsvps", () =>
+        HttpResponse.json({ items: [], next_cursor: null }),
+      ),
+      http.get("*/api/v1/activities", () => HttpResponse.json({ items: [], next_cursor: null })),
+    );
+    openProfile({ ...me, ...ada });
+    expect(await screen.findByText("Your activity will show up here.")).toBeVisible();
+    expect(screen.queryByText("No activity to show yet.")).not.toBeInTheDocument();
   });
 
   it("offers Retry when the charts fail to load", async () => {
