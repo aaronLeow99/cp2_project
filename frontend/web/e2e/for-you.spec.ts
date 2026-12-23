@@ -288,6 +288,66 @@ test("with reduced motion a hovered card gets a still edge and the sky holds sti
   await expect(canvas).toHaveCSS("animation-name", "none");
 });
 
+test("on a laptop with a touch screen a finger does not leave a card lit", async ({ page }) => {
+  await mockBackend(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+  await card.hover();
+  await waitForFiniteAnimations(page);
+  expect(await aurora(card)).toMatchObject({ lift: "matrix(1, 0, 0, 1, 0, -4)", moving: 1 });
+  // The mouse holds `:hover` on the card, as a finger does after it has left.
+  await card.dispatchEvent("pointerover", { pointerType: "touch" });
+  await waitForFiniteAnimations(page);
+  expect(await card.evaluate((link) => link.matches(":hover"))).toBe(true);
+  expect(await aurora(card)).toMatchObject({ lift: "none", still: 0, moving: 0 });
+});
+
+// A finger leaves `:hover` behind on whatever it touched. Playwright's own touch sets neither `:hover`
+// nor `:active`, so the mouse stands in for the finger here.
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1280, height: 800 } });
+
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`a touched card does not stay lit, motion ${reducedMotion}`, async ({ page }) => {
+      await mockBackend(page);
+      await page.emulateMedia({ reducedMotion });
+      await page.goto("/");
+      const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+      await card.hover();
+      expect(await card.evaluate((link) => link.matches(":hover"))).toBe(true);
+      await waitForFiniteAnimations(page);
+      expect(await aurora(card)).toEqual(RESTING);
+    });
+  }
+
+  test("a press lights a card, a sidebar item and Create activity at once", async ({ page }) => {
+    await mockBackend(page);
+    await page.goto("/");
+    const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+    const explore = page.getByRole("link", { name: "Explore", exact: true });
+    const create = page.getByRole("link", { name: "Create activity", exact: true }).first();
+    const opacity = (element: Locator, part: string) =>
+      element.evaluate((node, pseudo) => Number(getComputedStyle(node, pseudo).opacity), part);
+    for (const [target, light] of [
+      [card, async () => (await aurora(card)).still],
+      [explore, () => opacity(explore, "::before")],
+      [create, () => opacity(create, "::after")],
+    ] as const) {
+      await target.hover();
+      expect(await light()).toBe(0);
+      await page.mouse.down();
+      // No waiting here: a quick tap is over before a fade in would show.
+      expect(await light()).toBe(1);
+      // Let go somewhere else, so it does not open.
+      await page.mouse.move(640, 5);
+      await page.mouse.up();
+      await expect.poll(light).toBe(0);
+    }
+    await expect(page).toHaveURL("/");
+  });
+});
+
 for (const width of [375, 768, 1440]) {
   test(`at ${width}px the sky is drawn and ends above the first heading`, async ({ page }) => {
     await mockBackend(page);

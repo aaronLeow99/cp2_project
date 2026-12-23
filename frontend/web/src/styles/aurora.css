@@ -85,11 +85,14 @@
       transparent
     );
   }
+  /* With a mouse only. A finger leaves `:hover` behind, and the card would stay lit: a phone has no
+     hover at all, and on a laptop with a touch screen pointer-light.ts marks the touched card.
+     `:where` keeps the weight, so a press still wins. */
   @media (hover: hover) {
-    .aurora-card:hover .aurora-lift {
+    .aurora-card:hover:where(:not([data-touched])) .aurora-lift {
       transform: translateY(-4px);
     }
-    .aurora-card:hover .aurora-near {
+    .aurora-card:hover:where(:not([data-touched])) .aurora-near {
       display: block;
       opacity: 1;
       @starting-style {
@@ -113,8 +116,9 @@
     transform: scale(0.975);
     transition-duration: 100ms;
   }
+  /* On at once when pressed: a quick tap is over before a fade in would show. It still fades out. */
   .aurora-card:active .aurora-halo {
-    transition-duration: 60ms;
+    transition-duration: 0s;
   }
 
   /* The line beside the selected sidebar item; it slides when the page changes (ui-spec 8.1). */
@@ -140,20 +144,22 @@
     .aurora-card:active .aurora-lift {
       transform: none;
     }
-    .aurora-card:hover .aurora-near {
-      display: none;
-    }
-    .aurora-card:hover .aurora-halo {
-      display: block;
-      opacity: 1;
-      @starting-style {
-        opacity: 0;
-      }
-    }
     .aurora-halo {
       transition:
         opacity 100ms linear,
         display 100ms allow-discrete !important;
+    }
+    @media (hover: hover) {
+      .aurora-card:hover .aurora-near {
+        display: none;
+      }
+      .aurora-card:hover:where(:not([data-touched])) .aurora-halo {
+        display: block;
+        opacity: 1;
+        @starting-style {
+          opacity: 0;
+        }
+      }
     }
   }
 }
@@ -197,6 +203,9 @@
   &:active::before {
     opacity: 1;
   }
+  &:active::before {
+    transition-duration: 0s;
+  }
   @media (prefers-reduced-motion: reduce) {
     &::before,
     &::after {
@@ -238,10 +247,13 @@
     }
   }
   /* The focus ring already draws the edge, so focus adds only the glow. */
-  &:focus-visible::before,
+  &:focus-visible::before {
+    opacity: 1;
+  }
   &:active:not(:disabled, [aria-disabled="true"])::before,
   &:active:not(:disabled, [aria-disabled="true"])::after {
     opacity: 1;
+    transition-duration: 0s;
   }
   @media (prefers-reduced-motion: reduce) {
     &::before,

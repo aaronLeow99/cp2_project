@@ -4,13 +4,15 @@ import type { PointerEvent as ReactPointerEvent } from "react";
  * Moves an activity card's aurora with the mouse (ui-spec 3.7). It writes one transform on the
  * `[data-light]` element, at most once per frame, and never touches React: the listeners are the
  * browser's own and live only while the mouse is over the card. The card's place is measured once,
- * on entry, so moving inside it never makes the browser lay out the page. Touch and pen have no
- * hover, and with reduced motion the light does not follow.
+ * on entry, so moving inside it never makes the browser lay out the page. With reduced motion the
+ * light does not follow. A finger or a pen has no hover light: a finger leaves `:hover` behind, also
+ * on a laptop with a mouse, so the card is marked and aurora.css keeps its hover light off.
  */
 export function lightCard(event: ReactPointerEvent<HTMLElement>): void {
-  if (event.pointerType !== "mouse") return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const card = event.currentTarget;
+  const mouse = event.pointerType === "mouse";
+  card.toggleAttribute("data-touched", !mouse);
+  if (!mouse || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const light = card.querySelector<HTMLElement>("[data-light]");
   if (!light) return;
   const box = card.getBoundingClientRect();

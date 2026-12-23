@@ -64,12 +64,16 @@ describe("lightCard", () => {
     expect(light.style.transform).toBe("translate(10px, 20px)");
   });
 
-  it("does nothing for touch", () => {
+  it("does nothing for touch but mark the card, until the mouse is back", () => {
     const { card, light, at } = setUp();
     fireEvent.pointerEnter(card, at(110, 220, "touch"));
     fireEvent.pointerMove(card, at(170, 250, "touch"));
     expect(frames).toHaveLength(0);
     expect(light.style.transform).toBe("");
+    expect(card).toHaveAttribute("data-touched");
+    fireEvent.pointerEnter(card, at(110, 220));
+    expect(card).not.toHaveAttribute("data-touched");
+    expect(light.style.transform).toBe("translate(10px, 20px)");
   });
 
   it("does not follow with reduced motion", () => {
