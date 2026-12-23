@@ -30,8 +30,11 @@ const AFFECTED = [["activity"], ["activities"], ["rsvps"]] as const;
  * server's answer after a refetch.
  * - Join and accept keep one idempotency key per attempt. It is reused only when the attempt got
  *   no clear answer (it may have been applied), and dropped after any clear answer.
- * - A key the server already saw with another body (`VALIDATION_FAILED`, or
- *   `IDEMPOTENCY_CONFLICT` for another level) starts a new attempt once, with a new key.
+ * - A reused key the server already saw with another body (`VALIDATION_FAILED`, or
+ *   `IDEMPOTENCY_CONFLICT` for another level) is never resent with a new key: the earlier
+ *   attempt may have joined, and the viewer may have left since in another tab. The refetch
+ *   shows the real place and level (Change level changes it); only the viewer's next press
+ *   starts a new attempt, whose key is kept until a clear answer (owner, 2026-12-23).
  * - Afterwards, success or not, the activity, the lists and the viewer's RSVPs are refetched.
  */
 export function useRsvpAction(
@@ -49,6 +52,7 @@ export function useRsvpAction(
     action: "join" | "accept",
     send: (key: string) => Promise<RsvpView>,
   ): Promise<RsvpView> => {
+    const retry = attempts.current[action] !== undefined;
     const key = (attempts.current[action] ??= newKey());
     try {
       const result = await send(key);
@@ -57,11 +61,11 @@ export function useRsvpAction(
     } catch (cause) {
       if (cause instanceof RsvpFailure && cause.uncertain) throw cause;
       delete attempts.current[action];
-      const reused =
+      const seen =
         cause instanceof RsvpFailure &&
-        (cause.code === "VALIDATION_FAILED" || cause.code === "IDEMPOTENCY_CONFLICT");
-      if (!reused) throw cause;
-      return send(newKey());
+        (cause.code === "IDEMPOTENCY_CONFLICT" || (retry && cause.code === "VALIDATION_FAILED"));
+      if (seen) throw new RsvpFailure("errors:rsvp.retryChanged", cause.code);
+      throw cause;
     }
   };
 

@@ -425,7 +425,8 @@ type Sent = { path: string; body: unknown; key: string | null; csrf: string | nu
 
 /**
  * The RSVP endpoints. Each answer is taken in turn from `answers` (the last one repeats); every
- * request is recorded with its body, idempotency key and CSRF header.
+ * request is recorded with its body, idempotency key and CSRF header. Status 0 (`lost`) is a
+ * request the server may have applied whose answer never came back.
  */
 function rsvpBackend(answers: { status: number; body: unknown }[]) {
   const sent: Sent[] = [];
@@ -439,6 +440,7 @@ function rsvpBackend(answers: { status: number; body: unknown }[]) {
     });
     const answer = answers[Math.min(index, answers.length - 1)];
     index += 1;
+    if (answer.status === 0) return HttpResponse.error();
     return HttpResponse.json(answer.body as object, { status: answer.status });
   };
   server.use(
@@ -461,6 +463,7 @@ const booked = (status: string) => ({
     offer_expires_at: null,
   },
 });
+const lost = { status: 0, body: null };
 const failure = (status: number, code: string) => ({
   status,
   body: { error: { code, message: code } },
@@ -605,16 +608,55 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     await toast("alert", "This activity was cancelled or is no longer open for sign-up.");
   });
 
-  it("starts a new attempt once when the server already saw the key", async () => {
+  it("never joins again on its own after a lost answer and a cancel elsewhere", async () => {
+    // The first join went through but its answer was lost; the viewer then left in another tab
+    // and the activity changed, so the kept key no longer matches (VALIDATION_FAILED).
     const user = userEvent.setup();
-    backend();
-    const sent = rsvpBackend([failure(422, "VALIDATION_FAILED"), booked("confirmed")]);
+    const calls = backend();
+    const sent = rsvpBackend([lost, failure(422, "VALIDATION_FAILED"), booked("confirmed")]);
     renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Join activity" }));
-    await toast("status", "You're in. See you there.");
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(screen.getByRole("button", { name: "Join activity" }));
+    await toast(
+      "alert",
+      "Your earlier try may have gone through. Check your place on this page before trying again.",
+    );
+    await waitFor(() => expect(calls.activity).toBe(3));
     expect(sent).toHaveLength(2);
-    expect(sent[1]?.key).not.toBe(sent[0]?.key);
+    expect(sent[1]?.key).toBe(sent[0]?.key);
+
+    // Only the viewer's own press joins again, with a new key.
+    await user.click(screen.getByRole("button", { name: "Join activity" }));
+    await toast("status", "You're in. See you there.");
+    expect(sent).toHaveLength(3);
+    expect(sent[2]?.key).not.toBe(sent[0]?.key);
+  });
+
+  it("keeps a new attempt's key until a clear answer, even through more lost answers", async () => {
+    const user = userEvent.setup();
+    backend();
+    const sent = rsvpBackend([
+      lost,
+      failure(422, "VALIDATION_FAILED"),
+      lost,
+      lost,
+      booked("confirmed"),
+    ]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    for (let press = 0; press < 4; press += 1) {
+      await user.click(join);
+      await waitFor(() => expect(sent).toHaveLength(press + 1));
+      await waitFor(() => expect(join).not.toHaveAttribute("aria-disabled"));
+    }
+    await user.click(join);
+    await toast("status", "You're in. See you there.");
+    const keys = sent.map((request) => request.key);
+    expect(keys).toEqual([keys[0], keys[0], keys[2], keys[2], keys[2]]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it("reuses the key to retry an attempt that got no clear answer", async () => {
@@ -849,18 +891,37 @@ describe("ActivityRoute actions (T-W3.02)", () => {
       expect(sent[0]?.body).toMatchObject({ level: "advanced" });
     });
 
-    it("starts a new attempt once when the key was used with another level", async () => {
+    it("shows the place and level a lost join saved, instead of joining again", async () => {
+      // The first join (Beginner) went through but its answer was lost. The retry with another
+      // level gets IDEMPOTENCY_CONFLICT: the page reads the real place and offers Change level.
       const user = userEvent.setup();
-      backend({ asksLevel: true, body: activity({ viewer: visitor("beginner") }) });
-      const sent = rsvpBackend([failure(409, "IDEMPOTENCY_CONFLICT"), booked("confirmed")]);
+      const calls = backend({ asksLevel: true, body: activity({ viewer: visitor("beginner") }) });
+      const sent = rsvpBackend([lost, failure(409, "IDEMPOTENCY_CONFLICT"), booked("confirmed")]);
       renderPage();
 
       await user.click(await screen.findByRole("button", { name: "Join activity" }));
       await user.click(within(await dialog()).getByRole("button", { name: "Join activity" }));
-      await toast("status", "You're in. See you there.");
+      await toast("alert", "Something went wrong. Try again.");
+      await waitFor(() => expect(calls.activity).toBe(2));
+
+      const later = backend({
+        asksLevel: true,
+        body: activity({ member: true, viewer: member("beginner") }),
+      });
+      await user.click(screen.getByRole("button", { name: "Join activity" }));
+      const box = await dialog();
+      await user.click(within(box).getByRole("radio", { name: "Advanced" }));
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+      await toast(
+        "alert",
+        "Your earlier try may have gone through. Check your place on this page before trying again.",
+      );
+      expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change level" })).toBeInTheDocument();
+      expect(later.activity).toBeGreaterThan(0);
       expect(sent).toHaveLength(2);
-      expect(sent[1]?.key).not.toBe(sent[0]?.key);
-      expect(sent[1]?.body).toMatchObject({ level: "beginner" });
+      expect(sent[1]?.key).toBe(sent[0]?.key);
+      expect(sent[1]?.body).toMatchObject({ level: "advanced" });
     });
 
     it("shows a member their level and saves a change", async () => {

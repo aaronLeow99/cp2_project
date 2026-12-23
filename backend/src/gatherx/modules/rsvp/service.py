@@ -118,10 +118,27 @@ def _check_level(
         raise LevelNotAsked
 
 
-def _replay(receipt: RsvpRequestReceipt, target: UUID, version: int) -> RsvpView | None:
-    if receipt.target_id != target or receipt.target_version != version:
+def _replay(
+    receipt: RsvpRequestReceipt,
+    target: UUID,
+    version: int,
+    *,
+    join_level: tuple[RsvpLevel | None] | None = None,
+) -> RsvpView | None:
+    """The stored answer for a key already used, or None for a new key.
+
+    `join_level` holds a join's requested level. It is compared before the version: the same key
+    with another level is another request (IDEMPOTENCY_CONFLICT, 409) even when the page has
+    since read a newer version, so the client reads the saved place (owner, 2026-12-23).
+    """
+    if receipt.target_id != target:
         raise IdempotencyConflict
-    return RsvpView.model_validate(receipt.response) if receipt.response is not None else None
+    replay = RsvpView.model_validate(receipt.response) if receipt.response is not None else None
+    if replay is not None and join_level is not None and replay.level != join_level[0]:
+        raise IdempotencyLevelConflict
+    if receipt.target_version != version:
+        raise IdempotencyConflict
+    return replay
 
 
 @dataclass(frozen=True)
@@ -347,11 +364,8 @@ def join(
         # system_design §15.1: joining needs a verified email (EMAIL_NOT_VERIFIED, 403).
         require_verified_email(session, user_id)
         receipt = repository.claim_receipt(session, user_id, "join", key, activity_id, version)
-        replay = _replay(receipt, activity_id, version)
+        replay = _replay(receipt, activity_id, version, join_level=(level,))
         if replay is not None:
-            # The same key with another level is another request (owner, 2026-12-23).
-            if replay.level != level:
-                raise IdempotencyLevelConflict
             return replay
         _published(activity)
         if activity.version != version:

@@ -246,6 +246,23 @@ def test_the_same_key_with_another_level_is_a_conflict(world: World) -> None:
     assert world.stored(first.json()["id"]).level == "beginner"
 
 
+def test_the_same_key_with_another_level_and_version_is_a_level_conflict(world: World) -> None:
+    """The level is compared before the version: a retry after the page refetched a newer
+    version still says IDEMPOTENCY_CONFLICT (409), so the client reads the saved place."""
+    activity = world.activity()
+    first = world.join(ADA, activity, "beginner", key="moved-key")
+    assert first.status_code == 201, first.text
+    newer = {**activity, "version": activity["version"] + 1}
+    conflict = world.join(ADA, newer, "advanced", key="moved-key")
+    assert conflict.status_code == 409, conflict.text
+    assert conflict.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+    # The same level with another version stays a validation error, as before.
+    moved = world.join(ADA, newer, "beginner", key="moved-key")
+    assert moved.status_code == 422
+    assert moved.json()["error"]["code"] == "VALIDATION_FAILED"
+    assert world.stored(first.json()["id"]).level == "beginner"
+
+
 def test_the_host_is_not_asked_for_a_level(world: World) -> None:
     activity = world.activity()
     (seat,) = world.roster(HOST, activity)

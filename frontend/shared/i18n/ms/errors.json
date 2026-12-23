@@ -74,7 +74,7 @@
     "denied": "Anda tidak boleh berbuat begitu untuk aktiviti ini.",
     "levelRequired": "Pilih tahap anda untuk menyertai.",
     "levelNotAsked": "Aktiviti ini tidak meminta tahap. Semak halaman dan cuba lagi.",
-    "levelConflict": "Tahap anda berubah semasa menyertai. Cuba lagi.",
+    "retryChanged": "Cubaan anda sebelum ini mungkin sudah berjaya. Semak tempat anda di halaman ini sebelum mencuba lagi.",
     "failed": "Ada masalah. Cuba lagi."
   },
   "explore": {

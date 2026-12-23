@@ -74,7 +74,7 @@
     "denied": "You can't do that for this activity.",
     "levelRequired": "Choose your level to join.",
     "levelNotAsked": "This activity does not ask for a level. Check the page and try again.",
-    "levelConflict": "Your level changed while joining. Try again.",
+    "retryChanged": "Your earlier try may have gone through. Check your place on this page before trying again.",
     "failed": "Something went wrong. Try again."
   },
   "explore": {
