@@ -154,10 +154,11 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
   precise locations (INV-16, checked in T-W7.05).
 - **Accounts:** there is one user type (ADR 0026); the owner's own account uses a long unique
   password, and account and activity actions go through the server CLI over SSH (T-W8.05).
-- **Backups:** no standing backups (owner, 2026-12-21). The data is throwaway, and every extra copy
-  is one more thing to delete. All data is deleted when the test ends. The one exception is the
-  temporary dump taken before each migration (section 9, owner 2026-12-23): it stays on the VM only
-  until the migrated stack passes its checks, then it is deleted.
+- **Backups:** only the first deployment skips the backup, because its database is still empty.
+  From then on, whenever the database holds data, it is dumped before every migration (section 9,
+  step 1; owner, 2026-12-23). The dump stays on the VM only until the migrated stack passes its
+  checks, then it is deleted. No other backup is kept (owner, 2026-12-21): the data is throwaway,
+  every extra copy is one more thing to delete, and all data is deleted when the test ends.
 
 ## 5. Domain, Cloudflare and HTTPS
 
@@ -344,8 +345,10 @@ The nine questions of the first draft were answered; the answers are applied abo
 6. **Deploy task scope:** approved, including SMTP login and TLS, no API docs in production, and
    the new `compose.prod.yaml` and Nginx configuration (sections 2 and 9).
 7. **Testers** get the web address as well as the APK; iPhone users can use only the web.
-8. **Backups:** none kept. All data is deleted at the end of the test. Amended 2026-12-23: a
-   temporary dump before each migration, deleted once the migration is checked (section 9).
+8. **Backups:** only the first deployment, on an empty database, has no backup. Once the database
+   holds data, it is dumped before every migration and the dump is deleted once the migration is
+   checked (section 9; amended 2026-12-23). Nothing else is kept, and all data is deleted at the
+   end of the test.
 9. **Ethics:** the owner confirms with the supervisor whether the test needs approval, before
    inviting testers (section 8).
 
