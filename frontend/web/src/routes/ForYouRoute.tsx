@@ -3,6 +3,7 @@ import { MapPin } from "lucide-react";
 import { Component, useId, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
+import { StarField } from "../components/common/StarField";
 import { Button } from "../components/ui/button";
 import { CategoryEditorButton } from "../features/activities/components/CategoryEditorButton";
 import { SearchField } from "../features/activities/components/SearchField";
@@ -26,6 +27,7 @@ import { useImpressions } from "../features/recommend/hooks/useImpressions";
 import { useUpcomingRsvps, type MyRsvp } from "../features/rsvp/api";
 import { openedFrom } from "../features/rsvp/attribution";
 import { useAppTranslation } from "../lib/i18n";
+import type { Sky } from "../lib/star-field";
 import { formatBadge, formatTime, weekendRange } from "../lib/time";
 
 /**
@@ -45,9 +47,21 @@ const SECTION_SIZE = 6;
 const FEED_PAGE = 20;
 const NEXT_GAMES = 3;
 
+/** The sky over the search field and the tabs, ending above the first heading (ui-spec 3.10). */
+const SKY: Sky = {
+  seed: "home",
+  slope: -0.1,
+  middle: 0.5,
+  half: 0.34,
+  spikes: [
+    [0.66, 0.66],
+    [0.5, 0.12],
+  ],
+};
+
 // relative: keeps each tab's text inside the scrolling tab list.
 const TAB =
-  "relative h-12 shrink-0 rounded-none px-5 text-base font-medium whitespace-nowrap data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_-3px_0_var(--primary)]";
+  "relative h-10 shrink-0 rounded-full px-4 text-base font-medium whitespace-nowrap data-[state=active]:bg-glass-fill-selected data-[state=active]:font-semibold data-[state=active]:shadow-none";
 // Home: two columns, three from 1280 px, where the right rail is beside them (ui-spec 3.9).
 const GRID = "grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3";
 
@@ -434,7 +448,8 @@ export function ForYouRoute() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="relative isolate flex flex-col gap-5">
+      <StarField sky={SKY} negative className="star-fade -inset-x-6 -top-6 h-42" />
       <h1 className="sr-only">{t("nav:forYou")}</h1>
       <div className="flex items-center gap-2 md:gap-3">
         {/* Enter opens /search with the term (T-W2.05). */}
@@ -458,19 +473,22 @@ export function ForYouRoute() {
 
       <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         <Tabs value={tab} onValueChange={selectTab}>
-          <TabsList
-            aria-label={t("home:tabs.label")}
-            className="flex w-full gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0"
-          >
-            <TabsTrigger value="forYou" className={TAB}>
-              {t("nav:forYou")}
-            </TabsTrigger>
-            {(["nearby", "thisWeekend", "free"] as const).map((key) => (
-              <TabsTrigger key={key} value={key} className={TAB}>
-                {t(`home:tabs.${key}`)}
+          {/* Its own glass, so the tab names never lie on bare stars. */}
+          <div className="glass w-fit max-w-full rounded-full">
+            <TabsList
+              aria-label={t("home:tabs.label")}
+              className="flex gap-1 overflow-x-auto rounded-full bg-transparent p-1"
+            >
+              <TabsTrigger value="forYou" className={TAB}>
+                {t("nav:forYou")}
               </TabsTrigger>
-            ))}
-          </TabsList>
+              {(["nearby", "thisWeekend", "free"] as const).map((key) => (
+                <TabsTrigger key={key} value={key} className={TAB}>
+                  {t(`home:tabs.${key}`)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
           <TabsContent value="forYou" className="mt-8 flex flex-col gap-10">
             <PickedSection area={area.full} onSeeNearby={() => selectTab("nearby")} />
             <div className="flex items-center justify-between border-b border-border">

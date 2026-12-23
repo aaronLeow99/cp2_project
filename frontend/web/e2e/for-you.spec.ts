@@ -269,7 +269,9 @@ test("a card lights up on keyboard focus and on a press, and keeps its focus rin
   await page.mouse.up();
 });
 
-test("with reduced motion a hovered card gets a still edge", async ({ page }) => {
+test("with reduced motion a hovered card gets a still edge and the sky holds still", async ({
+  page,
+}) => {
   await mockBackend(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -281,7 +283,32 @@ test("with reduced motion a hovered card gets a still edge", async ({ page }) =>
   await waitForFiniteAnimations(page);
   expect(await aurora(card)).toEqual({ lift: "none", still: 1, moving: 0, light: "none" });
   await expect(card.locator(".aurora-halo")).toHaveCSS("transition-duration", "0.1s");
+  const canvas = page.locator("[data-star-field] canvas");
+  await expect(canvas).toHaveAttribute("data-drawn", "");
+  await expect(canvas).toHaveCSS("animation-name", "none");
 });
+
+for (const width of [375, 768, 1440]) {
+  test(`at ${width}px the sky is drawn and ends above the first heading`, async ({ page }) => {
+    await mockBackend(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const canvas = page.locator("[data-star-field] canvas");
+    await expect(canvas).toHaveAttribute("data-drawn", "");
+    await expect(canvas).toHaveCSS("animation-name", "star-pan");
+    const painted = await canvas.evaluate((element) => {
+      const { width, height } = element as HTMLCanvasElement;
+      const pen = (element as HTMLCanvasElement).getContext("2d")!;
+      return pen.getImageData(0, 0, width, height).data.some((value) => value > 0);
+    });
+    expect(painted).toBe(true);
+    const sky = (await page.locator("[data-star-field]").boundingBox())!;
+    const heading = (await page.getByRole("heading", { name: "Picked for you" }).boundingBox())!;
+    expect(sky.y + sky.height).toBeLessThanOrEqual(heading.y);
+    // The moving canvas is wider than its place; the page still does not scroll sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
 
 test("tabs and cards are reachable by keyboard", async ({ page }) => {
   await mockBackend(page);

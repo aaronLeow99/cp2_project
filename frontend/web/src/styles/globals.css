@@ -228,6 +228,57 @@
   );
 }
 
+/*
+ * The star field's canvas (ui-spec 3.10), 12% wider than its place: it pans there and back in 180 s,
+ * by transform only. It fades in once drawn, stops while the page is hidden, and with reduced
+ * motion it holds still.
+ */
+@utility star-field {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 112%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 600ms var(--ease-enter);
+  animation: star-pan 90s linear infinite alternate;
+  &[data-drawn] {
+    opacity: 1;
+  }
+  &[data-paused] {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* The same sky as a negative in light theme: black stars on the page. */
+@utility star-field-negative {
+  :root:not(.dark) & {
+    filter: grayscale(1) invert(1);
+    &[data-drawn] {
+      opacity: 0.7;
+    }
+  }
+}
+@keyframes star-pan {
+  to {
+    transform: translateX(-10%);
+  }
+}
+/* Home's sky fades out before the first heading and at both sides. */
+@utility star-fade {
+  mask-image:
+    linear-gradient(to bottom, black 62%, transparent),
+    linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
+  mask-composite: intersect;
+}
+/* Text on the brand panel: the panel's own colour with a soft edge covers the stars behind it. */
+@utility sky-clear {
+  background: var(--brand-panel);
+  box-shadow: 0 0 20px 14px var(--brand-panel);
+}
+
 /* Denser glass (M4) for menus, popovers, dialogs, sheets, tooltips and toasts. */
 @utility glass-strong {
   background-color: var(--glass-solid);
