@@ -695,6 +695,14 @@ export function UiGallery() {
             <Badge variant="success">Confirmed</Badge>
             <Badge variant="warning">Waitlist</Badge>
             <Badge variant="danger">Cancelled</Badge>
+            <Badge variant="count">3</Badge>
+            <Badge variant="count-quiet">3</Badge>
+            <span className="flex gap-2 rounded-full bg-glass-fill-selected px-2 py-1">
+              <Badge variant="count">3</Badge>
+              <Badge variant="count-quiet" className="border-text-muted text-text">
+                3
+              </Badge>
+            </span>
           </div>
           <Card className="max-w-sm">
             <CardHeader>

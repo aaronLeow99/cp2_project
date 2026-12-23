@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 import type { Profile } from "../src/lib/api";
 
 /*
@@ -115,6 +115,44 @@ function poll(
       revision: over.revision ?? 1,
     },
   };
+}
+
+/** The colours an element is painted with, its translucent layers flattened, as contrast ratios. */
+async function painted(element: Locator) {
+  return element.evaluate((node) => {
+    const parse = (colour: string) => {
+      const [r = 0, g = 0, b = 0, a = 1] = (colour.match(/[\d.]+/g) ?? []).map(Number);
+      return { rgb: [r, g, b], a };
+    };
+    const layers: ReturnType<typeof parse>[] = [];
+    for (let at: Element | null = node; at; at = at.parentElement)
+      layers.unshift(parse(getComputedStyle(at).backgroundColor));
+    const flat = (stack: typeof layers) =>
+      stack.reduce(
+        (under, { rgb, a }) => under.map((channel, i) => rgb[i] * a + channel * (1 - a)),
+        [255, 255, 255],
+      );
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((channel) => {
+        const c = channel / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: number[], b: number[]) => {
+      const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (high + 0.05) / (low + 0.05);
+    };
+    const style = getComputedStyle(node);
+    const fill = flat(layers);
+    const behind = flat(layers.slice(0, -1));
+    return {
+      text: contrast(parse(style.color).rgb, fill),
+      fill: contrast(fill, behind),
+      border:
+        style.borderTopWidth === "0px" ? 1 : contrast(parse(style.borderTopColor).rgb, behind),
+    };
+  });
 }
 
 /** Everything the mocked server knows; a test changes it and the next request shows it. */
@@ -1193,6 +1231,71 @@ for (const [locale, words] of [
     });
   });
 }
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const muted of [false, true]) {
+    test(`the unread count of ${muted ? "a muted" : "an unmuted"} chat stands out, also when selected, in ${scheme}`, async ({
+      page,
+    }) => {
+      // Tall enough to hold the whole room: the list only renders what is in view.
+      await page.setViewportSize({ width: 1440, height: 1500 });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await mock(page, newWorld({ unread: 3, mutedUntil: muted ? "2126-01-01T00:00:00Z" : null }));
+      const row = page.getByRole("link", { name: /Doubles night/ });
+      const badge = row.getByLabel("3 unread");
+      for (const url of ["/chat", "/chat/Chat1abcde"]) {
+        await page.goto(url);
+        await expect(badge).toBeVisible();
+        await expect(page.locator('a[href^="/chat/"][aria-current="page"]')).toHaveCount(
+          url === "/chat" ? 0 : 1,
+        );
+        const colours = await painted(badge);
+        expect(colours.text, url).toBeGreaterThanOrEqual(4.5);
+        // A muted chat keeps the quieter outline; the others are filled.
+        expect(muted ? colours.border : colours.fill, url).toBeGreaterThanOrEqual(3);
+        if (muted) expect(colours.fill, url).toBe(1);
+      }
+      // The Host label is a quiet label, not a count.
+      const host = page.getByRole("log").getByText("Host", { exact: true });
+      expect((await painted(host)).fill).toBeLessThan(2);
+    });
+  }
+}
+
+test("a notice keeps the side margins of a message on a phone and its width on a desktop", async ({
+  page,
+}) => {
+  await mock(
+    page,
+    newWorld({
+      messages: [
+        text(VIEWER, "Ada Lovelace", false, "On my way ".repeat(30), "2026-12-11T03:00:00Z"),
+        notice("time_changed", "2026-12-11T04:00:00Z", {
+          starts_at: "2026-12-20T10:00:00Z",
+          ends_at: "2026-12-20T12:00:00Z",
+        }),
+      ],
+    }),
+  );
+  const log = page.getByRole("log", { name: "Conversation" });
+  const edges = async (element: Locator) => {
+    const [box, room] = await Promise.all([element.boundingBox(), log.boundingBox()]);
+    if (!box || !room) throw new Error("not on screen");
+    return {
+      left: Math.round(box.x - room.x),
+      right: Math.round(room.x + room.width - box.x - box.width),
+      width: Math.round(box.width),
+    };
+  };
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/chat/Chat1abcde");
+  const said = log.getByText("The time changed to", { exact: false });
+  await expect(said).toBeVisible();
+  expect((await edges(log.getByText("On my way", { exact: false }))).right).toBe(16);
+  expect(await edges(said)).toMatchObject({ left: 16, right: 16 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(async () => (await edges(said)).width).toBe(448);
+});
 
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 800 } });

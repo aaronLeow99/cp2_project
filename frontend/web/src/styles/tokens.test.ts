@@ -127,6 +127,12 @@ const PAIRS: [string, string, number][] = [
       ? []
       : [["text-muted", name, 4.5] as [string, string, number]]),
   ]),
+  // Unread counts in the chat list: the filled badge and the outline of a muted chat's badge, on a
+  // plain, hovered and selected row.
+  ...["surface", "surface-muted", "surface+glass-fill-selected"].map(
+    (row): [string, string, number] => ["primary", row, 4.5],
+  ),
+  ["text-muted", "surface+glass-fill-selected", 3],
   ["brand-panel-fg", "brand-panel", 4.5],
   ["brand-panel-muted", "brand-panel", 4.5],
   // The dark brand panel on the dark page. Not text, so 1.3:1 keeps the edge visible.
@@ -187,6 +193,13 @@ describe("neutral palette (D-14, D-32)", () => {
         hued,
         "Colour token with a hue. Root cause: the palette is neutral (D-14, D-32); only success, warning, danger and teal carry hue, and nothing leans to blue. Fix: use a neutral from ui-spec 3.1 in src/styles/tokens.css; another accent needs the owner's approval and a change to this test.",
       ).toEqual([]);
+    },
+  );
+
+  it.each(Object.entries(themes))(
+    "%s: the top heatmap step is the main text colour",
+    (_, values) => {
+      expect(values["heat-4"]).toBe(values.text);
     },
   );
 

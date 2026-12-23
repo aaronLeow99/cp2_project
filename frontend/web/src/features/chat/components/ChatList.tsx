@@ -92,7 +92,9 @@ function ChatRowItem({
           )}
           {unread > 0 && (
             <Badge
-              variant={muted ? "neutral" : "primary"}
+              variant={muted ? "count-quiet" : "count"}
+              // The control border and the muted text are too faint on the selected layer.
+              className={cn(muted && active && "border-text-muted text-text")}
               aria-label={t("chat:list.unread", { count: unread })}
             >
               {unread > 99 ? "99+" : unread}
