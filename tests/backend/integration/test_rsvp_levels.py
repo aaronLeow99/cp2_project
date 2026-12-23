@@ -434,52 +434,361 @@ def test_a_host_change_of_the_activity_level_posts_one_unread_chat_notice(
 
 # INV-29: a member's level reaches only that member and the host ---------------------------------
 
+# Every route that may return activity or RSVP data is read below as each kind of viewer, or is
+# listed here with the reason it needs no read. A new route that returns such data and is in
+# neither list fails `test_inv29_every_route_with_activity_or_rsvp_data_is_checked`.
+_READ = {
+    ("GET", "/api/v1/activities"),
+    ("GET", "/api/v1/activities/{activity_id}"),
+    ("GET", "/api/v1/activities/{activity_id}/attendance"),
+    ("GET", "/api/v1/activities/{activity_id}/gear"),
+    ("GET", "/api/v1/activities/{activity_id}/ics"),
+    ("GET", "/api/v1/activities/{activity_id}/invites"),
+    ("GET", "/api/v1/activities/{activity_id}/messages"),
+    ("GET", "/api/v1/activities/{activity_id}/rsvps"),
+    ("GET", "/api/v1/chats"),
+    ("GET", "/api/v1/notifications"),
+    ("GET", "/api/v1/recommendations"),
+    ("GET", "/api/v1/share/activity/{slug}"),
+    ("GET", "/api/v1/users/me/rsvps"),
+    ("GET", "/api/v1/users/{username}"),
+    ("GET", "/api/v1/users/{username}/history"),
+    ("GET", "/api/v1/users/{username}/stats"),
+    ("GET", "/share/activity/{slug}"),
+    ("POST", "/api/v1/activities/{activity_id}/invites/redeem"),  # the invite preview
+    ("WS", "/ws/activities/{activity_id}"),
+}
+_OWN_WRITE = "a write answers only the caller who may make it; the reads show what it leaves"
+_SKIP = {
+    ("POST", "/api/v1/activities"): _OWN_WRITE,
+    ("PATCH", "/api/v1/activities/{activity_id}"): _OWN_WRITE,
+    ("POST", "/api/v1/activities/{activity_id}/publish"): _OWN_WRITE,
+    ("POST", "/api/v1/activities/{activity_id}/cancel"): _OWN_WRITE,
+    ("POST", "/api/v1/activities/{activity_id}/invites"): _OWN_WRITE,
+    ("POST", "/api/v1/activities/{activity_id}/rsvps"): _OWN_WRITE,
+    ("POST", "/api/v1/rsvps/{rsvp_id}/accept"): _OWN_WRITE,
+    ("PUT", "/api/v1/rsvps/{rsvp_id}/level"): _OWN_WRITE,
+    ("PUT", "/api/v1/rsvps/{rsvp_id}/reminders"): _OWN_WRITE,
+    ("POST", "/api/v1/rsvps/{rsvp_id}/cancel"): _OWN_WRITE,
+    ("POST", "/api/v1/activities/{activity_id}/rsvps/{rsvp_id}/remove"): _OWN_WRITE,
+    ("PUT", "/api/v1/activities/{activity_id}/attendance"): _OWN_WRITE,
+    ("POST", "/api/v1/activities/{activity_id}/messages"): _OWN_WRITE,
+    ("POST", "/api/v1/activities/{activity_id}/polls"): _OWN_WRITE,
+    ("PUT", "/api/v1/activities/{activity_id}/polls/{message_id}/vote"): _OWN_WRITE,
+    ("DELETE", "/api/v1/activities/{activity_id}/polls/{message_id}/vote"): _OWN_WRITE,
+    ("GET", "/api/v1/auth/csrf"): "sets a cookie, no body",
+    ("GET", "/media/{kind}/{file_id}.webp"): "image bytes",
+    ("GET", "/api/v1/regions"): "a region's level is state or area, never a person's",
+    ("WS", "/ws/me"): "sends the same parsed event models as /ws/activities (see the model check)",
+}
+_LEVEL_FIELDS = {"level", "last_level"}
+_DATA_FIELDS = _LEVEL_FIELDS | {"activity_id", "title", "rsvp", "viewer"}
 
-def _levels_in(value: object, found: list[tuple[str, str]]) -> None:
-    """Every RSVP level in a response, with the id of the object that carries it."""
+
+def _model_fields(model: object, seen: set[type]) -> set[str]:
+    """Every field name reachable from a response model, through lists, unions and models."""
+    from typing import get_args
+
+    from pydantic import BaseModel
+
+    names: set[str] = set()
+    if isinstance(model, type) and issubclass(model, BaseModel):
+        if model in seen:
+            return names
+        seen.add(model)
+        for name, field in model.model_fields.items():
+            names.add(name)
+            names |= _model_fields(field.annotation, seen)
+    for argument in get_args(model):
+        names |= _model_fields(argument, seen)
+    return names
+
+
+def _served_routes() -> list[tuple[str, str, object, int | None]]:
+    """(method, path, response model, status) for every HTTP and WebSocket route the app serves.
+
+    Read from the routes themselves, not the OpenAPI document, so a route left out of the schema
+    is still found. An unknown route shape fails rather than being skipped.
+    """
+    from fastapi.routing import APIRoute, APIWebSocketRoute
+    from starlette.routing import Route
+
+    found: list[tuple[str, str, object, int | None]] = []
+    for route in app.routes:
+        contexts = getattr(route, "effective_route_contexts", None)
+        if callable(contexts):
+            for context in contexts():
+                original = context.original_route
+                if isinstance(original, APIWebSocketRoute):
+                    found.append(("WS", original.path, None, None))
+                    continue
+                for method in sorted(context.methods or ()):
+                    found.append(
+                        (method, context.path, context.response_model, context.status_code)
+                    )
+        elif isinstance(route, APIRoute):
+            for method in sorted(route.methods):
+                found.append((method, route.path, route.response_model, route.status_code))
+        elif isinstance(route, APIWebSocketRoute):
+            found.append(("WS", route.path, None, None))
+        elif isinstance(route, Route) and route.path in {
+            "/openapi.json",
+            "/docs",
+            "/docs/oauth2-redirect",
+            "/redoc",
+        }:
+            continue
+        else:
+            raise AssertionError(f"Unknown route shape: {route!r}")
+    return found
+
+
+def test_inv29_every_route_with_activity_or_rsvp_data_is_checked() -> None:
+    routes = _served_routes()
+    assert len(routes) > 80, "the route list came back short: the walk no longer sees the app"
+    served = {(method, path) for method, path, *_ in routes}
+    unchecked = []
+    for method, path, model, status in routes:
+        if (method, path) in _READ or (method, path) in _SKIP:
+            continue
+        carries = _model_fields(model, set()) & _DATA_FIELDS
+        unknown = model is None and (method in {"GET", "WS"} or status not in (204, None))
+        if carries or unknown:
+            unchecked.append((method, path, sorted(carries) or "unknown shape"))
+    assert unchecked == [], "classify these routes for INV-29 (read them below, or say why not)"
+    # The lists name only routes that exist, so a renamed route cannot hide behind a stale entry.
+    assert (_READ | set(_SKIP)) - served == set()
+    # /ws/me and /ws/activities send these models: none of them has a level field.
+    from gatherx.realtime import schemas as realtime_schemas
+
+    events = [
+        value
+        for value in vars(realtime_schemas).values()
+        if isinstance(value, type)
+        and hasattr(value, "model_fields")
+        and "payload" in value.model_fields
+    ]
+    assert len(events) >= 5
+    for event in events:
+        assert _model_fields(event, set()) & _LEVEL_FIELDS == set(), event
+
+
+def _levels(value: object) -> Iterator[tuple[dict[str, Any], str]]:
+    """Every object in a response that names a level (`level` or `last_level`), with the key.
+
+    Nothing is skipped: an activity's own level and an RSVP's level are told apart by the id.
+    """
     if isinstance(value, dict):
-        level = value.get("level")
-        # An activity's own level is public; only RSVP-shaped objects carry a member's level.
-        if level in LEVELS and "title" not in value:
-            found.append((str(value.get("id")), str(level)))
+        for key in _LEVEL_FIELDS & value.keys():
+            if value[key] is not None:
+                yield value, key
         for item in value.values():
-            _levels_in(item, found)
+            yield from _levels(item)
     elif isinstance(value, list):
         for item in value:
-            _levels_in(item, found)
+            yield from _levels(item)
 
 
-def _reads(world: World, actor: int | None, activity: dict[str, Any]) -> list[Response]:
-    """Every read that returns RSVP data, as this viewer (None: logged out)."""
+@dataclass
+class _Seen:
+    """What one viewer was shown: RSVP levels by RSVP id, and every last_level."""
+
+    rsvps: dict[str, str]
+    last_levels: list[str]
+    answered: int = 0
+
+
+def _check_levels(actor: UUID | None, body: object, url: str, seen: _Seen) -> None:
+    """Each level must be the activity's own, or an RSVP's stored level shown to its owner or the
+    activity's host; each last_level must be one the viewer gave themselves."""
+    found = list(_levels(body))
+    ids = [str(obj.get("id")) for obj, key in found if key == "level"]
+    with Session(get_engine()) as session:
+        activities = {
+            activity_id: level
+            for activity_id, level in session.execute(
+                text("SELECT id::text, level FROM activities WHERE id::text = ANY(:ids)"),
+                {"ids": ids},
+            ).tuples()
+        }
+        rsvps = {
+            row[0]: row[1:]
+            for row in session.execute(
+                text("""
+                SELECT r.id::text, r.user_id, r.level, a.organiser_id
+                FROM rsvps r JOIN activities a ON a.id = r.activity_id
+                WHERE r.id::text = ANY(:ids)
+                """),
+                {"ids": ids},
+            ).tuples()
+        }
+        own = set(
+            session.scalars(
+                text(
+                    "SELECT DISTINCT level FROM rsvps WHERE user_id = :user AND level IS NOT NULL"
+                ),
+                {"user": actor},
+            )
+        )
+    for obj, key in found:
+        value = obj[key]
+        if key == "last_level":
+            assert actor is not None and value in own, (url, "last_level", value)
+            seen.last_levels.append(value)
+            continue
+        carrier = str(obj.get("id"))
+        if carrier in activities:
+            assert value == activities[carrier], (url, "activity level", carrier, value)
+            continue
+        assert carrier in rsvps, (url, "a level on neither an activity nor an RSVP", obj)
+        owner, stored, host = rsvps[carrier]
+        assert actor in (owner, host), (url, "someone else's level", carrier)
+        assert value == stored, (url, "a level that is not the stored one", carrier, value)
+        seen.rsvps[carrier] = value
+
+
+def _read_all(
+    world: World,
+    actor: int | None,
+    public: dict[str, Any],
+    private: dict[str, Any],
+    token: str,
+) -> _Seen:
+    """Every read in `_READ` except the sockets, as this viewer (None: logged out)."""
     headers = world.headers(actor) if actor is not None else {}
-    activity_id, slug = activity["id"], activity["public_slug"]
-    paths = [
-        f"{ROOT}/activities/{activity_id}",
-        f"{ROOT}/activities/{slug}",
-        f"{ROOT}/activities?limit=50",
-        f"{ROOT}/activities/{activity_id}/rsvps",
-        f"{ROOT}/activities/{activity_id}/messages",
-        f"{ROOT}/chats",
-        f"{ROOT}/notifications",
-        f"{ROOT}/users/me/rsvps",
-        f"/share/activity/{slug}",
+    user = world.users[actor] if actor is not None else None
+    seen = _Seen({}, [])
+    requests: list[tuple[str, str, dict[str, Any] | None]] = []
+    for activity in (public, private):
+        activity_id, slug = activity["id"], activity["public_slug"]
+        requests += [
+            ("GET", f"{ROOT}/activities/{activity_id}", None),
+            ("GET", f"{ROOT}/activities/{slug}", None),
+            ("GET", f"{ROOT}/activities/{activity_id}/rsvps", None),
+            ("GET", f"{ROOT}/activities/{activity_id}/attendance", None),
+            ("GET", f"{ROOT}/activities/{activity_id}/gear", None),
+            ("GET", f"{ROOT}/activities/{activity_id}/ics", None),
+            ("GET", f"{ROOT}/activities/{activity_id}/invites", None),
+            ("GET", f"{ROOT}/activities/{activity_id}/messages", None),
+            ("GET", f"{ROOT}/share/activity/{slug}", None),
+            ("GET", f"/share/activity/{slug}", None),
+        ]
+    requests += [
+        ("POST", f"{ROOT}/activities/{private['id']}/invites/redeem", {"token": token}),
+        ("GET", f"{ROOT}/activities?limit=50", None),
+        ("GET", f"{ROOT}/chats", None),
+        ("GET", f"{ROOT}/notifications", None),
+        ("GET", f"{ROOT}/recommendations", None),
+        ("GET", f"{ROOT}/users/me/rsvps", None),
     ]
     for username in world.usernames:
-        paths += [
-            f"{ROOT}/users/{username}",
-            f"{ROOT}/users/{username}/stats",
-            f"{ROOT}/users/{username}/history",
+        requests += [
+            ("GET", f"{ROOT}/users/{username}", None),
+            ("GET", f"{ROOT}/users/{username}/stats", None),
+            ("GET", f"{ROOT}/users/{username}/history", None),
         ]
-    return [world.client.get(path, headers=headers) for path in paths]
+    for method, path, body in requests:
+        response = world.client.request(method, path, headers=headers, json=body)
+        assert response.status_code < 500, (path, response.text)
+        if response.status_code >= 300:
+            continue
+        seen.answered += 1
+        if response.headers.get("content-type", "").startswith("application/json"):
+            _check_levels(user, response.json(), path, seen)
+        else:
+            # HTML and calendar text name no level at all (the activities' own are all_levels).
+            assert not any(level in response.text for level in LEVELS), path
+    return seen
 
 
-def test_inv29_levels_reach_only_the_member_and_the_host(world: World) -> None:
+def _pushed(
+    world: World,
+    actors: tuple[int, ...],
+    activity: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> dict[int, list[dict[str, Any]]]:
+    """What each viewer's activity socket receives when the worker publishes the activity's
+    realtime events (each once), read up to a marker published after them."""
+    from contextlib import ExitStack
+
+    from gatherx.core.redis_client import get_redis
+    from gatherx.integrations.realtime import activity_channel, publish_activity_event
+    from gatherx.outbox.repository import Claim, Queue
+    from gatherx.realtime import router as realtime_router
+
+    # The socket reads the signing key itself, not through the overridden dependency.
+    monkeypatch.setattr(realtime_router, "get_signing_key", lambda: world.secret)
+
+    with Session(get_engine()) as session:
+        rows = session.execute(
+            text("""
+            SELECT id, event_type, event_version, payload, created_at FROM outbox_events
+            WHERE payload->>'activity_id' = :id
+              AND event_type IN ('rsvp.updated', 'activity.updated')
+            ORDER BY created_at, id
+            """),
+            {"id": activity["id"]},
+        ).all()
+    assert rows
+    marker = str(uuid4())
+    frames: dict[int, list[dict[str, Any]]] = {actor: [] for actor in actors}
+    path = f"/ws/activities/{activity['id']}"
+    with ExitStack() as stack:
+        sockets = {
+            actor: stack.enter_context(
+                world.client.websocket_connect(path, headers=world.headers(actor))
+            )
+            for actor in actors
+        }
+        for row in rows:
+            publish_activity_event(
+                Claim(
+                    Queue.OUTBOX,
+                    row.id,
+                    f"inv29-{row.id}",
+                    row.event_type,
+                    row.event_version,
+                    row.payload,
+                    "inv29",
+                    0,
+                    datetime.now(UTC),
+                    row.created_at,
+                )
+            )
+        last = rows[-1]
+        if last.event_type != "activity.updated":
+            last = next(row for row in reversed(rows) if row.event_type == "activity.updated")
+        get_redis().publish(
+            activity_channel(UUID(activity["id"])),
+            json.dumps(
+                {
+                    "event_id": marker,
+                    "event_type": "activity.updated",
+                    "event_version": 1,
+                    "activity_id": activity["id"],
+                    "occurred_at": datetime.now(UTC).isoformat(),
+                    "payload": last.payload,
+                }
+            ),
+        )
+        for actor, socket in sockets.items():
+            while (frame := socket.receive_json())["event_id"] != marker:
+                frames[actor].append(frame)
+    return frames
+
+
+def test_inv29_levels_reach_only_the_member_and_the_host(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # EVE's last level in the category comes from an earlier activity; she joins none below.
+    earlier = world.activity()
+    world.joined(EVE, earlier, "advanced")
     activity = world.activity(max_players=4, waitlist=2)
     ada = world.joined(ADA, activity, "intermediate")
     ben = world.joined(BEN, activity, "advanced")
     dan = world.joined(DAN, activity, "beginner")
     cai = world.joined(CAI, activity, "advanced")
-    fay = world.joined(FAY, activity, "intermediate")
+    fay = world.joined(FAY, activity, "beginner")
     assert (cai["status"], fay["status"]) == ("waitlisted", "waitlisted")
     removed = world.client.post(
         f"{ROOT}/activities/{activity['id']}/rsvps/{dan['id']}/remove",
@@ -487,39 +796,84 @@ def test_inv29_levels_reach_only_the_member_and_the_host(world: World) -> None:
         json={"version": dan["version"]},
     )
     assert removed.status_code == 200, removed.text
-    owners = {
-        ada["id"]: ADA,
-        ben["id"]: BEN,
-        cai["id"]: CAI,
-        dan["id"]: DAN,
-        fay["id"]: FAY,
-    }
     assert world.stored(cai["id"]).status == "offered"
     assert world.stored(fay["id"]).status == "waitlisted"
+    # An invite-only activity: ADA is in with another level; anyone with the link previews it.
+    private = world.activity(visibility="invite_only")
+    invite = world.client.post(
+        f"{ROOT}/activities/{private['id']}/invites", headers=world.headers(HOST), json={}
+    )
+    assert invite.status_code == 201, invite.text
+    token = invite.json()["token"]
+    hidden = world.client.post(
+        f"{ROOT}/activities/{private['id']}/rsvps",
+        headers=world.headers(ADA, f"join-{uuid4()}"),
+        json={"version": private["version"], "level": "beginner", "invite_token": token},
+    )
+    assert hidden.status_code == 201, hidden.text
+    # Recommendations: these two activities near home, in a pinned category, and no others.
+    area = world.detail(HOST, activity)["venue"]["area_id"]
+    with Session(get_engine()) as session, session.begin():
+        session.execute(
+            text("UPDATE users SET home_area_id = :area WHERE id = ANY(:users)"),
+            {"area": area, "users": world.users},
+        )
+    for actor in range(len(world.users)):
+        pinned = world.client.put(
+            f"{ROOT}/users/me/category-prefs",
+            headers=world.headers(actor),
+            json={"category_ids": [world.category("sports")]},
+        )
+        assert pinned.status_code == 200, pinned.text
+    from gatherx.modules.activities import service as activities_service
 
-    # The host sees every level, and "Not set" (null) only where none was given.
-    roster = {row["id"]: row["level"] for row in world.roster(HOST, activity)}
-    assert roster[ada["id"]] == "intermediate"
-    assert roster[ben["id"]] == "advanced"
-    viewers: dict[str, int | None] = {
-        "member": ADA,
-        "waitlisted": FAY,
-        "removed": DAN,
-        "non-member": EVE,
-        "logged out": None,
+    candidates = activities_service.recommendation_candidates
+    ours = {UUID(activity["id"]), UUID(private["id"])}
+    monkeypatch.setattr(
+        activities_service,
+        "recommendation_candidates",
+        lambda *args: [item for item in candidates(*args) if item.id in ours],
+    )
+
+    seen = {
+        actor: _read_all(world, actor, activity, private, token)
+        for actor in (HOST, ADA, FAY, DAN, EVE, None)
     }
-    for label, actor in viewers.items():
-        for response in _reads(world, actor, activity):
-            found: list[tuple[str, str]] = []
-            if response.headers.get("content-type", "").startswith("application/json"):
-                _levels_in(response.json(), found)
-            else:
-                # The share preview is HTML for anyone: it names no RSVP level at all.
-                assert not any(level in response.text for level in LEVELS), response.url
-            for carrier, _ in found:
-                assert owners.get(carrier) == actor, (label, response.url, carrier)
+    # Something was read, and each viewer was shown what they should be: nothing passes empty.
+    assert all(view.answered >= 5 for view in seen.values())
+    assert set(seen[HOST].rsvps) >= {
+        ada["id"],
+        ben["id"],
+        cai["id"],
+        fay["id"],
+        hidden.json()["id"],
+    }
+    assert seen[HOST].rsvps[ada["id"]] == "intermediate"
+    assert seen[HOST].rsvps[hidden.json()["id"]] == "beginner"
+    assert seen[ADA].rsvps == {ada["id"]: "intermediate", hidden.json()["id"]: "beginner"}
+    assert seen[FAY].rsvps == {fay["id"]: "beginner"}
+    assert seen[DAN].rsvps == {dan["id"]: "beginner"}
+    assert set(seen[EVE].rsvps.values()) <= {"advanced"}  # only her own earlier RSVP
+    assert all(rsvp not in seen[EVE].rsvps for rsvp in (ada["id"], ben["id"], fay["id"]))
+    assert "advanced" in seen[EVE].last_levels  # her own last level pre-fills her join
+    assert seen[None].rsvps == {} and seen[None].last_levels == []
 
-    # Realtime and notifications start from the outbox: no event carries a level.
+    # Realtime: what the sockets actually receive names no level; the host gets every RSVP's
+    # update, a member only their own.
+    pushed = _pushed(world, (HOST, ADA), activity, monkeypatch)
+    for actor, frames in pushed.items():
+        assert any(frame["event_type"] == "rsvp.updated" for frame in frames), actor
+        for frame in frames:
+            assert not any(level in json.dumps(frame) for level in LEVELS), frame
+        if actor == ADA:
+            assert {
+                frame["payload"]["user_id"]
+                for frame in frames
+                if frame["event_type"] == "rsvp.updated"
+            } == {str(world.users[ADA])}
+
+    # Notifications start from the outbox too: no stored event or notification names a level.
+    owners = [ada["id"], ben["id"], cai["id"], dan["id"], fay["id"]]
     with Session(get_engine()) as session:
         payloads = session.scalars(
             text("""
@@ -550,9 +904,9 @@ def test_inv29_a_removed_member_still_sees_only_their_own_level(world: World) ->
     assert removed.status_code == 200, removed.text
     mine = world.client.get(f"{ROOT}/users/me/rsvps", headers=world.headers(BEN))
     assert mine.status_code == 200
-    found: list[tuple[str, str]] = []
-    _levels_in(mine.json(), found)
-    assert all(carrier == ben["id"] for carrier, _ in found)
+    seen = _Seen({}, [])
+    _check_levels(world.users[BEN], mine.json(), "users/me/rsvps", seen)
+    assert set(seen.rsvps) <= {ben["id"]}
     assert ada["id"] not in json.dumps(mine.json())
 
 
