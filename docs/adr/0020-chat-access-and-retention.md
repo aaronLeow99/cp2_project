@@ -58,3 +58,20 @@ literal text and localizes system messages and send errors.
   message does; the minute scan covers a missed wake-up. The chat list orders by, and previews,
   only text and the three notices that count as unread, so a gear rename never moves a chat or
   replaces its preview.
+
+## Amendment (owner, 2026-12-23): a notice takes its posting time
+
+- **Decision.** A system notice the worker posts (`time_changed`, `venue_changed`, `level_changed`,
+  `gear_renamed`) takes the time it is written to the chat, as a member's message does, and is
+  ordered and counted as unread by that time. This replaces "and the message takes the event's
+  time" in the T-W4.03 amendment above, which stays for the record. `cancelled` is unchanged: it
+  is written in the cancellation transaction itself.
+- **Why.** The timeline, the read marker, the unread count, the page's catch-up after its newest
+  message and the chat list all order by `(created_at, id)`. A notice the worker posted late with
+  the event's time landed before messages that came after it: a member who had already read
+  those never saw it as unread, and a page catching up after its newest message never fetched
+  it (found in the PR 6 review, #81).
+- **Cost.** The notice shows when it was posted, not when the host made the change; with a slow
+  worker the two differ by that delay. Notices already stored keep their event time: there is no
+  migration. Posting stays idempotent: the message ID still derives from the event's idempotency
+  key, so a redelivery adds nothing and keeps the first time.

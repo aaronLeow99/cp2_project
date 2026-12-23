@@ -442,7 +442,8 @@ chat_messages      id, activity_id, user_id NULL (NULL for system messages),
                    no joined or left), system_params jsonb NULL (cancelled: none, the reason lives
                    on the activity; time_changed: starts_at, ends_at; gear_renamed: from, to;
                    level_changed: level, the activity's new level: unread, no push, no email),
-                   created_at,
+                   created_at (when it is written to the chat, also for a notice the worker posts
+                   late: ADR 0020 amendment 2026-12-23),
                    deleted_at NULL     -- responses add sender_name and sender_is_organiser, read from
                    users and activities with the page (text messages only), never stored
                    UNIQUE(user_id, client_message_id); INDEX(activity_id, created_at, id)

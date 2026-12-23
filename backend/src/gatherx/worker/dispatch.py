@@ -118,7 +118,6 @@ def _chat_notice(claim: Claim) -> None:
             UUID(str(claim.payload["activity_id"])),
             str(claim.payload["code"]),
             {str(k): str(v) for k, v in params.items()} if isinstance(params, dict) else None,
-            claim.occurred_at,
             claim.correlation_id,
         )
 

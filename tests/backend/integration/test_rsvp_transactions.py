@@ -2512,8 +2512,11 @@ def test_chat_cancel_notice_preserves_only_current_seats(
         assert session.scalar(notice) is None
 
 
-def _chat_notices(schedule: Schedule, monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
-    """Post the queued chat notices as the worker would; each call stamps them `Clock.current`."""
+def _chat_notices(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch, *, restamp: bool = True
+) -> Callable[[], int]:
+    """Post the queued chat notices as the worker would. Each call stamps the queued events
+    `Clock.current` first, unless `restamp` is off (the test then sets the event time itself)."""
     monkeypatch.setattr(outbox_service, "get_engine", lambda: schedule.conn)
     monkeypatch.setattr(worker, "get_engine", lambda: schedule.conn)
     monkeypatch.setattr(
@@ -2525,13 +2528,14 @@ def _chat_notices(schedule: Schedule, monkeypatch: pytest.MonkeyPatch) -> Callab
     )
 
     def drain() -> int:
-        schedule.conn.execute(
-            text(
-                "UPDATE outbox_events SET created_at = :now "
-                "WHERE event_type = 'chat.system_message' AND status = 'pending'"
-            ),
-            {"now": Clock.current},
-        )
+        if restamp:
+            schedule.conn.execute(
+                text(
+                    "UPDATE outbox_events SET created_at = :now "
+                    "WHERE event_type = 'chat.system_message' AND status = 'pending'"
+                ),
+                {"now": Clock.current},
+            )
         return worker.drain_outbox()
 
     return drain
@@ -2547,6 +2551,90 @@ def _chat_timeline(schedule: Schedule, actor: int = 0) -> list[tuple[object, ...
 def _unread(schedule: Schedule, actor: int) -> int:
     rooms = schedule.client.get("/api/v1/chats", headers=schedule.headers(actor)).json()["items"]
     return int(rooms[0]["unread_count"])
+
+
+@pytest.mark.parametrize("change", ["time_changed", "venue_changed", "level_changed"])
+def test_a_late_notice_takes_its_posting_time_last_and_unread(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """ADR 0020 amendment (2026-12-23): the event comes first, another member then posts and the
+    member reads through it, and only then does the worker post the notice. It is last, unread
+    and shown after the read marker; posting the same event again adds nothing and keeps its
+    time."""
+    s = chat_schedule
+    drain = _chat_notices(s, monkeypatch, restamp=False)
+    root = _chat_root(s)
+    owner = s.headers(0)
+    s.join(1, "member")
+    if change == "time_changed":
+        start, end = NOW + timedelta(hours=6), NOW + timedelta(hours=7)
+        fields: dict[str, object] = {"starts_at": start.isoformat(), "ends_at": end.isoformat()}
+    elif change == "venue_changed":
+        other_venue = s.conn.scalar(
+            text("""
+            INSERT INTO venues (id, name, address, area_id, created_by, location)
+            SELECT gen_random_uuid(), 'Late venue', 'Late address', v.area_id, :owner, v.location
+            FROM venues v JOIN activities a ON a.venue_id = v.id WHERE a.id = :activity
+            RETURNING id
+        """),
+            {"owner": s.users[0], "activity": s.activities[0]},
+        )
+        fields = {"venue_id": str(other_venue)}
+    else:
+        fields = {"level": "advanced"}
+    event_time = NOW + timedelta(minutes=1)
+    Clock.current = event_time
+    version = s.client.get(root, headers=owner).json()["version"]
+    patched = s.client.patch(root, headers=owner, json={"version": version, **fields})
+    assert patched.status_code == 200, patched.text
+    s.conn.execute(
+        text(
+            "UPDATE outbox_events SET created_at = :at "
+            "WHERE event_type = 'chat.system_message' AND status = 'pending' "
+            "AND aggregate_id = :activity"
+        ),
+        {"at": event_time, "activity": s.activities[0]},
+    )
+    # The host posts, and the member reads through that message, before the worker runs.
+    Clock.current = NOW + timedelta(minutes=2)
+    posted = _chat_send(s, 0, "See you all").json()
+    read = s.client.post(
+        root + "/chat/read", headers=s.headers(1), json={"message_id": posted["id"]}
+    )
+    assert read.status_code == 204
+    assert _unread(s, 1) == 0
+    late = NOW + timedelta(minutes=5)
+    Clock.current = late
+    assert drain() == 1
+
+    items = s.client.get(root + "/messages", headers=s.headers(1)).json()["items"]
+    assert [(m["kind"], m["system_code"]) for m in items] == [("text", None), ("system", change)]
+    assert datetime.fromisoformat(items[-1]["created_at"]) == late
+    assert _unread(s, 1) == 1
+    # What the page asks for after its read marker (realtime catch-up) includes the notice.
+    after = s.client.get(
+        root + "/messages", headers=s.headers(1), params={"after": posted["id"]}
+    ).json()["items"]
+    assert [m["system_code"] for m in after] == [change]
+    # The chat list previews the notice.
+    room = s.client.get("/api/v1/chats", headers=s.headers(1)).json()["items"][0]
+    assert room["last_message"]["system_code"] == change
+
+    # The same event again, later: no second notice, and the time does not move.
+    (key,) = s.conn.execute(
+        text(
+            "SELECT idempotency_key FROM outbox_events "
+            "WHERE event_type = 'chat.system_message' AND aggregate_id = :activity"
+        ),
+        {"activity": s.activities[0]},
+    ).scalars()
+    Clock.current = NOW + timedelta(minutes=9)
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        chat_service.compose_notice(session, key, s.activities[0], change, None, "again")
+    items = s.client.get(root + "/messages", headers=s.headers(1)).json()["items"]
+    assert [m["system_code"] for m in items] == [None, change]
+    assert datetime.fromisoformat(items[-1]["created_at"]) == late
+    assert _unread(s, 1) == 1
 
 
 def test_chat_time_and_venue_notices_are_idempotent_and_unread(
@@ -2614,7 +2702,7 @@ def test_chat_time_and_venue_notices_are_idempotent_and_unread(
     assert len(keys) == 2
     with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
         chat_service.compose_notice(
-            session, keys[0], s.activities[0], "venue_changed", None, Clock.current, "again"
+            session, keys[0], s.activities[0], "venue_changed", None, "again"
         )
     assert len(_chat_timeline(s)) == 2
     assert (
