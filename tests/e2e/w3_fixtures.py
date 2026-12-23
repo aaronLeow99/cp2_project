@@ -82,19 +82,23 @@ def clock(instant: datetime | None) -> Iterator[None]:
         yield
 
 
-def _rows(queue: Queue, kind: str | None, at: datetime) -> tuple[int, list[str]]:
-    """How many rows `step` would still claim at `at`, and the rows that failed or wait to retry.
+def _rows(queue: Queue, kind: str | None, at: datetime) -> tuple[int, list[str], list[str]]:
+    """How many rows `step` would still claim at `at`, the rows that failed or wait to retry, and
+    the rows another process still holds.
 
-    The same conditions as `claim_next`, read from the database, so a call whose consumer failed
-    (and so handled 0 rows) is not mistaken for an idle queue.
+    The same conditions as `claim_next` and `recover_expired`, read from the database, so a call
+    whose consumer failed (and so handled 0 rows) is not mistaken for an idle queue. A
+    `processing` row whose lease has expired is due: the next call takes it back. One whose lease
+    still runs belongs to another process (a worker on this database, or a call that died).
     """
     column = "event_type" if queue == Queue.OUTBOX else "kind"
     scope = _implemented(queue, kind)
     with get_engine().connect() as conn:
         due = conn.execute(
             text(
-                f"SELECT count(*) FROM {queue} WHERE status IN ('pending', 'retry_pending')"
-                f" AND {_due(queue)} <= :now AND {scope}"
+                f"SELECT count(*) FROM {queue} WHERE {scope} AND ("
+                f"(status IN ('pending', 'retry_pending') AND {_due(queue)} <= :now)"
+                " OR (status = 'processing' AND locked_until <= :now))"
             ),
             {"now": at, "kind": kind},
         ).scalar_one()
@@ -105,16 +109,30 @@ def _rows(queue: Queue, kind: str | None, at: datetime) -> tuple[int, list[str]]
             ),
             {"kind": kind},
         ).all()
-    # Event type, row id, status and the error class only: no payload, so no personal data.
-    return int(due), [
-        f"{name} {row_id} {status} ({error})" for name, row_id, status, error in broken
-    ]
+        held = conn.execute(
+            text(
+                f"SELECT {column}, id, locked_until FROM {queue} WHERE status = 'processing'"
+                f" AND locked_until > :now AND {scope} ORDER BY {column}, id"
+            ),
+            {"now": at, "kind": kind},
+        ).all()
+    # Event type, row id, status, the error class and the lease only: no payload, so no personal
+    # data.
+    return (
+        int(due),
+        [f"{name} {row_id} {status} ({error})" for name, row_id, status, error in broken],
+        [
+            f"{name} {row_id} processing (lease until {until:%Y-%m-%d %H:%M:%S%z})"
+            for name, row_id, until in held
+        ],
+    )
 
 
 def drain_fully(
     step: Callable[[], int], queue: Queue, kind: str | None = None, at: datetime | None = None
 ) -> int:
-    """Call `step` until no row it handles is due; fail on a failed or retrying row.
+    """Call `step` until no row it handles is due; fail on a failed or retrying row, and on a row
+    still processing when nothing else is due.
 
     `step` returns the rows it handled successfully, so 0 also follows a call whose consumer
     failed; the database says whether the queue is really idle (as `drain_until_idle` in
@@ -123,10 +141,12 @@ def drain_fully(
     total = 0
     for _ in range(MAX_OUTBOX_PASSES):
         total += step()
-        due, broken = _rows(queue, kind, at or datetime.now(UTC))
+        due, broken, held = _rows(queue, kind, at or datetime.now(UTC))
         if broken:
             raise SystemExit(f"{queue} rows failed or wait to retry: " + "; ".join(broken))
         if due == 0:
+            if held:
+                raise SystemExit(f"{queue} rows still processing: " + "; ".join(held))
             return total
     raise SystemExit(
         f"{due} {queue} rows still due after {MAX_OUTBOX_PASSES} dispatch calls ({total} handled):"
