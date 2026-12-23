@@ -207,8 +207,7 @@ function activity(world: World) {
     ends_at: "2026-12-20T12:00:00Z",
     min_players: 4,
     max_players: 8,
-    skill_min: 2,
-    skill_max: 4,
+    level: "all_levels",
     fee_minor_units: 1200,
     currency: "MYR",
     waitlist_capacity: 4,
@@ -582,6 +581,10 @@ test.describe("English", () => {
       messages: longer(60),
     });
     await mock(page, world);
+    // Review screenshots: NOT_SENT_SCREENSHOTS names a folder, NOT_SENT_WIDTH the page width.
+    const shots = process.env.NOT_SENT_SCREENSHOTS;
+    const width = Number(process.env.NOT_SENT_WIDTH) || 0;
+    if (width) await page.setViewportSize({ width, height: 900 });
     await page.goto("/chat/Chat1abcde");
     const log = page.getByRole("log");
     await expect(log.getByText("Message 60", { exact: true })).toBeVisible();
@@ -624,6 +627,11 @@ test.describe("English", () => {
     expect(Math.abs((await top()) - place)).toBeLessThan(2);
     for (const line of await page.getByText("Not sent", { exact: true }).all())
       await expect(line).not.toBeInViewport();
+    if (shots)
+      await page.screenshot({
+        path: `${shots}/${width || "default"}-chat-not-sent.png`,
+        animations: "disabled",
+      });
 
     // Keyboard: the button takes the viewer to the message and onto its Retry.
     await jump.focus();

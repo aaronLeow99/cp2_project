@@ -101,6 +101,7 @@ export async function publish(
 export async function join(page: Page, item: Activity) {
   const seat = await post<Schemas["RsvpView"]>(page, `/activities/${item.id}/rsvps`, {
     version: item.version,
+    level: "beginner", // Sports asks a level (PR 6)
   });
   expect(seat.status).toBe("confirmed");
 }

@@ -53,6 +53,12 @@
     "venueChanged": "场地已更改，请查看活动页。",
     "gearRenamed": "{{from}} 已改名为 {{to}}。",
     "gearRenamedUnknown": "一件共享装备已更名。",
+    "levelChanged": {
+      "all_levels": "主办人把活动水平改为不限水平。",
+      "beginner": "主办人把活动水平改为初级。",
+      "intermediate": "主办人把活动水平改为中级。",
+      "advanced": "主办人把活动水平改为高级。"
+    },
     "other": "群聊有更新。"
   },
   "panel": {

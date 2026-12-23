@@ -5,6 +5,7 @@ import { AppError } from "../../lib/errors";
 import { useSession } from "../auth/api";
 import { isCurrentAccount, privateKey } from "../auth/session-cache";
 import type { TranslationKey } from "../../lib/i18n";
+import type { RsvpLevel } from "../activities/activity-facts";
 
 export type MyRsvp = Schemas["PersonalRsvp"];
 export type RsvpView = Schemas["RsvpView"];
@@ -114,6 +115,7 @@ export interface JoinAttribution {
 /**
  * Joins the activity, or its waitlist when it is full (the server decides). `version` is the
  * activity's; `key` is the attempt's idempotency key, reused only to retry the same attempt.
+ * `level` is the participant's own, sent only where the category asks for one (ADR 0026).
  */
 export function joinActivity(
   activityId: string,
@@ -121,6 +123,7 @@ export function joinActivity(
   key: string,
   attribution: JoinAttribution,
   invitation?: { token: string; checkSession: () => boolean },
+  level?: RsvpLevel | null,
 ): Promise<RsvpView> {
   return browserMutation((headers) => {
     if (invitation && !invitation.checkSession()) throw new RsvpFailure("errors:rsvp.denied");
@@ -134,6 +137,7 @@ export function joinActivity(
             source: attribution.source,
             impression_id: attribution.impressionId ?? null,
             invite_token: invitation?.token,
+            ...(level ? { level } : {}),
           },
         }),
       "errors:rsvp.joinUnavailable",
@@ -149,6 +153,19 @@ export function acceptOffer(rsvpId: string, version: number, key: string): Promi
         headers,
         params: { path: { rsvp_id: rsvpId }, header: { "Idempotency-Key": key } },
         body: { version },
+      }),
+    ),
+  );
+}
+
+/** Changes the participant's own level until the start; the host is not told (ADR 0026). */
+export function changeLevel(rsvpId: string, level: RsvpLevel): Promise<RsvpView> {
+  return browserMutation((headers) =>
+    send(() =>
+      api.PUT("/api/v1/rsvps/{rsvp_id}/level", {
+        headers,
+        params: { path: { rsvp_id: rsvpId } },
+        body: { level },
       }),
     ),
   );

@@ -217,7 +217,6 @@ export function CreatePage({
           }}
         >
           <IdeaAndPlace
-            compactSkillRange
             form={form}
             categories={categories.data ?? []}
             regions={regions.data ?? []}

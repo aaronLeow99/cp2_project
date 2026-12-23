@@ -90,8 +90,7 @@ function activity({ member = false, ...overrides }: Overrides = {}) {
     waitlist_capacity: 4,
     fee_minor_units: 1200,
     currency: "MYR",
-    skill_min: 2,
-    skill_max: 4,
+    level: "intermediate",
     status: "published",
     version: 1,
     cancelled_at: null,
@@ -112,11 +111,14 @@ function activity({ member = false, ...overrides }: Overrides = {}) {
   };
 }
 
-function backend({ body = activity() as unknown, status = 200 } = {}) {
+/** `asksLevel`: the category asks a joiner for their level (off by default, so joins are direct). */
+function backend({ body = activity() as unknown, status = 200, asksLevel = false } = {}) {
   const calls = { activity: 0, rsvpQueries: [] as URL[] };
   server.use(
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
-    http.get("*/api/v1/categories", () => HttpResponse.json({ items: [badminton] })),
+    http.get("*/api/v1/categories", () =>
+      HttpResponse.json({ items: [{ ...badminton, asks_level: asksLevel }] }),
+    ),
     http.get("*/api/v1/activities/:reference", () => {
       calls.activity += 1;
       return HttpResponse.json(body as object, { status });
@@ -169,7 +171,7 @@ describe("ActivityRoute", () => {
     expect(
       within(facts).getByText("The address is shown once you have a place."),
     ).toBeInTheDocument();
-    expect(within(facts).getByText("Levels 2 to 4")).toBeInTheDocument();
+    expect(within(facts).getByText("Intermediate")).toBeInTheDocument();
     expect(screen.queryByText(ADDRESS)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Open in Maps/ })).not.toBeInTheDocument();
 
@@ -332,7 +334,7 @@ describe("ActivityRoute", () => {
 
   it("shows a free activity with no fee and all levels", async () => {
     backend({
-      body: activity({ fee_minor_units: 0, waitlist_capacity: 0, skill_min: 1, skill_max: 5 }),
+      body: activity({ fee_minor_units: 0, waitlist_capacity: 0, level: "all_levels" }),
     });
     renderPage();
     expect(await screen.findByText("No participation fee.")).toBeInTheDocument();
@@ -443,6 +445,7 @@ function rsvpBackend(answers: { status: number; body: unknown }[]) {
     http.post("*/api/v1/activities/:id/rsvps", reply),
     http.post("*/api/v1/rsvps/:id/accept", reply),
     http.post("*/api/v1/rsvps/:id/cancel", reply),
+    http.put("*/api/v1/rsvps/:id/level", reply),
   );
   return sent;
 }
@@ -564,6 +567,12 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     ["EMAIL_NOT_VERIFIED", 403, "Verify your email before joining."],
     ["STALE_ACTIVITY_VERSION", 409, "This activity just changed. Check the details and try again."],
     ["PERMISSION_DENIED", 403, "You can't do that for this activity."],
+    ["LEVEL_REQUIRED", 422, "Choose your level to join."],
+    [
+      "LEVEL_NOT_ASKED",
+      422,
+      "This activity does not ask for a level. Check the page and try again.",
+    ],
     ["SOMETHING_NEW", 409, "Something went wrong. Try again."],
   ])("shows %s as its own alert toast, without moving focus", async (code, status, text) => {
     const user = userEvent.setup();
@@ -743,10 +752,193 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     expect(screen.queryByRole("button", { name: /Join/ })).not.toBeInTheDocument();
   });
 
-  it("explains a level outside the range", async () => {
-    backend({ body: activity({ viewer: viewer("visitor", [], null, { join_blocked: "level" }) }) });
-    renderPage();
-    expect(await screen.findByText("This activity is for a different level")).toBeInTheDocument();
+  describe("levels (PR 6)", () => {
+    const visitor = (last_level: string | null) => ({
+      ...viewer("visitor", ["join"]),
+      last_level,
+    });
+    const member = (level: string | null, status = "confirmed") => {
+      const base = viewer(status === "confirmed" ? "member" : "waitlisted", ["leave"], status);
+      return { ...base, rsvp: { ...base.rsvp!, level } };
+    };
+    const dialog = () => screen.findByRole("dialog");
+
+    it("asks the level before joining, pre-filled with the last one, and sends it", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ viewer: visitor("beginner") }) });
+      const sent = rsvpBackend([booked("confirmed")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Join activity" }));
+      const box = await dialog();
+      expect(within(box).getByRole("heading", { name: "Your level" })).toBeInTheDocument();
+      expect(within(box).getByText("This activity: Intermediate")).toBeInTheDocument();
+      expect(within(box).getByRole("radio", { name: "Beginner" })).toBeChecked();
+      // A different level is noted, never blocking.
+      expect(
+        within(box).getByText(
+          "The host set this activity to Intermediate. A different level is fine: you can still take part.",
+        ),
+      ).toBeInTheDocument();
+      expect(sent).toEqual([]);
+      await user.click(within(box).getByRole("radio", { name: "Intermediate" }));
+      expect(within(box).queryByText(/A different level is fine/)).not.toBeInTheDocument();
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+      await toast("status", "You're in. See you there.");
+      expect(sent[0]?.body).toEqual({
+        version: 1,
+        source: "other",
+        impression_id: null,
+        level: "intermediate",
+      });
+    });
+
+    it("asks for a choice when nothing is pre-filled and lets a different level join", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ viewer: visitor(null) }) });
+      const sent = rsvpBackend([booked("confirmed")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Join activity" }));
+      const box = await dialog();
+      for (const name of ["Beginner", "Intermediate", "Advanced"]) {
+        expect(within(box).getByRole("radio", { name })).not.toBeChecked();
+      }
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+      expect(await within(box).findByRole("alert")).toHaveTextContent(
+        "Choose your level to continue.",
+      );
+      expect(sent).toEqual([]);
+      await user.click(within(box).getByRole("radio", { name: "Advanced" }));
+      expect(within(box).getByText(/A different level is fine/)).toBeInTheDocument();
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+      await toast("status", "You're in. See you there.");
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.body).toMatchObject({ level: "advanced" });
+    });
+
+    it("cancelling sends nothing and returns focus to Join", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ viewer: visitor("beginner") }) });
+      const sent = rsvpBackend([booked("confirmed")]);
+      renderPage();
+
+      const join = await screen.findByRole("button", { name: "Join activity" });
+      await user.click(join);
+      await user.click(within(await dialog()).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(join).toHaveFocus();
+      expect(sent).toEqual([]);
+    });
+
+    it("asks the level before the waitlist too, with the waitlist button", async () => {
+      const user = userEvent.setup();
+      backend({
+        asksLevel: true,
+        body: activity({
+          confirmed_count: 8,
+          viewer: { ...viewer("visitor", ["join_waitlist"]), last_level: "advanced" },
+        }),
+      });
+      const sent = rsvpBackend([booked("waitlisted")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Join waitlist" }));
+      await user.click(within(await dialog()).getByRole("button", { name: "Join waitlist" }));
+      await toast("status", "You're on the waitlist.");
+      expect(sent[0]?.body).toMatchObject({ level: "advanced" });
+    });
+
+    it("starts a new attempt once when the key was used with another level", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ viewer: visitor("beginner") }) });
+      const sent = rsvpBackend([failure(409, "IDEMPOTENCY_CONFLICT"), booked("confirmed")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Join activity" }));
+      await user.click(within(await dialog()).getByRole("button", { name: "Join activity" }));
+      await toast("status", "You're in. See you there.");
+      expect(sent).toHaveLength(2);
+      expect(sent[1]?.key).not.toBe(sent[0]?.key);
+      expect(sent[1]?.body).toMatchObject({ level: "beginner" });
+    });
+
+    it("shows a member their level and saves a change", async () => {
+      const user = userEvent.setup();
+      const calls = backend({
+        asksLevel: true,
+        body: activity({ member: true, viewer: member("beginner") }),
+      });
+      const sent = rsvpBackend([{ status: 200, body: { ...booked("confirmed").body } }]);
+      renderPage();
+
+      expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+      const change = screen.getByRole("button", { name: "Change level" });
+      await user.click(change);
+      const box = await dialog();
+      expect(within(box).getByRole("heading", { name: "Change your level" })).toBeInTheDocument();
+      expect(within(box).getByRole("radio", { name: "Beginner" })).toBeChecked();
+      await user.click(within(box).getByRole("radio", { name: "Advanced" }));
+      await user.click(within(box).getByRole("button", { name: "Save level" }));
+      await toast("status", "Your level is saved.");
+      expect(sent).toEqual([
+        {
+          path: "/api/v1/rsvps/fixture-rsvp/level",
+          body: { level: "advanced" },
+          key: null,
+          csrf: CSRF,
+        },
+      ]);
+      await waitFor(() => expect(calls.activity).toBe(2));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(change).toHaveFocus();
+    });
+
+    it("shows a failed level change as an alert and keeps the dialog", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ member: true, viewer: member("beginner") }) });
+      rsvpBackend([failure(409, "RSVP_INVALID_TRANSITION")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Change level" }));
+      const box = await dialog();
+      await user.click(within(box).getByRole("button", { name: "Save level" }));
+      await screen.findByText(/./, { selector: '[role="alert"] p' });
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("reads Not set for an RSVP from before levels, also on the waitlist", async () => {
+      backend({
+        asksLevel: true,
+        body: activity({ viewer: member(null, "waitlisted") }),
+      });
+      renderPage();
+      expect(await screen.findByText("Your level: Not set")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change level" })).toBeInTheDocument();
+    });
+
+    it("shows no level and no change once the activity has started", async () => {
+      backend({
+        asksLevel: true,
+        body: activity({
+          member: true,
+          starts_at: "2000-01-01T12:00:00Z",
+          ends_at: "2099-12-19T14:00:00Z",
+          viewer: member("beginner"),
+        }),
+      });
+      renderPage();
+      expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Change level" })).not.toBeInTheDocument();
+    });
+
+    it("asks nothing where the category does not ask, and shows no level line", async () => {
+      backend({ body: activity({ member: true, viewer: member("beginner") }) });
+      renderPage();
+      expect(await screen.findByRole("button", { name: /Leave/ })).toBeInTheDocument();
+      expect(screen.queryByText(/Your level/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Change level" })).not.toBeInTheDocument();
+    });
   });
 
   it("shows the bar in Chinese and Malay", async () => {

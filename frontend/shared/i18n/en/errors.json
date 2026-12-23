@@ -44,8 +44,7 @@
     "newPassword": "This password is too short.",
     "username": "Use 3 to 20 lowercase letters, digits or underscores.",
     "area": "Choose your area.",
-    "interests": "Choose 1 to 5 activities.",
-    "skill": "Choose your level."
+    "interests": "Choose 1 to 5 activities."
   },
   "onboarding": {
     "usernameTaken": "This username is not available. Try another.",
@@ -73,6 +72,9 @@
     "changed": "Your place changed. Check the page and try again.",
     "stale": "This activity just changed. Check the details and try again.",
     "denied": "You can't do that for this activity.",
+    "levelRequired": "Choose your level to join.",
+    "levelNotAsked": "This activity does not ask for a level. Check the page and try again.",
+    "levelConflict": "Your level changed while joining. Try again.",
     "failed": "Something went wrong. Try again."
   },
   "explore": {

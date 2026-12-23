@@ -15,7 +15,7 @@ import { Label } from "../../../components/ui/label";
 import { notify } from "../../../components/ui/toast";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
-import type { Activity } from "../../activities/api";
+import { useCategories, type Activity } from "../../activities/api";
 import { useManagement, useRoster, type RosterEntry } from "../api";
 
 export function CancelActivity({
@@ -201,6 +201,11 @@ export function Roster({
 }) {
   const { t } = useAppTranslation();
   const roster = useRoster(account, activity.id);
+  // Levels are shown only where the category asks; the roster sends them to the host alone
+  // (INV-29). An RSVP from before levels reads "Not set".
+  const categories = useCategories();
+  const asksLevel =
+    categories.data?.find(({ id }) => id === activity.category_id)?.asks_level ?? false;
   if (roster.isPending) return <p role="status">{t("common:loading")}</p>;
   if (roster.isError)
     return <p role="alert">{t(errorKey(roster.error, "activity:manage.failed"))}</p>;
@@ -219,6 +224,13 @@ export function Roster({
                   row.is_organiser ? "activity:manage.host" : `activity:manage.rsvp.${row.status}`,
                 )}
               </p>
+              {asksLevel && !row.is_organiser && (
+                <p className="text-sm text-text-muted">
+                  {t("activity:manage.levelOf", {
+                    level: t(row.level ? `common:levels.${row.level}` : "common:levels.notSet"),
+                  })}
+                </p>
+              )}
             </div>
             {canRemove &&
               !row.is_organiser &&

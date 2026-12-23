@@ -35,6 +35,8 @@ const badminton = {
   asks_level: true,
   sort_order: 1,
 };
+/** Where `World.asksLevel` is off, the same category asks no level, so joins go straight through. */
+const category = (world: World) => ({ ...badminton, asks_level: world.asksLevel === true });
 const ADDRESS = "Dewan Komuniti Cheras, Jalan Cheras 9, 56100 Kuala Lumpur";
 const MAPS = "https://www.google.com/maps/search/?api=1&query=Cheras+community+hall";
 
@@ -57,6 +59,11 @@ type World = {
   answer?: { status: number; json: unknown };
   /** How the world changes once an RSVP request is answered (what the refetch then shows). */
   after?: Partial<World>;
+  /** PR 6: the category asks a joiner's level; the activity's level; the viewer's own and last. */
+  asksLevel?: boolean;
+  level?: string;
+  rsvpLevel?: string | null;
+  lastLevel?: string | null;
 };
 
 const VISITOR: World = { role: "visitor", actions: ["join"] };
@@ -79,8 +86,7 @@ function activity(world: World) {
     ends_at: "2099-12-19T14:00:00Z",
     min_players: 4,
     max_players: 8,
-    skill_min: 2,
-    skill_max: 4,
+    level: world.level ?? "all_levels",
     fee_minor_units: world.fee ?? 1200,
     currency: "MYR",
     waitlist_capacity: 4,
@@ -92,6 +98,7 @@ function activity(world: World) {
       role: world.role,
       actions: world.actions,
       join_blocked: world.joinBlocked ?? null,
+      last_level: world.lastLevel ?? null,
       rsvp: world.rsvpStatus
         ? {
             id: RSVP_ID,
@@ -100,6 +107,7 @@ function activity(world: World) {
             queued_at: "2099-12-01T00:00:00Z",
             offer_expires_at: world.offerUntil ?? null,
             position: world.position ?? null,
+            level: world.rsvpLevel ?? null,
           }
         : null,
     },
@@ -134,7 +142,7 @@ async function mockBackend(page: Page, world: World = VISITOR, { signedIn = true
   );
   await page.route("**/api/v1/regions", (route) => route.fulfill({ json: { items: regions } }));
   await page.route("**/api/v1/categories", (route) =>
-    route.fulfill({ json: { items: [badminton] } }),
+    route.fulfill({ json: { items: [category(world)] } }),
   );
   await page.route("**/api/v1/users/me/category-prefs", (route) =>
     route.fulfill({ json: { category_ids: [badminton.id], is_default: true } }),
@@ -172,6 +180,7 @@ async function mockBackend(page: Page, world: World = VISITOR, { signedIn = true
   await page.route("**/api/v1/activities/*/rsvps", rsvp);
   await page.route("**/api/v1/rsvps/*/accept", rsvp);
   await page.route("**/api/v1/rsvps/*/cancel", rsvp);
+  await page.route("**/api/v1/rsvps/*/level", rsvp);
   await page.route("**/api/v1/recommendations", (route) =>
     route.fulfill({
       json: {
@@ -747,6 +756,83 @@ test("the two offer actions wrap and the last fact still scrolls above the bar",
   await expectFinalFactAboveBar(page);
 });
 
+/** English review screenshots for PR 6, only when LEVEL_SCREENSHOTS names a folder. */
+async function levelShot(page: Page, name: string) {
+  const folder = process.env.LEVEL_SCREENSHOTS;
+  if (!folder) return;
+  const width = page.viewportSize()?.width ?? 0;
+  await page.screenshot({
+    path: path.join(folder, `${width}-${name}.png`),
+    animations: "disabled",
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`at ${width}px a level-asking category asks the level, notes a mismatch and never blocks`, async ({
+    page,
+  }) => {
+    const world: World = {
+      ...VISITOR,
+      asksLevel: true,
+      level: "intermediate",
+      lastLevel: "beginner",
+      after: { ...MEMBER, rsvpLevel: "advanced" },
+    };
+    const sent = await mockBackend(page, world);
+    await page.setViewportSize({ width, height: 900 });
+    // The card shows the activity's level as text (the gold badge comes in U1).
+    await page.goto("/");
+    const card = page
+      .getByRole("region", { name: "Picked for you" })
+      .getByRole("link", { name: /Doubles night/ });
+    await expect(card).toContainText("Intermediate");
+    await levelShot(page, "activity-card");
+    await page.goto("/a/Game1abcde");
+    await expect(page.getByText("Intermediate", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Join activity" }).click();
+    const dialog = page.getByRole("dialog", { name: "Your level" });
+    await expect(dialog.getByText("This activity: Intermediate")).toBeVisible();
+    // Pre-filled with the last level in the category; a different one is noted, not blocked.
+    await expect(dialog.getByRole("radio", { name: "Beginner" })).toBeChecked();
+    await dialog.getByRole("radio", { name: "Intermediate" }).check();
+    await expect(dialog.getByText(/A different level is fine/)).toBeHidden();
+    await levelShot(page, "join-level");
+    await dialog.getByRole("radio", { name: "Advanced" }).check();
+    await expect(
+      dialog.getByText(
+        "The host set this activity to Intermediate. A different level is fine: you can still take part.",
+      ),
+    ).toBeVisible();
+    await levelShot(page, "level-mismatch");
+    await dialog.getByRole("button", { name: "Join activity" }).click();
+    await expect(toast(page, "status", "You're in. See you there.")).toBeVisible();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toEqual({
+      version: 1,
+      source: "other",
+      impression_id: null,
+      level: "advanced",
+    });
+    await expect(bar(page).getByText("Your level: Advanced")).toBeVisible();
+
+    // Changed until the start, with no key and nothing else sent.
+    world.after = { rsvpLevel: "intermediate" };
+    await page.getByRole("button", { name: "Change level" }).click();
+    const change = page.getByRole("dialog", { name: "Change your level" });
+    await expect(change.getByRole("radio", { name: "Advanced" })).toBeChecked();
+    await change.getByRole("radio", { name: "Intermediate" }).check();
+    await change.getByRole("button", { name: "Save level" }).click();
+    await expect(toast(page, "status", "Your level is saved.")).toBeVisible();
+    expect(sent[1]).toEqual({
+      path: `/api/v1/rsvps/${RSVP_ID}/level`,
+      body: { level: "intermediate" },
+      key: null,
+    });
+    await expect(bar(page).getByText("Your level: Intermediate")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Change level" })).toBeFocused();
+  });
+}
+
 for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`the activity page has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
@@ -786,6 +872,25 @@ for (const width of [375, 390, 768, 1440]) {
       await page.reload();
       await expect(page.getByRole("button", { name: "Leave waitlist" })).toBeVisible();
       await axe();
+
+      // PR 6: a member's own level, then the change dialog with a mismatch note.
+      Object.assign(world, {
+        role: "member",
+        actions: ["leave"],
+        rsvpStatus: "confirmed",
+        position: null,
+        asksLevel: true,
+        level: "intermediate",
+        rsvpLevel: "beginner",
+      });
+      await page.reload();
+      await expect(bar(page).getByText("Your level: Beginner")).toBeVisible();
+      await axe();
+      await page.getByRole("button", { name: "Change level" }).click();
+      await expect(page.getByRole("dialog", { name: "Change your level" })).toBeVisible();
+      await expect(page.getByText(/A different level is fine/)).toBeVisible();
+      await axe();
+      Object.assign(world, { asksLevel: false, level: "all_levels", rsvpLevel: null });
 
       // The host: a bar with no buttons.
       Object.assign(world, { role: "host", actions: ["manage"], rsvpStatus: "confirmed" });

@@ -14,5 +14,12 @@
   "notifications": "通知",
   "loadMore": "加载更多",
   "loadingMore": "正在加载更多…",
-  "checkingSession": "正在检查登录状态…"
+  "checkingSession": "正在检查登录状态…",
+  "levels": {
+    "all_levels": "不限水平",
+    "beginner": "初级",
+    "intermediate": "中级",
+    "advanced": "高级",
+    "notSet": "未填写"
+  }
 }

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
 
 /*
@@ -112,6 +113,14 @@ async function fill(page: Page) {
   await page.getByLabel("Address").fill("1 Jalan SS2");
 }
 
+/** English review screenshots for PR 6, only when LEVEL_SCREENSHOTS names a folder. */
+async function levelShot(page: Page, name: string) {
+  const folder = process.env.LEVEL_SCREENSHOTS;
+  if (!folder) return;
+  const width = page.viewportSize()?.width ?? 0;
+  await page.screenshot({ path: join(folder, `${width}-${name}.png`), animations: "disabled" });
+}
+
 test("one action creates the draft and publishes it, then opens the activity", async ({ page }) => {
   const calls = await mockBackend(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -121,10 +130,17 @@ test("one action creates the draft and publishes it, then opens the activity", a
   const preview = page.getByRole("complementary", { name: "How people will see it" });
   await expect(preview.getByRole("heading", { name: "Friday doubles" })).toBeVisible();
   await expect(preview.getByText("1/10 joined")).toBeVisible();
+  // One activity level in every category, All levels by default (PR 6).
+  const level = page.getByLabel("Activity level");
+  await expect(level).toHaveValue("all_levels");
+  await expect(preview.getByText("All levels")).toBeVisible();
+  await level.selectOption("intermediate");
+  await expect(preview.getByText("Intermediate")).toBeVisible();
 
   await page.getByRole("button", { name: "Review activity" }).click();
   const review = page.getByRole("dialog", { name: "Check before you publish" });
   await expect(review.getByText("Court One, 1 Jalan SS2, Petaling Jaya")).toBeVisible();
+  await expect(review.getByText("Intermediate")).toBeVisible();
   await review.getByRole("button", { name: "Publish activity" }).click();
 
   await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
@@ -135,7 +151,9 @@ test("one action creates the draft and publishes it, then opens the activity", a
     ends_at: "2030-01-10T14:00:00.000Z",
     venue_id: "venue-new",
     visibility: "public",
+    level: "intermediate",
   });
+  expect(calls.creates[0]).not.toHaveProperty("skill_min");
   expect(calls.publishes).toEqual([{ version: 1, host_plays: true }]);
 });
 
@@ -286,6 +304,12 @@ for (const width of [375, 390, 768, 1440]) {
         await expect(page.getByRole("dialog", { name: "How people will see it" })).toBeVisible();
         await check();
         await page.keyboard.press("Escape");
+      }
+      if (scheme === "light" && (width === 390 || width === 1440)) {
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await page.getByLabel("Activity level").selectOption("beginner");
+        await page.getByLabel("Activity level").scrollIntoViewIfNeeded();
+        await levelShot(page, "create-level");
       }
       await page.getByRole("button", { name: "Review activity" }).click();
       await expect(page.getByRole("dialog", { name: "Check before you publish" })).toBeVisible();

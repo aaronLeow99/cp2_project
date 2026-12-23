@@ -167,6 +167,19 @@ describe("noticeText", () => {
     );
   });
 
+  it("names the activity's new level, and reads an unknown level as a generic update", () => {
+    for (const level of ["all_levels", "beginner", "intermediate", "advanced"]) {
+      expect(
+        noticeText(notice("1", "level_changed", "2026-12-18T00:00:00Z", { level }), "en"),
+      ).toEqual({ key: `chat:notice.levelChanged.${level}`, values: {} });
+    }
+    for (const params of [{ level: "expert" }, {}] as Record<string, string>[]) {
+      expect(
+        noticeText(notice("1", "level_changed", "2026-12-18T00:00:00Z", params), "en").key,
+      ).toBe("chat:notice.other");
+    }
+  });
+
   it("reads an unknown code as a generic update", () => {
     expect(noticeText(notice("1", "teams_ready", "2026-12-18T00:00:00Z"), "en").key).toBe(
       "chat:notice.other",

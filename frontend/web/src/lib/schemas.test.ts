@@ -108,12 +108,12 @@ describe("shared form schemas", () => {
     ).toBe(true);
   });
 
-  it("checks onboarding: username, area and 1 to 5 interests with a chosen level", () => {
+  it("checks onboarding: username, area and 1 to 5 interests", () => {
     const valid = {
       username: " Aaron_1 ",
       state_id: "state",
       home_area_id: "area",
-      interests: [{ category_id: "futsal", self_skill: 3 }],
+      interests: [{ category_id: "futsal" }],
     };
     expect(onboardingSchema.parse(valid).username).toBe("aaron_1");
     for (const name of ["ab", "a".repeat(21), "bad-name", "bad name"]) {
@@ -124,7 +124,7 @@ describe("shared form schemas", () => {
     expect(errors(onboardingSchema.safeParse({ ...valid, home_area_id: "" }))).toEqual({
       home_area_id: schemaMessages.area,
     });
-    const interest = (id: string) => ({ category_id: id, self_skill: 2 });
+    const interest = (id: string) => ({ category_id: id });
     for (const interests of [
       [],
       ["a", "b", "c", "d", "e", "f"].map(interest),
@@ -133,14 +133,6 @@ describe("shared form schemas", () => {
       expect(errors(onboardingSchema.safeParse({ ...valid, interests }))).toEqual({
         interests: schemaMessages.interests,
       });
-    }
-    // No level preselected: a missing or out-of-range level is an error.
-    for (const self_skill of [undefined, 0, 6, 2.5]) {
-      expect(
-        errors(
-          onboardingSchema.safeParse({ ...valid, interests: [{ category_id: "a", self_skill }] }),
-        ),
-      ).toEqual({ "interests.0.self_skill": schemaMessages.skill });
     }
   });
 });

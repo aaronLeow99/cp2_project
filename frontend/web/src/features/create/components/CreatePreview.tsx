@@ -69,7 +69,13 @@ export function CreatePreview({
           {values.title.trim() || t("activity:create.title")}
         </h3>
         <div className="text-sm text-text-muted">
-          {[times ? formatDay(times.starts_at, locale) : "", areaName].filter(Boolean).join(" · ")}
+          <div>
+            {[times ? formatDay(times.starts_at, locale) : "", areaName]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+          {/* As on the card: the level as text until the U1 LevelBadge. */}
+          <div>{t(`common:levels.${values.level}`)}</div>
         </div>
       </div>
     </div>
@@ -110,10 +116,7 @@ export function CreateSummary({
         waitlist: values.waitlist,
       }),
     ],
-    [
-      t("activity:create.summary.level"),
-      t("activity:create.summary.levelValue", { min: values.skill_min, max: values.skill_max }),
-    ],
+    [t("activity:create.summary.level"), t(`common:levels.${values.level}`)],
     [t("activity:create.summary.price"), note ? `${price} · ${note}` : price],
     [
       t("activity:create.summary.you"),

@@ -53,6 +53,12 @@
     "venueChanged": "The venue changed. Check the activity page.",
     "gearRenamed": "{{from}} was renamed to {{to}}.",
     "gearRenamedUnknown": "A shared item was renamed.",
+    "levelChanged": {
+      "all_levels": "The host changed the level to All levels.",
+      "beginner": "The host changed the level to Beginner.",
+      "intermediate": "The host changed the level to Intermediate.",
+      "advanced": "The host changed the level to Advanced."
+    },
     "other": "The group was updated."
   },
   "panel": {

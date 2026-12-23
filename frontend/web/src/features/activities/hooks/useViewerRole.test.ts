@@ -21,12 +21,19 @@ describe("viewerOf", () => {
       actions: ["manage"],
       joinBlocked: null,
       rsvp: rsvp("confirmed"),
+      lastLevel: null,
     });
     expect(
       viewerOf({
-        viewer: { role: "visitor", actions: [], join_blocked: "level", rsvp: null },
+        viewer: {
+          role: "visitor",
+          actions: [],
+          join_blocked: "full",
+          rsvp: null,
+          last_level: "intermediate",
+        },
       }),
-    ).toMatchObject({ role: { kind: "visitor" }, actions: [], joinBlocked: "level" });
+    ).toMatchObject({ joinBlocked: "full", lastLevel: "intermediate" });
   });
 
   it("an offer carries its deadline from the RSVP", () => {
@@ -47,6 +54,7 @@ describe("viewerOf", () => {
       actions: [],
       joinBlocked: null,
       rsvp: null,
+      lastLevel: null,
     });
   });
 });
