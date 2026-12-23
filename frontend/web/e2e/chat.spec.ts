@@ -128,6 +128,8 @@ interface World {
   sendStatus: number[];
   /** While set, the server holds each send until this settles; the test settles it. */
   sendHold: Promise<void> | null;
+  /** One hold per send, in order, before `sendHold`: answers the sends one at a time. */
+  sendHolds: Promise<void>[];
   /** How long the server takes to answer a history request, in milliseconds. */
   historyDelayMs: number;
   sends: { body: string; client: string }[];
@@ -163,6 +165,7 @@ function newWorld(over: Partial<World> = {}): World {
     mutedUntil: null,
     sendStatus: [],
     sendHold: null,
+    sendHolds: [],
     historyDelayMs: 0,
     sends: [],
     reads: [],
@@ -364,7 +367,8 @@ async function mock(page: Page, world: World) {
       const body = request.postDataJSON() as { body: string; client_message_id: string };
       world.sends.push({ body: body.body, client: body.client_message_id });
       const status = world.sendStatus.shift() ?? 201;
-      if (world.sendHold) await world.sendHold;
+      const hold = world.sendHolds.shift() ?? world.sendHold;
+      if (hold) await hold;
       if (status !== 201)
         return route.fulfill({ status, json: { error: { code: "X", message: "x" } } });
       const message = text(VIEWER, "Ada Lovelace", false, body.body, "2026-12-12T05:00:00Z");
@@ -655,6 +659,61 @@ test.describe("English", () => {
     await scrollUp();
     await expect(page.getByRole("button", { name: /not sent/ })).toHaveCount(0);
     expect(world.sends).toHaveLength(4);
+  });
+
+  test("one send works and one fails while scrolled up: the place stays, the jump says 1", async ({
+    page,
+  }) => {
+    const answers: (() => void)[] = [];
+    const world = newWorld({
+      sendStatus: [201, 500],
+      sendHolds: [0, 1].map(() => new Promise<void>((done) => answers.push(done))),
+      messages: longer(60),
+    });
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    const log = page.getByRole("log");
+    await expect(log.getByText("Message 60", { exact: true })).toBeVisible();
+    const box = page.getByRole("textbox", { name: "Message" });
+    for (const body of ["first try", "second try"]) {
+      await box.fill(body);
+      await box.press("Enter");
+    }
+    await expect(page.getByText("Sending…")).toHaveCount(2);
+    const scroller = page.locator("[data-virtuoso-scroller]");
+    const top = () => scroller.evaluate((element) => Math.round(element.scrollTop));
+    const fromBottom = () =>
+      scroller.evaluate((element) =>
+        Math.round(element.scrollHeight - element.scrollTop - element.clientHeight),
+      );
+    await log.hover();
+    for (let step = 0; step < 40 && (await fromBottom()) < 1000; step += 1) {
+      await page.mouse.wheel(0, -400);
+      await page.waitForTimeout(50);
+    }
+    await expect.poll(fromBottom).toBeGreaterThan(1000);
+    await expect
+      .poll(async () => {
+        const before = await top();
+        await page.waitForTimeout(150);
+        return (await top()) === before;
+      })
+      .toBe(true);
+    const place = await top();
+
+    // The first send works: the viewer is not pulled down.
+    answers[0]?.();
+    await expect.poll(() => world.messages.length).toBe(61);
+    await page.waitForTimeout(400);
+    expect(Math.abs((await top()) - place)).toBeLessThan(2);
+    // The second fails: still not pulled down, and the jump counts the one left.
+    answers[1]?.();
+    await expect(page.getByRole("button", { name: "1 message not sent" })).toBeVisible();
+    await page.waitForTimeout(400);
+    expect(Math.abs((await top()) - place)).toBeLessThan(2);
+    for (const line of await page.getByText("Not sent", { exact: true }).all())
+      await expect(line).not.toBeInViewport();
+    expect(world.sends).toHaveLength(2);
   });
 
   test("the rate limit shows the retry message", async ({ page }) => {

@@ -50,44 +50,59 @@ export function ChatRoom({ slug }: { slug: string }) {
       room.history.error instanceof Error &&
       room.history.error.message === "chat:room.gone");
 
-  // The viewer's own newest message stays in view: a send scrolls the list down even when they had
-  // scrolled up, and the list scrolls down again each time its rows are measured (a send can come
-  // before the list has settled, and the first scroll then stops short) until the viewer scrolls.
-  const pinned = useRef(false);
-  // The same, for rendering: the jump button below shows only once the viewer has scrolled away.
+  // Following: the viewer's own newest message stays in view. Only a new message of their own (or
+  // the jump below) starts it: the list scrolls down even when they had scrolled up, and again each
+  // time its rows are measured (a send can come before the list has settled, and the first scroll
+  // then stops short). The viewer's own scrolling ends it. A send that works or fails, a retry
+  // that finishes and a new measurement never move a viewer who is not following (#81 review).
+  // One state, kept in a ref for the list's callbacks and in state for the jump button.
+  const followingNow = useRef(false);
   const [following, setFollowing] = useState(false);
-  const pin = useCallback((on: boolean) => {
-    pinned.current = on;
+  const follow = useCallback((on: boolean) => {
+    followingNow.current = on;
     setFollowing(on);
   }, []);
   const atBottomNow = useRef(true);
   const toEnd = useCallback(() => {
     list.current?.scrollToIndex({ index: "LAST", align: "end", behavior: "auto" });
   }, []);
-  const ownCount = room.pending.length;
+  // Each pending message's client ID once seen: a new one is a new message of the viewer's own
+  // (send has started following); a retry keeps its ID, and a send that works leaves the list.
+  const seen = useRef(new Set<string>());
   useEffect(() => {
-    if (ownCount === 0) return;
-    pinned.current = true;
-    toEnd();
-  }, [ownCount, toEnd]);
+    let added = false;
+    for (const entry of room.pending) {
+      if (seen.current.has(entry.clientId)) continue;
+      seen.current.add(entry.clientId);
+      added = true;
+    }
+    if (added && followingNow.current) toEnd();
+  }, [room.pending, toEnd]);
   // A failed send adds a "Not sent" line under the message: a viewer at the bottom sees it; a viewer
   // who has scrolled up keeps their place and gets the button below instead.
   const failedCount = room.pending.filter((entry) => entry.status === "failed").length;
-  useEffect(() => {
-    if (failedCount > 0 && (pinned.current || atBottomNow.current)) {
-      pinned.current = true;
-      toEnd();
-    }
-  }, [failedCount, toEnd]);
+  const showNotSent = useCallback(() => {
+    if (!followingNow.current && !atBottomNow.current) return;
+    follow(true);
+    toEnd();
+  }, [follow, toEnd]);
   const onBottom = useCallback((bottom: boolean) => {
     atBottomNow.current = bottom;
     setAtBottom(bottom);
   }, []);
-  // Only the viewer's own scrolling ends the pin; scrolls the list makes itself do not.
+  // The jump's wait for its Retry to render, cancelled when the viewer scrolls or leaves.
+  const focusTimer = useRef<number | undefined>(undefined);
+  const stopFocus = useCallback(() => {
+    window.clearTimeout(focusTimer.current);
+    focusTimer.current = undefined;
+  }, []);
+  useEffect(() => stopFocus, [slug, stopFocus]);
+  // Only the viewer's own scrolling ends following; scrolls the list makes itself do not.
   const scroller = useRef<HTMLElement | null>(null);
   const unpin = useCallback(() => {
-    if (pinned.current) pin(false);
-  }, [pin]);
+    stopFocus();
+    if (followingNow.current) follow(false);
+  }, [follow, stopFocus]);
   const setScroller = useCallback(
     (element: HTMLElement | Window | null) => {
       const previous = scroller.current;
@@ -102,26 +117,31 @@ export function ChatRoom({ slug }: { slug: string }) {
     [unpin],
   );
   const jumpToNotSent = useCallback(() => {
-    pin(true);
+    follow(true);
     toEnd();
     // The row renders once it is in view; then the keyboard lands on its Retry.
+    stopFocus();
     let tries = 0;
     const focusRetry = () => {
       const button = scroller.current?.querySelector<HTMLElement>("[data-not-sent-retry]");
-      if (button) button.focus();
-      else if ((tries += 1) < 20) window.setTimeout(focusRetry, 50);
+      if (button) {
+        focusTimer.current = undefined;
+        button.focus();
+      } else if ((tries += 1) < 20) focusTimer.current = window.setTimeout(focusRetry, 50);
+      else focusTimer.current = undefined;
     };
-    window.setTimeout(focusRetry, 50);
-  }, [pin, toEnd]);
+    focusTimer.current = window.setTimeout(focusRetry, 50);
+  }, [follow, stopFocus, toEnd]);
 
   const send = useCallback(
     (body: string) => {
-      pin(true);
-      room
-        .send(body)
-        .catch((cause) => notify("error", t(errorKey(cause, "errors:chat.sendFailed"))));
+      follow(true);
+      room.send(body).catch((cause) => {
+        showNotSent();
+        notify("error", t(errorKey(cause, "errors:chat.sendFailed")));
+      });
     },
-    [pin, room, t],
+    [follow, room, showNotSent, t],
   );
   // A vote that fails is reported here, so a card only has to wait for it to finish.
   const vote = useCallback(
@@ -135,14 +155,15 @@ export function ChatRoom({ slug }: { slug: string }) {
     () => ({ readOnly: room.readOnly, onVote: vote, onExpire: () => void room.refresh() }),
     [room, vote],
   );
+  // A retry is not a new message: it leaves following as it is.
   const retry = useCallback(
     (clientId: string) => {
-      pin(true);
-      room
-        .retry(clientId)
-        .catch((cause) => notify("error", t(errorKey(cause, "errors:chat.sendFailed"))));
+      room.retry(clientId).catch((cause) => {
+        showNotSent();
+        notify("error", t(errorKey(cause, "errors:chat.sendFailed")));
+      });
     },
-    [pin, room, t],
+    [room, showNotSent, t],
   );
 
   if (gone) {
@@ -246,7 +267,7 @@ export function ChatRoom({ slug }: { slug: string }) {
                 followOutput={(bottom) => (bottom ? "smooth" : false)}
                 atBottomStateChange={onBottom}
                 totalListHeightChanged={() => {
-                  if (pinned.current) toEnd();
+                  if (followingNow.current) toEnd();
                 }}
                 atBottomThreshold={96}
                 startReached={() => {
