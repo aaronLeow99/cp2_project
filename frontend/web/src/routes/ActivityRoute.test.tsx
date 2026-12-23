@@ -6,6 +6,7 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../app/providers";
 import { sessionKeys } from "../features/auth/api";
+import { stashInvite } from "../features/invites/storage";
 import { initI18n } from "../lib/i18n";
 import { renderWithProviders } from "../test/render";
 import { server } from "../test/server";
@@ -503,6 +504,7 @@ describe("ActivityRoute actions (T-W3.02)", () => {
   });
   afterEach(() => {
     document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
+    sessionStorage.clear();
     initI18n("en");
   });
 
@@ -1147,6 +1149,113 @@ describe("ActivityRoute actions (T-W3.02)", () => {
       expect(sent).toHaveLength(2);
       expect(sent[1]?.key).toBe(sent[0]?.key);
       expect(sent[1]?.body).toMatchObject({ level: "advanced" });
+    });
+
+    /**
+     * The page opened from an invitation: the preview (`POST …/invites/redeem`) answers as a
+     * visitor, and every preview request is counted.
+     */
+    function invitation() {
+      stashInvite("Ab3dE5gH7j", "fixture-invite-token");
+      const redeems: unknown[] = [];
+      server.use(
+        http.post("*/api/v1/activities/:id/invites/redeem", async ({ request }) => {
+          redeems.push(await request.json());
+          return HttpResponse.json({
+            asks_level: true,
+            ...activity({ visibility: "invite_only", viewer: visitor("beginner") }),
+          });
+        }),
+      );
+      return redeems;
+    }
+    const preview = () => screen.queryByText("Invitation preview");
+
+    /** Join at Beginner (its answer lost), then press Join again at Advanced. */
+    async function joinTwice(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(await screen.findByRole("button", { name: "Join activity" }));
+      await user.click(within(await dialog()).getByRole("button", { name: "Join activity" }));
+      await toast("alert", "Something went wrong. Try again.");
+      await user.click(screen.getByRole("button", { name: "Join activity" }));
+      const box = await dialog();
+      await user.click(within(box).getByRole("radio", { name: "Advanced" }));
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+    }
+
+    it("leaves an invitation for the detail once a lost join is found: its level, no Join", async () => {
+      // From an invitation, the first join (Beginner) went through but its answer was lost. The
+      // retry at Advanced reuses the key and gets IDEMPOTENCY_CONFLICT: the viewer holds a place,
+      // so the page ends the preview and shows the detail's real place and level.
+      const user = userEvent.setup();
+      invitation();
+      const calls = backend({
+        asksLevel: true,
+        body: activity({ visibility: "invite_only", member: true, viewer: member("beginner") }),
+      });
+      ownRsvps([{ status: "confirmed", level: "beginner" }]);
+      const sent = rsvpBackend([lost, failure(409, "IDEMPOTENCY_CONFLICT")]);
+      renderPage();
+
+      expect(await screen.findByText("Invitation preview")).toBeInTheDocument();
+      await joinTwice(user);
+      await toast(
+        "alert",
+        "Your earlier try may have gone through. Check your place on this page before trying again.",
+      );
+      expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+      expect(preview()).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Join activity" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change level" })).toBeInTheDocument();
+      expect(calls.activity).toBeGreaterThan(0);
+      expect(sessionStorage.getItem("gatherx.pending-invite")).toBeNull();
+      expect(sent).toHaveLength(2);
+      expect(sent[1]?.key).toBe(sent[0]?.key);
+      expect(sent[1]?.body).toMatchObject({
+        level: "advanced",
+        invite_token: "fixture-invite-token",
+      });
+    });
+
+    it("keeps an invitation and reads its preview again when the conflict left no place", async () => {
+      const user = userEvent.setup();
+      const redeems = invitation();
+      const calls = backend({ asksLevel: true });
+      ownRsvps(["cancelled"]);
+      rsvpBackend([lost, failure(409, "IDEMPOTENCY_CONFLICT")]);
+      renderPage();
+
+      expect(await screen.findByText("Invitation preview")).toBeInTheDocument();
+      await joinTwice(user);
+      await toast(
+        "alert",
+        "Your earlier try may have gone through. Check your place on this page before trying again.",
+      );
+      await waitFor(() => expect(redeems.length).toBeGreaterThanOrEqual(3));
+      expect(preview()).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Join activity" })).toBeInTheDocument();
+      expect(calls.activity).toBe(0);
+      expect(sessionStorage.getItem("gatherx.pending-invite")).not.toBeNull();
+    });
+
+    it("keeps an invitation and asks to check when the place cannot be read", async () => {
+      const user = userEvent.setup();
+      invitation();
+      const calls = backend({ asksLevel: true });
+      const asked = ownRsvps([], 503);
+      rsvpBackend([lost, failure(409, "IDEMPOTENCY_CONFLICT")]);
+      renderPage();
+
+      expect(await screen.findByText("Invitation preview")).toBeInTheDocument();
+      await joinTwice(user);
+      // The conflict's own message already says to check before trying again.
+      await toast(
+        "alert",
+        "Your earlier try may have gone through. Check your place on this page before trying again.",
+      );
+      expect(asked.length).toBeGreaterThan(0);
+      expect(preview()).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Join activity" })).toBeInTheDocument();
+      expect(calls.activity).toBe(0);
     });
 
     it("shows a member their level and saves a change", async () => {

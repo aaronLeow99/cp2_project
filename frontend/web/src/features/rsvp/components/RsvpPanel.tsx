@@ -60,7 +60,13 @@ export function RsvpPanel({
     mutation,
     level: levelChange,
     refresh,
-  } = useRsvpAction(activity, viewer.rsvp, attribution, undefined, inviteToken);
+  } = useRsvpAction(
+    activity,
+    viewer.rsvp,
+    attribution,
+    undefined,
+    inviteToken ? { token: inviteToken, onPlace: () => onInviteJoined?.() } : undefined,
+  );
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [offerEnded, setOfferEnded] = useState(false);
   const [joining, setJoining] = useState(false);

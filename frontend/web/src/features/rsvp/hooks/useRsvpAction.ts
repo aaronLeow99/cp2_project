@@ -23,8 +23,8 @@ export type RsvpRequest = RsvpAction | { action: "join"; level: RsvpLevel | null
 type Activity = Pick<Schemas["ActivityView"], "id" | "version">;
 type Rsvp = Pick<Schemas["ViewerRsvp"], "id" | "version">;
 
-/** Every cached query a join, accept or leave can change: activities, lists and RSVPs. */
-const AFFECTED = [["activity"], ["activities"], ["rsvps"]] as const;
+/** Every cached query a join, accept or leave can change: activities, lists, RSVPs, invites. */
+const AFFECTED = [["activity"], ["activities"], ["rsvps"], ["invite-preview"]] as const;
 
 /** An offer the viewer can still accept: offered, and its deadline not passed on this clock. */
 function openOffer(rsvp: RsvpView) {
@@ -35,6 +35,10 @@ function openOffer(rsvp: RsvpView) {
   );
 }
 
+/** A place a join can stand as: confirmed, waitlisted or an open offer. */
+const holdsPlace = (rsvp: RsvpView) =>
+  rsvp.status === "confirmed" || rsvp.status === "waitlisted" || openOffer(rsvp);
+
 /**
  * What the server holds now, said as the action's outcome (owner, 2026-12-23). A join stands as
  * confirmed, waitlisted or an open offer; an accept only as confirmed. An offer past its deadline
@@ -42,11 +46,22 @@ function openOffer(rsvp: RsvpView) {
  */
 export function heldPlace(action: "join" | "accept", rsvp: RsvpView | null): RsvpView {
   if (rsvp?.status === "confirmed") return rsvp;
-  if (rsvp && action === "join" && (rsvp.status === "waitlisted" || openOffer(rsvp))) return rsvp;
+  if (rsvp && action === "join" && holdsPlace(rsvp)) return rsvp;
   if (rsvp?.status === "waitlisted") throw new RsvpFailure("errors:rsvp.stillWaitlisted");
   if (rsvp && openOffer(rsvp)) throw new RsvpFailure("errors:rsvp.offerOpen");
   throw new RsvpFailure("errors:rsvp.notIn");
 }
+
+/** A join refused because of what the viewer already did: their place may already exist. */
+const CONFLICTS = new Set([
+  "IDEMPOTENCY_CONFLICT",
+  "VALIDATION_FAILED",
+  "RSVP_INVALID_TRANSITION",
+  "STALE_ACTIVITY_VERSION",
+]);
+
+/** A join from an invitation (T-W5.05): `onPlace` ends the preview once the viewer holds a place. */
+export type InviteJoin = { token: string; onPlace: () => void };
 
 /**
  * Join, accept and leave for one activity page (T-W3.02). Never optimistic: the page shows the
@@ -61,14 +76,18 @@ export function heldPlace(action: "join" | "accept", rsvp: RsvpView | null): Rsv
  * - A retry with a kept key that succeeds may replay an old answer (the viewer may have left
  *   since in another tab), so the viewer's own RSVP is read before saying anything, and the
  *   answer is what it holds now (`heldPlace`); a failed read asks to check (owner, 2026-12-23).
- * - Afterwards, success or not, the activity, the lists and the viewer's RSVPs are refetched.
+ * - From an invitation, a refused join that may stem from an earlier one reads the RSVP too: a
+ *   place ends the invitation preview, so the page shows the real detail; no place, or a read
+ *   that fails, keeps it and its preview is read again with the rest (#81 review).
+ * - Afterwards, success or not, the activity, the lists, the viewer's RSVPs and an invitation
+ *   preview are refetched.
  */
 export function useRsvpAction(
   activity: Activity,
   rsvp: Rsvp | null,
   attribution: JoinAttribution,
   newKey: () => string = () => crypto.randomUUID(),
-  inviteToken?: string,
+  invite?: InviteJoin,
 ) {
   const account = useSession().data?.id;
   const queryClient = useQueryClient();
@@ -97,11 +116,26 @@ export function useRsvpAction(
     return heldPlace(action, await readPlace());
   };
 
-  const readPlace = async (code?: string) => {
+  const readPlace = async () => {
     try {
       return await readOwnRsvp(activity.id);
     } catch {
-      throw new RsvpFailure("errors:rsvp.checkPlace", code);
+      throw new RsvpFailure("errors:rsvp.checkPlace");
+    }
+  };
+
+  /** A join from an invitation that the server refused as a conflict: is there a place already? */
+  const inviteJoin = async (send: () => Promise<RsvpView>, onPlace: () => void) => {
+    try {
+      return await send();
+    } catch (cause) {
+      if (!(cause instanceof RsvpFailure) || cause.uncertain || !CONFLICTS.has(cause.code ?? ""))
+        throw cause;
+      // A failed read keeps the invitation: the conflict's own message already says to check.
+      // No place keeps it too, and its preview is read again with the rest.
+      const current = await readOwnRsvp(activity.id).catch(() => null);
+      if (current && holdsPlace(current)) onPlace();
+      throw cause;
     }
   };
 
@@ -117,22 +151,25 @@ export function useRsvpAction(
     mutationFn: (request: RsvpRequest): Promise<RsvpView> => {
       const action = typeof request === "string" ? request : request.action;
       const level = typeof request === "string" ? null : request.level;
-      if (action === "join")
-        return keyed("join", (key) =>
-          joinActivity(
-            activity.id,
-            activity.version,
-            key,
-            attribution,
-            inviteToken
-              ? {
-                  token: inviteToken,
-                  checkSession: () => isCurrentAccount(queryClient, account),
-                }
-              : undefined,
-            level,
-          ),
-        );
+      if (action === "join") {
+        const join = () =>
+          keyed("join", (key) =>
+            joinActivity(
+              activity.id,
+              activity.version,
+              key,
+              attribution,
+              invite
+                ? {
+                    token: invite.token,
+                    checkSession: () => isCurrentAccount(queryClient, account),
+                  }
+                : undefined,
+              level,
+            ),
+          );
+        return invite ? inviteJoin(join, invite.onPlace) : join();
+      }
       if (!rsvp) return Promise.reject(new RsvpFailure("errors:rsvp.changed"));
       if (action === "accept")
         return keyed("accept", (key) => acceptOffer(rsvp.id, rsvp.version, key));
