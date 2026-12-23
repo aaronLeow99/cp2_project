@@ -1496,6 +1496,126 @@ def test_chat_notice_wakeup_requires_commit(
         assert woken == [("notice-wakeup", 1, True)]
 
 
+def _waiting_for_a_lock(at_least: int) -> None:
+    """Until at least that many sessions of this database wait for a row lock (5 s at most)."""
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity "
+        "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    with get_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as observer:
+        deadline = monotonic() + 5
+        while (observer.scalar(waiting) or 0) < at_least:
+            assert monotonic() < deadline, "the notice must be waiting for the chat lock"
+            sleep(0.02)
+
+
+def _post_notice(room: UUID, key: str, code: str) -> None:
+    """Post one system notice from its own connection, as the worker does."""
+    with Session(get_engine()) as session:
+        chat_service.compose_notice(session, key, room, code, None, f"worker-{code}")
+
+
+def _room(world: Activities, client: TestClient, actor: int) -> list[dict[str, Any]]:
+    path = f"/api/v1/activities/{world.ids[0]}/messages"
+    items = client.get(path, headers=world.headers(actor, "timeline")).json()["items"]
+    assert isinstance(items, list)
+    return items
+
+
+def _unread(world: Activities, client: TestClient, actor: int) -> int:
+    rooms = client.get("/api/v1/chats", headers=world.headers(actor, "chats")).json()["items"]
+    return int(rooms[0]["unread_count"])
+
+
+def test_a_notice_waiting_for_the_chat_lock_is_written_after_the_message_holding_it(
+    roomy_activities: Activities, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0020 amendment (2026-12-23): a member's message holds the chat lock and reads the
+    clock; a notice the worker posts meanwhile waits for that lock and reads the clock only
+    then, so it comes after the message and is unread for a member who read the message."""
+    world = roomy_activities
+    room = world.ids[0]
+    monkeypatch.setattr(chat_service, "kick_activity_events", lambda _: None)
+    locked, release = Event(), Event()
+    real_anchor = activities_service.chat_anchor
+    held = False
+
+    def hold(session: Session, activity_id: UUID, *, write: bool) -> datetime | None:
+        nonlocal held
+        anchor = real_anchor(session, activity_id, write=write)
+        if write and not held:
+            # The member's send: it holds the chat lock and has not read the clock yet.
+            held = True
+            locked.set()
+            assert release.wait(10), "the notice must start while the send holds the lock"
+        return anchor
+
+    monkeypatch.setattr(activities_service, "chat_anchor", hold)
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=2) as pool:
+        assert client.send(world.join(1, "notice-order-join")).status_code == 201
+        sending = pool.submit(
+            client.post,
+            f"/api/v1/activities/{room}/messages",
+            headers=world.headers(0, "notice-order-send"),
+            json={"client_message_id": str(uuid4()), "body": "See you all"},
+        )
+        try:
+            assert locked.wait(10), "the send must reach the chat lock"
+            notice = pool.submit(_post_notice, room, f"order-{uuid4()}", "venue_changed")
+            _waiting_for_a_lock(1)
+        finally:
+            release.set()
+        posted = sending.result(timeout=10)
+        assert posted.status_code == 201, posted.text
+        notice.result(timeout=10)
+
+        items = _room(world, client, 1)
+        assert [(m["kind"], m["system_code"]) for m in items] == [
+            ("text", None),
+            ("system", "venue_changed"),
+        ]
+        assert items[1]["created_at"] > items[0]["created_at"]
+        read = client.post(
+            f"/api/v1/activities/{room}/chat/read",
+            headers=world.headers(1, "notice-order-read"),
+            json={"message_id": posted.json()["id"]},
+        )
+        assert read.status_code == 204
+        assert _unread(world, client, 1) == 1
+
+
+def test_two_workers_posting_notices_to_one_chat_write_both_in_order(
+    roomy_activities: Activities, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two notices for one chat from two workers at once: both wait for the chat lock, neither
+    deadlocks, both are written once with distinct times in lock order, and both are unread."""
+    world = roomy_activities
+    room = world.ids[0]
+    monkeypatch.setattr(chat_service, "kick_activity_events", lambda _: None)
+    with TestClient(app) as client:
+        assert client.send(world.join(1, "two-notices-join")).status_code == 201
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            with get_engine().connect() as holder:
+                # Hold the chat lock as a member's message would, so both notices queue on it.
+                holder.execute(
+                    select(Activity.id).where(Activity.id == room).with_for_update()
+                ).one()
+                posts = [
+                    pool.submit(_post_notice, room, f"two-{code}-{uuid4()}", code)
+                    for code in ("time_changed", "venue_changed")
+                ]
+                _waiting_for_a_lock(2)
+                holder.rollback()
+            for post in posts:
+                post.result(timeout=10)
+
+        items = _room(world, client, 1)
+        assert sorted(m["system_code"] for m in items) == ["time_changed", "venue_changed"]
+        assert len({m["id"] for m in items}) == 2
+        assert items[0]["created_at"] < items[1]["created_at"]
+        assert _unread(world, client, 1) == 2
+
+
 def test_cancellation_notice_wakes_the_dispatcher_after_commit(
     activities: Activities, monkeypatch: pytest.MonkeyPatch
 ) -> None:

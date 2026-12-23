@@ -349,11 +349,16 @@ def chat_anchor(session: Session, activity_id: UUID, *, write: bool) -> datetime
     )
 
 
-def chat_accepts_notice(session: Session, activity_id: UUID, now: datetime) -> bool:
-    """True while a chat can still take a queued notice.
+def lock_chat_for_notice(
+    session: Session, activity_id: UUID, clock: Callable[[], datetime]
+) -> datetime | None:
+    """Lock a chat for a queued notice and give the time it is written, or None to drop it.
 
-    It exists, is not cancelled and is inside its 30-day retention (ADR 0020). A cancelled chat
-    got its notice in the cancellation transaction, so later ones are dropped.
+    The activity row is locked FOR UPDATE, as a member's message locks it (`chat_anchor` with
+    write), and the clock is read only once the lock is held, so the messages of one chat are
+    written in the order of their times (ADR 0020 amendment, 2026-12-23). The chat takes the
+    notice while it exists, is not cancelled and is inside its 30-day retention; a cancelled
+    chat got its notice in the cancellation transaction, so later ones are dropped.
     """
     row = session.execute(
         select(
@@ -361,12 +366,15 @@ def chat_accepts_notice(session: Session, activity_id: UUID, now: datetime) -> b
             Activity.status,
         )
         .where(Activity.id == activity_id)
-        .with_for_update(read=True)
+        .with_for_update()
     ).one_or_none()
     if row is None:
-        return False
+        return None
+    now = clock()
     anchor, status = row
-    return bool(status != ActivityStatus.CANCELLED and anchor > now - timedelta(days=30))
+    if status == ActivityStatus.CANCELLED or anchor <= now - timedelta(days=30):
+        return None
+    return now
 
 
 def socket_rooms(

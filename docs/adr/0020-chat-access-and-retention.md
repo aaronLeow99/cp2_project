@@ -71,6 +71,17 @@ literal text and localizes system messages and send errors.
   the event's time landed before messages that came after it: a member who had already read
   those never saw it as unread, and a page catching up after its newest message never fetched
   it (found in the PR 6 review, #81).
+- **Order (#81 review, owner 2026-12-23).** The worker takes the same chat lock as a member's
+  message (the activity row, `FOR UPDATE`, the one activity lock L1 allows) and reads the clock
+  only once it holds it. The messages of one chat are therefore written one at a time, each
+  with a time after the one before: a notice that waited for a member's message comes after it.
+  The notice transaction holds the lock for a few milliseconds (median 7 ms in the review's
+  measurement), so a host's change waits at most that long.
+- **Clocks.** The API and the worker each read their own clock. Their messages are ordered
+  correctly only while those clocks agree; a skew between them can still put a notice before a
+  member's message by up to that skew. The code does not correct for it: production hosts keep
+  time with NTP, and a development machine whose Docker clock drifts (for example after sleep)
+  may show it.
 - **Cost.** The notice shows when it was posted, not when the host made the change; with a slow
   worker the two differ by that delay. Notices already stored keep their event time: there is no
   migration. Posting stays idempotent: the message ID still derives from the event's idempotency
