@@ -211,6 +211,7 @@ Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 ```
 W7 security     T-W7.01 todo | T-W7.02 todo | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
 ADR 0026        PR 2 docs done (#75) | guardrails review (docs/plans/guardrails.md) | PR 3 roles done (#78) | PR 4 badges done (#79) | PR 5 categories and profile statistics in review (D-34; deploy only together with PR 6) | PR 6 levels todo (plan first)
+Share and edit  sharing, editing the profile and settings todo (after PR 6, before the activity photo banner; owner 2026-12-23)
 Photos          activity photo banner todo (after PR 6, read-only plan and new ADR first, D-33)
 UI              U0 todo | U1 todo | U2 todo | U3 todo (after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
 W8 research     T-W8.01 todo (after T-W8.04, RQ1 twelve-category experiment first) | T-W8.02 todo (supervisor confirmation and data-use plan first) | T-W8.03 todo | T-W8.04 todo (RQ3 three-level experiment first) | T-W8.05 server CLI todo | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
