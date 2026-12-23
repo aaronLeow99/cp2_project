@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Schemas } from "../../lib/api";
 import { initI18n } from "../../lib/i18n";
 import { ActivityCard } from "./ActivityCard";
-import { COVER_CLASSES, categoryIcon } from "./category-visual";
+import { categoryIcon } from "./category-visual";
 
 const category: Schemas["CategoryView"] = {
   id: "fixture-10",
@@ -74,7 +74,7 @@ describe("ActivityCard", () => {
     initI18n("en");
   });
 
-  it("always shows the category icon and name on the cover, with price, seats and time", () => {
+  it("shows the category, date, title, area, price, level and seats, in that order", () => {
     const link = renderCard(activity());
     expect(link).toHaveAttribute("href", "/a/Ab3dE5gH7j");
     const card = within(link);
@@ -82,17 +82,42 @@ describe("ActivityCard", () => {
     expect(link.querySelector("svg[data-icon='trophy']")).not.toBeNull();
     expect(card.getByText("RM 12")).toBeInTheDocument();
     expect(card.getByText("6/8 joined")).toBeInTheDocument();
-    expect(card.getByText("20:00")).toBeInTheDocument();
+    expect(card.getByText("Sat, 12 Dec · 20:00")).toBeInTheDocument();
     expect(card.getByRole("heading", { name: "Doubles night, intermediate" })).toBeInTheDocument();
-    expect(card.getByText("Sat, 12 Dec")).toBeInTheDocument();
     expect(link).toHaveAccessibleName(
-      "Sports RM 12 6/8 joined 20:00 Doubles night, intermediate Sat, 12 Dec All levels",
+      "Sports Sat, 12 Dec · 20:00 Doubles night, intermediate RM 12 All levels 6/8 joined",
     );
   });
 
-  it("shows the activity's level as text (the gold badge comes in U1)", () => {
+  it("shows the level as a gold badge with its name, and sets the same gold on the card", () => {
     const link = renderCard({ ...activity(), level: "advanced" });
-    expect(within(link).getByText("Advanced")).toBeInTheDocument();
+    expect(within(link).getByText("Advanced")).toHaveClass("bg-level-advanced");
+    expect(link.querySelector('[class*="--level:var(--level-advanced)"]')).not.toBeNull();
+  });
+
+  it("draws the same placeholder for the same activity and another one for another", () => {
+    const drawing = (id: string) => {
+      const view = render(
+        <MemoryRouter>
+          <ActivityCard activity={activity({ id })} category={category} />
+        </MemoryRouter>,
+      );
+      const html = view.container.querySelector("[data-placeholder]")?.innerHTML;
+      view.unmount();
+      return html;
+    };
+    expect(drawing("fixture-100")).toBe(drawing("fixture-100"));
+    expect(drawing("fixture-100")).not.toBe(drawing("fixture-101"));
+  });
+
+  it("marks an activity the viewer hosts on the picture", () => {
+    render(
+      <MemoryRouter>
+        <ActivityCard activity={activity()} category={category} tag="hosting" />
+      </MemoryRouter>,
+    );
+    // On its own surface, never on bare stars.
+    expect(screen.getByText("Hosting")).toHaveClass("bg-surface", "text-text");
   });
 
   it("shows the supplied area without the venue name or address", () => {
@@ -104,15 +129,18 @@ describe("ActivityCard", () => {
       </MemoryRouter>,
     );
     const card = screen.getByRole("link");
-    expect(card).toHaveTextContent(/Sat, 12 Dec.*Petaling Jaya/);
+    expect(card).toHaveTextContent("Petaling Jaya · RM 12");
     expect(card).not.toHaveTextContent(item.venue.name);
     expect(card).not.toHaveTextContent(item.venue.address);
   });
 
-  it("shows FREE, and Full with the waitlist count when every seat is taken", () => {
+  it("shows Free, and Full with the waitlist count in the text colour when every seat is taken", () => {
     renderCard(activity({ fee_minor_units: 0, confirmed_count: 8, waitlist_count: 2 }));
-    expect(screen.getByText("FREE")).toBeInTheDocument();
-    expect(screen.getByText("Full · Waitlist 2")).toBeInTheDocument();
+    expect(screen.getByText("Free")).toBeInTheDocument();
+    // Not a fault: never the danger colour (ui-spec 7.2).
+    const full = screen.getByText("Full · Waitlist 2");
+    expect(full).toHaveClass("text-text");
+    expect(full).not.toHaveClass("text-danger");
   });
 
   it("translates the card text", () => {
@@ -132,10 +160,7 @@ describe("ActivityCard", () => {
     expect(onOpen).toHaveBeenCalledTimes(2);
   });
 
-  it("falls back to a neutral icon for unknown keys, on the one slate cover", () => {
+  it("falls back to a neutral icon for unknown keys", () => {
     expect(categoryIcon("unknown")).toBe(categoryIcon(undefined));
-    expect(COVER_CLASSES).toBe("bg-cover-slate text-cover-slate-fg");
-    const link = renderCard(activity());
-    expect(link.querySelector(".bg-cover-slate")).not.toBeNull();
   });
 });

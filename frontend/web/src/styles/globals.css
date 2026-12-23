@@ -33,6 +33,8 @@
   --color-level-intermediate: var(--level-intermediate);
   --color-level-advanced: var(--level-advanced);
   --color-on-level: var(--on-level);
+  --color-sky: var(--sky);
+  --color-sky-star: var(--sky-star);
   --color-overlay: var(--overlay);
   --color-glass-fill: var(--glass-fill);
   --color-glass-fill-strong: var(--glass-fill-strong);
@@ -208,6 +210,29 @@
       transform: none;
     }
   }
+}
+
+/*
+ * The placeholder's star cluster (ui-spec 7.2), in the card's `--level`: a faint haze along the
+ * cluster, and the light at its centre. The light is full under the 28 px category icon.
+ */
+@utility cluster-haze {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--level) 44%, transparent),
+    color-mix(in srgb, var(--level) 16%, transparent) 50%,
+    transparent
+  );
+}
+@utility cluster-light {
+  background: radial-gradient(
+    closest-side,
+    var(--level) 19px,
+    color-mix(in srgb, var(--level) 60%, transparent) 26px,
+    color-mix(in srgb, var(--level) 26%, transparent) 38px,
+    color-mix(in srgb, var(--level) 9%, transparent) 58%,
+    transparent
+  );
 }
 
 /* Denser glass (M4) for menus, popovers, dialogs, sheets, tooltips and toasts. */

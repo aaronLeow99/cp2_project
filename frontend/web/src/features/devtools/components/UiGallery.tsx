@@ -79,6 +79,14 @@ const COLORS = [
   "danger",
   "danger-hover",
   "teal",
+  "violet",
+  "level-all",
+  "level-beginner",
+  "level-intermediate",
+  "level-advanced",
+  "on-level",
+  "sky",
+  "sky-star",
   "glass-bg",
   "glass-bg-strong",
   "glass-solid",
@@ -158,7 +166,7 @@ const CARD_SAMPLES = (
     waitlist_capacity: 4,
     fee_minor_units: fee,
     currency: "MYR",
-    level: index === 1 ? "intermediate" : "all_levels",
+    level: (["all_levels", "intermediate", "beginner", "advanced"] as const)[index % 4],
     status: "published",
     version: 1,
     cancelled_at: null,
@@ -184,7 +192,7 @@ function CardSamples({ theme }: { theme: "light" | "dark" }) {
       className={`${theme} flex flex-col gap-4 rounded-md border border-border bg-bg p-4 text-text`}
     >
       <h3 className="font-display text-lg font-semibold">{theme}</h3>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
         {CARD_SAMPLES.map(({ activity, category }) => (
           <ActivityCard
             key={activity.id}
@@ -691,7 +699,7 @@ export function UiGallery() {
         <Section title="Badges, card, skeleton">
           <div className="flex flex-wrap gap-2">
             <Badge>Neutral</Badge>
-            <Badge variant="primary">FREE</Badge>
+            <Badge variant="primary">Free</Badge>
             <Badge variant="success">Confirmed</Badge>
             <Badge variant="warning">Waitlist</Badge>
             <Badge variant="danger">Cancelled</Badge>

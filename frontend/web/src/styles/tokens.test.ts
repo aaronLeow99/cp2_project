@@ -48,6 +48,11 @@ function block(selector: RegExp, base: Record<string, string> = {}): Record<stri
   for (const { name, rgb, alpha } of translucent) {
     values[name] = over(rgb, alpha, values.bg);
   }
+  // The card's info area behind a speck of star dust: the level gold at 6% (ui-spec 3.1).
+  for (const gold of GOLDS.filter((name) => values[name])) {
+    const rgb = [1, 3, 5].map((i) => parseInt(values[gold].slice(i, i + 2), 16));
+    values[`surface+${gold}-dust`] = over(rgb, 0.06, values.surface);
+  }
   for (const fill of translucent.filter(({ name }) => FILLS.includes(name))) {
     for (const base of [...SOLIDS, ...GLASSES]) {
       values[`${base}+${fill.name}`] = over(fill.rgb, fill.alpha, values[base]);
@@ -143,6 +148,13 @@ const PAIRS: [string, string, number][] = [
   ["cover-slate-fg", "cover-slate-bg", 4.5],
   // The level badge, and the category icon on the light of the placeholder (ui-spec 7.2).
   ...GOLDS.map((gold): [string, string, number] => ["on-level", gold, 4.5]),
+  // Card text over its star dust.
+  ...GOLDS.flatMap((gold): [string, string, number][] => [
+    ["text", `surface+${gold}-dust`, 4.5],
+    ["text-muted", `surface+${gold}-dust`, 4.5],
+  ]),
+  // The placeholder's stars are drawn, not read, but must be there in both themes.
+  ["sky-star", "sky", 7],
   // The radar's line and dots on the chart card.
   ["teal", "surface", 3],
   // Heatmap steps with attendance, on the chart card (non-text, 3:1). The empty step is exempt.
@@ -190,7 +202,7 @@ describe("neutral palette (D-14, D-32)", () => {
     "%s: only status colours, teal, violet and the level golds carry hue",
     (_theme, values) => {
       const hued = Object.entries(values)
-        .filter(([name]) => !HUED.test(name))
+        .filter(([name]) => !HUED.test(name) && !name.endsWith("-dust"))
         .map(([name, hex]) => ({ name, hex, ...oklab(hex) }))
         .filter(({ a, b }) => Math.hypot(a, b) > MAX_CHROMA || b < -MAX_BLUE)
         .map(({ name, hex, a, b }) => `--${name}: ${hex} (a ${a.toFixed(4)}, b ${b.toFixed(4)})`);

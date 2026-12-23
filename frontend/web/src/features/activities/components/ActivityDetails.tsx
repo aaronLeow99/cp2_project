@@ -156,7 +156,7 @@ export function ActivityDetails({
             ) : (
               <Fact icon={Lock} title={t("activity:facts.addressHidden")} muted />
             )}
-            <Fact icon={Signal} title={<LevelBadge level={activity.level} />}>
+            <Fact icon={Signal} title={<LevelBadge level={activity.level} className="mb-1" />}>
               {t("activity:facts.levelHint")}
             </Fact>
           </ul>

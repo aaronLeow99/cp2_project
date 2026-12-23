@@ -40,15 +40,16 @@ const TABS = ["forYou", "nearby", "thisWeekend", "free"] as const;
 type Tab = (typeof TABS)[number];
 type FeedTab = Exclude<Tab, "forYou">;
 
-const SECTION_SIZE = 4;
+// Fills two rows of three or three rows of two.
+const SECTION_SIZE = 6;
 const FEED_PAGE = 20;
 const NEXT_GAMES = 3;
 
 // relative: keeps each tab's text inside the scrolling tab list.
 const TAB =
   "relative h-12 shrink-0 rounded-none px-5 text-base font-medium whitespace-nowrap data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_-3px_0_var(--primary)]";
-// Two columns on a 375 px phone, then as many 170 px columns as fit (layout sample).
-const GRID = "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]";
+// Home: two columns, three from 1280 px, where the right rail is beside them (ui-spec 3.9).
+const GRID = "grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3";
 
 function isTab(value: string | null): value is Tab {
   return TABS.some((tab) => tab === value);

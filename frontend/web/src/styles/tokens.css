@@ -36,6 +36,10 @@
   --level-advanced: #f59e0b;
   --on-level: #171100;
 
+  /* The generated placeholder: a star field, black on light paper here (ui-spec 7.2). */
+  --sky: #f1f1ee;
+  --sky-star: #3a3936;
+
   --overlay: rgb(0 0 0 / 0.4);
 
   /* Glass (ui-spec 3.2): navigation bars use glass-bg (M2, M3); menus, dialogs, sheets and toasts
@@ -123,6 +127,10 @@
   --danger-hover: #ff9393;
   --teal: #6fe3d6;
   --violet: #b9a3ff;
+
+  --sky: #050505;
+  --sky-star: #f4f3ee;
+
   --overlay: rgb(0 0 0 / 0.6);
 
   --glass-bg: rgb(13 13 14 / 0.72);
