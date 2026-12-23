@@ -327,8 +327,8 @@ users              id, email (stored lowercase, UNIQUE), email_verified_at NULL,
                    display_name, bio (<= 160 chars) NULL, avatar_media_id NULL, banner_media_id NULL,
                    home_area_id NULL  -- regions row with level = area; no longer asked or used for
                                       -- browsing (ADR 0027); its future is decided in the region PR
-                   profile_location_id NULL  -- Approved, not built (ADR 0027): a region id at
-                                             -- district level at most, shown on the profile
+                   profile_location_id NULL  -- Approved, not built (ADR 0027): a region id, an
+                                             -- area at the finest, shown on the profile
                    home_point geography(Point,4326) NULL  -- Android only, rounded to ~1 km
                    account_status, created_at, updated_at
                    -- a deleted account stays as a tombstone with no personal data; email and
@@ -343,10 +343,11 @@ user_settings      user_id PK, locale (en|zh-CN|ms), theme (system|light|dark),
                    email_notifications bool DEFAULT true,   -- non-critical email only (INV-24)
                    extra_reminder_offsets int[] DEFAULT '{}'  -- minutes before start, from {30, 60, 180}
                    browse_region_id NULL  -- Approved, not built (ADR 0027): country, state or
-                                          -- district; NULL = all of Malaysia; seen only by its owner
+                                          -- area; NULL = all of Malaysia; seen only by its owner
 username_history   old_username UNIQUE, user_id, changed_at   -- old names redirect for 90 days, only
-                   -- for a viewer who may see the profile; others get the same 404. A deleted
-                   -- account's names stay reserved and lead nowhere (ADR 0028)
+                   -- for a viewer who may see the profile; others get the same 404. Old names stay
+                   -- reserved for good and never go to anyone else. When the account is deleted the
+                   -- redirect stops at once (D-39, ADR 0028; Approved, not built)
 consent_records    id, user_id, consent_type (terms|research), consent_version,
                    granted_at, withdrawn_at NULL
 refresh_tokens     id, user_id, family_id, token_hash UNIQUE, expires_at,
@@ -1062,13 +1063,14 @@ split cache into a separate Redis instance rather than changing the eviction pol
 ### 11.1 Pipeline
 
 1. **Candidates (SQL):** published and `visibility = 'public'` (unlisted and invite-only never
-   recommended), not started, within user radius (`ST_DWithin`, measured from the user's
-   `home_point`, or from the centroid of `home_area_id` when the client has no GPS, as on the web;
-   venues without a point use their area centroid). ADR 0027 (Approved, not built) replaces the
-   home area with the browse region and the pinned categories with the interests; T-W8.01 decides
-   how distance works when the browse region is all of Malaysia,
-   no time overlap with user's confirmed/offered RSVPs, seat or waitlist available, not already
-   joined.
+   recommended), not started, in the user's place and categories (below), no time overlap with the
+   user's confirmed/offered RSVPs, seat or waitlist available, not already joined.
+   - Built today (v0): the venue's area is the user's `home_area_id`, and the category is pinned.
+   - ADR 0027 (**Approved, not built**): the venue's area is in the browse region, and the category
+     is one of the interests. All of Malaysia sets no limit, a state includes every area under it,
+     and an area includes only its own activities. No radius is used, and neither `home_point` nor
+     `home_area_id` decides which activities are candidates. Whether distance affects the order (`D`
+     in step 2) is for T-W8.01.
 2. **Relevance:** `Rel = 0.30 I + 0.20 S + 0.20 D + 0.15 T + 0.10 F + 0.05 U`
    (interest, skill fit, distance decay, time preference, social, urgency), each normalised to [0, 1].
    Skill fit loses its input with ADR 0026 (no `self_skill`). From PR 6 the stored features are
@@ -1299,7 +1301,8 @@ predicted win probability (two-team activities, offline only).
 ### 13.4 OpenSkill (offline research only)
 
 OpenSkill is not used online (ADR 0026): there are no match results and no online ratings. The
-loop below describes the offline research setting only.
+loop below describes the offline research setting only. D-42 decides online use for T-W8.04, with
+results entered by the host updating the ratings; this section changes with that ADR, not before.
 
 ```
 self-assessed skill -> initial μ (1..5 -> 15, 20, 25, 30, 35), σ = 8.33
@@ -1390,7 +1393,8 @@ Verified email required to create or join (`EMAIL_NOT_VERIFIED`); verify and res
 single use (24 h, 1 h). Password or email change revokes other sessions.
 MFA (P1): TOTP, 10 recovery codes, secret encrypted (`MFA_ENCRYPTION_KEY`), `MFA_REQUIRED` at login.
 Session = refresh-token family; users list and revoke them.
-Username: `^[a-z0-9_]{3,20}$`, reserved list, change once per 30 days, old name redirects 90 days.
+Username: `^[a-z0-9_]{3,20}$`, reserved list; change once per 30 days, the old name redirects for 90
+days and is never given to anyone else (D-39, **Approved, not built**).
 
 ### 15.2 Authorisation
 
@@ -1445,7 +1449,8 @@ content-security policy that blocks script execution; share pages expose only th
 INV-20; share click counts are daily aggregates with no IP or user agent; deactivation hides the
 profile and removes the user from discovery; deletion (ADR 0028, Approved, not built) removes the
 personal data at once with no grace period and keeps a tombstone, so kept records are pseudonymised,
-not anonymised; research exports pseudonymised and access-controlled (only users with active research
+not anonymised; places in activities that have not started are given up, records of started and
+ended ones stay unchanged, and votes are deleted only from polls that have not ended (INV-27); research exports pseudonymised and access-controlled (only users with active research
 consent; per-export user pseudonyms; recommendation requests, candidates and impressions included
 without the correlation `request_id`); withdrawing research consent deletes the user's
 recommendation requests, candidates and impressions in the same transaction (ADR 0014); Sentry scrubs tokens, personal data, location;

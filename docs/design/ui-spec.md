@@ -363,7 +363,7 @@ If the existing shadow tokens already look right, keep their values and map them
 | `hover.close` | 100 ms [P] | none | Prevents accidental close |
 | `search.debounce` | 250 ms [P] | 250 ms | Search request delay |
 | `spinner.delay` | 300 ms | 300 ms | Show nothing for a wait shorter than this; after it, the skeleton or the button star appears (D-39) |
-| `spinner.min` | 300 ms [P] | 300 ms | Once shown, keep a loader at least this long |
+| `spinner.min` | 300 ms [P] | 300 ms | Only for a small mark beside content that is already on screen, such as a background refresh, so it does not flash. It never holds content back: when the data arrives a skeleton is replaced at once, and a button shows its result at once (D-39) |
 | `wait.slow` | about 10 s [P] | same | After this, a waiting area adds one sentence and "Try again" (D-39) |
 | `toast.default` | 4 s [P] | 4 s | Normal message |
 | `toast.undo` | 6 s [P] | 6 s | Message with Undo |
@@ -557,7 +557,7 @@ Removed from the earlier list, do not build: BadgeWall, ReliabilityCard, HostMet
 | Activity photo | **Approved, not built** (activity photo banner, D-32). Optional. Only the host can add, replace or remove it. Upload rules, sizes and cleanup are in the task plan, which comes with a new ADR (D-33). |
 | LevelBadge | **Behaviour built as text in PR 6; the gold badge comes in U1** (ADR 0026). Until U1 the card and the detail page show the level as plain text in the current look. A tag filled with the level gold, `on-level` text, the same in both themes: All levels with no dots, Beginner with 1, Intermediate with 2, Advanced with 3 small dots. The text is always visible. Every activity has a level and shows it: the host picks it in every category, and the default is All levels (11, Create). |
 | LevelPicker | **Built in PR 6 in the current look; U1 restyles it** (ADR 0026). Inside the ActivityPanel it replaces the panel's content instead of opening a dialog (**Approved, not built** (D-39)). A dialog with three choices (Beginner, Intermediate, Advanced), the activity level shown above them; a member or someone waiting sees "Your level" (or "Not set" for an RSVP from before levels) and can change it until the start. Accepting an offer asks nothing. The App asks no level until U4 and shows one line instead of Join where the category asks (owner, 2026-12-23). Shown before joining or entering the waitlist when the category asks for a level. Pre-filled with the last choice in that category, visible and editable. A mismatch shows a note and does not block joining. Only the user and the host see it. |
-| ParticipantRoster | Members only. Non-members see counts only (INV-20). |
+| ParticipantRoster | Members only: the host, confirmed people and people with an open offer (7.4). Everyone else sees counts only (INV-20). Today only the host has it, on the Manage page. |
 | MessageBubble | Plain text only (INV-22). Own messages use `primary`. Sender name and avatar appear once per group of consecutive messages. States: sending, sent, failed with Retry. |
 | ChatComposer | M3 pill, grows up to 5 lines [P]. Enter sends and Shift+Enter adds a line on desktop. On phone, Enter adds a line and the button sends. Enter during IME composition never sends. Plus menu: poll, gear. |
 | PollCard | Question, options, bars, vote count, own choice marked with a check and text. Voting can change until the poll closes. Follow the implemented poll type and closing rules. |
@@ -620,13 +620,26 @@ stateDiagram-v2
 | Joined | "You're in" | Open chat |
 | Full | "Full" | Join waitlist |
 | Waitlisted | Position; chat shown as locked | Leave waitlist |
-| Offered | Reserved until a time | Accept, Decline |
+| Offered | Reserved until a time; the chat, the address and the member details are open until then | Accept, Decline |
 | Expired | What happened | The action the API allows |
 | Closed | Started, ended, or cancelled with the host's reason | none |
 | Error | What failed | Retry |
 
 - Show exactly one state at a time.
-- Joining is never optimistic. Only a confirmed seat opens the chat, the member details and the calendar entry. Seats and the viewer's place are never taken from list data or a cache as the result of an action; they wait for the server.
+- Who sees what (INV-19, INV-20). The server decides; the UI follows `viewer`:
+
+| The viewer | Chat, polls, gear, address, member details | Reminders, the confirmation email with its `.ics` |
+|---|---|---|
+| Host | yes | reminders only while they hold a seat; no confirmation email |
+| Confirmed | yes | yes |
+| Offered, before the offer ends | yes | no, only after accepting |
+| Offered, after the offer ends | no, at once, even before the server has marked it expired | no |
+| Waitlisted | no: a waitlisted person has no member access | no |
+| Everyone else | no; after a cancellation, the people whose seat or open offer it withdrew can still read the chat | no |
+
+- The rule for member details is INV-20. What is built is narrower: the list of people is served to the host only, on the Manage page. No screen or endpoint gives it to confirmed or offered people yet.
+- The calendar is not member access. It lists hosted, confirmed, offered and waitlisted activities, each with its status in words, and the `.ics` download works for the same people. Neither ever contains the address.
+- Joining is never optimistic: nothing in this table opens before the server confirms the place. Seats and the viewer's place are never taken from list data or a cache as the result of an action; they wait for the server.
 - The diagram is for display. The server decides every transition. After any conflict, refetch and show the new state with a sentence such as "The last spot was taken. You can join the waitlist."
 - The host sees Manage instead of Join.
 
@@ -640,7 +653,7 @@ stateDiagram-v2
 |---|---|---|
 | Main navigation | Sidebar or rail: Home (today still "For You"; **Approved, not built** (D-39)), Explore, Notifications, Chat, History, Calendar, Profile, Settings, then Create activity, then account card | Bottom bar (M3 navigation bar, 64 dp) and left drawer |
 | Global header | Phone: avatar, wordmark, and the browse region at the right. Desktop: a small header at the top right of the page with the browse region (ADR 0027; **Approved, not built** (D-39)) | Home and Explore: wordmark and the browse region |
-| Context panel | Right rail at 1280 px and up | none |
+| Context panel | Right rail at 1280 px and up (Home: from 1024 px, 3.9) | none |
 | Overlay host | Radix portals, one toaster | One portal host, one toaster |
 | Theme | Light, dark, system | same |
 | Layouts | Auth layout, main layout | same |
@@ -730,7 +743,7 @@ Custom gestures are allowed only for the Android drawer, the Android sheet, the 
 | Term | Rule | Level |
 |---|---|---|
 | Instant feedback (即时反馈) | Something visible changes within 100 ms of any input. | MUST |
-| Flicker-free loading (防闪烁加载) | Use `spinner.delay` and `spinner.min`. Keep old content while refetching. | MUST |
+| Flicker-free loading (防闪烁加载) | Use `spinner.delay`: a short wait shows nothing. Data is shown as soon as it arrives; `spinner.min` never holds it back. Keep old content while refetching. | MUST |
 | Waiting states | **Approved, not built** (D-39). Under `spinner.delay` (300 ms) nothing is shown. After it, a skeleton in the shape of the content with the starlight sweep (3.7), never the word "Loading" on screen; a screen reader still hears a short status text. A pending button shows the small star and keeps its size. A photo shows its star dust base, then fades in. After `wait.slow` (about 10 s) one sentence and "Try again" appear. With reduced motion the skeleton is a still grey. Only `transform` and `opacity` move. | MUST once built |
 | Reading ahead | **Approved, not built** (D-39). Hovering or focusing a link reads only the page's code and translations ahead. Data is read on press (pointer down or Enter), never on hover, so nothing counts as an impression. Opening the ActivityPanel shows the list's data first. Changing a filter keeps the old results, dimmed with `aria-busy`, until the new ones arrive. | MUST once built |
 | Progressive rendering (渐进渲染) | Show the page frame first, then each section. One slow section does not block the page. | MUST |
@@ -818,7 +831,7 @@ GatherX has no chat assistant and generates no text. These rules cover recommend
 | Persistent local state | Theme, language, drafts, reading position | Local storage on web, native storage on Android |
 
 - Never copy server data into component state or a global store.
-- The web needs no global UI store library; PR 3 removes zustand from the web. Android keeps its current zustand uses until U4 checks whether they can go.
+- The web needs no global UI store library; PR 3 removed zustand from the web. Android keeps its current zustand uses until U4 checks whether they can go.
 - Live events update or invalidate the query cache. REST remains the source of truth.
 - Clear all user data from cache and storage on sign-out. Tokens are never in web storage.
 - Never show membership, gear ownership or message delivery before the server confirms it.
@@ -833,15 +846,15 @@ GatherX has no chat assistant and generates no text. These rules cover recommend
 | Onboarding | Username, then 1 to 5 interests. No level question. No region question (ADR 0027, **Approved, not built** (D-39); today it still asks a state and area). |
 | Home | **Approved, not built** (D-39): the star field at the top; a search field that opens Explore; For You on top (ranked, from interests in the browse region); then one section per category of the 12, each with "See all" (Explore with that category); a category with no activity is not shown; right rail with the next activity and a create prompt (3.9 for 768 to 1279 px). No tabs: Nearby, This weekend and Free only are gone. The browse region is in the header (8.1). Do not call an unranked section "For You". Today: the search and area row, tabs For You, Nearby, This weekend, Free, and the pinned sections. |
 | Explore | **Approved, not built** (D-39): search at the top (`/search?q=` redirects here), pinned categories (three) with `+`, then category, date and level, each updating the result count at once; Filters holds weekend, free, time of day, price, seats left and sort; chosen filters are removable pills with "Clear all"; one line names the browse region (no region control here); result count and card grid; with no result, it says which filter to remove to find activities; Back keeps the filters and the list position. Today: filter pills with an area picker, "Clear filters", and a separate Search page. |
-| Activity | The full page, for a direct link, a refresh, editing and managing; from a list an activity opens in the ActivityPanel (7.2). Share copies the link and shows "Link copied" (**Approved, not built** (D-39)). Cover photo with title and date, then category and LevelBadge, time, seats, price and level, description, host, gear preview for members only (the gear API refuses non-members), members if allowed. The info card (time, place, seats, Join) is the right column from 1024 px; below 1024 px the page is one column with the info card right after the cover (3.9). Sticky action bar on phone, one state at a time. The cover grows with a long title instead of cutting it. Address only for members. |
+| Activity | The full page, for a direct link, a refresh, editing and managing; from a list an activity opens in the ActivityPanel (7.2). Share copies the link and shows "Link copied" (**Approved, not built** (D-39)). Cover photo with title and date, then category and LevelBadge, time, seats, price and level, description, host, gear preview for members only (the gear API refuses non-members), members if allowed. The info card (time, place, seats, Join) is the right column from 1024 px; below 1024 px the page is one column with the info card right after the cover (3.9). Sticky action bar on phone, one state at a time. The cover grows with a long title instead of cutting it. Address only for members (7.4). |
 | Create | Three numbered sections: idea; time and place; spots and fee. Live preview beside the form on desktop. Draft saved locally. Review before publishing. Region plus venue name and address, never coordinates. Capacity includes the host. The title field hints at a concrete name such as "Badminton doubles". The host picks the activity level in every category; the default is All levels. |
 | Leave, cancel | Confirm dialog with consequences: seat released, claimed gear released, chat closes. Cancelling needs a reason that members can read. The host cannot leave and sees only the actions the API allows. |
 | Chat | Desktop: list, conversation, details panel. Phone: list, then conversation with Back. Header shows date, time, venue and price. Waitlisted activities appear locked. Details panel: overview, members, gear. |
 | Calendar | Month grid, Monday first, plus agenda. Today button. Joined and hosting are told apart by label or icon as well as shade. |
 | Notifications | Unread first or filtered, mark all read, each item opens its target. No archive for now. |
 | History | Grouped by month, filters, "Host again" opens a new draft with no date and no guests. |
-| Profile | Own view and public preview. Follow the visibility setting. Private and missing profiles show the same 404. The location (a region, optional) shows in the header (ADR 0027, **Approved, not built**). An old username redirects to the current profile only for a viewer who may see it; others get the same 404 (**Approved, not built** (D-39)). Edit profile, in this order: banner, avatar, display name, bio, location, with a Preview (**Approved, not built** (D-39)). Header, then ActivityStats (heatmap and radar side by side on desktop, stacked on phone), then Groups and History. There is no Stats tab; an old `?tab=stats` link still opens the profile normally. |
-| Settings | Section list left, content right; on phone, list then section. Uses ListGroup. **Approved, not built** (D-39): Account is three ListRows, each with an icon, a title, one line of description and a chevron: Account information (username, changeable once every 30 days, not case-sensitive and unique; email, read-only; no phone), Change your password, Delete account (ADR 0028: the password, what is deleted and what stays as "Deleted user", the open hosted activities to cancel first, no recovery). The region and the profile images leave Settings (the header and Edit profile). Notifications has a Push and an Email switch for non-critical notifications only, and says that critical ones are always sent (INV-24). |
+| Profile | Own view and public preview. Follow the visibility setting. Private and missing profiles show the same 404. The location (a region, optional) shows in the header (ADR 0027, **Approved, not built**). An old username redirects to the current profile for 90 days, only for a viewer who may see it; others get the same 404. It is never given to anyone else, and the redirect stops at once when the account is deleted (**Approved, not built** (D-39)). Edit profile, in this order: banner, avatar, display name, bio, location, with a Preview (**Approved, not built** (D-39)). Header, then ActivityStats (heatmap and radar side by side on desktop, stacked on phone), then Groups and History. There is no Stats tab; an old `?tab=stats` link still opens the profile normally. |
+| Settings | Section list left, content right; on phone, list then section. Uses ListGroup. **Approved, not built** (D-39): Account is three ListRows, each with an icon, a title, one line of description and a chevron: Account information (username, changeable once every 30 days, not case-sensitive and unique, with the 90-day redirect said beside it; email, read-only; no phone), Change your password, Delete account (ADR 0028: the password, what is deleted and what stays as "Deleted user", the open hosted activities to cancel first, no recovery). The region and the profile images leave Settings (the header and Edit profile). Notifications has a Push and an Email switch for non-critical notifications only, and says that critical ones are always sent (INV-24). |
 
 ### 11.1 Example: how the activity page is composed
 
@@ -918,12 +931,12 @@ If focus, glass or motion is wrong here, fix the layer that owns it. Do not patc
 
 ## 14. Rollout
 
-Start after the role, badge, category and level PRs (PR 3 to PR 6). One PR at a time. Order (owner, 2026-12-24, D-40, replacing the D-31 and D-33 order): U0 and U1 (the look's foundation), U2 (components), then the activity panel, search, menus, Home, Explore and the browse region, then sharing, Edit profile and Settings (account deletion in its own PRs), then T-W8.04, T-W8.01 and T-W8.02, then the activity photo banner and U3 for the other pages, then U4 with the App.
+Start after the role, badge, category and level PRs (PR 3 to PR 6). One PR at a time. Order (owner, 2026-12-24, D-40, replacing the D-31 and D-33 order): U0 and U1 (the look's foundation), U2 (components), then the activity panel, search, menus, Home, Explore and the browse region, then sharing, Edit profile and Settings (the immediate refusal INV-30 first, then the account deletion, each in its own PRs), then T-W8.04, T-W8.01 and T-W8.02, then the activity photo banner and U3 for the other pages, then U4 with the App.
 
 | Step | Scope | Output |
 |---|---|---|
 | U0 | Gap report, no code | A table: rule, current state, file, proposed change, size. Lists every token whose value would change, with old and new value |
-| U1 | L0 | Tokens, tests, `/dev/ui` before and after, owner approves the look |
+| U1 | L0, and the parts this file gives to U1: icons (3.5, 7.3), LevelBadge (7.2) and the radar colours | Tokens, tests, `/dev/ui` before and after, owner approves the look |
 | U2 | L1 and L2 | Fix gaps in shared controls and overlays, web layer import rule |
 | U3 | L5 and web pages | After T-W8.04, T-W8.01 and T-W8.02 and with the activity photo banner. One page group per PR: Activity and Create, Chat, the rest. Home, Explore and the shell's header come earlier, with the activity panel and the browse region (D-40) |
 | U4 | Android | A1.03 to A1.08 with the same tokens and contracts. The screens already built in A1.01 to A1.03 are checked and corrected against this file too, not only new screens |
