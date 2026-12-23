@@ -53,6 +53,25 @@ def _code(connection: Connection, table: str, where: str, value: object) -> list
     )
 
 
+def _activity(connection: Connection, user: UUID, venue: UUID, code: str, day: int) -> UUID:
+    """A published activity titled `code` in the old category `code`, `day` days into 2027."""
+    activity: UUID = connection.scalar(
+        text("""
+        INSERT INTO activities (id, organiser_id, category_id, venue_id, title, description,
+            time_range, min_players, max_players, waitlist_capacity, fee_minor_units,
+            skill_min, skill_max, status, public_slug, schedule_version)
+        SELECT gen_random_uuid(), :user, id, :venue, :code, '',
+            tstzrange(timestamptz '2027-01-01 10:00+00' + make_interval(days => :day),
+                timestamptz '2027-01-01 11:00+00' + make_interval(days => :day)),
+            1, 4, 0, 0, 1, 5, 'published', :slug, 1
+        FROM categories WHERE code = :code
+        RETURNING id
+    """),
+        {"user": user, "venue": venue, "code": code, "day": day, "slug": f"CatMig{day:04d}"},
+    )
+    return activity
+
+
 def _world(connection: Connection) -> dict[str, UUID]:
     """At 0035: one activity in each of six old categories, a user whose interests and pins
     merge, and a served recommendation that copied an old category id into its JSON."""
@@ -69,19 +88,7 @@ def _world(connection: Connection) -> dict[str, UUID]:
         )
     )
     for day, code in enumerate(("futsal", "badminton", "mahjong", "hiking", "running", "karaoke")):
-        connection.execute(
-            text("""
-            INSERT INTO activities (id, organiser_id, category_id, venue_id, title, description,
-                time_range, min_players, max_players, waitlist_capacity, fee_minor_units,
-                skill_min, skill_max, status, public_slug, schedule_version)
-            SELECT gen_random_uuid(), :user, id, :venue, :code, '',
-                tstzrange(timestamptz '2027-01-01 10:00+00' + make_interval(days => :day),
-                    timestamptz '2027-01-01 11:00+00' + make_interval(days => :day)),
-                1, 4, 0, 0, 1, 5, 'published', :slug, 1
-            FROM categories WHERE code = :code
-        """),
-            {"user": user, "venue": venue, "code": code, "day": day, "slug": f"CatMig{day:04d}"},
-        )
+        _activity(connection, user, venue, code, day)
     for code, skill in (("futsal", 2), ("badminton", 4), ("board-games", 3)):
         connection.execute(
             text(
@@ -243,6 +250,58 @@ def test_categories_up_down_and_up_again(
     connection.commit()
     _assert_twelve(connection, ids["user"])
     assert _research(connection) == research
+
+
+def test_an_activity_in_each_old_category_keeps_its_id_and_moves(
+    scratch: tuple[Connection, Config],
+) -> None:
+    # Every old code and its broad category (owner, 2026-12-23), written out here rather than
+    # read from the migration.
+    moves = {
+        "futsal": "sports",
+        "badminton": "sports",
+        "basketball": "sports",
+        "volleyball": "sports",
+        "pickleball": "sports",
+        "table-tennis": "sports",
+        "football": "sports",
+        "board-games": "tabletop-games",
+        "mahjong": "tabletop-games",
+        "hiking": "outdoor-adventure",
+        "running": "fitness-wellness",
+        "karaoke": "music-performance",
+    }
+    connection, config = scratch
+    command.upgrade(config, BEFORE)
+    connection.commit()
+    assert sorted(connection.scalars(text("SELECT code FROM categories"))) == sorted(moves)
+    user = connection.scalar(
+        text(
+            "INSERT INTO users (id, email, password_hash, display_name) VALUES"
+            " (gen_random_uuid(), 'every-0036@example.com', 'fixture', 'Guest') RETURNING id"
+        )
+    )
+    venue = connection.scalar(
+        text(
+            "INSERT INTO venues (id, name, address, area_id) SELECT gen_random_uuid(), 'Venue',"
+            " 'Fixture address', id FROM regions WHERE code = 'my-kl-city-centre' RETURNING id"
+        )
+    )
+    old = {_activity(connection, user, venue, code, day): code for day, code in enumerate(moves)}
+    connection.commit()
+    assert len(old) == 12
+
+    command.upgrade(config, AFTER)
+    connection.commit()
+    moved = dict(
+        connection.execute(
+            text("SELECT a.id, c.code FROM activities a JOIN categories c ON c.id = a.category_id")
+        )
+        .tuples()
+        .all()
+    )
+    assert connection.scalar(text("SELECT count(*) FROM activities")) == 12
+    assert moved == {activity: moves[code] for activity, code in old.items()}
 
 
 def test_downgrade_refuses_while_a_new_only_category_is_used(
