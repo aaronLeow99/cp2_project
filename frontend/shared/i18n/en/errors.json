@@ -75,6 +75,8 @@
     "levelRequired": "Choose your level to join.",
     "levelNotAsked": "This activity does not ask for a level. Check the page and try again.",
     "retryChanged": "Your earlier try may have gone through. Check your place on this page before trying again.",
+    "notIn": "You're not in this activity right now. Join again if you want to.",
+    "checkPlace": "Your request went through, but your place could not be checked. Check this page before trying again.",
     "failed": "Something went wrong. Try again."
   },
   "explore": {

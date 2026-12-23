@@ -75,6 +75,8 @@
     "levelRequired": "Pilih tahap anda untuk menyertai.",
     "levelNotAsked": "Aktiviti ini tidak meminta tahap. Semak halaman dan cuba lagi.",
     "retryChanged": "Cubaan anda sebelum ini mungkin sudah berjaya. Semak tempat anda di halaman ini sebelum mencuba lagi.",
+    "notIn": "Anda tidak menyertai aktiviti ini sekarang. Sertai semula jika mahu.",
+    "checkPlace": "Permintaan anda diterima, tetapi tempat anda tidak dapat disemak. Semak halaman ini sebelum mencuba lagi.",
     "failed": "Ada masalah. Cuba lagi."
   },
   "explore": {

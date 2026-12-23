@@ -36,6 +36,18 @@ export function useUpcomingRsvps(limit: number) {
   });
 }
 
+/**
+ * The viewer's own RSVP for one activity, whatever its status (null when there is none). Used to
+ * check a retried join or accept before saying what happened.
+ */
+export async function readOwnRsvp(activityId: string): Promise<MyRsvp | null> {
+  const { data } = await api.GET("/api/v1/users/me/rsvps", {
+    params: { query: { activity_id: activityId } },
+  });
+  if (!data) throw new RsvpFailure("errors:rsvp.checkPlace");
+  return data.items[0] ?? null;
+}
+
 export function useRsvpReminders(activityId: string, rsvpId: string) {
   const account = useSession().data?.id;
   const client = useQueryClient();

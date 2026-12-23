@@ -469,6 +469,25 @@ const booked = (status: string) => ({
   },
 });
 const lost = { status: 0, body: null };
+/**
+ * The viewer's own RSVPs for the activity, as `GET /users/me/rsvps?activity_id=` answers; the
+ * requests are recorded.
+ */
+function ownRsvps(statuses: string[], status = 200) {
+  const asked: URL[] = [];
+  server.use(
+    http.get("*/api/v1/users/me/rsvps", ({ request }) => {
+      asked.push(new URL(request.url));
+      return status === 200
+        ? HttpResponse.json({
+            items: statuses.map((rsvpStatus) => ({ ...booked(rsvpStatus).body })),
+            next_cursor: null,
+          })
+        : HttpResponse.json({ error: { code: "UNAVAILABLE" } }, { status });
+    }),
+  );
+  return asked;
+}
 const failure = (status: number, code: string) => ({
   status,
   body: { error: { code, message: code } },
@@ -639,9 +658,48 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     expect(sent[2]?.key).not.toBe(sent[0]?.key);
   });
 
+  it("a retried join that worked but was cancelled elsewhere says you are not in", async () => {
+    // The first join went through but its answer was lost; the viewer then left in another tab.
+    // The retry with the same key and level replays the old success: the page reads the RSVP.
+    const user = userEvent.setup();
+    const calls = backend();
+    const asked = ownRsvps(["cancelled"]);
+    const sent = rsvpBackend([lost, booked("confirmed")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(join);
+    await toast("alert", "You're not in this activity right now. Join again if you want to.");
+    expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+    expect(sent.map((request) => request.key)).toEqual([sent[0]?.key, sent[0]?.key]);
+    await waitFor(() => expect(calls.activity).toBe(3));
+    expect(asked.map((url) => url.searchParams.get("activity_id"))).toContain("fixture-activity");
+  });
+
+  it("a retried join that worked asks to check the place when the RSVP cannot be read", async () => {
+    const user = userEvent.setup();
+    backend();
+    ownRsvps([], 503);
+    rsvpBackend([lost, booked("confirmed")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(join);
+    await toast(
+      "alert",
+      "Your request went through, but your place could not be checked. Check this page before trying again.",
+    );
+    expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+  });
+
   it("keeps a new attempt's key until a clear answer, even through more lost answers", async () => {
     const user = userEvent.setup();
     backend();
+    ownRsvps(["confirmed"]);
     const sent = rsvpBackend([
       lost,
       failure(422, "VALIDATION_FAILED"),
@@ -667,6 +725,7 @@ describe("ActivityRoute actions (T-W3.02)", () => {
   it("reuses the key to retry an attempt that got no clear answer", async () => {
     const user = userEvent.setup();
     backend();
+    ownRsvps(["confirmed"]);
     const sent = rsvpBackend([failure(503, "UNAVAILABLE"), booked("confirmed")]);
     renderPage();
 
@@ -760,6 +819,30 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Decline spot" }));
     await toast("status", "The spot goes to the next person on the waitlist.");
     expect(sent[1]).toMatchObject({ path: "/api/v1/rsvps/fixture-rsvp/cancel", key: null });
+  });
+
+  it("a retried accept that worked but was cancelled elsewhere says you are not in", async () => {
+    const user = userEvent.setup();
+    const until = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    backend({
+      body: activity({
+        member: true,
+        viewer: viewer("offered", ["accept_offer", "decline_offer"], "offered", {
+          offer_expires_at: until,
+        }),
+      }),
+    });
+    ownRsvps(["cancelled"]);
+    const sent = rsvpBackend([lost, { status: 200, body: { ...booked("confirmed").body } }]);
+    renderPage();
+
+    const accept = await screen.findByRole("button", { name: "Accept spot" });
+    await user.click(accept);
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(accept);
+    await toast("alert", "You're not in this activity right now. Join again if you want to.");
+    expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+    expect(sent.map((request) => request.key)).toEqual([sent[0]?.key, sent[0]?.key]);
   });
 
   it("says when an offer runs out, hides its buttons and refetches", async () => {

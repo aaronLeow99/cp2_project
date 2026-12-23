@@ -9,6 +9,7 @@ import {
   cancelRsvp,
   changeLevel,
   joinActivity,
+  readOwnRsvp,
   RsvpFailure,
   type JoinAttribution,
   type RsvpView,
@@ -21,6 +22,9 @@ export type RsvpRequest = RsvpAction | { action: "join"; level: RsvpLevel | null
 
 type Activity = Pick<Schemas["ActivityView"], "id" | "version">;
 type Rsvp = Pick<Schemas["ViewerRsvp"], "id" | "version">;
+
+/** The statuses that hold a place or a queue position. */
+const ACTIVE = new Set<RsvpView["status"]>(["confirmed", "offered", "waitlisted"]);
 
 /** Every cached query a join, accept or leave can change: activities, lists and RSVPs. */
 const AFFECTED = [["activity"], ["activities"], ["rsvps"]] as const;
@@ -35,6 +39,9 @@ const AFFECTED = [["activity"], ["activities"], ["rsvps"]] as const;
  *   attempt may have joined, and the viewer may have left since in another tab. The refetch
  *   shows the real place and level (Change level changes it); only the viewer's next press
  *   starts a new attempt, whose key is kept until a clear answer (owner, 2026-12-23).
+ * - A retry with a kept key that succeeds may replay an old answer (the viewer may have left
+ *   since in another tab), so the viewer's own RSVP is read before saying anything: not in
+ *   (cancelled or none) says so, and a failed read asks to check the page (owner, 2026-12-23).
  * - Afterwards, success or not, the activity, the lists and the viewer's RSVPs are refetched.
  */
 export function useRsvpAction(
@@ -54,10 +61,10 @@ export function useRsvpAction(
   ): Promise<RsvpView> => {
     const retry = attempts.current[action] !== undefined;
     const key = (attempts.current[action] ??= newKey());
+    let result: RsvpView;
     try {
-      const result = await send(key);
+      result = await send(key);
       delete attempts.current[action];
-      return result;
     } catch (cause) {
       if (cause instanceof RsvpFailure && cause.uncertain) throw cause;
       delete attempts.current[action];
@@ -67,6 +74,15 @@ export function useRsvpAction(
       if (seen) throw new RsvpFailure("errors:rsvp.retryChanged", cause.code);
       throw cause;
     }
+    if (!retry) return result;
+    let current: RsvpView | null;
+    try {
+      current = await readOwnRsvp(activity.id);
+    } catch {
+      throw new RsvpFailure("errors:rsvp.checkPlace");
+    }
+    if (!current || !ACTIVE.has(current.status)) throw new RsvpFailure("errors:rsvp.notIn");
+    return current;
   };
 
   /** Refetches everything an action may have changed (also used when an offer runs out). */
