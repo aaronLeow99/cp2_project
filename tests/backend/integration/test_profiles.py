@@ -3,7 +3,7 @@
 import os
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 from secrets import token_urlsafe
@@ -225,6 +225,9 @@ def world() -> Iterator[World]:
                     "DELETE FROM notifications WHERE user_id = ANY(:users)",
                     "DELETE FROM attendance_labels WHERE rsvp_id IN "
                     "(SELECT id FROM rsvps WHERE activity_id = ANY(:ids))",
+                    # A host correction through the API also records an attendance event.
+                    "DELETE FROM attendance_events WHERE rsvp_id IN "
+                    "(SELECT id FROM rsvps WHERE activity_id = ANY(:ids))",
                     "DELETE FROM rsvp_status_history WHERE rsvp_id IN "
                     "(SELECT id FROM rsvps WHERE activity_id = ANY(:ids))",
                     "DELETE FROM rsvps WHERE activity_id = ANY(:ids)",
@@ -380,6 +383,67 @@ def test_stats_count_only_verified_attendance_by_malaysia_day(world: World) -> N
     assert sum(days.values()) == 2
     assert {c["category_id"] for c in stats["categories"]} == {str(SPORTS), str(TABLETOP_GAMES)}  # type: ignore[attr-defined]
     assert all(date.fromisoformat(day) for day in days)
+
+
+def test_the_heatmap_keeps_day_139_drops_day_140_and_follows_a_host_correction(
+    world: World,
+) -> None:
+    owner, name = world.user()
+    host, _ = world.user()
+    malaysia = timezone(timedelta(hours=8))
+    today = datetime.now(malaysia).date()
+
+    def noon(days_ago: int) -> datetime:
+        return datetime.combine(today - timedelta(days=days_ago), time(12), malaysia)
+
+    # 20 weeks are 140 days: today and the 139 before it.
+    world.book(world.activity(host, start=noon(139), category=SPORTS), owner, label="attended")
+    world.book(world.activity(host, start=noon(140), category=SPORTS), owner, label="attended")
+    # Ended 2 hours ago, so the host may still correct it (24 hours after the end).
+    recent = world.activity(host, start=datetime.now(UTC) - timedelta(hours=4))
+    booking = world.book(recent, owner, label="attended")
+    with Session(get_engine()) as session, session.begin():
+        # Joined before the start, as a real join is: the host's attendance list needs that.
+        session.execute(
+            text("UPDATE rsvps SET confirmed_at = :at WHERE id = :id"),
+            {"at": recent.starts_at - timedelta(days=1), "id": booking},
+        )
+        version = session.scalar(
+            text("SELECT version FROM activities WHERE id = :id"), {"id": recent.id}
+        )
+
+    def charts() -> tuple[dict[str, int], dict[str, int]]:
+        stats = world.get(f"/users/{name}/stats", owner)[1]
+        heatmap, categories = stats["heatmap"], stats["categories"]
+        assert isinstance(heatmap, list) and isinstance(categories, list)
+        return (
+            {day["date"]: day["count"] for day in heatmap},
+            {row["category_id"]: row["count"] for row in categories},
+        )
+
+    days, mix = charts()
+    assert (today - timedelta(days=139)).isoformat() in days
+    assert (today - timedelta(days=140)).isoformat() not in days
+    assert sum(days.values()) == 2  # day 139 and the recent one
+    # The radar counts all time, so day 140 is there.
+    assert mix == {str(SPORTS): 2, str(TABLETOP_GAMES): 1}
+
+    corrected = world.client.put(
+        f"/api/v1/activities/{recent.id}/attendance",
+        headers=world.headers(host),
+        json={
+            "action": "verify",
+            "activity_version": version,
+            "rsvp_id": str(booking),
+            "label_version": 1,
+            "label": "no_show",
+            "correction_reason": "Did not come after all",
+        },
+    )
+    assert corrected.status_code == 200 and corrected.json() == {"updated": 1}
+    days, mix = charts()
+    assert sum(days.values()) == 1
+    assert mix == {str(SPORTS): 2}
 
 
 def test_nonpublic_attendance_is_counted_only_for_the_owner(world: World) -> None:
