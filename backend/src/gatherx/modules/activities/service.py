@@ -516,6 +516,7 @@ def _view(
     host_name: tuple[str, bool],
     viewer: _ViewerContext,
     show_cancellation: bool,
+    asks_level: bool,
 ) -> ActivityView:
     activity, venue, latitude, longitude, address, payment_note, *_ = record
     precision: Literal["exact", "area"] = "exact"
@@ -548,6 +549,7 @@ def _view(
         confirmed_count=seats[0],
         waitlist_count=seats[1],
         viewer=_viewer(activity, seats, viewer),
+        asks_level=asks_level,
     )
 
 
@@ -611,8 +613,17 @@ def _views(
     areas = {venue.area_id for _, venue, lat, lon, *_ in records if lat is None or lon is None}
     centroids = regions.area_centroids(session, areas)
     names = _host_names(session, records, viewer)
+    asking = repository.categories_asking_level(session, {row[0].category_id for row in records})
     return [
-        _view(row, seats[row[0].id], centroids, names[row[0].id], viewer, show_cancellation)
+        _view(
+            row,
+            seats[row[0].id],
+            centroids,
+            names[row[0].id],
+            viewer,
+            show_cancellation,
+            row[0].category_id in asking,
+        )
         for row in records
     ]
 

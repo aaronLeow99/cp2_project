@@ -63,6 +63,7 @@ const activity = {
   starts_at: "2099-06-12T12:00:00Z",
   ends_at: "2099-06-12T14:00:00Z",
   category_id: category.id,
+  asks_level: category.asks_level,
   currency: "MYR",
   fee_minor_units: 1500,
   payment_note: null,

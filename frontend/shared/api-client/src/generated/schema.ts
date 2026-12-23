@@ -1292,6 +1292,11 @@ export interface components {
         ActivityStatus: "draft" | "published" | "cancelled" | "completed";
         /** ActivityView */
         ActivityView: {
+            /**
+             * Asks Level
+             * @description The category's asks_level, so the page knows without the categories list whether joining, the waitlist and a level change ask the participant's level (ADR 0026).
+             */
+            asks_level: boolean;
             /** Cancellation Reason */
             cancellation_reason?: string | null;
             /** Cancelled At */

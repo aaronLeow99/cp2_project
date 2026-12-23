@@ -200,6 +200,7 @@ function activity(world: World) {
     title: "Doubles night",
     description: "Shuttles provided.",
     category_id: "00000000-0000-4000-8000-000000000031",
+    asks_level: false,
     organiser_id: HOST,
     organiser_name: "Mei Ling",
     status: world.status,

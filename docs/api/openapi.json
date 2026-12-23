@@ -360,6 +360,11 @@
       "ActivityView": {
         "additionalProperties": false,
         "properties": {
+          "asks_level": {
+            "description": "The category's asks_level, so the page knows without the categories list whether joining, the waitlist and a level change ask the participant's level (ADR 0026).",
+            "title": "Asks Level",
+            "type": "boolean"
+          },
           "cancellation_reason": {
             "anyOf": [
               {
@@ -542,7 +547,8 @@
           "status",
           "version",
           "cancelled_at",
-          "viewer"
+          "viewer",
+          "asks_level"
         ],
         "title": "ActivityView",
         "type": "object"

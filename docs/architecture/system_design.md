@@ -932,6 +932,9 @@ again. Research metrics and exports are server CLI commands, not HTTP endpoints.
     `position` for a waitlisted RSVP: 1 + the waitlisted RSVPs ahead in offer order
     `(queued_at, id)`, computed when read and never stored).
   - Clients show actions from this field and hold no permission logic of their own.
+- **`ActivityView.asks_level` (PR 6):** every activity response carries its category's
+  `asks_level`, so the detail and the invite preview say whether joining, the waitlist and a level
+  change ask the participant's level without a categories request.
 - **Notifications (T-W5.02):** `GET /notifications?cursor=&limit=` (1 to 50) returns the caller's
   in-app rows, newest first, never research snapshots: `{items, next_cursor, unread_count}`. An
   item is `{id, kind, created_at, read_at, activity {id, public_slug, title, starts_at, status},

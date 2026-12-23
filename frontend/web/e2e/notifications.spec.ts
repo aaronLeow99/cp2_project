@@ -458,6 +458,7 @@ test.describe("offer pop-up", () => {
             ...ACTIVITIES.hike,
             description: "",
             category_id: "badminton",
+            asks_level: false,
             organiser_name: "Ada",
             status: "published",
             visibility: "public",

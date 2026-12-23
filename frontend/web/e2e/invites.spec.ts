@@ -33,6 +33,7 @@ const activity = {
   title: "Friday badminton",
   description: "Bring a racket. All levels welcome.",
   category_id: category,
+  asks_level: true,
   status: "published",
   visibility: "invite_only",
   version: 3,

@@ -70,6 +70,7 @@ class World:
         level: str = "all_levels",
         max_players: int = 4,
         waitlist: int = 2,
+        visibility: str = "public",
     ) -> dict[str, Any]:
         """A published activity hosted by HOST, in its own time slot (INV-03)."""
         self.slots += 1
@@ -86,6 +87,7 @@ class World:
                 "max_players": max_players,
                 "waitlist_capacity": waitlist,
                 "level": level,
+                "visibility": visibility,
                 "venue": {
                     "name": self.venue_name,
                     "address": "1 Level Road",
@@ -261,6 +263,25 @@ def test_the_same_key_with_another_level_and_version_is_a_level_conflict(world: 
     assert moved.status_code == 422
     assert moved.json()["error"]["code"] == "VALIDATION_FAILED"
     assert world.stored(first.json()["id"]).level == "beginner"
+
+
+def test_the_detail_and_the_invite_preview_say_whether_a_level_is_asked(world: World) -> None:
+    """The page needs no categories request to know it must ask (#81 review)."""
+    sports = world.activity(visibility="invite_only")
+    food = world.activity(code="food-drink")
+    assert world.detail(HOST, sports)["asks_level"] is True
+    assert world.detail(ADA, food)["asks_level"] is False
+    invite = world.client.post(
+        f"{ROOT}/activities/{sports['id']}/invites", headers=world.headers(HOST), json={}
+    )
+    assert invite.status_code == 201, invite.text
+    preview = world.client.post(
+        f"{ROOT}/activities/{sports['id']}/invites/redeem",
+        headers=world.headers(BEN),
+        json={"token": invite.json()["token"]},
+    )
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["asks_level"] is True
 
 
 def test_the_host_is_not_asked_for_a_level(world: World) -> None:

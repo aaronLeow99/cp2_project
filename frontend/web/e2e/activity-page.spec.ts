@@ -78,6 +78,7 @@ function activity(world: World) {
     title: "Doubles night, intermediate",
     description: "Shuttles provided.\nBring indoor shoes and water.",
     category_id: badminton.id,
+    asks_level: world.asksLevel === true,
     organiser_id: "00000000-0000-4000-8000-000000000099",
     organiser_name: world.hostHidden ? "Host" : "Mei Ling",
     organiser_hidden: world.hostHidden === true,

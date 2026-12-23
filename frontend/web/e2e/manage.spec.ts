@@ -31,6 +31,7 @@ async function stub(page: Page, staleFirst = true) {
     title: "Friday badminton",
     description: "Bring an extra shuttle. All levels welcome.",
     category_id: CATEGORY,
+    asks_level: true,
     status: "published",
     visibility: "public",
     version: 3,

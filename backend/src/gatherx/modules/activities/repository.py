@@ -91,6 +91,15 @@ def category_asks_level(session: Session, category_id: UUID) -> bool:
     return bool(session.scalar(select(Category.asks_level).where(Category.id == category_id)))
 
 
+def categories_asking_level(session: Session, category_ids: Iterable[UUID]) -> set[UUID]:
+    ids = set(category_ids)
+    if not ids:
+        return set()
+    return set(
+        session.scalars(select(Category.id).where(Category.id.in_(ids), Category.asks_level))
+    )
+
+
 def references_exist(session: Session, category_id: UUID, venue_id: UUID) -> bool:
     return (
         session.get(Category, category_id) is not None and session.get(Venue, venue_id) is not None

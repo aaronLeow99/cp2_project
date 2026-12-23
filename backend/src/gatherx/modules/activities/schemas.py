@@ -283,6 +283,10 @@ class ActivityView(ActivityFields):
     cancellation_reason: str | None = None
     # Null only without a signed-in viewer (T-W3.05's public preview).
     viewer: ActivityViewer | None
+    asks_level: bool = Field(
+        description="The category's asks_level, so the page knows without the categories list "
+        "whether joining, the waitlist and a level change ask the participant's level (ADR 0026)."
+    )
 
 
 class HistoryActivity(BaseModel):

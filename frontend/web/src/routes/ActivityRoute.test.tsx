@@ -111,9 +111,14 @@ function activity({ member = false, ...overrides }: Overrides = {}) {
   };
 }
 
-/** `asksLevel`: the category asks a joiner for their level (off by default, so joins are direct). */
+/**
+ * `asksLevel`: the category asks a joiner for their level (off by default, so joins are direct).
+ * The detail says so itself (`asks_level`); the categories list agrees.
+ */
 function backend({ body = activity() as unknown, status = 200, asksLevel = false } = {}) {
   const calls = { activity: 0, rsvpQueries: [] as URL[] };
+  const detail =
+    status === 200 && body && typeof body === "object" ? { asks_level: asksLevel, ...body } : body;
   server.use(
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
     http.get("*/api/v1/categories", () =>
@@ -121,7 +126,7 @@ function backend({ body = activity() as unknown, status = 200, asksLevel = false
     ),
     http.get("*/api/v1/activities/:reference", () => {
       calls.activity += 1;
-      return HttpResponse.json(body as object, { status });
+      return HttpResponse.json(detail as object, { status });
     }),
     http.get("*/api/v1/users/me/rsvps", ({ request }) => {
       calls.rsvpQueries.push(new URL(request.url));
@@ -857,6 +862,37 @@ describe("ActivityRoute actions (T-W3.02)", () => {
       await toast("status", "You're in. See you there.");
       expect(sent).toHaveLength(1);
       expect(sent[0]?.body).toMatchObject({ level: "advanced" });
+    });
+
+    it("asks and saves the level from the detail when the categories request fails", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ viewer: visitor("beginner") }) });
+      server.use(
+        http.get("*/api/v1/categories", () =>
+          HttpResponse.json({ error: { code: "UNAVAILABLE" } }, { status: 503 }),
+        ),
+      );
+      const sent = rsvpBackend([booked("confirmed")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Join activity" }));
+      const box = await dialog();
+      await user.click(within(box).getByRole("radio", { name: "Advanced" }));
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+      await toast("status", "You're in. See you there.");
+      expect(sent[0]?.body).toMatchObject({ level: "advanced" });
+    });
+
+    it("shows a member their level and a change when the categories request fails", async () => {
+      backend({ asksLevel: true, body: activity({ member: true, viewer: member("beginner") }) });
+      server.use(
+        http.get("*/api/v1/categories", () =>
+          HttpResponse.json({ error: { code: "UNAVAILABLE" } }, { status: 503 }),
+        ),
+      );
+      renderPage();
+      expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change level" })).toBeInTheDocument();
     });
 
     it("cancelling sends nothing and returns focus to Join", async () => {

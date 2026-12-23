@@ -134,6 +134,7 @@ const CARD_SAMPLES = (
     sort_order: index,
   };
   const activity: Schemas["ActivityView"] = {
+    asks_level: category.asks_level,
     id: `sample-activity-${index}`,
     public_slug: `Sample0${index}xy`.slice(0, 10),
     organiser_id: "fixture-1",
