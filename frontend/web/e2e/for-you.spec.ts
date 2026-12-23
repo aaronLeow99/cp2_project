@@ -348,6 +348,25 @@ test.describe("on a touch screen", () => {
   });
 });
 
+test("in high contrast mode a card keeps its edge and the open page its line", async ({ page }) => {
+  await mockBackend(page);
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+  await expect(card.locator(".aurora-lift")).toHaveCSS("border-top-width", "1px");
+  await expect(card.locator(".aurora-lift")).toHaveCSS("border-top-style", "solid");
+  const colours = await page.locator("[data-selection-line]").evaluate((line) => {
+    const text = document.createElement("span");
+    text.style.color = "CanvasText";
+    line.append(text);
+    const system = getComputedStyle(text).color;
+    text.remove();
+    return { line: getComputedStyle(line).backgroundColor, system };
+  });
+  expect(colours.line).toBe(colours.system);
+});
+
 for (const width of [375, 768, 1440]) {
   test(`at ${width}px the sky is drawn and ends above the first heading`, async ({ page }) => {
     await mockBackend(page);

@@ -162,6 +162,18 @@
       }
     }
   }
+
+  /* High contrast mode takes away backgrounds and shadows, and with them the card's edge and the
+     line beside the selected item. A border and a system colour stay. */
+  @media (forced-colors: active) {
+    .aurora-lift {
+      padding: 0;
+      border: 1px solid;
+    }
+    .aurora-line {
+      background: CanvasText;
+    }
+  }
 }
 
 /* A sidebar item (needs `relative isolate`): a faint light from the left and a 4 px dot. */
