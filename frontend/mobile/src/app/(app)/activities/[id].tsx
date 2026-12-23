@@ -8,6 +8,7 @@ import { formatDateTime } from "@gatherx/i18n/time";
 
 import { venueDirections } from "../../../features/discovery/filters";
 import { discoveryApi } from "../../../features/discovery/mobile";
+import { useCategories } from "../../../features/onboarding/mobile";
 import { ActivityRsvp } from "../../../features/rsvp/Controls";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation, useLocale } from "../../../lib/i18n";
@@ -23,6 +24,7 @@ export default function ActivityDetail() {
     queryFn: ({ signal }) => discoveryApi.detail(id, signal),
   });
   const activity = result.data;
+  const categories = useCategories();
 
   async function openDirections(url: string) {
     setMapFailed(false);
@@ -86,7 +88,12 @@ export default function ActivityDetail() {
         )}
         {mapFailed && <Notice tone="error" message={t("activity:facts.mapsFailed")} />}
       </Card>
-      <ActivityRsvp activityId={activity.id} version={activity.version} startsAt={activity.starts_at} />
+      <ActivityRsvp
+        activityId={activity.id}
+        version={activity.version}
+        startsAt={activity.starts_at}
+        asksLevel={categories.data?.find(({ id: category }) => category === activity.category_id)?.asks_level ?? false}
+      />
     </Screen>
   );
 }

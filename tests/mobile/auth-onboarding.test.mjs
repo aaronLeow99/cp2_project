@@ -66,7 +66,7 @@ test("email requests map the status to the web's error keys", async () => {
 const input = {
   username: "aina",
   home_area_id: "area-1",
-  interests: [{ category_id: "futsal", self_skill: 3 }],
+  interests: [{ category_id: "futsal" }],
 };
 
 test("onboarding saves the interests first and the username last, with the Bearer token", async () => {
@@ -127,8 +127,8 @@ test("every translation key the A1.02 screens use exists in en, zh-CN and ms", (
   for (const file of files) {
     for (const [, key] of readFileSync(root + file, "utf8").matchAll(/["'`]((?:[a-z]+):[A-Za-z0-9_.]+)["'`]/g)) keys.add(key);
   }
-  keys.add("onboarding:interests.levels.1");
-  keys.add("onboarding:interests.levels.5");
+  // The activity screen's level line (ADR 0026 decision 6) is built from a key in Controls.tsx.
+  keys.add("activity:bar.levelOnWeb");
   assert.ok(keys.size > 30);
   for (const locale of ["en", "zh-CN", "ms"]) {
     const missing = [...keys].filter((key) => {
