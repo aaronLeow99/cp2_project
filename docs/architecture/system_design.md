@@ -913,7 +913,8 @@ again. Research metrics and exports are server CLI commands, not HTTP endpoints.
   Both new fields are optional; an old `{version}` body behaves as before. From PR 6 it also takes
   `level` (beginner | intermediate | advanced): required where the category asks
   (`LEVEL_REQUIRED`, 422), refused where it does not or for the host (`LEVEL_NOT_ASKED`, 422); the
-  same idempotency key with another level is `IDEMPOTENCY_CONFLICT` (409). A level never blocks
+  same idempotency key with another level is `IDEMPOTENCY_CONFLICT` (409), compared before the
+  version, and the web then reads the saved place instead of joining again. A level never blocks
   joining, the waitlist, promotion or accepting an offer; accepting asks nothing and keeps the
   waitlist level. `PUT /rsvps/{id}/level` `{level}` changes it while the RSVP is active and before
   the start, without notifying the host and without bumping the activity version.
