@@ -129,8 +129,9 @@ sender.
   Not done; reported in the PR.
 - `votes` carry `voted_at` (first vote) and `updated_at` (last change). The lost-seat rule uses
   `updated_at`, so a change made after a rejoin is a valid vote.
-- Account deletion (T-W7.02) must delete the user's votes; the foreign key cascades, and the
-  T-W7.02 acceptance gets one line saying so.
+- Account deletion (T-W7.02), corrected 2026-12-24: the user row stays, so the foreign key never
+  cascades. Votes in open polls are deleted and the counts updated; votes in ended polls stay,
+  so the result does not change (INV-27, ADR 0028).
 - Research (O1): not research data. Votes are never read by experiment, prediction, recommend or
   grouping, never in exports, and never written to logs or analytics events.
 

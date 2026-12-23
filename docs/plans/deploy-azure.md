@@ -11,8 +11,9 @@ page (the Azure pricing calculator for prices) before anything is created.
 ## 1. Scope and order
 
 1. A1 is done first, continuously: A1.01 to A1.08, with no W7 task in between (owner, 2026-12-21).
-2. The pre-deploy security tasks (section 7): the security part of T-W7.05 and T-W7.02's immediate
-   token revocation, each merged before deploy.
+2. The pre-deploy security tasks (section 7): the security part of T-W7.05, merged before deploy, and
+   a recheck of the immediate refusal (INV-30), which is built earlier with the account deletion
+   (D-40 step 4, amended 2026-12-24).
 3. **Deploy** (the deploy half of T-W8.06, brought forward; section 9): the files in section 2,
    the VM, domain, Cloudflare and mail (sections 3 to 6).
 4. Build the release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (A1.08's signing runbook,
@@ -247,13 +248,14 @@ the shapes are):
 
 ## 7. W7 tasks before going public
 
-Decided by the owner (2026-12-21): both of the first two rows are done **before deploy and after
-A1**; the other tasks do not block it.
+Decided by the owner (2026-12-21, amended 2026-12-24 by D-40): the first row is done **before deploy
+and after A1**. The immediate refusal in the second row is built before A1 and only rechecked before
+deploy. The other tasks do not block it.
 
 | Task | Blocks going public? | Reason |
 |---|---|---|
 | **T-W7.05 Hardening audit** (security part) | **Yes, before deploy, after A1** | A public server needs: the authorization matrix reviewed, security headers and CSP set behind Nginx, rate limits working on real client IPs, `pnpm audit` and `pip-audit` with no high findings, log redaction of tokens and locations checked (INV-16), and the f-string SQL review (deferred from T-W0.06). The roadmap's W7 exit is "no open high findings". Its other parts (outbox migration to the API, axe and Lighthouse on every route, the share-click limit) follow after deploy; the split is approved. |
-| **T-W7.02 Sessions and account** | **Partly: the immediate token revocation, before deploy, after A1** | Today a revoked session, a password reset or a disabled account keeps its access token for up to 15 minutes (PLAN.md Known issues, W3 follow-up). The immediate revocation lets an abused account be stopped at once. The rest (account deletion with a 30-day grace, email and password change) is not needed for the test because all data is deleted afterwards. |
+| **T-W7.02 Sessions and account** | **Partly: the immediate refusal (INV-30), built in D-40 step 4 and rechecked before deploy** | Today a revoked session, a password reset or a disabled account keeps its access token for up to 15 minutes (PLAN.md Known issues, W3 follow-up). The immediate revocation lets an abused account be stopped at once. Account deletion (ADR 0028) and the password change come in the same step, so they exist before the deployment. The rest (the session list and the email change) is not needed for the test because all data is deleted afterwards. |
 | T-W7.01 MFA | No | Every account is an ordinary user (ADR 0026); the owner's account uses a long unique password. If it lands first, A1.02 adds the MFA step (a1.md section 1). |
 | T-W7.03 Privacy | No | `profile_visibility` is already enforced server-side in the profiles module (T-W6.01); the rest of the task can follow, testers being a known group. |
 | T-W7.04 Translation | No | Machine-drafted zh-CN and ms are acceptable in a test that says so; human review stays open. |
@@ -270,7 +272,7 @@ A1**; the other tasks do not block it.
   is stored because the app needs it, and is deleted with the VM.
 - Testers are told in writing: a short test, what is stored, that everything is deleted on a stated
   date, and to use details they are happy to have stored (a real email is needed for verification).
-- Whether this informal test needs ethics approval: the owner confirms with the supervisor (D-05)
+- Whether this informal test needs ethics approval: the project lead decides (D-05, D-41)
   before inviting testers.
 
 ## 9. The deploy task (T-W8.06, deploy half)
@@ -340,8 +342,9 @@ The nine questions of the first draft were answered; the answers are applied abo
    After the test, stop the VM and delete the resource group (sections 3 and 10).
 4. **Ports:** only 443, and only from Cloudflare's IP ranges, with a Cloudflare Origin Certificate;
    port 80 is not opened. SSH is key-only and limited to the owner's IP (section 4).
-5. **Security before deploy:** the security part of T-W7.05 and T-W7.02's immediate token
-   revocation are both done before deploy, after A1 (section 7).
+5. **Security before deploy:** the security part of T-W7.05 is done before deploy, after A1. The
+   immediate refusal (INV-30) is built in D-40 step 4 and rechecked here (section 7; amended
+   2026-12-24).
 6. **Deploy task scope:** approved, including SMTP login and TLS, no API docs in production, and
    the new `compose.prod.yaml` and Nginx configuration (sections 2 and 9).
 7. **Testers** get the web address as well as the APK; iPhone users can use only the web.
@@ -349,7 +352,7 @@ The nine questions of the first draft were answered; the answers are applied abo
    holds data, it is dumped before every migration and the dump is deleted once the migration is
    checked (section 9; amended 2026-12-23). Nothing else is kept, and all data is deleted at the
    end of the test.
-9. **Ethics:** the owner confirms with the supervisor whether the test needs approval, before
+9. **Ethics:** the project lead decides whether the test needs approval, before
    inviting testers (section 8).
 
 ## Sources (searched 2026-12-21; verify before use)

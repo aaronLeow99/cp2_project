@@ -1,7 +1,12 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.22 (owner decisions 2026-12-23, PR 6: activity and RSVP levels built as text, the
+- Version: 3.23 (owner decisions 2026-12-24, ADR 0027 and ADR 0028, all **Approved, not built**:
+  a browse region kept on the server instead of the home area, For You from interests in the browse
+  region with new ranker and feature versions, a profile location, account deletion with no grace
+  period, INV-30 for immediate refusal of a deleted or deactivated account, the username change
+  rule).
+  Previous: 3.22 (owner decisions 2026-12-23, PR 6: activity and RSVP levels built as text, the
   activity level never null with All levels by default, INV-29 for who sees an RSVP level, the
   `level_changed` chat notice, the level endpoint and error codes, feature schema v2, `asks_level`
   on every activity response, and the ADR 0020 amendment: a notice the worker posts takes its
@@ -318,10 +323,16 @@ Extensions: `postgis`, `btree_gist`, `pg_stat_statements`
 users              id, email (stored lowercase, UNIQUE), email_verified_at NULL,
                    password_hash NULL  -- NULL only for Google-only accounts (P2)
                    username (stored lowercase, UNIQUE, ^[a-z0-9_]{3,20}$), username_changed_at NULL,
+                   -- changeable once every 30 days (Approved, not built)
                    display_name, bio (<= 160 chars) NULL, avatar_media_id NULL, banner_media_id NULL,
-                   home_area_id NULL  -- regions row with level = area
+                   home_area_id NULL  -- regions row with level = area; no longer asked or used for
+                                      -- browsing (ADR 0027); its future is decided in the region PR
+                   profile_location_id NULL  -- Approved, not built (ADR 0027): a region id, an
+                                             -- area at the finest, shown on the profile
                    home_point geography(Point,4326) NULL  -- Android only, rounded to ~1 km
                    account_status, created_at, updated_at
+                   -- a deleted account stays as a tombstone with no personal data; email and
+                   -- username become nullable for it (Approved, not built, ADR 0028)
 user_interests     user_id, category_id                                    PK(user_id, category_id)
                    -- no roles table (migration 0034 dropped user_roles, ADR 0026, PR 3) and no
                    -- self_skill (migration 0037 dropped it, ADR 0026, PR 6)
@@ -331,7 +342,12 @@ user_settings      user_id PK, locale (en|zh-CN|ms), theme (system|light|dark),
                    invite_policy (everyone|played_with|nobody) DEFAULT 'everyone',
                    email_notifications bool DEFAULT true,   -- non-critical email only (INV-24)
                    extra_reminder_offsets int[] DEFAULT '{}'  -- minutes before start, from {30, 60, 180}
-username_history   old_username UNIQUE, user_id, changed_at   -- old names redirect for 90 days
+                   browse_region_id NULL  -- Approved, not built (ADR 0027): country, state or
+                                          -- area; NULL = all of Malaysia; seen only by its owner
+username_history   old_username UNIQUE, user_id, changed_at   -- old names redirect for 90 days, only
+                   -- for a viewer who may see the profile; others get the same 404. Old names stay
+                   -- reserved for good and never go to anyone else. When the account is deleted the
+                   -- redirect stops at once (D-39, ADR 0028; Approved, not built)
 consent_records    id, user_id, consent_type (terms|research), consent_version,
                    granted_at, withdrawn_at NULL
 refresh_tokens     id, user_id, family_id, token_hash UNIQUE, expires_at,
@@ -510,7 +526,8 @@ its result (ADR 0011 addendum).
 ```
 recommendation_requests    id, request_id, user_id, ranker_version, config_hash, feature_schema,
                            params_hash NULL (legacy snapshots), experiment_assignment_id NULL, candidate_count (all eligible),
-                           context jsonb (pins and their source, home area, interests),
+                           context jsonb (pins and their source, home area, interests; from
+                           rq1-candidate-v3: interests and browse region, ADR 0027, not built),
                            generated_at
 recommendation_candidates  recommendation_request_id, activity_id, rank, score,
                            features jsonb (values read at generated_at, INV-10)
@@ -816,6 +833,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-27 | One vote per (poll, user), changeable only before `closes_at` and while the chat is writable. A vote counts only while its voter is the host or holds a live seat that began no later than the vote; a poll that has ended keeps its result |
 | INV-28 | A shared gear item has at most one claimant |
 | INV-29 | An RSVP level is seen only by its participant and the activity's host. No other member, waitlisted or removed participant, non-member or logged-out viewer gets it from any endpoint, realtime event, notification or share preview (ADR 0026 decision 4, PR 6) |
+| INV-30 | After an account is deleted or deactivated, every entry point refuses it at once: refresh tokens, access tokens already issued (on their next use, not at expiry), WebSocket tickets and open sockets, chat REST, the host's actions and push. **Approved, not built** (ADR 0028) |
 
 ---
 
@@ -864,7 +882,8 @@ GET    /users/me                        PATCH /users/me
 PUT    /users/me/interests              PUT   /users/me/category-prefs
 GET    /users/me/settings               PATCH /users/me/settings
 POST   /users/me/avatar | /users/me/banner      DELETE /users/me/avatar | /users/me/banner
-POST   /users/me/deactivate             DELETE /users/me     (deletion, 30-day grace)
+POST   /users/me/deactivate             DELETE /users/me     (deletion with the password, no grace
+                                        period, ADR 0028; Approved, not built)
 GET    /users/{username}                (profile; fields depend on profile_visibility)
 GET    /users/{username}/history        GET /users/{username}/stats
 POST   /consents                        DELETE /consents/{id}
@@ -1022,7 +1041,6 @@ External push can still duplicate on rare network failures; this is accepted and
 | Materialized view refresh | hourly |
 | Chat purge (messages older than 30 days after activity end) | daily |
 | Infrastructure cleanup | daily at 03:15 UTC. Tokens expired at least 7 days ago, published or failed outbox events and succeeded or failed scheduled tasks older than 30 days, and RSVP idempotency receipts older than 7 days |
-| Account deletion after grace period | daily |
 
 Celery Beat runs exactly one instance. Compute tasks have time limits so they never starve notifications.
 
@@ -1045,11 +1063,14 @@ split cache into a separate Redis instance rather than changing the eviction pol
 ### 11.1 Pipeline
 
 1. **Candidates (SQL):** published and `visibility = 'public'` (unlisted and invite-only never
-   recommended), not started, within user radius (`ST_DWithin`, measured from the user's
-   `home_point`, or from the centroid of `home_area_id` when the client has no GPS, as on the web;
-   venues without a point use their area centroid),
-   no time overlap with user's confirmed/offered RSVPs, seat or waitlist available, not already
-   joined.
+   recommended), not started, in the user's place and categories (below), no time overlap with the
+   user's confirmed/offered RSVPs, seat or waitlist available, not already joined.
+   - Built today (v0): the venue's area is the user's `home_area_id`, and the category is pinned.
+   - ADR 0027 (**Approved, not built**): the venue's area is in the browse region, and the category
+     is one of the interests. All of Malaysia sets no limit, a state includes every area under it,
+     and an area includes only its own activities. No radius is used, and neither `home_point` nor
+     `home_area_id` decides which activities are candidates. Whether distance affects the order (`D`
+     in step 2) is for T-W8.01.
 2. **Relevance:** `Rel = 0.30 I + 0.20 S + 0.20 D + 0.15 T + 0.10 F + 0.05 U`
    (interest, skill fit, distance decay, time preference, social, urgency), each normalised to [0, 1].
    Skill fit loses its input with ADR 0026 (no `self_skill`). From PR 6 the stored features are
@@ -1136,7 +1157,7 @@ formal pilot. Keep individual probabilities internal and never use them alone to
 
 Brier score is the primary offline metric (D-06). Secondary analyses include
 log loss, calibration curves, ROC-AUC, PR-AUC, ECE, threshold metrics and SHAP (P1).
-The owner and supervisor will confirm the online pilot primary metrics separately.
+The project lead will confirm the online pilot primary metrics separately (D-41).
 
 ### 12.5 Evidence and cold start
 
@@ -1280,7 +1301,8 @@ predicted win probability (two-team activities, offline only).
 ### 13.4 OpenSkill (offline research only)
 
 OpenSkill is not used online (ADR 0026): there are no match results and no online ratings. The
-loop below describes the offline research setting only.
+loop below describes the offline research setting only. D-42 decides online use for T-W8.04, with
+results entered by the host updating the ratings; this section changes with that ADR, not before.
 
 ```
 self-assessed skill -> initial μ (1..5 -> 15, 20, 25, 30, 35), σ = 8.33
@@ -1319,7 +1341,7 @@ Stored in `experiment_assignments`; stable and unique per unit (INV-12).
 
 The offline primary metrics are RQ1 NDCG@10, RQ2 Brier score, and RQ3 absolute
 `ΔF = F_snake − F_algorithm`. RQ3 percentage improvement is secondary. The online
-primary metrics remain pending owner and supervisor confirmation (D-06).
+primary metrics remain pending the project lead's confirmation (D-06, D-41).
 
 Pre-defined before the pilot: unit, eligibility, primary and secondary outcomes, exclusions,
 missing-data rule, analysis method, stopping rule. Analysis is intention-to-treat with delivery
@@ -1371,7 +1393,8 @@ Verified email required to create or join (`EMAIL_NOT_VERIFIED`); verify and res
 single use (24 h, 1 h). Password or email change revokes other sessions.
 MFA (P1): TOTP, 10 recovery codes, secret encrypted (`MFA_ENCRYPTION_KEY`), `MFA_REQUIRED` at login.
 Session = refresh-token family; users list and revoke them.
-Username: `^[a-z0-9_]{3,20}$`, reserved list, change once per 30 days, old name redirects 90 days.
+Username: `^[a-z0-9_]{3,20}$`, reserved list; change once per 30 days, the old name redirects for 90
+days and is never given to anyone else (D-39, **Approved, not built**).
 
 ### 15.2 Authorisation
 
@@ -1424,8 +1447,10 @@ list deleted 30 days after scheduled end or actual cancellation, as applicable;
 uploaded images re-encoded and stripped of EXIF (INV-23) and served from `/media/` with a
 content-security policy that blocks script execution; share pages expose only the fields allowed by
 INV-20; share click counts are daily aggregates with no IP or user agent; deactivation hides the
-profile and removes the user from discovery, deletion anonymises the account after a 30-day grace
-period; research exports pseudonymised and access-controlled (only users with active research
+profile and removes the user from discovery; deletion (ADR 0028, Approved, not built) removes the
+personal data at once with no grace period and keeps a tombstone, so kept records are pseudonymised,
+not anonymised; places in activities that have not started are given up, records of started and
+ended ones stay unchanged, and votes are deleted only from polls that have not ended (INV-27); research exports pseudonymised and access-controlled (only users with active research
 consent; per-export user pseudonyms; recommendation requests, candidates and impressions included
 without the correlation `request_id`); withdrawing research consent deletes the user's
 recommendation requests, candidates and impressions in the same transaction (ADR 0014); Sentry scrubs tokens, personal data, location;

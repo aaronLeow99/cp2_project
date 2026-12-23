@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { RequireAuth, RequireOnboarded } from "../app/guards";
 import { AppShell } from "../app/layouts/AppShell";
@@ -13,7 +13,7 @@ import { useViewerRole } from "../features/activities/hooks/useViewerRole";
 import { useSession } from "../features/auth/api";
 import { GearListPanel } from "../features/gear/components/GearListPanel";
 import { useInvitePreview } from "../features/invites/api";
-import { clearInvites, currentInvite, rememberRedeemed } from "../features/invites/storage";
+import { clearInvite, currentInvite, rememberRedeemed } from "../features/invites/storage";
 import { errorKey } from "../lib/errors";
 import { useRegions } from "../features/onboarding/api";
 import type { JoinAttribution } from "../features/rsvp/api";
@@ -101,9 +101,19 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
     );
     return () => window.clearTimeout(timer);
   }, [account, entry, invite.data]);
+  // A join can answer after the viewer has opened another activity (or account): this page is gone.
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  /** Ends this page's invitation only; false when the page is no longer open. */
   const finishInvite = () => {
-    clearInvites();
+    if (entry) clearInvite(entry);
     setEntry(undefined);
+    return shown.current;
   };
 
   if (activity.isPending) {

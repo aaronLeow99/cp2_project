@@ -48,7 +48,8 @@ export function RsvpPanel({
   now: Date;
   attribution: JoinAttribution;
   inviteToken?: string;
-  onInviteJoined?: () => void;
+  /** Ends the invitation preview. False when its page is no longer open: then nothing is said. */
+  onInviteJoined?: () => boolean;
   /** The `?offer=1` card above has its own Accept: the bar leaves it out (Decline stays). */
   offerCardShown?: boolean;
   /** The category asks a participant for their own level (the activity's `asks_level`). */
@@ -56,6 +57,12 @@ export function RsvpPanel({
 }) {
   const { t, i18n } = useAppTranslation();
   const locale = matchLocale([i18n.language]);
+  // A join from an invitation that finds a place ends the preview, and the page then loads the
+  // detail: this panel may be replaced before the request's own callbacks run, so the join's
+  // message is said when the place is found, once.
+  const inviteReply = useRef<{ done: (rsvp: RsvpView) => TranslationKey; told: boolean } | null>(
+    null,
+  );
   const {
     mutation,
     level: levelChange,
@@ -65,7 +72,21 @@ export function RsvpPanel({
     viewer.rsvp,
     attribution,
     undefined,
-    inviteToken ? { token: inviteToken, onPlace: () => onInviteJoined?.() } : undefined,
+    inviteToken
+      ? {
+          token: inviteToken,
+          onPlace: (joined, refusal) => {
+            const open = onInviteJoined?.() ?? true;
+            const reply = inviteReply.current;
+            if (!reply || reply.told) return;
+            reply.told = true;
+            // The answer belongs to this activity: another one's page does not show it.
+            if (!open) return;
+            if (joined) notify("success", t(reply.done(joined)));
+            else notify("error", t(errorKey(refusal, "errors:rsvp.failed")));
+          },
+        }
+      : undefined,
   );
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [offerEnded, setOfferEnded] = useState(false);
@@ -90,12 +111,16 @@ export function RsvpPanel({
   ) {
     if (mutation.isPending) return;
     setJoining(action !== "leave");
+    const reply = action === "join" && inviteToken ? { done, told: false } : null;
+    inviteReply.current = reply;
     mutation.mutate(action === "join" ? { action, level } : action, {
       onSuccess: (rsvp) => {
-        notify("success", t(done(rsvp)));
+        if (!reply?.told) notify("success", t(done(rsvp)));
         if (action === "join") onInviteJoined?.();
       },
-      onError: (cause) => notify("error", t(errorKey(cause, "errors:rsvp.failed"))),
+      onError: (cause) => {
+        if (!reply?.told) notify("error", t(errorKey(cause, "errors:rsvp.failed")));
+      },
       onSettled: () => setJoining(false),
     });
   }
