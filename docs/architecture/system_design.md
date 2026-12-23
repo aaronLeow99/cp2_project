@@ -3,7 +3,9 @@
 - Location in repo: `docs/architecture/system_design.md`
 - Version: 3.22 (owner decisions 2026-12-23, PR 6: activity and RSVP levels built as text, the
   activity level never null with All levels by default, INV-29 for who sees an RSVP level, the
-  `level_changed` chat notice, the level endpoint and error codes, feature schema v2).
+  `level_changed` chat notice, the level endpoint and error codes, feature schema v2, `asks_level`
+  on every activity response, and the ADR 0020 amendment: a notice the worker posts takes its
+  posting time, read after the chat lock).
   Items tagged **Approved, not built** are decided but not in the code yet.
   Previous: 3.21 (owner approval 2026-12-22, D-30, ADR 0026: one user type with no roles and no
   admin UI, a server CLI, twelve broad categories, activity and RSVP levels, no badges, RQ3 online
@@ -274,6 +276,7 @@ transaction advisory locks in ascending signed key order before writing RSVPs.
 | Time change | Every active RSVP user |
 | Capacity increase | Waitlisted users who may be promoted |
 | Host cancel, publish, attendance writes, reminder lookup | No user advisory lock |
+| Chat message or system notice | No user advisory lock; `FOR UPDATE`, the clock read after it (ADR 0020 amendment) |
 
 For a `40P01` deadlock, RSVP join, accept, cancel and expiry plus activity update
 and transition retry once after rollback. Attendance listing uses a plain read.
@@ -442,8 +445,8 @@ chat_messages      id, activity_id, user_id NULL (NULL for system messages),
                    no joined or left), system_params jsonb NULL (cancelled: none, the reason lives
                    on the activity; time_changed: starts_at, ends_at; gear_renamed: from, to;
                    level_changed: level, the activity's new level: unread, no push, no email),
-                   created_at (when it is written to the chat, also for a notice the worker posts
-                   late: ADR 0020 amendment 2026-12-23),
+                   created_at (when it is written to the chat, read after the chat lock, also for
+                   a notice the worker posts late: ADR 0020 amendment 2026-12-23),
                    deleted_at NULL     -- responses add sender_name and sender_is_organiser, read from
                    users and activities with the page (text messages only), never stored
                    UNIQUE(user_id, client_message_id); INDEX(activity_id, created_at, id)

@@ -63,7 +63,9 @@ literal text and localizes system messages and send errors.
 
 - **Decision.** A system notice the worker posts (`time_changed`, `venue_changed`, `level_changed`,
   `gear_renamed`) takes the time it is written to the chat, as a member's message does, and is
-  ordered and counted as unread by that time. This replaces "and the message takes the event's
+  ordered by that time. A time, venue or level change counts as unread by that time and is
+  previewed in the chat list; a gear rename is still never unread, never previewed and never
+  moves a chat (the follow-up above). This replaces "and the message takes the event's
   time" in the T-W4.03 amendment above, which stays for the record. `cancelled` is unchanged: it
   is written in the cancellation transaction itself.
 - **Why.** The timeline, the read marker, the unread count, the page's catch-up after its newest
