@@ -188,7 +188,7 @@ PLANS: dict[str, Plan] = {
             "Morning rally, beginners welcome",
             "Mixed doubles practice",
             "Casual doubles after work",
-            "Competitive doubles, level 4+",
+            "Competitive doubles, advanced",
             "Sunday social badminton",
         ),
         (20, 20.5, 21),

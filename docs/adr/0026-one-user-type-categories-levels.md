@@ -72,7 +72,8 @@ given activity.
    reads: no UI or API shows an individual's attendance probability or risk; the host sees only an
    activity-level shortfall warning, in words and never as a percentage, and not when so few people
    have joined that it would point to one person (the T-W8.02 plan proposes the threshold); in a
-   pilot control arm no risk information is shown. INV-26 loses its badge sentences.
+   pilot control arm no risk information is shown. INV-26 loses its badge sentences. INV-29 is
+   new: an RSVP level is seen only by its participant and the activity's host (decision 4).
 
 ## Implementation
 
