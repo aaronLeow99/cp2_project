@@ -1,6 +1,6 @@
 # GatherX UI Specification
 
-Version 2.2, 2026-12-24: the interaction decisions of D-39 (the activity panel, Home, Explore, the browse region, menus, sharing, Edit profile, Settings, waiting states), ADR 0027 and ADR 0028, all **Approved, not built** where tagged. Version 2.1, 2026-12-22: the "Observatory" look chosen in the owner's design rounds (D-32), on top of version 2.0 and its PR 2 corrections. Replaces every earlier version of `docs/design/ui-spec.md`.
+Version 2.3, 2026-12-24: the look is built in five PRs (D-43, [plan](../plans/u1.md)), the code names of the tokens, the Inter wordmark and the dark sign-in panel in both themes. Version 2.2, 2026-12-24: the interaction decisions of D-39 (the activity panel, Home, Explore, the browse region, menus, sharing, Edit profile, Settings, waiting states), ADR 0027 and ADR 0028, all **Approved, not built** where tagged. Version 2.1, 2026-12-22: the "Observatory" look chosen in the owner's design rounds (D-32), on top of version 2.0 and its PR 2 corrections. Replaces every earlier version of `docs/design/ui-spec.md`.
 Applies to the React web app (`frontend/web`) and the Expo Android app (`frontend/mobile`).
 Chinese terms in brackets match the owner's own vocabulary.
 
@@ -63,7 +63,7 @@ A reference never overrides a product rule (INV-xx, ADRs, D-xx, sections 2, 7, 8
 | X | Layout density, left navigation, light overlays | Branding |
 | Telegram | Grouped lists, compact chat, fast actions | Colours |
 
-The look is "Observatory": a real, quiet universe, like a photograph from an observatory. Dark theme is pure black and neutral grey with no blue. Light theme is an astronomical negative: an off-white page with black stars. Colour is rare and has a job: gold shows an activity's level, teal and violet mark a few interactive and chart elements (3.1). The wordmark is the text "GatherX", never translated, with no logo mark in the UI. The Android launcher and splash icon are the only exception.
+The look is "Observatory": a real, quiet universe, like a photograph from an observatory. Dark theme is pure black and neutral grey with no blue. Light theme is an astronomical negative: an off-white page with black stars (the sign-in brand panel stays dark, 3.10). Colour is rare and has a job: gold shows an activity's level, teal and violet mark a few interactive and chart elements (3.1). The wordmark is the text "GatherX", never translated, with no logo mark in the UI. The Android launcher and splash icon are the only exception.
 
 ---
 
@@ -176,6 +176,21 @@ These points conflicted between earlier documents. This table is the answer.
 | `danger` | `#B3263A` | `#FF8A8A` | Errors, destructive actions |
 | `focus` | `teal` | `teal` | Focus ring |
 
+The code keeps its own colour names (D-43). `tokens.css` and the App's `tokens.ts` use the right column:
+
+| Name here | Name in the code |
+|---|---|
+| `canvas` | `bg` |
+| `surface-soft` | `surface-muted` (`primary-soft` has the same value) |
+| `ink` | `text` |
+| `muted` | `text-muted` |
+| `border-control` | `input` |
+| `on-primary` | `primary-fg` |
+| `focus` | `teal`, through the `ring` colour |
+| all others | the same name |
+
+`primary-hover` and `danger-hover` are the 8% state layer (4.3) saved as solid colours. `violet` and the level golds are added in look PR 3, **Approved, not built** (D-43).
+
 Level gold, the same in both themes. It shows an activity's level and nothing else:
 
 | Token | Value | Level |
@@ -192,13 +207,13 @@ Notes:
 
 - Measured contrast, design round 4 (rendered pixels): text at least 7.30:1 in dark and 5.01:1 in light; `border-control` 3.65:1 and 3.38:1; primary labels 18.94:1 and 19.67:1; the focus ring against `canvas` 13.63:1 and 5.53:1; `on-level` on the four golds 15.26, 15.47, 12.39 and 8.76:1.
 - All levels and Beginner cannot be told apart by colour with tritanopia or achromatopsia (OKLab difference 1.6 and 0.5). The level name and the dots carry the meaning, so they are always shown.
-- The category cover colour pairs (`--cover-*` tokens) are retired: a cover is the host's photo or the generated placeholder (7.2). PR 5 dropped `categories.cover_color_key` (owner, 2026-12-23); until 7.2 is built every card uses the neutral `slate` pair. U0 lists the tokens for removal.
+- The category cover colour pairs (`--cover-*` tokens) are retired: a cover is the host's photo or the generated placeholder (7.2). PR 5 dropped `categories.cover_color_key` (owner, 2026-12-23); until 7.2 is built every card uses the neutral `cover-slate` pair (`surface-soft` with `ink`). The other pairs are removed.
 - `brand-panel`, `qr-bg` and `qr-fg` stay as they are.
 - Status colours appear only for status, with an icon and text. They never decorate and never sit on gold or on a photo.
 - Text on a danger button is white in light theme and `#000000` in dark theme.
 - Text on a photo is `#FFFFFF` on a black gradient (7.2).
 
-Contrast (MUST): normal text 4.5:1, large text and meaningful icons 3:1, control outlines 3:1, decorative borders 1.3:1. All text and border pairs above meet this on `canvas`, `surface` and `surface-soft`. Keep the existing contrast and border regression tests and extend them to any new pair, including `on-level` on each gold. The neutrality (hue) test keeps covering the neutral tokens, `canvas` to `on-primary`; `teal`, `violet`, the status and the level tokens are excluded from it by name (U1).
+Contrast (MUST): normal text 4.5:1, large text and meaningful icons 3:1, control outlines 3:1, decorative borders 1.3:1. All text and border pairs above meet this on `canvas`, `surface` and `surface-soft`. Under a state layer two do not, so use `ink` instead: `muted` text on a selected `surface-soft` (4.40:1 in light theme) and a `border-control` outline on hover and press (down to 2.55:1). Keep the existing contrast and border regression tests and extend them to any new pair, including `on-level` on each gold. The neutrality test covers the neutral tokens, `canvas` to `on-primary`: OKLab chroma at most 0.01, at most 0.0055 towards blue, and a pure black dark `canvas`. `teal`, `violet`, the status and the level tokens are excluded from it by name.
 
 Colour format: hex is the source. OKLCH may be used to derive a new shade, but the result is still saved as one named token.
 
@@ -213,6 +228,8 @@ Colour format: hex is the source. OKLCH may be used to derive a new shade, but t
 | M4 | Elevated | Menu, popover, dialog, sheet, toast | `surface` at 92% opacity, blur 20 px, `shadow-3` |
 | M5 | Scrim | Behind modals | black at 40% light, 60% dark [P] |
 | M2p | Glass on a photo | Controls on a photo: back, share, close | M2 with `surface` at 48% opacity [P]; when the photo behind is bright, a black layer at 35% under the control. **Approved, not built** (D-39) |
+
+In the code: M2 and M3 are the `glass` utility (M3 with `shadow-float`), M4 is `glass-strong` with `shadow-overlay`.
 
 Rules (MUST):
 
@@ -249,7 +266,8 @@ Android blur (Expo SDK 57):
 | `small` | 12 / 16 | 400 | Timestamps, captions |
 | `count` | 11 / 16 | 600 | Numeric badges only (unread counts). Never for words |
 
-- The heaviest weight is 600. Do not use 650 or 700, except the wordmark.
+- The wordmark is Inter 600, like every other heavy text. There is no second typeface: Space Grotesk is removed in look PR 2, **Approved, not built** (D-43).
+- The heaviest weight is 600. Do not use 650 or 700.
 - Line heights are [P]. Chinese text may need up to 1.6.
 - Letter spacing: `-0.04em` for `display`, `h1` and `h2` in Latin text only, 0 for Chinese and for body sizes.
 - Phone inputs use 16 px so iOS browsers do not zoom.
@@ -269,6 +287,8 @@ Spacing: `4, 8, 12, 16, 20, 24, 32, 48, 64`. Nothing in between, except 1 px bor
 | `radius-lg` | 20 | Activity cards, list groups, menus |
 | `radius-xl` | 28 | Dialogs, sheets |
 | `radius-full` | 9999 | Pills, buttons, single-line inputs, avatars |
+
+The names and values are the same in `tokens.css`, the web classes (`rounded-xs` to `rounded-xl`) and the App.
 
 - Concentric corners (同心圆角): inner radius = outer radius minus padding, never below 8. A 20 px card with 8 px padding holds a 12 px image. This computed value is allowed.
 - Continuous corners (连续圆角): use `borderCurve: "continuous"` only where the platform supports it. Do not add a library.
@@ -291,13 +311,11 @@ Spacing: `4, 8, 12, 16, 20, 24, 32, 48, 64`. Nothing in between, except 1 px bor
 
 Shadows are neutral and soft [P]. In dark theme, a lighter surface and a border carry the elevation; dark shadows are 0.5 and 0.7 opacity instead of the light values.
 
-| Token | Light value |
-|---|---|
-| `shadow-1` | `0 1px 2px rgb(0 0 0 / 0.05)` |
-| `shadow-2` | `0 4px 16px rgb(0 0 0 / 0.08)` |
-| `shadow-3` | `0 12px 40px rgb(0 0 0 / 0.16)` |
-
-If the existing shadow tokens already look right, keep their values and map them to these three roles.
+| Token | Name in the code | Light value | Dark opacity |
+|---|---|---|---|
+| `shadow-1` | `shadow-control` | `0 1px 2px rgb(0 0 0 / 0.05)` | 0.5 |
+| `shadow-2` | `shadow-float` | `0 4px 16px rgb(0 0 0 / 0.08)` | 0.5 |
+| `shadow-3` | `shadow-overlay` | `0 12px 40px rgb(0 0 0 / 0.16)` | 0.7 |
 
 | Z token | Value | Use |
 |---|---|---|
@@ -398,7 +416,8 @@ The star field is drawn by the app from a fixed seed. No photo of the sky is use
 
 - Most stars are tiny and dim, a few are bright. They are spread unevenly and are denser along one Milky Way band, with a faint diffuse glow and darker lanes in it.
 - Star colour is only a faint cool white, white or warm yellow. Only the brightest one or two stars have thin cross spikes. No five-point stars and no field of identical white dots.
-- Dark theme: on `canvas` black. Light theme: the same field in greyscale and inverted, black stars on `canvas`.
+- Home: in dark theme on `canvas` black; in light theme the same field in greyscale and inverted, black stars on `canvas`.
+- Sign-in brand panel: dark with white stars in both themes, never inverted (owner, 2026-12-24, D-43).
 - At most one aurora wisp per screen, at the edge of the band, in teal fading to violet, covering no more than 10% of the top area and nearly invisible at first glance.
 - Where: the top of Home and the sign-in brand panel. Behind the cards and body text the page is plain `canvas`.
 - Text never sits on bare stars: it sits on its own surface or glass, or the field is masked to plain `canvas` under it.
@@ -441,7 +460,7 @@ Every new or changed shared component states these points in its PR, one line ea
 
 ### 4.3 State layers
 
-A state is shown by an overlay over the control's own fill: white in dark theme, black in light theme. Hover 8%, focused and pressed 10%, selected 12%. It fades in over `motion.state`. Text does not move or glow. A selected item that also needs a mark uses an icon, a check or the sidebar line, never colour alone. On a filled primary button the overlay uses the `on-primary` colour.
+A state is shown by an overlay over the control's own fill: white in dark theme, black in light theme. Hover 8%, focused and pressed 10%, selected 12%. It fades in over `motion.state`. Text does not move or glow. A selected item that also needs a mark uses an icon, a check or the sidebar line, never colour alone. On a filled primary button the overlay uses the `on-primary` colour. In the code the three layers are `glass-fill`, `glass-fill-strong` and `glass-fill-selected`. Text on a selected layer and the outline of a hovered or pressed control use `ink` (3.1).
 
 ---
 
@@ -842,7 +861,7 @@ GatherX has no chat assistant and generates no text. These rules cover recommend
 
 | Screen | Pattern |
 |---|---|
-| Sign in | Desktop: dark brand panel left with the generated star field (3.10), form right, download card with QR code. Phone: form first, download link instead of QR. No photos. |
+| Sign in | Desktop: brand panel left, dark with white stars in both themes (3.10), form right, download card with QR code. Phone: form first, download link instead of QR. No photos. |
 | Onboarding | Username, then 1 to 5 interests. No level question. No region question (ADR 0027, **Approved, not built** (D-39); today it still asks a state and area). |
 | Home | **Approved, not built** (D-39): the star field at the top; a search field that opens Explore; For You on top (ranked, from interests in the browse region); then one section per category of the 12, each with "See all" (Explore with that category); a category with no activity is not shown; right rail with the next activity and a create prompt (3.9 for 768 to 1279 px). No tabs: Nearby, This weekend and Free only are gone. The browse region is in the header (8.1). Do not call an unranked section "For You". Today: the search and area row, tabs For You, Nearby, This weekend, Free, and the pinned sections. |
 | Explore | **Approved, not built** (D-39): search at the top (`/search?q=` redirects here), pinned categories (three) with `+`, then category, date and level, each updating the result count at once; Filters holds weekend, free, time of day, price, seats left and sort; chosen filters are removable pills with "Clear all"; one line names the browse region (no region control here); result count and card grid; with no result, it says which filter to remove to find activities; Back keeps the filters and the list position. Today: filter pills with an area picker, "Clear filters", and a separate Search page. |
@@ -935,8 +954,8 @@ Start after the role, badge, category and level PRs (PR 3 to PR 6). One PR at a 
 
 | Step | Scope | Output |
 |---|---|---|
-| U0 | Gap report, no code | A table: rule, current state, file, proposed change, size. Lists every token whose value would change, with old and new value |
-| U1 | L0, and the parts this file gives to U1: icons (3.5, 7.3), LevelBadge (7.2) and the radar colours | Tokens, tests, `/dev/ui` before and after, owner approves the look |
+| U0 | Gap report, no code. **Done**: [u1.md](../plans/u1.md) | A table: rule, current state, proposed change, size. Lists every token whose value would change, with old and new value |
+| U1 | L0, and the parts this file gives to U1: icons (3.5, 7.3), LevelBadge (7.2) and the radar colours | Five PRs (D-43, [plan](../plans/u1.md)): 1 colours, glass, shadows and radii (built); 2 type; 3 icons, LevelBadge, level picker and radar colours; 4 motion and waiting states; 5 star field. Tokens, tests, `/dev/ui` before and after, owner approves the look |
 | U2 | L1 and L2 | Fix gaps in shared controls and overlays, web layer import rule |
 | U3 | L5 and web pages | After T-W8.04, T-W8.01 and T-W8.02 and with the activity photo banner. One page group per PR: Activity and Create, Chat, the rest. Home, Explore and the shell's header come earlier, with the activity panel and the browse region (D-40) |
 | U4 | Android | A1.03 to A1.08 with the same tokens and contracts. The screens already built in A1.01 to A1.03 are checked and corrected against this file too, not only new screens |

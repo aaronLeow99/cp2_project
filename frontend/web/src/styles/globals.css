@@ -163,8 +163,8 @@
 }
 
 /*
- * Glass material (ui-spec 3.2), for navigation bars and floating controls only. Solid where backdrop-filter is unsupported or the user
- * prefers reduced transparency. Pair with shadow-float on floating layers.
+ * Glass material (ui-spec 3.2), for navigation bars and floating controls only. Solid where
+ * backdrop-filter is unsupported or the user prefers reduced transparency. Pair with shadow-float on floating layers.
  */
 @utility glass {
   background-color: var(--glass-solid);

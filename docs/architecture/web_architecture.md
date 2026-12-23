@@ -33,7 +33,7 @@ API names follow system_design §9.3 exactly; do not invent endpoints. Decision:
 | i18n | i18next + react-i18next, JSON in `frontend/shared/i18n` |
 | QR | qrcode.react |
 | Image crop | react-easy-crop (server re-encodes, INV-23) |
-| Fonts | @fontsource Inter, Space Grotesk (self-hosted); Chinese uses the system CJK font. ui-spec 2.1 uses Inter only (3.3); U1 removes Space Grotesk |
+| Fonts | @fontsource Inter, Space Grotesk (self-hosted); Chinese uses the system CJK font. ui-spec 3.3 uses Inter only; look PR 2 removes Space Grotesk (D-43) |
 | Realtime | native WebSocket wrapper `lib/ws.ts` |
 | Tests | Vitest, Testing Library, MSW, Playwright, axe-core |
 
@@ -150,9 +150,9 @@ roles (ADR 0026); PR 3 removed `RequireRole`.
 - Shell: sidebar from 1280 px, icon rail from 768 px, top bar and five-item bottom bar below
   (LAYOUT.md, ui-spec.md section 2). Content max 1200 px; right rail from 1280 px.
 - Grid: `repeat(auto-fill, minmax(220px, 1fr))`, gap 20.
-- Token values live only in `styles/tokens.css`, specified by ui-spec.md section 3. U0 lists
-  every current value that differs from ui-spec.md section 3, and the owner chooses (ui-spec.md
-  section 14). The tests in `styles/tokens.test.ts` keep the contrast, border and neutrality rules.
+- Token values live only in `styles/tokens.css`, specified by ui-spec.md section 3, which
+  also maps its colour names to the names in the code. Old and new values: `docs/plans/u1.md`.
+  The tests in `styles/tokens.test.ts` keep the contrast, border and neutrality rules.
 
 ## 9. Polish checklist (every screen)
 

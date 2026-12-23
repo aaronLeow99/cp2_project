@@ -32,7 +32,8 @@ for the named task. Use the archive on demand. Update status and the session log
 - ADR 0026 work is done: PR 2 to PR 6 are merged (#75 to #81), and the development database is at
   0037 (2026-12-24).
 - Order (D-40, owner 2026-12-24; replaces the D-31 and D-33 order), one PR at a time:
-  1. the look foundation (U0, U1);
+  1. the look foundation (U0 done, U1 in progress: five PRs, PR 1 in review; D-43,
+     [plan](docs/plans/u1.md));
   2. the components (U2);
   3. the activity card and panel, search, the context menu, Home, Explore and the browse region
      (D-39, [ADR 0027](docs/adr/0027-browse-region-and-for-you.md));
@@ -61,7 +62,7 @@ for the named task. Use the archive on demand. Update status and the session log
 - Putting the backend online for testers: D-04 decided (Azure for Students VM, student domain,
   Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; decisions in its
   section 11.
-- Last measured static entry: 210.29 kB gzip (#82 local build, 2026-12-24).
+- Last measured static entry: 210.30 kB gzip (look PR 1 local build, 2026-12-24).
 
 ## Archive
 
@@ -116,6 +117,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-40 | New order: the look foundation (U0, U1); the components (U2); the activity card and panel, search, menus, Home, Explore and region; sharing, Edit profile and Settings, with the immediate refusal at every entry point (INV-30) before the account deletion; T-W8.04 teams, T-W8.01 recommendations, T-W8.02 attendance risk; the activity photo banner and the other pages (U3); the App (A1.03 to A1.08, U4); the pre-deploy security tasks, where INV-30 is only rechecked; deployment; the APK QR code | accepted 2026-12-24 (owner); replaces the D-31 and D-33 order |
 | D-41 | Where a document said to confirm with the supervisor, the project lead decides. Only who decides changes: every privacy and ethics requirement stays (D-01 to D-03 stay as confirmed) | accepted 2026-12-24 (owner) |
 | D-42 | Teams (T-W8.04) use OpenSkill, with starting ratings from the three levels. After the host enters the match result, the OpenSkill ratings are updated. Only the decision is recorded: the ADR is written once the T-W8.04 plan exists, and until it is accepted ADR 0026 decision 6 (no match results, no online ratings, OpenSkill offline only) stands | accepted 2026-12-24 (owner); no ADR yet, not built |
+| D-43 | The new look, foundation ([plan](docs/plans/u1.md)): five PRs, one open at a time: colours, glass, shadows and radii; type; icons, gold level badge, level picker and radar colours; motion and waiting states; star field. The sign-in brand panel is dark with white stars in both themes and only Home uses the inverted field; the wordmark is Inter 600 and Space Grotesk goes; colour names in the code stay with a mapping table in ui-spec 3.1, radius names change; `.ics` stays as it is; the gap report and plan are one file that every look PR updates. The App's colours and radii follow with its checks and the Android export only, no emulator: an exception for these five PRs and nothing else | accepted 2026-12-24 (owner); PR 1 built, PR 2 to PR 5 not built |
 
 Full wording: [decision records](docs/plan_history.md#decision-records-from-planmd); D-04, D-25 and
 D-29 as amended: [wording as of 2026-12-22](docs/plan_history.md#decision-records-wording-as-of-2026-12-22).
@@ -202,8 +204,14 @@ D-30's full wording is ADR 0026.
 - Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
   duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
   in flight across the deploy can be pushed twice (accepted, §10.2).
-- The token values change to ui-spec 2.1 (D-32): U0 lists old and new values, U1 changes them
-  with the owner's review on `/dev/ui`. The archived monochrome checklist
+- Exception for the five look PRs only (owner, 2026-12-24, D-43): the App's colours and radii follow
+  the web, checked by its lint, typecheck, tests and Android export, without the emulator
+  screenshots AGENTS.md asks for. Its look is checked on the emulator in U4. Remove this entry after
+  look PR 5.
+- Joining activity A from an invitation, going to B while it is pending and returning to A: if
+  reading the preview then fails, A shows the error until the page is reloaded. Found in #82, not
+  fixed and not tested (owner, 2026-12-24).
+- Old and new token values of the look: [u1.md](docs/plans/u1.md). The archived monochrome checklist
   (docs/plan_history.md#archived-plan-notes) is history only.
 - Design follow-up (D-32): widen the 80 px rail if the 14 px wordmark reads too small.
   Keep the original prototype reference PNGs untracked.
@@ -241,7 +249,7 @@ ADR 0026        PR 2 docs done (#75) | guardrails done (#76, docs/plans/guardrai
 Discover        activity card and panel, search, context menu, Home, Explore, browse region todo (D-40 step 3; D-39, ADR 0027)
 Share and edit  sharing (copy link), Edit profile and Settings with Account and Delete account todo (D-40 step 4; D-39, ADR 0028)
 Photos          activity photo banner todo (D-40 step 6, with U3; read-only plan and new ADR first, D-33)
-UI              U0 todo | U1 todo | U2 todo | U3 todo (D-40 step 6, after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
+UI              U0 done (docs/plans/u1.md) | U1 in progress (D-43: PR 1 colours and radii in review | PR 2 type todo | PR 3 icons and levels todo | PR 4 motion and waiting todo | PR 5 star field todo) | U2 todo | U3 todo (D-40 step 6, after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
 W8 research     T-W8.01 todo (after T-W8.04, RQ1 twelve-category experiment first) | T-W8.02 todo (the project lead's decision on attendance data and the data-use plan first, D-41) | T-W8.03 todo | T-W8.04 todo (RQ3 three-level experiment first; OpenSkill, D-42) | T-W8.05 server CLI todo (its immediate refusal with INV-30, D-40 step 4) | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      A1.00 done (#67, #68; docs/plans/a1.md, D-28, D-29) | A1.01 done (#70, docs/plans/a1.01.md) | A1.02 done (#71, docs/plans/a1.02.md) | A1.03 in progress, paused; resumes after U3 (D-40 step 7; shell and most of A1.03a on `a1/a1.03-discover-activity`) | A1.04 to A1.08 continuously after A1.03, then T-W7.05 security part and the INV-30 recheck, then deploy, then the APK QR code (D-40)
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
@@ -292,7 +300,7 @@ Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
     separate PR moves the pure functions to `frontend/shared` with no behaviour change and widens
     the lint coverage.
   - The SPA fallback for production stays with T-W8.06 (Known issues, "No Nginx config").
-  - Web layer rules not yet in lint (owner, 2026-12-22; handled in U0 and U2): 87 imports of a
+  - Web layer rules not yet in lint (owner, 2026-12-22; handled in U2): 87 imports of a
     feature's `api` from `features/*/components` (L3 in ui-spec section 1.2), plus 10 files with
     `useMutation`, 8 with `useQueryClient`, 2 with `useNavigate` and 1 with `useQuery`; and 108
     imports of another feature's internal files. Details and the other later guardrails, the
@@ -377,7 +385,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-23 | PR 5 categories | Upgraded gatherx to 0035 (backend image rebuilt; Beat, worker and API stopped, then migrated). The deploy order (API and Beat first, the worker drained, then migrate) is now in deploy-azure section 9. Review fixes: the real-stack drain stops on an idle queue and fails on a failed or retried task; the web e2e profile mocks are typed with the generated Profile; the worker pushes only the listed outbox events to the activity sockets. Migration 0036 moves activities, interests and pins to the twelve broad categories and drops `cover_color_key` and `is_team_based` (D-34); `asks_level` added. Profile charts under the header for everyone (20-week heatmap, radar over all twelve), host-confirmed attendance only; the Stats tab removed; one neutral cover tint; generic share image. Web roadmap T-W8.01 notes the RQ1 twelve-category rerun and the text-embedding idea to evaluate. Rehearsed on gatherx_rehearsal; the development database is upgraded after the merge | owner review; after the merge upgrade gatherx to 0036, then PR 6 (plan first)
 2026-12-23 | PR 6 levels | Head commits: the chat "not sent" jump button, unique W6 real-stack titles, the PLAN line for share and edit. Migration 0037: one activity level (All levels by default), the RSVP level asked where the category asks and changeable until the start, never blocking; self_skill dropped; INV-29 (levels seen only by the participant and the host); level_changed chat notice; error codes LEVEL_REQUIRED, LEVEL_NOT_ASKED, IDEMPOTENCY_CONFLICT; features rq1-candidate-v2 (D-35). Web in the current look; the App asks no level until U4 and shows one line instead of a level-asking join. Rehearsed on gatherx_rehearsal from the 0036 backup (up, down, up: row counts equal in all 39 tables; 58 activities All levels; 310 RSVPs with no level) and from an empty database. pnpm check (with a fresh mypy cache), the full mock e2e, research tests, W3 to W6 real-stack and W6 twice on one database pass. The emulator look is open: the installed debug APK lacks expo-localization and needs the A1.03 rebuild. #81 review fixes (owner, 2026-12-23): no automatic rejoin after a key conflict, the level compared before the version, a retried join or accept reads the RSVP before saying it worked; `asks_level` on every activity response (one query a page); the chat scrolls down only for the viewer's own new message (four failure tests 200 times on 8 workers: 800 passed); INV-29 tested from the app's route list, with two deliberate leaks caught; ADR 0020 amended: a system notice takes the time it is written to the chat, so a late one is last and unread (stored notices unchanged, no migration); D-36 no Shuffle on Home. Round 3 (independent review): a retried join or accept says what the server holds (waitlisted, an open offer with Accept, an expired offer, none; accept counts only when confirmed; the notifications page points to the activity page); a join from an invitation that finds a place shows the real detail; a notice takes the chat lock FOR UPDATE before it reads the clock (median 7 ms; API and worker clocks noted in ADR 0020); INV-29 checks write replies, the routes it reached, the exact last level, system_params keys and /ws/me, with four planted leaks caught; the router test's intermittent failure fixed (cold lazy-route compile inside findBy, 30 full runs pass); one unexplained ExploreRoute failure in 70 full runs is open; the App's expired-offer text is left for the App step | owner review; after the merge upgrade gatherx to 0037 with 0036 already applied; deploy 0036 and 0037 together
 2026-12-24 | UI decisions | Upgraded gatherx from 0036 to 0037 (backup, new image, API and Beat stopped, worker drained, migrated, worker and Beat then API started): activities 58, RSVPs 310 and users 52 unchanged; web check of one activity, join with a level and leave (it added one check account and one cancelled RSVP). Fix: a join from an invitation ends the preview as soon as it holds a place, so a later preview failure (503 or INVITE_REVOKED) and a slow list refresh still end on the real detail with the place shown. Docs: ADR 0027 browse region and For You (D-37), ADR 0028 account deletion and INV-30 (D-38), ui-spec 2.2 and LAYOUT (D-39), order D-40, the project lead decides (D-41), OpenSkill teams (D-42), three small problems in Known issues; system_design 3.23. Review fixes (2026-12-24): votes and places on deletion follow INV-27 and the start time, and an internal job finishes the cleanup; the browse region is matched by area with no distance; who has member access while an offer is open; INV-30 before the deletion and only rechecked before the deployment; OpenSkill ratings updated from host-entered results (D-42); a late join from one invitation no longer shows its message on another activity's page or clears that activity's invitation | owner review; then U0 (D-40 step 1)
+2026-12-24 | Look PR 1 | #82 merged. New look, first of five PRs (D-43, docs/plans/u1.md holds the gap report and the plan): the Observatory colours, glass, shadows and state layers, then the radii with the ui-spec names, in the web and in the App's tokens. Links, focus ring and unread dots teal; content cards solid; seven unused cover pairs removed; the chat frame and message field get the round corners they were meant to have. Contrast tests cover the state layers and the focus ring. ui-spec 2.3: name mapping, Inter wordmark, sign-in panel dark in both themes. The heatmap is unchanged: ui-spec and the owner's instruction name different values for its brightest dark step, question open | owner review of the screenshots and the heatmap question; after the merge look PR 2 (type)
 ```
