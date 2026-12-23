@@ -11,6 +11,7 @@ from gatherx.integrations.realtime import signal_membership
 from gatherx.modules.rsvp import service
 from gatherx.modules.rsvp.schemas import (
     JoinRequest,
+    LevelChange,
     PersonalRsvpPage,
     ReminderSelection,
     RosterPage,
@@ -76,6 +77,7 @@ def join_activity(
         key,
         request.state.request_id,
         invite_token=data.invite_token.get_secret_value() if data.invite_token else None,
+        level=data.level,
         attribution=service.JoinAttribution(
             data.source, data.impression_id, request.app.state.rsvp_hooks
         ),
@@ -99,6 +101,20 @@ def accept_offer(
     result = service.accept(session, rsvp_id, user_id, data.version, key, request.state.request_id)
     signal_membership(result.activity_id, user_id, request.state.request_id)
     return result
+
+
+@router.put("/rsvps/{rsvp_id}/level")
+def set_level(
+    rsvp_id: UUID,
+    data: LevelChange,
+    response: Response,
+    session: SessionDep,
+    user_id: UserId,
+) -> RsvpView:
+    """Change the caller's own level for an active RSVP before the activity starts. Only the
+    caller and the host see it (INV-29); nobody is notified."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.change_level(session, rsvp_id, user_id, data.level)
 
 
 @router.put("/rsvps/{rsvp_id}/reminders")

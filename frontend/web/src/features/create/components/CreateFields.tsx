@@ -7,13 +7,13 @@ import { Label } from "../../../components/ui/label";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
 import { isCategoryCode, type Category } from "../../activities/api";
+import { ACTIVITY_LEVELS } from "../../activities/activity-facts";
 import type { Region } from "../../onboarding/api";
 import type { Venue } from "../api";
 
 /** Native select styled like the Input pill (ui-spec field), as on /onboarding. */
 const SELECT =
   "h-12 w-full rounded-full border border-input bg-surface px-4 text-base text-text transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger md:h-11";
-const LEVELS = [1, 2, 3, 4, 5] as const;
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
 type Form = UseFormReturn<CreateValues>;
@@ -99,7 +99,6 @@ export function IdeaAndPlace({
   today,
   locked,
   categoryLocked = false,
-  compactSkillRange = false,
 }: {
   form: Form;
   categories: Category[];
@@ -108,7 +107,6 @@ export function IdeaAndPlace({
   today: string;
   locked: boolean;
   categoryLocked?: boolean;
-  compactSkillRange?: boolean;
 }) {
   const { t } = useAppTranslation();
   const { register, setValue, control } = form;
@@ -155,33 +153,22 @@ export function IdeaAndPlace({
             </select>
           )}
         </Field>
-        <div
-          className={cn(
-            "grid sm:grid-cols-2",
-            compactSkillRange ? "grid-cols-2 gap-3 sm:gap-5" : "gap-5",
-          )}
+        <Field
+          form={form}
+          name="level"
+          label={t("activity:create.level")}
+          hint={t("activity:create.levelHint")}
         >
-          {(["skill_min", "skill_max"] as const).map((name) => (
-            <Field
-              key={name}
-              form={form}
-              name={name}
-              label={t(
-                name === "skill_min" ? "activity:create.skillMin" : "activity:create.skillMax",
-              )}
-            >
-              {(aria) => (
-                <select {...aria} className={SELECT} {...register(name, { valueAsNumber: true })}>
-                  {LEVELS.map((level) => (
-                    <option key={level} value={level}>
-                      {t("activity:facts.levelOne", { level })}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          ))}
-        </div>
+          {(aria) => (
+            <select {...aria} className={SELECT} {...register("level")}>
+              {ACTIVITY_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {t(`common:levels.${level}`)}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
         <Field
           form={form}
           name="description"

@@ -89,12 +89,13 @@ def test_replace_interests_validates_and_rolls_back(
 ) -> None:
     client, owner, other = accounts
     path = f"{ROOT}/users/me/interests"
-    valid = [{"category_id": SPORTS, "self_skill": 5}]
+    valid = [{"category_id": SPORTS}]
     assert client.put(path, headers=owner, json=valid).json() == valid
     for invalid in (
         valid + valid,
-        [{"category_id": SPORTS, "self_skill": 6}],
-        [{"category_id": str(uuid4()), "self_skill": 1}],
+        # Interests carry no level since ADR 0026: an old client's self-rating is refused.
+        [{"category_id": SPORTS, "self_skill": 3}],
+        [{"category_id": str(uuid4())}],
     ):
         response = client.put(path, headers=owner, json=invalid)
         assert response.status_code == 422

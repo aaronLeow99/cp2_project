@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { server } from "../test/server";
 import { AppProviders, createQueryClient } from "./providers";
 import { routes } from "./router";
@@ -20,6 +20,22 @@ function renderAt(path: string) {
 }
 
 describe("app routes", () => {
+  // A route's first visit imports its module, which vitest compiles on demand. Under a full
+  // parallel run the first test spent 850-1200 ms on that inside findBy's 1 s wait and failed
+  // now and then, while the same visit in a later test took 70 ms. The modules are imported
+  // here first, so each wait is for the route to render, not for a module to compile.
+  beforeAll(async () => {
+    await Promise.all([
+      import("./layouts/AuthLayout"),
+      import("../routes/LoginRoute"),
+      import("../routes/ActivityRoute"),
+      import("../routes/ExploreRoute"),
+      import("../routes/SearchRoute"),
+      import("../routes/StatusRoute"),
+      import("../routes/DevUiRoute"),
+    ]);
+  });
+
   it("sends a signed-out visitor from / to the sign-in form", async () => {
     server.use(
       http.get("*/api/v1/users/me", () => HttpResponse.json(unauthenticated, { status: 401 })),

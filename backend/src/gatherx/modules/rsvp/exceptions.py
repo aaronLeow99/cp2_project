@@ -49,10 +49,22 @@ class RsvpTimeConflict(ApiError):
     message = "This time overlaps another confirmed RSVP or active offer"
 
 
-class RsvpNotEligible(ApiError):
-    status = 403
-    code = "PERMISSION_DENIED"
-    message = "Your account does not meet the activity's eligibility requirements"
+class LevelRequired(ApiError):
+    status = 422
+    code = "LEVEL_REQUIRED"
+    message = "This activity's category asks for your level"
+
+
+class LevelNotAsked(ApiError):
+    status = 422
+    code = "LEVEL_NOT_ASKED"
+    message = "This activity's category asks for no level"
+
+
+class IdempotencyLevelConflict(ApiError):
+    status = 409
+    code = "IDEMPOTENCY_CONFLICT"
+    message = "This Idempotency-Key was already used with a different level"
 
 
 class IdempotencyConflict(ApiError):

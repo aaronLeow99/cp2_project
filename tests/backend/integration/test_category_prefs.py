@@ -159,7 +159,7 @@ def test_interest_changes_keep_explicit_pins(accounts: Accounts) -> None:
     a, b, c = _categories(3)
     assert client.put(PREFS, headers=owner, json={"category_ids": [b]}).status_code == 200
 
-    interests = [{"category_id": a, "self_skill": 2}, {"category_id": c, "self_skill": 4}]
+    interests = [{"category_id": a}, {"category_id": c}]
     response = client.put(f"{ROOT}/users/me/interests", headers=owner, json=interests)
     assert response.status_code == 200
     assert _stored(owner_id) == [(b, 1)]
@@ -242,9 +242,7 @@ def test_get_returns_the_pins_in_effect(accounts: Accounts) -> None:
     outdoor, video, fitness, sports = _code_ids(
         "outdoor-adventure", "video-games", "fitness-wellness", "sports"
     )
-    interests = [
-        {"category_id": category, "self_skill": 3} for category in (outdoor, video, fitness, sports)
-    ]
+    interests = [{"category_id": category} for category in (outdoor, video, fitness, sports)]
     response = client.put(f"{ROOT}/users/me/interests", headers=owner, json=interests)
     assert response.status_code == 200
     default = client.get(PREFS, headers=owner)
@@ -260,11 +258,8 @@ def test_get_returns_the_pins_in_effect(accounts: Accounts) -> None:
     assert client.get(PREFS).status_code == 401
 
 
-def _selection(ids: list[str], pins: list[str], level: int = 3) -> dict[str, object]:
-    return {
-        "interests": [{"category_id": id_, "self_skill": level} for id_ in ids],
-        "pins": pins,
-    }
+def _selection(ids: list[str], pins: list[str]) -> dict[str, object]:
+    return {"interests": [{"category_id": id_} for id_ in ids], "pins": pins}
 
 
 def _effective_selection(client: TestClient, headers: dict[str, str]) -> dict[str, object]:
@@ -299,7 +294,8 @@ def test_combined_save_validates_both_lists_and_keeps_original_on_failure(
         _selection([a, b, c, d], [a, b, c, d]),
         _selection([a, retired_category], [a]),
         _selection([a, str(uuid4())], [a]),
-        _selection([a], [a], level=6),
+        # No level is taken with an interest since ADR 0026.
+        {"interests": [{"category_id": a, "self_skill": 3}], "pins": [a]},
     ]
     for body in invalid:
         response = client.put(SELECTION, headers=owner, json=body)
@@ -312,7 +308,7 @@ def test_combined_save_validates_both_lists_and_keeps_original_on_failure(
 def test_concurrent_combined_saves_leave_one_complete_selection(accounts: Accounts) -> None:
     client, (owner, _), _ = accounts
     a, b, c = sorted(_categories(3))
-    selections = [_selection([a, b], [b, a], 2), _selection([b, c], [c], 5)]
+    selections = [_selection([a, b], [b, a]), _selection([b, c], [c])]
     barrier = Barrier(len(selections))
 
     def save(selection: dict[str, object]) -> dict[str, object]:

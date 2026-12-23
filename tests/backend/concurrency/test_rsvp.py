@@ -93,17 +93,25 @@ class Activities:
         token = issue_access_token(self.users[actor], self.secret, datetime.now(UTC))
         return {"Authorization": f"Bearer {token}", "Idempotency-Key": key}
 
-    def join(self, actor: int, key: str, activity: int = 0) -> httpx.Request:
+    def join(
+        self, actor: int, key: str, activity: int = 0, level: str | None = None
+    ) -> httpx.Request:
+        body: dict[str, object] = {"version": 1}
+        if level is not None:
+            body["level"] = level
         return httpx.Request(
             "POST",
             f"http://test/api/v1/activities/{self.ids[activity]}/rsvps",
             headers=self.headers(actor, key),
-            json={"version": 1},
+            json=body,
         )
 
 
 def _seed(
-    monkeypatch: pytest.MonkeyPatch, max_players: int, waitlist_capacity: int = 0
+    monkeypatch: pytest.MonkeyPatch,
+    max_players: int,
+    waitlist_capacity: int = 0,
+    category_code: str = "social-meetups",
 ) -> Iterator[Activities]:
     ids = (uuid4(), uuid4())
     venue = uuid4()
@@ -111,7 +119,8 @@ def _seed(
     secret = token_urlsafe(48)
     starts = datetime.now(UTC) + timedelta(days=1)
     with Session(get_engine()) as session, session.begin():
-        category = session.scalar(select(Category.id).where(Category.code == "sports"))
+        # Seats, not levels, by default: a category that asks for no level (ADR 0026).
+        category = session.scalar(select(Category.id).where(Category.code == category_code))
         assert category is not None
         session.add(
             Venue(
@@ -152,8 +161,6 @@ def _seed(
                     max_players=max_players,
                     waitlist_capacity=waitlist_capacity,
                     fee_minor_units=0,
-                    skill_min=1,
-                    skill_max=5,
                 )
                 for id_ in ids
             ]
@@ -215,6 +222,12 @@ def roomy_activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
 def queued_activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
     """Two seats and three waitlist places, for promotion order (T-W3.02)."""
     yield from _seed(monkeypatch, max_players=2, waitlist_capacity=3)
+
+
+@pytest.fixture
+def level_activities(monkeypatch: pytest.MonkeyPatch) -> Iterator[Activities]:
+    """Two seats and three waitlist places in Sports, which asks for a level (ADR 0026)."""
+    yield from _seed(monkeypatch, max_players=2, waitlist_capacity=3, category_code="sports")
 
 
 async def _race(*requests: httpx.Request) -> list[httpx.Response]:
@@ -567,6 +580,124 @@ def _cancel(activities: Activities, actor: int, rsvp_id: str, version: int) -> h
         headers=activities.headers(actor, f"cancel-{actor}"),
         json={"version": version},
     )
+
+
+# Level changes (PR 6): the activity row lock orders them with accept, removal and the start.
+
+
+def _set_level(activities: Activities, actor: int, rsvp_id: str, level: str) -> httpx.Request:
+    return httpx.Request(
+        "PUT",
+        f"http://test/api/v1/rsvps/{rsvp_id}/level",
+        headers=activities.headers(actor, f"level-{uuid4()}"),
+        json={"level": level},
+    )
+
+
+def _book(activities: Activities, levels: dict[int, str]) -> dict[int, dict[str, Any]]:
+    booked = {}
+    for actor, level in levels.items():
+        (response,) = asyncio.run(_race(activities.join(actor, f"join-{actor}", level=level)))
+        assert response.status_code == 201, response.text
+        booked[actor] = response.json()
+    return booked
+
+
+def _seats(activities: Activities) -> dict[UUID, tuple[str, str | None]]:
+    with Session(get_engine()) as session:
+        rows = session.scalars(select(Rsvp).where(Rsvp.activity_id == activities.ids[0])).all()
+        return {row.user_id: (row.status, row.level) for row in rows}
+
+
+def _occupied(seats: dict[UUID, tuple[str, str | None]]) -> int:
+    return sum(status in ("confirmed", "offered") for status, _ in seats.values())
+
+
+def test_level_change_racing_accept_keeps_the_offer_and_one_seat(
+    level_activities: Activities,
+) -> None:
+    activities = level_activities
+    booked = _book(activities, {1: "beginner", 2: "beginner", 3: "advanced"})
+    assert [booked[actor]["status"] for actor in (1, 2, 3)] == ["confirmed"] * 2 + ["waitlisted"]
+    (left,) = asyncio.run(_race(_cancel(activities, 1, str(booked[1]["id"]), 1)))
+    assert left.status_code == 200, left.text
+    offer = str(booked[3]["id"])
+    with Session(get_engine()) as session:
+        version = session.get_one(Rsvp, UUID(offer)).version
+    accept = httpx.Request(
+        "POST",
+        f"http://test/api/v1/rsvps/{offer}/accept",
+        headers=activities.headers(3, "accept-offer"),
+        json={"version": version},
+    )
+    changes = [_set_level(activities, 3, offer, "intermediate") for _ in range(5)]
+    accepted, *changed = asyncio.run(_race(accept, *changes))
+    # A level change never bumps the RSVP version, so it cannot make the offer stale.
+    assert accepted.status_code == 200, accepted.text
+    assert [row.status_code for row in changed] == [200] * 5
+    seats = _seats(activities)
+    assert seats[activities.users[3]] == ("confirmed", "intermediate")
+    assert _occupied(seats) == 2
+
+
+def test_level_change_racing_host_removal_frees_exactly_one_seat(
+    level_activities: Activities,
+) -> None:
+    activities = level_activities
+    booked = _book(activities, {1: "beginner", 2: "beginner", 3: "advanced", 4: "advanced"})
+    removed = str(booked[2]["id"])
+    removal = httpx.Request(
+        "POST",
+        f"http://test/api/v1/activities/{activities.ids[0]}/rsvps/{removed}/remove",
+        headers=activities.headers(0, "host-remove"),
+        json={"version": booked[2]["version"]},
+    )
+    changes = [_set_level(activities, 2, removed, "advanced") for _ in range(5)]
+    removal_result, *changed = asyncio.run(_race(removal, *changes))
+    assert removal_result.status_code == 200, removal_result.text
+    for row in changed:
+        # Before the removal it applies; after it the RSVP is no longer active.
+        assert row.status_code in (200, 409), row.text
+        if row.status_code == 409:
+            assert row.json()["error"]["code"] == "RSVP_INVALID_TRANSITION"
+    seats = _seats(activities)
+    users = activities.users
+    assert seats[users[2]][0] == "withdrawn"  # removed by the host
+    assert [seats[users[actor]][0] for actor in (1, 3, 4)] == ["confirmed", "offered", "waitlisted"]
+    assert _occupied(seats) == 2
+
+
+def test_level_change_racing_the_start_never_moves_a_seat(level_activities: Activities) -> None:
+    activities = level_activities
+    booked = _book(activities, {1: "beginner", 2: "beginner", 3: "advanced"})
+    with Session(get_engine()) as session, session.begin():
+        starts = session.scalar(
+            text("""
+            UPDATE activities SET time_range = tstzrange(now() + interval '1 second',
+                now() + interval '1 hour') WHERE id = :id RETURNING lower(time_range)
+            """),
+            {"id": activities.ids[0]},
+        )
+    assert starts is not None
+    codes: list[int] = []
+    deadline = monotonic() + 3
+    turn = 0
+    while monotonic() < deadline:
+        turn += 1
+        level = ("beginner", "intermediate", "advanced")[turn % 3]
+        results = asyncio.run(
+            _race(*(_set_level(activities, a, str(booked[a]["id"]), level) for a in (1, 2, 3)))
+        )
+        for row in results:
+            assert row.status_code in (200, 409), row.text
+            codes.append(row.status_code)
+    assert 200 in codes and 409 in codes  # the race spanned the start
+    with Session(get_engine()) as session:
+        rsvps = session.scalars(select(Rsvp).where(Rsvp.activity_id == activities.ids[0])).all()
+    for rsvp in rsvps:
+        assert rsvp.level_at is not None and rsvp.level_at < starts  # nothing changed after it
+    statuses = sorted(rsvp.status for rsvp in rsvps)
+    assert statuses == ["confirmed", "confirmed", "waitlisted"]
 
 
 def test_parallel_duplicate_joins_with_different_keys_book_once(activities: Activities) -> None:
@@ -1363,6 +1494,126 @@ def test_chat_notice_wakeup_requires_commit(
         fail = False
         assert client.patch(path, headers=headers, json=body).status_code == 200
         assert woken == [("notice-wakeup", 1, True)]
+
+
+def _waiting_for_a_lock(at_least: int) -> None:
+    """Until at least that many sessions of this database wait for a row lock (5 s at most)."""
+    waiting = text(
+        "SELECT count(*) FROM pg_stat_activity "
+        "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    with get_engine().connect().execution_options(isolation_level="AUTOCOMMIT") as observer:
+        deadline = monotonic() + 5
+        while (observer.scalar(waiting) or 0) < at_least:
+            assert monotonic() < deadline, "the notice must be waiting for the chat lock"
+            sleep(0.02)
+
+
+def _post_notice(room: UUID, key: str, code: str) -> None:
+    """Post one system notice from its own connection, as the worker does."""
+    with Session(get_engine()) as session:
+        chat_service.compose_notice(session, key, room, code, None, f"worker-{code}")
+
+
+def _room(world: Activities, client: TestClient, actor: int) -> list[dict[str, Any]]:
+    path = f"/api/v1/activities/{world.ids[0]}/messages"
+    items = client.get(path, headers=world.headers(actor, "timeline")).json()["items"]
+    assert isinstance(items, list)
+    return items
+
+
+def _unread(world: Activities, client: TestClient, actor: int) -> int:
+    rooms = client.get("/api/v1/chats", headers=world.headers(actor, "chats")).json()["items"]
+    return int(rooms[0]["unread_count"])
+
+
+def test_a_notice_waiting_for_the_chat_lock_is_written_after_the_message_holding_it(
+    roomy_activities: Activities, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0020 amendment (2026-12-23): a member's message holds the chat lock and reads the
+    clock; a notice the worker posts meanwhile waits for that lock and reads the clock only
+    then, so it comes after the message and is unread for a member who read the message."""
+    world = roomy_activities
+    room = world.ids[0]
+    monkeypatch.setattr(chat_service, "kick_activity_events", lambda _: None)
+    locked, release = Event(), Event()
+    real_anchor = activities_service.chat_anchor
+    held = False
+
+    def hold(session: Session, activity_id: UUID, *, write: bool) -> datetime | None:
+        nonlocal held
+        anchor = real_anchor(session, activity_id, write=write)
+        if write and not held:
+            # The member's send: it holds the chat lock and has not read the clock yet.
+            held = True
+            locked.set()
+            assert release.wait(10), "the notice must start while the send holds the lock"
+        return anchor
+
+    monkeypatch.setattr(activities_service, "chat_anchor", hold)
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=2) as pool:
+        assert client.send(world.join(1, "notice-order-join")).status_code == 201
+        sending = pool.submit(
+            client.post,
+            f"/api/v1/activities/{room}/messages",
+            headers=world.headers(0, "notice-order-send"),
+            json={"client_message_id": str(uuid4()), "body": "See you all"},
+        )
+        try:
+            assert locked.wait(10), "the send must reach the chat lock"
+            notice = pool.submit(_post_notice, room, f"order-{uuid4()}", "venue_changed")
+            _waiting_for_a_lock(1)
+        finally:
+            release.set()
+        posted = sending.result(timeout=10)
+        assert posted.status_code == 201, posted.text
+        notice.result(timeout=10)
+
+        items = _room(world, client, 1)
+        assert [(m["kind"], m["system_code"]) for m in items] == [
+            ("text", None),
+            ("system", "venue_changed"),
+        ]
+        assert items[1]["created_at"] > items[0]["created_at"]
+        read = client.post(
+            f"/api/v1/activities/{room}/chat/read",
+            headers=world.headers(1, "notice-order-read"),
+            json={"message_id": posted.json()["id"]},
+        )
+        assert read.status_code == 204
+        assert _unread(world, client, 1) == 1
+
+
+def test_two_workers_posting_notices_to_one_chat_write_both_in_order(
+    roomy_activities: Activities, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two notices for one chat from two workers at once: both wait for the chat lock, neither
+    deadlocks, both are written once with distinct times in lock order, and both are unread."""
+    world = roomy_activities
+    room = world.ids[0]
+    monkeypatch.setattr(chat_service, "kick_activity_events", lambda _: None)
+    with TestClient(app) as client:
+        assert client.send(world.join(1, "two-notices-join")).status_code == 201
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            with get_engine().connect() as holder:
+                # Hold the chat lock as a member's message would, so both notices queue on it.
+                holder.execute(
+                    select(Activity.id).where(Activity.id == room).with_for_update()
+                ).one()
+                posts = [
+                    pool.submit(_post_notice, room, f"two-{code}-{uuid4()}", code)
+                    for code in ("time_changed", "venue_changed")
+                ]
+                _waiting_for_a_lock(2)
+                holder.rollback()
+            for post in posts:
+                post.result(timeout=10)
+
+        items = _room(world, client, 1)
+        assert sorted(m["system_code"] for m in items) == ["time_changed", "venue_changed"]
+        assert len({m["id"] for m in items}) == 2
+        assert items[0]["created_at"] < items[1]["created_at"]
+        assert _unread(world, client, 1) == 2
 
 
 def test_cancellation_notice_wakes_the_dispatcher_after_commit(

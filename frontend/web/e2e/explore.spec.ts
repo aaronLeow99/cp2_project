@@ -71,8 +71,7 @@ function activity(n: number, title: string, code: string, overrides: object = {}
     ends_at: "2026-12-19T14:00:00Z",
     min_players: 4,
     max_players: 8,
-    skill_min: null,
-    skill_max: null,
+    level: "all_levels",
     fee_minor_units: n % 2 ? 1200 : 0,
     currency: "MYR",
     waitlist_capacity: 4,
@@ -110,7 +109,7 @@ const ACTIVITIES = [
 type Backend = { lists: URLSearchParams[]; saves: unknown[]; recommendations: Request[] };
 
 const initialSelection = () => ({
-  interests: categories.map(({ id }) => ({ category_id: id, self_skill: 3 })),
+  interests: categories.map(({ id }) => ({ category_id: id })),
   pins: [id("fitness-wellness"), id("sports"), id("tabletop-games")],
 });
 type Selection = ReturnType<typeof initialSelection>;
@@ -320,9 +319,7 @@ test("two tabs saving different edits both refresh to the final complete selecti
   }
   await first.getByRole("checkbox", { name: "Pin Fitness & Wellness" }).uncheck();
   await first.getByRole("checkbox", { name: "Pin Video Games" }).check();
-  await first.getByRole("combobox", { name: "Level for Video Games" }).selectOption("5");
   await second.getByRole("checkbox", { name: "Pin Tabletop Games" }).uncheck();
-  await second.getByRole("combobox", { name: "Level for Fitness & Wellness" }).selectOption("2");
   const saveButton = (dialog: typeof first) => dialog.getByRole("button", { name: "Save" });
   await Promise.all([saveButton(first).click(), saveButton(second).click()]);
   await Promise.all([expect(first).toBeHidden(), expect(second).toBeHidden()]);
@@ -341,16 +338,15 @@ test("two tabs saving different edits both refresh to the final complete selecti
   }
   for (const tab of [page, other]) {
     await tab.getByRole("button", { name: "Edit pinned activity types" }).click();
+    // Both tabs reopen on the saved pins.
     for (const [name, code] of [
       ["Fitness & Wellness", "fitness-wellness"],
+      ["Tabletop Games", "tabletop-games"],
       ["Video Games", "video-games"],
     ]) {
-      const level = state.selection.interests.find(
-        (item) => item.category_id === id(code),
-      )!.self_skill;
-      await expect(tab.getByRole("combobox", { name: `Level for ${name}` })).toHaveValue(
-        String(level),
-      );
+      const pin = tab.getByRole("dialog").getByRole("checkbox", { name: `Pin ${name}` });
+      if (state.selection.pins.includes(id(code))) await expect(pin).toBeChecked();
+      else await expect(pin).not.toBeChecked();
     }
   }
 });
@@ -377,8 +373,8 @@ for (const width of [375, 768, 1440]) {
       const dialog = page.getByRole("dialog", { name: "Pinned activity types" });
       await expect(dialog).toBeVisible();
       await expect(
-        dialog.getByRole("combobox", { name: "Level for Fitness & Wellness" }),
-      ).toHaveValue("3");
+        dialog.getByRole("button", { name: "Remove interest in Fitness & Wellness" }),
+      ).toBeVisible();
       await screenshot("open");
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).toBeHidden();
@@ -389,15 +385,16 @@ for (const width of [375, 768, 1440]) {
       state.fail = true;
       await page.reload();
       await open();
-      const fitnessLevel = dialog.getByRole("combobox", { name: "Level for Fitness & Wellness" });
-      await expect(fitnessLevel).toHaveValue("");
-      await expect(fitnessLevel.locator("option:checked")).toHaveText("Needs a level");
-      await screenshot("needs-level");
+      const addFitness = dialog.getByRole("button", {
+        name: "Add interest in Fitness & Wellness",
+      });
+      await expect(addFitness).toBeVisible();
+      await screenshot("not-an-interest");
       await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await expect(dialog.getByRole("alert")).toHaveText(
         "Could not save your pinned activity types.",
       );
-      await expect(fitnessLevel).toHaveValue("");
+      await expect(addFitness).toBeVisible();
       await screenshot("error");
       const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
       expect(violations).toEqual([]);

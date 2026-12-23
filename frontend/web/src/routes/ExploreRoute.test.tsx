@@ -25,7 +25,6 @@ const profile = {
   home_area_id: PJ as string | null,
   interests: ["fitness-wellness", "sports", "tabletop-games"].map((code) => ({
     category_id: `cat-${code}`,
-    self_skill: 3,
   })),
   home_point: null,
   consents: [],
@@ -77,8 +76,7 @@ function activity(id: string, overrides: Record<string, unknown> = {}) {
     waitlist_capacity: 4,
     fee_minor_units: 0,
     currency: "MYR",
-    skill_min: null,
-    skill_max: null,
+    level: "all_levels",
     status: "published",
     version: 1,
     cancelled_at: null,
@@ -350,10 +348,7 @@ describe("ExploreRoute", () => {
     const dialog = await screen.findByRole("dialog", { name: "Pinned activity types" });
     for (const name of ["Sports", "Tabletop Games"])
       await user.click(within(dialog).getByRole("checkbox", { name: `Pin ${name}` }));
-    await user.selectOptions(
-      within(dialog).getByRole("combobox", { name: "Level for Video Games" }),
-      "4",
-    );
+    await user.click(within(dialog).getByRole("button", { name: "Add interest in Video Games" }));
     await user.click(within(dialog).getByRole("checkbox", { name: "Pin Video Games" }));
     await user.click(within(dialog).getByRole("button", { name: "Move Video Games up" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -362,7 +357,7 @@ describe("ExploreRoute", () => {
       expect(saves).toEqual([
         {
           body: {
-            interests: [...profile.interests, { category_id: "cat-video-games", self_skill: 4 }],
+            interests: [...profile.interests, { category_id: "cat-video-games" }],
             pins: ["cat-video-games", "cat-fitness-wellness"],
           },
           csrf: CSRF,

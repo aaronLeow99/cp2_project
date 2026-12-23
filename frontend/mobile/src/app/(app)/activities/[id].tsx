@@ -86,7 +86,12 @@ export default function ActivityDetail() {
         )}
         {mapFailed && <Notice tone="error" message={t("activity:facts.mapsFailed")} />}
       </Card>
-      <ActivityRsvp activityId={activity.id} version={activity.version} startsAt={activity.starts_at} />
+      <ActivityRsvp
+        activityId={activity.id}
+        version={activity.version}
+        startsAt={activity.starts_at}
+        asksLevel={activity.asks_level}
+      />
     </Screen>
   );
 }

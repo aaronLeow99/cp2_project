@@ -178,7 +178,7 @@ class Plan:
     length: float
     sizes: tuple[int, ...]
     fees: tuple[int, ...]  # sen; 0 = free
-    skill: tuple[int, int] = (1, 5)
+    level: str = "all_levels"
 
 
 PLANS: dict[str, Plan] = {
@@ -188,7 +188,7 @@ PLANS: dict[str, Plan] = {
             "Morning rally, beginners welcome",
             "Mixed doubles practice",
             "Casual doubles after work",
-            "Competitive doubles, level 4+",
+            "Competitive doubles, advanced",
             "Sunday social badminton",
         ),
         (20, 20.5, 21),
@@ -196,7 +196,6 @@ PLANS: dict[str, Plan] = {
         2,
         (4, 6, 8, 8),
         (800, 1000, 1200, 1500),
-        (1, 5),
     ),
     "futsal": Plan(
         (
@@ -527,8 +526,7 @@ def seed(session: Session, *, today: date, rng: Random, join_as: str | None = No
                 max_players=size,
                 waitlist_capacity=4,
                 fee_minor_units=rng.choice(plan.fees),
-                skill_min=plan.skill[0],
-                skill_max=plan.skill[1],
+                level=plan.level,
                 status="published",
             )
             session.add(activity)

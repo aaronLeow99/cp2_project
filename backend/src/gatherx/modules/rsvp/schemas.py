@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from gatherx.core.reminders import ReminderOffsets
+from gatherx.modules.activities.schemas import RsvpLevel
 
 # Re-exported: other packages read RsvpStatus from this public file, not from state_machine.
 from gatherx.modules.rsvp.state_machine import RsvpStatus as RsvpStatus
@@ -34,6 +35,16 @@ class JoinRequest(RsvpVersion):
     source: JoinSource | None = None
     impression_id: UUID | None = None
     invite_token: SecretStr | None = None
+    # The participant's own level: required when the category asks for one, refused otherwise
+    # (ADR 0026 decision 4). Accepting an offer keeps the level given here.
+    level: RsvpLevel | None = None
+
+
+class LevelChange(BaseModel):
+    """A participant's new level for their RSVP, until the activity starts (ADR 0026)."""
+
+    model_config = ConfigDict(extra="forbid")
+    level: RsvpLevel
 
 
 class Booking(BaseModel):
@@ -59,6 +70,9 @@ class RsvpView(BaseModel):
     version: int
     queued_at: datetime
     offer_expires_at: datetime | None
+    # Only the RSVP's owner and the host see it (INV-29); null for anyone else, when the category
+    # asks for no level, or for an RSVP from before levels ("Not set").
+    level: RsvpLevel | None = None
 
 
 class ReminderSelection(BaseModel):

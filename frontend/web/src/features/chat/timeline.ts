@@ -3,6 +3,7 @@ import type { TranslationKey } from "../../lib/i18n";
 import { APP_TIME_ZONE, formatDateTime, formatDate } from "../../lib/time";
 import type { PollDeadline } from "../../lib/schemas";
 import type { ChatMessage, ChatPoll, ChatSummary } from "./api";
+import { isActivityLevel } from "../activities/activity-facts";
 
 /** A message the viewer sent that the server has not confirmed yet. */
 export interface PendingMessage {
@@ -138,6 +139,11 @@ export function noticeText(message: ChatMessage, locale: Locale, zone = APP_TIME
       return params.from && params.to
         ? { key: "chat:notice.gearRenamed", values: { from: params.from, to: params.to } }
         : { key: "chat:notice.gearRenamedUnknown", values: {} };
+    case "level_changed":
+      // The activity's new level; a value this build does not know reads as a generic update.
+      return isActivityLevel(params.level)
+        ? { key: `chat:notice.levelChanged.${params.level}`, values: {} }
+        : { key: "chat:notice.other", values: {} };
     default:
       return { key: "chat:notice.other", values: {} };
   }

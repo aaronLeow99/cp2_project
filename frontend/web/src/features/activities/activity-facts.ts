@@ -18,8 +18,6 @@ type Activity = Pick<
   | "waitlist_capacity"
   | "confirmed_count"
   | "waitlist_count"
-  | "skill_min"
-  | "skill_max"
 >;
 
 /** Free seats; never negative (an edit can lower `max_players` below the seats taken). */
@@ -67,14 +65,25 @@ export function phase(activity: Activity, now: Date): Phase {
   return "upcoming";
 }
 
-export type Level =
-  { kind: "all" } | { kind: "one"; level: number } | { kind: "range"; min: number; max: number };
+/** The host's level for the activity; every activity has one, All levels by default. */
+export type ActivityLevel = Schemas["ActivityView"]["level"];
+/** A participant's own level, given when the category asks for one (ADR 0026). */
+export type RsvpLevel = Schemas["LevelChange"]["level"];
 
-/** Skill levels run 1 to 5; the full range reads as "All levels". */
-export function level(activity: Activity): Level {
-  if (activity.skill_min <= 1 && activity.skill_max >= 5) return { kind: "all" };
-  if (activity.skill_min === activity.skill_max) return { kind: "one", level: activity.skill_min };
-  return { kind: "range", min: activity.skill_min, max: activity.skill_max };
+export const RSVP_LEVELS: readonly RsvpLevel[] = ["beginner", "intermediate", "advanced"];
+export const ACTIVITY_LEVELS: readonly ActivityLevel[] = ["all_levels", ...RSVP_LEVELS];
+
+/** A level value this build knows, e.g. a chat notice parameter from the server. */
+export function isActivityLevel(value: unknown): value is ActivityLevel {
+  return (ACTIVITY_LEVELS as readonly unknown[]).includes(value);
+}
+
+/**
+ * Whether a participant's level differs from the activity's. Only a note: a level never blocks
+ * joining, the waitlist or an offer (ADR 0026 decision 4). All levels fits everyone.
+ */
+export function levelMismatch(activity: ActivityLevel, mine: RsvpLevel | null): boolean {
+  return activity !== "all_levels" && mine !== null && mine !== activity;
 }
 
 /** "20:00 – 22:00" on one day; dates and times when the activity runs past midnight. */

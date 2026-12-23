@@ -122,8 +122,6 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> Iterator[Fixture]:
                     max_players=2,
                     waitlist_capacity=2,
                     fee_minor_units=0,
-                    skill_min=1,
-                    skill_max=5,
                 )
             )
             session.flush()

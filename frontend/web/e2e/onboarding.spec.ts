@@ -100,10 +100,8 @@ test("a new account signs in, onboards and lands where it was heading", async ({
   await page.getByLabel("State").selectOption("Selangor");
   await page.getByLabel("Area").selectOption("Petaling Jaya");
   await page.getByRole("checkbox", { name: "Fitness & Wellness" }).check();
-  await page
-    .getByRole("group", { name: "Your level in Fitness & Wellness" })
-    .getByText("Casual")
-    .click();
+  // No level is asked: a participant gives one per activity on joining (PR 6).
+  await expect(page.getByRole("radio")).toHaveCount(0);
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
@@ -124,10 +122,9 @@ test("onboarding works by keyboard", async ({ page }) => {
   await page.keyboard.press("Tab");
   await expect(page.getByRole("checkbox", { name: "Fitness & Wellness" })).toBeFocused();
   await page.keyboard.press("Space");
+  await expect(page.getByRole("checkbox", { name: "Fitness & Wellness" })).toBeChecked();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("radio", { name: "Beginner" })).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "Casual" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Sports" })).toBeFocused();
   await page.getByRole("button", { name: "Continue" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
@@ -164,7 +161,7 @@ for (const width of [375, 768, 1440]) {
       await page.getByRole("checkbox", { name: "Fitness & Wellness" }).check();
       await page.getByRole("button", { name: "Continue" }).click();
       await expect(page.getByLabel("Username")).toBeFocused();
-      await expect(page.getByText("Choose your level.")).toBeVisible();
+      await expect(page.getByLabel("Username")).toHaveAttribute("aria-invalid", "true");
       await expectNoAxeViolations(page, width);
     });
   }

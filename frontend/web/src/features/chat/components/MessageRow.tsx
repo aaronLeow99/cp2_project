@@ -138,6 +138,7 @@ function Bubble({
                 variant="ghost"
                 size="sm"
                 className="h-7 px-2"
+                data-not-sent-retry=""
                 onClick={() => isPending(message) && onRetry(message.clientId)}
               >
                 {t("chat:room.retry")}

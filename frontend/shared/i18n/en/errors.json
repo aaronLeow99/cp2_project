@@ -44,8 +44,7 @@
     "newPassword": "This password is too short.",
     "username": "Use 3 to 20 lowercase letters, digits or underscores.",
     "area": "Choose your area.",
-    "interests": "Choose 1 to 5 activities.",
-    "skill": "Choose your level."
+    "interests": "Choose 1 to 5 activities."
   },
   "onboarding": {
     "usernameTaken": "This username is not available. Try another.",
@@ -73,6 +72,15 @@
     "changed": "Your place changed. Check the page and try again.",
     "stale": "This activity just changed. Check the details and try again.",
     "denied": "You can't do that for this activity.",
+    "levelRequired": "Choose your level to join.",
+    "levelNotAsked": "This activity does not ask for a level. Check the page and try again.",
+    "retryChanged": "Your earlier try may have gone through. Check your place on this page before trying again.",
+    "notIn": "You're not in this activity right now. Join again if you want to.",
+    "checkPlace": "Your request went through, but your place could not be checked. Check this page before trying again.",
+    "stillWaitlisted": "You're still on the waitlist.",
+    "offerOpen": "A spot is held for you. Accept it to keep it.",
+    "retryChangedOffPage": "Your earlier try may have gone through. Open the activity page to check your place before trying again.",
+    "checkPlaceOffPage": "Your request went through, but your place could not be checked. Open the activity page to check it before trying again.",
     "failed": "Something went wrong. Try again."
   },
   "explore": {

@@ -4,6 +4,13 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 
+/** The Sports category asks a level (PR 6): choose one in the dialog and confirm. */
+async function chooseLevel(page: Page, confirm: string, level = "Beginner") {
+  const dialog = page.getByRole("dialog", { name: "Your level" });
+  await dialog.getByRole("radio", { name: level }).check();
+  await dialog.getByRole("button", { name: confirm }).click();
+}
+
 // The W4 browser exit: three people, one activity, the real API, PostgreSQL and Redis. No worker
 // runs, so every action that goes through the outbox (a message, a notice, a vote count, the
 // RSVP consumer) is followed by the `drain-outbox` fixture, as W3 follows an email with
@@ -158,10 +165,12 @@ test("chat and polls: talk, notices, vote, leave, offer, offline and cancel", as
       await a.goto(activityPath);
       await signIn(a, email("a"), password);
       await place(a).getByRole("button", { name: "Join activity" }).click();
+      await chooseLevel(a, "Join activity");
       await expect(place(a).getByRole("button", { name: "Leave activity" })).toBeVisible();
       await b.goto(activityPath);
       await signIn(b, email("b"), password);
       await place(b).getByRole("button", { name: "Join waitlist" }).click();
+      await chooseLevel(b, "Join waitlist");
       await expect(place(b).getByText(/You're on the waitlist . #1/)).toBeVisible();
       await b.goto("/chat/" + slug);
       await expect(b.getByRole("alert")).toHaveText("You can't open this chat any more.");

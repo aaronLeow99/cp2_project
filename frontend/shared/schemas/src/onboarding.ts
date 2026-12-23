@@ -4,10 +4,9 @@ import { schemaMessages as m } from "./messages";
 
 export const MAX_INTERESTS = 5;
 
+/** An interest is a category only: onboarding asks no level (ADR 0026, PR 6). */
 export const interestSchema = z.object({
   category_id: z.string().min(1),
-  // Required, nothing preselected (owner, 2026-12-11): RQ3 groups by self-rated skill.
-  self_skill: z.number({ error: m.skill }).int().min(1, m.skill).max(5, m.skill),
 });
 
 /** /onboarding (T-W1.06): username, home area (picked through its state), 1 to 5 interests. */

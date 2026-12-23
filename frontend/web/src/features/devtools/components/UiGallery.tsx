@@ -134,6 +134,7 @@ const CARD_SAMPLES = (
     sort_order: index,
   };
   const activity: Schemas["ActivityView"] = {
+    asks_level: category.asks_level,
     id: `sample-activity-${index}`,
     public_slug: `Sample0${index}xy`.slice(0, 10),
     organiser_id: "fixture-1",
@@ -152,8 +153,7 @@ const CARD_SAMPLES = (
     waitlist_capacity: 4,
     fee_minor_units: fee,
     currency: "MYR",
-    skill_min: 1,
-    skill_max: 5,
+    level: index === 1 ? "intermediate" : "all_levels",
     status: "published",
     version: 1,
     cancelled_at: null,
@@ -198,7 +198,8 @@ function PinsSample() {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(CARD_SAMPLES.slice(0, 3).map(({ category }) => category.id));
   const [interests, setInterests] = useState(() =>
-    CARD_SAMPLES.map(({ category }) => ({ category_id: category.id, self_skill: 3 })),
+    // Two categories are left out, so their "Add" button shows.
+    CARD_SAMPLES.slice(0, 6).map(({ category }) => ({ category_id: category.id })),
   );
   const opener = useRef<HTMLButtonElement>(null);
   return (
@@ -233,6 +234,7 @@ const SAMPLE_RSVP = (status: Schemas["ViewerRsvp"]["status"], until: string | nu
   version: 1,
   queued_at: "2026-12-09T02:00:00Z",
   offer_expires_at: until,
+  level: "intermediate" as const,
 });
 // The offer runs against the real clock (its countdown ticks), so it ends 90 minutes from load.
 const OFFER_UNTIL = new Date(Date.now() + 90 * 60_000).toISOString();
@@ -250,7 +252,12 @@ const PAGE_SAMPLES: [string, Partial<Schemas["ActivityView"]>, Viewer, boolean][
     { role: "visitor", actions: [], join_blocked: "email_not_verified", rsvp: null },
     false,
   ],
-  ["Level", {}, { role: "visitor", actions: [], join_blocked: "level", rsvp: null }, false],
+  [
+    "Level",
+    {},
+    { role: "visitor", actions: ["join"], join_blocked: null, rsvp: null, last_level: "beginner" },
+    false,
+  ],
   [
     "Host",
     { min_players: 8 },
@@ -343,6 +350,7 @@ function PageSamples() {
                   activity={activity}
                   viewer={viewerOf(activity)}
                   now={PAGE_NOW}
+                  asksLevel={PAGE_BASE.category.asks_level}
                   attribution={{ source: "other" }}
                 />
               }

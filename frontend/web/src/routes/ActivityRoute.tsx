@@ -199,6 +199,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
               inviteToken={entry?.token}
               onInviteJoined={entry ? finishInvite : undefined}
               offerCardShown={search.get("offer") === "1"}
+              asksLevel={data.asks_level}
             />
           )
         }

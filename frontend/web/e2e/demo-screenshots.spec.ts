@@ -108,9 +108,9 @@ test.beforeAll(async ({ browser }) => {
   };
   const categoryId = (code: string) => categories.items.find((item) => item.code === code)?.id;
   const interests = [
-    { category_id: categoryId("fitness-wellness"), self_skill: 3 },
-    { category_id: categoryId("sports"), self_skill: 2 },
-    { category_id: categoryId("tabletop-games"), self_skill: 4 },
+    { category_id: categoryId("fitness-wellness") },
+    { category_id: categoryId("sports") },
+    { category_id: categoryId("tabletop-games") },
   ];
   expect((await api.put("/api/v1/users/me/interests", { data: interests, headers })).status()).toBe(
     200,

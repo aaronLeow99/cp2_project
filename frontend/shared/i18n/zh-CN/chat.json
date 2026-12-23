@@ -33,6 +33,8 @@
     "sending": "发送中…",
     "notSent": "未发送",
     "retry": "重试",
+    "notSentOne": "1 条消息未发送",
+    "notSentMany": "{{count}} 条消息未发送",
     "messageLabel": "消息",
     "placeholder": "和群里的伙伴聊聊…",
     "send": "发送消息",
@@ -51,6 +53,12 @@
     "venueChanged": "场地已更改，请查看活动页。",
     "gearRenamed": "{{from}} 已改名为 {{to}}。",
     "gearRenamedUnknown": "一件共享装备已更名。",
+    "levelChanged": {
+      "all_levels": "主办人把活动水平改为不限水平。",
+      "beginner": "主办人把活动水平改为初级。",
+      "intermediate": "主办人把活动水平改为中级。",
+      "advanced": "主办人把活动水平改为高级。"
+    },
     "other": "群聊有更新。"
   },
   "panel": {

@@ -1,11 +1,16 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.21 (owner approval 2026-12-22, D-30, ADR 0026: one user type with no roles and no
+- Version: 3.22 (owner decisions 2026-12-23, PR 6: activity and RSVP levels built as text, the
+  activity level never null with All levels by default, INV-29 for who sees an RSVP level, the
+  `level_changed` chat notice, the level endpoint and error codes, feature schema v2, `asks_level`
+  on every activity response, and the ADR 0020 amendment: a notice the worker posts takes its
+  posting time, read after the chat lock).
+  Items tagged **Approved, not built** are decided but not in the code yet.
+  Previous: 3.21 (owner approval 2026-12-22, D-30, ADR 0026: one user type with no roles and no
   admin UI, a server CLI, twelve broad categories, activity and RSVP levels, no badges, RQ3 online
   on RSVP levels, INV-09 retired, INV-13 and INV-26 amended, SQL construction rules in §15.5).
-  Items tagged **Approved, not built** are decided but not in the code yet.
-  Previous: 3.20 (owner approval 2026-12-21, D-24, ADR 0024: Bayesian RQ2 production risk score).
+  Before: 3.20 (owner approval 2026-12-21, D-24, ADR 0024: Bayesian RQ2 production risk score).
   Previous: 3.19 (owner approval 2026-12-21, D-06/D-09/D-22/D-23: offline metrics,
   self-only attendance rate, RQ3 local search and three-layer RQ2 evaluation).
   Previous: 3.18 (owner approval 2026-12-19, T-W5.01, ADR 0022: `email` and `in_app` notification
@@ -271,6 +276,7 @@ transaction advisory locks in ascending signed key order before writing RSVPs.
 | Time change | Every active RSVP user |
 | Capacity increase | Waitlisted users who may be promoted |
 | Host cancel, publish, attendance writes, reminder lookup | No user advisory lock |
+| Chat message or system notice | No user advisory lock; `FOR UPDATE`, the clock read after it (ADR 0020 amendment) |
 
 For a `40P01` deadlock, RSVP join, accept, cancel and expiry plus activity update
 and transition retry once after rollback. Attendance listing uses a plain read.
@@ -318,7 +324,7 @@ users              id, email (stored lowercase, UNIQUE), email_verified_at NULL,
                    account_status, created_at, updated_at
 user_interests     user_id, category_id                                    PK(user_id, category_id)
                    -- no roles table (migration 0034 dropped user_roles, ADR 0026, PR 3) and no
-                   -- self_skill (PR 6; today user_interests.self_skill still exists)
+                   -- self_skill (migration 0037 dropped it, ADR 0026, PR 6)
 user_category_prefs user_id, category_id, position   PK(user_id, category_id)  -- pinned Explore tabs
 user_settings      user_id PK, locale (en|zh-CN|ms), theme (system|light|dark),
                    profile_visibility (everyone|members|private) DEFAULT 'everyone',
@@ -361,8 +367,9 @@ activities         id, public_slug char(10) UNIQUE NOT NULL (random base62, neve
                    opened_to_public bool DEFAULT false,
                    time_range tstzrange, min_players, max_players, waitlist_capacity,
                    fee_minor_units int, currency char(3) DEFAULT 'MYR', payment_note NULL,
-                   level (all_levels|beginner|intermediate|advanced) NULL  -- ADR 0026, PR 6;
-                   -- replaces skill_min, skill_max; NULL when the category asks for no level
+                   level (all_levels|beginner|intermediate|advanced) NOT NULL DEFAULT 'all_levels'
+                   -- ADR 0026, migration 0037: replaces skill_min, skill_max; every category,
+                   -- All levels by default; older activities became All levels
                    status (draft|published|cancelled|completed),
                    version int,           -- optimistic concurrency, bumped on every edit
                    cancellation_reason text NULL, cancelled_after_start bool DEFAULT false,
@@ -400,8 +407,11 @@ rsvps              id, activity_id, user_id,
                    time_range tstzrange  -- copied from activity, updated in same tx
                    queued_at, confirmed_at, offer_expires_at, cancelled_at,
                    cancellation_reason, is_organiser bool DEFAULT false,
-                   level (beginner|intermediate|advanced) NULL  -- ADR 0026, PR 6: given when
-                   -- joining or entering the waitlist if the category asks; seen by the user and host
+                   level (beginner|intermediate|advanced) NULL, level_at NULL  -- ADR 0026,
+                   -- migration 0037: given when joining or entering the waitlist if the category
+                   -- asks (never for the host seat); the participant may change it until the start;
+                   -- NULL for RSVPs from before 0037 (shown as Not set, never guessed); seen only by
+                   -- the participant and the host (INV-29)
                    invite_id NULL, referred_by_user_id NULL, version
                    UNIQUE(activity_id, user_id)
                    EXCLUDE USING gist (user_id WITH =, time_range WITH &&)
@@ -431,9 +441,12 @@ attendance_labels  id, rsvp_id, label (attended|no_show|unknown|excused|not_appl
 chat_messages      id, activity_id, user_id NULL (NULL for system messages),
                    kind (text|system|poll) DEFAULT 'text', client_message_id uuid NULL,
                    body (<= 1000 chars, plain text; for a poll the question, <= 200), system_code NULL
-                   (cancelled|time_changed|venue_changed|gear_renamed|teams_ready; no joined or left),
-                   system_params jsonb NULL (cancelled: none, the reason lives on the activity;
-                   time_changed: starts_at, ends_at; gear_renamed: from, to), created_at,
+                   (cancelled|time_changed|venue_changed|gear_renamed|level_changed|teams_ready;
+                   no joined or left), system_params jsonb NULL (cancelled: none, the reason lives
+                   on the activity; time_changed: starts_at, ends_at; gear_renamed: from, to;
+                   level_changed: level, the activity's new level: unread, no push, no email),
+                   created_at (when it is written to the chat, read after the chat lock, also for
+                   a notice the worker posts late: ADR 0020 amendment 2026-12-23),
                    deleted_at NULL     -- responses add sender_name and sender_is_organiser, read from
                    users and activities with the page (text messages only), never stored
                    UNIQUE(user_id, client_message_id); INDEX(activity_id, created_at, id)
@@ -660,7 +673,8 @@ Lock protocol for every transition (join, cancel, offer, accept, expire, capacit
 BEGIN
   1. SELECT activity FOR UPDATE
   2. validate activity status and version
-  3. validate user eligibility (verified email, the RSVP level when the category asks for one)
+  3. validate user eligibility (verified email; on join a level is required when the category
+     asks and refused when it does not, but it is never compared with the activity level)
   4. compute occupied seats
   5. validate transition via state_machine.py
   6. update rsvp (+ version)
@@ -801,6 +815,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-26 | A host seat counts toward capacity. Hosts cannot verify their own attendance. Exclude host seats from RQ2 training and evaluation (badge sentences removed by ADR 0026) |
 | INV-27 | One vote per (poll, user), changeable only before `closes_at` and while the chat is writable. A vote counts only while its voter is the host or holds a live seat that began no later than the vote; a poll that has ended keeps its result |
 | INV-28 | A shared gear item has at most one claimant |
+| INV-29 | An RSVP level is seen only by its participant and the activity's host. No other member, waitlisted or removed participant, non-member or logged-out viewer gets it from any endpoint, realtime event, notification or share preview (ADR 0026 decision 4, PR 6) |
 
 ---
 
@@ -833,7 +848,8 @@ Codes: `AUTH_REQUIRED`, `PERMISSION_DENIED`, `VALIDATION_FAILED`, `RATE_LIMITED`
 `EMAIL_NOT_VERIFIED`, `USERNAME_TAKEN`, `USERNAME_CHANGE_TOO_SOON`, `MFA_REQUIRED`, `MFA_INVALID`,
 `HOST_CANNOT_LEAVE`, `RSVP_BLOCKED_BY_ORGANISER`, `INVITE_INVALID`, `INVITE_EXPIRED`,
 `CHAT_NOT_ALLOWED`, `CHAT_READ_ONLY`, `MEDIA_INVALID`, `MEDIA_TOO_LARGE`, `POLL_CLOSED`,
-`POLL_LIMIT_REACHED`, `GEAR_ALREADY_CLAIMED`.
+`POLL_LIMIT_REACHED`, `GEAR_ALREADY_CLAIMED`, `LEVEL_REQUIRED`, `LEVEL_NOT_ASKED`,
+`IDEMPOTENCY_CONFLICT` (a join key reused with another level).
 
 ### 9.3 Endpoints
 
@@ -867,6 +883,7 @@ POST   /activities/{id}/rsvps           GET   /activities/{id}/rsvps        (hos
 POST   /activities/{id}/rsvps/{rsvp_id}/remove (host removes a participant)
 GET    /users/me/rsvps
 PUT    /rsvps/{id}/reminders            (extra reminder offsets for one RSVP)
+PUT    /rsvps/{id}/level                (the participant changes their own level until the start)
 POST   /rsvps/{id}/accept | /rsvps/{id}/cancel | /rsvps/{id}/reconfirm
 GET    /users/me/calendar.ics           (tokenised feed, P1)    GET /activities/{id}/ics
 GET    /activities/{id}/checkin-token   (host)
@@ -897,18 +914,32 @@ All web-track endpoints are additive, except the one-time exception of ADR 0026 
 again. Research metrics and exports are server CLI commands, not HTTP endpoints.
 
 - **Join body (T-W3.02):** `POST /activities/{id}/rsvps` takes `{version, source?, impression_id?}`.
-  Both new fields are optional; an old `{version}` body behaves as before.
+  Both new fields are optional; an old `{version}` body behaves as before. From PR 6 it also takes
+  `level` (beginner | intermediate | advanced): required where the category asks
+  (`LEVEL_REQUIRED`, 422), refused where it does not or for the host (`LEVEL_NOT_ASKED`, 422); the
+  same idempotency key with another level is `IDEMPOTENCY_CONFLICT` (409), compared before the
+  version, and the web then reads the saved place instead of joining again. A level never blocks
+  joining, the waitlist, promotion or accepting an offer; accepting asks nothing and keeps the
+  waitlist level. `PUT /rsvps/{id}/level` `{level}` changes it while the RSVP is active and before
+  the start, without notifying the host and without bumping the activity version.
 - **`ActivityView.viewer` (T-W3.02):** every activity response for a signed-in viewer carries
   `{role, actions, join_blocked, rsvp}`, null without a session.
   - `role`: host | member | offered | waitlisted | visitor.
   - `actions`: join | join_waitlist | accept_offer | decline_offer | leave | manage (open-ended,
     additive).
   - `join_blocked`: why a visitor cannot join (email_not_verified | full | started | cancelled),
-    or null. A level mismatch never blocks joining (ADR 0026); `level` goes with PR 6. A time clash is not predicted; the join answer reports it.
-  - `rsvp`: the viewer's active RSVP (id, status, version, queued_at, offer_expires_at, and
+    or null. A level mismatch never blocks joining (ADR 0026). A time clash is not predicted; the
+    join answer reports it.
+  - `last_level` (PR 6): the viewer's last level given in this category, to pre-fill the choice,
+    or null.
+  - `rsvp`: the viewer's active RSVP (id, status, version, queued_at, offer_expires_at, `level`
+    (PR 6, the viewer's own), and
     `position` for a waitlisted RSVP: 1 + the waitlisted RSVPs ahead in offer order
     `(queued_at, id)`, computed when read and never stored).
   - Clients show actions from this field and hold no permission logic of their own.
+- **`ActivityView.asks_level` (PR 6):** every activity response carries its category's
+  `asks_level`, so the detail and the invite preview say whether joining, the waitlist and a level
+  change ask the participant's level without a categories request.
 - **Notifications (T-W5.02):** `GET /notifications?cursor=&limit=` (1 to 50) returns the caller's
   in-app rows, newest first, never research snapshots: `{items, next_cursor, unread_count}`. An
   item is `{id, kind, created_at, read_at, activity {id, public_slug, title, starts_at, status},
@@ -1021,9 +1052,11 @@ split cache into a separate Redis instance rather than changing the eviction pol
    joined.
 2. **Relevance:** `Rel = 0.30 I + 0.20 S + 0.20 D + 0.15 T + 0.10 F + 0.05 U`
    (interest, skill fit, distance decay, time preference, social, urgency), each normalised to [0, 1].
-   Skill fit loses its input with ADR 0026 (no `self_skill`); the PR 6 plan proposes the new input
-   (for example the user's last RSVP level in the category against the activity level) and the
-   RQ1 supplementary experiment on the twelve categories covers it before T-W8.01.
+   Skill fit loses its input with ADR 0026 (no `self_skill`). From PR 6 the stored features are
+   `rq1-candidate-v2`: `level` (the activity's) and `last_level` (the user's last RSVP level in the
+   category) replace `skill_min`, `skill_max` and `self_skill`; records stored under v1 keep their
+   v1 features. Level fit is "last level against activity level"; replay-v2 measures it, with an
+   ablation without it, before T-W8.01.
    Missing signals for cold-start users: renormalise the remaining weights, never score as 0.
 3. **MMR re-rank:** `MMR(a) = λ Rel(a) - (1 - λ) max_{b in S} Sim(a, b)`, λ = 0.70, greedy until K.
    `Sim(a, b) = 0.6 [same category] + 0.2 [same venue] + 0.2 [start times within 3 h]`.

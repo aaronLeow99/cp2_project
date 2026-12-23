@@ -6,6 +6,7 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../app/providers";
 import { sessionKeys } from "../features/auth/api";
+import { stashInvite } from "../features/invites/storage";
 import { initI18n } from "../lib/i18n";
 import { renderWithProviders } from "../test/render";
 import { server } from "../test/server";
@@ -90,8 +91,7 @@ function activity({ member = false, ...overrides }: Overrides = {}) {
     waitlist_capacity: 4,
     fee_minor_units: 1200,
     currency: "MYR",
-    skill_min: 2,
-    skill_max: 4,
+    level: "intermediate",
     status: "published",
     version: 1,
     cancelled_at: null,
@@ -112,14 +112,22 @@ function activity({ member = false, ...overrides }: Overrides = {}) {
   };
 }
 
-function backend({ body = activity() as unknown, status = 200 } = {}) {
+/**
+ * `asksLevel`: the category asks a joiner for their level (off by default, so joins are direct).
+ * The detail says so itself (`asks_level`); the categories list agrees.
+ */
+function backend({ body = activity() as unknown, status = 200, asksLevel = false } = {}) {
   const calls = { activity: 0, rsvpQueries: [] as URL[] };
+  const detail =
+    status === 200 && body && typeof body === "object" ? { asks_level: asksLevel, ...body } : body;
   server.use(
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
-    http.get("*/api/v1/categories", () => HttpResponse.json({ items: [badminton] })),
+    http.get("*/api/v1/categories", () =>
+      HttpResponse.json({ items: [{ ...badminton, asks_level: asksLevel }] }),
+    ),
     http.get("*/api/v1/activities/:reference", () => {
       calls.activity += 1;
-      return HttpResponse.json(body as object, { status });
+      return HttpResponse.json(detail as object, { status });
     }),
     http.get("*/api/v1/users/me/rsvps", ({ request }) => {
       calls.rsvpQueries.push(new URL(request.url));
@@ -169,7 +177,7 @@ describe("ActivityRoute", () => {
     expect(
       within(facts).getByText("The address is shown once you have a place."),
     ).toBeInTheDocument();
-    expect(within(facts).getByText("Levels 2 to 4")).toBeInTheDocument();
+    expect(within(facts).getByText("Intermediate")).toBeInTheDocument();
     expect(screen.queryByText(ADDRESS)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Open in Maps/ })).not.toBeInTheDocument();
 
@@ -332,7 +340,7 @@ describe("ActivityRoute", () => {
 
   it("shows a free activity with no fee and all levels", async () => {
     backend({
-      body: activity({ fee_minor_units: 0, waitlist_capacity: 0, skill_min: 1, skill_max: 5 }),
+      body: activity({ fee_minor_units: 0, waitlist_capacity: 0, level: "all_levels" }),
     });
     renderPage();
     expect(await screen.findByText("No participation fee.")).toBeInTheDocument();
@@ -423,7 +431,8 @@ type Sent = { path: string; body: unknown; key: string | null; csrf: string | nu
 
 /**
  * The RSVP endpoints. Each answer is taken in turn from `answers` (the last one repeats); every
- * request is recorded with its body, idempotency key and CSRF header.
+ * request is recorded with its body, idempotency key and CSRF header. Status 0 (`lost`) is a
+ * request the server may have applied whose answer never came back.
  */
 function rsvpBackend(answers: { status: number; body: unknown }[]) {
   const sent: Sent[] = [];
@@ -437,12 +446,14 @@ function rsvpBackend(answers: { status: number; body: unknown }[]) {
     });
     const answer = answers[Math.min(index, answers.length - 1)];
     index += 1;
+    if (answer.status === 0) return HttpResponse.error();
     return HttpResponse.json(answer.body as object, { status: answer.status });
   };
   server.use(
     http.post("*/api/v1/activities/:id/rsvps", reply),
     http.post("*/api/v1/rsvps/:id/accept", reply),
     http.post("*/api/v1/rsvps/:id/cancel", reply),
+    http.put("*/api/v1/rsvps/:id/level", reply),
   );
   return sent;
 }
@@ -458,6 +469,30 @@ const booked = (status: string) => ({
     offer_expires_at: null,
   },
 });
+const lost = { status: 0, body: null };
+/**
+ * The viewer's own RSVPs for the activity, as `GET /users/me/rsvps?activity_id=` answers; the
+ * requests are recorded.
+ */
+function ownRsvps(statuses: (string | Record<string, unknown>)[], status = 200) {
+  const asked: URL[] = [];
+  server.use(
+    http.get("*/api/v1/users/me/rsvps", ({ request }) => {
+      asked.push(new URL(request.url));
+      return status === 200
+        ? HttpResponse.json({
+            items: statuses.map((item) =>
+              typeof item === "string"
+                ? { ...booked(item).body }
+                : { ...booked("confirmed").body, ...item },
+            ),
+            next_cursor: null,
+          })
+        : HttpResponse.json({ error: { code: "UNAVAILABLE" } }, { status });
+    }),
+  );
+  return asked;
+}
 const failure = (status: number, code: string) => ({
   status,
   body: { error: { code, message: code } },
@@ -469,6 +504,7 @@ describe("ActivityRoute actions (T-W3.02)", () => {
   });
   afterEach(() => {
     document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
+    sessionStorage.clear();
     initI18n("en");
   });
 
@@ -564,6 +600,12 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     ["EMAIL_NOT_VERIFIED", 403, "Verify your email before joining."],
     ["STALE_ACTIVITY_VERSION", 409, "This activity just changed. Check the details and try again."],
     ["PERMISSION_DENIED", 403, "You can't do that for this activity."],
+    ["LEVEL_REQUIRED", 422, "Choose your level to join."],
+    [
+      "LEVEL_NOT_ASKED",
+      422,
+      "This activity does not ask for a level. Check the page and try again.",
+    ],
     ["SOMETHING_NEW", 409, "Something went wrong. Try again."],
   ])("shows %s as its own alert toast, without moving focus", async (code, status, text) => {
     const user = userEvent.setup();
@@ -596,21 +638,166 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     await toast("alert", "This activity was cancelled or is no longer open for sign-up.");
   });
 
-  it("starts a new attempt once when the server already saw the key", async () => {
+  it("never joins again on its own after a lost answer and a cancel elsewhere", async () => {
+    // The first join went through but its answer was lost; the viewer then left in another tab
+    // and the activity changed, so the kept key no longer matches (VALIDATION_FAILED).
     const user = userEvent.setup();
-    backend();
-    const sent = rsvpBackend([failure(422, "VALIDATION_FAILED"), booked("confirmed")]);
+    const calls = backend();
+    const sent = rsvpBackend([lost, failure(422, "VALIDATION_FAILED"), booked("confirmed")]);
     renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Join activity" }));
-    await toast("status", "You're in. See you there.");
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(screen.getByRole("button", { name: "Join activity" }));
+    await toast(
+      "alert",
+      "Your earlier try may have gone through. Check your place on this page before trying again.",
+    );
+    await waitFor(() => expect(calls.activity).toBe(3));
     expect(sent).toHaveLength(2);
-    expect(sent[1]?.key).not.toBe(sent[0]?.key);
+    expect(sent[1]?.key).toBe(sent[0]?.key);
+
+    // Only the viewer's own press joins again, with a new key.
+    await user.click(screen.getByRole("button", { name: "Join activity" }));
+    await toast("status", "You're in. See you there.");
+    expect(sent).toHaveLength(3);
+    expect(sent[2]?.key).not.toBe(sent[0]?.key);
+  });
+
+  it("a retried join that worked but was cancelled elsewhere says you are not in", async () => {
+    // The first join went through but its answer was lost; the viewer then left in another tab.
+    // The retry with the same key and level replays the old success: the page reads the RSVP.
+    const user = userEvent.setup();
+    const calls = backend();
+    const asked = ownRsvps(["cancelled"]);
+    const sent = rsvpBackend([lost, booked("confirmed")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(join);
+    await toast("alert", "You're not in this activity right now. Join again if you want to.");
+    expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+    expect(sent.map((request) => request.key)).toEqual([sent[0]?.key, sent[0]?.key]);
+    await waitFor(() => expect(calls.activity).toBe(3));
+    expect(asked.map((url) => url.searchParams.get("activity_id"))).toContain("fixture-activity");
+  });
+
+  it("a retried join that worked asks to check the place when the RSVP cannot be read", async () => {
+    const user = userEvent.setup();
+    backend();
+    ownRsvps([], 503);
+    rsvpBackend([lost, booked("confirmed")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(join);
+    await toast(
+      "alert",
+      "Your request went through, but your place could not be checked. Check this page before trying again.",
+    );
+    expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+  });
+
+  it("a retried join that was queued and is now offered says so and shows Accept", async () => {
+    // The first join queued the viewer but its answer was lost; a spot then opened for them.
+    // The retry replays the old waitlist answer: the page says what the server holds now.
+    const user = userEvent.setup();
+    backend();
+    const until = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    ownRsvps([{ status: "offered", offer_expires_at: until }]);
+    const sent = rsvpBackend([lost, booked("waitlisted")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", "Something went wrong. Try again.");
+    server.use(
+      http.get("*/api/v1/activities/:reference", () =>
+        HttpResponse.json({
+          asks_level: false,
+          ...activity({
+            member: true,
+            viewer: viewer("offered", ["accept_offer", "decline_offer"], "offered", {
+              offer_expires_at: until,
+            }),
+          }),
+        }),
+      ),
+    );
+    await user.click(join);
+    await toast("status", "A spot opened for you. Accept it to keep it.");
+    expect(screen.queryByText("You're on the waitlist.")).not.toBeInTheDocument();
+    expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Accept spot" })).toBeInTheDocument();
+    expect(sent.map((request) => request.key)).toEqual([sent[0]?.key, sent[0]?.key]);
+  });
+
+  it("a retried join whose offer has run out, not yet expired by the server, says not in", async () => {
+    const user = userEvent.setup();
+    backend();
+    ownRsvps([
+      { status: "offered", offer_expires_at: new Date(Date.now() - 60_000).toISOString() },
+    ]);
+    rsvpBackend([lost, booked("waitlisted")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(join);
+    await toast("alert", "You're not in this activity right now. Join again if you want to.");
+    expect(screen.queryByText(/spot opened/)).not.toBeInTheDocument();
+    expect(screen.queryByText("You're on the waitlist.")).not.toBeInTheDocument();
+  });
+
+  it("a retried join that is still queued says the waitlist", async () => {
+    const user = userEvent.setup();
+    backend();
+    ownRsvps(["waitlisted"]);
+    rsvpBackend([lost, booked("waitlisted")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(join);
+    await toast("status", "You're on the waitlist.");
+  });
+
+  it("keeps a new attempt's key until a clear answer, even through more lost answers", async () => {
+    const user = userEvent.setup();
+    backend();
+    ownRsvps(["confirmed"]);
+    const sent = rsvpBackend([
+      lost,
+      failure(422, "VALIDATION_FAILED"),
+      lost,
+      lost,
+      booked("confirmed"),
+    ]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    for (let press = 0; press < 4; press += 1) {
+      await user.click(join);
+      await waitFor(() => expect(sent).toHaveLength(press + 1));
+      await waitFor(() => expect(join).not.toHaveAttribute("aria-disabled"));
+    }
+    await user.click(join);
+    await toast("status", "You're in. See you there.");
+    const keys = sent.map((request) => request.key);
+    expect(keys).toEqual([keys[0], keys[0], keys[2], keys[2], keys[2]]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it("reuses the key to retry an attempt that got no clear answer", async () => {
     const user = userEvent.setup();
     backend();
+    ownRsvps(["confirmed"]);
     const sent = rsvpBackend([failure(503, "UNAVAILABLE"), booked("confirmed")]);
     renderPage();
 
@@ -706,6 +893,66 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     expect(sent[1]).toMatchObject({ path: "/api/v1/rsvps/fixture-rsvp/cancel", key: null });
   });
 
+  it("a retried accept that worked but was cancelled elsewhere says you are not in", async () => {
+    const user = userEvent.setup();
+    const until = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    backend({
+      body: activity({
+        member: true,
+        viewer: viewer("offered", ["accept_offer", "decline_offer"], "offered", {
+          offer_expires_at: until,
+        }),
+      }),
+    });
+    ownRsvps(["cancelled"]);
+    const sent = rsvpBackend([lost, { status: 200, body: { ...booked("confirmed").body } }]);
+    renderPage();
+
+    const accept = await screen.findByRole("button", { name: "Accept spot" });
+    await user.click(accept);
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(accept);
+    await toast("alert", "You're not in this activity right now. Join again if you want to.");
+    expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+    expect(sent.map((request) => request.key)).toEqual([sent[0]?.key, sent[0]?.key]);
+  });
+
+  it.each([
+    ["waitlisted", null, "You're still on the waitlist."],
+    ["offered", 2 * 3_600_000, "A spot is held for you. Accept it to keep it."],
+    ["offered", -60_000, "You're not in this activity right now. Join again if you want to."],
+  ])(
+    "a retried accept counts only a confirmed place: %s says what is held now",
+    async (status, expiresIn, text) => {
+      const user = userEvent.setup();
+      const until = new Date(Date.now() + 2 * 3_600_000).toISOString();
+      backend({
+        body: activity({
+          member: true,
+          viewer: viewer("offered", ["accept_offer", "decline_offer"], "offered", {
+            offer_expires_at: until,
+          }),
+        }),
+      });
+      ownRsvps([
+        {
+          status,
+          offer_expires_at:
+            expiresIn === null ? null : new Date(Date.now() + expiresIn).toISOString(),
+        },
+      ]);
+      rsvpBackend([lost, { status: 200, body: { ...booked("confirmed").body } }]);
+      renderPage();
+
+      const accept = await screen.findByRole("button", { name: "Accept spot" });
+      await user.click(accept);
+      await toast("alert", "Something went wrong. Try again.");
+      await user.click(accept);
+      await toast("alert", text);
+      expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+    },
+  );
+
   it("says when an offer runs out, hides its buttons and refetches", async () => {
     // Long enough for the page to load under a busy test run, short enough to wait for.
     const until = new Date(Date.now() + 3_000).toISOString();
@@ -743,10 +990,350 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     expect(screen.queryByRole("button", { name: /Join/ })).not.toBeInTheDocument();
   });
 
-  it("explains a level outside the range", async () => {
-    backend({ body: activity({ viewer: viewer("visitor", [], null, { join_blocked: "level" }) }) });
-    renderPage();
-    expect(await screen.findByText("This activity is for a different level")).toBeInTheDocument();
+  describe("levels (PR 6)", () => {
+    const visitor = (last_level: string | null) => ({
+      ...viewer("visitor", ["join"]),
+      last_level,
+    });
+    const member = (level: string | null, status = "confirmed") => {
+      const base = viewer(status === "confirmed" ? "member" : "waitlisted", ["leave"], status);
+      return { ...base, rsvp: { ...base.rsvp!, level } };
+    };
+    const dialog = () => screen.findByRole("dialog");
+
+    it("asks the level before joining, pre-filled with the last one, and sends it", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ viewer: visitor("beginner") }) });
+      const sent = rsvpBackend([booked("confirmed")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Join activity" }));
+      const box = await dialog();
+      expect(within(box).getByRole("heading", { name: "Your level" })).toBeInTheDocument();
+      expect(within(box).getByText("This activity: Intermediate")).toBeInTheDocument();
+      expect(within(box).getByRole("radio", { name: "Beginner" })).toBeChecked();
+      // A different level is noted, never blocking.
+      expect(
+        within(box).getByText(
+          "The host set this activity to Intermediate. A different level is fine: you can still take part.",
+        ),
+      ).toBeInTheDocument();
+      expect(sent).toEqual([]);
+      await user.click(within(box).getByRole("radio", { name: "Intermediate" }));
+      expect(within(box).queryByText(/A different level is fine/)).not.toBeInTheDocument();
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+      await toast("status", "You're in. See you there.");
+      expect(sent[0]?.body).toEqual({
+        version: 1,
+        source: "other",
+        impression_id: null,
+        level: "intermediate",
+      });
+    });
+
+    it("asks for a choice when nothing is pre-filled and lets a different level join", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ viewer: visitor(null) }) });
+      const sent = rsvpBackend([booked("confirmed")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Join activity" }));
+      const box = await dialog();
+      for (const name of ["Beginner", "Intermediate", "Advanced"]) {
+        expect(within(box).getByRole("radio", { name })).not.toBeChecked();
+      }
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+      expect(await within(box).findByRole("alert")).toHaveTextContent(
+        "Choose your level to continue.",
+      );
+      expect(sent).toEqual([]);
+      await user.click(within(box).getByRole("radio", { name: "Advanced" }));
+      expect(within(box).getByText(/A different level is fine/)).toBeInTheDocument();
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+      await toast("status", "You're in. See you there.");
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.body).toMatchObject({ level: "advanced" });
+    });
+
+    it("asks and saves the level from the detail when the categories request fails", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ viewer: visitor("beginner") }) });
+      server.use(
+        http.get("*/api/v1/categories", () =>
+          HttpResponse.json({ error: { code: "UNAVAILABLE" } }, { status: 503 }),
+        ),
+      );
+      const sent = rsvpBackend([booked("confirmed")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Join activity" }));
+      const box = await dialog();
+      await user.click(within(box).getByRole("radio", { name: "Advanced" }));
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+      await toast("status", "You're in. See you there.");
+      expect(sent[0]?.body).toMatchObject({ level: "advanced" });
+    });
+
+    it("shows a member their level and a change when the categories request fails", async () => {
+      backend({ asksLevel: true, body: activity({ member: true, viewer: member("beginner") }) });
+      server.use(
+        http.get("*/api/v1/categories", () =>
+          HttpResponse.json({ error: { code: "UNAVAILABLE" } }, { status: 503 }),
+        ),
+      );
+      renderPage();
+      expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change level" })).toBeInTheDocument();
+    });
+
+    it("cancelling sends nothing and returns focus to Join", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ viewer: visitor("beginner") }) });
+      const sent = rsvpBackend([booked("confirmed")]);
+      renderPage();
+
+      const join = await screen.findByRole("button", { name: "Join activity" });
+      await user.click(join);
+      await user.click(within(await dialog()).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(join).toHaveFocus();
+      expect(sent).toEqual([]);
+    });
+
+    it("asks the level before the waitlist too, with the waitlist button", async () => {
+      const user = userEvent.setup();
+      backend({
+        asksLevel: true,
+        body: activity({
+          confirmed_count: 8,
+          viewer: { ...viewer("visitor", ["join_waitlist"]), last_level: "advanced" },
+        }),
+      });
+      const sent = rsvpBackend([booked("waitlisted")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Join waitlist" }));
+      await user.click(within(await dialog()).getByRole("button", { name: "Join waitlist" }));
+      await toast("status", "You're on the waitlist.");
+      expect(sent[0]?.body).toMatchObject({ level: "advanced" });
+    });
+
+    it("shows the place and level a lost join saved, instead of joining again", async () => {
+      // The first join (Beginner) went through but its answer was lost. The retry with another
+      // level gets IDEMPOTENCY_CONFLICT: the page reads the real place and offers Change level.
+      const user = userEvent.setup();
+      const calls = backend({ asksLevel: true, body: activity({ viewer: visitor("beginner") }) });
+      const sent = rsvpBackend([lost, failure(409, "IDEMPOTENCY_CONFLICT"), booked("confirmed")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Join activity" }));
+      await user.click(within(await dialog()).getByRole("button", { name: "Join activity" }));
+      await toast("alert", "Something went wrong. Try again.");
+      await waitFor(() => expect(calls.activity).toBe(2));
+
+      const later = backend({
+        asksLevel: true,
+        body: activity({ member: true, viewer: member("beginner") }),
+      });
+      await user.click(screen.getByRole("button", { name: "Join activity" }));
+      const box = await dialog();
+      await user.click(within(box).getByRole("radio", { name: "Advanced" }));
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+      await toast(
+        "alert",
+        "Your earlier try may have gone through. Check your place on this page before trying again.",
+      );
+      expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change level" })).toBeInTheDocument();
+      expect(later.activity).toBeGreaterThan(0);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]?.key).toBe(sent[0]?.key);
+      expect(sent[1]?.body).toMatchObject({ level: "advanced" });
+    });
+
+    /**
+     * The page opened from an invitation: the preview (`POST …/invites/redeem`) answers as a
+     * visitor, and every preview request is counted.
+     */
+    function invitation() {
+      stashInvite("Ab3dE5gH7j", "fixture-invite-token");
+      const redeems: unknown[] = [];
+      server.use(
+        http.post("*/api/v1/activities/:id/invites/redeem", async ({ request }) => {
+          redeems.push(await request.json());
+          return HttpResponse.json({
+            asks_level: true,
+            ...activity({ visibility: "invite_only", viewer: visitor("beginner") }),
+          });
+        }),
+      );
+      return redeems;
+    }
+    const preview = () => screen.queryByText("Invitation preview");
+
+    /** Join at Beginner (its answer lost), then press Join again at Advanced. */
+    async function joinTwice(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(await screen.findByRole("button", { name: "Join activity" }));
+      await user.click(within(await dialog()).getByRole("button", { name: "Join activity" }));
+      await toast("alert", "Something went wrong. Try again.");
+      await user.click(screen.getByRole("button", { name: "Join activity" }));
+      const box = await dialog();
+      await user.click(within(box).getByRole("radio", { name: "Advanced" }));
+      await user.click(within(box).getByRole("button", { name: "Join activity" }));
+    }
+
+    it("leaves an invitation for the detail once a lost join is found: its level, no Join", async () => {
+      // From an invitation, the first join (Beginner) went through but its answer was lost. The
+      // retry at Advanced reuses the key and gets IDEMPOTENCY_CONFLICT: the viewer holds a place,
+      // so the page ends the preview and shows the detail's real place and level.
+      const user = userEvent.setup();
+      invitation();
+      const calls = backend({
+        asksLevel: true,
+        body: activity({ visibility: "invite_only", member: true, viewer: member("beginner") }),
+      });
+      ownRsvps([{ status: "confirmed", level: "beginner" }]);
+      const sent = rsvpBackend([lost, failure(409, "IDEMPOTENCY_CONFLICT")]);
+      renderPage();
+
+      expect(await screen.findByText("Invitation preview")).toBeInTheDocument();
+      await joinTwice(user);
+      await toast(
+        "alert",
+        "Your earlier try may have gone through. Check your place on this page before trying again.",
+      );
+      expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+      expect(preview()).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Join activity" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change level" })).toBeInTheDocument();
+      expect(calls.activity).toBeGreaterThan(0);
+      expect(sessionStorage.getItem("gatherx.pending-invite")).toBeNull();
+      expect(sent).toHaveLength(2);
+      expect(sent[1]?.key).toBe(sent[0]?.key);
+      expect(sent[1]?.body).toMatchObject({
+        level: "advanced",
+        invite_token: "fixture-invite-token",
+      });
+    });
+
+    it("keeps an invitation and reads its preview again when the conflict left no place", async () => {
+      const user = userEvent.setup();
+      const redeems = invitation();
+      const calls = backend({ asksLevel: true });
+      ownRsvps(["cancelled"]);
+      rsvpBackend([lost, failure(409, "IDEMPOTENCY_CONFLICT")]);
+      renderPage();
+
+      expect(await screen.findByText("Invitation preview")).toBeInTheDocument();
+      await joinTwice(user);
+      await toast(
+        "alert",
+        "Your earlier try may have gone through. Check your place on this page before trying again.",
+      );
+      await waitFor(() => expect(redeems.length).toBeGreaterThanOrEqual(3));
+      expect(preview()).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Join activity" })).toBeInTheDocument();
+      expect(calls.activity).toBe(0);
+      expect(sessionStorage.getItem("gatherx.pending-invite")).not.toBeNull();
+    });
+
+    it("keeps an invitation and asks to check when the place cannot be read", async () => {
+      const user = userEvent.setup();
+      invitation();
+      const calls = backend({ asksLevel: true });
+      const asked = ownRsvps([], 503);
+      rsvpBackend([lost, failure(409, "IDEMPOTENCY_CONFLICT")]);
+      renderPage();
+
+      expect(await screen.findByText("Invitation preview")).toBeInTheDocument();
+      await joinTwice(user);
+      // The conflict's own message already says to check before trying again.
+      await toast(
+        "alert",
+        "Your earlier try may have gone through. Check your place on this page before trying again.",
+      );
+      expect(asked.length).toBeGreaterThan(0);
+      expect(preview()).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Join activity" })).toBeInTheDocument();
+      expect(calls.activity).toBe(0);
+    });
+
+    it("shows a member their level and saves a change", async () => {
+      const user = userEvent.setup();
+      const calls = backend({
+        asksLevel: true,
+        body: activity({ member: true, viewer: member("beginner") }),
+      });
+      const sent = rsvpBackend([{ status: 200, body: { ...booked("confirmed").body } }]);
+      renderPage();
+
+      expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+      const change = screen.getByRole("button", { name: "Change level" });
+      await user.click(change);
+      const box = await dialog();
+      expect(within(box).getByRole("heading", { name: "Change your level" })).toBeInTheDocument();
+      expect(within(box).getByRole("radio", { name: "Beginner" })).toBeChecked();
+      await user.click(within(box).getByRole("radio", { name: "Advanced" }));
+      await user.click(within(box).getByRole("button", { name: "Save level" }));
+      await toast("status", "Your level is saved.");
+      expect(sent).toEqual([
+        {
+          path: "/api/v1/rsvps/fixture-rsvp/level",
+          body: { level: "advanced" },
+          key: null,
+          csrf: CSRF,
+        },
+      ]);
+      await waitFor(() => expect(calls.activity).toBe(2));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(change).toHaveFocus();
+    });
+
+    it("shows a failed level change as an alert and keeps the dialog", async () => {
+      const user = userEvent.setup();
+      backend({ asksLevel: true, body: activity({ member: true, viewer: member("beginner") }) });
+      rsvpBackend([failure(409, "RSVP_INVALID_TRANSITION")]);
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Change level" }));
+      const box = await dialog();
+      await user.click(within(box).getByRole("button", { name: "Save level" }));
+      await screen.findByText(/./, { selector: '[role="alert"] p' });
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("reads Not set for an RSVP from before levels, also on the waitlist", async () => {
+      backend({
+        asksLevel: true,
+        body: activity({ viewer: member(null, "waitlisted") }),
+      });
+      renderPage();
+      expect(await screen.findByText("Your level: Not set")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change level" })).toBeInTheDocument();
+    });
+
+    it("shows no level and no change once the activity has started", async () => {
+      backend({
+        asksLevel: true,
+        body: activity({
+          member: true,
+          starts_at: "2000-01-01T12:00:00Z",
+          ends_at: "2099-12-19T14:00:00Z",
+          viewer: member("beginner"),
+        }),
+      });
+      renderPage();
+      expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Change level" })).not.toBeInTheDocument();
+    });
+
+    it("asks nothing where the category does not ask, and shows no level line", async () => {
+      backend({ body: activity({ member: true, viewer: member("beginner") }) });
+      renderPage();
+      expect(await screen.findByRole("button", { name: /Leave/ })).toBeInTheDocument();
+      expect(screen.queryByText(/Your level/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Change level" })).not.toBeInTheDocument();
+    });
   });
 
   it("shows the bar in Chinese and Malay", async () => {

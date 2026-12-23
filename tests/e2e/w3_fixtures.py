@@ -305,7 +305,7 @@ def seed(session: Session, run: str, password: str) -> dict[str, str]:
             )
         )
         session.flush()
-        session.add(UserInterest(user_id=user_id, category_id=category, self_skill=3))
+        session.add(UserInterest(user_id=user_id, category_id=category))
     return {"categoryId": str(category), "areaId": str(area)}
 
 

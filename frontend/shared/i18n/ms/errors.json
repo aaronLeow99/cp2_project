@@ -44,8 +44,7 @@
     "newPassword": "Kata laluan ini terlalu pendek.",
     "username": "Gunakan 3 hingga 20 huruf kecil, digit atau garis bawah.",
     "area": "Pilih kawasan anda.",
-    "interests": "Pilih 1 hingga 5 aktiviti.",
-    "skill": "Pilih tahap anda."
+    "interests": "Pilih 1 hingga 5 aktiviti."
   },
   "onboarding": {
     "usernameTaken": "Nama pengguna ini tidak tersedia. Cuba yang lain.",
@@ -73,6 +72,15 @@
     "changed": "Tempat anda telah berubah. Semak halaman dan cuba lagi.",
     "stale": "Aktiviti ini baru sahaja berubah. Semak butirannya dan cuba lagi.",
     "denied": "Anda tidak boleh berbuat begitu untuk aktiviti ini.",
+    "levelRequired": "Pilih tahap anda untuk menyertai.",
+    "levelNotAsked": "Aktiviti ini tidak meminta tahap. Semak halaman dan cuba lagi.",
+    "retryChanged": "Cubaan anda sebelum ini mungkin sudah berjaya. Semak tempat anda di halaman ini sebelum mencuba lagi.",
+    "notIn": "Anda tidak menyertai aktiviti ini sekarang. Sertai semula jika mahu.",
+    "checkPlace": "Permintaan anda diterima, tetapi tempat anda tidak dapat disemak. Semak halaman ini sebelum mencuba lagi.",
+    "stillWaitlisted": "Anda masih dalam senarai menunggu.",
+    "offerOpen": "Satu tempat disimpan untuk anda. Terima untuk mengekalkannya.",
+    "retryChangedOffPage": "Cubaan anda sebelum ini mungkin sudah berjaya. Buka halaman aktiviti untuk menyemak tempat anda sebelum mencuba lagi.",
+    "checkPlaceOffPage": "Permintaan anda diterima, tetapi tempat anda tidak dapat disemak. Buka halaman aktiviti untuk menyemaknya sebelum mencuba lagi.",
     "failed": "Ada masalah. Cuba lagi."
   },
   "explore": {

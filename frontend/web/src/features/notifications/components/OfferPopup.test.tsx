@@ -175,6 +175,87 @@ describe("OfferPopup", () => {
     expect(await screen.findByText("You're in. See you there.")).toBeInTheDocument();
   });
 
+  /**
+   * An accept whose first answer is lost (status 0), then the answers in turn. The upcoming list
+   * keeps the offer open; `own` is what `GET /users/me/rsvps?activity_id=` answers afterwards.
+   */
+  function retryBackend(answers: { status: number; body?: unknown }[], own: Response | unknown) {
+    const keys: (string | null)[] = [];
+    server.use(
+      http.get("*/api/v1/users/me", () => HttpResponse.json(profile)),
+      http.get("*/api/v1/users/me/rsvps", ({ request }) => {
+        if (!new URL(request.url).searchParams.has("activity_id"))
+          return HttpResponse.json({ items: [rsvp()], next_cursor: null });
+        return own instanceof Response
+          ? own
+          : HttpResponse.json({ items: [own], next_cursor: null });
+      }),
+      http.post("*/api/v1/rsvps/:id/accept", ({ request }) => {
+        keys.push(request.headers.get("Idempotency-Key"));
+        const answer = answers[Math.min(keys.length - 1, answers.length - 1)];
+        if (answer.status === 0) return HttpResponse.error();
+        return HttpResponse.json(answer.body as object, { status: answer.status });
+      }),
+    );
+    return keys;
+  }
+  const replayed = { status: 200, body: rsvp({ status: "confirmed", version: 3 }) };
+
+  async function acceptTwice() {
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Accept" }));
+    expect(await screen.findByText("Something went wrong. Try again.")).toBeInTheDocument();
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Accept" }),
+    );
+  }
+
+  it("a retried accept that left the viewer on the waitlist says so, not accepted", async () => {
+    const keys = retryBackend(
+      [{ status: 0 }, replayed],
+      rsvp({ status: "waitlisted", offer_expires_at: null }),
+    );
+    renderPopup();
+    await acceptTwice();
+    expect(await screen.findByText("You're still on the waitlist.")).toBeInTheDocument();
+    expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+    expect(keys).toEqual([keys[0], keys[0]]);
+  });
+
+  it("sends a viewer whose retried accept met another body to the activity page", async () => {
+    retryBackend(
+      [
+        { status: 0 },
+        { status: 422, body: { error: { code: "VALIDATION_FAILED", message: "x" } } },
+      ],
+      rsvp(),
+    );
+    renderPopup();
+    await acceptTwice();
+    expect(
+      await screen.findByText(
+        "Your earlier try may have gone through. Open the activity page to check your place before trying again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/on this page/)).not.toBeInTheDocument();
+  });
+
+  it("sends a viewer whose retried accept cannot be checked to the activity page", async () => {
+    retryBackend(
+      [{ status: 0 }, replayed],
+      HttpResponse.json({ error: { code: "UNAVAILABLE" } }, { status: 503 }),
+    );
+    renderPopup();
+    await acceptTwice();
+    expect(
+      await screen.findByText(
+        "Your request went through, but your place could not be checked. Open the activity page to check it before trying again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/this page/)).not.toBeInTheDocument();
+  });
+
   it("names several offers and reads in Chinese and Malay", async () => {
     initI18n("zh-CN");
     backend([rsvp(), rsvp({ id: "rsvp-2", activity_title: "Futsal" })]);

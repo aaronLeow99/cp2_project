@@ -444,11 +444,15 @@ def _publish(
 
 
 def _join(actors: Actors, headers: dict[str, str], activity_id: object) -> ApiResponse:
-    version = actors.client.get(f"{PATH}/{activity_id}", headers=headers).json()["version"]
+    activity = actors.client.get(f"{PATH}/{activity_id}", headers=headers).json()
+    body: dict[str, object] = {"version": activity["version"]}
+    # Sports asks a participant for a level; the host's own level is not asked (T-W8.04).
+    if activity["viewer"]["role"] != "host":
+        body["level"] = "beginner"
     response: ApiResponse = actors.client.post(
         f"{PATH}/{activity_id}/rsvps",
         headers={**headers, "Idempotency-Key": token_urlsafe(12)},
-        json={"version": version},
+        json=body,
     )
     return response
 

@@ -51,7 +51,7 @@ class World:
         return headers
 
     def activity(
-        self, *, max_players: int = 2, waitlist: int = 1, skill: tuple[int, int] = (1, 5)
+        self, *, max_players: int = 2, waitlist: int = 1, level: str = "all_levels"
     ) -> UUID:
         activity_id = uuid4()
         # Each activity gets its own slot, so one user's bookings never overlap (INV-03).
@@ -72,8 +72,7 @@ class World:
                     max_players=max_players,
                     waitlist_capacity=waitlist,
                     fee_minor_units=0,
-                    skill_min=skill[0],
-                    skill_max=skill[1],
+                    level=level,
                 )
             )
         return activity_id
@@ -82,7 +81,8 @@ class World:
         return self.client.post(
             f"/api/v1/activities/{activity}/rsvps",
             headers=self.headers(actor, f"join-{uuid4()}"),
-            json={"version": 1, **body},
+            # Sports asks for a level (ADR 0026).
+            json={"version": 1, "level": "beginner", **body},
         )
 
     def leave(self, actor: int, rsvp: dict[str, Any]) -> Any:
@@ -249,7 +249,7 @@ def test_each_join_keeps_its_own_source(world: World) -> None:
     again = world.client.post(
         f"/api/v1/activities/{activity}/rsvps",
         headers=world.headers(ADA, "rejoin"),
-        json={"version": 1, "source": "explore"},
+        json={"version": 1, "source": "explore", "level": "beginner"},
     )
     assert again.status_code == 201, again.text
     assert again.json()["id"] == first.json()["id"]  # a re-join reuses the RSVP row (§7.2)
@@ -276,12 +276,14 @@ def test_viewer_roles_and_actions_follow_the_booking(world: World) -> None:
         "rsvp": None,
         "actions": ["manage"],
         "join_blocked": None,
+        "last_level": None,
     }
     assert world.viewer(ADA, activity) == {
         "role": "visitor",
         "rsvp": None,
         "actions": ["join"],
         "join_blocked": None,
+        "last_level": None,
     }
     member = world.join(ADA, activity).json()
     viewer = world.viewer(ADA, activity)
@@ -340,18 +342,12 @@ def test_join_blocked_says_why(world: World) -> None:
         "rsvp": None,
         "actions": [],
         "join_blocked": "full",
+        "last_level": None,
     }
     assert world.viewer(CAI, world.activity())["join_blocked"] == "email_not_verified"
-    # Without a rating only an open-level activity can be joined; with one, it must fit.
-    advanced = world.activity(skill=(3, 5))
-    assert world.viewer(BEN, advanced)["join_blocked"] == "level"
-    with Session(get_engine()) as session, session.begin():
-        session.execute(
-            text(
-                "INSERT INTO user_interests (user_id, category_id, self_skill) VALUES (:u, :c, 4)"
-            ),
-            {"u": world.users[BEN], "c": world.category},
-        )
+    # A level never blocks joining: a mismatch is only a note (ADR 0026 decision 4).
+    advanced = world.activity(level="advanced")
+    assert world.viewer(BEN, advanced)["join_blocked"] is None
     assert world.viewer(BEN, advanced)["actions"] == ["join"]
     started = world.activity()
     member = world.join(ADA, started).json()
@@ -381,6 +377,7 @@ def test_a_withdrawn_member_sees_why_a_cancelled_activity_cannot_be_joined(world
         "rsvp": None,
         "actions": [],
         "join_blocked": "cancelled",
+        "last_level": "beginner",  # from the withdrawn booking, to pre-fill a future join
     }
 
 

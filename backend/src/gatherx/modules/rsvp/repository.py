@@ -697,6 +697,16 @@ def waitlist_positions(session: Session, rsvp_ids: Sequence[UUID]) -> dict[UUID,
     return {rsvp_id: int(position) for rsvp_id, position in rows.tuples()}
 
 
+def given_levels(session: Session, user_id: UUID) -> list[tuple[UUID, str]]:
+    """The user's given levels as (activity id, level), newest first."""
+    rows = session.execute(
+        select(Rsvp.activity_id, Rsvp.level)
+        .where(Rsvp.user_id == user_id, Rsvp.level.is_not(None), Rsvp.level_at.is_not(None))
+        .order_by(Rsvp.level_at.desc(), Rsvp.id.desc())
+    )
+    return [(activity_id, level) for activity_id, level in rows.tuples() if level is not None]
+
+
 def active_rsvps_of(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> list[Rsvp]:
     """The user's waitlisted, offered and confirmed RSVPs among these activities."""
     if not activity_ids:

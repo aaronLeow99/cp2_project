@@ -63,6 +63,7 @@ const activity = {
   starts_at: "2099-06-12T12:00:00Z",
   ends_at: "2099-06-12T14:00:00Z",
   category_id: category.id,
+  asks_level: category.asks_level,
   currency: "MYR",
   fee_minor_units: 1500,
   payment_note: null,
@@ -73,8 +74,7 @@ const activity = {
   confirmed_count: 6,
   waitlist_count: 0,
   waitlist_capacity: 4,
-  skill_min: 1,
-  skill_max: 4,
+  level: "all_levels",
   version: 1,
   cancellation_reason: null,
   cancelled_at: null,
@@ -340,19 +340,19 @@ for (const width of [375, 768, 1440]) {
       await page.getByLabel("State").selectOption("Selangor");
       await page.getByLabel("Area").selectOption("Petaling Jaya");
       await page.getByRole("checkbox", { name: "Fitness & Wellness" }).check();
-      await page
-        .getByRole("group", { name: "Your level in Fitness & Wellness" })
-        .getByText("Casual")
-        .click();
       await page.getByRole("button", { name: "Continue" }).click();
 
       const joinActivity = page.getByRole("button", { name: "Join activity" });
       await expect(joinActivity).toBeVisible();
       await shot("06-return-to-activity");
       await joinActivity.click();
+      // The category asks a level (PR 6): chosen in the dialog, sent with the share source.
+      const level = page.getByRole("dialog", { name: "Your level" });
+      await level.getByRole("radio", { name: "Beginner" }).check();
+      await level.getByRole("button", { name: "Join activity" }).click();
       await expect(page.getByText("18 Jalan Sukan")).toBeVisible();
       expect(joins).toEqual([
-        expect.objectContaining({ source: "share_link", impression_id: null }),
+        expect.objectContaining({ source: "share_link", impression_id: null, level: "beginner" }),
       ]);
       await shot("07-confirmed-place");
     });

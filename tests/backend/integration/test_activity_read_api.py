@@ -108,8 +108,6 @@ class World:
                 max_players=8,
                 waitlist_capacity=4,
                 fee_minor_units=fee,
-                skill_min=1,
-                skill_max=5,
                 status=status,
             )
             session.add(activity)

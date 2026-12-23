@@ -26,11 +26,11 @@ const categories = [
 function Harness({
   pinned,
   onSave,
-  interests = categories.map(({ id }) => ({ category_id: id, self_skill: 3 })),
+  interests = categories.map(({ id }) => ({ category_id: id })),
 }: {
   pinned: string[];
   onSave: (ids: string[]) => void;
-  interests?: { category_id: string; self_skill: number }[];
+  interests?: { category_id: string }[];
 }) {
   const [open, setOpen] = useState(true);
   const opener = useRef<HTMLButtonElement>(null);
@@ -148,29 +148,31 @@ describe("PinsDialog", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("keeps a legacy pin after choosing its level and names an unresolved pin after saving", async () => {
+  it("keeps a legacy pin once added as an interest and names an unresolved pin after saving", async () => {
     const onSave = vi.fn();
     const user = userEvent.setup();
     renderWithProviders(
       <Harness
         pinned={["cat-fitness-wellness", "cat-sports", "cat-video-games"]}
-        interests={[{ category_id: "cat-fitness-wellness", self_skill: 3 }]}
+        interests={[{ category_id: "cat-fitness-wellness" }]}
         onSave={onSave}
       />,
     );
-    const level = await screen.findByRole("combobox", { name: "Level for Sports" });
-    expect(level).toHaveDisplayValue("Needs a level");
-    expect(screen.getByRole("combobox", { name: "Level for Video Games" })).toHaveDisplayValue(
-      "Needs a level",
-    );
+    const add = await screen.findByRole("button", { name: "Add interest in Sports" });
+    expect(screen.getByRole("button", { name: "Add interest in Video Games" })).toBeInTheDocument();
+    // No level is asked: an interest is a category only (PR 6).
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Remove interest in Fitness & Wellness" }),
     ).toBeDisabled();
-    await user.selectOptions(level, "4");
+    await user.click(add);
+    expect(
+      screen.queryByRole("button", { name: "Add interest in Sports" }),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith(["cat-fitness-wellness", "cat-sports"]);
     expect(
-      await screen.findByText("Unpinned because no level was saved: Video Games."),
+      await screen.findByText("Unpinned because they are not among your interests: Video Games."),
     ).toBeVisible();
   });
 
@@ -180,7 +182,7 @@ describe("PinsDialog", () => {
     renderWithProviders(
       <Harness
         pinned={["cat-video-games"]}
-        interests={[{ category_id: "cat-fitness-wellness", self_skill: 3 }]}
+        interests={[{ category_id: "cat-fitness-wellness" }]}
         onSave={onSave}
       />,
     );

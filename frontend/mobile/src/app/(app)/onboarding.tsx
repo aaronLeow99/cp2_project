@@ -1,5 +1,5 @@
 // First sign-in setup (the web's /onboarding): username, home area (state, then area) and 1 to 5
-// activities with a level in each. Saving sets the username, which ends onboarding; the signed-in
+// activities (no level: it is given per activity). Saving sets the username, which ends onboarding; the signed-in
 // gate then opens the tabs.
 import { isCategoryCode } from "@gatherx/i18n/metadata";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,11 +14,8 @@ import { useAppTranslation } from "../../lib/i18n";
 import { clearSignedInState, meKey } from "../../lib/query";
 import { MAX_INTERESTS, onboardingSchema, type OnboardingValues } from "../../lib/schemas";
 import { useTheme } from "../../theme";
-import { AppText, Button, CheckRow, Chip, FormTextField, Loading, Notice, Row, Screen, Select } from "../../ui";
+import { AppText, Button, CheckRow, FormTextField, Loading, Notice, Row, Screen, Select } from "../../ui";
 
-const LEVELS = [1, 2, 3, 4, 5] as const;
-/** 0 = no level chosen yet; the schema asks for 1 to 5 (nothing preselected). */
-const NO_LEVEL = 0;
 
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
@@ -63,13 +60,7 @@ export default function OnboardingScreen() {
   function toggle(categoryId: string) {
     const without = chosen.filter((interest) => interest.category_id !== categoryId);
     interests.onChange(
-      without.length < chosen.length ? without : [...chosen, { category_id: categoryId, self_skill: NO_LEVEL }],
-    );
-  }
-
-  function setLevel(categoryId: string, level: number) {
-    interests.onChange(
-      chosen.map((interest) => (interest.category_id === categoryId ? { ...interest, self_skill: level } : interest)),
+      without.length < chosen.length ? without : [...chosen, { category_id: categoryId }],
     );
   }
 
@@ -146,26 +137,11 @@ export default function OnboardingScreen() {
       <View style={{ gap: space.sm }}>
       {(categories.data ?? []).map((category) => {
         const name = isCategoryCode(category.code) ? t(`categories:${category.code}`) : category.name;
-        const position = chosen.findIndex((item) => item.category_id === category.id);
-        const picked = position >= 0;
-        const level = picked ? chosen[position].self_skill : NO_LEVEL;
-        const levelError = picked ? errors.interests?.[position]?.self_skill?.message : undefined;
+        // An interest is a category only; the level is given per activity (PR 6).
+        const picked = chosen.some((item) => item.category_id === category.id);
         return (
           <View key={category.id} style={{ gap: space.xs }}>
             <CheckRow label={name} checked={picked} disabled={(!picked && full) || busy} onPress={() => toggle(category.id)} />
-            {picked && (
-              <Row accessibilityRole="radiogroup" accessibilityLabel={t("onboarding:interests.level", { name })} style={{ marginLeft: 36 }}>
-                {LEVELS.map((value) => (
-                  <Chip
-                    key={value}
-                    label={t(`onboarding:interests.levels.${value}`)}
-                    selected={level === value}
-                    onPress={() => setLevel(category.id, value)}
-                  />
-                ))}
-              </Row>
-            )}
-            {levelError && <AppText variant="error">{t(levelError as TranslationKey)}</AppText>}
           </View>
         );
       })}

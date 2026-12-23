@@ -28,6 +28,7 @@ function activity(overrides: Partial<Schemas["ActivityView"]> = {}): Schemas["Ac
     visibility: "public",
     payment_note: null,
     viewer: null,
+    asks_level: true,
     category_id: category.id,
     title: "Doubles night, intermediate",
     description: "",
@@ -39,8 +40,7 @@ function activity(overrides: Partial<Schemas["ActivityView"]> = {}): Schemas["Ac
     waitlist_capacity: 4,
     fee_minor_units: 1200,
     currency: "MYR",
-    skill_min: 1,
-    skill_max: 5,
+    level: "all_levels",
     status: "published",
     version: 1,
     cancelled_at: null,
@@ -86,8 +86,13 @@ describe("ActivityCard", () => {
     expect(card.getByRole("heading", { name: "Doubles night, intermediate" })).toBeInTheDocument();
     expect(card.getByText("Sat, 12 Dec")).toBeInTheDocument();
     expect(link).toHaveAccessibleName(
-      "Sports RM 12 6/8 joined 20:00 Doubles night, intermediate Sat, 12 Dec",
+      "Sports RM 12 6/8 joined 20:00 Doubles night, intermediate Sat, 12 Dec All levels",
     );
+  });
+
+  it("shows the activity's level as text (the gold badge comes in U1)", () => {
+    const link = renderCard({ ...activity(), level: "advanced" });
+    expect(within(link).getByText("Advanced")).toBeInTheDocument();
   });
 
   it("shows the supplied area without the venue name or address", () => {

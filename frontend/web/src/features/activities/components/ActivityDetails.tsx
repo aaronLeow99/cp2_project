@@ -19,15 +19,7 @@ import { formatPrice } from "../../../lib/format";
 import { useAppTranslation } from "../../../lib/i18n";
 import { formatDay, formatTime } from "../../../lib/time";
 import { isCategoryCode, type Activity, type Category } from "../api";
-import {
-  isFull,
-  level,
-  moreNeeded,
-  phase,
-  seatShare,
-  seatsLeft,
-  timeSpan,
-} from "../activity-facts";
+import { isFull, moreNeeded, phase, seatShare, seatsLeft, timeSpan } from "../activity-facts";
 
 /**
  * Details read the current activity projection. The server supplies capacity and venue
@@ -68,7 +60,6 @@ export function ActivityDetails({
   const full = isFull(activity);
   const badge = when === "cancelled" || when === "ended" ? when : full ? "full" : null;
   const venue = activity.venue;
-  const skill = level(activity);
   const needed = moreNeeded(activity);
   const preStart = activity.status === "published" && when === "upcoming";
   const price = formatPrice(activity.fee_minor_units, activity.currency);
@@ -164,16 +155,8 @@ export function ActivityDetails({
             ) : (
               <Fact icon={Lock} title={t("activity:facts.addressHidden")} muted />
             )}
-            <Fact
-              icon={Signal}
-              title={
-                skill.kind === "all"
-                  ? t("activity:facts.allLevels")
-                  : skill.kind === "one"
-                    ? t("activity:facts.levelOne", { level: skill.level })
-                    : t("activity:facts.levelRange", { min: skill.min, max: skill.max })
-              }
-            >
+            {/* Text only until U1 brings the gold LevelBadge (ui-spec 7.2). */}
+            <Fact icon={Signal} title={t(`common:levels.${activity.level}`)}>
               {t("activity:facts.levelHint")}
             </Fact>
           </ul>

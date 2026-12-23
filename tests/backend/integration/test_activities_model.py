@@ -58,8 +58,6 @@ def scheduled_activity() -> Iterator[tuple[Session, Activity]]:
             max_players=8,
             waitlist_capacity=0,
             fee_minor_units=150,
-            skill_min=1,
-            skill_max=5,
         )
         session.add(activity)
         session.flush()
@@ -129,7 +127,7 @@ def test_inv15_adjacent_activities_do_not_overlap(
         ("max_players", 1, "ck_activities_max_players"),
         ("waitlist_capacity", -1, "ck_activities_waitlist_capacity"),
         ("fee_minor_units", -1, "ck_activities_fee"),
-        ("skill_min", 6, "ck_activities_skill_range"),
+        ("level", "expert", "ck_activities_level"),
         ("status", "full", "ck_activities_status"),
         ("version", 0, "ck_activities_version"),
         ("time_range", Range(empty=True), "ck_activities_time_range"),

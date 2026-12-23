@@ -4,6 +4,13 @@ import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 
+/** The Sports category asks a level (PR 6): choose one in the dialog and confirm. */
+async function chooseLevel(page: Page, confirm: string, level = "Beginner") {
+  const dialog = page.getByRole("dialog", { name: "Your level" });
+  await dialog.getByRole("radio", { name: level }).check();
+  await dialog.getByRole("button", { name: confirm }).click();
+}
+
 const root = resolve(import.meta.dirname, "../../..");
 const runCommand = promisify(execFile);
 const address = "18 Jalan W3 Fixture";
@@ -123,6 +130,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
       await expect(place(a).getByRole("button", { name: "Join activity" })).toBeVisible();
       await expectPrivateFieldsHidden(a);
       await place(a).getByRole("button", { name: "Join activity" }).click();
+      await chooseLevel(a, "Join activity");
       await expect(activityPlaces(a, "2/2")).toBeVisible();
       await expect(place(a).getByRole("button", { name: "Leave activity" })).toBeVisible();
       await expect(a.getByText(address, { exact: true })).toBeVisible();
@@ -143,6 +151,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
       await expect(activityPlaces(b, "2/2")).toBeVisible();
       await expect(place(b).getByRole("button", { name: "Join activity" })).toHaveCount(0);
       await place(b).getByRole("button", { name: "Join waitlist" }).click();
+      await chooseLevel(b, "Join waitlist");
       await expect(place(b).getByText(/You're on the waitlist . #1/)).toBeVisible();
       await expectPrivateFieldsHidden(b);
       await expect(b.getByRole("region", { name: "Gear checklist" })).toHaveCount(0);
@@ -237,7 +246,6 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
       await guest.getByLabel("State", { exact: true }).selectOption("Selangor");
       await guest.getByLabel("Area", { exact: true }).selectOption("Petaling Jaya");
       await guest.getByRole("checkbox", { name: "Sports" }).check();
-      await guest.getByRole("group", { name: "Your level in Sports" }).getByText("Casual").click();
       await guest.getByRole("button", { name: "Continue", exact: true }).click();
       await expect(guest).toHaveURL(baseURL + activityPath + "?from=share");
     });
@@ -249,6 +257,7 @@ test("paid activity: publish, waitlist and promote, share and book, verify atten
           /\/activities\/[^/]+\/rsvps$/.test(response.url()),
       );
       await place(guest).getByRole("button", { name: "Join activity" }).click();
+      await chooseLevel(guest, "Join activity");
       const response = await booked;
       expect(response.status()).toBe(201);
       expect(response.request().postDataJSON()).toMatchObject({

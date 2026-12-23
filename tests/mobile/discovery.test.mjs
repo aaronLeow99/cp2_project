@@ -49,3 +49,11 @@ test("activity fee shows as the web does and leaves zero to the free label", () 
     assert.equal(formatPrice(minor, currency), shown, `${minor} ${currency}`);
   }
 });
+
+test("the activity screen asks the level as the detail says, without the categories list", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../../frontend/mobile/src/app/(app)/activities/[id].tsx", import.meta.url), "utf8");
+  // A failed or pending categories request must not read as "asks no level" (#81 review).
+  assert.match(source, /asksLevel=\{activity\.asks_level\}/);
+  assert.doesNotMatch(source, /useCategories/);
+});

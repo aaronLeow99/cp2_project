@@ -5,6 +5,13 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 
+/** The Sports category asks a level (PR 6): choose one in the dialog and confirm. */
+async function chooseLevel(page: Page, confirm: string, level = "Beginner") {
+  const dialog = page.getByRole("dialog", { name: "Your level" });
+  await dialog.getByRole("radio", { name: level }).check();
+  await dialog.getByRole("button", { name: confirm }).click();
+}
+
 // The W5 browser checks, on the real API, PostgreSQL, Redis and Mailpit. No worker runs, so what
 // goes through the outbox (the RSVP consumer that writes a notification, then
 // `notification.created`) is followed by the `drain-outbox` fixture, and the 1 second is counted
@@ -369,10 +376,12 @@ test("notifications: an offer arrives, the bell and the pop-up show it, accept f
       await a.goto(activityPath);
       await signIn(a, email("a"), password);
       await place(a).getByRole("button", { name: "Join activity" }).click();
+      await chooseLevel(a, "Join activity");
       await expect(place(a).getByRole("button", { name: "Leave activity" })).toBeVisible();
       await b.goto(activityPath);
       await signIn(b, email("b"), password);
       await place(b).getByRole("button", { name: "Join waitlist" }).click();
+      await chooseLevel(b, "Join waitlist");
       await expect(place(b).getByText(/You're on the waitlist . #1/)).toBeVisible();
     });
 
@@ -498,12 +507,14 @@ test("exit 1-2: confirmation emails with a calendar file, then a moved event rep
       await a.goto(path);
       await signIn(a, c.email("a"), c.password);
       await place(a).getByRole("button", { name: "Join activity" }).click();
+      await chooseLevel(a, "Join activity");
       await expect(place(a).getByRole("button", { name: "Leave activity" })).toBeVisible();
       await chooseReminders(a, [180, 60]);
       await chooseLanguage(a, "zh-CN");
       await b.goto(path);
       await signIn(b, c.email("b"), c.password);
       await place(b).getByRole("button", { name: "Join activity" }).click();
+      await chooseLevel(b, "Join activity");
       await expect(place(b).getByRole("button", { name: "Leave activity" })).toBeVisible();
       await chooseLanguage(b, "ms");
     });
@@ -853,6 +864,7 @@ test("exit 3: with optional emails off, only the optional ones stop", async ({
       for (const key of ["changed", "removed", "cancelled"] as const) {
         await a.goto(paths[key]);
         await place(a).getByRole("button", { name: "Join activity" }).click();
+        await chooseLevel(a, "Join activity");
         await expect(place(a).getByRole("button", { name: "Leave activity" })).toBeVisible();
       }
       await a.goto(paths.changed);
@@ -995,10 +1007,12 @@ test("exit 4: the offer email arrives with email off, and its link only shows th
       await a.goto(path);
       await signIn(a, c.email("a"), c.password);
       await place(a).getByRole("button", { name: "Join activity" }).click();
+      await chooseLevel(a, "Join activity");
       await expect(place(a).getByRole("button", { name: "Leave activity" })).toBeVisible();
       await b.goto(path);
       await signIn(b, c.email("b"), c.password);
       await place(b).getByRole("button", { name: "Join waitlist" }).click();
+      await chooseLevel(b, "Join waitlist");
       await expect(place(b).getByText(/You're on the waitlist . #1/)).toBeVisible();
       await setOptionalEmails(b, false);
     });
@@ -1132,6 +1146,7 @@ test("exit 5: the bell and the open list follow the real socket, and a dropped c
       await b.goto(path);
       await signIn(b, c.email("b"), c.password);
       await place(b).getByRole("button", { name: "Join activity" }).click();
+      await chooseLevel(b, "Join activity");
       await expect(place(b).getByRole("button", { name: "Leave activity" })).toBeVisible();
       await b.goto("/notifications");
       await socketOpen(b);

@@ -19,7 +19,8 @@ type Category = Schemas["CategoryView"];
  * /a/:slug; its accessible name is its visible text, in reading order (WCAG 2.5.3). `onOpen` runs
  * when the link is activated (For You records the click). `state` is the link's history state
  * (where the page was opened from, for join attribution). `tag` marks an activity the viewer hosts
- * or has joined (Explore).
+ * or has joined (Explore). The activity's level is text in the info area until U1 brings the gold
+ * LevelBadge (ui-spec 7.2).
  */
 export function ActivityCard({
   activity,
@@ -98,6 +99,7 @@ export function ActivityCard({
         <div className="text-sm text-text-muted">
           <div>{day}</div>
           {areaName && <div className="break-words">{areaName}</div>}
+          <div>{t(`common:levels.${activity.level}`)}</div>
         </div>
       </div>
     </Link>

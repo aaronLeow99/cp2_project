@@ -115,7 +115,7 @@ def test_web_cookie_session_rejects_csrf_and_rotates_tokens(
             assert rejected.status_code == 403
             foreign_origin = client.put(
                 f"{PROFILE}/interests",
-                json=[{"category_id": "6a1f6a4b-f2aa-4712-8d23-d405e03c7266", "self_skill": 3}],
+                json=[{"category_id": "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"}],
                 headers=_headers(client, "https://other.test"),
             )
             assert foreign_origin.status_code == 403

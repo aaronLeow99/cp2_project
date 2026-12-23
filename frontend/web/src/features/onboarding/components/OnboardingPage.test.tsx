@@ -113,8 +113,6 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(await screen.findByLabelText("State"), "Selangor");
   await user.selectOptions(screen.getByLabelText("Area"), "Petaling Jaya");
   await user.click(await screen.findByRole("checkbox", { name: "Fitness & Wellness" }));
-  const level = screen.getByRole("group", { name: "Your level in Fitness & Wellness" });
-  await user.click(within(level).getByRole("radio", { name: "Intermediate" }));
 }
 
 beforeEach(() => {
@@ -133,7 +131,7 @@ describe("OnboardingPage", () => {
     await fill(user);
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Explore page")).toBeInTheDocument();
-    expect(calls.interests).toEqual([{ category_id: "cat-fitness-wellness", self_skill: 3 }]);
+    expect(calls.interests).toEqual([{ category_id: "cat-fitness-wellness" }]);
     expect(calls.patch).toEqual({ username: "ada_l", home_area_id: PJ });
   });
 
@@ -171,24 +169,13 @@ describe("OnboardingPage", () => {
     expect(calls).toEqual({});
   });
 
-  it("asks for a level for each activity, with none preselected", async () => {
-    const calls = backend();
+  it("asks no level: a level is given per activity on joining", async () => {
+    backend();
     const user = userEvent.setup();
     renderAt();
-    await user.type(await screen.findByLabelText("Username"), "ada");
-    await user.selectOptions(await screen.findByLabelText("State"), "Selangor");
-    await user.selectOptions(screen.getByLabelText("Area"), "Petaling Jaya");
     await user.click(await screen.findByRole("checkbox", { name: "Sports" }));
-    const level = screen.getByRole("group", { name: "Your level in Sports" });
-    expect(
-      within(level)
-        .getAllByRole("radio")
-        .filter((radio) => radio.matches(":checked")),
-    ).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await within(level).findByText("Choose your level.")).toBeInTheDocument();
-    expect(level).toHaveAccessibleDescription("Choose your level.");
-    expect(calls).toEqual({});
+    expect(screen.queryAllByRole("radio")).toEqual([]);
+    expect(screen.getByText("Choose 1 to 5.")).toBeInTheDocument();
   });
 
   it("allows at most five activities", async () => {

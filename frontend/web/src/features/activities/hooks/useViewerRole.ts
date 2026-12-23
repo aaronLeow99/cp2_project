@@ -25,7 +25,11 @@ export interface Viewer {
   joinBlocked: JoinBlocked | null;
   /** The viewer's active RSVP, whose version accept and leave send. */
   rsvp: ViewerRsvp | null;
+  /** The viewer's last level in this category, to pre-fill the level dialog (ADR 0026). */
+  lastLevel: RsvpLevel | null;
 }
+
+type RsvpLevel = Schemas["LevelChange"]["level"];
 
 type Activity = Pick<Schemas["ActivityView"], "viewer">;
 
@@ -35,12 +39,25 @@ type Activity = Pick<Schemas["ActivityView"], "viewer">;
  */
 export function viewerOf(activity: Activity): Viewer {
   const viewer = activity.viewer;
-  if (!viewer) return { role: { kind: "visitor" }, actions: [], joinBlocked: null, rsvp: null };
+  if (!viewer)
+    return {
+      role: { kind: "visitor" },
+      actions: [],
+      joinBlocked: null,
+      rsvp: null,
+      lastLevel: null,
+    };
   const role: ViewerRole =
     viewer.role === "offered"
       ? { kind: "offered", until: viewer.rsvp?.offer_expires_at ?? null }
       : { kind: viewer.role };
-  return { role, actions: viewer.actions, joinBlocked: viewer.join_blocked, rsvp: viewer.rsvp };
+  return {
+    role,
+    actions: viewer.actions,
+    joinBlocked: viewer.join_blocked,
+    rsvp: viewer.rsvp,
+    lastLevel: viewer.last_level ?? null,
+  };
 }
 
 /** The viewer of a loaded activity; undefined while it loads. */
