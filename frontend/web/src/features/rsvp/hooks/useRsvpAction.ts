@@ -60,8 +60,14 @@ const CONFLICTS = new Set([
   "STALE_ACTIVITY_VERSION",
 ]);
 
-/** A join from an invitation (T-W5.05): `onPlace` ends the preview once the viewer holds a place. */
-export type InviteJoin = { token: string; onPlace: () => void };
+/**
+ * A join from an invitation (T-W5.05): `onPlace` ends the preview once the viewer holds a place,
+ * with the join's answer, or with the refusal when a refused join finds an earlier place.
+ */
+export type InviteJoin = {
+  token: string;
+  onPlace: (joined: RsvpView | null, refusal?: unknown) => void;
+};
 
 /**
  * Join, accept and leave for one activity page (T-W3.02). Never optimistic: the page shows the
@@ -78,7 +84,8 @@ export type InviteJoin = { token: string; onPlace: () => void };
  *   answer is what it holds now (`heldPlace`); a failed read asks to check (owner, 2026-12-23).
  * - From an invitation, a refused join that may stem from an earlier one reads the RSVP too: a
  *   place ends the invitation preview, so the page shows the real detail; no place, or a read
- *   that fails, keeps it and its preview is read again with the rest (#81 review).
+ *   that fails, keeps it and its preview is read again with the rest (#81 review). A join that
+ *   succeeds ends the preview as soon as it holds a place, before anything is refetched.
  * - Afterwards, success or not, the activity, the lists, the viewer's RSVPs and an invitation
  *   preview are refetched.
  */
@@ -124,17 +131,23 @@ export function useRsvpAction(
     }
   };
 
-  /** A join from an invitation that the server refused as a conflict: is there a place already? */
-  const inviteJoin = async (send: () => Promise<RsvpView>, onPlace: () => void) => {
+  /**
+   * A join from an invitation. A place ends the preview at once, before the refetch: reading the
+   * preview again may fail (the invitation used up or revoked) and other lists may be slow.
+   * A refused join that may stem from an earlier one: is there a place already?
+   */
+  const inviteJoin = async (send: () => Promise<RsvpView>, onPlace: InviteJoin["onPlace"]) => {
     try {
-      return await send();
+      const result = await send();
+      if (holdsPlace(result)) onPlace(result);
+      return result;
     } catch (cause) {
       if (!(cause instanceof RsvpFailure) || cause.uncertain || !CONFLICTS.has(cause.code ?? ""))
         throw cause;
       // A failed read keeps the invitation: the conflict's own message already says to check.
       // No place keeps it too, and its preview is read again with the rest.
       const current = await readOwnRsvp(activity.id).catch(() => null);
-      if (current && holdsPlace(current)) onPlace();
+      if (current && holdsPlace(current)) onPlace(null, cause);
       throw cause;
     }
   };

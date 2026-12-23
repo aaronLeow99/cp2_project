@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryObserver } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../app/providers";
 import { sessionKeys } from "../features/auth/api";
+import { privateKey } from "../features/auth/session-cache";
 import { stashInvite } from "../features/invites/storage";
 import { initI18n } from "../lib/i18n";
 import { renderWithProviders } from "../test/render";
@@ -147,7 +149,7 @@ function renderPage(slug = "Ab3dE5gH7j", state?: unknown, search = "") {
   );
   const client = createQueryClient();
   client.setQueryData(sessionKeys.session, profile);
-  return renderWithProviders(<RouterProvider router={router} />, client);
+  return { ...renderWithProviders(<RouterProvider router={router} />, client), client };
 }
 
 const place = () => screen.queryByRole("region", { name: "Your place" });
@@ -1215,6 +1217,72 @@ describe("ActivityRoute actions (T-W3.02)", () => {
         invite_token: "fixture-invite-token",
       });
     });
+
+    it.each([
+      ["the preview is unavailable", 503, "UNAVAILABLE"],
+      ["the invitation was revoked", 422, "INVITE_REVOKED"],
+    ])(
+      "shows the detail and the place after a join from an invitation, when %s and lists are slow",
+      async (_, status, code) => {
+        // The join answers confirmed. Reading the preview again then fails, and another list the
+        // join refreshes is slow: the page must still leave the preview for the real detail.
+        const user = userEvent.setup();
+        stashInvite("Ab3dE5gH7j", "fixture-invite-token");
+        const redeems: unknown[] = [];
+        server.use(
+          http.post("*/api/v1/activities/:id/invites/redeem", async ({ request }) => {
+            redeems.push(await request.json());
+            return redeems.length === 1
+              ? HttpResponse.json({
+                  asks_level: true,
+                  ...activity({ visibility: "invite_only", viewer: visitor("beginner") }),
+                })
+              : HttpResponse.json({ error: { code, message: code } }, { status });
+          }),
+        );
+        const calls = backend({
+          asksLevel: true,
+          body: activity({ visibility: "invite_only", member: true, viewer: member("beginner") }),
+        });
+        const sent = rsvpBackend([booked("confirmed")]);
+        let release = () => {};
+        const slow = new Promise<void>((resolve) => (release = resolve));
+        const { client } = renderPage();
+        // An upcoming list elsewhere in the app, refreshed by the join, answers only at the end.
+        const upcoming = new QueryObserver(client, {
+          queryKey: privateKey(VIEWER, "rsvps", "upcoming", 3),
+          queryFn: async () => {
+            await slow;
+            return [];
+          },
+          initialData: [],
+          staleTime: Infinity,
+        });
+        const stop = upcoming.subscribe(() => {});
+        try {
+          expect(await screen.findByText("Invitation preview")).toBeInTheDocument();
+          await user.click(await screen.findByRole("button", { name: "Join activity" }));
+          await user.click(within(await dialog()).getByRole("button", { name: "Join activity" }));
+
+          expect(await screen.findByText("Your level: Beginner")).toBeInTheDocument();
+          expect(screen.getByText("You're in.")).toBeInTheDocument();
+          await toast("status", "You're in. See you there.");
+          expect(preview()).not.toBeInTheDocument();
+          expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+          expect(screen.queryByRole("button", { name: "Join activity" })).not.toBeInTheDocument();
+          expect(calls.activity).toBeGreaterThan(0);
+          expect(sessionStorage.getItem("gatherx.pending-invite")).toBeNull();
+          expect(sent).toHaveLength(1);
+          // Said once: not again when the slow list is done.
+          release();
+          await waitFor(() => expect(upcoming.getCurrentResult().isFetching).toBe(false));
+          expect(screen.getAllByText("You're in. See you there.")).toHaveLength(1);
+        } finally {
+          release();
+          stop();
+        }
+      },
+    );
 
     it("keeps an invitation and reads its preview again when the conflict left no place", async () => {
       const user = userEvent.setup();
