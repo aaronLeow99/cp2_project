@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryObserver } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
@@ -149,7 +149,7 @@ function renderPage(slug = "Ab3dE5gH7j", state?: unknown, search = "") {
   );
   const client = createQueryClient();
   client.setQueryData(sessionKeys.session, profile);
-  return { ...renderWithProviders(<RouterProvider router={router} />, client), client };
+  return { ...renderWithProviders(<RouterProvider router={router} />, client), client, router };
 }
 
 const place = () => screen.queryByRole("region", { name: "Your place" });
@@ -1280,6 +1280,74 @@ describe("ActivityRoute actions (T-W3.02)", () => {
         } finally {
           release();
           stop();
+        }
+      },
+    );
+
+    it.each([
+      ["succeeds", () => booked("confirmed")],
+      ["is refused and finds an earlier place", () => failure(409, "IDEMPOTENCY_CONFLICT")],
+    ])(
+      "says nothing on another activity and keeps its invitation when the first join %s",
+      async (_, answer) => {
+        // From the invitation to A, the join is still waiting when the viewer opens the invitation
+        // to B. A's late answer belongs to A: no message on B's page, and B's invitation stays.
+        const user = userEvent.setup();
+        const B = "Zz9yX8wV7u";
+        stashInvite("Ab3dE5gH7j", "fixture-invite-token");
+        server.use(
+          http.post("*/api/v1/activities/:id/invites/redeem", ({ params }) =>
+            HttpResponse.json({
+              asks_level: true,
+              ...activity({
+                visibility: "invite_only",
+                viewer: visitor("beginner"),
+                ...(params.id === B && {
+                  id: "fixture-activity-b",
+                  public_slug: B,
+                  title: "Board game evening",
+                }),
+              }),
+            }),
+          ),
+        );
+        backend({ asksLevel: true });
+        ownRsvps([{ status: "confirmed", level: "beginner" }]);
+        let release = () => {};
+        const waiting = new Promise<void>((resolve) => (release = resolve));
+        const joins: string[] = [];
+        server.use(
+          http.post("*/api/v1/activities/:id/rsvps", async ({ params }) => {
+            joins.push(String(params.id));
+            await waiting;
+            const { status, body } = answer();
+            return HttpResponse.json(body, { status });
+          }),
+        );
+        const { client, router } = renderPage();
+        try {
+          await user.click(await screen.findByRole("button", { name: "Join activity" }));
+          await user.click(within(await dialog()).getByRole("button", { name: "Join activity" }));
+          await waitFor(() => expect(joins).toEqual(["fixture-activity"]));
+
+          stashInvite(B, "fixture-invite-token-b");
+          await act(() => router.navigate(`/a/${B}`));
+          expect(
+            await screen.findByRole("heading", { level: 1, name: "Board game evening" }),
+          ).toBeInTheDocument();
+          expect(preview()).toBeInTheDocument();
+
+          release();
+          await waitFor(() => expect(client.isMutating()).toBe(0));
+          await waitFor(() => expect(client.isFetching()).toBe(0));
+          expect(document.querySelector('[role="status"] p, [role="alert"] p')).toBeNull();
+          expect(
+            JSON.parse(sessionStorage.getItem("gatherx.pending-invite") ?? "null"),
+          ).toMatchObject({ slug: B, token: "fixture-invite-token-b" });
+          expect(preview()).toBeInTheDocument();
+          expect(screen.getByRole("button", { name: "Join activity" })).toBeInTheDocument();
+        } finally {
+          release();
         }
       },
     );

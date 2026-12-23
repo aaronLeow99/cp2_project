@@ -66,6 +66,11 @@ export function rememberRedeemed(entry: PendingInvite, account: string) {
   if (saved?.nonce === entry.nonce && !saved.account) writePending({ ...saved, account });
 }
 
+/** Ends one invitation. A newer one, opened since for another activity, stays. */
+export function clearInvite(entry: PendingInvite) {
+  if (readPending()?.nonce === entry.nonce) clearInvites();
+}
+
 export function clearInvites() {
   window.clearTimeout(expiryTimer);
   try {

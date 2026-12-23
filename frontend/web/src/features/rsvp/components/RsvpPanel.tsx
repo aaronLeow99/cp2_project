@@ -48,7 +48,8 @@ export function RsvpPanel({
   now: Date;
   attribution: JoinAttribution;
   inviteToken?: string;
-  onInviteJoined?: () => void;
+  /** Ends the invitation preview. False when its page is no longer open: then nothing is said. */
+  onInviteJoined?: () => boolean;
   /** The `?offer=1` card above has its own Accept: the bar leaves it out (Decline stays). */
   offerCardShown?: boolean;
   /** The category asks a participant for their own level (the activity's `asks_level`). */
@@ -75,13 +76,14 @@ export function RsvpPanel({
       ? {
           token: inviteToken,
           onPlace: (joined, refusal) => {
+            const open = onInviteJoined?.() ?? true;
             const reply = inviteReply.current;
-            if (reply && !reply.told) {
-              reply.told = true;
-              if (joined) notify("success", t(reply.done(joined)));
-              else notify("error", t(errorKey(refusal, "errors:rsvp.failed")));
-            }
-            onInviteJoined?.();
+            if (!reply || reply.told) return;
+            reply.told = true;
+            // The answer belongs to this activity: another one's page does not show it.
+            if (!open) return;
+            if (joined) notify("success", t(reply.done(joined)));
+            else notify("error", t(errorKey(refusal, "errors:rsvp.failed")));
           },
         }
       : undefined,
