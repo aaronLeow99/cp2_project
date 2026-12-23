@@ -55,6 +55,12 @@ function block(selector: RegExp, base: Record<string, string> = {}): Record<stri
   return values;
 }
 
+const sources = import.meta.glob<string>("../**/*.{ts,tsx}", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
 /** The opaque colour of `rgb` at `alpha` over the hex `background`. */
 function over(rgb: number[], alpha: number, background: string): string {
   return `#${rgb
@@ -186,6 +192,22 @@ describe("neutral palette (D-14, D-32)", () => {
 
   it("dark theme is pure black", () => {
     expect(luminance(themes.dark.bg)).toBe(0);
+  });
+});
+
+describe("radius classes", () => {
+  it("uses only radii that exist", () => {
+    const scale = [...tokensCss.matchAll(/--radius-(\w+):/g)].map(([, name]) => name);
+    expect(scale).toEqual(["xs", "sm", "md", "lg", "xl"]);
+    const offenders = Object.entries(sources).flatMap(([path, source]) =>
+      [...source.matchAll(/\brounded-(?:[trblse]{1,2}-)?(\w+)\b/g)]
+        .filter(([, name]) => name && ![...scale, "full", "none"].includes(name))
+        .map(([name]) => `${path}: ${name}`),
+    );
+    expect(
+      offenders,
+      "Radius class without a token. Root cause: Tailwind makes no rule for it, so the corner is square. Fix: use a radius from ui-spec 3.4.",
+    ).toEqual([]);
   });
 });
 

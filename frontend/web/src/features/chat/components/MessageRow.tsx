@@ -49,7 +49,7 @@ export function useNoticeLine() {
 function Notice({ row }: { row: NoticeRow }) {
   const line = useNoticeLine();
   return (
-    <p className="mx-auto my-2 max-w-md rounded-2xl border border-border bg-surface px-4 py-2 text-center text-sm break-words text-text-muted">
+    <p className="mx-auto my-2 max-w-md rounded-xl border border-border bg-surface px-4 py-2 text-center text-sm break-words text-text-muted">
       {line(row.message)}
     </p>
   );
@@ -115,7 +115,7 @@ function Bubble({
           /* The body is a text node: any markup a member types is shown as typed (INV-22). */
           <p
             className={cn(
-              "rounded-2xl px-4 py-2 text-base break-words whitespace-pre-wrap",
+              "rounded-xl px-4 py-2 text-base break-words whitespace-pre-wrap",
               row.own ? "bg-primary text-primary-fg" : "border border-border bg-surface text-text",
               sending && "opacity-60",
             )}

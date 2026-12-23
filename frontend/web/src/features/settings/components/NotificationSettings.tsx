@@ -37,7 +37,7 @@ function NotificationSettingsContent() {
           const on = settings.email_notifications;
           return (
             <>
-              <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3">
+              <div className="flex items-center gap-3 rounded-md border border-border bg-surface p-3">
                 <Mail aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span id={labelId} className="font-semibold">
@@ -87,7 +87,7 @@ function NotificationSettingsContent() {
           {t("errors:settings.saveFailed")}
         </p>
       )}
-      <p className="rounded-lg bg-surface-muted p-4 text-sm text-text-muted">
+      <p className="rounded-md bg-surface-muted p-4 text-sm text-text-muted">
         {t("settings:notifications.always")}
       </p>
     </SettingsSection>

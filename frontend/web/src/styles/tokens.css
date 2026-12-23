@@ -66,11 +66,12 @@
   --heat-3: #404040;
   --heat-4: #0b0b0c;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
-  --radius-2xl: 28px;
+  /* ui-spec 3.4. Nested corners: inner radius = outer radius minus the padding, never below 8. */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
 
   /* Chinese falls through to the system CJK font: iOS and macOS, Android and Linux, Windows. */
   --font-sans:

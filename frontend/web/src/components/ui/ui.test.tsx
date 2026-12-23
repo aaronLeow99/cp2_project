@@ -255,7 +255,7 @@ describe("Popover", () => {
     const trigger = screen.getByRole("button", { name: "Filters" });
     await user.click(trigger);
     const popover = await screen.findByRole("dialog", { name: "Filter options" });
-    expect(popover).toHaveClass("glass-strong", "shadow-overlay", "rounded-xl");
+    expect(popover).toHaveClass("glass-strong", "shadow-overlay", "rounded-lg");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();

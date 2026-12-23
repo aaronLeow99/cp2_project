@@ -26,7 +26,7 @@ export function DropdownMenuContent({
       <MenuPrimitive.Content
         sideOffset={sideOffset}
         className={cn(
-          "glass-strong z-50 min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) rounded-xl p-2 text-text shadow-overlay data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in data-[side=bottom]:[--pop-y:-8px] data-[side=left]:[--pop-x:8px] data-[side=right]:[--pop-x:-8px] data-[side=top]:[--pop-y:8px]",
+          "glass-strong z-50 min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg p-2 text-text shadow-overlay data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in data-[side=bottom]:[--pop-y:-8px] data-[side=left]:[--pop-x:8px] data-[side=right]:[--pop-x:-8px] data-[side=top]:[--pop-y:8px]",
           className,
         )}
         {...props}
@@ -43,7 +43,7 @@ export function DropdownMenuItem({
   return (
     <MenuPrimitive.Item
       className={cn(
-        "flex min-h-11 cursor-default items-center gap-3 rounded-lg px-3 text-sm transition-colors outline-none select-none active:bg-glass-fill-strong data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-glass-fill [&_svg]:size-4",
+        "flex min-h-11 cursor-default items-center gap-3 rounded-sm px-3 text-sm transition-colors outline-none select-none active:bg-glass-fill-strong data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-glass-fill [&_svg]:size-4",
         destructive && "text-danger",
         className,
       )}

@@ -32,7 +32,7 @@ export function HistoryMonths<T extends { starts_at: string }>({
           <Heading className="text-sm font-semibold text-text-muted">
             {monthLabel(`${month}-01`)}
           </Heading>
-          <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+          <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
             {items.map(row)}
           </ul>
         </section>

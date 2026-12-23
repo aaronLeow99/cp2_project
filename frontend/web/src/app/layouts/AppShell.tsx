@@ -240,11 +240,7 @@ function AccountMenu({ name, email, username, onSignOut, signingOut }: AccountPr
         </span>
       </DropdownMenuTrigger>
       {/* The menu is the list group: full-width rows. */}
-      <DropdownMenuContent
-        side="top"
-        align="start"
-        className="w-72 overflow-hidden rounded-2xl p-0"
-      >
+      <DropdownMenuContent side="top" align="start" className="w-72 overflow-hidden rounded-lg p-0">
         <DropdownMenuLabel className="flex flex-col px-4 py-3">
           <span className="truncate text-text">{name}</span>
           <span className="truncate font-normal">{email}</span>
@@ -530,7 +526,7 @@ function SignedInShell({ children }: { children?: ReactNode }) {
         {/* Tablet rail and desktop sidebar: one floating glass panel. */}
         <GlassSurface
           elevation="none"
-          className="fixed top-3 bottom-3 left-3 z-40 hidden w-20 flex-col gap-1 overflow-y-auto rounded-2xl p-3 md:flex xl:w-66 xl:p-4"
+          className="fixed top-3 bottom-3 left-3 z-40 hidden w-20 flex-col gap-1 overflow-y-auto rounded-xl p-3 md:flex xl:w-66 xl:p-4"
         >
           <div className="flex justify-center pt-1 pb-4 xl:justify-start xl:px-2">
             <Logo place="panel" />

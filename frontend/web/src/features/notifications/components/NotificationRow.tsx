@@ -106,15 +106,15 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-2xl p-3 hover:bg-surface-muted">
+    <li className="flex flex-col gap-2 rounded-xl p-3 hover:bg-surface-muted">
       <Link
         to={`/a/${item.activity.public_slug}${isOffer ? "?offer=1" : ""}`}
         onClick={opened}
-        className="pressable flex items-start gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="pressable flex items-start gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span
           aria-hidden="true"
-          className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"
         >
           {createElement(kindIcon(item.kind), { className: "size-5" })}
         </span>

@@ -50,13 +50,13 @@ function ChatRowItem({
       to={`/chat/${chat.public_slug}`}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "pressable flex min-h-16 items-center gap-3 rounded-2xl p-3 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "pressable flex min-h-16 items-center gap-3 rounded-xl p-3 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         active && "bg-glass-fill-selected hover:bg-glass-fill-selected",
       )}
     >
       <span
         aria-hidden="true"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-semibold"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-sm font-semibold"
       >
         {Array.from(chat.title)[0]?.toLocaleUpperCase()}
       </span>
@@ -138,9 +138,9 @@ export function ChatList({ activeSlug }: { activeSlug: string | undefined }) {
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
         {chats.isPending && (
           <div className="flex flex-col gap-2 p-2" aria-hidden="true">
-            <Skeleton className="h-14 rounded-2xl" />
-            <Skeleton className="h-14 rounded-2xl" />
-            <Skeleton className="h-14 rounded-2xl" />
+            <Skeleton className="h-14 rounded-xl" />
+            <Skeleton className="h-14 rounded-xl" />
+            <Skeleton className="h-14 rounded-xl" />
           </div>
         )}
         {chats.isError && (

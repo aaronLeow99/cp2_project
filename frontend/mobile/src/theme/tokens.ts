@@ -77,8 +77,8 @@ export const palettes: Record<ColorScheme, Palette> = {
   },
 };
 
-/** Corner radii in dp, from --radius-sm to --radius-2xl. */
-export const radius = { sm: 8, md: 12, lg: 16, xl: 24, xxl: 28 } as const;
+/** Corner radii in dp, from --radius-xs to --radius-xl (ui-spec 3.4). */
+export const radius = { xs: 8, sm: 12, md: 16, lg: 20, xl: 28 } as const;
 
 /** Spacing steps in dp (a 4 dp grid). */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

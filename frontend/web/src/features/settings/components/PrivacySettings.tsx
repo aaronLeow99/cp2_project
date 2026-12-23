@@ -21,7 +21,7 @@ export function PrivacySettings() {
               {choices.map((choice) => (
                 <label
                   key={choice}
-                  className="group flex items-start gap-3 rounded-lg border border-border p-3 has-checked:border-text has-checked:bg-surface-muted"
+                  className="group flex items-start gap-3 rounded-md border border-border p-3 has-checked:border-text has-checked:bg-surface-muted"
                 >
                   <input
                     type="radio"

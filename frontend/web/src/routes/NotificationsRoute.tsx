@@ -102,9 +102,9 @@ export function NotificationsRoute() {
         <TabsContent value={tab} className="flex flex-col gap-2">
           {list.isPending && (
             <div className="flex flex-col gap-2" aria-hidden="true">
-              <Skeleton className="h-16 rounded-2xl" />
-              <Skeleton className="h-16 rounded-2xl" />
-              <Skeleton className="h-16 rounded-2xl" />
+              <Skeleton className="h-16 rounded-xl" />
+              <Skeleton className="h-16 rounded-xl" />
+              <Skeleton className="h-16 rounded-xl" />
             </div>
           )}
           {list.isError && (
@@ -116,7 +116,7 @@ export function NotificationsRoute() {
             </div>
           )}
           {list.isSuccess && shown.length === 0 && (
-            <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-8 text-center">
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface p-8 text-center">
               <Bell aria-hidden="true" className="size-10 text-text-muted" />
               <h2 className="font-display text-lg font-bold">
                 {tab === "reminders"

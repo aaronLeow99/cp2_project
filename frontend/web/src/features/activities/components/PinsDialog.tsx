@@ -200,7 +200,7 @@ function PinsForm({
                 return (
                   <li
                     key={id}
-                    className="flex items-center gap-3 rounded-lg border border-border bg-surface py-1 pr-1 pl-3"
+                    className="flex items-center gap-3 rounded-md border border-border bg-surface py-1 pr-1 pl-3"
                   >
                     <span className="w-5 text-sm font-semibold text-text-muted tabular-nums">
                       {index + 1}
@@ -256,7 +256,7 @@ function PinsForm({
             </p>
           )}
           {ids.some((id) => !chosen.has(id)) && (
-            <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+            <p className="rounded-md border border-border bg-surface px-3 py-2 text-sm">
               {t("explore:pins.legacyHint")}
             </p>
           )}
@@ -272,7 +272,7 @@ function PinsForm({
               return (
                 <div
                   key={id}
-                  className="grid gap-2 rounded-lg border border-border bg-surface px-3 py-2"
+                  className="grid gap-2 rounded-md border border-border bg-surface px-3 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">

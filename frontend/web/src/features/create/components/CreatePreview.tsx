@@ -53,7 +53,7 @@ export function CreatePreview({
         <div className="font-display text-sm font-semibold">{categoryName}</div>
         <div
           className={cn(
-            "absolute top-2 left-2 rounded-sm px-2 py-0.5 text-2xs font-bold",
+            "absolute top-2 left-2 rounded-xs px-2 py-0.5 text-2xs font-bold",
             values.paid ? "bg-primary text-primary-fg" : "bg-surface text-text",
           )}
         >

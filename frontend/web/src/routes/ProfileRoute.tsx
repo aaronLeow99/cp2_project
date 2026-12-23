@@ -31,7 +31,7 @@ const editorTranslations = ["settings"] as const;
 function ProfileLoading() {
   const { t } = useAppTranslation();
   return (
-    <p role="status" className="rounded-xl border border-border bg-surface p-6 text-text-muted">
+    <p role="status" className="rounded-lg border border-border bg-surface p-6 text-text-muted">
       {t("common:loading")}
     </p>
   );
@@ -40,7 +40,7 @@ function ProfileLoading() {
 function ProfileError({ retry }: { retry: () => void }) {
   const { t } = useAppTranslation();
   return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-surface p-6">
+    <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-6">
       <p role="alert" className="text-text-muted">
         {t("profile:loadFailed")}
       </p>
@@ -54,7 +54,7 @@ function ProfileError({ retry }: { retry: () => void }) {
 function ProfileNotFound() {
   const { t } = useAppTranslation();
   return (
-    <section className="flex min-h-64 flex-col items-start justify-center gap-4 rounded-2xl border border-border bg-surface p-7 sm:p-10">
+    <section className="flex min-h-64 flex-col items-start justify-center gap-4 rounded-xl border border-border bg-surface p-7 sm:p-10">
       <h1 className="font-display text-3xl font-semibold tracking-tight">
         {t("profile:notFound")}
       </h1>
@@ -74,7 +74,7 @@ function PublicProfileLayout({ children }: { children: ReactNode }) {
       <header className="mx-auto flex h-16 max-w-5xl items-center px-6">
         <Link
           to="/"
-          className="rounded-sm font-display text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+          className="rounded-xs font-display text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
         >
           {BRAND_NAME}
         </Link>
@@ -99,7 +99,7 @@ function ProfileHeader({
 }) {
   const { t } = useAppTranslation();
   return (
-    <header className="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface">
+    <header className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface">
       <div className="relative aspect-[3/1] max-h-64 w-full bg-linear-to-br from-surface-muted to-primary-soft">
         {view.banner_url && (
           <img src={view.banner_url} alt="" className="absolute inset-0 size-full object-cover" />

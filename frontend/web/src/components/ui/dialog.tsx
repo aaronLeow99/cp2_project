@@ -53,7 +53,7 @@ export function DialogContent({
       <DialogPrimitive.Content
         data-css-scroll-lock={cssScrollLock ? "" : undefined}
         className={cn(
-          "glass-strong fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl p-6 text-text shadow-overlay data-[state=closed]:animate-zoom-out data-[state=open]:animate-zoom-in",
+          "glass-strong fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl p-6 text-text shadow-overlay data-[state=closed]:animate-zoom-out data-[state=open]:animate-zoom-in",
           className,
         )}
         {...props}

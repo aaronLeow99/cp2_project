@@ -13,7 +13,7 @@ const CELL = 15;
 const DAYS = 20 * 7;
 // 0, 1, 2, 3 and 4+ a day (tokens.css).
 const HEAT = ["fill-heat-0", "fill-heat-1", "fill-heat-2", "fill-heat-3", "fill-heat-4"];
-const CARD = "min-w-0 rounded-xl border border-border bg-surface p-4 md:p-5";
+const CARD = "min-w-0 rounded-lg border border-border bg-surface p-4 md:p-5";
 
 export function attendanceDays(heatmap: ProfileStats["heatmap"], now: Date) {
   const end = toLocalInput(now).slice(0, 10);
@@ -95,7 +95,7 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
         ))}
       </ul>
       <details className="mt-4 border-t border-border pt-3">
-        <summary className="cursor-pointer rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+        <summary className="cursor-pointer rounded-xs text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
           {t("profile:chart.days")}
         </summary>
         <table className="mt-2 w-full text-sm">
@@ -264,7 +264,7 @@ function Radar({ counts }: { counts: ProfileStats["categories"] }) {
             {axes.map(({ id, icon, name, count }) => (
               <div
                 key={id}
-                className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-surface-muted px-2 py-1.5"
+                className="flex min-w-0 items-center justify-between gap-2 rounded-sm bg-surface-muted px-2 py-1.5"
               >
                 <dt className="flex min-w-0 items-center gap-1.5 break-words">
                   {createElement(categoryIcon(icon), {
@@ -289,8 +289,8 @@ export function ProfileChartsLoading() {
   return (
     <div role="status" className="grid min-w-0 gap-4 lg:grid-cols-2">
       <span className="sr-only">{t("common:loading")}</span>
-      <Skeleton className="h-72 rounded-xl" />
-      <Skeleton className="h-72 rounded-xl" />
+      <Skeleton className="h-72 rounded-lg" />
+      <Skeleton className="h-72 rounded-lg" />
     </div>
   );
 }

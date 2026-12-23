@@ -59,7 +59,7 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
           <Link to={"/a/" + activity.public_slug}>{t("activity:manage.viewActivity")}</Link>
         </Button>
       </div>
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5">
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-5">
         <div>
           <p className="text-sm text-text-muted">{t("activity:manage.action")}</p>
           <h1 className="font-display text-2xl font-semibold break-words">{activity.title}</h1>
@@ -67,7 +67,7 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
         {canCancel && <CancelActivity account={account} activity={activity} afterStart={started} />}
       </header>
       {activity.status === "cancelled" && (
-        <p className="rounded-xl border border-border bg-surface p-4">
+        <p className="rounded-lg border border-border bg-surface p-4">
           {activity.cancellation_reason ?? t("activity:bar.cancelledLine")}
         </p>
       )}

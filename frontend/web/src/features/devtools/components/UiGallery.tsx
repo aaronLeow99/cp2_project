@@ -181,7 +181,7 @@ const CARD_SAMPLES = (
 function CardSamples({ theme }: { theme: "light" | "dark" }) {
   return (
     <div
-      className={`${theme} flex flex-col gap-4 rounded-lg border border-border bg-bg p-4 text-text`}
+      className={`${theme} flex flex-col gap-4 rounded-md border border-border bg-bg p-4 text-text`}
     >
       <h3 className="font-display text-lg font-semibold">{theme}</h3>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-4">
@@ -404,20 +404,20 @@ function Materials() {
   const { ref, values } = useTokenValues(MOTION);
   return (
     <div ref={ref} className="flex flex-col gap-4">
-      <div className="relative grid min-h-56 grid-cols-4 overflow-hidden rounded-xl">
+      <div className="relative grid min-h-56 grid-cols-4 overflow-hidden rounded-lg">
         {BACKDROP.map((name) => (
           <div key={name} style={{ background: `var(--${name})` }} />
         ))}
         <div className="absolute inset-0 flex flex-wrap items-center justify-center gap-4 p-6">
-          <div className="glass flex w-56 flex-col gap-1 rounded-xl p-4 shadow-float">
+          <div className="glass flex w-56 flex-col gap-1 rounded-lg p-4 shadow-float">
             <strong>glass</strong>
             <span className="text-sm">Navigation, bottom bar</span>
           </div>
-          <div className="glass-strong flex w-56 flex-col gap-1 rounded-xl p-4 shadow-overlay">
+          <div className="glass-strong flex w-56 flex-col gap-1 rounded-lg p-4 shadow-overlay">
             <strong>glass-strong</strong>
             <span className="text-sm text-text-muted">Menus, dialogs, sheets, toasts</span>
           </div>
-          <div className="flex w-56 flex-col gap-1 rounded-xl bg-brand-panel p-4 text-brand-panel-fg">
+          <div className="flex w-56 flex-col gap-1 rounded-lg bg-brand-panel p-4 text-brand-panel-fg">
             <strong>brand-panel</strong>
             <span className="text-sm text-brand-panel-muted">Sign-in brand area</span>
           </div>
@@ -425,8 +425,8 @@ function Materials() {
       </div>
       <div className="flex flex-wrap gap-4">
         <div className="rounded-full bg-surface px-4 py-2 shadow-control">shadow-control</div>
-        <div className="rounded-xl bg-surface px-4 py-2 shadow-float">shadow-float</div>
-        <div className="rounded-xl bg-surface px-4 py-2 shadow-overlay">shadow-overlay</div>
+        <div className="rounded-lg bg-surface px-4 py-2 shadow-float">shadow-float</div>
+        <div className="rounded-lg bg-surface px-4 py-2 shadow-overlay">shadow-overlay</div>
       </div>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 text-sm">
         {MOTION.map((name) => (
@@ -444,7 +444,7 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
   return (
     <div
       ref={ref}
-      className={`${theme} flex flex-col gap-4 rounded-lg border border-border bg-bg p-4 text-text`}
+      className={`${theme} flex flex-col gap-4 rounded-md border border-border bg-bg p-4 text-text`}
     >
       <h3 className="font-display text-lg font-semibold">{theme}</h3>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
@@ -452,7 +452,7 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
           <li key={name} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="size-10 shrink-0 rounded-sm border border-border"
+              className="size-10 shrink-0 rounded-xs border border-border"
               style={{ background: `var(--${name})` }}
             />
             <span className="flex flex-col">
@@ -466,7 +466,7 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
         {COVERS.map((key) => (
           <li
             key={key}
-            className="flex flex-col gap-1 rounded-md p-3"
+            className="flex flex-col gap-1 rounded-sm p-3"
             style={{ background: `var(--cover-${key}-bg)`, color: `var(--cover-${key}-fg)` }}
           >
             <span className="font-semibold">cover-{key}</span>
@@ -516,7 +516,7 @@ function Translations() {
   const locale = i18n.language as Locale;
   const pending = new Set(review[locale] ?? []);
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-md border border-border">
       <table className="w-full text-left text-sm">
         <thead className="bg-surface-muted">
           <tr>
@@ -629,7 +629,14 @@ export function UiGallery() {
           <p className="font-display text-2xl font-bold">Space Grotesk display</p>
           <div className="flex flex-wrap gap-3">
             {(
-              ["rounded-sm", "rounded-md", "rounded-lg", "rounded-xl", "rounded-full"] as const
+              [
+                "rounded-xs",
+                "rounded-sm",
+                "rounded-md",
+                "rounded-lg",
+                "rounded-xl",
+                "rounded-full",
+              ] as const
             ).map((radius) => (
               <div
                 key={radius}

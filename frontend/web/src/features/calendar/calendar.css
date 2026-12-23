@@ -16,10 +16,10 @@
   --fc-classic-muted-foreground: var(--text-muted);
   --fc-classic-border: var(--border);
   --fc-classic-strong-border: var(--input);
-  --fc-classic-view-radius: var(--radius-lg);
-  --fc-classic-popover-radius: var(--radius-lg);
+  --fc-classic-view-radius: var(--radius-md);
+  --fc-classic-popover-radius: var(--radius-md);
   --fc-classic-popover-shadow: var(--shadow-overlay);
-  --fc-classic-event-radius: var(--radius-sm);
+  --fc-classic-event-radius: var(--radius-xs);
   --fc-classic-event-padding: 0.25rem;
   --fc-classic-slot-header-font-size: 0.75rem;
 }

@@ -47,11 +47,11 @@
   --color-heat-4: var(--heat-4);
 
   --radius-*: initial;
+  --radius-xs: var(--radius-xs);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
-  --radius-2xl: var(--radius-2xl);
 
   /* ui-spec 3.6. shadow-control: small buttons; shadow-float: floating bars (with the inner
      highlight); shadow-overlay: menus, popovers, dialogs, sheets and toasts. */

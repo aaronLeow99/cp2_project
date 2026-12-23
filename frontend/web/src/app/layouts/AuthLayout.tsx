@@ -63,9 +63,9 @@ function AppCard() {
   return (
     <aside
       aria-labelledby="app-card-title"
-      className="m-8 hidden items-center gap-4 self-end rounded-xl border border-border bg-surface p-4 lg:flex"
+      className="m-8 hidden items-center gap-4 self-end rounded-lg border border-border bg-surface p-4 lg:flex"
     >
-      <div role="img" aria-label={t("auth:app.qr")} className="rounded-md bg-qr-bg p-2 text-qr-fg">
+      <div role="img" aria-label={t("auth:app.qr")} className="rounded-sm bg-qr-bg p-2 text-qr-fg">
         <QRCodeSVG
           value={url}
           size={104}
@@ -111,7 +111,7 @@ function AuthLayoutContent() {
             {/* Phones and tablets get a link; the QR card is for wide screens. */}
             <a
               href={DOWNLOAD_PATH}
-              className="mt-4 inline-flex items-center gap-2 self-center rounded-sm text-sm font-semibold text-teal underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden [&_svg]:size-4"
+              className="mt-4 inline-flex items-center gap-2 self-center rounded-xs text-sm font-semibold text-teal underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden [&_svg]:size-4"
             >
               <Download aria-hidden="true" />
               {t("auth:app.download")}

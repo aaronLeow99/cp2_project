@@ -52,7 +52,7 @@ export function OfferLinkNotice({
     return (
       <p
         role="status"
-        className="mx-auto mb-4 max-w-5xl rounded-xl border border-border bg-surface px-4 py-3 text-sm"
+        className="mx-auto mb-4 max-w-5xl rounded-lg border border-border bg-surface px-4 py-3 text-sm"
       >
         {t("activity:bar.done.accepted")}
       </p>
@@ -63,7 +63,7 @@ export function OfferLinkNotice({
     return (
       <section
         aria-labelledby="offer-link-generic"
-        className="mx-auto mb-4 flex max-w-5xl flex-col gap-1 rounded-xl border border-border bg-surface px-4 py-3"
+        className="mx-auto mb-4 flex max-w-5xl flex-col gap-1 rounded-lg border border-border bg-surface px-4 py-3"
       >
         <h2 id="offer-link-generic" className="text-sm font-semibold">
           {t("activity:offerLink.genericTitle")}
@@ -89,7 +89,7 @@ export function OfferLinkNotice({
   return (
     <section
       aria-labelledby="offer-link-title"
-      className="mx-auto mb-4 flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-border bg-surface-muted px-5 py-4"
+      className="mx-auto mb-4 flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg border border-border bg-surface-muted px-5 py-4"
     >
       <div className="flex min-w-0 flex-auto flex-col gap-0.5">
         <h2 id="offer-link-title" className="font-semibold break-words text-text">

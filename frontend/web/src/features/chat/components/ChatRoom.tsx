@@ -242,9 +242,9 @@ export function ChatRoom({ slug }: { slug: string }) {
           <div className="h-full" role="log" aria-label={t("chat:room.conversation")}>
             {room.history.isPending && (
               <div className="flex flex-col gap-3 p-4" aria-hidden="true">
-                <Skeleton className="h-10 w-2/3 rounded-2xl" />
-                <Skeleton className="ml-auto h-10 w-1/2 rounded-2xl" />
-                <Skeleton className="h-10 w-3/5 rounded-2xl" />
+                <Skeleton className="h-10 w-2/3 rounded-xl" />
+                <Skeleton className="ml-auto h-10 w-1/2 rounded-xl" />
+                <Skeleton className="h-10 w-3/5 rounded-xl" />
               </div>
             )}
             {room.history.isError && !gone && (

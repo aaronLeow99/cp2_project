@@ -15,7 +15,7 @@ export function VerifyEmailBanner({ email }: { email: string }) {
   return (
     <section
       aria-labelledby="verify-banner-text"
-      className="mb-6 flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 sm:flex-row sm:items-center"
+      className="mb-6 flex flex-col gap-3 rounded-md border border-border bg-surface p-4 sm:flex-row sm:items-center"
     >
       <MailCheck aria-hidden="true" className="hidden size-6 shrink-0 sm:block" />
       <div className="flex flex-1 flex-col gap-1">

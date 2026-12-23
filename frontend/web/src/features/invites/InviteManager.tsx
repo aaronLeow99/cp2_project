@@ -69,7 +69,7 @@ export function InviteManager({
   return (
     <section className="flex flex-col gap-4">
       {link && (
-        <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
           <Label htmlFor="new-invite-link">{t("activity:invites.linkOnce")}</Label>
           <Input
             id="new-invite-link"
@@ -95,7 +95,7 @@ export function InviteManager({
       )}
       {canCreate && (
         <form
-          className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4"
+          className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
           onSubmit={(event) => {
             event.preventDefault();
             create.mutate();
@@ -138,7 +138,7 @@ export function InviteManager({
       {invitations.isPending && <p role="status">{t("common:loading")}</p>}
       {invitations.isSuccess && !rows.length && <p>{t("activity:invites.empty")}</p>}
       {rows.length > 0 && (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+        <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
           {rows.map((invite) => (
             <li
               key={invite.id}

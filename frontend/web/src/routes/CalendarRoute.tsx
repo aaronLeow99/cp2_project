@@ -84,7 +84,7 @@ function PersonalCalendar({ account }: { account: string }) {
         </div>
       </header>
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0 rounded-2xl border border-border bg-surface p-3 md:p-4">
+        <div className="min-w-0 rounded-xl border border-border bg-surface p-3 md:p-4">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-semibold" aria-live="polite">
               {range?.title}
@@ -120,7 +120,7 @@ function PersonalCalendar({ account }: { account: string }) {
             onSelect={select}
           />
         </div>
-        <aside className="grid gap-4 rounded-2xl border border-border bg-surface p-4">
+        <aside className="grid gap-4 rounded-xl border border-border bg-surface p-4">
           <h2 className="font-display text-lg font-semibold">{t("calendar:agenda")}</h2>
           {query.isPending && (
             <p role="status" className="text-sm text-text-muted">
@@ -152,7 +152,7 @@ function PersonalCalendar({ account }: { account: string }) {
                   <Button
                     variant={event.id === selected ? "secondary" : "ghost"}
                     aria-pressed={event.id === selected}
-                    className="h-auto min-h-12 w-full justify-start rounded-xl px-3 py-2 text-left whitespace-normal md:h-auto"
+                    className="h-auto min-h-12 w-full justify-start rounded-lg px-3 py-2 text-left whitespace-normal md:h-auto"
                     onClick={() => select(event.id)}
                   >
                     <span
@@ -194,7 +194,7 @@ function CalendarExports({ activity, locale }: { activity: CalendarEvent; locale
 
   return (
     <div
-      className="grid gap-3 rounded-xl bg-surface-muted p-3"
+      className="grid gap-3 rounded-lg bg-surface-muted p-3"
       aria-label={t("calendar:exportOptions")}
       role="group"
     >

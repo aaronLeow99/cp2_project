@@ -21,7 +21,7 @@ function ToastCard({ tone, message }: { tone: "success" | "error"; message: stri
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className="glass-strong flex w-[min(22rem,calc(100vw-1.5rem))] items-start gap-3 rounded-2xl px-4 py-3 text-sm text-text shadow-overlay"
+      className="glass-strong flex w-[min(22rem,calc(100vw-1.5rem))] items-start gap-3 rounded-xl px-4 py-3 text-sm text-text shadow-overlay"
     >
       <Icon
         aria-hidden="true"

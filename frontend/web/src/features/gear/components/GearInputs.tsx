@@ -100,7 +100,7 @@ export function CreateGear({
   return (
     <section
       aria-labelledby={heading}
-      className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-5"
+      className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
     >
       <div className="space-y-1">
         <h2 id={heading} className="font-display text-xl font-semibold">

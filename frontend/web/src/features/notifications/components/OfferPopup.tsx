@@ -136,7 +136,7 @@ function OfferDialog({ offers, close }: { offers: MyRsvp[]; close: () => void })
           {offers.map((rsvp) => (
             <li
               key={offerKey(rsvp)}
-              className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3"
+              className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3"
             >
               <p className="font-semibold break-words">{rsvp.activity_title}</p>
               <p className="text-sm text-text-muted">

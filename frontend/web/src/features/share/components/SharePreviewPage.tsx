@@ -90,7 +90,7 @@ export function SharePreviewPage({ slug }: { slug: string }) {
             </Button>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="overflow-hidden rounded-xl border border-border bg-surface">
             {data ? (
               <PreviewFields data={data} />
             ) : (
