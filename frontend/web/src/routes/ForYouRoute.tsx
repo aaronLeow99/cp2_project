@@ -132,7 +132,7 @@ function Failed({ message, onRetry }: { message: string; onRetry: () => void }) 
 
 function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
+    <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
       {children}
     </div>
   );
@@ -360,9 +360,9 @@ function NextGame({ rsvp }: { rsvp: MyRsvp }) {
     <li>
       <Link
         to={`/a/${rsvp.activity_id}`}
-        className="flex items-center gap-3 rounded-lg p-1 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex items-center gap-3 rounded-md p-1 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-md bg-surface-muted leading-none">
+        <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-sm bg-surface-muted leading-none">
           <div className="text-2xs font-semibold text-text-muted uppercase">{badge.month}</div>
           <div className="font-display text-lg font-bold text-text">{badge.day}</div>
         </div>
@@ -402,7 +402,7 @@ function NextGames() {
       </ul>
     );
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-5">
+    <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5">
       <h2 className="font-display text-lg font-semibold">{t("home:next.title")}</h2>
       {body}
     </section>
@@ -447,7 +447,7 @@ export function ForYouRoute() {
         <Link
           to="/settings/account"
           aria-label={t("home:areaLink", { label: t("home:regionLabel"), area: area.full })}
-          className="flex h-12 min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-input bg-surface px-3 text-sm font-semibold text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:max-w-[44%] md:h-11 md:gap-2 md:px-5"
+          className="flex h-12 min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-input bg-surface px-3 text-sm font-semibold text-text hover:border-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:max-w-[44%] md:h-11 md:gap-2 md:px-5"
         >
           <MapPin aria-hidden="true" className="size-4 shrink-0" />
           <span className="truncate md:hidden">{area.short}</span>
@@ -488,7 +488,7 @@ export function ForYouRoute() {
         {/* Right rail (web_architecture section 8): from 1280 px only. */}
         <aside className="hidden flex-col gap-4 xl:flex">
           <NextGames />
-          <section className="flex flex-col items-start gap-3 rounded-xl border border-border bg-surface p-5">
+          <section className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-5">
             <h2 className="font-display text-lg font-semibold">{t("home:short.title")}</h2>
             <Button asChild size="sm">
               <Link to="/create">{t("home:short.action")}</Link>

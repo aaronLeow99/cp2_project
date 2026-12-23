@@ -66,7 +66,7 @@ export function ActivityCard({
     >
       <div
         className={cn(
-          "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg pb-8 transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
+          "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-border pb-8 transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
           COVER_CLASSES,
         )}
       >
@@ -76,14 +76,14 @@ export function ActivityCard({
         {/* Blocks, not spans: the link's name keeps a space between each piece. */}
         <div
           className={cn(
-            "absolute top-2 left-2 rounded-sm px-2 py-0.5 text-2xs font-bold",
+            "absolute top-2 left-2 rounded-xs px-2 py-0.5 text-2xs font-bold",
             activity.fee_minor_units > 0 ? "bg-primary text-primary-fg" : "bg-surface text-text",
           )}
         >
           {price}
         </div>
         {tag && (
-          <div className="absolute top-2 right-2 rounded-sm bg-text px-2 py-0.5 text-2xs font-bold text-surface">
+          <div className="absolute top-2 right-2 rounded-xs bg-text px-2 py-0.5 text-2xs font-bold text-surface">
             {t(`home:card.${tag}`)}
           </div>
         )}

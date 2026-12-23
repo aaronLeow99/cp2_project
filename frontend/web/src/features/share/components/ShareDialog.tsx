@@ -104,7 +104,7 @@ export function ShareDialog({ slug, title }: { slug: string; title: string }) {
           </Button>
         </div>
         <figure className="flex flex-col items-center gap-2">
-          <div className="w-fit rounded-xl bg-qr-bg p-2 text-qr-fg">
+          <div className="w-fit rounded-lg bg-qr-bg p-2 text-qr-fg">
             <QRCodeSVG
               value={url}
               title={t("activity:share.qr")}

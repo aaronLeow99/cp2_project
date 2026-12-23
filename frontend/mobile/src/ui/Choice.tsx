@@ -26,7 +26,7 @@ export function CheckRow({ label, checked, onPress, disabled = false }: CheckRow
         style={{
           width: 24,
           height: 24,
-          borderRadius: radius.sm / 2,
+          borderRadius: radius.xs / 2,
           borderWidth: 2,
           borderColor: checked ? colors.primary : colors.input,
           backgroundColor: checked ? colors.primary : colors.surface,

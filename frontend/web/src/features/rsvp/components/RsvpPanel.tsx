@@ -363,7 +363,7 @@ export function RsvpPanel({
         ref={barRef}
         aria-label={t("activity:bar.label")}
         className={cn(
-          "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl px-5 py-4",
+          "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg px-5 py-4",
           floating
             ? // Phone: a glass bar above the navigation bar. From 768 px: a solid bar in the page.
               "max-md:glass max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.5rem)] max-md:z-30 max-md:gap-x-2 max-md:px-3.5 max-md:py-3 max-md:shadow-float md:border md:border-border md:bg-surface-muted"

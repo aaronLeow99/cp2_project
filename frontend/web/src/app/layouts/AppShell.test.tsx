@@ -136,7 +136,7 @@ describe("AppShell", () => {
     expect(forYou).toHaveAttribute("href", "/");
     expect(forYou).toHaveAttribute("aria-current", "page");
     // Regression: function className through the tooltip's Slot rendered as literal text.
-    expect(forYou).toHaveClass("bg-glass-fill", "font-semibold", "rounded-full");
+    expect(forYou).toHaveClass("bg-glass-fill-selected", "font-semibold", "rounded-full");
     const explore = within(side).getByRole("link", { name: "Explore" });
     expect(explore).toHaveAttribute("href", "/explore");
     expect(explore).not.toHaveAttribute("aria-current");

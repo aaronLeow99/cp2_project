@@ -44,7 +44,7 @@ export function Select({ label, value, options, onChange, placeholder, closeLabe
           minHeight: 48,
           justifyContent: "center",
           paddingHorizontal: space.md,
-          borderRadius: radius.md,
+          borderRadius: radius.sm,
           borderWidth: 1,
           borderColor: error ? colors.danger : colors.input,
           backgroundColor: colors.surface,
@@ -87,7 +87,7 @@ export function Select({ label, value, options, onChange, placeholder, closeLabe
                         minHeight: 48,
                         justifyContent: "center",
                         paddingHorizontal: space.md,
-                        borderRadius: radius.md,
+                        borderRadius: radius.sm,
                         backgroundColor: selected ? colors.primarySoft : pressed ? colors.surfaceMuted : "transparent",
                       })}
                     >

@@ -17,7 +17,7 @@ export function AccountSettings() {
   const [saved, setSaved] = useState(false);
   return (
     <SettingsSection title={t("settings:sections.account")} intro={t("settings:account.intro")}>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 rounded-lg border border-border p-4 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 rounded-md border border-border p-4 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center">
         <MapPin aria-hidden="true" className="size-5 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 className="text-sm font-semibold">{t("settings:account.homeArea")}</h3>

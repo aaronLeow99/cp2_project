@@ -212,7 +212,7 @@ export function Roster({
 
   return (
     <div className="flex flex-col gap-4">
-      <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+      <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
         {rows.map((row) => (
           <li key={row.id} className="flex min-h-16 items-center justify-between gap-3 px-4 py-2">
             <div className="min-w-0">

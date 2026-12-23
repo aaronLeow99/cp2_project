@@ -158,7 +158,7 @@ export function ActivityEditor({ account, activity }: { account: string; activit
       {stale && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4"
         >
           <p className="text-sm">{t("activity:manage.stale")}</p>
           <Button type="button" variant="outline" onClick={reconcile}>

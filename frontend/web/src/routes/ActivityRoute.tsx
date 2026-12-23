@@ -164,7 +164,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
         <OfferLinkNotice activity={data} viewer={viewer} now={now} attribution={attribution} />
       )}
       {entry && (
-        <p className="mx-auto mb-4 max-w-5xl rounded-xl border border-border bg-surface px-4 py-3 text-sm">
+        <p className="mx-auto mb-4 max-w-5xl rounded-lg border border-border bg-surface px-4 py-3 text-sm">
           {t("activity:invites.preview")}
         </p>
       )}

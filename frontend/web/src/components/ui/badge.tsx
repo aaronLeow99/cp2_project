@@ -9,6 +9,9 @@ export const badgeVariants = cva(
       variant: {
         neutral: "bg-surface-muted text-text-muted",
         primary: "bg-primary-soft text-primary",
+        // Unread counts (ui-spec 5). The quiet one is for a muted chat.
+        count: "min-w-5 justify-center bg-primary text-primary-fg tabular-nums",
+        "count-quiet": "min-w-5 justify-center border border-input text-text-muted tabular-nums",
         success: "border border-success text-success",
         warning: "border border-warning text-warning",
         danger: "border border-danger text-danger",

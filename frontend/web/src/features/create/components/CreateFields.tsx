@@ -77,7 +77,7 @@ function Section({
   return (
     <fieldset
       disabled={disabled}
-      className="flex min-w-0 flex-col gap-5 rounded-xl border border-glass-edge bg-surface p-5 md:p-6"
+      className="flex min-w-0 flex-col gap-5 rounded-lg border border-glass-edge bg-surface p-5 md:p-6"
     >
       <legend className="float-left mb-1 flex w-full items-baseline gap-3">
         <span aria-hidden="true" className="font-display text-sm text-text-muted">

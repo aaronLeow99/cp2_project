@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 
 /*
- * Floating glass layer (ui-spec section 4): navigation bars, toolbars and other floating controls.
+ * Floating glass layer (ui-spec 3.2): navigation bars, toolbars and other floating controls.
  * Content areas (activity text, tables, member lists) stay on solid surfaces; do not wrap them in
  * glass. Text on glass uses text or text-muted, never primary.
  */
@@ -12,7 +12,7 @@ export const glassVariants = cva("text-text", {
   variants: {
     density: {
       regular: "glass",
-      /** Dialogs and sheets that hold content. */
+      /** Menus, dialogs and sheets. */
       strong: "glass-strong",
     },
     elevation: {

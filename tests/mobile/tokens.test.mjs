@@ -30,6 +30,7 @@ test("dark palette matches the web's .dark tokens", () => {
 });
 
 test("radii match the web's --radius tokens", () => {
-  const css2xl = { sm: "--radius-sm", md: "--radius-md", lg: "--radius-lg", xl: "--radius-xl", xxl: "--radius-2xl" };
-  for (const [key, name] of Object.entries(css2xl)) assert.equal(`${radius[key]}px`, light[name], name);
+  const web = Object.keys(light).filter((name) => name.startsWith("--radius-"));
+  assert.deepEqual(Object.keys(radius).map((key) => `--radius-${key}`), web);
+  for (const [key, value] of Object.entries(radius)) assert.equal(`${value}px`, light[`--radius-${key}`], key);
 });

@@ -134,7 +134,7 @@ function LevelForm({
           {RSVP_LEVELS.map((choice) => (
             <label
               key={choice}
-              className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 has-checked:border-text has-checked:bg-surface-muted"
+              className="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 has-checked:border-text has-checked:bg-surface-muted"
             >
               <input
                 type="radio"

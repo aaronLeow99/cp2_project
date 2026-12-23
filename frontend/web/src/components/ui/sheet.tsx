@@ -15,15 +15,15 @@ export const SheetClose = DialogPrimitive.Close;
 export { DialogTitle as SheetTitle, DialogDescription as SheetDescription } from "./dialog";
 
 const sheetVariants = cva(
-  "glass-strong fixed z-50 flex flex-col gap-4 p-6 text-text shadow-float",
+  "glass-strong fixed z-50 flex flex-col gap-4 p-6 text-text shadow-overlay",
   {
     variants: {
       side: {
-        left: "inset-y-0 left-0 h-full w-[min(20rem,85%)] rounded-r-2xl pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] data-[state=closed]:animate-slide-out-left data-[state=open]:animate-slide-in-left",
+        left: "inset-y-0 left-0 h-full w-[min(20rem,85%)] rounded-r-xl pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] data-[state=closed]:animate-slide-out-left data-[state=open]:animate-slide-in-left",
         right:
-          "inset-y-0 right-0 h-full w-[min(24rem,100%)] rounded-l-2xl data-[state=closed]:animate-slide-out-right data-[state=open]:animate-slide-in-right",
+          "inset-y-0 right-0 h-full w-[min(24rem,100%)] rounded-l-xl data-[state=closed]:animate-slide-out-right data-[state=open]:animate-slide-in-right",
         bottom:
-          "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl pb-[max(1.5rem,env(safe-area-inset-bottom))] data-[state=closed]:animate-slide-out-bottom data-[state=open]:animate-slide-in-bottom",
+          "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-xl pb-[max(1.5rem,env(safe-area-inset-bottom))] data-[state=closed]:animate-slide-out-bottom data-[state=open]:animate-slide-in-bottom",
       },
     },
     defaultVariants: { side: "right" },

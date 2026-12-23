@@ -61,7 +61,7 @@ export function SettingsRoute() {
                 icon={icon}
                 label={t(`settings:sections.${key}`)}
                 chevron
-                className="aria-[current=page]:bg-glass-fill aria-[current=page]:font-semibold"
+                className="aria-[current=page]:bg-glass-fill-selected aria-[current=page]:font-semibold"
               >
                 <NavLink to={`/settings/${key}`} />
               </ListRow>

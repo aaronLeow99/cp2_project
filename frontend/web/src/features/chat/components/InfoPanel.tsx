@@ -84,7 +84,7 @@ export function InfoPanel({
         </Button>
       </div>
 
-      <section className="flex flex-col gap-2 rounded-2xl border border-border bg-surface-muted p-4 text-sm">
+      <section className="flex flex-col gap-2 rounded-xl border border-border bg-surface-muted p-4 text-sm">
         <h4 className="font-semibold">{t("chat:panel.plan")}</h4>
         <p className="flex items-start gap-2 text-text-muted">
           <CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -96,7 +96,7 @@ export function InfoPanel({
         </p>
         <Link
           to={`/a/${activity.public_slug}`}
-          className="font-medium text-primary underline underline-offset-4"
+          className="font-medium text-teal underline underline-offset-4"
         >
           {t("chat:panel.details")}
         </Link>

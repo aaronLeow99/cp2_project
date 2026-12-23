@@ -45,7 +45,7 @@ export function CreatePreview({
     <div className="flex flex-col gap-2.5">
       <div
         className={cn(
-          "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg pb-8",
+          "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-border pb-8",
           COVER_CLASSES,
         )}
       >
@@ -53,7 +53,7 @@ export function CreatePreview({
         <div className="font-display text-sm font-semibold">{categoryName}</div>
         <div
           className={cn(
-            "absolute top-2 left-2 rounded-sm px-2 py-0.5 text-2xs font-bold",
+            "absolute top-2 left-2 rounded-xs px-2 py-0.5 text-2xs font-bold",
             values.paid ? "bg-primary text-primary-fg" : "bg-surface text-text",
           )}
         >

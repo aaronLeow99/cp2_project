@@ -130,7 +130,7 @@ export function GearListPanel({
   return (
     <section
       aria-labelledby={heading}
-      className="mx-auto flex w-full max-w-5xl flex-col gap-4 rounded-2xl border border-border bg-surface p-5"
+      className="mx-auto flex w-full max-w-5xl flex-col gap-4 rounded-xl border border-border bg-surface p-5"
     >
       <div className="space-y-1">
         <h2 id={heading} className="font-display text-xl font-semibold">

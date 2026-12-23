@@ -45,7 +45,7 @@ function ImageField({ kind, current }: { kind: ProfileImage; current: string | n
       <div
         className={cn(
           "grid shrink-0 place-items-center overflow-hidden border border-border bg-surface-muted",
-          kind === "avatar" ? "size-24 rounded-full" : "aspect-[3/1] w-full rounded-lg",
+          kind === "avatar" ? "size-24 rounded-full" : "aspect-[3/1] w-full rounded-md",
         )}
       >
         {src ? (
@@ -134,7 +134,7 @@ export function ProfileImages() {
   const account = useSession().data?.id;
   const images = useProfileImages();
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-border p-4">
+    <div className="flex flex-col gap-4 rounded-md border border-border p-4">
       <h3 className="text-sm font-semibold">{t("settings:images.title")}</h3>
       {images.isPending && <Skeleton className="h-24 w-full" />}
       {images.isError && (

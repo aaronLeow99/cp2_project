@@ -15,7 +15,7 @@
   --color-surface-muted: var(--surface-muted);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--primary);
+  --color-ring: var(--teal);
   --color-text: var(--text);
   --color-text-muted: var(--text-muted);
   --color-primary: var(--primary);
@@ -26,9 +26,11 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-danger-hover: var(--danger-hover);
+  --color-teal: var(--teal);
   --color-overlay: var(--overlay);
   --color-glass-fill: var(--glass-fill);
   --color-glass-fill-strong: var(--glass-fill-strong);
+  --color-glass-fill-selected: var(--glass-fill-selected);
   --color-glass-edge: var(--glass-edge);
   --color-brand-panel: var(--brand-panel);
   --color-brand-panel-fg: var(--brand-panel-fg);
@@ -36,22 +38,8 @@
   --color-brand-panel-edge: var(--brand-panel-edge);
   --color-qr-bg: var(--qr-bg);
   --color-qr-fg: var(--qr-fg);
-  --color-cover-orange: var(--cover-orange-bg);
-  --color-cover-orange-fg: var(--cover-orange-fg);
-  --color-cover-green: var(--cover-green-bg);
-  --color-cover-green-fg: var(--cover-green-fg);
-  --color-cover-violet: var(--cover-violet-bg);
-  --color-cover-violet-fg: var(--cover-violet-fg);
-  --color-cover-teal: var(--cover-teal-bg);
-  --color-cover-teal-fg: var(--cover-teal-fg);
   --color-cover-slate: var(--cover-slate-bg);
   --color-cover-slate-fg: var(--cover-slate-fg);
-  --color-cover-rose: var(--cover-rose-bg);
-  --color-cover-rose-fg: var(--cover-rose-fg);
-  --color-cover-blue: var(--cover-blue-bg);
-  --color-cover-blue-fg: var(--cover-blue-fg);
-  --color-cover-amber: var(--cover-amber-bg);
-  --color-cover-amber-fg: var(--cover-amber-fg);
   --color-heat-0: var(--heat-0);
   --color-heat-1: var(--heat-1);
   --color-heat-2: var(--heat-2);
@@ -59,16 +47,18 @@
   --color-heat-4: var(--heat-4);
 
   --radius-*: initial;
+  --radius-xs: var(--radius-xs);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
-  --radius-2xl: var(--radius-2xl);
 
-  /* shadow-control: small buttons; shadow-float: floating layers (highlight + near + soft). */
+  /* ui-spec 3.6. shadow-control: small buttons; shadow-float: floating bars (with the inner
+     highlight); shadow-overlay: menus, popovers, dialogs, sheets and toasts. */
   --shadow-*: initial;
   --shadow-control: var(--shadow-control);
   --shadow-float: var(--glass-highlight), var(--shadow-float);
+  --shadow-overlay: var(--shadow-overlay);
 
   --font-*: initial;
   --font-sans: var(--font-sans);
@@ -173,8 +163,8 @@
 }
 
 /*
- * Glass material (ui-spec section 4). Solid where backdrop-filter is unsupported or the user
- * prefers reduced transparency. Pair with shadow-float on floating layers.
+ * Glass material (ui-spec 3.2), for navigation bars and floating controls only. Solid where
+ * backdrop-filter is unsupported or the user prefers reduced transparency. Pair with shadow-float on floating layers.
  */
 @utility glass {
   background-color: var(--glass-solid);
@@ -214,7 +204,7 @@
   }
 }
 
-/* Denser glass for dialogs and sheets that hold content. */
+/* Denser glass (M4) for menus, popovers, dialogs, sheets, tooltips and toasts. */
 @utility glass-strong {
   background-color: var(--glass-solid);
   border: 1px solid var(--glass-edge);
@@ -242,7 +232,7 @@
     line-height: 1.5;
   }
   :focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--teal);
     outline-offset: 2px;
   }
 }

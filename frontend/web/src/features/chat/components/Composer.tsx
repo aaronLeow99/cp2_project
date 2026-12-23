@@ -58,7 +58,7 @@ export function Composer({
             event.target.style.height = `${Math.min(event.target.scrollHeight, 120)}px`;
           }}
           // 16 px on a phone: a smaller size makes iOS zoom the page when the field takes focus.
-          className="max-h-30 min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-input bg-surface px-4 py-3 text-base text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring md:min-h-11 md:py-2.5"
+          className="max-h-30 min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-input bg-surface px-4 py-3 text-base text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring md:min-h-11 md:py-2.5"
         />
         <button
           type="submit"

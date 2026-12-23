@@ -55,7 +55,7 @@ export function ActivityResults({
   const activities = feed.data?.pages.flatMap((page) => page.items) ?? [];
   if (activities.length === 0)
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
         <p>{empty ?? t("explore:empty")}</p>
         {canClear && (
           <Button variant="outline" size="sm" onClick={onClear}>
