@@ -1,6 +1,6 @@
 import re
 from base64 import b64decode, urlsafe_b64encode
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -91,8 +91,7 @@ class RsvpActivity:
     time_range: Range[datetime]
     max_players: int
     waitlist_capacity: int
-    skill_min: int
-    skill_max: int
+    level: str
     schedule_version: int
     visibility: Visibility = "public"
 
@@ -128,6 +127,8 @@ class ActivityRsvpHooks:
     # The users, of those given, who ever held or hosted a seat in an activity the viewer also
     # held or hosted a seat in (T-W6.01); one query.
     shared_hosts: Callable[[Session, UUID, set[UUID]], set[UUID]]
+    # The user's last given RSVP level per category, to pre-fill a join (ADR 0026); one query.
+    last_levels: Callable[[Session, UUID], Mapping[UUID, str]]
 
 
 @dataclass(frozen=True)
@@ -136,7 +137,7 @@ class _ViewerContext:
 
     user_id: UUID
     verified: bool
-    skills: Mapping[UUID, int]
+    last_levels: Mapping[UUID, str]
     rsvps: Mapping[UUID, ViewerRsvp]
     now: datetime
     invited: bool = False
@@ -149,11 +150,10 @@ def _viewer_context(
     activity_ids: Sequence[UUID],
     rsvp_hooks: ActivityRsvpHooks | None,
 ) -> _ViewerContext:
-    profile = ranking_profile(session, user_id)
     return _ViewerContext(
         user_id=user_id,
         verified=is_email_verified(session, user_id),
-        skills={interest.category_id: interest.self_skill for interest in profile.interests},
+        last_levels=rsvp_hooks.last_levels(session, user_id) if rsvp_hooks else {},
         rsvps=rsvp_hooks.viewer_rsvps(session, user_id, activity_ids) if rsvp_hooks else {},
         now=datetime.now(UTC),
         hooks=rsvp_hooks,
@@ -172,13 +172,7 @@ def _join_blocked(
         return JoinBlocked.INVITE_REQUIRED
     if not context.verified:
         return JoinBlocked.EMAIL_NOT_VERIFIED
-    skill = context.skills.get(activity.category_id)
-    if skill is None:
-        # Without a rating the user may join only an open-level activity (rsvp eligibility).
-        if not activity.skill_min <= 1 <= 5 <= activity.skill_max:
-            return JoinBlocked.LEVEL
-    elif not activity.skill_min <= skill <= activity.skill_max:
-        return JoinBlocked.LEVEL
+    # A level never blocks joining: a mismatch is only a note (ADR 0026 decision 4).
     taken, waiting = seats
     if taken >= activity.max_players and waiting >= activity.waitlist_capacity:
         return JoinBlocked.FULL
@@ -187,6 +181,12 @@ def _join_blocked(
 
 def _viewer(activity: Activity, seats: tuple[int, int], context: _ViewerContext) -> ActivityViewer:
     """Role and allowed actions, decided here so the web never decides them (T-W3.02)."""
+    viewer = _role(activity, seats, context)
+    last = context.last_levels.get(activity.category_id)
+    return viewer.model_copy(update={"last_level": last}) if last is not None else viewer
+
+
+def _role(activity: Activity, seats: tuple[int, int], context: _ViewerContext) -> ActivityViewer:
     rsvp = context.rsvps.get(activity.id)
     if activity.organiser_id == context.user_id:
         return ActivityViewer(
@@ -247,8 +247,7 @@ def _rsvp_activity(activity: Activity) -> RsvpActivity:
         activity.time_range,
         activity.max_players,
         activity.waitlist_capacity,
-        activity.skill_min,
-        activity.skill_max,
+        activity.level,
         activity.schedule_version,
         cast(Visibility, activity.visibility),
     )
@@ -646,6 +645,15 @@ def _check_references(session: Session, category_id: UUID, venue_id: UUID) -> No
         raise InvalidActivity
 
 
+def activity_categories(session: Session, activity_ids: Iterable[UUID]) -> dict[UUID, UUID]:
+    return repository.activity_categories(session, activity_ids)
+
+
+def category_asks_level(session: Session, category_id: UUID) -> bool:
+    """Whether a participant gives their own level when joining this category (ADR 0026)."""
+    return repository.category_asks_level(session, category_id)
+
+
 def list_categories(session: Session) -> CategoryList:
     return CategoryList(
         items=[CategoryView.model_validate(row) for row in repository.list_categories(session)]
@@ -836,8 +844,7 @@ def update_activity(
                 category_id=revised.category_id,
                 max_players=revised.max_players,
                 waitlist_capacity=revised.waitlist_capacity,
-                skill_min=revised.skill_min,
-                skill_max=revised.skill_max,
+                level=revised.level,
                 schedule_version=schedule_version,
             )
             rsvp_hooks.change(session, previous, proposed, user_id, request_id, now)
@@ -845,6 +852,7 @@ def update_activity(
             setattr(activity, key, value)
         time_changed = proposed_range != activity.time_range
         venue_changed = venue_id != activity.venue_id
+        level_changed = activity.level != previous.level
         activity.time_range = proposed_range
         activity.venue_id = venue_id
         activity.schedule_version = schedule_version
@@ -855,7 +863,7 @@ def update_activity(
         if activity.status == ActivityStatus.PUBLISHED:
             # A draft has no chat. The venue notice carries no address: members read it from the
             # activity under INV-20, and the notice must not outlive their access.
-            notice_queued = time_changed or venue_changed
+            notice_queued = time_changed or venue_changed or level_changed
             if time_changed:
                 enqueue_chat_notice(
                     session,
@@ -875,6 +883,16 @@ def update_activity(
                     "venue_changed",
                     None,
                     f"{activity.id}:chat.venue_changed:{activity.version}",
+                    request_id,
+                )
+            if level_changed:
+                # A chat notice only: unread, no push and no email (owner, 2026-12-23).
+                enqueue_chat_notice(
+                    session,
+                    activity.id,
+                    "level_changed",
+                    {"level": activity.level},
+                    f"{activity.id}:chat.level_changed:{activity.version}",
                     request_id,
                 )
         view = _view_by_id(session, activity.id, user_id, rsvp_hooks)

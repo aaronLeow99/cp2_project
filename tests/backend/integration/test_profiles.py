@@ -138,8 +138,6 @@ class World:
                 max_players=8,
                 waitlist_capacity=4,
                 fee_minor_units=0,
-                skill_min=1,
-                skill_max=5,
                 status=status,
                 visibility=visibility,
             )

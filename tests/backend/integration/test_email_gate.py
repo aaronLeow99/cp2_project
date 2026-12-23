@@ -188,7 +188,7 @@ def test_unverified_email_cannot_join_until_verified(accounts: Accounts) -> None
     )
     assert published.status_code == 200, published.text
     path = f"{ACTIVITIES}/{activity['id']}/rsvps"
-    body = {"version": published.json()["version"]}
+    body = {"version": published.json()["version"], "level": "beginner"}  # Sports asks for one
     key = f"gate-{uuid4()}"
     joiner = {**accounts.bearer(accounts.participant), "Idempotency-Key": key}
 

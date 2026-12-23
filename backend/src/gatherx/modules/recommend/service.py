@@ -151,7 +151,7 @@ def recommend(
             generated_at=now,
             home_area_id=profile.home_area_id,
             pins=tuple(pins),
-            self_skill={i.category_id: i.self_skill for i in profile.interests},
+            last_levels=rsvp.last_levels(session, user_id),
         )
         candidates = [
             Candidate(
@@ -165,8 +165,7 @@ def recommend(
                 max_players=activity.max_players,
                 waitlist_capacity=activity.waitlist_capacity,
                 fee_minor_units=activity.fee_minor_units,
-                skill_min=activity.skill_min,
-                skill_max=activity.skill_max,
+                level=activity.level,
                 occupied=seats[activity.id][0],
                 waitlisted=seats[activity.id][1],
             )
@@ -212,11 +211,8 @@ def _context(profile: RankingProfile, pins: list[UUID], pins_source: str) -> dic
         "pins": [str(pin) for pin in pins],
         "pins_source": pins_source,
         "interests": sorted(
-            (
-                {"category_id": str(i.category_id), "self_skill": i.self_skill}
-                for i in profile.interests
-            ),
-            key=lambda interest: str(interest["category_id"]),
+            ({"category_id": str(i.category_id)} for i in profile.interests),
+            key=lambda interest: interest["category_id"],
         ),
     }
 

@@ -11,7 +11,7 @@ from gatherx.modules.chat.schemas import ChatSummary, Message
 
 # Member text, polls and only these system notices count as unread and show in the chat list
 # (order and preview); the others (a gear rename) stay in the timeline.
-UNREAD_SYSTEM_CODES = ("cancelled", "time_changed", "venue_changed")
+UNREAD_SYSTEM_CODES = ("cancelled", "time_changed", "venue_changed", "level_changed")
 
 
 def _listed() -> ColumnElement[bool]:

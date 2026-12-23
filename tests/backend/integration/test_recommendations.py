@@ -87,8 +87,7 @@ class World:
             )
             session.flush()
             session.add_all(
-                UserInterest(user_id=user_id, category_id=_category(code), self_skill=3)
-                for code in interests
+                UserInterest(user_id=user_id, category_id=_category(code)) for code in interests
             )
             session.add_all(
                 UserCategoryPref(user_id=user_id, category_id=_category(code), position=index)
@@ -137,8 +136,6 @@ class World:
                         max_players=8,
                         waitlist_capacity=2,
                         fee_minor_units=1500,
-                        skill_min=1,
-                        skill_max=5,
                         status=status,
                     )
                 )
@@ -377,10 +374,9 @@ def test_candidates_store_point_in_time_features_and_scores(world: World) -> Non
         "occupied": 1,
         "waitlisted": 0,
         "fee_minor_units": 1500,
-        "skill_min": 1,
-        "skill_max": 5,
+        "level": "all_levels",
         "pinned_position": 1,
-        "self_skill": 3,
+        "last_level": None,
         "same_area": True,
     }
     (impression,) = _impressions(body["recommendation_id"])
@@ -605,7 +601,7 @@ def test_category_save_refreshes_next_snapshot_respecting_consent(
     saved = world.client.put(
         "/api/v1/users/me/categories",
         headers=world.headers(viewer),
-        json={"interests": [{"category_id": sports, "self_skill": 5}], "pins": [sports]},
+        json={"interests": [{"category_id": sports}], "pins": [sports]},
     )
     assert saved.status_code == 200, saved.text
     next_result = world.get(viewer)
@@ -809,16 +805,19 @@ def test_concurrent_reports_keep_the_earliest_view(world: World) -> None:
 def _replay(recommendation_id: str) -> list[Ranked]:
     """Re-rank a stored request from its context and candidate features only."""
     request = _request(recommendation_id)
+    rows = _candidates(recommendation_id)
     context = UserContext(
         generated_at=request["generated_at"],
         home_area_id=UUID(request["context"]["home_area_id"]),
         pins=tuple(UUID(pin) for pin in request["context"]["pins"]),
-        self_skill={
-            UUID(row["category_id"]): row["self_skill"] for row in request["context"]["interests"]
+        last_levels={
+            UUID(row["features"]["category_id"]): row["features"]["last_level"]
+            for row in rows
+            if row["features"]["last_level"] is not None
         },
     )
     candidates = []
-    for row in _candidates(recommendation_id):
+    for row in rows:
         values = row["features"]
         candidates.append(
             Candidate(
@@ -832,8 +831,7 @@ def _replay(recommendation_id: str) -> list[Ranked]:
                 max_players=values["max_players"],
                 waitlist_capacity=values["waitlist_capacity"],
                 fee_minor_units=values["fee_minor_units"],
-                skill_min=values["skill_min"],
-                skill_max=values["skill_max"],
+                level=values["level"],
                 occupied=values["occupied"],
                 waitlisted=values["waitlisted"],
             )

@@ -21,8 +21,12 @@ Latitude = Annotated[float, Field(ge=-90, le=90)]
 Longitude = Annotated[float, Field(ge=-180, le=180)]
 Count = Annotated[int, Field(ge=0, le=2_147_483_647, strict=True)]
 Positive = Annotated[int, Field(ge=1, le=2_147_483_647, strict=True)]
-Skill = Annotated[int, Field(ge=-2_147_483_648, le=2_147_483_647, strict=True)]
 Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+
+
+# The host's level for an activity, and a participant's own level (ADR 0026 decision 4).
+ActivityLevel = Literal["all_levels", "beginner", "intermediate", "advanced"]
+RsvpLevel = Literal["beginner", "intermediate", "advanced"]
 
 
 class ActivityStatus(StrEnum):
@@ -100,8 +104,7 @@ class ActivityFields(BaseModel):
     waitlist_capacity: Count = 0
     fee_minor_units: Count = 0
     currency: Currency = "MYR"
-    skill_min: Skill = 1
-    skill_max: Skill = 5
+    level: ActivityLevel = "all_levels"
 
     @field_validator("starts_at", "ends_at")
     @classmethod
@@ -114,8 +117,6 @@ class ActivityFields(BaseModel):
             raise ValueError("Activity end time must be after its start time")
         if self.max_players < self.min_players:
             raise ValueError("Maximum players must be at least minimum players")
-        if self.skill_max < self.skill_min:
-            raise ValueError("Maximum skill must be at least minimum skill")
         return self
 
 
@@ -168,8 +169,7 @@ class ActivityPatch(VersionRequest):
     waitlist_capacity: Count | None = None
     fee_minor_units: Count | None = None
     currency: Currency | None = None
-    skill_min: Skill | None = None
-    skill_max: Skill | None = None
+    level: ActivityLevel | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:
@@ -231,7 +231,6 @@ class JoinBlocked(StrEnum):
     """Why a visitor cannot join. A time clash is not predicted; the join answer reports it."""
 
     EMAIL_NOT_VERIFIED = "email_not_verified"
-    LEVEL = "level"
     FULL = "full"
     STARTED = "started"
     CANCELLED = "cancelled"
@@ -248,6 +247,8 @@ class ViewerRsvp(BaseModel):
     offer_expires_at: datetime | None
     # Place in the waitlist, 1 first, while waitlisted; null otherwise (additive, T-W3.02).
     position: int | None = None
+    # The level the viewer gave for this RSVP; null when not asked or given before levels.
+    level: RsvpLevel | None = None
 
 
 class ActivityViewer(BaseModel):
@@ -257,6 +258,8 @@ class ActivityViewer(BaseModel):
     rsvp: ViewerRsvp | None
     actions: list[ViewerAction]
     join_blocked: JoinBlocked | None
+    # The viewer's last level in this activity's category, to pre-fill the join (ADR 0026).
+    last_level: RsvpLevel | None = None
 
 
 class ActivityView(ActivityFields):
@@ -333,8 +336,7 @@ class CandidateActivity(BaseModel):
     waitlist_capacity: int
     fee_minor_units: int
     currency: str
-    skill_min: int
-    skill_max: int
+    level: str
 
 
 class ActivitySearch(BaseModel):

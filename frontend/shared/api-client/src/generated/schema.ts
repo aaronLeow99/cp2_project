@@ -779,6 +779,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rsvps/{rsvp_id}/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Level
+         * @description Change the caller's own level for an active RSVP before the activity starts. Only the
+         *     caller and the host see it (INV-29); nobody is notified.
+         */
+        put: operations["set_level_api_v1_rsvps__rsvp_id__level_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rsvps/{rsvp_id}/reminders": {
         parameters: {
             query?: never;
@@ -1192,22 +1213,18 @@ export interface components {
             fee_minor_units: number;
             /** Gear Items */
             gear_items?: components["schemas"]["GearItemInput"][];
+            /**
+             * Level
+             * @default all_levels
+             * @enum {string}
+             */
+            level: "all_levels" | "beginner" | "intermediate" | "advanced";
             /** Max Players */
             max_players: number;
             /** Min Players */
             min_players: number;
             /** Payment Note */
             payment_note?: string | null;
-            /**
-             * Skill Max
-             * @default 5
-             */
-            skill_max: number;
-            /**
-             * Skill Min
-             * @default 1
-             */
-            skill_min: number;
             /**
              * Starts At
              * Format: date-time
@@ -1249,14 +1266,12 @@ export interface components {
             ends_at?: string | null;
             /** Fee Minor Units */
             fee_minor_units?: number | null;
+            /** Level */
+            level?: ("all_levels" | "beginner" | "intermediate" | "advanced") | null;
             /** Max Players */
             max_players?: number | null;
             /** Min Players */
             min_players?: number | null;
-            /** Skill Max */
-            skill_max?: number | null;
-            /** Skill Min */
-            skill_min?: number | null;
             /** Starts At */
             starts_at?: string | null;
             /** Title */
@@ -1313,6 +1328,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Level
+             * @default all_levels
+             * @enum {string}
+             */
+            level: "all_levels" | "beginner" | "intermediate" | "advanced";
             /** Max Players */
             max_players: number;
             /** Min Players */
@@ -1333,16 +1354,6 @@ export interface components {
             payment_note: string | null;
             /** Public Slug */
             public_slug: string;
-            /**
-             * Skill Max
-             * @default 5
-             */
-            skill_max: number;
-            /**
-             * Skill Min
-             * @default 1
-             */
-            skill_min: number;
             /**
              * Starts At
              * Format: date-time
@@ -1376,6 +1387,8 @@ export interface components {
             /** Actions */
             actions: components["schemas"]["ViewerAction"][];
             join_blocked: components["schemas"]["JoinBlocked"] | null;
+            /** Last Level */
+            last_level?: ("beginner" | "intermediate" | "advanced") | null;
             role: components["schemas"]["ViewerRole"];
             rsvp: components["schemas"]["ViewerRsvp"] | null;
         };
@@ -1787,8 +1800,6 @@ export interface components {
              * Format: uuid
              */
             category_id: string;
-            /** Self Skill */
-            self_skill: number;
         };
         /** InviteCreate */
         InviteCreate: {
@@ -1854,7 +1865,7 @@ export interface components {
          * @description Why a visitor cannot join. A time clash is not predicted; the join answer reports it.
          * @enum {string}
          */
-        JoinBlocked: "email_not_verified" | "level" | "full" | "started" | "cancelled" | "invite_required";
+        JoinBlocked: "email_not_verified" | "full" | "started" | "cancelled" | "invite_required";
         /**
          * JoinRequest
          * @description `version` is the activity's. `source` and `impression_id` are optional (additive): an
@@ -1866,6 +1877,8 @@ export interface components {
             impression_id?: string | null;
             /** Invite Token */
             invite_token?: string | null;
+            /** Level */
+            level?: ("beginner" | "intermediate" | "advanced") | null;
             source?: components["schemas"]["JoinSource"] | null;
             /** Version */
             version: number;
@@ -1876,6 +1889,17 @@ export interface components {
          * @enum {string}
          */
         JoinSource: "for_you" | "explore" | "search" | "share_link" | "other";
+        /**
+         * LevelChange
+         * @description A participant's new level for their RSVP, until the activity starts (ADR 0026).
+         */
+        LevelChange: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "beginner" | "intermediate" | "advanced";
+        };
         /** Liveness */
         Liveness: {
             /**
@@ -2061,6 +2085,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Level */
+            level?: ("beginner" | "intermediate" | "advanced") | null;
             /** Offer Expires At */
             offer_expires_at: string | null;
             /**
@@ -2364,6 +2390,8 @@ export interface components {
              * @default false
              */
             is_organiser: boolean;
+            /** Level */
+            level?: ("beginner" | "intermediate" | "advanced") | null;
             /** Offer Expires At */
             offer_expires_at: string | null;
             /**
@@ -2404,6 +2432,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Level */
+            level?: ("beginner" | "intermediate" | "advanced") | null;
             /** Offer Expires At */
             offer_expires_at: string | null;
             /**
@@ -2663,6 +2693,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Level */
+            level?: ("beginner" | "intermediate" | "advanced") | null;
             /** Offer Expires At */
             offer_expires_at: string | null;
             /** Position */
@@ -6282,6 +6314,86 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RsvpVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RsvpView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    set_level_api_v1_rsvps__rsvp_id__level_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rsvp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LevelChange"];
             };
         };
         responses: {

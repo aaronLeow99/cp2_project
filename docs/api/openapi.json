@@ -40,6 +40,17 @@
             "title": "Gear Items",
             "type": "array"
           },
+          "level": {
+            "default": "all_levels",
+            "enum": [
+              "all_levels",
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
           "max_players": {
             "maximum": 2147483647.0,
             "minimum": 1.0,
@@ -62,20 +73,6 @@
               }
             ],
             "title": "Payment Note"
-          },
-          "skill_max": {
-            "default": 5,
-            "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
-            "title": "Skill Max",
-            "type": "integer"
-          },
-          "skill_min": {
-            "default": 1,
-            "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
-            "title": "Skill Min",
-            "type": "integer"
           },
           "starts_at": {
             "format": "date-time",
@@ -229,6 +226,23 @@
             ],
             "title": "Fee Minor Units"
           },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all_levels",
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
           "max_players": {
             "anyOf": [
               {
@@ -254,32 +268,6 @@
               }
             ],
             "title": "Min Players"
-          },
-          "skill_max": {
-            "anyOf": [
-              {
-                "maximum": 2147483647.0,
-                "minimum": -2147483648.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Skill Max"
-          },
-          "skill_min": {
-            "anyOf": [
-              {
-                "maximum": 2147483647.0,
-                "minimum": -2147483648.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Skill Min"
           },
           "starts_at": {
             "anyOf": [
@@ -432,6 +420,17 @@
             "title": "Id",
             "type": "string"
           },
+          "level": {
+            "default": "all_levels",
+            "enum": [
+              "all_levels",
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
           "max_players": {
             "maximum": 2147483647.0,
             "minimum": 1.0,
@@ -472,20 +471,6 @@
           "public_slug": {
             "title": "Public Slug",
             "type": "string"
-          },
-          "skill_max": {
-            "default": 5,
-            "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
-            "title": "Skill Max",
-            "type": "integer"
-          },
-          "skill_min": {
-            "default": 1,
-            "maximum": 2147483647.0,
-            "minimum": -2147483648.0,
-            "title": "Skill Min",
-            "type": "integer"
           },
           "starts_at": {
             "format": "date-time",
@@ -581,6 +566,22 @@
                 "type": "null"
               }
             ]
+          },
+          "last_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Level"
           },
           "role": {
             "$ref": "#/components/schemas/ViewerRole"
@@ -1652,17 +1653,10 @@
             "format": "uuid",
             "title": "Category Id",
             "type": "string"
-          },
-          "self_skill": {
-            "maximum": 5.0,
-            "minimum": 1.0,
-            "title": "Self Skill",
-            "type": "integer"
           }
         },
         "required": [
-          "category_id",
-          "self_skill"
+          "category_id"
         ],
         "title": "Interest",
         "type": "object"
@@ -1857,7 +1851,6 @@
         "description": "Why a visitor cannot join. A time clash is not predicted; the join answer reports it.",
         "enum": [
           "email_not_verified",
-          "level",
           "full",
           "started",
           "cancelled",
@@ -1895,6 +1888,22 @@
             ],
             "title": "Invite Token"
           },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
           "source": {
             "anyOf": [
               {
@@ -1929,6 +1938,26 @@
         ],
         "title": "JoinSource",
         "type": "string"
+      },
+      "LevelChange": {
+        "additionalProperties": false,
+        "description": "A participant's new level for their RSVP, until the activity starts (ADR 0026).",
+        "properties": {
+          "level": {
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "title": "LevelChange",
+        "type": "object"
       },
       "Liveness": {
         "properties": {
@@ -2362,6 +2391,22 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
           },
           "offer_expires_at": {
             "anyOf": [
@@ -3182,6 +3227,22 @@
             "title": "Is Organiser",
             "type": "boolean"
           },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
           "offer_expires_at": {
             "anyOf": [
               {
@@ -3287,6 +3348,22 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
           },
           "offer_expires_at": {
             "anyOf": [
@@ -3930,6 +4007,22 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
           },
           "offer_expires_at": {
             "anyOf": [
@@ -9294,6 +9387,115 @@
           }
         ],
         "summary": "Cancel Rsvp",
+        "tags": [
+          "rsvp"
+        ]
+      }
+    },
+    "/api/v1/rsvps/{rsvp_id}/level": {
+      "put": {
+        "description": "Change the caller's own level for an active RSVP before the activity starts. Only the\ncaller and the host see it (INV-29); nobody is notified.",
+        "operationId": "set_level_api_v1_rsvps__rsvp_id__level_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rsvp_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rsvp Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LevelChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RsvpView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Level",
         "tags": [
           "rsvp"
         ]

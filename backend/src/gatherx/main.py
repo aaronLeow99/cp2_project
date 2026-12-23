@@ -80,6 +80,7 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     viewer_rsvps=rsvp_service.viewer_rsvps,
     member_activities=rsvp_service.member_activities,
     shared_hosts=rsvp_service.shared_activity_users,
+    last_levels=rsvp_service.last_levels,
 )
 app.state.create_gear = gear_service.create_initial
 app.state.rsvp_hooks = rsvp_service.RsvpHooks(

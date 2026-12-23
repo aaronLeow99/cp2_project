@@ -27,15 +27,17 @@ def _candidate(
         max_players=8,
         waitlist_capacity=2,
         fee_minor_units=1000,
-        skill_min=1,
-        skill_max=5,
+        level="all_levels",
         occupied=3,
         waitlisted=0,
     )
 
 
 CONTEXT = UserContext(
-    generated_at=NOW, home_area_id=AREA, pins=(FUTSAL, BADMINTON), self_skill={BADMINTON: 4}
+    generated_at=NOW,
+    home_area_id=AREA,
+    pins=(FUTSAL, BADMINTON),
+    last_levels={BADMINTON: "intermediate"},
 )
 
 
@@ -84,8 +86,9 @@ def test_features_are_relative_to_the_request_time() -> None:
     assert values["lead_seconds"] == 26 * 3600
     assert values["duration_seconds"] == 7200
     assert values["pinned_position"] == 2
-    assert values["self_skill"] == 4
+    assert values["last_level"] == "intermediate"
+    assert values["level"] == "all_levels"
     assert values["same_area"] is True
     assert values["starts_at"] == candidate.starts_at.isoformat()
     assert features(CONTEXT, other)["pinned_position"] is None
-    assert features(CONTEXT, other)["self_skill"] is None
+    assert features(CONTEXT, other)["last_level"] is None

@@ -268,10 +268,6 @@ def require_active_account(session: Session, user_id: UUID) -> None:
     _active_user(session, user_id)
 
 
-def get_category_skill(session: Session, user_id: UUID, category_id: UUID) -> int | None:
-    return repository.read_category_skill(session, user_id, category_id)
-
-
 def ranking_profile(session: Session, user_id: UUID) -> RankingProfile:
     """Home area, interests and explicit pins, in the caller's transaction (T-W2.02)."""
     user = _active_user(session, user_id)

@@ -144,7 +144,6 @@ class ProfilePatch(BaseModel):
 class Interest(BaseModel):
     model_config = ConfigDict(extra="forbid", from_attributes=True)
     category_id: UUID
-    self_skill: int = Field(ge=1, le=5, strict=True)
 
 
 class CategoryPrefs(BaseModel):

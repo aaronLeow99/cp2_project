@@ -18,7 +18,7 @@ from gatherx.ml.recommend.weighted import (
 )
 
 NOW = datetime(2030, 3, 1, 9, tzinfo=UTC)
-CONTEXT = UserContext(generated_at=NOW, home_area_id=None, pins=(), self_skill={})
+CONTEXT = UserContext(generated_at=NOW, home_area_id=None, pins=(), last_levels={})
 FUTSAL, BADMINTON, BOARD = uuid4(), uuid4(), uuid4()
 VENUE_A, VENUE_B = uuid4(), uuid4()
 
@@ -38,8 +38,7 @@ def _candidate(
         max_players=8,
         waitlist_capacity=2,
         fee_minor_units=0,
-        skill_min=1,
-        skill_max=5,
+        level="all_levels",
         occupied=3,
         waitlisted=0,
     )

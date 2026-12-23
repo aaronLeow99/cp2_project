@@ -118,7 +118,10 @@ def schedule(monkeypatch: pytest.MonkeyPatch) -> Iterator[Schedule]:
                 ).one(),
                 location="SRID=4326;POINT(0 0)",
             )
-            category = session.scalars(select(Category).where(Category.code == "sports")).one()
+            # Seats, not levels: a category that asks for no level (levels: test_rsvp_levels.py).
+            category = session.scalars(
+                select(Category).where(Category.code == "social-meetups")
+            ).one()
             session.add(venue)
             for user in users:
                 session.add(
@@ -145,8 +148,6 @@ def schedule(monkeypatch: pytest.MonkeyPatch) -> Iterator[Schedule]:
                         max_players=1,
                         waitlist_capacity=2,
                         fee_minor_units=0,
-                        skill_min=1,
-                        skill_max=5,
                         time_range=Range(NOW + timedelta(hours=4), NOW + timedelta(hours=5)),
                     )
                 )

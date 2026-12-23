@@ -11,11 +11,30 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
+from gatherx.ml.recommend.ranker import Candidate, UserContext
 from research.pipelines.temporal_split import fingerprint
 from research.rq1 import model as m
 from research.rq1.config import CANDIDATE_CAP, MALAYSIA
 
-from gatherx.ml.recommend.ranker import Candidate, UserContext
+
+@dataclass(frozen=True)
+class CandidateV1(Candidate):
+    """replay-v1 as published: the activity's 1-5 skill range (frozen with freeze-v1).
+
+    The app replaced the range with one activity level (ADR 0026). replay-v1 keeps its own inputs,
+    so its snapshots, digests and results do not change; replay-v2 (T-W8.01) uses levels.
+    """
+
+    skill_min: int
+    skill_max: int
+
+
+@dataclass(frozen=True)
+class UserContextV1(UserContext):
+    """replay-v1 as published: the onboarding self-rating per category, 1 to 5."""
+
+    self_skill: Mapping[UUID, int]
+
 
 TIME_BUCKETS = 8  # four dayparts by weekday or weekend
 MIN_TIME_HISTORY = 3
@@ -38,8 +57,8 @@ class Evidence:
 @dataclass(frozen=True)
 class Snapshot:
     request: m.Request
-    context: UserContext
-    candidates: tuple[Candidate, ...]  # soonest first, at most CANDIDATE_CAP
+    context: UserContextV1
+    candidates: tuple[CandidateV1, ...]  # soonest first, at most CANDIDATE_CAP
     evidence: Mapping[UUID, Evidence]
     eligible: int  # before the cap
     digest: str
@@ -145,10 +164,11 @@ class Replay:
     def snapshot(self, request: m.Request) -> Snapshot:
         self.advance(request.at)
         user = self.users[request.user_id]
-        context = UserContext(
+        context = UserContextV1(
             generated_at=request.at,
             home_area_id=self.area[user.id],
             pins=self.pins[user.id],
+            last_levels={},
             self_skill=dict((c, s) for c, s in user.self_skill),
         )
         eligible = sorted(
@@ -170,7 +190,7 @@ class Replay:
             members = self.confirmed.get(act.id, set())
             non_host = members - {act.host_id}
             candidates.append(
-                Candidate(
+                CandidateV1(
                     activity_id=act.id,
                     category_id=act.category_id,
                     venue_id=act.venue_id,
@@ -181,10 +201,11 @@ class Replay:
                     max_players=self.capacity[act.id],
                     waitlist_capacity=act.waitlist_capacity,
                     fee_minor_units=act.fee_minor_units,
-                    skill_min=act.skill_min,
-                    skill_max=act.skill_max,
+                    level="all_levels",
                     occupied=len(members),
                     waitlisted=len(self.waitlisted.get(act.id, set())),
+                    skill_min=act.skill_min,
+                    skill_max=act.skill_max,
                 )
             )
             position = (

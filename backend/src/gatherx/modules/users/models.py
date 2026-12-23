@@ -54,7 +54,6 @@ class UserInterest(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     category_id: Mapped[UUID] = mapped_column(primary_key=True)
-    self_skill: Mapped[int] = mapped_column(SmallInteger)
 
 
 class UserCategoryPref(Base):

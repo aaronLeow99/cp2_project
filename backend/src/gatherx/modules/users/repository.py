@@ -132,15 +132,6 @@ def read_interests(session: Session, user_id: UUID) -> list[UserInterest]:
     )
 
 
-def read_category_skill(session: Session, user_id: UUID, category_id: UUID) -> int | None:
-    return session.scalar(
-        select(UserInterest.self_skill).where(
-            UserInterest.user_id == user_id,
-            UserInterest.category_id == category_id,
-        )
-    )
-
-
 def display_names(session: Session, ids: set[UUID]) -> dict[UUID, str]:
     result = session.execute(select(User.id, User.display_name).where(User.id.in_(ids)))
     return {row.id: row.display_name for row in result}
@@ -180,10 +171,7 @@ def write_location(session: Session, user_id: UUID, point: HomePoint | None) -> 
 def replace_interests(session: Session, user_id: UUID, interests: list[Interest]) -> None:
     session.execute(delete(UserInterest).where(UserInterest.user_id == user_id))
     session.add_all(
-        UserInterest(
-            user_id=user_id, category_id=interest.category_id, self_skill=interest.self_skill
-        )
-        for interest in interests
+        UserInterest(user_id=user_id, category_id=interest.category_id) for interest in interests
     )
     session.flush()
 

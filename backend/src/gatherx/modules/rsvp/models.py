@@ -50,6 +50,10 @@ class Rsvp(Base):
             "status <> 'offered' OR offer_expires_at IS NOT NULL", name="ck_rsvps_offer_expiry"
         ),
         CheckConstraint("version >= 1", name="ck_rsvps_version"),
+        CheckConstraint(
+            "level IS NULL OR level IN ('beginner', 'intermediate', 'advanced')",
+            name="ck_rsvps_level",
+        ),
         Index("ix_rsvps_activity_status_queued", "activity_id", "status", "queued_at"),
         Index("ix_rsvps_user_status", "user_id", "status"),
     )
@@ -72,6 +76,11 @@ class Rsvp(Base):
         ForeignKey("activity_invites.id", name="fk_rsvps_invite", ondelete="SET NULL")
     )
     version: Mapped[int] = mapped_column(server_default="1")
+    # The participant's own level in a category that asks for one (ADR 0026 decision 4). Null:
+    # not asked, or an RSVP from before levels ("Not set"). Only its owner and the host see it.
+    level: Mapped[str | None] = mapped_column(String(16))
+    # When the level was last given or changed: the latest one pre-fills the next join.
+    level_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RsvpReminder(Base):

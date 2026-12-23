@@ -14,7 +14,9 @@ from uuid import UUID
 
 type Json = None | bool | int | float | str | list[Json] | dict[str, Json]
 
-FEATURE_SCHEMA = "rq1-candidate-v1"
+# v2 (ADR 0026): the activity level and the user's last level in the category replace the 1-5
+# skill range and the onboarding self-rating. Records stored under v1 keep their v1 features.
+FEATURE_SCHEMA = "rq1-candidate-v2"
 
 
 @dataclass(frozen=True)
@@ -24,7 +26,7 @@ class UserContext:
     generated_at: datetime
     home_area_id: UUID | None
     pins: tuple[UUID, ...]  # ordered, at most 3
-    self_skill: Mapping[UUID, int]  # category -> onboarding self-rated skill, 1 to 5
+    last_levels: Mapping[UUID, str]  # category -> the user's last given RSVP level
 
 
 @dataclass(frozen=True)
@@ -41,8 +43,7 @@ class Candidate:
     max_players: int
     waitlist_capacity: int
     fee_minor_units: int
-    skill_min: int
-    skill_max: int
+    level: str  # all_levels, beginner, intermediate or advanced
     occupied: int  # confirmed and offered seats
     waitlisted: int
 
@@ -91,9 +92,8 @@ def features(context: UserContext, candidate: Candidate) -> dict[str, Json]:
         "occupied": candidate.occupied,
         "waitlisted": candidate.waitlisted,
         "fee_minor_units": candidate.fee_minor_units,
-        "skill_min": candidate.skill_min,
-        "skill_max": candidate.skill_max,
+        "level": candidate.level,
         "pinned_position": pinned,
-        "self_skill": context.self_skill.get(candidate.category_id),
+        "last_level": context.last_levels.get(candidate.category_id),
         "same_area": candidate.area_id == context.home_area_id,
     }

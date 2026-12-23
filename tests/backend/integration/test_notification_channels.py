@@ -162,8 +162,6 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> Iterator[Setup]:
                 max_players=4,
                 waitlist_capacity=2,
                 fee_minor_units=0,
-                skill_min=1,
-                skill_max=5,
                 status="published",
             )
             session.add(row)
@@ -747,8 +745,6 @@ def _old_rows(setup: Setup, ended_days_ago: int) -> UUID:
                 max_players=4,
                 waitlist_capacity=0,
                 fee_minor_units=0,
-                skill_min=1,
-                skill_max=5,
                 status="completed",
             )
         )

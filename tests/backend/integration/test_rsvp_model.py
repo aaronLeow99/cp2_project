@@ -64,8 +64,6 @@ def schedule() -> Iterator[Schedule]:
                 max_players=8,
                 waitlist_capacity=2,
                 fee_minor_units=0,
-                skill_min=1,
-                skill_max=5,
                 status="published",
             )
             for start, end in ((START, END), (START, END), (END, END + timedelta(hours=1)))

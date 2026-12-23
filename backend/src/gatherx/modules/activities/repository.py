@@ -1,4 +1,4 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -77,6 +77,18 @@ def list_categories(session: Session) -> list[Category]:
             .order_by(Category.sort_order, Category.code)
         )
     )
+
+
+def activity_categories(session: Session, activity_ids: Iterable[UUID]) -> dict[UUID, UUID]:
+    ids = list(activity_ids)
+    if not ids:
+        return {}
+    rows = session.execute(select(Activity.id, Activity.category_id).where(Activity.id.in_(ids)))
+    return {activity_id: category_id for activity_id, category_id in rows.tuples()}
+
+
+def category_asks_level(session: Session, category_id: UUID) -> bool:
+    return bool(session.scalar(select(Category.asks_level).where(Category.id == category_id)))
 
 
 def references_exist(session: Session, category_id: UUID, venue_id: UUID) -> bool:
