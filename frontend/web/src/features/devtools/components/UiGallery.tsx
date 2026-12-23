@@ -6,6 +6,9 @@ import { Bell, Download, Layers, LogOut, MoreHorizontal, Play, Plus, Sparkles } 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ActivityCard } from "../../../components/common/ActivityCard";
+import { LEVELS } from "../../../components/common/level-visual";
+import { LevelBadge } from "../../../components/common/LevelBadge";
+import * as icons from "../../../components/icons/coolicons";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -185,6 +188,8 @@ const CARD_SAMPLES = (
   };
   return { activity, category };
 });
+
+const LEVEL_NAMES = Object.keys(LEVELS) as (keyof typeof LEVELS)[];
 
 function CardSamples({ theme }: { theme: "light" | "dark" }) {
   return (
@@ -729,10 +734,23 @@ export function UiGallery() {
           <Separator />
         </Section>
 
+        <Section title="Level badges and icons">
+          <div className="flex flex-wrap gap-2">
+            {LEVEL_NAMES.map((level) => (
+              <LevelBadge key={level} level={level} />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3 [&_svg]:size-6">
+            {Object.entries(icons).map(([name, Icon]) => (
+              <Icon key={name} aria-hidden="true" />
+            ))}
+          </div>
+        </Section>
+
         <Section title="Activity card">
           <p className="text-sm text-text-muted">
-            Free and paid, open and full. Every cover has the same neutral tint: the icon and name
-            always name the category (D-14).
+            Free and paid, open and full, at every level. The gold is the activity's level and
+            nothing else; hover, focus and press light the edge teal to violet (ui-spec 7.2, 3.7).
           </p>
           <div className="grid gap-4 lg:grid-cols-2">
             <CardSamples theme="light" />

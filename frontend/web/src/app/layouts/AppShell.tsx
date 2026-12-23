@@ -1,7 +1,7 @@
 import { CalendarCheck, LogOut } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router";
+import { Link, matchPath, NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router";
 import {
   BellIcon,
   CalendarIcon,
@@ -50,7 +50,7 @@ import { useAppTranslation } from "../../lib/i18n";
 /**
  * Signed-in layout (web_architecture section 8, layout sample "Sidebar"). Floating glass
  * navigation: below 768 px a top bar (account drawer) and a five-item bottom bar; from 768 px an
- * 80 px icon rail; from 1280 px a 264 px sidebar with labels, Create and the account card.
+ * 80 px icon rail; from 1280 px a 264 px sidebar with labels, Create activity and the account card.
  * Content max 1200 px.
  */
 
@@ -91,16 +91,24 @@ const profilePath = (username?: string | null) =>
   username ? `/u/${encodeURIComponent(username)}` : undefined;
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-// Rail: icon only, label in a tooltip. Sidebar: icon and label in a pill row.
+// Rail: icon only, label in a tooltip. Sidebar: icon and label in a pill row. Every row is 48 px, so
+// the selection line can find its place from the row's number (ui-spec 8.1).
 const SIDE_ITEM = cn(
-  "pressable flex min-h-12 items-center justify-center gap-3 rounded-full p-3 text-text xl:justify-start xl:px-4 xl:text-lg [&_svg]:size-6 [&_svg]:shrink-0",
+  "pressable relative isolate flex h-12 items-center justify-center gap-3 rounded-full px-3 [--press-scale:0.98] xl:justify-start xl:px-4 xl:text-lg [&_svg]:size-6 [&_svg]:shrink-0",
   FOCUS,
 );
 const BAR_ITEM = cn(
   "pressable flex min-h-12 w-full items-center justify-center rounded-full text-text [&_svg]:size-6 [&_svg]:shrink-0",
   FOCUS,
 );
+/** From one row to the next, in rem: the 48 px row and the 4 px gap of the list. */
+const SIDE_STEP = 3.25;
 const SIDE_LABEL = "sr-only xl:not-sr-only";
+
+/** Whether the item's page, or with `prefix` a page below it, is open. */
+const isCurrent = (item: NavItem, pathname: string) =>
+  item.to !== undefined &&
+  matchPath({ path: item.prefix ? `${item.to}/*` : item.to, end: true }, pathname) !== null;
 
 /** One destination: a link when its page exists, otherwise a focusable "Coming soon" button. */
 function Destination({
@@ -119,8 +127,7 @@ function Destination({
   const [hint, setHint] = useState(false);
   // The tooltip trigger (Radix Slot) turns function props into strings, so NavLink gets plain
   // className and children; the active state comes from the router here instead.
-  const path = item.prefix ? `${item.to}/*` : (item.to ?? "");
-  const active = useMatch({ path, end: true }) !== null && item.to !== undefined;
+  const active = isCurrent(item, useLocation().pathname);
   const label = t(`nav:${item.key}`);
   const Icon = item.icon;
   const side = place === "side";
@@ -133,8 +140,11 @@ function Destination({
             end={!item.prefix}
             className={cn(
               side ? SIDE_ITEM : BAR_ITEM,
-              "hover:bg-glass-fill",
-              active && "bg-glass-fill-selected font-semibold hover:bg-glass-fill-selected",
+              side && "aurora-side",
+              side && !active && "text-text-muted hover:text-text focus-visible:text-text",
+              "hover:bg-glass-fill active:bg-glass-fill-strong",
+              active &&
+                "bg-glass-fill-selected font-semibold text-text hover:bg-glass-fill-selected",
             )}
           >
             <span className="relative inline-flex">
@@ -196,21 +206,45 @@ function Destination({
   );
 }
 
-function SidebarCreateButton() {
+/** Create activity: an outline button in the sidebar, a normal item in the rail (ui-spec 8.1). */
+function SidebarCreate() {
   const { t } = useAppTranslation();
+  const label = t("nav:createActivity");
   return (
-    <NavLink
-      to="/create"
-      aria-label={t("nav:create")}
-      className={cn(
-        "pressable flex shrink-0 items-center justify-center gap-2 rounded-full bg-primary font-semibold text-primary-fg hover:bg-primary-hover",
-        FOCUS,
-        "mt-4 size-12 self-center xl:h-12 xl:w-full",
-      )}
-    >
-      <PlusIcon aria-hidden="true" />
-      <span className={SIDE_LABEL}>{t("nav:create")}</span>
-    </NavLink>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <NavLink
+          to="/create"
+          className={cn(
+            SIDE_ITEM,
+            "mt-4 shrink-0 text-text-muted hover:bg-glass-fill hover:text-text focus-visible:text-text active:bg-glass-fill-strong aria-[current=page]:bg-glass-fill-selected aria-[current=page]:text-text",
+            "max-xl:aurora-side xl:aurora-edge xl:border xl:border-input xl:text-base xl:font-semibold xl:text-text xl:hover:border-text",
+          )}
+        >
+          <PlusIcon aria-hidden="true" />
+          <span className={SIDE_LABEL}>{label}</span>
+        </NavLink>
+      </TooltipTrigger>
+      <TooltipContent side="right" className="hidden md:block xl:hidden">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** The teal to violet line beside the open page's item; it stays, unseen, where it was last. */
+function SelectionLine({ items }: { items: NavItem[] }) {
+  const { pathname } = useLocation();
+  const index = items.findIndex((item) => isCurrent(item, pathname));
+  const [row, setRow] = useState(index);
+  if (index >= 0 && index !== row) setRow(index);
+  return (
+    <span
+      aria-hidden="true"
+      data-selection-line
+      className={cn("aurora-line", index < 0 && "opacity-0")}
+      style={{ transform: `translateY(${Math.max(0, row) * SIDE_STEP}rem)` }}
+    />
   );
 }
 
@@ -466,6 +500,10 @@ function SignedInShell({ children }: { children?: ReactNode }) {
     signingOut: signOut.isPending,
   };
 
+  const side = NAV.map((item) =>
+    item.key === "profile" ? { ...item, to: profilePath(account.username) } : item,
+  );
+
   return (
     <TooltipProvider>
       <div
@@ -530,14 +568,13 @@ function SignedInShell({ children }: { children?: ReactNode }) {
           <div className="flex justify-center pt-1 pb-4 xl:justify-start xl:px-2">
             <Logo place="panel" />
           </div>
-          <nav aria-label={t("nav:main")}>
+          <nav aria-label={t("nav:main")} className="relative">
+            <SelectionLine items={side} />
             <ul className="flex flex-col gap-1">
-              {NAV.map((item) => (
+              {side.map((item) => (
                 <li key={item.key} className="flex flex-col">
                   <Destination
-                    item={
-                      item.key === "profile" ? { ...item, to: profilePath(account.username) } : item
-                    }
+                    item={item}
                     place="side"
                     dot={item.key === "chat" && chatDot}
                     count={item.key === "notifications" ? unread : 0}
@@ -546,7 +583,7 @@ function SignedInShell({ children }: { children?: ReactNode }) {
               ))}
             </ul>
           </nav>
-          <SidebarCreateButton />
+          <SidebarCreate />
           <div className="mt-auto flex flex-col pt-4">
             <AccountMenu {...account} />
           </div>

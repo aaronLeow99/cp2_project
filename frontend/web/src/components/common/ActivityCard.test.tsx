@@ -102,10 +102,13 @@ describe("ActivityCard", () => {
           <ActivityCard activity={activity({ id })} category={category} />
         </MemoryRouter>,
       );
-      const html = view.container.querySelector("[data-placeholder]")?.innerHTML;
+      const stars = [...view.container.querySelectorAll("[data-placeholder] path")].map((path) =>
+        path.getAttribute("d"),
+      );
       view.unmount();
-      return html;
+      return stars.join();
     };
+    expect(drawing("fixture-100")).toMatch(/^M/);
     expect(drawing("fixture-100")).toBe(drawing("fixture-100"));
     expect(drawing("fixture-100")).not.toBe(drawing("fixture-101"));
   });

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 // For You with a mocked backend (page.route): cards, view and click events, keyboard, axe.
 const AREA = "00000000-0000-4000-8000-000000000020";
@@ -182,6 +183,106 @@ test("a click on a picked card is sent before the page moves on", async ({ page 
   );
 });
 
+/** What the aurora of a card shows now (src/styles/aurora.css). */
+const aurora = (card: Locator) =>
+  card.evaluate((link) => {
+    const part = (selector: string) => getComputedStyle(link.querySelector(selector)!);
+    return {
+      lift: part(".aurora-lift").transform,
+      still: Number(part(".aurora-halo").opacity),
+      moving: part(".aurora-near").display === "none" ? 0 : Number(part(".aurora-near").opacity),
+      light: part("[data-light]").transform,
+    };
+  });
+const RESTING = { lift: "none", still: 0, moving: 0, light: "none" };
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`a hovered card lifts 4 px and its light follows the mouse in ${scheme}`, async ({
+    page,
+  }) => {
+    await mockBackend(page);
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const cards = page.getByRole("region", { name: "Picked for you" }).getByRole("link");
+    await expect(cards).toHaveCount(3);
+    const [card, neighbour] = [cards.first(), cards.nth(1)];
+    expect(await aurora(card)).toEqual(RESTING);
+
+    const box = (await card.boundingBox())!;
+    await page.mouse.move(box.x + 40, box.y + 60);
+    await waitForFiniteAnimations(page);
+    const first = await aurora(card);
+    expect(first).toMatchObject({ lift: "matrix(1, 0, 0, 1, 0, -4)", moving: 1 });
+    expect(await aurora(neighbour)).toEqual(RESTING);
+    // 100 px to the right and 80 px down: the light moves by the same distance.
+    await page.mouse.move(box.x + 140, box.y + 140);
+    const place = (matrix: string) =>
+      matrix
+        .match(/-?[\d.]+/g)!
+        .slice(-2)
+        .map(Number);
+    const [x, y] = place(first.light);
+    await expect.poll(async () => place((await aurora(card)).light)).toEqual([x + 100, y + 80]);
+
+    // The text of the hovered card is still readable (axe measures the contrast).
+    const result = await new AxeBuilder({ page })
+      .include('[href="/a/game-1"]')
+      .withRules(["color-contrast"])
+      .analyze();
+    expect(result.violations.map((violation) => violation.id)).toEqual([]);
+    expect(result.passes.map((pass) => pass.id)).toContain("color-contrast");
+
+    await page.mouse.move(5, 5);
+    await waitForFiniteAnimations(page);
+    expect(await aurora(card)).toMatchObject({ lift: "none", still: 0, moving: 0 });
+  });
+}
+
+test("a card lights up on keyboard focus and on a press, and keeps its focus ring", async ({
+  page,
+}) => {
+  await mockBackend(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const cards = page.getByRole("region", { name: "Picked for you" }).getByRole("link");
+  await expect(cards).toHaveCount(3);
+  await page.getByRole("tab", { name: "For You" }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(cards.first()).toBeFocused();
+  await waitForFiniteAnimations(page);
+  expect(await aurora(cards.first())).toMatchObject({ still: 1, moving: 0 });
+  await expect(cards.first()).toHaveCSS("outline-style", "solid");
+  await expect(cards.first()).toHaveCSS("outline-width", "2px");
+
+  const box = (await cards.nth(1).boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + 60);
+  await page.mouse.down();
+  await waitForFiniteAnimations(page);
+  expect(await aurora(cards.nth(1))).toMatchObject({
+    still: 1,
+    lift: "matrix(0.975, 0, 0, 0.975, 0, 0)",
+  });
+  // Let go outside the card, so it does not open.
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+});
+
+test("with reduced motion a hovered card gets a still edge", async ({ page }) => {
+  await mockBackend(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+  const box = (await card.boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + 60);
+  await page.mouse.move(box.x + 90, box.y + 90);
+  await waitForFiniteAnimations(page);
+  expect(await aurora(card)).toEqual({ lift: "none", still: 1, moving: 0, light: "none" });
+  await expect(card.locator(".aurora-halo")).toHaveCSS("transition-duration", "0.1s");
+});
+
 test("tabs and cards are reachable by keyboard", async ({ page }) => {
   await mockBackend(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -296,7 +397,7 @@ for (const width of [375, 1440]) {
         await expect(page.getByRole("link", { name: /Upcoming board games/ })).toBeVisible();
         await expect(createPrompt).toBeVisible();
         await expect(
-          page.getByRole("link", { name: "Create activity", exact: true }),
+          page.getByRole("main").getByRole("link", { name: "Create activity", exact: true }),
         ).toHaveAttribute("href", "/create");
       } else {
         await expect(createPrompt).toBeHidden();

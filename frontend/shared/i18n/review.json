@@ -1,5 +1,5 @@
 {
-  "_comment": "Keys awaiting human review, as namespace:key. ms_email lists the machine-drafted ms strings of the notification emails (backend/src/gatherx/modules/notifications/templates.py), as kind.part. ms is all machine-drafted; remove a key once a reviewer approves it (T-W7.04). zh-CN is checked by the owner on /dev/ui.",
+  "_comment": "Keys awaiting human review, as namespace:key. ms_email lists the machine-drafted ms strings of the notification emails (backend/src/gatherx/modules/notifications/templates.py), as kind.part. ms is all machine-drafted; remove a key once a reviewer approves it (T-W7.04). zh-CN lists only the text added or changed since 2026-12-24; the owner checks it on /dev/ui.",
   "ms": [
     "activity:about",
     "activity:bar.accept",
@@ -623,6 +623,7 @@
     "nav:calendar",
     "nav:chat",
     "nav:create",
+    "nav:createActivity",
     "nav:explore",
     "nav:forYou",
     "nav:history",
@@ -913,6 +914,10 @@
     "activity:rsvp.mine",
     "activity:rsvp.mineLoading",
     "activity:rsvp.mineEmpty"
+  ],
+  "zh-CN": [
+    "activity:levelPicker.activity",
+    "nav:createActivity"
   ],
   "ms_email": [
     "activity_cancelled.body",

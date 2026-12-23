@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./aurora.css";
 
 /* Dark mode follows the `.dark` class on <html> (src/lib/theme.ts), not the media query. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -200,7 +201,7 @@
     var(--duration-hover), var(--duration-release);
   transition-timing-function: var(--ease-enter);
   &:active:not(:disabled, [aria-disabled="true"]) {
-    transform: scale(0.97);
+    transform: scale(var(--press-scale, 0.97));
     transition-duration:
       var(--duration-hover), var(--duration-hover), var(--duration-hover), var(--duration-hover),
       var(--duration-hover), var(--duration-press);
@@ -213,25 +214,17 @@
 }
 
 /*
- * The placeholder's star cluster (ui-spec 7.2), in the card's `--level`: a faint haze along the
- * cluster, and the light at its centre. The light is full under the 28 px category icon.
+ * The light at the centre of the placeholder's star cluster (ui-spec 7.2), in the card's `--level`.
+ * It is full under the 28 px category icon.
  */
-@utility cluster-haze {
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--level) 44%, transparent),
-    color-mix(in srgb, var(--level) 16%, transparent) 50%,
-    transparent
-  );
-}
 @utility cluster-light {
-  background: radial-gradient(
-    closest-side,
+  background-image: radial-gradient(
+    circle at var(--light-x) var(--light-y),
     var(--level) 19px,
     color-mix(in srgb, var(--level) 60%, transparent) 26px,
     color-mix(in srgb, var(--level) 26%, transparent) 38px,
-    color-mix(in srgb, var(--level) 9%, transparent) 58%,
-    transparent
+    color-mix(in srgb, var(--level) 9%, transparent) 52px,
+    transparent 84px
   );
 }
 

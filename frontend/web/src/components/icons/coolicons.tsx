@@ -10,7 +10,15 @@ export type DuotoneIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 function duotone(name: string, line: string, tone?: string): DuotoneIcon {
   const Icon: DuotoneIcon = (props) => (
-    <svg width={24} height={24} viewBox="0 0 24 24" fill="none" data-icon={name} {...props}>
+    <svg
+      width={24}
+      height={24}
+      viewBox="0 0 24 24"
+      fill="none"
+      overflow="visible"
+      data-icon={name}
+      {...props}
+    >
       {tone && <path d={tone} fill="currentColor" fillOpacity={0.2} />}
       <path
         d={line}

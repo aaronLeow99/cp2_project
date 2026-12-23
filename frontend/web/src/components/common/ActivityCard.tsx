@@ -5,6 +5,7 @@ import type { Schemas } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { formatPrice } from "../../lib/format";
 import { useAppTranslation } from "../../lib/i18n";
+import { lightCard } from "../../lib/pointer-light";
 import { starDust } from "../../lib/stars";
 import { formatDay, formatTime } from "../../lib/time";
 import { Skeleton } from "../ui/skeleton";
@@ -52,47 +53,52 @@ export function ActivityCardFace({
   return (
     <div
       className={cn(
-        "relative flex h-full flex-col overflow-hidden rounded-[inherit] bg-surface text-left",
+        "relative flex h-full flex-col overflow-hidden rounded-[calc(var(--radius-lg)-1px)] bg-surface text-left",
         LEVELS[level].scope,
       )}
     >
-      <div className="relative aspect-video shrink-0 border-b-2 border-(--level)">
-        <ActivityPlaceholder seed={seed} icon={icon} />
-        {tag && (
-          <div className="absolute top-2 right-2 rounded-full border border-border bg-surface px-2.5 py-0.5 text-2xs font-semibold text-text">
-            {tag}
+      {/* A card off the screen is not painted, which keeps the hover light smooth on a long page. The
+          browser rounds such a box down to whole pixels, so it is one wider than the card. */}
+      <div className="-mr-px flex flex-1 flex-col [contain-intrinsic-size:auto_330px] [content-visibility:auto]">
+        <div className="relative aspect-video shrink-0 border-b-2 border-(--level)">
+          <ActivityPlaceholder seed={seed} icon={icon} />
+          {tag && (
+            <div className="absolute top-2 right-2 rounded-full border border-border bg-surface px-2.5 py-0.5 text-2xs font-semibold text-text">
+              {tag}
+            </div>
+          )}
+        </div>
+        <div className="relative flex flex-1 flex-col gap-2 p-3 sm:p-4">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            fill="none"
+            strokeLinecap="round"
+            className="pointer-events-none absolute inset-0 size-full overflow-visible stroke-(--level)"
+            strokeOpacity={0.06}
+          >
+            <path d={dust.fine} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+            <path d={dust.coarse} strokeWidth={3} vectorEffect="non-scaling-stroke" />
+          </svg>
+          <div className="relative flex items-center gap-2 text-2xs font-semibold text-text-muted">
+            {createElement(categoryIcon(icon), {
+              "aria-hidden": true,
+              className: "size-5 shrink-0",
+            })}
+            <div className="min-w-0 wrap-break-word">{category}</div>
           </div>
-        )}
-      </div>
-      <div className="relative flex flex-1 flex-col gap-2 p-3 sm:p-4">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          fill="none"
-          strokeLinecap="round"
-          className="pointer-events-none absolute inset-0 size-full stroke-(--level) opacity-6"
-        >
-          <path d={dust.fine} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-          <path d={dust.coarse} strokeWidth={3} vectorEffect="non-scaling-stroke" />
-        </svg>
-        <div className="relative flex items-center gap-2 text-2xs font-semibold text-text-muted">
-          {createElement(categoryIcon(icon), {
-            "aria-hidden": true,
-            className: "size-5 shrink-0",
-          })}
-          <div className="min-w-0 wrap-break-word">{category}</div>
-        </div>
-        <div className="relative flex flex-col gap-1">
-          <div className="text-xs text-text-muted tabular-nums">{when}</div>
-          <h3 className="line-clamp-2 text-base leading-snug font-semibold wrap-break-word text-text sm:text-lg">
-            {title}
-          </h3>
-          <div className="text-xs wrap-break-word text-text-muted tabular-nums">{place}</div>
-        </div>
-        <div className="relative mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-1">
-          <LevelBadge level={level} />
-          <div className="text-xs font-semibold text-text tabular-nums">{seats}</div>
+          <div className="relative flex flex-col gap-1">
+            <div className="text-xs text-text-muted tabular-nums">{when}</div>
+            <h3 className="line-clamp-2 text-base leading-snug font-semibold wrap-break-word text-text sm:text-lg">
+              {title}
+            </h3>
+            <div className="text-xs wrap-break-word text-text-muted tabular-nums">{place}</div>
+          </div>
+          <div className="relative mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-1">
+            <LevelBadge level={level} />
+            <div className="text-xs font-semibold text-text tabular-nums">{seats}</div>
+          </div>
         </div>
       </div>
     </div>
@@ -104,7 +110,7 @@ export function ActivityCardFace({
  * visible text, in reading order (WCAG 2.5.3). `onOpen` runs when the link is activated (For You
  * records the click). `state` is the link's history state (where the page was opened from, for join
  * attribution). `tag` marks an activity the viewer hosts or has joined (Explore). Never the address,
- * a participant or an avatar (INV-20).
+ * a participant or an avatar (INV-20). Hover, focus and press light its edge (styles/aurora.css).
  */
 export function ActivityCard({
   activity,
@@ -141,22 +147,29 @@ export function ActivityCard({
       to={`/a/${activity.public_slug}`}
       state={state}
       onClick={onOpen}
+      onPointerEnter={lightCard}
       className={cn(
-        "block h-full rounded-lg border border-border focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
+        "aurora-card block h-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
         className,
       )}
     >
-      <ActivityCardFace
-        seed={activity.id}
-        level={activity.level}
-        icon={category?.icon}
-        category={categoryName}
-        when={`${formatDay(activity.starts_at, locale)} · ${formatTime(activity.starts_at, locale)}`}
-        title={activity.title}
-        place={[areaName, price].filter(Boolean).join(" · ")}
-        seats={seats}
-        tag={tag && t(`home:card.${tag}`)}
-      />
+      <div className="aurora-lift">
+        <span aria-hidden="true" className="aurora-halo" />
+        <span aria-hidden="true" className="aurora-near">
+          <span data-light />
+        </span>
+        <ActivityCardFace
+          seed={activity.id}
+          level={activity.level}
+          icon={category?.icon}
+          category={categoryName}
+          when={`${formatDay(activity.starts_at, locale)} · ${formatTime(activity.starts_at, locale)}`}
+          title={activity.title}
+          place={[areaName, price].filter(Boolean).join(" · ")}
+          seats={seats}
+          tag={tag && t(`home:card.${tag}`)}
+        />
+      </div>
     </Link>
   );
 }

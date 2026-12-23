@@ -60,10 +60,13 @@ export function starCluster(seed: string): StarCluster {
   const [cos, sin] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
   const layers: [number, number][][] = MAGNITUDES.map(() => []);
   const golden: [number, number][] = [];
-  const place = (px: number, py: number) => {
-    if (px < 0 || py < 0 || px > CLUSTER_WIDTH || py > CLUSTER_HEIGHT) return;
+  /** Stars outside the picture, or on the central light where the icon stands, are left out. */
+  const place = (px: number, py: number, gold = false) => {
     const bright = random();
-    layers[bright < 0.62 ? 0 : bright < 0.86 ? 1 : bright < 0.97 ? 2 : 3].push([px, py]);
+    if (px < 2 || py < 2 || px > CLUSTER_WIDTH - 2 || py > CLUSTER_HEIGHT - 2) return;
+    if (Math.hypot(px - x * CLUSTER_WIDTH, py - y * CLUSTER_HEIGHT) < 26) return;
+    if (gold) golden.push([px, py]);
+    else layers[bright < 0.62 ? 0 : bright < 0.86 ? 1 : bright < 0.97 ? 2 : 3].push([px, py]);
   };
   for (let i = 0; i < 90; i++) place(random() * CLUSTER_WIDTH, random() * CLUSTER_HEIGHT);
   const members = 150 + Math.round(random() * 110);
@@ -72,8 +75,7 @@ export function starCluster(seed: string): StarCluster {
     const across = spread(random) * size * flat;
     const px = x * CLUSTER_WIDTH + along * cos - across * sin;
     const py = y * CLUSTER_HEIGHT + along * sin + across * cos;
-    if (i % 6 === 0) golden.push([px, py]);
-    else place(px, py);
+    place(px, py, i % 6 === 0);
   }
   // Two bright stars on opposite sides, clear of the central light and its icon.
   const turn = random() * Math.PI;

@@ -134,6 +134,40 @@ for (const { width, shape, navWidth } of SHAPES) {
   }
 }
 
+for (const { width, shape } of SHAPES.slice(1)) {
+  test(`the selection line of the ${shape} slides to the open page, and an item lights on hover`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    const line = nav.locator("[data-selection-line]");
+    const middle = async (locator: typeof line) => {
+      const box = (await locator.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    const forYou = nav.getByRole("link", { name: "For You" });
+    const explore = nav.getByRole("link", { name: "Explore" });
+    await expect
+      .poll(async () => Math.abs((await middle(line)) - (await middle(forYou))))
+      .toBeLessThan(1);
+    const light = (part: "::before" | "::after") =>
+      explore.evaluate((link, name) => getComputedStyle(link, name).opacity, part);
+    expect(await light("::before")).toBe("0");
+    await explore.hover();
+    await expect.poll(() => light("::before")).toBe("1");
+    await expect.poll(() => light("::after")).toBe("1");
+    await explore.click();
+    await expect(explore).toHaveAttribute("aria-current", "page");
+    await expect
+      .poll(async () => Math.abs((await middle(line)) - (await middle(explore))))
+      .toBeLessThan(1);
+    await expect(line).toHaveCSS("transition-duration", "0.25s, 0.15s");
+    // The line marks the page, so its dot steps back.
+    await expect.poll(() => light("::after")).toBe("0");
+  });
+}
+
 for (const scheme of ["light", "dark"] as const) {
   test(`account menu and drawer have no axe violations in ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });

@@ -53,9 +53,24 @@ function block(selector: RegExp, base: Record<string, string> = {}): Record<stri
     const rgb = [1, 3, 5].map((i) => parseInt(values[gold].slice(i, i + 2), 16));
     values[`surface+${gold}-dust`] = over(rgb, 0.06, values.surface);
   }
+  // The aurora's lights, each a share of the theme's own teal or violet (ui-spec 3.7).
+  const lights = [
+    ...body.matchAll(
+      /--(aurora-[\w-]+):\s*color-mix\(in srgb, var\(--(\w+)\) (\d+)%, transparent\);/g,
+    ),
+  ].map(([, name, hue, share]) => ({
+    name,
+    rgb: [1, 3, 5].map((i) => parseInt(values[hue].slice(i, i + 2), 16)),
+    alpha: Number(share) / 100,
+  }));
+  // On the page, around a card or a button.
+  for (const { name, rgb, alpha } of lights) values[name] = over(rgb, alpha, values.bg);
   for (const fill of translucent.filter(({ name }) => FILLS.includes(name))) {
     for (const base of [...SOLIDS, ...GLASSES]) {
       values[`${base}+${fill.name}`] = over(fill.rgb, fill.alpha, values[base]);
+      for (const { name, rgb, alpha } of lights.filter((light) => light.name.includes("-side-"))) {
+        values[`${base}+${fill.name}+${name}`] = over(rgb, alpha, values[`${base}+${fill.name}`]);
+      }
     }
   }
   return values;
@@ -153,6 +168,25 @@ const PAIRS: [string, string, number][] = [
     ["text", `surface+${gold}-dust`, 4.5],
     ["text-muted", `surface+${gold}-dust`, 4.5],
   ]),
+  // A hovered, pressed or selected sidebar item with its aurora: the label, the 4 px dot and both
+  // ends of the selection line.
+  ...GLASSES.flatMap((glass) =>
+    FILLS.flatMap((fill) =>
+      ["aurora-side-teal", "aurora-side-violet"].flatMap((light): [string, string, number][] => [
+        ["text", `${glass}+${fill}+${light}`, 4.5],
+        ["teal", `${glass}+${fill}+${light}`, 3],
+      ]),
+    ),
+  ),
+  ...GLASSES.flatMap((glass): [string, string, number][] => [
+    ["violet", `${glass}+glass-fill-selected`, 3],
+  ]),
+  // The edge that replaces a card's outline on focus and with reduced motion, at both ends, and the
+  // light around a hovered card at the pointer. Card text stays on its own surface.
+  ["teal", "bg", 3],
+  ["violet", "bg", 3],
+  ["aurora-near-teal", "bg", 2],
+  ["aurora-near-violet", "bg", 1.3],
   // The placeholder's stars are drawn, not read, but must be there in both themes.
   ["sky-star", "sky", 7],
   // The radar's line and dots on the chart card.
@@ -202,7 +236,7 @@ describe("neutral palette (D-14, D-32)", () => {
     "%s: only status colours, teal, violet and the level golds carry hue",
     (_theme, values) => {
       const hued = Object.entries(values)
-        .filter(([name]) => !HUED.test(name) && !name.endsWith("-dust"))
+        .filter(([name]) => !HUED.test(name) && !/-dust$|aurora-/.test(name))
         .map(([name, hex]) => ({ name, hex, ...oklab(hex) }))
         .filter(({ a, b }) => Math.hypot(a, b) > MAX_CHROMA || b < -MAX_BLUE)
         .map(({ name, hex, a, b }) => `--${name}: ${hex} (a ${a.toFixed(4)}, b ${b.toFixed(4)})`);
@@ -244,7 +278,7 @@ describe("radius classes", () => {
 describe("raw colours in CSS", () => {
   it("finds the CSS files", () => {
     expect(Object.keys(cssFiles)).toEqual(
-      expect.arrayContaining(["./tokens.css", "./globals.css"]),
+      expect.arrayContaining(["./tokens.css", "./globals.css", "./aurora.css"]),
     );
   });
 

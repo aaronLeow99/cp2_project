@@ -29,6 +29,16 @@
   --teal: #0b6e69;
   --violet: #6a3fd6;
 
+  /* The aurora on hover, focus and press (aurora.css, ui-spec 3.7): teal to violet through blue, and
+     its softer lights. Each theme mixes its own teal and violet. */
+  --aurora: linear-gradient(in oklch 115deg, var(--teal), var(--violet));
+  --aurora-teal: color-mix(in srgb, var(--teal) 34%, transparent);
+  --aurora-violet: color-mix(in srgb, var(--violet) 34%, transparent);
+  --aurora-near-teal: color-mix(in srgb, var(--teal) 62%, transparent);
+  --aurora-near-violet: color-mix(in srgb, var(--violet) 42%, transparent);
+  --aurora-side-teal: color-mix(in srgb, var(--teal) 20%, transparent);
+  --aurora-side-violet: color-mix(in srgb, var(--violet) 12%, transparent);
+
   /* The activity's level and nothing else, the same in both themes (ui-spec 3.1). */
   --level-all: #f3e7c4;
   --level-beginner: #ffe98a;
@@ -127,6 +137,13 @@
   --danger-hover: #ff9393;
   --teal: #6fe3d6;
   --violet: #b9a3ff;
+  --aurora: linear-gradient(in oklch 115deg, var(--teal), var(--violet));
+  --aurora-teal: color-mix(in srgb, var(--teal) 45%, transparent);
+  --aurora-violet: color-mix(in srgb, var(--violet) 50%, transparent);
+  --aurora-near-teal: color-mix(in srgb, var(--teal) 90%, transparent);
+  --aurora-near-violet: color-mix(in srgb, var(--violet) 55%, transparent);
+  --aurora-side-teal: color-mix(in srgb, var(--teal) 26%, transparent);
+  --aurora-side-violet: color-mix(in srgb, var(--violet) 14%, transparent);
 
   --sky: #050505;
   --sky-star: #f4f3ee;
