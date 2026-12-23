@@ -23,11 +23,30 @@ export type RsvpRequest = RsvpAction | { action: "join"; level: RsvpLevel | null
 type Activity = Pick<Schemas["ActivityView"], "id" | "version">;
 type Rsvp = Pick<Schemas["ViewerRsvp"], "id" | "version">;
 
-/** The statuses that hold a place or a queue position. */
-const ACTIVE = new Set<RsvpView["status"]>(["confirmed", "offered", "waitlisted"]);
-
 /** Every cached query a join, accept or leave can change: activities, lists and RSVPs. */
 const AFFECTED = [["activity"], ["activities"], ["rsvps"]] as const;
+
+/** An offer the viewer can still accept: offered, and its deadline not passed on this clock. */
+function openOffer(rsvp: RsvpView) {
+  return (
+    rsvp.status === "offered" &&
+    rsvp.offer_expires_at !== null &&
+    Date.parse(rsvp.offer_expires_at) > Date.now()
+  );
+}
+
+/**
+ * What the server holds now, said as the action's outcome (owner, 2026-12-23). A join stands as
+ * confirmed, waitlisted or an open offer; an accept only as confirmed. An offer past its deadline
+ * is no place, even before the server has expired it. Anything else, or no RSVP, is "not in".
+ */
+export function heldPlace(action: "join" | "accept", rsvp: RsvpView | null): RsvpView {
+  if (rsvp?.status === "confirmed") return rsvp;
+  if (rsvp && action === "join" && (rsvp.status === "waitlisted" || openOffer(rsvp))) return rsvp;
+  if (rsvp?.status === "waitlisted") throw new RsvpFailure("errors:rsvp.stillWaitlisted");
+  if (rsvp && openOffer(rsvp)) throw new RsvpFailure("errors:rsvp.offerOpen");
+  throw new RsvpFailure("errors:rsvp.notIn");
+}
 
 /**
  * Join, accept and leave for one activity page (T-W3.02). Never optimistic: the page shows the
@@ -40,8 +59,8 @@ const AFFECTED = [["activity"], ["activities"], ["rsvps"]] as const;
  *   shows the real place and level (Change level changes it); only the viewer's next press
  *   starts a new attempt, whose key is kept until a clear answer (owner, 2026-12-23).
  * - A retry with a kept key that succeeds may replay an old answer (the viewer may have left
- *   since in another tab), so the viewer's own RSVP is read before saying anything: not in
- *   (cancelled or none) says so, and a failed read asks to check the page (owner, 2026-12-23).
+ *   since in another tab), so the viewer's own RSVP is read before saying anything, and the
+ *   answer is what it holds now (`heldPlace`); a failed read asks to check (owner, 2026-12-23).
  * - Afterwards, success or not, the activity, the lists and the viewer's RSVPs are refetched.
  */
 export function useRsvpAction(
@@ -74,15 +93,16 @@ export function useRsvpAction(
       if (seen) throw new RsvpFailure("errors:rsvp.retryChanged", cause.code);
       throw cause;
     }
-    if (!retry) return result;
-    let current: RsvpView | null;
+    if (!retry) return heldPlace(action, result);
+    return heldPlace(action, await readPlace());
+  };
+
+  const readPlace = async (code?: string) => {
     try {
-      current = await readOwnRsvp(activity.id);
+      return await readOwnRsvp(activity.id);
     } catch {
-      throw new RsvpFailure("errors:rsvp.checkPlace");
+      throw new RsvpFailure("errors:rsvp.checkPlace", code);
     }
-    if (!current || !ACTIVE.has(current.status)) throw new RsvpFailure("errors:rsvp.notIn");
-    return current;
   };
 
   /** Refetches everything an action may have changed (also used when an offer runs out). */

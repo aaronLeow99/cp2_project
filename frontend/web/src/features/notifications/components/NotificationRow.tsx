@@ -7,13 +7,20 @@ import { Button } from "../../../components/ui/button";
 import { notify } from "../../../components/ui/toast";
 import { cn } from "../../../lib/cn";
 import { errorKey } from "../../../lib/errors";
-import { useAppTranslation } from "../../../lib/i18n";
+import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
 import { formatDateTime, formatDay, formatTime } from "../../../lib/time";
 import { useSession } from "../../auth/api";
 import { dayKey } from "../../chat/timeline";
 import { useRsvpAction } from "../../rsvp/hooks/useRsvpAction";
 import { openNotification, refreshNotifications, type NotificationItem } from "../api";
 import { kindIcon, useKindLine } from "../kind";
+
+/** Away from the activity page there is no place to check here: say where to look instead. */
+const OFF_PAGE: Partial<Record<TranslationKey, TranslationKey>> = {
+  "errors:rsvp.retryChanged": "errors:rsvp.retryChangedOffPage",
+  "errors:rsvp.checkPlace": "errors:rsvp.checkPlaceOffPage",
+};
+const offPage = (key: TranslationKey) => OFF_PAGE[key] ?? key;
 
 /**
  * Accepts the offer an RSVP holds, through the same endpoint and hook as the activity page's bar.
@@ -47,7 +54,7 @@ export function AcceptOfferButton({
     try {
       await mutation.mutateAsync("accept");
     } catch (cause) {
-      notify("error", t(errorKey(cause, "errors:rsvp.failed")));
+      notify("error", t(offPage(errorKey(cause, "errors:rsvp.failed"))));
       return;
     }
     notify("success", t("notifications:offer.accepted"));

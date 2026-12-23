@@ -51,7 +51,7 @@ export function RsvpPanel({
   onInviteJoined?: () => void;
   /** The `?offer=1` card above has its own Accept: the bar leaves it out (Decline stays). */
   offerCardShown?: boolean;
-  /** The category asks a participant for their own level (CategoryView.asks_level). */
+  /** The category asks a participant for their own level (the activity's `asks_level`). */
   asksLevel?: boolean;
 }) {
   const { t, i18n } = useAppTranslation();
@@ -122,8 +122,13 @@ export function RsvpPanel({
     if (asksLevel) setLevelMode(mode);
     else run("join", done);
   }
+  // What a join holds now: a retried join may find the viewer queued or already offered a spot.
   const joined = (rsvp: RsvpView): TranslationKey =>
-    rsvp.status === "waitlisted" ? "activity:bar.done.waitlisted" : "activity:bar.done.joined";
+    rsvp.status === "waitlisted"
+      ? "activity:bar.done.waitlisted"
+      : rsvp.status === "offered"
+        ? "activity:bar.done.offered"
+        : "activity:bar.done.joined";
   // The host's state stays in the page. Match the phone spacer to the bar as its text wraps.
   const floating = role.kind !== "host";
   const barRef = useRef<HTMLElement>(null);

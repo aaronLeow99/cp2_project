@@ -97,6 +97,7 @@
     "done": {
       "joined": "You're in. See you there.",
       "waitlisted": "You're on the waitlist.",
+      "offered": "A spot opened for you. Accept it to keep it.",
       "accepted": "You're in. See you there.",
       "left": "Your spot has been released.",
       "leftWaitlist": "You left the waitlist.",

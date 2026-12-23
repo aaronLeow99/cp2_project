@@ -97,6 +97,7 @@
     "done": {
       "joined": "你已加入，到时见。",
       "waitlisted": "你已加入候补。",
+      "offered": "你已获得名额，请接受。",
       "accepted": "你已加入，到时见。",
       "left": "你的名额已释放。",
       "leftWaitlist": "已退出候补。",

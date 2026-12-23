@@ -77,6 +77,10 @@
     "retryChanged": "Cubaan anda sebelum ini mungkin sudah berjaya. Semak tempat anda di halaman ini sebelum mencuba lagi.",
     "notIn": "Anda tidak menyertai aktiviti ini sekarang. Sertai semula jika mahu.",
     "checkPlace": "Permintaan anda diterima, tetapi tempat anda tidak dapat disemak. Semak halaman ini sebelum mencuba lagi.",
+    "stillWaitlisted": "Anda masih dalam senarai menunggu.",
+    "offerOpen": "Satu tempat disimpan untuk anda. Terima untuk mengekalkannya.",
+    "retryChangedOffPage": "Cubaan anda sebelum ini mungkin sudah berjaya. Buka halaman aktiviti untuk menyemak tempat anda sebelum mencuba lagi.",
+    "checkPlaceOffPage": "Permintaan anda diterima, tetapi tempat anda tidak dapat disemak. Buka halaman aktiviti untuk menyemaknya sebelum mencuba lagi.",
     "failed": "Ada masalah. Cuba lagi."
   },
   "explore": {

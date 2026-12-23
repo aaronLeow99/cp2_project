@@ -77,6 +77,10 @@
     "retryChanged": "Your earlier try may have gone through. Check your place on this page before trying again.",
     "notIn": "You're not in this activity right now. Join again if you want to.",
     "checkPlace": "Your request went through, but your place could not be checked. Check this page before trying again.",
+    "stillWaitlisted": "You're still on the waitlist.",
+    "offerOpen": "A spot is held for you. Accept it to keep it.",
+    "retryChangedOffPage": "Your earlier try may have gone through. Open the activity page to check your place before trying again.",
+    "checkPlaceOffPage": "Your request went through, but your place could not be checked. Open the activity page to check it before trying again.",
     "failed": "Something went wrong. Try again."
   },
   "explore": {

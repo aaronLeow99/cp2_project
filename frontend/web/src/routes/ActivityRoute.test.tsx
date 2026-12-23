@@ -473,14 +473,18 @@ const lost = { status: 0, body: null };
  * The viewer's own RSVPs for the activity, as `GET /users/me/rsvps?activity_id=` answers; the
  * requests are recorded.
  */
-function ownRsvps(statuses: string[], status = 200) {
+function ownRsvps(statuses: (string | Record<string, unknown>)[], status = 200) {
   const asked: URL[] = [];
   server.use(
     http.get("*/api/v1/users/me/rsvps", ({ request }) => {
       asked.push(new URL(request.url));
       return status === 200
         ? HttpResponse.json({
-            items: statuses.map((rsvpStatus) => ({ ...booked(rsvpStatus).body })),
+            items: statuses.map((item) =>
+              typeof item === "string"
+                ? { ...booked(item).body }
+                : { ...booked("confirmed").body, ...item },
+            ),
             next_cursor: null,
           })
         : HttpResponse.json({ error: { code: "UNAVAILABLE" } }, { status });
@@ -696,6 +700,72 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
   });
 
+  it("a retried join that was queued and is now offered says so and shows Accept", async () => {
+    // The first join queued the viewer but its answer was lost; a spot then opened for them.
+    // The retry replays the old waitlist answer: the page says what the server holds now.
+    const user = userEvent.setup();
+    backend();
+    const until = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    ownRsvps([{ status: "offered", offer_expires_at: until }]);
+    const sent = rsvpBackend([lost, booked("waitlisted")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", "Something went wrong. Try again.");
+    server.use(
+      http.get("*/api/v1/activities/:reference", () =>
+        HttpResponse.json({
+          asks_level: false,
+          ...activity({
+            member: true,
+            viewer: viewer("offered", ["accept_offer", "decline_offer"], "offered", {
+              offer_expires_at: until,
+            }),
+          }),
+        }),
+      ),
+    );
+    await user.click(join);
+    await toast("status", "A spot opened for you. Accept it to keep it.");
+    expect(screen.queryByText("You're on the waitlist.")).not.toBeInTheDocument();
+    expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Accept spot" })).toBeInTheDocument();
+    expect(sent.map((request) => request.key)).toEqual([sent[0]?.key, sent[0]?.key]);
+  });
+
+  it("a retried join whose offer has run out, not yet expired by the server, says not in", async () => {
+    const user = userEvent.setup();
+    backend();
+    ownRsvps([
+      { status: "offered", offer_expires_at: new Date(Date.now() - 60_000).toISOString() },
+    ]);
+    rsvpBackend([lost, booked("waitlisted")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(join);
+    await toast("alert", "You're not in this activity right now. Join again if you want to.");
+    expect(screen.queryByText(/spot opened/)).not.toBeInTheDocument();
+    expect(screen.queryByText("You're on the waitlist.")).not.toBeInTheDocument();
+  });
+
+  it("a retried join that is still queued says the waitlist", async () => {
+    const user = userEvent.setup();
+    backend();
+    ownRsvps(["waitlisted"]);
+    rsvpBackend([lost, booked("waitlisted")]);
+    renderPage();
+
+    const join = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(join);
+    await toast("alert", "Something went wrong. Try again.");
+    await user.click(join);
+    await toast("status", "You're on the waitlist.");
+  });
+
   it("keeps a new attempt's key until a clear answer, even through more lost answers", async () => {
     const user = userEvent.setup();
     backend();
@@ -844,6 +914,42 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
     expect(sent.map((request) => request.key)).toEqual([sent[0]?.key, sent[0]?.key]);
   });
+
+  it.each([
+    ["waitlisted", null, "You're still on the waitlist."],
+    ["offered", 2 * 3_600_000, "A spot is held for you. Accept it to keep it."],
+    ["offered", -60_000, "You're not in this activity right now. Join again if you want to."],
+  ])(
+    "a retried accept counts only a confirmed place: %s says what is held now",
+    async (status, expiresIn, text) => {
+      const user = userEvent.setup();
+      const until = new Date(Date.now() + 2 * 3_600_000).toISOString();
+      backend({
+        body: activity({
+          member: true,
+          viewer: viewer("offered", ["accept_offer", "decline_offer"], "offered", {
+            offer_expires_at: until,
+          }),
+        }),
+      });
+      ownRsvps([
+        {
+          status,
+          offer_expires_at:
+            expiresIn === null ? null : new Date(Date.now() + expiresIn).toISOString(),
+        },
+      ]);
+      rsvpBackend([lost, { status: 200, body: { ...booked("confirmed").body } }]);
+      renderPage();
+
+      const accept = await screen.findByRole("button", { name: "Accept spot" });
+      await user.click(accept);
+      await toast("alert", "Something went wrong. Try again.");
+      await user.click(accept);
+      await toast("alert", text);
+      expect(screen.queryByText("You're in. See you there.")).not.toBeInTheDocument();
+    },
+  );
 
   it("says when an offer runs out, hides its buttons and refetches", async () => {
     // Long enough for the page to load under a busy test run, short enough to wait for.
