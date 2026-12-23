@@ -22,8 +22,13 @@
     position: absolute;
     z-index: -1;
     pointer-events: none;
+    /* Not there at all on a resting card: an unseen light on every card slows the one that is lit.
+       `display` waits for the fade out; without that support the light just switches. */
+    display: none;
     opacity: 0;
-    transition: opacity 200ms var(--ease-enter);
+    transition:
+      opacity 200ms var(--ease-enter),
+      display 200ms allow-discrete;
   }
   /* The still light: the edge and a soft glow around the whole card, for focus, a press and reduced
      motion. Hover uses the moving light alone; showing both at once costs frames on a slow machine. */
@@ -67,8 +72,9 @@
   }
   .aurora-near > [data-light] {
     position: absolute;
-    top: -280px;
-    left: -280px;
+    /* Centred on the card's own corner, 24 px inside: pointer-light.ts moves it from there. */
+    top: calc(24px - 280px);
+    left: calc(24px - 280px);
     width: 560px;
     height: 560px;
     background: radial-gradient(
@@ -84,7 +90,11 @@
       transform: translateY(-4px);
     }
     .aurora-card:hover .aurora-near {
+      display: block;
       opacity: 1;
+      @starting-style {
+        opacity: 0;
+      }
     }
     /* Its own layer while it moves; without one the browser rebuilds every layer on each frame. */
     .aurora-card:hover [data-light] {
@@ -93,7 +103,11 @@
   }
   .aurora-card:focus-visible .aurora-halo,
   .aurora-card:active .aurora-halo {
+    display: block;
     opacity: 1;
+    @starting-style {
+      opacity: 0;
+    }
   }
   .aurora-card:active .aurora-lift {
     transform: scale(0.975);
@@ -126,14 +140,20 @@
     .aurora-card:active .aurora-lift {
       transform: none;
     }
-    .aurora-near {
+    .aurora-card:hover .aurora-near {
       display: none;
     }
     .aurora-card:hover .aurora-halo {
+      display: block;
       opacity: 1;
+      @starting-style {
+        opacity: 0;
+      }
     }
     .aurora-halo {
-      transition: opacity 100ms linear !important;
+      transition:
+        opacity 100ms linear,
+        display 100ms allow-discrete !important;
     }
   }
 }

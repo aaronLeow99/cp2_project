@@ -30,9 +30,7 @@ describe("lightCard", () => {
     );
     const card = screen.getByTestId("card");
     const light = screen.getByTestId("light");
-    vi.spyOn(light.parentElement!, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(100, 200, 300, 300),
-    );
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 200, 300, 300));
     const at = (clientX: number, clientY: number, pointerType = "mouse") => ({
       clientX,
       clientY,
@@ -53,7 +51,7 @@ describe("lightCard", () => {
     runFrame();
     expect(light.style.transform).toBe("translate(70px, 50px)");
     // The card is measured on entry only, so moving never makes the browser lay out the page.
-    expect(light.parentElement!.getBoundingClientRect).toHaveBeenCalledTimes(1);
+    expect(card.getBoundingClientRect).toHaveBeenCalledTimes(1);
     expect(commits).toHaveBeenCalledTimes(1);
   });
 

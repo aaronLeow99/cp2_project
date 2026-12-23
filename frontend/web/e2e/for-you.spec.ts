@@ -282,7 +282,7 @@ test("with reduced motion a hovered card gets a still edge and the sky holds sti
   await page.mouse.move(box.x + 90, box.y + 90);
   await waitForFiniteAnimations(page);
   expect(await aurora(card)).toEqual({ lift: "none", still: 1, moving: 0, light: "none" });
-  await expect(card.locator(".aurora-halo")).toHaveCSS("transition-duration", "0.1s");
+  await expect(card.locator(".aurora-halo")).toHaveCSS("transition-duration", "0.1s, 0.1s");
   const canvas = page.locator("[data-star-field] canvas");
   await expect(canvas).toHaveAttribute("data-drawn", "");
   await expect(canvas).toHaveCSS("animation-name", "none");

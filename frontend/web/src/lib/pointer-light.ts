@@ -12,8 +12,8 @@ export function lightCard(event: ReactPointerEvent<HTMLElement>): void {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const card = event.currentTarget;
   const light = card.querySelector<HTMLElement>("[data-light]");
-  const box = light?.parentElement?.getBoundingClientRect();
-  if (!light || !box) return;
+  if (!light) return;
+  const box = card.getBoundingClientRect();
   // Page coordinates, so scrolling under a still mouse does not throw the light off.
   const left = box.left + event.pageX - event.clientX;
   const top = box.top + event.pageY - event.clientY;
