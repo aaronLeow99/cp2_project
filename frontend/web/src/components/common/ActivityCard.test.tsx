@@ -79,7 +79,7 @@ describe("ActivityCard", () => {
     expect(link).toHaveAttribute("href", "/a/Ab3dE5gH7j");
     const card = within(link);
     expect(card.getByText("Sports")).toBeInTheDocument();
-    expect(link.querySelector("svg.lucide-trophy")).not.toBeNull();
+    expect(link.querySelector("svg[data-icon='trophy']")).not.toBeNull();
     expect(card.getByText("RM 12")).toBeInTheDocument();
     expect(card.getByText("6/8 joined")).toBeInTheDocument();
     expect(card.getByText("20:00")).toBeInTheDocument();

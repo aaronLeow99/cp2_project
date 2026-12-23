@@ -1,6 +1,13 @@
 import { Slot, Slottable } from "@radix-ui/react-slot";
-import { ChevronRight, type LucideIcon } from "lucide-react";
-import { Children, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import {
+  Children,
+  type ComponentProps,
+  type ComponentType,
+  type MouseEvent,
+  type ReactNode,
+  type SVGProps,
+} from "react";
 import { cn } from "../../lib/cn";
 
 /*
@@ -37,7 +44,8 @@ const ROW = cn(
 );
 
 type ListRowProps = Omit<ComponentProps<"button">, "children"> & {
-  icon: LucideIcon;
+  /** A lucide icon, or a duotone one for a page of the navigation (ui-spec 3.5). */
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
   label: ReactNode;
   /** Secondary value at the end of the row, for example a count or "Coming soon". */
   value?: ReactNode;

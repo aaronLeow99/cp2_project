@@ -1,20 +1,19 @@
-import {
-  Bell,
-  CalendarCheck,
-  CalendarDays,
-  Compass,
-  History,
-  House,
-  LogOut,
-  MessageCircle,
-  Plus,
-  Settings,
-  User,
-  type LucideIcon,
-} from "lucide-react";
+import { CalendarCheck, LogOut } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useMatch, useNavigate } from "react-router";
+import {
+  BellIcon,
+  CalendarIcon,
+  ChatIcon,
+  CompassIcon,
+  HistoryIcon,
+  HouseIcon,
+  PlusIcon,
+  SettingsIcon,
+  UserIcon,
+  type DuotoneIcon,
+} from "../../components/icons/coolicons";
 import { Avatar } from "../../components/ui/avatar";
 import {
   DropdownMenu,
@@ -67,23 +66,23 @@ type NavKey =
   | "settings";
 
 /** `prefix`: also current on the pages below it (`/settings/appearance`). */
-type NavItem = { key: NavKey; icon: LucideIcon; to?: string; prefix?: boolean };
+type NavItem = { key: NavKey; icon: DuotoneIcon; to?: string; prefix?: boolean };
 
 /** Sidebar and rail order; an item without `to` has no page yet and shows "Coming soon". */
 const NAV: NavItem[] = [
-  { key: "forYou", icon: House, to: "/" },
-  { key: "explore", icon: Compass, to: "/explore" },
-  { key: "notifications", icon: Bell, to: "/notifications" },
-  { key: "chat", icon: MessageCircle, to: "/chat", prefix: true },
-  { key: "history", icon: History, to: "/history" },
-  { key: "calendar", icon: CalendarDays, to: "/calendar" },
-  { key: "profile", icon: User },
-  { key: "settings", icon: Settings, to: "/settings", prefix: true },
+  { key: "forYou", icon: HouseIcon, to: "/" },
+  { key: "explore", icon: CompassIcon, to: "/explore" },
+  { key: "notifications", icon: BellIcon, to: "/notifications" },
+  { key: "chat", icon: ChatIcon, to: "/chat", prefix: true },
+  { key: "history", icon: HistoryIcon, to: "/history" },
+  { key: "calendar", icon: CalendarIcon, to: "/calendar" },
+  { key: "profile", icon: UserIcon },
+  { key: "settings", icon: SettingsIcon, to: "/settings", prefix: true },
 ];
 
 const byKey = (key: NavKey) => NAV.find((item) => item.key === key) as NavItem;
 /** Phone bottom bar: For You, Explore, Create (in the middle), Chat, Notifications. */
-const CREATE = { key: "create", icon: Plus, to: "/create" } satisfies NavItem;
+const CREATE = { key: "create", icon: PlusIcon, to: "/create" } satisfies NavItem;
 const BAR = [byKey("forYou"), byKey("explore"), CREATE, byKey("chat"), byKey("notifications")];
 /** Phone account drawer: the destinations the bottom bar leaves out. */
 const DRAWER = [byKey("profile"), byKey("history"), byKey("calendar"), byKey("settings")];
@@ -139,7 +138,7 @@ function Destination({
             )}
           >
             <span className="relative inline-flex">
-              <Icon aria-hidden="true" strokeWidth={active ? 2.4 : 1.8} />
+              <Icon aria-hidden="true" />
               {dot && (
                 <span
                   aria-hidden="true"
@@ -184,7 +183,7 @@ function Destination({
           className={cn(side ? SIDE_ITEM : BAR_ITEM, "cursor-not-allowed text-text-muted")}
           onClick={() => setHint(true)}
         >
-          <Icon aria-hidden="true" strokeWidth={1.8} />
+          <Icon aria-hidden="true" />
           <span className={side ? SIDE_LABEL : "sr-only"}>{label}</span>{" "}
           <span className="sr-only">{t("common:comingSoon")}</span>
         </button>
@@ -209,7 +208,7 @@ function SidebarCreateButton() {
         "mt-4 size-12 self-center xl:h-12 xl:w-full",
       )}
     >
-      <Plus aria-hidden="true" strokeWidth={2.4} />
+      <PlusIcon aria-hidden="true" />
       <span className={SIDE_LABEL}>{t("nav:create")}</span>
     </NavLink>
   );
@@ -248,7 +247,7 @@ function AccountMenu({ name, email, username, onSignOut, signingOut }: AccountPr
         <DropdownMenuSeparator className="mx-0 my-0" />
         <ListRow
           asChild
-          icon={User}
+          icon={UserIcon}
           label={t("nav:profile")}
           value={username ? undefined : t("common:comingSoon")}
           chevron
