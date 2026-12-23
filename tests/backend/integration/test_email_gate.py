@@ -32,7 +32,7 @@ pytestmark = [
 ORIGIN = "https://gatherx.test"
 ACTIVITIES = "/api/v1/activities"
 PROFILE = "/api/v1/users/me"
-FUTSAL = "498d10d3-df01-4dec-a2bc-2c181696f57c"
+SPORTS = "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"
 START = datetime(2042, 5, 3, 10, tzinfo=UTC)
 
 
@@ -51,7 +51,7 @@ class Accounts:
 
     def draft(self) -> dict[str, object]:
         return {
-            "category_id": FUTSAL,
+            "category_id": SPORTS,
             "title": "Gate test",
             "starts_at": START.isoformat(),
             "ends_at": (START + timedelta(hours=1)).isoformat(),

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
+import type { Profile } from "../src/lib/api";
 
 test.use({ timezoneId: "UTC" });
 
@@ -59,7 +60,7 @@ async function stub(page: Page, staleFirst = true) {
     },
     viewer: { role: "host", actions: ["manage"], join_blocked: null, rsvp: null },
   };
-  const profile = {
+  const profile: Profile = {
     id: USER,
     email: "mei@example.com",
     email_verified: true,
@@ -67,7 +68,6 @@ async function stub(page: Page, staleFirst = true) {
     username: "mei",
     bio: null,
     home_area_id: AREA,
-    roles: ["participant"],
     interests: [],
     home_point: null,
     consents: [],
@@ -87,13 +87,12 @@ async function stub(page: Page, staleFirst = true) {
         items: [
           {
             id: CATEGORY,
-            code: "badminton",
-            name: "Badminton",
-            icon: "feather",
-            cover_color_key: "green",
+            code: "sports",
+            name: "Sports",
+            icon: "trophy",
             is_pilot: true,
             is_outdoor: false,
-            is_team_based: false,
+            asks_level: true,
             sort_order: 0,
           },
         ],

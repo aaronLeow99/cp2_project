@@ -1,12 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Onboarding (T-W1.06) with a mocked backend: sign in -> /onboarding -> the app. The same flow
  * on the real stack (sign up, verify in Mailpit, onboard) is T-W8.07; the backend Mailpit smoke
  * test covers verification until then.
  */
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: true,
@@ -14,7 +15,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: null as string | null,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -41,15 +41,14 @@ const regions = [
   name,
   sort_order: index,
 }));
-const categories = ["futsal", "badminton", "board-games"].map((code, index) => ({
+const categories = ["fitness-wellness", "sports", "tabletop-games"].map((code, index) => ({
   id: `20000000-0000-4000-8000-00000000000${index}`,
   code,
   name: code,
   icon: "circle",
-  cover_color_key: "slate",
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: index,
 }));
 
@@ -100,8 +99,11 @@ test("a new account signs in, onboards and lands where it was heading", async ({
   await page.getByLabel("Username").fill("ada_lovelace");
   await page.getByLabel("State").selectOption("Selangor");
   await page.getByLabel("Area").selectOption("Petaling Jaya");
-  await page.getByRole("checkbox", { name: "Futsal" }).check();
-  await page.getByRole("group", { name: "Your level in Futsal" }).getByText("Casual").click();
+  await page.getByRole("checkbox", { name: "Fitness & Wellness" }).check();
+  await page
+    .getByRole("group", { name: "Your level in Fitness & Wellness" })
+    .getByText("Casual")
+    .click();
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
@@ -120,7 +122,7 @@ test("onboarding works by keyboard", async ({ page }) => {
   await expect(page.getByLabel("Area")).toBeFocused();
   await page.getByLabel("Area").selectOption("Petaling Jaya");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("checkbox", { name: "Futsal" })).toBeFocused();
+  await expect(page.getByRole("checkbox", { name: "Fitness & Wellness" })).toBeFocused();
   await page.keyboard.press("Space");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("radio", { name: "Beginner" })).toBeFocused();
@@ -159,7 +161,7 @@ for (const width of [375, 768, 1440]) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/onboarding");
-      await page.getByRole("checkbox", { name: "Futsal" }).check();
+      await page.getByRole("checkbox", { name: "Fitness & Wellness" }).check();
       await page.getByRole("button", { name: "Continue" }).click();
       await expect(page.getByLabel("Username")).toBeFocused();
       await expect(page.getByText("Choose your level.")).toBeVisible();

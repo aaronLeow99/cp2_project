@@ -3,12 +3,13 @@ import { expect, test, type Page, type Route, type WebSocketRoute } from "@playw
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
+import type { Profile } from "../src/lib/api";
 
 // The activity page (T-W2.06) and its actions (T-W3.02) with a mocked backend (page.route).
 const AREA = "00000000-0000-4000-8000-000000000020";
 const STATE = "00000000-0000-4000-8000-000000000021";
 const VIEWER = "00000000-0000-4000-8000-000000000001";
-const profile = {
+const profile: Profile = {
   id: VIEWER,
   email: "ada@example.com",
   email_verified: true,
@@ -16,7 +17,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: AREA,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -27,13 +27,12 @@ const regions = [
 ];
 const badminton = {
   id: "00000000-0000-4000-8000-000000000031",
-  code: "badminton",
-  name: "badminton",
-  icon: "feather",
-  cover_color_key: "green",
+  code: "sports",
+  name: "sports",
+  icon: "trophy",
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: 1,
 };
 const ADDRESS = "Dewan Komuniti Cheras, Jalan Cheras 9, 56100 Kuala Lumpur";

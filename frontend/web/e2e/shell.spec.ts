@@ -1,13 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 // The signed-in shell with a mocked session (page.route); no backend needed.
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: true,
+  bio: null,
+  home_area_id: null,
+  username: "ada",
   display_name: "Ada Lovelace",
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -98,7 +101,7 @@ for (const { width, shape, navWidth } of SHAPES) {
       }
       if (shape === "sidebar") {
         await expect(
-          panel.getByRole("button", { name: "Ada Lovelace", exact: true }),
+          panel.getByRole("button", { name: "Ada Lovelace @ada", exact: true }),
         ).toBeVisible();
         await expect(panel.getByText(profile.email, { exact: true })).toHaveCount(0);
       }

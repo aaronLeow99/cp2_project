@@ -14,7 +14,6 @@ from gatherx.modules.share.schemas import ShareClickRequest, SharePreview
 router = APIRouter(tags=["share"], responses={422: {"model": ErrorEnvelope}})
 SessionDep = Annotated[Session, Depends(get_session)]
 _HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
-_OG_ART = frozenset(("badminton", "futsal", "board-games"))
 
 
 @router.get("/share/activity/{slug}", response_class=HTMLResponse)
@@ -31,7 +30,8 @@ def share_page(slug: str, session: SessionDep) -> HTMLResponse:
         else "Find your people. Fill the table."
     )
     canonical = f"{origin}/share/activity/{slug}" if data else f"{origin}/"
-    image = data.category_code if data and data.category_code in _OG_ART else "gatherx"
+    # One generic image for every activity until the activity photo banner (owner, 2026-12-23).
+    image = "gatherx"
     robots = '<meta name="robots" content="noindex">' if data is None or data.unlisted else ""
     content = f"""<!doctype html>
 <html lang="en"><head>

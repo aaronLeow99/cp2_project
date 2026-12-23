@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
+import type { Profile } from "../src/lib/api";
 
 test.use({ timezoneId: "UTC" });
 
@@ -33,7 +34,7 @@ const names = {
     settingsSaved: "资料可见性已保存。",
     missing: "找不到用户",
     daily: "查看每日出席次数",
-    badminton: "羽毛球",
+    sports: "体育运动",
   },
   ms: {
     groups: "Kumpulan",
@@ -59,7 +60,7 @@ const names = {
     settingsSaved: "Keterlihatan profil disimpan.",
     missing: "Pengguna tidak ditemui",
     daily: "Lihat kiraan harian",
-    badminton: "Badminton",
+    sports: "Sukan",
   },
 } as const;
 type Locale = keyof typeof names;
@@ -115,7 +116,7 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
         activity_id: "past-doubles",
         title: "Sunday doubles",
         public_slug: "past-doubles",
-        category_id: "badminton",
+        category_id: "sports",
         area_name: "Petaling Jaya",
         starts_at: "2026-12-20T16:00:00Z",
         ends_at: "2026-12-20T16:10:00Z",
@@ -125,11 +126,11 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
     next_cursor: null,
   };
   const categories = [
-    { id: "badminton", code: "badminton", name: "Badminton" },
-    { id: "futsal", code: "futsal", name: "Futsal" },
-    { id: "board", code: "board-games", name: "Board games" },
+    { id: "sports", code: "sports", name: "Sports" },
+    { id: "fitness-wellness", code: "fitness-wellness", name: "Fitness & Wellness" },
+    { id: "board", code: "tabletop-games", name: "Tabletop Games" },
   ];
-  function current() {
+  function current(): Profile {
     return {
       id: viewer,
       username: viewer === "self" ? "amira" : viewer === "member" ? "lina" : "izwan",
@@ -137,7 +138,6 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
       email_verified: true,
       display_name: viewer === "self" ? displayName : viewer === "member" ? "Lina Ng" : "Izwan Lim",
       bio: viewer === "self" ? bio : null,
-      roles: ["participant"],
       interests: [],
       consents: [],
       home_area_id: null,
@@ -272,7 +272,7 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
         if (endpoint.endsWith("/stats")) {
           return reply({
             heatmap: [{ date: "2026-12-21", count: 2 }],
-            categories: [{ category_id: "badminton", count: 2 }],
+            categories: [{ category_id: "sports", count: 2 }],
             show_up_rate:
               viewer === "self" && hasAttendanceRate
                 ? { rate: 43 / 47, attended: 43, no_show: 4 }
@@ -343,8 +343,9 @@ for (const locale of ["zh-CN", "ms"] as const) {
       await expect(page.getByRole("link", { name: /Monday doubles/ })).toBeVisible();
       expect([...assets].some((path) => path.includes("EditProfileDialog"))).toBe(false);
       await take("self");
-      await page.getByRole("tab", { name: copy.stats }).click();
-      await expect(page.getByText(copy.badminton, { exact: true }).last()).toBeVisible();
+      // The charts sit under the header for every viewer; there is no Stats tab (PR 5).
+      await expect(page.getByRole("tab", { name: copy.stats })).toHaveCount(0);
+      await expect(page.getByText(copy.sports, { exact: true }).last()).toBeVisible();
       await expect(
         rate.getByText(
           new Intl.NumberFormat(locale, {
@@ -454,14 +455,8 @@ for (const locale of ["zh-CN", "ms"] as const) {
         await expect(page.getByRole("link", { name: /Sunday doubles/ })).toBeVisible();
         const name = viewer === "member" ? "member" : "stranger";
         await take(`${name}-history`);
-        await page.getByRole("tab", { name: copy.stats }).click();
-        await expect(page.getByRole("tab", { name: copy.stats })).toHaveAttribute(
-          "aria-selected",
-          "true",
-        );
-        await expect(
-          page.locator("main dl").getByText(copy.badminton, { exact: true }),
-        ).toBeVisible();
+        await expect(page.getByRole("tab", { name: copy.stats })).toHaveCount(0);
+        await expect(page.locator("main dl").getByText(copy.sports, { exact: true })).toBeVisible();
         await expect(rate).toHaveCount(0);
         await take(`${name}-stats`);
         await page.getByText(copy.daily, { exact: true }).press("Enter");
@@ -473,7 +468,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
         await expect(table.getByRole("cell", { name: "0", exact: true }).first()).toBeVisible();
         expect(await table.ariaSnapshot()).toContain('cell "2"');
         const radar = await page.locator("main dl").ariaSnapshot();
-        expect(radar).toContain(copy.badminton);
+        expect(radar).toContain(copy.sports);
         expect(radar).toMatch(/definition.*2/);
         const chartAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
         expect(chartAxe.violations).toEqual([]);

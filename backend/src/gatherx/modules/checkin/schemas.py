@@ -18,6 +18,8 @@ class CurrentLabel(BaseModel):
     model_config = ConfigDict(frozen=True)
     label: AttendanceStatus
     verified: bool
+    # Set by the host in verification, not by a check-in; profile statistics count only these.
+    host_confirmed: bool
     verified_at: datetime | None
 
 

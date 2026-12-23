@@ -108,9 +108,9 @@ test.beforeAll(async ({ browser }) => {
   };
   const categoryId = (code: string) => categories.items.find((item) => item.code === code)?.id;
   const interests = [
-    { category_id: categoryId("futsal"), self_skill: 3 },
-    { category_id: categoryId("badminton"), self_skill: 2 },
-    { category_id: categoryId("board-games"), self_skill: 4 },
+    { category_id: categoryId("fitness-wellness"), self_skill: 3 },
+    { category_id: categoryId("sports"), self_skill: 2 },
+    { category_id: categoryId("tabletop-games"), self_skill: 4 },
   ];
   expect((await api.put("/api/v1/users/me/interests", { data: interests, headers })).status()).toBe(
     200,
@@ -249,7 +249,7 @@ for (const scheme of SCHEMES) {
         const context = await newContext(browser, width, scheme);
         const page = await context.newPage();
         if (view === "filtered" || view === "filters") {
-          await page.goto(`/explore?area=${pjAreaId ?? ""}&cat=badminton`);
+          await page.goto(`/explore?area=${pjAreaId ?? ""}&cat=sports`);
           await pickWeekend(page, width);
         } else {
           await page.goto(view === "empty" ? (emptyExplore ?? "") : "/explore");
@@ -348,7 +348,7 @@ for (const scheme of SCHEMES) {
           await expect(page.getByLabel("Activity name")).toHaveAttribute("aria-invalid", "true");
         } else {
           await page.getByLabel("Activity name").fill("Friday night doubles");
-          await page.getByLabel("Category").selectOption({ label: "Badminton" });
+          await page.getByLabel("Category").selectOption({ label: "Sports" });
           await page
             .getByLabel("What should people know?")
             .fill(
@@ -413,7 +413,7 @@ async function pickWeekend(page: Page, width: number) {
 
 // The W2 exit journey (web-roadmap) against the real API and the demo data, with Petaling Jaya
 // chosen in the area picker (T-W2.05).
-test("W2 exit: Badminton in Petaling Jaya this weekend, open one, reload keeps the filters", async ({
+test("W2 exit: Sports in Petaling Jaya this weekend, open one, reload keeps the filters", async ({
   browser,
 }) => {
   test.skip(!pjAreaId, "No Petaling Jaya region");
@@ -428,9 +428,9 @@ test("W2 exit: Badminton in Petaling Jaya this weekend, open one, reload keeps t
   await picker.getByRole("button", { name: "Selangor" }).click();
   await picker.getByRole("button", { name: "Petaling Jaya" }).click();
   await expect(page.getByRole("button", { name: "Area: Selangor · Petaling Jaya" })).toBeVisible();
-  await page.getByRole("tab", { name: "Badminton" }).click();
+  await page.getByRole("tab", { name: "Sports" }).click();
   await pickWeekend(page, 375);
-  await expect(page).toHaveURL(/cat=badminton&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);
+  await expect(page).toHaveURL(/cat=sports&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);
   const filtered = page.url();
   const card = page.getByRole("tabpanel").getByRole("link").first();
   await expect(card.or(page.getByText("No activities match these filters."))).toBeVisible();
@@ -442,10 +442,7 @@ test("W2 exit: Badminton in Petaling Jaya this weekend, open one, reload keeps t
   await expect(page).toHaveURL(filtered);
   await page.reload();
   await expect(page).toHaveURL(filtered);
-  await expect(page.getByRole("tab", { name: "Badminton" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByRole("tab", { name: "Sports" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tabpanel").getByRole("link").first()).toBeVisible();
   await page.getByRole("button", { name: "Filters (1 selected)" }).click();
   await expect(

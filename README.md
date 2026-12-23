@@ -93,23 +93,32 @@ research artifacts, commit-message checks; see [the guardrails plan](docs/plans/
 git config core.hooksPath .githooks
 ```
 
-Before a migration that removes or merges data, back up the dev database and rehearse on a copy.
-`db:restore-copy` only ever writes to `gatherx_rehearsal`; dumps go to `backups/` (git-ignored).
+Back up the dev database before every migration while it holds data. Before a migration that
+removes or merges data, also rehearse it on a copy. `db:restore-copy` only ever writes to
+`gatherx_rehearsal`; dumps go to `backups/` (git-ignored).
 
 ```bash
 pnpm db:backup                          # backups/gatherx-<revision>-<UTC time>.dump
 pnpm db:restore-copy --upgrade          # newest dump -> gatherx_rehearsal, compare rows, alembic upgrade
 ```
 
-Apply every new migration in this order. The worker and Beat run the code built into their image,
-not your checkout, so an old image can still use a table the migration removes.
+Apply every new migration in this order (the same as `docs/plans/deploy-azure.md` section 9). The
+worker and Beat run the code built into their image, not your checkout, so an old image can still
+use a table the migration removes, and an old task left in the queue can reach a worker that no
+longer has it.
 
 ```bash
-docker compose build worker beat        # 1. rebuild the backend image; nothing starts yet
-docker compose stop beat                # 2. stop Beat, then the worker once its running tasks end
-docker compose stop -t 120 worker
-make migrate                            # 3. with the API stopped (back up first, as above)
-docker compose up -d --no-deps --no-build worker beat   # 4. the new worker and Beat, then the API
+pnpm db:backup                          # 1. back up, whenever the database holds data
+docker compose build worker beat        # 2. rebuild the backend image; nothing starts yet
+                                        # 3. stop the API (Ctrl+C where `make dev` runs uvicorn)
+docker compose stop beat                #    and Beat, so nothing new is queued
+docker compose exec worker celery -A gatherx.worker.celery_app inspect active   # 4. until "empty"
+for q in default email notifications compute; do docker compose exec -T redis redis-cli LLEN "$q"; done
+                                        #    every queue at 0: the worker has finished the queue
+docker compose stop worker              #    then stop the worker
+make migrate                            # 5. migrate
+docker compose up -d --no-deps --no-build worker beat   # 6. start the new worker and Beat
+uv run --project backend --locked uvicorn gatherx.main:app --reload   # 7. start the API last
 ```
 
 ## Data policy

@@ -10,6 +10,8 @@ const baseURL = `http://localhost:${port}`;
 // against the real backend from `make dev`.
 export default defineConfig({
   testDir: "e2e",
+  // A new production build for every run: the CSP specs serve dist (e2e/production-csp.ts).
+  globalSetup: "./e2e/build-dist.ts",
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",

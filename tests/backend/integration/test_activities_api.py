@@ -28,7 +28,7 @@ pytestmark = [
     ),
 ]
 PATH = "/api/v1/activities"
-FUTSAL = "498d10d3-df01-4dec-a2bc-2c181696f57c"
+SPORTS = "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"
 START = datetime(2040, 1, 7, 10, tzinfo=UTC)
 END = START + timedelta(hours=1)
 
@@ -111,7 +111,7 @@ def actors() -> Iterator[Actors]:
 
 def _draft(actor: Actors, longitude: float = 101.68) -> dict[str, object]:
     return {
-        "category_id": FUTSAL,
+        "category_id": SPORTS,
         "title": "Evening futsal",
         "starts_at": START.isoformat(),
         "ends_at": END.isoformat(),
@@ -349,7 +349,7 @@ def test_discovery_filters_half_open_time_and_distance_and_pages_by_id(
         assert client.post(path, headers=actors.owner, json={"version": 1}).status_code == 200
 
     params: dict[str, str | int | float] = {
-        "category_id": FUTSAL,
+        "category_id": SPORTS,
         "from_at": START.isoformat(),
         "until_at": END.isoformat(),
         "latitude": 3.13,

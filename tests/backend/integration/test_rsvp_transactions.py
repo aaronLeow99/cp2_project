@@ -118,7 +118,7 @@ def schedule(monkeypatch: pytest.MonkeyPatch) -> Iterator[Schedule]:
                 ).one(),
                 location="SRID=4326;POINT(0 0)",
             )
-            category = session.scalars(select(Category).where(Category.code == "futsal")).one()
+            category = session.scalars(select(Category).where(Category.code == "sports")).one()
             session.add(venue)
             for user in users:
                 session.add(

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Chat (T-W4.04) with a mocked backend and socket. The browser runs in New York; every time shown
@@ -14,7 +15,7 @@ const ACTIVITY = "00000000-0000-4000-8000-000000000101";
 const SECOND = "00000000-0000-4000-8000-000000000102";
 const AREA = "00000000-0000-4000-8000-000000000020";
 const RSVP = "00000000-0000-4000-8000-000000000201";
-const profile = {
+const profile: Profile = {
   id: VIEWER,
   email: "ada@example.com",
   email_verified: true,
@@ -22,7 +23,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: AREA,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -840,11 +840,16 @@ test.describe("polls", () => {
     world.messages.push(poll());
     await mock(page, world);
     await page.goto("/chat/Chat1abcde");
-    await page.getByRole("radio", { name: /Roti canai/ }).check();
+    const roti = page.getByRole("radio", { name: /Roti canai/ });
+    // click, not check(): the card marks the choice at once and clears it when the server
+    // refuses, so check()'s own "is it checked now?" passed only if it ran before the 409 came.
+    await roti.click();
     await expect(
       page.getByRole("alert").filter({ hasText: "This poll has closed." }),
     ).toBeVisible();
+    await expect(roti).not.toBeChecked();
     await expect(page.getByText("Total votes: 3")).toBeVisible();
+    expect(world.votes.map((vote) => vote.method)).toEqual(["PUT"]);
   });
 
   test("a read-only chat shows its polls frozen", async ({ page }) => {

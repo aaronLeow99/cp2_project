@@ -74,7 +74,7 @@ def get_profile(
 def get_stats(
     username: str, response: Response, session: SessionDep, viewer: Viewer
 ) -> ProfileStats:
-    """52-week heatmap and category mix from verified attendance; the show-up rate for the owner."""
+    """20-week heatmap and category mix from host-confirmed attendance; the owner's show-up rate."""
     response.headers["Cache-Control"] = "no-store"
     return service.get_stats(session, viewer, username)
 

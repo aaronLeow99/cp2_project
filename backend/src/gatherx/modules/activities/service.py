@@ -960,7 +960,6 @@ class ShareActivity:
     category_code: str
     category_name: str
     category_icon: str
-    cover_color_key: str
     area_name: str | None
 
 
@@ -982,7 +981,6 @@ def public_for_share(session: Session, slug: str, now: datetime) -> ShareActivit
         code,
         name,
         icon,
-        cover,
         area,
     ) = fields
     assert times.lower is not None and times.upper is not None
@@ -998,7 +996,6 @@ def public_for_share(session: Session, slug: str, now: datetime) -> ShareActivit
         code,
         name,
         icon,
-        cover,
         regions.area_name(session, area),
     )
 

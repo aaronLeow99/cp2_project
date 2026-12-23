@@ -157,7 +157,7 @@ def world() -> Iterator[World]:
     users = [uuid4() for _ in range(5)]
     venue = uuid4()
     with Session(get_engine()) as session, session.begin():
-        category = session.scalars(select(Category.id).where(Category.code == "futsal")).one()
+        category = session.scalars(select(Category.id).where(Category.code == "sports")).one()
         area = session.scalars(select(Region.id).where(Region.code == "my-kl-city-centre")).one()
         session.add_all(
             User(
@@ -438,7 +438,7 @@ def test_inv20_share_preview_and_og_whitelist(world: World, visibility: str) -> 
     else:
         assert api.status_code == 200
         assert "A &lt;game&gt; &amp; &quot;friends&quot;" in browser.text
-        assert "/og/futsal.png" in browser.text
+        assert "/og/gatherx.png" in browser.text
         assert set(api.json()) == {
             "title",
             "unlisted",
@@ -451,7 +451,6 @@ def test_inv20_share_preview_and_og_whitelist(world: World, visibility: str) -> 
             "category_code",
             "category_name",
             "category_icon",
-            "cover_color_key",
             "area_name",
         }
     for private in (

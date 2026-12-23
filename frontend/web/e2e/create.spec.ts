@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Create (T-W3.01) with a mocked backend (page.route): the form, the live preview, the review,
@@ -17,16 +18,15 @@ const regions = [
 const categories = [
   {
     id: BADMINTON,
-    code: "badminton",
-    name: "Badminton",
-    icon: "feather",
-    cover_color_key: "sage",
-    is_team_based: false,
+    code: "sports",
+    name: "Sports",
+    icon: "trophy",
+    asks_level: true,
     is_outdoor: false,
     sort_order: 0,
   },
 ];
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: true,
@@ -34,7 +34,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: PJ,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -273,7 +272,7 @@ for (const width of [375, 390, 768, 1440]) {
         );
       };
       await page.goto("/create");
-      await expect(page.getByLabel("Category")).toContainText("Badminton");
+      await expect(page.getByLabel("Category")).toContainText("Sports");
       await check();
       // Errors on every required field.
       await page.getByRole("button", { name: "Review activity" }).click();

@@ -7,7 +7,7 @@ import { formatPrice } from "../../lib/format";
 import { useAppTranslation } from "../../lib/i18n";
 import { formatDay, formatTime } from "../../lib/time";
 import { Skeleton } from "../ui/skeleton";
-import { categoryIcon, coverClasses } from "./category-visual";
+import { COVER_CLASSES, categoryIcon } from "./category-visual";
 
 type Activity = Schemas["ActivityView"];
 type Category = Schemas["CategoryView"];
@@ -66,7 +66,7 @@ export function ActivityCard({
       <div
         className={cn(
           "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg pb-8 transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
-          coverClasses(category?.cover_color_key),
+          COVER_CLASSES,
         )}
       >
         {/* pb-8 keeps the icon and name above the seat strip on 2-column phone cards. */}

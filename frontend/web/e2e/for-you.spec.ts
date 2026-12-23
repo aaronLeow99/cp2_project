@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Request } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 // For You with a mocked backend (page.route): cards, view and click events, keyboard, axe.
 const AREA = "00000000-0000-4000-8000-000000000020";
 const STATE = "00000000-0000-4000-8000-000000000021";
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: true,
@@ -12,7 +13,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: AREA,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -22,18 +22,17 @@ const regions = [
   { id: AREA, parent_id: STATE, level: "area", code: "cheras", name: "Cheras", sort_order: 0 },
 ];
 const categories = [
-  ["futsal", "goal", "orange"],
-  ["badminton", "feather", "green"],
-  ["board-games", "dices", "violet"],
-].map(([code, icon, cover], index) => ({
+  ["fitness-wellness", "dumbbell"],
+  ["sports", "trophy"],
+  ["tabletop-games", "dice"],
+].map(([code, icon], index) => ({
   id: `00000000-0000-4000-8000-00000000003${index}`,
   code,
   name: code,
   icon,
-  cover_color_key: cover,
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: index,
 }));
 
@@ -137,12 +136,12 @@ test("For You shows picks and a pinned section, and reports views", async ({ pag
     "Full · Waitlist 2",
   );
   // One card, plus "See all" (T-W2.04).
-  const badminton = page.getByRole("region", { name: "Badminton" });
-  await expect(badminton.getByRole("link", { name: "See all Badminton" })).toHaveAttribute(
+  const sports = page.getByRole("region", { name: "Sports" });
+  await expect(sports.getByRole("link", { name: "See all Sports" })).toHaveAttribute(
     "href",
-    "/explore?cat=badminton",
+    "/explore?cat=sports",
   );
-  await expect(badminton.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
+  await expect(sports.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
   await expect(page.getByText("Kuala Lumpur · Cheras")).toBeVisible();
 
   // Views are sent on the 5 s flush; each request carries the CSRF header.
@@ -241,12 +240,12 @@ for (const width of [375, 390, 768, 1440]) {
         page.getByRole("region", { name: "Picked for you" }).getByRole("link"),
       ).toHaveCount(3);
       // One card, plus "See all" (T-W2.04).
-      const badminton = page.getByRole("region", { name: "Badminton" });
-      await expect(badminton.getByRole("link", { name: "See all Badminton" })).toHaveAttribute(
+      const sports = page.getByRole("region", { name: "Sports" });
+      await expect(sports.getByRole("link", { name: "See all Sports" })).toHaveAttribute(
         "href",
-        "/explore?cat=badminton",
+        "/explore?cat=sports",
       );
-      await expect(badminton.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
+      await expect(sports.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
@@ -287,12 +286,12 @@ for (const width of [375, 1440]) {
       await expect(picked.getByRole("alert")).toHaveText("Could not load your picks.");
       await expect(picked.getByRole("button", { name: "Retry" })).toBeVisible();
       // One card, plus "See all" (T-W2.04).
-      const badminton = page.getByRole("region", { name: "Badminton" });
-      await expect(badminton.getByRole("link", { name: "See all Badminton" })).toHaveAttribute(
+      const sports = page.getByRole("region", { name: "Sports" });
+      await expect(sports.getByRole("link", { name: "See all Sports" })).toHaveAttribute(
         "href",
-        "/explore?cat=badminton",
+        "/explore?cat=sports",
       );
-      await expect(badminton.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
+      await expect(sports.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
       const createPrompt = page.getByRole("heading", { name: "Short a player?" });
       if (width === 1440) {
         await expect(page.getByRole("link", { name: /Upcoming board games/ })).toBeVisible();

@@ -1,6 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import path from "node:path";
 
 const web = path.join(import.meta.dirname, "..");
@@ -8,13 +6,9 @@ const dist = path.join(web, "dist");
 const csp =
   "default-src 'self'; img-src 'self' data: blob:; connect-src 'self' wss:; frame-ancestors 'none'";
 
-/** Serve production resources with the policy in web_architecture §14. */
+/** Serve production resources with the policy in web_architecture §14. e2e/build-dist.ts builds
+ * dist before every run. */
 export async function useProductionCsp(page: Page) {
-  if (!existsSync(path.join(dist, "index.html"))) {
-    execFileSync(process.execPath, [path.join(web, "node_modules/vite/bin/vite.js"), "build"], {
-      cwd: web,
-    });
-  }
   await page.route("**/*", (route) => {
     const request = route.request();
     if (request.resourceType() === "document") {

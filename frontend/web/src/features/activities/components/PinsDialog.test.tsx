@@ -11,17 +11,16 @@ const category = (code: string, name: string) => ({
   code,
   name,
   icon: "circle",
-  cover_color_key: "green",
   is_pilot: false,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: 0,
 });
 const categories = [
-  category("futsal", "Futsal"),
-  category("badminton", "Badminton"),
-  category("board-games", "Board games"),
-  category("mahjong", "Mahjong"),
+  category("fitness-wellness", "Fitness & Wellness"),
+  category("sports", "Sports"),
+  category("tabletop-games", "Tabletop Games"),
+  category("video-games", "Video Games"),
 ];
 
 function Harness({
@@ -74,25 +73,32 @@ describe("PinsDialog", () => {
     const onSave = vi.fn();
     const user = userEvent.setup();
     renderWithProviders(
-      <Harness pinned={["cat-futsal", "cat-badminton", "cat-board-games"]} onSave={onSave} />,
+      <Harness
+        pinned={["cat-fitness-wellness", "cat-sports", "cat-tabletop-games"]}
+        onSave={onSave}
+      />,
     );
 
     expect(await screen.findByRole("dialog", { name: "Pinned activity types" })).toBeVisible();
-    expect(order()).toEqual(["Futsal", "Badminton", "Board games"]);
-    const up = screen.getByRole("button", { name: "Move Board games up" });
+    expect(order()).toEqual(["Fitness & Wellness", "Sports", "Tabletop Games"]);
+    const up = screen.getByRole("button", { name: "Move Tabletop Games up" });
     up.focus();
     await user.keyboard("{Enter}");
     await user.keyboard("{Enter}");
-    expect(order()).toEqual(["Board games", "Futsal", "Badminton"]);
+    expect(order()).toEqual(["Tabletop Games", "Fitness & Wellness", "Sports"]);
     // At the top the button stays focused and does nothing.
     expect(up).toHaveFocus();
     expect(up).toHaveAttribute("aria-disabled", "true");
     await user.keyboard("{Enter}");
-    expect(order()).toEqual(["Board games", "Futsal", "Badminton"]);
-    expect(screen.getByRole("status")).toHaveTextContent("Board games is now number 1 of 3.");
+    expect(order()).toEqual(["Tabletop Games", "Fitness & Wellness", "Sports"]);
+    expect(screen.getByRole("status")).toHaveTextContent("Tabletop Games is now number 1 of 3.");
 
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(onSave).toHaveBeenCalledWith(["cat-board-games", "cat-futsal", "cat-badminton"]);
+    expect(onSave).toHaveBeenCalledWith([
+      "cat-tabletop-games",
+      "cat-fitness-wellness",
+      "cat-sports",
+    ]);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Open pins" })).toHaveFocus();
   });
@@ -101,18 +107,21 @@ describe("PinsDialog", () => {
     const onSave = vi.fn();
     const user = userEvent.setup();
     renderWithProviders(
-      <Harness pinned={["cat-futsal", "cat-badminton", "cat-board-games"]} onSave={onSave} />,
+      <Harness
+        pinned={["cat-fitness-wellness", "cat-sports", "cat-tabletop-games"]}
+        onSave={onSave}
+      />,
     );
 
-    const mahjong = await screen.findByRole("checkbox", { name: "Pin Mahjong" });
+    const mahjong = await screen.findByRole("checkbox", { name: "Pin Video Games" });
     expect(mahjong).toBeDisabled();
     expect(screen.getByText("You can pin up to 3. Untick one to pick another.")).toBeVisible();
-    await user.click(screen.getByRole("checkbox", { name: "Pin Futsal" }));
+    await user.click(screen.getByRole("checkbox", { name: "Pin Fitness & Wellness" }));
     expect(mahjong).toBeEnabled();
     await user.click(mahjong);
-    expect(order()).toEqual(["Badminton", "Board games", "Mahjong"]);
+    expect(order()).toEqual(["Sports", "Tabletop Games", "Video Games"]);
 
-    for (const name of ["Badminton", "Board games"])
+    for (const name of ["Sports", "Tabletop Games"])
       await user.click(screen.getByRole("checkbox", { name: `Pin ${name}` }));
     expect(mahjong).toBeDisabled();
     expect(mahjong).toHaveAccessibleDescription(/Keep at least one pinned interest/);
@@ -123,17 +132,19 @@ describe("PinsDialog", () => {
   it("discards changes on Cancel and starts from the saved pins on the next open", async () => {
     const onSave = vi.fn();
     const user = userEvent.setup();
-    renderWithProviders(<Harness pinned={["cat-futsal", "cat-badminton"]} onSave={onSave} />);
+    renderWithProviders(
+      <Harness pinned={["cat-fitness-wellness", "cat-sports"]} onSave={onSave} />,
+    );
 
-    await user.click(await screen.findByRole("checkbox", { name: "Pin Mahjong" }));
-    expect(order()).toEqual(["Futsal", "Badminton", "Mahjong"]);
+    await user.click(await screen.findByRole("checkbox", { name: "Pin Video Games" }));
+    expect(order()).toEqual(["Fitness & Wellness", "Sports", "Video Games"]);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open pins" })).toHaveFocus();
 
     await user.click(screen.getByRole("button", { name: "Open pins" }));
     expect(await screen.findByRole("dialog")).toBeVisible();
-    expect(order()).toEqual(["Futsal", "Badminton"]);
+    expect(order()).toEqual(["Fitness & Wellness", "Sports"]);
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -142,21 +153,25 @@ describe("PinsDialog", () => {
     const user = userEvent.setup();
     renderWithProviders(
       <Harness
-        pinned={["cat-futsal", "cat-badminton", "cat-mahjong"]}
-        interests={[{ category_id: "cat-futsal", self_skill: 3 }]}
+        pinned={["cat-fitness-wellness", "cat-sports", "cat-video-games"]}
+        interests={[{ category_id: "cat-fitness-wellness", self_skill: 3 }]}
         onSave={onSave}
       />,
     );
-    const level = await screen.findByRole("combobox", { name: "Level for Badminton" });
+    const level = await screen.findByRole("combobox", { name: "Level for Sports" });
     expect(level).toHaveDisplayValue("Needs a level");
-    expect(screen.getByRole("combobox", { name: "Level for Mahjong" })).toHaveDisplayValue(
+    expect(screen.getByRole("combobox", { name: "Level for Video Games" })).toHaveDisplayValue(
       "Needs a level",
     );
-    expect(screen.getByRole("button", { name: "Remove interest in Futsal" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Remove interest in Fitness & Wellness" }),
+    ).toBeDisabled();
     await user.selectOptions(level, "4");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(onSave).toHaveBeenCalledWith(["cat-futsal", "cat-badminton"]);
-    expect(await screen.findByText("Unpinned because no level was saved: Mahjong.")).toBeVisible();
+    expect(onSave).toHaveBeenCalledWith(["cat-fitness-wellness", "cat-sports"]);
+    expect(
+      await screen.findByText("Unpinned because no level was saved: Video Games."),
+    ).toBeVisible();
   });
 
   it("keeps the only legacy pin selected until there is a replacement", async () => {
@@ -164,38 +179,36 @@ describe("PinsDialog", () => {
     const user = userEvent.setup();
     renderWithProviders(
       <Harness
-        pinned={["cat-mahjong"]}
-        interests={[{ category_id: "cat-futsal", self_skill: 3 }]}
+        pinned={["cat-video-games"]}
+        interests={[{ category_id: "cat-fitness-wellness", self_skill: 3 }]}
         onSave={onSave}
       />,
     );
-    const legacy = await screen.findByRole("checkbox", { name: "Pin Mahjong" });
+    const legacy = await screen.findByRole("checkbox", { name: "Pin Video Games" });
     expect(legacy).toBeDisabled();
     expect(legacy).toHaveAccessibleDescription(/Keep at least one pinned interest/);
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
 
-    await user.click(screen.getByRole("checkbox", { name: "Pin Futsal" }));
+    await user.click(screen.getByRole("checkbox", { name: "Pin Fitness & Wellness" }));
     expect(legacy).toBeEnabled();
     await user.click(legacy);
     await user.click(save);
-    expect(onSave).toHaveBeenCalledWith(["cat-futsal"]);
+    expect(onSave).toHaveBeenCalledWith(["cat-fitness-wellness"]);
   });
 
   it("fits long Malay and Chinese labels", async () => {
     initI18n("ms");
-    const { unmount } = renderWithProviders(
-      <Harness pinned={["cat-badminton"]} onSave={() => {}} />,
-    );
+    const { unmount } = renderWithProviders(<Harness pinned={["cat-sports"]} onSave={() => {}} />);
     expect(
-      await screen.findByRole("button", { name: "Alihkan Badminton ke atas" }),
+      await screen.findByRole("button", { name: "Alihkan Sukan ke atas" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Simpan" })).toBeInTheDocument();
     unmount();
 
     initI18n("zh-CN");
-    renderWithProviders(<Harness pinned={["cat-badminton"]} onSave={() => {}} />);
+    renderWithProviders(<Harness pinned={["cat-sports"]} onSave={() => {}} />);
     expect(await screen.findByRole("dialog", { name: "置顶的活动类型" })).toBeVisible();
-    expect(screen.getByRole("checkbox", { name: "置顶麻将" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "置顶电子游戏" })).toBeInTheDocument();
   });
 });

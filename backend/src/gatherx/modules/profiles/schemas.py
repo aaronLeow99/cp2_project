@@ -53,7 +53,8 @@ class ShowUpRate(BaseModel):
 
 
 class ProfileStats(BaseModel):
-    # The last 52 weeks, ending today in Malaysia; days without attendance are left out.
+    # The last 20 weeks, ending today in Malaysia; days without attendance are left out.
+    # It and `categories` count host-confirmed attendance only.
     heatmap: list[HeatmapDay]
     # All time, most attended first.
     categories: list[CategoryCount]

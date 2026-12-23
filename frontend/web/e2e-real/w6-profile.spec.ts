@@ -70,6 +70,8 @@ const labels = async (page: Page, activityId: string) =>
     ({ label, source, label_version }) => [label, source, label_version],
   );
 const drain = () => fixture(["drain-outbox"]);
+const badgeEvents = () =>
+  fixtureData<Record<string, number>>(["events", "attendance.verified", "badge.awarded"]);
 
 test("host verification and its correction send no notice and no email", async ({
   cast,
@@ -124,6 +126,7 @@ test("host verification and its correction send no notice and no email", async (
   expect(await labels(host, activity.id)).toEqual([["no_show", "organiser", 2]]);
 
   // No badges (ADR 0026): verifying queues nothing for the member to hear about.
+  expect(await badgeEvents()).toEqual({ "attendance.verified": 0, "badge.awarded": 0 });
   await drain();
   await fixture(["drain-notifications"]);
   expect((await inbox(member)).items.map(({ id }) => id)).toEqual(before.items.map(({ id }) => id));
@@ -282,7 +285,8 @@ test("profile, charts, history and avatar follow all twelve visibility cases", a
       );
       expect(stats.categories).toEqual([{ category_id: cast.seed.categoryId, count }]);
       expect(stats.show_up_rate).toEqual(own ? { rate: 0.75, attended: 3, no_show: 1 } : null);
-      await viewer.getByRole("tab", { name: "Stats" }).click();
+      // The charts sit under the header; there is no Stats tab (PR 5).
+      await expect(viewer.getByRole("tab", { name: "Stats" })).toHaveCount(0);
       await expect(viewer.getByText(`Last 20 weeks in Malaysia · ${count} attended`)).toBeVisible();
       const rate = viewer.getByRole("region", { name: "Attendance rate" });
       if (own) {
@@ -308,7 +312,7 @@ test("Explore omits host identity while a private host has separate detail and c
   const item = await publish(host, cast.seed, "W6 Host privacy", venue, 2);
   await join(member, item);
   const explore = async () => {
-    await stranger.goto(`/explore?cat=futsal&area=${cast.seed.areaId}`);
+    await stranger.goto(`/explore?cat=sports&area=${cast.seed.areaId}`);
     const card = stranger.getByRole("link", { name: new RegExp(item.title) });
     await expect(card).toBeVisible();
     await expect(card).not.toContainText(/W3 Host|\bHost\b \(name kept private\)|Hosted by/);
@@ -395,7 +399,7 @@ test("hosting order and repeat actions use the source category, area and owned v
     );
   });
   await participation.getByRole("button", { name: "Join again" }).click();
-  await expect(host).toHaveURL(`/explore?cat=futsal&area=${cast.seed.areaId}`);
+  await expect(host).toHaveURL(`/explore?cat=sports&area=${cast.seed.areaId}`);
   expect((await filtered).ok()).toBe(true);
   await host.goto("/hosted");
   await expect(host).toHaveURL("/history?filter=hosting");

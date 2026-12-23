@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Settings (T-W1.07) with a mocked backend (page.route): theme and language saved to
@@ -17,7 +18,7 @@ const regions = [
   { id: CHERAS, parent_id: KL, level: "area", code: "cheras", name: "Cheras", sort_order: 0 },
   { id: PJ, parent_id: SELANGOR, level: "area", code: "pj", name: "Petaling Jaya", sort_order: 0 },
 ];
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: true,
@@ -25,7 +26,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: CHERAS,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],

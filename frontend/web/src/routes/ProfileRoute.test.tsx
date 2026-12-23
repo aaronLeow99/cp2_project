@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
@@ -152,5 +152,124 @@ describe("ProfileRoute", () => {
     expect(days).toHaveLength(140);
     expect(days.at(-2)).toEqual({ day: "2026-12-20", count: 0 });
     expect(days.at(-1)).toEqual({ day: "2026-12-21", count: 2 });
+  });
+
+  const twelve = [
+    "sports",
+    "tabletop-games",
+    "video-games",
+    "outdoor-adventure",
+    "fitness-wellness",
+    "music-performance",
+    "arts-crafts",
+    "food-drink",
+    "learning-workshops",
+    "social-meetups",
+    "volunteering",
+    "culture-trips",
+  ].map((code, index) => ({
+    id: `cat-${code}`,
+    code,
+    name: code,
+    icon: "trophy",
+    is_pilot: false,
+    is_outdoor: false,
+    asks_level: false,
+    sort_order: index,
+  }));
+
+  function visitor(stats: () => Response) {
+    server.use(
+      http.get("*/api/v1/users/ada", () => HttpResponse.json({ ...ada, relation: "anonymous" })),
+      http.get("*/api/v1/users/ada/history", () => HttpResponse.json(ok("Doubles"))),
+      http.get("*/api/v1/users/ada/stats", stats),
+      http.get("*/api/v1/categories", () => HttpResponse.json({ items: twelve })),
+    );
+  }
+
+  it("shows the charts under the header with no attendance, and an old Stats link opens the profile", async () => {
+    visitor(() => HttpResponse.json({ heatmap: [], categories: [], show_up_rate: null }));
+    openProfile(undefined, "/u/ada?tab=stats");
+    expect(await screen.findByRole("heading", { name: "Attendance over time" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Attendance by category" })).toBeVisible();
+    // Someone else's profile says so neutrally; "Your activity" is for the owner alone.
+    expect(await screen.findByText("No activity to show yet.")).toBeVisible();
+    expect(screen.queryByText("Your activity will show up here.")).not.toBeInTheDocument();
+    expect(screen.getByText("Only attendance confirmed by the host counts.")).toBeVisible();
+    // Every category is an axis and a row, at 0; the scale has five steps.
+    await waitFor(() => expect(screen.getAllByRole("term")).toHaveLength(12));
+    expect(screen.getAllByRole("term").at(-1)).toHaveTextContent("Culture & Trips");
+    expect(screen.getAllByRole("definition").map((cell) => cell.textContent)).toEqual(
+      Array(12).fill("0"),
+    );
+    const legend = screen.getByRole("list", { name: "Daily attendance scale" });
+    expect(legend).toHaveTextContent("01234+");
+    expect(screen.queryByRole("tab", { name: "Stats" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("counts attendance per category and drops the empty line once there is some", async () => {
+    visitor(() =>
+      HttpResponse.json({
+        heatmap: [],
+        categories: [{ category_id: "cat-tabletop-games", count: 3 }],
+        show_up_rate: null,
+      }),
+    );
+    openProfile();
+    await waitFor(() => expect(screen.getAllByRole("term")).toHaveLength(12));
+    const rows = screen.getAllByRole("term").map((term) => term.parentElement?.textContent);
+    expect(rows.filter((row) => !row?.endsWith("0"))).toEqual(["Tabletop Games3"]);
+    expect(screen.queryByText("No activity to show yet.")).not.toBeInTheDocument();
+  });
+
+  it("tells the owner with no attendance that their activity will show up here", async () => {
+    visitor(() => HttpResponse.json({ heatmap: [], categories: [], show_up_rate: null }));
+    server.use(
+      http.get("*/api/v1/users/ada", () => HttpResponse.json({ ...ada, relation: "self" })),
+      http.get("*/api/v1/users/me/settings", () =>
+        HttpResponse.json({ theme: "system", locale: "en" }),
+      ),
+      http.get("*/api/v1/users/me/rsvps", () =>
+        HttpResponse.json({ items: [], next_cursor: null }),
+      ),
+      http.get("*/api/v1/activities", () => HttpResponse.json({ items: [], next_cursor: null })),
+    );
+    openProfile({ ...me, ...ada });
+    expect(await screen.findByText("Your activity will show up here.")).toBeVisible();
+    expect(screen.queryByText("No activity to show yet.")).not.toBeInTheDocument();
+  });
+
+  it("offers Retry when the charts fail to load", async () => {
+    let failed = false;
+    visitor(() => {
+      if (failed) return HttpResponse.json({ heatmap: [], categories: [], show_up_rate: null });
+      failed = true;
+      return new HttpResponse(null, { status: 500 });
+    });
+    openProfile();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("heading", { name: "Attendance over time" })).toBeVisible();
+  });
+
+  it("offers Retry in the radar when the categories fail, and draws the axes once they load", async () => {
+    let categoryCalls = 0;
+    visitor(() => HttpResponse.json({ heatmap: [], categories: [], show_up_rate: null }));
+    server.use(
+      http.get("*/api/v1/categories", () =>
+        ++categoryCalls === 1
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ items: twelve }),
+      ),
+    );
+    openProfile();
+    const radar = await screen.findByRole("region", { name: "Attendance by category" });
+    expect(await within(radar).findByRole("alert")).toHaveTextContent(
+      "Could not load activity types.",
+    );
+    await userEvent.setup().click(within(radar).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(within(radar).getAllByRole("term")).toHaveLength(12));
+    expect(within(radar).queryByRole("alert")).not.toBeInTheDocument();
+    expect(categoryCalls).toBe(2);
   });
 });

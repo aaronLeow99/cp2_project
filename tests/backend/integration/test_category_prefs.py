@@ -123,8 +123,8 @@ def retired_category() -> Iterator[str]:
     with Session(get_engine()) as session, session.begin():
         session.execute(
             text(
-                "INSERT INTO categories (id, code, name, is_team_based, is_outdoor, sort_order,"
-                " is_active) VALUES (:id, :code, 'Retired', false, false, 999, false)"
+                "INSERT INTO categories (id, code, name, is_outdoor, sort_order, is_active)"
+                " VALUES (:id, :code, 'Retired', false, 999, false)"
             ),
             {"id": category_id, "code": f"retired-{category_id.hex[:8]}"},
         )
@@ -239,22 +239,21 @@ def test_get_returns_the_pins_in_effect(accounts: Accounts) -> None:
     client, (owner, other), _ = accounts
     assert client.get(PREFS, headers=owner).json() == {"category_ids": [], "is_default": True}
 
-    mahjong, board_games, basketball, futsal = _code_ids(
-        "mahjong", "board-games", "basketball", "futsal"
+    outdoor, video, fitness, sports = _code_ids(
+        "outdoor-adventure", "video-games", "fitness-wellness", "sports"
     )
     interests = [
-        {"category_id": category, "self_skill": 3}
-        for category in (mahjong, board_games, basketball, futsal)
+        {"category_id": category, "self_skill": 3} for category in (outdoor, video, fitness, sports)
     ]
     response = client.put(f"{ROOT}/users/me/interests", headers=owner, json=interests)
     assert response.status_code == 200
     default = client.get(PREFS, headers=owner)
     assert default.headers["Cache-Control"] == "no-store"
-    assert default.json() == {"category_ids": [futsal, board_games, mahjong], "is_default": True}
+    assert default.json() == {"category_ids": [sports, video, outdoor], "is_default": True}
 
-    assert client.put(PREFS, headers=owner, json={"category_ids": [basketball]}).status_code == 200
+    assert client.put(PREFS, headers=owner, json={"category_ids": [fitness]}).status_code == 200
     assert client.get(PREFS, headers=owner).json() == {
-        "category_ids": [basketball],
+        "category_ids": [fitness],
         "is_default": False,
     }
     assert client.get(PREFS, headers=other).json()["category_ids"] == []

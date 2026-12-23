@@ -17,7 +17,6 @@ class SharePreview(BaseModel):
     category_code: str
     category_name: str
     category_icon: str
-    cover_color_key: str
     area_name: str | None
 
 

@@ -121,6 +121,8 @@ const PAIRS: [string, string, number][] = [
   ["brand-panel-edge", "brand-panel", 1.3],
   ["qr-fg", "qr-bg", 7],
   ...COVERS.map((key): [string, string, number] => [`cover-${key}-fg`, `cover-${key}-bg`, 4.5]),
+  // Heatmap steps with attendance, on the chart card (non-text, 3:1). The empty step is exempt.
+  ...[1, 2, 3, 4].map((step): [string, string, number] => [`heat-${step}`, "surface", 3]),
 ];
 
 describe("design tokens", () => {

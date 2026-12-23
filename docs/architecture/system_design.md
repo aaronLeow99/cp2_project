@@ -51,12 +51,13 @@ becomes that activity's host (`organiser_id`). Host is a relation to one activit
 account role (D-12). The names `organiser_id`, `is_organiser`, `sender_is_organiser` and the label
 source `organiser` are kept and mean the host. There is no admin UI and no reporting or blocking.
 
-Categories (ADR 0026, **Approved, not built**, PR 5): twelve top-level categories with no
-subtypes: Sports, Tabletop Games, Video Games, Outdoor & Adventure, Fitness & Wellness, Music &
-Performance, Arts & Crafts, Food & Drink, Learning & Workshops, Social & Meetups, Volunteering,
-Culture & Trips. Each says whether it asks for a level. **Pilot categories**
+Categories (ADR 0026, PR 5): twelve top-level categories with no subtypes: Sports, Tabletop
+Games, Video Games, Outdoor & Adventure, Fitness & Wellness, Music & Performance, Arts & Crafts,
+Food & Drink, Learning & Workshops, Social & Meetups, Volunteering, Culture & Trips. Each says
+whether it asks for a level (`categories.asks_level`). **Pilot categories**
 (`categories.is_pilot`): Sports and Tabletop Games. Experiments run only on pilot categories
-(§14.1). Until PR 5 the seeded list is the twelve narrow categories of migration 0010.
+(§14.1). Migration 0036 moved the activities, interests and pins of the twelve narrow categories
+of migration 0010 into them (owner's mapping, 2026-12-23) and deleted the narrow ones.
 
 Languages: en, zh-CN, ms. Region: Malaysia (Kuala Lumpur, Selangor first). No map UI:
 locations are a region list plus a venue address.
@@ -344,9 +345,9 @@ media_files        id, owner_id, kind (avatar|banner), path, width, height, byte
 ```
 regions            id, parent_id NULL, level (country|state|area), code UNIQUE (e.g. my-kl-bangsar),
                    name, centroid geography(Point,4326) NULL, sort_order     -- seeded, no geocoding API
-categories         id, code UNIQUE, name, is_team_based, is_outdoor, is_pilot bool,
-                   asks_level bool,   -- ADR 0026, PR 5 (name settled in that PR)
-                   icon, cover_color_key, sort_order, is_active
+categories         id, code UNIQUE, name, is_outdoor, is_pilot bool,
+                   asks_level bool,   -- ADR 0026, migration 0036
+                   icon, sort_order, is_active
                    -- display names come from i18n files keyed by code; `name` is the English fallback
 venues             id, name, address, area_id NOT NULL, created_by,
                    location geography(Point,4326) NULL,   -- optional; without it, area centroid is used
@@ -732,6 +733,10 @@ that finished. Exclude cancelled activities, waitlist entries, unaccepted offers
 pre-start RSVP cancellations, unverified or unresolved records, and host seats.
 Other viewers receive no rate or underlying counts. Internal Bayesian reliability
 remains a separate measure (§12.3).
+
+The profile's heatmap (the last 20 weeks, ending today in Malaysia) and category radar (all
+time) count only attendance the host confirmed: the current label is `attended` with source
+`organiser`. A check-in alone does not count (PR 5, ui-spec ActivityStats).
 
 Verified attendance: host verification and its corrections change the attendance labels and emit
 no event. The `attendance.verified` event (ADR 0011) had only the badges as consumer and was
@@ -1263,7 +1268,7 @@ Model choice (e.g. PlackettLuce) is validated per category.
 |---|---|---|---|
 | E-RQ1 | recommendation request | baseline vs weighted + MMR | offline replay + team-draft interleaving (P1) |
 | E-RQ2 | activity | control vs treatment (§12.7) | stratified randomisation |
-| E-RQ3 | team-based activity | snake vs snake-start local search | stratified randomisation, independent of E-RQ2 |
+| E-RQ3 | activity with teams turned on (ADR 0026 decision 6) | snake vs snake-start local search | stratified randomisation, independent of E-RQ2 |
 
 E-RQ2 and E-RQ3 form a 2x2 factorial: assignments are independent, so both main effects are
 estimated from the same activities. Teams are formed after check-in, so grouping cannot affect

@@ -21,7 +21,7 @@ pytestmark = [
     ),
 ]
 ROOT = "/api/v1"
-FUTSAL = "498d10d3-df01-4dec-a2bc-2c181696f57c"
+SPORTS = "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"
 
 
 @pytest.fixture
@@ -89,11 +89,11 @@ def test_replace_interests_validates_and_rolls_back(
 ) -> None:
     client, owner, other = accounts
     path = f"{ROOT}/users/me/interests"
-    valid = [{"category_id": FUTSAL, "self_skill": 5}]
+    valid = [{"category_id": SPORTS, "self_skill": 5}]
     assert client.put(path, headers=owner, json=valid).json() == valid
     for invalid in (
         valid + valid,
-        [{"category_id": FUTSAL, "self_skill": 6}],
+        [{"category_id": SPORTS, "self_skill": 6}],
         [{"category_id": str(uuid4()), "self_skill": 1}],
     ):
         response = client.put(path, headers=owner, json=invalid)

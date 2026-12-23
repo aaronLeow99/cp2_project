@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
+import type { Profile } from "../src/lib/api";
 
 const AREA = "00000000-0000-4000-8000-000000000020";
 const HOME = "00000000-0000-4000-8000-000000000021";
@@ -77,11 +78,12 @@ async function stub(
         display_name: "Amira",
         email: "amira@example.com",
         email_verified: true,
+        bio: null,
+        home_point: null,
         home_area_id: HOME,
-        roles: ["participant"],
         interests: [],
         consents: [],
-      });
+      } satisfies Profile);
     if (endpoint.endsWith("/users/me/settings")) return reply({ theme, locale });
     if (endpoint.endsWith("/users/amira/history")) {
       return reply(
@@ -97,7 +99,7 @@ async function stub(
       );
     }
     if (endpoint.endsWith("/categories"))
-      return reply({ items: [{ id: CATEGORY, code: "badminton", name: "Badminton" }] });
+      return reply({ items: [{ id: CATEGORY, code: "sports", name: "Sports" }] });
     if (endpoint.endsWith("/regions"))
       return reply({
         items: [
@@ -191,7 +193,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
         .analyze();
       expect(axe.violations.map(({ id }) => id)).toEqual([]);
       await page.getByRole("button", { name: words.join }).click();
-      await expect(page).toHaveURL(`/explore?cat=badminton&area=${AREA}`);
+      await expect(page).toHaveURL(`/explore?cat=sports&area=${AREA}`);
       await expect
         .poll(() =>
           backend.browse.some(

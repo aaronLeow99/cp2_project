@@ -39,7 +39,7 @@ from gatherx.core.errors import ApiError
 from gatherx.core.redis_client import get_redis
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.core.web_session import CSRF_COOKIE, CSRF_HEADER, set_session
-from gatherx.integrations.realtime import publish_activity_event, signal_membership
+from gatherx.integrations.realtime import signal_membership
 from gatherx.main import app
 from gatherx.modules.activities import repository as activities_repository
 from gatherx.modules.activities import service as activities_service
@@ -111,7 +111,7 @@ def _seed(
     secret = token_urlsafe(48)
     starts = datetime.now(UTC) + timedelta(days=1)
     with Session(get_engine()) as session, session.begin():
-        category = session.scalar(select(Category.id).where(Category.code == "futsal"))
+        category = session.scalar(select(Category.id).where(Category.code == "sports"))
         assert category is not None
         session.add(
             Venue(
@@ -1601,7 +1601,8 @@ def test_websocket_real_processes_ticket_privacy_and_revocation(
 
     def publish(kind: str) -> None:
         drain_until_idle(
-            lambda: outbox_service.dispatch(Queue.OUTBOX, publish_activity_event, kind=kind), kind
+            lambda: outbox_service.dispatch(Queue.OUTBOX, dispatch._activity_event, kind=kind),
+            kind,
         )
 
     with ExitStack() as stack:
@@ -1879,7 +1880,7 @@ def test_websocket_notification_created_reaches_only_the_recipient_tabs(
         )
         drain_until_idle(
             lambda: outbox_service.dispatch(
-                Queue.OUTBOX, publish_activity_event, kind="notification.created"
+                Queue.OUTBOX, dispatch._activity_event, kind="notification.created"
             ),
             "notification.created",
         )

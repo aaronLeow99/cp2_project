@@ -95,7 +95,7 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> Iterator[Fixture]:
                     for id_ in users
                 ]
             )
-            category = session.scalars(select(Category.id).where(Category.code == "futsal")).one()
+            category = session.scalars(select(Category.id).where(Category.code == "sports")).one()
             area = session.scalars(
                 select(Region.id).where(Region.code == "my-kl-city-centre")
             ).one()

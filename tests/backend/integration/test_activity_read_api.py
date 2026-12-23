@@ -30,8 +30,8 @@ pytestmark = [
     ),
 ]
 PATH = "/api/v1/activities"
-BADMINTON = "c619b919-e3e0-4168-b1d6-a2361830a622"
-FUTSAL = "498d10d3-df01-4dec-a2bc-2c181696f57c"
+TABLETOP_GAMES = "3a1bae8a-1a2d-4098-93e9-a24e0de77ed6"
+SPORTS = "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"
 # A window no other test or the demo seed uses, so list filters see only these rows.
 WINDOW = datetime(2046, 6, 1, tzinfo=UTC)
 
@@ -77,7 +77,7 @@ class World:
         *,
         area: str = "my-sgr-petaling-jaya",
         title: str = "Weeknight doubles",
-        category: str = BADMINTON,
+        category: str = TABLETOP_GAMES,
         day: int = 0,
         fee: int = 0,
         status: str = "published",
@@ -232,7 +232,7 @@ def test_created_activity_gets_a_slug_and_a_taken_slug_is_drawn_again(
         PATH,
         headers=world.host,
         json={
-            "category_id": FUTSAL,
+            "category_id": SPORTS,
             "title": "Slug retry",
             "starts_at": start.isoformat(),
             "ends_at": (start + timedelta(hours=1)).isoformat(),
