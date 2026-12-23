@@ -154,8 +154,10 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
   precise locations (INV-16, checked in T-W7.05).
 - **Accounts:** there is one user type (ADR 0026); the owner's own account uses a long unique
   password, and account and activity actions go through the server CLI over SSH (T-W8.05).
-- **Backups:** none (owner, 2026-12-21). The data is throwaway, and every extra copy is one more
-  thing to delete. All data is deleted when the test ends.
+- **Backups:** no standing backups (owner, 2026-12-21). The data is throwaway, and every extra copy
+  is one more thing to delete. All data is deleted when the test ends. The one exception is the
+  temporary dump taken before each migration (section 9, owner 2026-12-23): it stays on the VM only
+  until the migrated stack passes its checks, then it is deleted.
 
 ## 5. Domain, Cloudflare and HTTPS
 
@@ -284,15 +286,17 @@ section 7 are merged:
    Docker install, `ufw`, `unattended-upgrades`, the `.env` and certificates, `compose up`,
    `alembic upgrade head` as a one-off job (§16.3), the checks in sections 5 and 6.
    Every migration, the first one and each later one, keeps this order (found at 0034,
-   2026-12-22; README "Run locally" has the local commands):
-   1. back up the database first where it holds data to keep; the test VM keeps no backups
-      (section 4, owner 2026-12-21), so there this step is skipped unless that decision changes;
+   2026-12-22; the same order as README "Run locally", which has the local commands):
+   1. back up the database whenever it holds data (owner, 2026-12-23); on the test VM the dump
+      stays on the VM only until step 7 passes, then it is deleted (section 4);
    2. build or pull the new backend image from the latest `main`, starting nothing;
-   3. stop the API and Celery Beat, let the worker finish the tasks still queued (no task the
-      new code no longer registers may be left in the queue), then stop the worker;
-   4. run `alembic upgrade head` as the one-off job with the new image;
-   5. start the new worker and Beat, then the API; check `/health/ready` and that the worker log
-      has no unregistered-task error.
+   3. stop the API and Celery Beat, so nothing new is queued;
+   4. let the worker finish every task still queued (no task the new code no longer registers may
+      be left: every queue is empty and `celery inspect active` is empty), then stop the worker;
+   5. run `alembic upgrade head` as the one-off job with the new image;
+   6. start the new worker and Beat;
+   7. start the API last; check `/health/ready` and that the worker log has no unregistered-task
+      error.
    An old worker or API left running against the new schema can fail, as the 0033 worker image
    did when 0034 dropped `user_roles`.
 4. Release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (a1.md section 9); A1.08 adds a build
@@ -303,7 +307,8 @@ section 7 are merged:
 ## 10. Deleting everything after the test
 
 1. Tell the testers the test is over and to uninstall the app.
-2. Nothing is exported and no backup exists (section 8, section 4): all data is deleted.
+2. Nothing is exported and no backup is kept (section 8, section 4; the temporary dumps of
+   section 9 were deleted after each migration): all data is deleted.
 3. Azure: stop (deallocate) the VM, then delete `gatherx-test-rg` (section 3) and
    `NetworkWatcherRG` if created. This removes the VM, its disk (the database, media, logs and
    `.env`), the IP and the network.
@@ -334,7 +339,8 @@ The nine questions of the first draft were answered; the answers are applied abo
 6. **Deploy task scope:** approved, including SMTP login and TLS, no API docs in production, and
    the new `compose.prod.yaml` and Nginx configuration (sections 2 and 9).
 7. **Testers** get the web address as well as the APK; iPhone users can use only the web.
-8. **Backups:** none. All data is deleted at the end of the test.
+8. **Backups:** none kept. All data is deleted at the end of the test. Amended 2026-12-23: a
+   temporary dump before each migration, deleted once the migration is checked (section 9).
 9. **Ethics:** the owner confirms with the supervisor whether the test needs approval, before
    inviting testers (section 8).
 
