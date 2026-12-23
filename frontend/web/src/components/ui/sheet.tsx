@@ -15,7 +15,7 @@ export const SheetClose = DialogPrimitive.Close;
 export { DialogTitle as SheetTitle, DialogDescription as SheetDescription } from "./dialog";
 
 const sheetVariants = cva(
-  "glass-strong fixed z-50 flex flex-col gap-4 p-6 text-text shadow-float",
+  "glass-strong fixed z-50 flex flex-col gap-4 p-6 text-text shadow-overlay",
   {
     variants: {
       side: {

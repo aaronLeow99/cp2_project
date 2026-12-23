@@ -13,7 +13,7 @@ export const buttonVariants = cva(
           "bg-primary text-primary-fg shadow-control hover:bg-primary-hover active:bg-primary-hover",
         secondary: "bg-glass-fill text-text hover:bg-glass-fill-strong active:bg-glass-fill-strong",
         outline:
-          "border border-input bg-surface text-text shadow-control hover:bg-surface-muted active:bg-surface-muted",
+          "border border-input bg-surface text-text shadow-control hover:border-text hover:bg-surface-muted active:border-text active:bg-surface-muted",
         ghost: "text-text hover:bg-glass-fill active:bg-glass-fill-strong",
         danger:
           "bg-danger text-primary-fg shadow-control hover:bg-danger-hover active:bg-danger-hover",

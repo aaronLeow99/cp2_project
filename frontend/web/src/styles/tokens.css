@@ -2,42 +2,46 @@
  * Design tokens (web_architecture section 8, docs/design/ui-spec.md). The only file in src/ that
  * may hold hex colours (src/styles/tokens.test.ts). Light is the default; `.dark` on <html>
  * switches to dark (src/lib/theme.ts); `.light` forces light inside a dark page (/dev/ui palette).
- * Monochrome palette (D-14): black, white, off-white; no accent colour. Only the status colours
- * (success, warning, danger) and the covers carry hue (neutrality test in tokens.test.ts).
- * Values were set in T-W1.09 and are final once the owner confirms them on /dev/ui.
+ * Observatory palette (D-32, ui-spec 3.1): neutral black, white and grey, pure black in dark theme.
+ * Only the status colours and teal (focus ring, links, unread dots) carry hue (neutrality test in
+ * tokens.test.ts). ui-spec 3.1 maps its role names to the names here.
  * Contrast pairs are checked in src/styles/tokens.test.ts (text 4.5:1, input border 3:1),
- * including text on glass composited over the page background.
+ * including text on glass composited over the page background and the state layers (ui-spec 4.3).
  */
 :root,
 .light {
   color-scheme: light;
-  --bg: #f5f5f5;
+  --bg: #f4f4f2;
   --surface: #ffffff;
-  --surface-muted: #ececec;
-  --border: #d4d4d4;
-  --input: #767676;
-  --text: #111111;
-  --text-muted: #595959;
-  --primary: #111111;
+  --surface-muted: #e9e9e6;
+  --border: #cbcac6;
+  --input: #7f7d78;
+  --text: #0b0b0c;
+  --text-muted: #5a5955;
+  --primary: #0b0b0c;
   --primary-fg: #ffffff;
-  --primary-soft: #e8e8e8;
-  --primary-hover: #333333;
-  --success: #166534;
-  --warning: #92400e;
-  --danger: #b91c1c;
-  --danger-hover: #991b1b;
+  --primary-soft: #e9e9e6;
+  --primary-hover: #1f1f1f;
+  --success: #2e6b12;
+  --warning: #a03c00;
+  --danger: #b3263a;
+  --danger-hover: #a52335;
+  --teal: #0b6e69;
   --overlay: rgb(0 0 0 / 0.4);
 
-  /* Glass (ui-spec section 4): floating navigation, menus, popovers, input areas. */
+  /* Glass (ui-spec 3.2): navigation bars use glass-bg (M2, M3); menus, dialogs, sheets and toasts
+     use glass-bg-strong (M4). The fills are the state layers: hover 8%, pressed 10%, selected 12%. */
   --glass-bg: rgb(255 255 255 / 0.72);
   --glass-bg-strong: rgb(255 255 255 / 0.92);
   --glass-solid: #ffffff;
   --glass-edge: rgb(0 0 0 / 0.08);
-  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.8);
-  --glass-fill: rgb(0 0 0 / 0.06);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.6);
+  --glass-fill: rgb(0 0 0 / 0.08);
   --glass-fill-strong: rgb(0 0 0 / 0.1);
-  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.08);
-  --shadow-float: 0 2px 6px rgb(0 0 0 / 0.06), 0 12px 28px rgb(0 0 0 / 0.1);
+  --glass-fill-selected: rgb(0 0 0 / 0.12);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-float: 0 4px 16px rgb(0 0 0 / 0.08);
+  --shadow-overlay: 0 12px 40px rgb(0 0 0 / 0.16);
 
   /* Sign-in brand panel: dark in both themes. */
   --brand-panel: #111111;
@@ -48,24 +52,10 @@
   --qr-bg: #ffffff;
   --qr-fg: #111111;
 
-  /* Category covers. Every card uses slate since PR 5 removed the per-category colour; the other
-     tints are unused. Cards always show the category icon and name too (D-14). */
-  --cover-orange-bg: #f0e4d8;
-  --cover-orange-fg: #52392a;
-  --cover-green-bg: #dfe8dc;
-  --cover-green-fg: #34482f;
-  --cover-violet-bg: #e6e1ef;
-  --cover-violet-fg: #443a5e;
-  --cover-teal-bg: #d9e8e6;
-  --cover-teal-fg: #2a4745;
-  --cover-slate-bg: #e4e6e9;
-  --cover-slate-fg: #363c45;
-  --cover-rose-bg: #f0dfe1;
-  --cover-rose-fg: #5a3640;
-  --cover-blue-bg: #dde6f0;
-  --cover-blue-fg: #2e4562;
-  --cover-amber-bg: #efe8d2;
-  --cover-amber-fg: #54461f;
+  /* The one neutral cover, until the activity photo banner replaces it (ui-spec 7.2). Cards always
+     show the category icon and name too. */
+  --cover-slate-bg: #e9e9e6;
+  --cover-slate-fg: #0b0b0c;
 
   /* Attendance heatmap: 0, 1, 2, 3 and 4+ a day (PR 5). Light to dark here, dark to light in
      dark mode. Each step with attendance is at least 3:1 on the card (tokens.test.ts); the empty
@@ -91,7 +81,7 @@
     system-ui, sans-serif;
 
   --glass-blur: 20px;
-  --glass-saturate: 145%;
+  --glass-saturate: 120%;
 
   /* Motion (ui-spec section 5): fixed durations, no springs. */
   --duration-hover: 120ms;
@@ -105,52 +95,41 @@
 
 .dark {
   color-scheme: dark;
-  --bg: #0a0a0a;
-  --surface: #171717;
-  --surface-muted: #222222;
-  --border: #383838;
-  --input: #8a8a8a;
-  --text: #f2f2f2;
-  --text-muted: #a3a3a3;
-  --primary: #f2f2f2;
-  --primary-fg: #111111;
-  --primary-soft: #2a2a2a;
-  --primary-hover: #cfcfcf;
-  --success: #4ade80;
-  --warning: #fbbf24;
-  --danger: #f87171;
-  --danger-hover: #fca5a5;
+  --bg: #000000;
+  --surface: #0d0d0e;
+  --surface-muted: #19191b;
+  --border: #343437;
+  --input: #74726d;
+  --text: #f5f3ee;
+  --text-muted: #a9a7a2;
+  --primary: #f5f3ee;
+  --primary-fg: #000000;
+  --primary-soft: #19191b;
+  --primary-hover: #e1e0db;
+  --success: #8fd96f;
+  --warning: #ff9a5c;
+  --danger: #ff8a8a;
+  --danger-hover: #ff9393;
+  --teal: #6fe3d6;
   --overlay: rgb(0 0 0 / 0.6);
 
-  --glass-bg: rgb(23 23 23 / 0.72);
-  --glass-bg-strong: rgb(23 23 23 / 0.92);
-  --glass-solid: #171717;
-  --glass-edge: rgb(255 255 255 / 0.08);
-  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --glass-bg: rgb(13 13 14 / 0.72);
+  --glass-bg-strong: rgb(13 13 14 / 0.92);
+  --glass-solid: #0d0d0e;
+  --glass-edge: rgb(255 255 255 / 0.06);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.08);
   --glass-fill: rgb(255 255 255 / 0.08);
-  --glass-fill-strong: rgb(255 255 255 / 0.12);
-  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-float: 0 2px 6px rgb(0 0 0 / 0.3), 0 12px 28px rgb(0 0 0 / 0.45);
+  --glass-fill-strong: rgb(255 255 255 / 0.1);
+  --glass-fill-selected: rgb(255 255 255 / 0.12);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-float: 0 4px 16px rgb(0 0 0 / 0.5);
+  --shadow-overlay: 0 12px 40px rgb(0 0 0 / 0.7);
 
   /* Dark in both themes; in dark mode it sits just above the page, so its 1 px edge shows it. */
   --brand-panel: #1c1c1c;
 
-  --cover-orange-bg: #33291f;
-  --cover-orange-fg: #e8d5c0;
-  --cover-green-bg: #222e22;
-  --cover-green-fg: #c8dcc8;
-  --cover-violet-bg: #2b2638;
-  --cover-violet-fg: #d8d0ea;
-  --cover-teal-bg: #1f3030;
-  --cover-teal-fg: #c2deda;
-  --cover-slate-bg: #2a2c30;
-  --cover-slate-fg: #d4d8de;
-  --cover-rose-bg: #35242a;
-  --cover-rose-fg: #ebd0d6;
-  --cover-blue-bg: #202c3c;
-  --cover-blue-fg: #c6d8ee;
-  --cover-amber-bg: #332d1b;
-  --cover-amber-fg: #e8dcb4;
+  --cover-slate-bg: #19191b;
+  --cover-slate-fg: #f5f3ee;
 
   --heat-0: #363636;
   --heat-1: #6e6e6e;

@@ -66,7 +66,7 @@ export function ActivityCard({
     >
       <div
         className={cn(
-          "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg pb-8 transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
+          "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-border pb-8 transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
           COVER_CLASSES,
         )}
       >

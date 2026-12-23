@@ -41,7 +41,7 @@ export function categoryIcon(key: string | undefined): LucideIcon {
 }
 
 /**
- * One neutral tint for every cover: the per-category colour is gone (PR 5, owner decision) and
- * the icon and name identify the category. A whole class name, so Tailwind sees it.
+ * One neutral cover until the activity photo banner (ui-spec 7.2); the icon and name identify the
+ * category. A whole class name, so Tailwind sees it.
  */
 export const COVER_CLASSES = "bg-cover-slate text-cover-slate-fg";

@@ -53,6 +53,15 @@ describe("Button", () => {
     );
   });
 
+  it("turns an outline to the text colour on hover and press, where the input border is too faint", () => {
+    render(<Button variant="outline">Leave</Button>);
+    expect(screen.getByRole("button", { name: "Leave" })).toHaveClass(
+      "border-input",
+      "hover:border-text",
+      "active:border-text",
+    );
+  });
+
   it("renders its child with button styles when asChild is set", () => {
     render(
       <Button asChild variant="link">
@@ -246,7 +255,7 @@ describe("Popover", () => {
     const trigger = screen.getByRole("button", { name: "Filters" });
     await user.click(trigger);
     const popover = await screen.findByRole("dialog", { name: "Filter options" });
-    expect(popover).toHaveClass("glass", "rounded-xl");
+    expect(popover).toHaveClass("glass-strong", "shadow-overlay", "rounded-xl");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();

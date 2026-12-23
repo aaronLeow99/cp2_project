@@ -26,7 +26,7 @@ export function DropdownMenuContent({
       <MenuPrimitive.Content
         sideOffset={sideOffset}
         className={cn(
-          "glass z-50 min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) rounded-xl p-2 text-text shadow-float data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in data-[side=bottom]:[--pop-y:-8px] data-[side=left]:[--pop-x:8px] data-[side=right]:[--pop-x:-8px] data-[side=top]:[--pop-y:8px]",
+          "glass-strong z-50 min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) rounded-xl p-2 text-text shadow-overlay data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in data-[side=bottom]:[--pop-y:-8px] data-[side=left]:[--pop-x:8px] data-[side=right]:[--pop-x:-8px] data-[side=top]:[--pop-y:8px]",
           className,
         )}
         {...props}

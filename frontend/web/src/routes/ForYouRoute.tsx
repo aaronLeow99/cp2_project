@@ -447,7 +447,7 @@ export function ForYouRoute() {
         <Link
           to="/settings/account"
           aria-label={t("home:areaLink", { label: t("home:regionLabel"), area: area.full })}
-          className="flex h-12 min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-input bg-surface px-3 text-sm font-semibold text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:max-w-[44%] md:h-11 md:gap-2 md:px-5"
+          className="flex h-12 min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-input bg-surface px-3 text-sm font-semibold text-text hover:border-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:max-w-[44%] md:h-11 md:gap-2 md:px-5"
         >
           <MapPin aria-hidden="true" className="size-4 shrink-0" />
           <span className="truncate md:hidden">{area.short}</span>

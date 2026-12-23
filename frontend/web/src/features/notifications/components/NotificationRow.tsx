@@ -131,7 +131,7 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
           <time dateTime={item.created_at} className="text-xs text-text-muted">
             {today ? formatTime(item.created_at, locale) : formatDay(item.created_at, locale)}
           </time>
-          {unread && <span aria-hidden="true" className="size-2.5 rounded-full bg-primary" />}
+          {unread && <span aria-hidden="true" className="size-2.5 rounded-full bg-teal" />}
         </span>
       </Link>
       {isOffer && accepted && (

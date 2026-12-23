@@ -125,7 +125,7 @@ export function ActivityDetails({
         <div className="flex min-w-0 flex-col gap-6">
           <ul
             aria-label={t("activity:facts.label")}
-            className="glass flex flex-col divide-y divide-border rounded-xl"
+            className="flex flex-col divide-y divide-border rounded-xl border border-border bg-surface"
           >
             <Fact icon={CalendarDays} title={formatDay(activity.starts_at, locale)}>
               <span className="tabular-nums">
@@ -145,7 +145,7 @@ export function ActivityDetails({
                     href={venue.maps_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center gap-1.5 font-medium text-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="inline-flex min-h-11 items-center gap-1.5 font-medium text-teal underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {t("activity:facts.openMaps")}
                     <ExternalLink aria-hidden="true" className="size-4" strokeWidth={1.75} />

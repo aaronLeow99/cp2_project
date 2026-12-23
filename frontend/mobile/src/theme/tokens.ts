@@ -1,5 +1,5 @@
 // Design tokens for the Android app (A1.01): the light and dark values of the web's
-// frontend/web/src/styles/tokens.css (D-14, Refined Mono). tests/mobile/tokens.test.mjs parses that
+// frontend/web/src/styles/tokens.css (D-32, ui-spec 3.1). tests/mobile/tokens.test.mjs parses that
 // file and fails when a value here drifts from it. Glass blur is not used on Android yet.
 import type { ColorScheme } from "../lib/preferences";
 
@@ -42,38 +42,38 @@ export const cssNames: Record<keyof Palette, string> = {
 
 export const palettes: Record<ColorScheme, Palette> = {
   light: {
-    bg: "#f5f5f5",
+    bg: "#f4f4f2",
     surface: "#ffffff",
-    surfaceMuted: "#ececec",
-    border: "#d4d4d4",
-    input: "#767676",
-    text: "#111111",
-    textMuted: "#595959",
-    primary: "#111111",
+    surfaceMuted: "#e9e9e6",
+    border: "#cbcac6",
+    input: "#7f7d78",
+    text: "#0b0b0c",
+    textMuted: "#5a5955",
+    primary: "#0b0b0c",
     primaryFg: "#ffffff",
-    primarySoft: "#e8e8e8",
-    primaryHover: "#333333",
-    success: "#166534",
-    warning: "#92400e",
-    danger: "#b91c1c",
-    dangerHover: "#991b1b",
+    primarySoft: "#e9e9e6",
+    primaryHover: "#1f1f1f",
+    success: "#2e6b12",
+    warning: "#a03c00",
+    danger: "#b3263a",
+    dangerHover: "#a52335",
   },
   dark: {
-    bg: "#0a0a0a",
-    surface: "#171717",
-    surfaceMuted: "#222222",
-    border: "#383838",
-    input: "#8a8a8a",
-    text: "#f2f2f2",
-    textMuted: "#a3a3a3",
-    primary: "#f2f2f2",
-    primaryFg: "#111111",
-    primarySoft: "#2a2a2a",
-    primaryHover: "#cfcfcf",
-    success: "#4ade80",
-    warning: "#fbbf24",
-    danger: "#f87171",
-    dangerHover: "#fca5a5",
+    bg: "#000000",
+    surface: "#0d0d0e",
+    surfaceMuted: "#19191b",
+    border: "#343437",
+    input: "#74726d",
+    text: "#f5f3ee",
+    textMuted: "#a9a7a2",
+    primary: "#f5f3ee",
+    primaryFg: "#000000",
+    primarySoft: "#19191b",
+    primaryHover: "#e1e0db",
+    success: "#8fd96f",
+    warning: "#ff9a5c",
+    danger: "#ff8a8a",
+    dangerHover: "#ff9393",
   },
 };
 

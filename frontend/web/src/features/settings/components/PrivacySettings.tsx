@@ -21,7 +21,7 @@ export function PrivacySettings() {
               {choices.map((choice) => (
                 <label
                   key={choice}
-                  className="flex items-start gap-3 rounded-lg border border-border p-3 has-checked:border-text has-checked:bg-surface-muted"
+                  className="group flex items-start gap-3 rounded-lg border border-border p-3 has-checked:border-text has-checked:bg-surface-muted"
                 >
                   <input
                     type="radio"
@@ -37,7 +37,10 @@ export function PrivacySettings() {
                     <span id={`${id}-${choice}-label`} className="text-sm font-semibold">
                       {t(`settings:privacy.${choice}`)}
                     </span>
-                    <span id={`${id}-${choice}`} className="text-sm text-text-muted">
+                    <span
+                      id={`${id}-${choice}`}
+                      className="text-sm text-text-muted group-has-checked:text-text"
+                    >
                       {t(`settings:privacy.${choice}Hint`)}
                     </span>
                   </span>

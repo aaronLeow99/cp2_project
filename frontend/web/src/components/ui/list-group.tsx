@@ -2,24 +2,27 @@ import { Slot, Slottable } from "@radix-ui/react-slot";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { Children, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import { GlassSurface } from "./glass";
 
 /*
- * Grouped list in glass (docs/design/refs/sample/glass-list.png, web_architecture section 10):
- * a large-radius glass group of rows; each row has a leading icon, a label and an optional
+ * Grouped list (web_architecture section 10): a large-radius solid group of rows (ui-spec 3.2: glass
+ * is for navigation and controls, content is solid); each row has a leading icon, a label and an optional
  * trailing value and chevron. Separators start at the label, not under the icon (globals.css,
  * `list-row-body`). Rows are buttons by default; `asChild` renders a router Link or a menu item
  * (`DropdownMenuRowItem`) as the row instead.
  */
 
-/** A glass group of `ListRow`s, as a list. Inside a menu use the menu itself as the group. */
+/** A group of `ListRow`s, as a list. Inside a menu use the menu itself as the group. */
 export function ListGroup({ className, children, ...props }: ComponentProps<"ul">) {
   return (
-    <GlassSurface asChild elevation="control">
-      <ul className={cn("flex flex-col overflow-hidden rounded-2xl", className)} {...props}>
-        {Children.map(children, (row) => (row ? <li>{row}</li> : null))}
-      </ul>
-    </GlassSurface>
+    <ul
+      className={cn(
+        "flex flex-col overflow-hidden rounded-2xl border border-border bg-surface",
+        className,
+      )}
+      {...props}
+    >
+      {Children.map(children, (row) => (row ? <li>{row}</li> : null))}
+    </ul>
   );
 }
 

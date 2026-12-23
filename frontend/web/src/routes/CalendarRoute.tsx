@@ -225,7 +225,7 @@ function CalendarExports({ activity, locale }: { activity: CalendarEvent; locale
       </Button>
       {download.isError && <p role="alert">{t("calendar:downloadFailed")}</p>}
       <p className="text-xs text-text-muted">{t("calendar:exportOnly")}</p>
-      <Link className="text-sm font-medium underline underline-offset-4" to={path}>
+      <Link className="text-sm font-medium text-teal underline underline-offset-4" to={path}>
         {t("calendar:openActivity")}
       </Link>
     </div>

@@ -51,7 +51,7 @@ function ChatRowItem({
       aria-current={active ? "page" : undefined}
       className={cn(
         "pressable flex min-h-16 items-center gap-3 rounded-2xl p-3 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        active && "bg-surface-muted",
+        active && "bg-glass-fill-selected hover:bg-glass-fill-selected",
       )}
     >
       <span
@@ -67,19 +67,27 @@ function ChatRowItem({
           >
             {chat.title}
           </strong>
-          <time dateTime={at} className="shrink-0 text-xs text-text-muted">
+          <time
+            dateTime={at}
+            className={cn("shrink-0 text-xs", active ? "text-text" : "text-text-muted")}
+          >
             {today ? formatTime(at, locale) : formatDay(at, locale)}
           </time>
         </span>
         <span className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-xs text-text-muted">
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate text-xs",
+              active ? "text-text" : "text-text-muted",
+            )}
+          >
             <Preview chat={chat} viewerId={viewerId} />
           </span>
           {muted && (
             <BellOff
               aria-label={t("chat:list.muted")}
               role="img"
-              className="size-3.5 shrink-0 text-text-muted"
+              className={cn("size-3.5 shrink-0", active ? "text-text" : "text-text-muted")}
             />
           )}
           {unread > 0 && (

@@ -135,7 +135,7 @@ function Destination({
             className={cn(
               side ? SIDE_ITEM : BAR_ITEM,
               "hover:bg-glass-fill",
-              active && "bg-glass-fill font-semibold",
+              active && "bg-glass-fill-selected font-semibold hover:bg-glass-fill-selected",
             )}
           >
             <span className="relative inline-flex">
@@ -143,13 +143,13 @@ function Destination({
               {dot && (
                 <span
                   aria-hidden="true"
-                  className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-danger"
+                  className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface bg-teal"
                 />
               )}
               {count > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute -top-2 -right-2.5 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-surface bg-danger px-1 text-2xs leading-none font-bold text-bg"
+                  className="absolute -top-2 -right-2.5 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-surface bg-primary px-1 text-2xs leading-none font-bold text-primary-fg"
                 >
                   {count > 9 ? "9+" : count}
                 </span>
@@ -239,7 +239,7 @@ function AccountMenu({ name, email, username, onSignOut, signingOut }: AccountPr
           )}
         </span>
       </DropdownMenuTrigger>
-      {/* The menu is the glass list group (glass-list reference): full-width rows. */}
+      {/* The menu is the list group: full-width rows. */}
       <DropdownMenuContent
         side="top"
         align="start"
@@ -487,7 +487,7 @@ function SignedInShell({ children }: { children?: ReactNode }) {
         </a>
 
         {/* Phone: top bar with the account drawer and the wordmark. */}
-        <GlassSurface asChild elevation="control">
+        <GlassSurface asChild elevation="none">
           <header
             className={cn(
               "fixed inset-x-0 top-0 z-40 grid grid-cols-3 items-center px-3 pt-[env(safe-area-inset-top)] md:hidden",
@@ -528,7 +528,10 @@ function SignedInShell({ children }: { children?: ReactNode }) {
         </GlassSurface>
 
         {/* Tablet rail and desktop sidebar: one floating glass panel. */}
-        <GlassSurface className="fixed top-3 bottom-3 left-3 z-40 hidden w-20 flex-col gap-1 overflow-y-auto rounded-2xl p-3 md:flex xl:w-66 xl:p-4">
+        <GlassSurface
+          elevation="none"
+          className="fixed top-3 bottom-3 left-3 z-40 hidden w-20 flex-col gap-1 overflow-y-auto rounded-2xl p-3 md:flex xl:w-66 xl:p-4"
+        >
           <div className="flex justify-center pt-1 pb-4 xl:justify-start xl:px-2">
             <Logo place="panel" />
           </div>

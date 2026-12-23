@@ -78,10 +78,13 @@ const COLORS = [
   "warning",
   "danger",
   "danger-hover",
+  "teal",
   "glass-bg",
   "glass-bg-strong",
   "glass-solid",
   "glass-fill",
+  "glass-fill-strong",
+  "glass-fill-selected",
   "brand-panel",
   "brand-panel-fg",
   "brand-panel-muted",
@@ -96,7 +99,9 @@ const MOTION = [
   "ease-enter",
   "ease-exit",
 ];
-const COVERS = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"];
+const COVERS = ["slate"];
+/** Flat fields behind the glass samples, so the blur has something to show. */
+const BACKDROP = ["surface-muted", "text", "input", "teal"];
 const SIZES = ["2xs", "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl"] as const;
 const SIZE_CLASS: Record<(typeof SIZES)[number], string> = {
   "2xs": "text-2xs",
@@ -394,23 +399,23 @@ const ALL_TOKENS = [
   ...MOTION,
 ];
 
-/** Glass over busy content, its dense variant and the shadows (ui-spec section 4). */
+/** Glass over busy content, its dense variant and the shadows (ui-spec 3.2). */
 function Materials() {
   const { ref, values } = useTokenValues(MOTION);
   return (
     <div ref={ref} className="flex flex-col gap-4">
       <div className="relative grid min-h-56 grid-cols-4 overflow-hidden rounded-xl">
-        {COVERS.slice(0, 4).map((key) => (
-          <div key={key} style={{ background: `var(--cover-${key}-bg)` }} />
+        {BACKDROP.map((name) => (
+          <div key={name} style={{ background: `var(--${name})` }} />
         ))}
         <div className="absolute inset-0 flex flex-wrap items-center justify-center gap-4 p-6">
           <div className="glass flex w-56 flex-col gap-1 rounded-xl p-4 shadow-float">
             <strong>glass</strong>
-            <span className="text-sm text-text-muted">Menus, popovers, navigation</span>
+            <span className="text-sm">Navigation, bottom bar</span>
           </div>
-          <div className="glass-strong flex w-56 flex-col gap-1 rounded-xl p-4 shadow-float">
+          <div className="glass-strong flex w-56 flex-col gap-1 rounded-xl p-4 shadow-overlay">
             <strong>glass-strong</strong>
-            <span className="text-sm text-text-muted">Dialogs and sheets</span>
+            <span className="text-sm text-text-muted">Menus, dialogs, sheets, toasts</span>
           </div>
           <div className="flex w-56 flex-col gap-1 rounded-xl bg-brand-panel p-4 text-brand-panel-fg">
             <strong>brand-panel</strong>
@@ -421,6 +426,7 @@ function Materials() {
       <div className="flex flex-wrap gap-4">
         <div className="rounded-full bg-surface px-4 py-2 shadow-control">shadow-control</div>
         <div className="rounded-xl bg-surface px-4 py-2 shadow-float">shadow-float</div>
+        <div className="rounded-xl bg-surface px-4 py-2 shadow-overlay">shadow-overlay</div>
       </div>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 text-sm">
         {MOTION.map((name) => (

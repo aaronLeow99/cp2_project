@@ -96,7 +96,7 @@ export function InfoPanel({
         </p>
         <Link
           to={`/a/${activity.public_slug}`}
-          className="font-medium text-primary underline underline-offset-4"
+          className="font-medium text-teal underline underline-offset-4"
         >
           {t("chat:panel.details")}
         </Link>

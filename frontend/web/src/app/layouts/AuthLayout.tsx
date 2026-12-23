@@ -2,7 +2,6 @@ import { TranslationGate } from "../../components/common/TranslationGate";
 import { Download } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Outlet } from "react-router";
-import { GlassSurface } from "../../components/ui/glass";
 import { BRAND_NAME } from "../../lib/brand";
 import { useAppTranslation } from "../../lib/i18n";
 import { isCategoryCode, useCategories, type Category } from "../../features/activities/api";
@@ -57,38 +56,32 @@ function BrandPanel() {
   );
 }
 
-/** Floating "Get the app" card with a QR code to the Android download (wide screens only). */
+/** "Get the app" card with a QR code to the Android download (wide screens only). */
 function AppCard() {
   const { t } = useAppTranslation();
   const url = new URL(DOWNLOAD_PATH, window.location.origin).href;
   return (
-    <GlassSurface asChild>
-      <aside
-        aria-labelledby="app-card-title"
-        className="m-8 hidden items-center gap-4 self-end rounded-xl p-4 lg:flex"
-      >
-        <div
-          role="img"
-          aria-label={t("auth:app.qr")}
-          className="rounded-md bg-qr-bg p-2 text-qr-fg"
-        >
-          <QRCodeSVG
-            value={url}
-            size={104}
-            marginSize={0}
-            bgColor="transparent"
-            fgColor="currentColor"
-            aria-hidden="true"
-          />
-        </div>
-        <div className="flex max-w-38 flex-col gap-1">
-          <strong id="app-card-title" className="text-sm">
-            {t("auth:app.title")}
-          </strong>
-          <span className="text-xs text-text-muted">{t("auth:app.scan")}</span>
-        </div>
-      </aside>
-    </GlassSurface>
+    <aside
+      aria-labelledby="app-card-title"
+      className="m-8 hidden items-center gap-4 self-end rounded-xl border border-border bg-surface p-4 lg:flex"
+    >
+      <div role="img" aria-label={t("auth:app.qr")} className="rounded-md bg-qr-bg p-2 text-qr-fg">
+        <QRCodeSVG
+          value={url}
+          size={104}
+          marginSize={0}
+          bgColor="transparent"
+          fgColor="currentColor"
+          aria-hidden="true"
+        />
+      </div>
+      <div className="flex max-w-38 flex-col gap-1">
+        <strong id="app-card-title" className="text-sm">
+          {t("auth:app.title")}
+        </strong>
+        <span className="text-xs text-text-muted">{t("auth:app.scan")}</span>
+      </div>
+    </aside>
   );
 }
 
@@ -118,7 +111,7 @@ function AuthLayoutContent() {
             {/* Phones and tablets get a link; the QR card is for wide screens. */}
             <a
               href={DOWNLOAD_PATH}
-              className="mt-4 inline-flex items-center gap-2 self-center rounded-sm text-sm font-semibold text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden [&_svg]:size-4"
+              className="mt-4 inline-flex items-center gap-2 self-center rounded-sm text-sm font-semibold text-teal underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden [&_svg]:size-4"
             >
               <Download aria-hidden="true" />
               {t("auth:app.download")}

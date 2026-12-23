@@ -199,7 +199,7 @@ export function AreaPicker({
           aria-label={label ? `${t("explore:area.label")}: ${label.full}` : t("explore:area.label")}
           className={cn(
             PILL,
-            "min-w-0 shrink border-input bg-surface font-semibold text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-100",
+            "min-w-0 shrink border-input bg-surface font-semibold text-text hover:border-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-100",
           )}
         >
           <MapPin aria-hidden="true" className="size-4 shrink-0" />

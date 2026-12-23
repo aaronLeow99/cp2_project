@@ -1,5 +1,5 @@
-// Guards for the design tokens: WCAG contrast of every token pair in light and dark, the
-// monochrome palette (D-14), and no raw hex colours in CSS outside src/styles/tokens.css.
+// Guards for the design tokens: WCAG contrast of every token pair in light and dark, also under
+// the state layers, the neutral palette (D-14, D-32), and no raw hex colours in CSS outside src/styles/tokens.css.
 import { describe, expect, it } from "vitest";
 import tokensCss from "./tokens.css?raw";
 
@@ -17,18 +17,21 @@ const cssFiles = import.meta.glob<string>("../**/*.css", {
 const HEX_EXEMPT: Record<string, string> = {};
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
-const COVERS = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"];
 
-/** Status colours and category covers: the only tokens allowed a hue (D-14). */
-const HUED = /^(success|warning|danger|danger-hover|cover-.+)$/;
-/** Glass layers and the row fills drawn on them (hover, pressed, current). */
+/** Status colours and teal: the only tokens allowed a hue (D-32, ui-spec 3.1). */
+const HUED = /^(success|warning|danger|danger-hover|teal)$/;
+const SOLIDS = ["bg", "surface", "surface-muted"];
+/** Glass layers, and the state layers drawn on any surface: hover, pressed, selected (4.3). */
 const GLASSES = ["glass-bg", "glass-bg-strong", "glass-solid"];
-const FILLS = ["glass-fill", "glass-fill-strong"];
+const FILLS = ["glass-fill", "glass-fill-strong", "glass-fill-selected"];
+const LAYERED = [...SOLIDS, ...GLASSES].flatMap((base) =>
+  FILLS.map((fill) => ({ base, fill, name: `${base}+${fill}` })),
+);
 
 /**
  * Colour custom properties of the first rule whose selector matches (CRLF-safe): hex values as
- * they are, translucent `rgb(r g b / a)` values composited over that rule's --bg, and each glass
- * with each row fill on top as `<glass>+<fill>`.
+ * they are, translucent `rgb(r g b / a)` values composited over that rule's --bg, and each surface
+ * and glass with each state layer on top as `<surface>+<fill>`.
  */
 function block(selector: RegExp, base: Record<string, string> = {}): Record<string, string> {
   const start = tokensCss.search(selector);
@@ -45,8 +48,8 @@ function block(selector: RegExp, base: Record<string, string> = {}): Record<stri
     values[name] = over(rgb, alpha, values.bg);
   }
   for (const fill of translucent.filter(({ name }) => FILLS.includes(name))) {
-    for (const glass of GLASSES) {
-      values[`${glass}+${fill.name}`] = over(fill.rgb, fill.alpha, values[glass]);
+    for (const base of [...SOLIDS, ...GLASSES]) {
+      values[`${base}+${fill.name}`] = over(fill.rgb, fill.alpha, values[base]);
     }
   }
   return values;
@@ -81,15 +84,18 @@ function contrast(a: string, b: string): number {
 }
 
 /**
- * [foreground, background, minimum ratio]: text 4.5:1, input borders 3:1 (WCAG 1.4.11),
- * decorative edges 1.3:1.
+ * [foreground, background, minimum ratio]: text 4.5:1, control outlines and the focus ring 3:1
+ * (WCAG 1.4.11), decorative edges 1.3:1. Two pairs fall short under a state layer, so components
+ * do not use them there (owner, 2026-12-24): `text-muted` on a selected `surface-muted` (4.40:1 in
+ * light) and the `input` outline under any state layer (from 2.55:1). Both change to `text`.
  */
 const PAIRS: [string, string, number][] = [
-  ...["bg", "surface", "surface-muted"].flatMap((background): [string, string, number][] => [
-    ...["text", "text-muted", "primary", "success", "warning", "danger"].map(
+  ...SOLIDS.flatMap((background): [string, string, number][] => [
+    ...["text", "text-muted", "primary", "success", "warning", "danger", "teal"].map(
       (fg): [string, string, number] => [fg, background, 4.5],
     ),
     ["input", background, 3],
+    ["border", background, 1.3],
   ]),
   ["primary-fg", "primary", 4.5],
   ["primary-fg", "primary-hover", 4.5],
@@ -98,29 +104,30 @@ const PAIRS: [string, string, number][] = [
   ["primary", "primary-soft", 4.5],
   ["text", "primary-soft", 4.5],
   ["text-muted", "primary-soft", 4.5],
-  // Glass over the page background, its denser variant and the solid fallback, alone and with a
-  // row fill (hover, pressed, current item) on top.
+  // Glass over the page background, its denser variant and the solid fallback.
   ...GLASSES.flatMap((glass): [string, string, number][] => [
     ["text", glass, 4.5],
     ["text-muted", glass, 4.5],
     ["input", glass, 3],
     // Destructive menu rows (Sign out is not one, but the variant exists).
     ["danger", glass, 4.5],
-    ...FILLS.flatMap((fill): [string, string, number][] => [
-      ["text", `${glass}+${fill}`, 4.5],
-      ["text-muted", `${glass}+${fill}`, 4.5],
-    ]),
+    ["teal", glass, 3],
+  ]),
+  // Under a state layer: text and changed outlines use `text`, the focus ring stays teal.
+  ...LAYERED.flatMap(({ base, fill, name }): [string, string, number][] => [
+    ["text", name, 4.5],
+    ["teal", name, 3],
+    ...(base === "surface-muted" && fill === "glass-fill-selected"
+      ? []
+      : [["text-muted", name, 4.5] as [string, string, number]]),
   ]),
   ["brand-panel-fg", "brand-panel", 4.5],
   ["brand-panel-muted", "brand-panel", 4.5],
-  // Edges that separate near-equal tones: white cards on the off-white page (D-14), and the dark
-  // brand panel on the dark page. Not text, so 1.3:1 keeps them visible.
-  ["border", "bg", 1.3],
-  ["border", "surface", 1.3],
+  // The dark brand panel on the dark page. Not text, so 1.3:1 keeps the edge visible.
   ["brand-panel-edge", "bg", 1.3],
   ["brand-panel-edge", "brand-panel", 1.3],
   ["qr-fg", "qr-bg", 7],
-  ...COVERS.map((key): [string, string, number] => [`cover-${key}-fg`, `cover-${key}-bg`, 4.5]),
+  ["cover-slate-fg", "cover-slate-bg", 4.5],
   // Heatmap steps with attendance, on the chart card (non-text, 3:1). The empty step is exempt.
   ...[1, 2, 3, 4].map((step): [string, string, number] => [`heat-${step}`, "surface", 3]),
 ];
@@ -142,29 +149,44 @@ describe("design tokens", () => {
   });
 });
 
-/** HSL saturation (0 to 1) of a hex colour. */
-function saturation(hex: string): number {
-  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const max = Math.max(...channels);
-  const min = Math.min(...channels);
-  const lightness = (max + min) / 2;
-  return max === min ? 0 : (max - min) / (1 - Math.abs(2 * lightness - 1));
+/** OKLab a (green to red) and b (blue to yellow) of a hex colour. */
+function oklab(hex: string): { a: number; b: number } {
+  const [red, green, blue] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
+  const m = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
+  const s = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
+  return {
+    a: 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    b: 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  };
 }
 
-describe("monochrome palette (D-14)", () => {
+/** Largest chroma of a neutral, and how far a neutral may lean to blue (OKLab). */
+const MAX_CHROMA = 0.01;
+const MAX_BLUE = 0.0055;
+
+describe("neutral palette (D-14, D-32)", () => {
   it.each(Object.entries(themes))(
-    "%s: only status and cover tokens carry hue",
+    "%s: only status colours and teal carry hue",
     (_theme, values) => {
       const hued = Object.entries(values)
         .filter(([name]) => !HUED.test(name))
-        .filter(([, hex]) => saturation(hex) > 0.06)
-        .map(([name, hex]) => `--${name}: ${hex} (saturation ${saturation(hex).toFixed(2)})`);
+        .map(([name, hex]) => ({ name, hex, ...oklab(hex) }))
+        .filter(({ a, b }) => Math.hypot(a, b) > MAX_CHROMA || b < -MAX_BLUE)
+        .map(({ name, hex, a, b }) => `--${name}: ${hex} (a ${a.toFixed(4)}, b ${b.toFixed(4)})`);
       expect(
         hued,
-        "Colour token with a hue. Root cause: the palette is black, white and off-white (D-14); only success, warning, danger and the category covers carry hue. Fix: use a neutral grey in src/styles/tokens.css; an accent colour needs the owner's approval and a change to this test.",
+        "Colour token with a hue. Root cause: the palette is neutral (D-14, D-32); only success, warning, danger and teal carry hue, and nothing leans to blue. Fix: use a neutral from ui-spec 3.1 in src/styles/tokens.css; another accent needs the owner's approval and a change to this test.",
       ).toEqual([]);
     },
   );
+
+  it("dark theme is pure black", () => {
+    expect(luminance(themes.dark.bg)).toBe(0);
+  });
 });
 
 describe("raw colours in CSS", () => {
