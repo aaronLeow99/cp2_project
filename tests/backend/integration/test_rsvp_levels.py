@@ -527,7 +527,7 @@ def _served_routes() -> list[tuple[str, str, object, int | None]]:
                         (method, context.path, context.response_model, context.status_code)
                     )
         elif isinstance(route, APIRoute):
-            for method in sorted(route.methods):
+            for method in sorted(route.methods or ()):
                 found.append((method, route.path, route.response_model, route.status_code))
         elif isinstance(route, APIWebSocketRoute):
             found.append(("WS", route.path, None, None))
