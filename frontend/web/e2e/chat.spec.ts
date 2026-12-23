@@ -840,11 +840,16 @@ test.describe("polls", () => {
     world.messages.push(poll());
     await mock(page, world);
     await page.goto("/chat/Chat1abcde");
-    await page.getByRole("radio", { name: /Roti canai/ }).check();
+    const roti = page.getByRole("radio", { name: /Roti canai/ });
+    // click, not check(): the card marks the choice at once and clears it when the server
+    // refuses, so check()'s own "is it checked now?" passed only if it ran before the 409 came.
+    await roti.click();
     await expect(
       page.getByRole("alert").filter({ hasText: "This poll has closed." }),
     ).toBeVisible();
+    await expect(roti).not.toBeChecked();
     await expect(page.getByText("Total votes: 3")).toBeVisible();
+    expect(world.votes.map((vote) => vote.method)).toEqual(["PUT"]);
   });
 
   test("a read-only chat shows its polls frozen", async ({ page }) => {
