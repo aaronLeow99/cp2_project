@@ -792,7 +792,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByText("Intermediate", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Join activity" }).click();
     const dialog = page.getByRole("dialog", { name: "Your level" });
-    await expect(dialog.getByText("This activity: Intermediate")).toBeVisible();
+    await expect(dialog.getByText("This activity:")).toHaveText("This activity: Intermediate");
     // Pre-filled with the last level in the category; a different one is noted, not blocked.
     await expect(dialog.getByRole("radio", { name: "Beginner" })).toBeChecked();
     await dialog.getByRole("radio", { name: "Intermediate" }).check();

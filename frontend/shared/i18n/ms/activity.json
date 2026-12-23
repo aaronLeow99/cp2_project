@@ -108,7 +108,7 @@
     "joinTitle": "Tahap anda",
     "changeTitle": "Tukar tahap anda",
     "body": "Hanya anda dan penganjur yang dapat melihatnya.",
-    "activity": "Aktiviti ini: {{level}}",
+    "activity": "Aktiviti ini:",
     "mismatch": "Penganjur menetapkan aktiviti ini kepada {{level}}. Tahap yang berbeza tidak mengapa: anda masih boleh menyertainya.",
     "choose": "Pilih tahap anda untuk teruskan.",
     "save": "Simpan tahap",

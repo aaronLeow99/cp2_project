@@ -108,7 +108,7 @@
     "joinTitle": "你的水平",
     "changeTitle": "修改你的水平",
     "body": "只有你和主办人能看到。",
-    "activity": "这场活动：{{level}}",
+    "activity": "这场活动：",
     "mismatch": "主办人把这场活动设为{{level}}。水平不同也没关系，你仍然可以参加。",
     "choose": "选择你的水平后继续。",
     "save": "保存水平",

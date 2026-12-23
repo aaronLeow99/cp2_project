@@ -3,8 +3,8 @@
  * may hold hex colours (src/styles/tokens.test.ts). Light is the default; `.dark` on <html>
  * switches to dark (src/lib/theme.ts); `.light` forces light inside a dark page (/dev/ui palette).
  * Observatory palette (D-32, ui-spec 3.1): neutral black, white and grey, pure black in dark theme.
- * Only the status colours and teal (focus ring, links, unread dots) carry hue (neutrality test in
- * tokens.test.ts). ui-spec 3.1 maps its role names to the names here.
+ * Only the status colours, teal and violet (focus ring, links, unread dots, the aurora) and the level
+ * golds carry hue (neutrality test in tokens.test.ts). ui-spec 3.1 maps its role names to the names here.
  * Contrast pairs are checked in src/styles/tokens.test.ts (text 4.5:1, input border 3:1),
  * including text on glass composited over the page background and the state layers (ui-spec 4.3).
  */
@@ -27,6 +27,15 @@
   --danger: #b3263a;
   --danger-hover: #a52335;
   --teal: #0b6e69;
+  --violet: #6a3fd6;
+
+  /* The activity's level and nothing else, the same in both themes (ui-spec 3.1). */
+  --level-all: #f3e7c4;
+  --level-beginner: #ffe98a;
+  --level-intermediate: #ffcb2e;
+  --level-advanced: #f59e0b;
+  --on-level: #171100;
+
   --overlay: rgb(0 0 0 / 0.4);
 
   /* Glass (ui-spec 3.2): navigation bars use glass-bg (M2, M3); menus, dialogs, sheets and toasts
@@ -113,6 +122,7 @@
   --danger: #ff8a8a;
   --danger-hover: #ff9393;
   --teal: #6fe3d6;
+  --violet: #b9a3ff;
   --overlay: rgb(0 0 0 / 0.6);
 
   --glass-bg: rgb(13 13 14 / 0.72);

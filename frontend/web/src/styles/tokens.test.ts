@@ -18,8 +18,9 @@ const HEX_EXEMPT: Record<string, string> = {};
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 
-/** Status colours and teal: the only tokens allowed a hue (D-32, ui-spec 3.1). */
-const HUED = /^(success|warning|danger|danger-hover|teal)$/;
+/** Status colours, teal, violet and the level golds: the only tokens with a hue (ui-spec 3.1). */
+const HUED = /^(success|warning|danger|danger-hover|teal|violet|on-level|level-[a-z]+)$/;
+const GOLDS = ["level-all", "level-beginner", "level-intermediate", "level-advanced"];
 const SOLIDS = ["bg", "surface", "surface-muted"];
 /** Glass layers, and the state layers drawn on any surface: hover, pressed, selected (4.3). */
 const GLASSES = ["glass-bg", "glass-bg-strong", "glass-solid"];
@@ -140,6 +141,10 @@ const PAIRS: [string, string, number][] = [
   ["brand-panel-edge", "brand-panel", 1.3],
   ["qr-fg", "qr-bg", 7],
   ["cover-slate-fg", "cover-slate-bg", 4.5],
+  // The level badge, and the category icon on the light of the placeholder (ui-spec 7.2).
+  ...GOLDS.map((gold): [string, string, number] => ["on-level", gold, 4.5]),
+  // The radar's line and dots on the chart card.
+  ["teal", "surface", 3],
   // Heatmap steps with attendance, on the chart card (non-text, 3:1). The empty step is exempt.
   ...[1, 2, 3, 4].map((step): [string, string, number] => [`heat-${step}`, "surface", 3]),
 ];
@@ -182,7 +187,7 @@ const MAX_BLUE = 0.0055;
 
 describe("neutral palette (D-14, D-32)", () => {
   it.each(Object.entries(themes))(
-    "%s: only status colours and teal carry hue",
+    "%s: only status colours, teal, violet and the level golds carry hue",
     (_theme, values) => {
       const hued = Object.entries(values)
         .filter(([name]) => !HUED.test(name))
@@ -191,7 +196,7 @@ describe("neutral palette (D-14, D-32)", () => {
         .map(({ name, hex, a, b }) => `--${name}: ${hex} (a ${a.toFixed(4)}, b ${b.toFixed(4)})`);
       expect(
         hued,
-        "Colour token with a hue. Root cause: the palette is neutral (D-14, D-32); only success, warning, danger and teal carry hue, and nothing leans to blue. Fix: use a neutral from ui-spec 3.1 in src/styles/tokens.css; another accent needs the owner's approval and a change to this test.",
+        "Colour token with a hue. Root cause: the palette is neutral (D-14, D-32); only success, warning, danger, teal, violet and the level golds carry hue, and nothing leans to blue. Fix: use a neutral from ui-spec 3.1 in src/styles/tokens.css; another accent needs the owner's approval and a change to this test.",
       ).toEqual([]);
     },
   );

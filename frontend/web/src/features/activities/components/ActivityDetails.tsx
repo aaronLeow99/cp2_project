@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { createElement, type ReactNode } from "react";
 import { categoryIcon } from "../../../components/common/category-visual";
+import { LevelBadge } from "../../../components/common/LevelBadge";
 import { Avatar } from "../../../components/ui/avatar";
 import { Badge } from "../../../components/ui/badge";
 import { Skeleton } from "../../../components/ui/skeleton";
@@ -155,8 +156,7 @@ export function ActivityDetails({
             ) : (
               <Fact icon={Lock} title={t("activity:facts.addressHidden")} muted />
             )}
-            {/* Text only until U1 brings the gold LevelBadge (ui-spec 7.2). */}
-            <Fact icon={Signal} title={t(`common:levels.${activity.level}`)}>
+            <Fact icon={Signal} title={<LevelBadge level={activity.level} />}>
               {t("activity:facts.levelHint")}
             </Fact>
           </ul>
@@ -218,7 +218,7 @@ function Fact({
   children,
 }: {
   icon: LucideIcon;
-  title: string;
+  title: ReactNode;
   muted?: boolean;
   children?: ReactNode;
 }) {

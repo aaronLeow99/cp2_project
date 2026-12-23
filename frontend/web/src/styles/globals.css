@@ -27,6 +27,12 @@
   --color-danger: var(--danger);
   --color-danger-hover: var(--danger-hover);
   --color-teal: var(--teal);
+  --color-violet: var(--violet);
+  --color-level-all: var(--level-all);
+  --color-level-beginner: var(--level-beginner);
+  --color-level-intermediate: var(--level-intermediate);
+  --color-level-advanced: var(--level-advanced);
+  --color-on-level: var(--on-level);
   --color-overlay: var(--overlay);
   --color-glass-fill: var(--glass-fill);
   --color-glass-fill-strong: var(--glass-fill-strong);
