@@ -1,6 +1,7 @@
 import { isCategoryCode, type Locale } from "@gatherx/i18n/metadata";
 import { createElement, useId } from "react";
 import { categoryIcon } from "../../../components/common/category-visual";
+import { Button } from "../../../components/ui/button";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { useAppTranslation } from "../../../lib/i18n";
 import { calendarDayFormatter, toLocalInput } from "../../../lib/time";
@@ -233,9 +234,14 @@ function Radar({ counts }: { counts: ProfileStats["categories"] }) {
       </h2>
       <p className="mt-1 text-sm text-text-muted">{t("profile:chart.allTime")}</p>
       {categories.isError ? (
-        <p role="alert" className="mt-4 text-sm text-text-muted">
-          {t("errors:categories.loadFailed")}
-        </p>
+        <div className="mt-4 flex flex-col items-start gap-3">
+          <p role="alert" className="text-sm text-text-muted">
+            {t("errors:categories.loadFailed")}
+          </p>
+          <Button variant="outline" onClick={() => void categories.refetch()}>
+            {t("common:retry")}
+          </Button>
+        </div>
       ) : categories.isPending ? (
         <p role="status" className="mt-4 text-sm text-text-muted">
           {t("common:loading")}

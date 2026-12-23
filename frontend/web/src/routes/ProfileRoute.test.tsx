@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
@@ -231,5 +231,26 @@ describe("ProfileRoute", () => {
     openProfile();
     await userEvent.setup().click(await screen.findByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("heading", { name: "Attendance over time" })).toBeVisible();
+  });
+
+  it("offers Retry in the radar when the categories fail, and draws the axes once they load", async () => {
+    let categoryCalls = 0;
+    visitor(() => HttpResponse.json({ heatmap: [], categories: [], show_up_rate: null }));
+    server.use(
+      http.get("*/api/v1/categories", () =>
+        ++categoryCalls === 1
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ items: twelve }),
+      ),
+    );
+    openProfile();
+    const radar = await screen.findByRole("region", { name: "Attendance by category" });
+    expect(await within(radar).findByRole("alert")).toHaveTextContent(
+      "Could not load activity types.",
+    );
+    await userEvent.setup().click(within(radar).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(within(radar).getAllByRole("term")).toHaveLength(12));
+    expect(within(radar).queryByRole("alert")).not.toBeInTheDocument();
+    expect(categoryCalls).toBe(2);
   });
 });
