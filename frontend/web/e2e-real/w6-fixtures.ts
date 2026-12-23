@@ -65,6 +65,9 @@ export type Venue = Schemas["VenueSuggestion"];
 export type Activity = Schemas["ActivityView"];
 export type Seed = { categoryId: string; areaId: string };
 
+/** Each run's activities get their own titles, so a database used before does not show two alike. */
+const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`;
+
 export function makeVenue(page: Page, areaId: string, name: string) {
   return post<Venue>(page, "/venues", { area_id: areaId, name, address: "18 Jalan " + name });
 }
@@ -80,7 +83,7 @@ export async function publish(
   const starts = Date.now() + days * 86_400_000;
   const draft = await post<Activity>(host, "/activities", {
     category_id: seed.categoryId,
-    title,
+    title: `${title} ${RUN}`,
     starts_at: new Date(starts).toISOString(),
     ends_at: new Date(starts + 3_600_000).toISOString(),
     venue_id: venue.id,

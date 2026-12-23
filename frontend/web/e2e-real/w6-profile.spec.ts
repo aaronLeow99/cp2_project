@@ -203,8 +203,10 @@ test("profile, charts, history and avatar follow all twelve visibility cases", a
     ["W6 Public unknown", "unknown", "public"],
   ] as const;
   const days: string[] = [];
+  const recordTitles: string[] = [];
   for (const [index, [title, label, scope]] of records.entries()) {
     const item = await publish(member, cast.seed, title, venue, 2);
+    recordTitles.push(item.title);
     await join(owner, item);
     days.push(
       (await finish(item, "--days", String(index + 3), "--label", label, "--visibility", scope))
@@ -262,9 +264,7 @@ test("profile, charts, history and avatar follow all twelve visibility cases", a
       const profile = await read<Schemas["ProfileView"]>(viewer, `/users/${username}`);
       expect(profile.avatar_url).toBe(avatar);
       const history = await read<Schemas["HistoryPage"]>(viewer, `/users/${username}/history`);
-      const titles = own
-        ? [hosted.title, ...records.map(([title]) => title)]
-        : [hosted.title, records[0][0]];
+      const titles = own ? [hosted.title, ...recordTitles] : [hosted.title, recordTitles[0]];
       expect(history.items.map(({ title }) => title)).toEqual(titles);
       expect(history.items.map(({ outcome }) => outcome)).toEqual(
         own ? ["hosted", ...records.map(([, label]) => label)] : [null, null],
