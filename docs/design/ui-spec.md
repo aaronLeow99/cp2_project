@@ -353,7 +353,7 @@ Shadows are neutral and soft [P]. In dark theme, a lighter surface and a border 
 |---|---|---|
 | Card enter | Fade in and rise 12 px; 40 ms stagger; only the first 6 cards of a list | 320 ms |
 | Card hover | Lift 4 px, and the edge lights teal to violet with the light's centre following the mouse (the aurora, below); no gold and no sweep (D-39, D-44) | 200 ms in and out |
-| Card press | Scale 0.975, and the whole edge lights | 100 ms |
+| Card press | Scale 0.975, and the whole edge lights at once | 100 ms; the light fades out in 200 ms |
 | Open activity | The card grows into the activity panel (centred on desktop, rising from the bottom on a phone), then one light sweep (not gold, D-44) crosses it once; crossfade where that is unsupported. Opening the full page from a link keeps the cover growth. **Approved, not built** (D-39) | 400 ms; sweep 600 ms; fallback 200 ms |
 | Waiting | A skeleton in the shape of the content on a grey base, with one faint starlight sweep repeating across it; a pending button shows a small twinkling star and keeps its size; a photo shows its star dust base, then fades in. **Approved, not built** (D-39) | sweep 1.6 s [P]; photo fade 200 ms |
 | Level panel | Android: the sheet slides up from the bottom. Web: the dialog fades in with a slight scale (0.96 to 1) | in 320 ms, out 200 ms |
@@ -374,7 +374,9 @@ The aurora (极光, owner, 2026-12-24, D-44) is a light from `teal` to `violet` 
 - Never on lists, forms, chat messages, danger buttons or a disabled button, and never in the star field.
 - It stays outside a card: the picture and the text are never under it.
 - Each light is drawn once; only its `opacity` and `transform` change. It follows the mouse at most once per frame, without a React render, and not for touch or a pen.
+- A press lights at once, without a fade in, so a quick tap shows it too. Then it fades out. A card never stays lit after a touch, also on a laptop with a touch screen.
 - Reduced motion: no lift and no following; a still edge fades in over 100 ms.
+- High contrast mode (forced colours) removes the light. The card keeps a 1 px border and the open page its line.
 
 - Animate `transform` and `opacity` only. Progress bars use `scaleX`. Never animate blur, width, height or top.
 - Exits are faster than entries. Nothing loops except a waiting indicator (the skeleton sweep and the button star) and the background star field. The star field stops while the page is hidden.

@@ -62,7 +62,7 @@ for the named task. Use the archive on demand. Update status and the session log
 - Putting the backend online for testers: D-04 decided (Azure for Students VM, student domain,
   Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; decisions in its
   section 11.
-- Last measured static entry: 216.93 kB gzip (look PR 2 local build, 2026-12-24).
+- Last measured static entry: 216.94 kB gzip (look PR 2 local build, 2026-12-24).
 
 ## Archive
 
