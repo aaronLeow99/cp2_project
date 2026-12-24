@@ -28,6 +28,8 @@ class ProfileView(BaseModel):
     banner_url: str | None = None
     member_since: datetime
     home_area_name: str | None
+    # The optional location its owner chose (ADR 0027): a region's name, never coordinates.
+    location_name: str | None = None
     relation: ProfileRelation
     # The owner's own choice; null for everyone else.
     profile_visibility: ProfileVisibility | None = None

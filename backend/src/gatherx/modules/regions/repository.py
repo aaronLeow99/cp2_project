@@ -25,6 +25,10 @@ def area_names(session: Session, ids: set[UUID]) -> dict[UUID, str]:
     return {row.id: row.name for row in rows}
 
 
+def region_name(session: Session, region_id: UUID) -> str | None:
+    return session.scalar(select(Region.name).where(Region.id == region_id))
+
+
 def level_of(session: Session, region_id: UUID) -> str | None:
     return session.scalar(select(Region.level).where(Region.id == region_id))
 

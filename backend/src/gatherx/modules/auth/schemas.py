@@ -1,9 +1,11 @@
 import re
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import (
     AfterValidator,
     BaseModel,
+    ConfigDict,
     Field,
     SecretStr,
     StringConstraints,
@@ -83,6 +85,16 @@ class EmailLinkToken(BaseModel):
 
 class PasswordReset(EmailLinkToken):
     password: NewPassword
+
+
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: Annotated[SecretStr, Field(min_length=1, max_length=128)]
+    new_password: NewPassword
+    device_id: UUID | None = Field(
+        default=None,
+        description="This device's push registration. Push stops on every other device.",
+    )
 
 
 class RefreshRequest(BaseModel):

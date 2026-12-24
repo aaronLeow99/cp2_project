@@ -1,8 +1,9 @@
 from collections.abc import Sequence
 from datetime import datetime
+from hashlib import sha256
 from uuid import UUID, uuid4
 
-from sqlalchemy import case, delete, func, select, text, update
+from sqlalchemy import BigInteger, case, delete, func, literal, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -65,12 +66,15 @@ def revoke_device(
     )
 
 
-def revoke_all_devices(session: Session, user_id: UUID, now: datetime) -> None:
-    session.execute(
-        update(DeviceToken)
-        .where(DeviceToken.user_id == user_id, DeviceToken.revoked_at.is_(None))
-        .values(push_capable=False, revoked_at=now)
+def revoke_devices(
+    session: Session, user_id: UUID, now: datetime, *, keep: UUID | None = None
+) -> None:
+    query = update(DeviceToken).where(
+        DeviceToken.user_id == user_id, DeviceToken.revoked_at.is_(None)
     )
+    if keep is not None:
+        query = query.where(DeviceToken.id != keep)
+    session.execute(query.values(push_capable=False, revoked_at=now))
 
 
 def push_registrations(session: Session, user_id: UUID) -> list[DeviceToken]:
@@ -120,8 +124,43 @@ def get_user_by_username(session: Session, username: str) -> User | None:
     return session.scalar(select(User).where(User.username == username))
 
 
-def username_in_history(session: Session, username: str) -> bool:
-    return session.get(UsernameHistory, username) is not None
+def get_user_by_former_username(
+    session: Session, username: str, given_up_after: datetime
+) -> User | None:
+    return session.scalar(
+        select(User)
+        .join(UsernameHistory, UsernameHistory.user_id == User.id)
+        .where(
+            UsernameHistory.old_username == username, UsernameHistory.changed_at > given_up_after
+        )
+    )
+
+
+def lock_usernames(session: Session, names: set[str]) -> None:
+    """Queue every claim on these names until the transaction ends.
+
+    The unique key is not enough: another account could read the history just before a change
+    commits, then take the name that change gave up.
+    """
+    digests = (sha256(b"gatherx:username:" + name.encode()).digest() for name in names)
+    for key in sorted(int.from_bytes(digest[:8], "big", signed=True) for digest in digests):
+        session.execute(select(func.pg_advisory_xact_lock(literal(key, BigInteger))))
+
+
+def former_username_owner(session: Session, username: str) -> UUID | None:
+    return session.scalar(
+        select(UsernameHistory.user_id).where(UsernameHistory.old_username == username)
+    )
+
+
+def record_username_change(
+    session: Session, user_id: UUID, old: str, new: str, now: datetime
+) -> None:
+    """Reserve the name given up. A name of their own taken back is no longer a former one."""
+    session.execute(delete(UsernameHistory).where(UsernameHistory.old_username == new))
+    session.execute(
+        insert(UsernameHistory).values(old_username=old, user_id=user_id, changed_at=now)
+    )
 
 
 def get_user(session: Session, user_id: UUID, *, lock: bool = False) -> User | None:
