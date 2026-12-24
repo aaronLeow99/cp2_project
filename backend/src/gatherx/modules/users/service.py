@@ -94,7 +94,7 @@ def register_device(
     session: Session, user_id: UUID, data: DeviceRegistration
 ) -> DeviceRegistrationView:
     with session.begin():
-        _active_user(session, user_id)
+        _active_user(session, user_id, lock=True)
         id_ = repository.register_device(
             session, user_id, data.expo_token.get_secret_value(), datetime.now(UTC)
         )
@@ -229,8 +229,40 @@ def mail_recipient(session: Session, user_id: UUID, *, unverified_only: bool) ->
     return user.email
 
 
-def active_account_ids() -> Select[tuple[UUID]]:
-    return select(User.id).where(User.account_status == "active")
+def active_account_ids(user_id: UUID | None = None) -> Select[tuple[UUID]]:
+    query = select(User.id).where(User.account_status == "active")
+    return query.where(User.id == user_id) if user_id is not None else query
+
+
+def permits_legacy_access(session: Session, user_id: UUID) -> bool:
+    return (
+        session.scalar(active_account_ids(user_id).where(User.legacy_access_revoked.is_(False)))
+        is not None
+    )
+
+
+def disable_legacy_access(session: Session, user_id: UUID) -> None:
+    user = repository.get_user(session, user_id, lock=True)
+    if user is not None:
+        user.legacy_access_revoked = True
+
+
+def disable_account(session: Session, user_id: UUID, now: datetime) -> bool:
+    user = repository.get_user(session, user_id, lock=True)
+    if user is None or user.account_status != "active":
+        return False
+    user.account_status = "disabled"
+    user.legacy_access_revoked = True
+    user.updated_at = now
+    repository.revoke_all_devices(session, user_id, now)
+    return True
+
+
+def allows_session_issue(session: Session, user_id: UUID, password_hash: str) -> bool:
+    user = repository.get_user(session, user_id, lock=True)
+    return (
+        user is not None and user.account_status == "active" and user.password_hash == password_hash
+    )
 
 
 def is_active_account(session: Session, user_id: UUID) -> bool:

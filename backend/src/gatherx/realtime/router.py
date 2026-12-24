@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 import structlog
 from fastapi import APIRouter, Depends, Request, Response, WebSocket
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio.client import PubSub
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
@@ -17,16 +18,18 @@ from starlette.websockets import WebSocketDisconnect
 from gatherx.core.database import get_engine, get_session
 from gatherx.core.errors import ApiError, ErrorEnvelope
 from gatherx.core.security import (
+    AccessSession,
     AuthUnavailable,
     InvalidCredentials,
-    decode_access_token,
+    decode_access_session,
     get_signing_key,
 )
 from gatherx.core.web_session import ACCESS_COOKIE, check_origin, require_csrf
-from gatherx.integrations.realtime import subscribe_activity
+from gatherx.integrations.realtime import CONTROL_CHANNEL, subscribe_activity
 from gatherx.modules.activities.service import is_activity_owner
+from gatherx.modules.auth.schemas import RefreshRequest
+from gatherx.modules.auth.service import require_access_session
 from gatherx.modules.rsvp.service import has_activity_seat
-from gatherx.modules.users.service import require_active_account
 from gatherx.realtime import tickets
 from gatherx.realtime.multiplex import Hub, Peer, serve
 from gatherx.realtime.schemas import (
@@ -40,43 +43,54 @@ router = APIRouter()
 logger = structlog.get_logger()
 _RECHECK_SECONDS = 5
 _TICKET_SHAPE = re.compile(r"[A-Za-z0-9_-]{43}")
+_bearer = HTTPBearer(auto_error=False)
 
 
 @router.post(
     "/api/v1/ws-tickets",
     status_code=201,
     tags=["realtime"],
-    responses={status: {"model": ErrorEnvelope} for status in (401, 403, 503)},
+    responses={status: {"model": ErrorEnvelope} for status in (401, 403, 422, 503)},
 )
 def websocket_ticket(
     request: Request,
     response: Response,
     session: Annotated[Session, Depends(get_session)],
     secret: Annotated[str, Depends(get_signing_key)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    data: RefreshRequest | None = None,
 ) -> WebSocketTicket:
-    require_csrf(request, secret)
     with session.begin():
-        identity = tickets.browser_identity(request, session, secret)
+        if credentials is None:
+            require_csrf(request, secret)
+            identity = tickets.browser_identity(request, session, secret)
+        else:
+            if data is None:
+                raise InvalidCredentials
+            identity = tickets.session_identity(
+                "bearer",
+                session,
+                secret,
+                credentials.credentials,
+                data.refresh_token.get_secret_value(),
+            )
     response.headers["Cache-Control"] = "no-store"
     return WebSocketTicket(ticket=tickets.issue(identity))
 
 
-def _consume_browser_ticket(socket: WebSocket, token: str) -> Peer:
-    with Session(get_engine()) as session:
-        identity = tickets.browser_identity(socket, session, get_signing_key())
-    tickets.consume(token, identity)
-    return Peer(*identity)
+def _consume_ticket(socket: WebSocket, token: str) -> Peer:
+    identity = tickets.consume(socket, token, get_signing_key())
+    return Peer(identity.user_id, identity.family_id)
 
 
 @router.websocket("/ws/me")
 async def web_socket(socket: WebSocket) -> None:
     request_id = uuid4().hex
     try:
-        check_origin(socket)
         items = socket.query_params.multi_items()
         if len(items) != 1 or items[0][0] != "ticket" or not _TICKET_SHAPE.fullmatch(items[0][1]):
             raise InvalidCredentials
-        peer = await run_in_threadpool(_consume_browser_ticket, socket, items[0][1])
+        peer = await run_in_threadpool(_consume_ticket, socket, items[0][1])
         hub: Hub = socket.app.state.websocket_hub
         async with hub.connect(peer):
             await socket.accept(headers=[(b"x-request-id", request_id.encode("ascii"))])
@@ -119,25 +133,28 @@ def _socket_token(socket: WebSocket) -> str:
     return cookie
 
 
-def _membership(activity_id: UUID, token: str) -> Member:
-    user_id = decode_access_token(token, get_signing_key())
+def _membership(activity_id: UUID, token: str, secret: str) -> Member:
+    access: AccessSession = decode_access_session(token, secret)
     with Session(get_engine()) as session:
-        require_active_account(session, user_id)  # Reject inactive accounts before authorizing.
-        organiser = is_activity_owner(session, activity_id, user_id)
-        seat = has_activity_seat(session, activity_id, user_id)
-    return Member(user_id, organiser, seat)
+        require_access_session(session, access)
+        organiser = is_activity_owner(session, activity_id, access.user_id)
+        seat = has_activity_seat(session, activity_id, access.user_id)
+    return Member(access.user_id, organiser, seat)
 
 
 async def _send_events(
-    socket: WebSocket, subscription: PubSub, activity_id: UUID, token: str
+    socket: WebSocket, subscription: PubSub, activity_id: UUID, token: str, secret: str
 ) -> None:
     checked_at = monotonic()
     while True:
         message = await subscription.get_message(ignore_subscribe_messages=True, timeout=1)
-        event = parse_activity_event(message["data"], activity_id) if message else None
-        if event is None and monotonic() - checked_at < _RECHECK_SECONDS:
+        control = message is not None and message["channel"] == CONTROL_CHANNEL.encode("ascii")
+        event = (
+            parse_activity_event(message["data"], activity_id) if message and not control else None
+        )
+        if not control and event is None and monotonic() - checked_at < _RECHECK_SECONDS:
             continue
-        member = await run_in_threadpool(_membership, activity_id, token)
+        member = await run_in_threadpool(_membership, activity_id, token, secret)
         checked_at = monotonic()
         own_rsvp = isinstance(event, RsvpUpdated) and event.payload.user_id == member.user_id
         if (
@@ -161,13 +178,16 @@ async def activity_socket(socket: WebSocket, activity_id: UUID) -> None:
     request_id = uuid4().hex
     try:
         token = _socket_token(socket)
-        member = await run_in_threadpool(_membership, activity_id, token)
-        if not member.allowed:
-            await socket.close(code=1008)
-            return
+        secret = get_signing_key()
         async with subscribe_activity(activity_id) as subscription:
+            member = await run_in_threadpool(_membership, activity_id, token, secret)
+            if not member.allowed:
+                await socket.close(code=1008)
+                return
             await socket.accept(headers=[(b"x-request-id", request_id.encode("ascii"))])
-            sender = asyncio.create_task(_send_events(socket, subscription, activity_id, token))
+            sender = asyncio.create_task(
+                _send_events(socket, subscription, activity_id, token, secret)
+            )
             receiver = asyncio.create_task(_wait_for_disconnect(socket))
             try:
                 done, _ = await asyncio.wait(

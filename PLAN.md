@@ -23,6 +23,38 @@ for the named task. Use the archive on demand. Update status and the session log
 - Accepted exception to the web baseline: the A1.01 move of `time.ts` and `format.ts` into
   `frontend/shared` (web output and size unchanged). Ask first for any similar change.
 
+## Temporary parallel workflow
+
+The owner approved four parallel tracks on 2026-12-24. Web work stays in `C:\cp2`, App work in
+`C:\cp2a`, and backend work in `C:\cp2b`. The fourth track works in `C:\cp2d` and handles
+deployment, pre-deploy security work, and review.
+
+- The backend track works in `backend/`, `database/`, `tests/`, `docs/api/`, `docs/adr/`,
+  `frontend/shared/api-client/`, and the i18n `errors.json` and `api-errors.ts`. It can add
+  new files under `research/`.
+- Only the backend track adds migrations. After INV-30 migration 0038, the next revision is
+  0039. API changes are additive. The fourth track owns deployment changes to `compose.prod.yaml`,
+  `infra/`, `.env.example`, `backend/src/gatherx/integrations/smtp.py` and
+  `backend/src/gatherx/core/config.py`. The backend track coordinates with the owner before it
+  needs a change in those files.
+- The backend scope is approved. Ask before adding a dependency, contradicting an ADR or
+  invariant, or applying a migration that deletes existing data. Keep existing research files
+  and results unchanged.
+- Use one branch and one PR per task. Start the next task after opening its predecessor's PR.
+  If a required PR is still open, branch from it and name the dependency in the new PR. Put
+  backend status updates in PR descriptions after this entry.
+- For every backend PR, run backend lint, mypy, all backend tests, and `gen-client`. Check each
+  migration from an empty database and from the previous revision. Use disposable databases.
+- The original holder removes the old `C:\gx-lock`. Wait until it is gone before using the new
+  lock at `C:\Users\User\gx\lock`. Acquire the lock before the full backend suite with
+  `New-Item -ItemType Directory` without `-Force`. Wait if the directory already exists.
+  The holder removes it
+  after the run. The backend track runs no Docker Compose commands and leaves the development
+  database alone. Keep `.env` contents private.
+- Backend order after INV-30: Create form APIs, browse region with Explore filters and Home
+  sections, username and password changes with the Push switch, account deletion, teams,
+  recommendation ranking, and shortfall warnings.
+
 ## Current focus
 
 - Research: [T-6.08 offline recommendation replay](docs/plans/t-6.08.md) is done (PR #64). Offline

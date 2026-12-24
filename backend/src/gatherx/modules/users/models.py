@@ -27,6 +27,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     display_name: Mapped[str] = mapped_column(String(100))
     account_status: Mapped[str] = mapped_column(String(32), server_default="active")
+    legacy_access_revoked: Mapped[bool] = mapped_column(server_default=text("false"))
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # NULL until the user onboards (T-W1.06); lowercase, ^[a-z0-9_]{3,20}$ (CHECK in 0013).
     username: Mapped[str | None] = mapped_column(String(20), unique=True)

@@ -17,6 +17,7 @@ from gatherx.modules.activities.router import catalog_router, me_router
 from gatherx.modules.activities.router import router as activities_router
 from gatherx.modules.activities.service import ActivityRsvpHooks
 from gatherx.modules.auth.router import router as auth_router
+from gatherx.modules.auth.service import require_access_session
 from gatherx.modules.chat import service as chat_service
 from gatherx.modules.chat.router import router as chat_router
 from gatherx.modules.checkin import service as attendance_service
@@ -63,6 +64,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="GatherX", version="0.1.0", lifespan=lifespan)
+app.state.validate_access_session = require_access_session
 app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     reserve_host_seat=rsvp_service.reserve_host_seat,
     confirmed_activities=rsvp_service.confirmed_activities,
