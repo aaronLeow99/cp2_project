@@ -23,6 +23,7 @@ export function TextField({ label, hint, error, editable = true, ...props }: Pro
         accessibilityHint={hint}
         editable={editable}
         placeholderTextColor={colors.textMuted}
+        cursorColor={colors.text}
         {...props}
         style={{
           minHeight: props.multiline ? 104 : 48,

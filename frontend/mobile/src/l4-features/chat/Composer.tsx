@@ -35,6 +35,7 @@ export function Composer({ activityId, onSend, onPoll }: Props) {
         accessibilityLabel={t("chat:room.messageLabel")}
         placeholder={t("chat:room.placeholder")}
         placeholderTextColor={colors.textMuted}
+        cursorColor={colors.text}
         onChangeText={(text) => setDraft(activityId, text)}
         style={{
           flex: 1,

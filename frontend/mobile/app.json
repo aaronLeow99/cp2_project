@@ -10,7 +10,8 @@
       "expo-notifications",
       ["expo-image-picker", { "cameraPermission": false, "microphonePermission": false }],
       "./plugins/with-short-cmake-staging.js",
-      "./plugins/with-gatherx-launch.js"
+      "./plugins/with-gatherx-launch.js",
+      "./plugins/with-release-build.js"
     ],
     "android": { "package": "com.gatherx.app" }
   }

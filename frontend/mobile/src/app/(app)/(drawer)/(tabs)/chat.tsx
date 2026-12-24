@@ -9,7 +9,7 @@ import { FlatList, View } from "react-native";
 
 import { useTheme } from "../../../../l0-foundations";
 import { AppText, Avatar, Button, PressableScale, Skeleton } from "../../../../l1-controls";
-import { EmptyState, ErrorState, Notice, SearchField } from "../../../../l2-compositions";
+import { EmptyState, ErrorState, Notice, PullToRefresh, SearchField } from "../../../../l2-compositions";
 import { useMe } from "../../../../l4-features/auth/use-me";
 import { useNoticeLine } from "../../../../l4-features/chat/MessageRow";
 import type { ChatSummary } from "../../../../l4-features/chat/models";
@@ -106,11 +106,15 @@ export default function ChatScreen() {
       keyboardShouldPersistTaps="handled"
       data={shown}
       keyExtractor={(chat) => chat.activity_id}
-      refreshing={pulled}
-      onRefresh={() => {
-        setPulled(true);
-        void chats.refetch();
-      }}
+      refreshControl={
+        <PullToRefresh
+          refreshing={pulled}
+          onRefresh={() => {
+            setPulled(true);
+            void chats.refetch();
+          }}
+        />
+      }
       renderItem={({ item }) => <ChatItem chat={item} viewerId={viewerId} />}
       ListHeaderComponent={
         <View style={{ gap: space.md, paddingBottom: space.sm }}>

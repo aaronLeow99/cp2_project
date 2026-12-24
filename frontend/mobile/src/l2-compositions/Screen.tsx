@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, RefreshControl, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 
 import { useTheme } from "../l0-foundations";
+import { PullToRefresh } from "./PullToRefresh";
 
 type Props = {
   children: ReactNode;
@@ -30,7 +31,7 @@ export function Screen({ children, refreshing, onRefresh, centered = false, edge
         }}
         refreshControl={
           onRefresh ? (
-            <RefreshControl refreshing={refreshing ?? false} onRefresh={onRefresh} tintColor={colors.text} />
+            <PullToRefresh refreshing={refreshing ?? false} onRefresh={onRefresh} />
           ) : undefined
         }
       >

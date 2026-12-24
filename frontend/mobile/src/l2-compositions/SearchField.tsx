@@ -41,6 +41,7 @@ export function SearchField({ label, placeholder, clearLabel, value, onChange, o
         accessibilityRole="search"
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
+        cursorColor={colors.text}
         value={value}
         onChangeText={onChange}
         onSubmitEditing={onSubmit}

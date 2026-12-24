@@ -7,7 +7,7 @@ import { FlatList, View } from "react-native";
 
 import { useTheme } from "../../../../l0-foundations";
 import { AppText, Button, Skeleton } from "../../../../l1-controls";
-import { EmptyState, ErrorState, Notice, Tabs } from "../../../../l2-compositions";
+import { EmptyState, ErrorState, Notice, PullToRefresh, Tabs } from "../../../../l2-compositions";
 import { emptyState, type InboxTab } from "../../../../l4-features/notifications/inbox";
 import { NotificationRow } from "../../../../l4-features/notifications/NotificationRow";
 import { useMarkRead, useNotifications } from "../../../../l4-features/notifications/use-notifications";
@@ -42,11 +42,15 @@ export default function NotificationsScreen() {
       contentContainerStyle={{ paddingBottom: barHeight + space.xl, gap: space.xs }}
       data={shown}
       keyExtractor={(item) => item.id}
-      refreshing={pulled}
-      onRefresh={() => {
-        setPulled(true);
-        void list.refetch();
-      }}
+      refreshControl={
+        <PullToRefresh
+          refreshing={pulled}
+          onRefresh={() => {
+            setPulled(true);
+            void list.refetch();
+          }}
+        />
+      }
       renderItem={({ item }) => (
         <View style={{ paddingHorizontal: space.sm }}>
           <NotificationRow item={item} onOpened={(id) => mark.one.mutate(id)} />

@@ -19,7 +19,7 @@ export default function DrawerLayout() {
           drawerType: "front",
           swipeEdgeWidth: 64,
           drawerStyle: { width: 304, backgroundColor: colors.surface },
-          overlayColor: "rgba(0,0,0,0.45)",
+          overlayColor: colors.scrim,
         }}
       >
         <Drawer.Screen name="(tabs)" />

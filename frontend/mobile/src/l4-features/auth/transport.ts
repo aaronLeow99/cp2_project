@@ -1,4 +1,5 @@
 import { createApiClient, type components } from "@gatherx/api-client";
+import { connection } from "../../lib/connection";
 import { AppError, NetworkError } from "../../lib/errors";
 import type { Registration, SessionTransport, StoredSession } from "./controller";
 
@@ -16,9 +17,12 @@ export async function request<T>(send: (signal: AbortSignal) => Promise<T>, sign
   signal?.addEventListener("abort", abort, { once: true });
   const timeout = setTimeout(abort, limit);
   try {
-    return await send(controller.signal);
+    const answer = await send(controller.signal);
+    connection.answered();
+    return answer;
   } catch (error) {
     if (signal?.aborted) throw error;
+    connection.failed();
     throw new NetworkError();
   } finally {
     clearTimeout(timeout);

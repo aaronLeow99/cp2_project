@@ -4,6 +4,7 @@
 import { useEffect, useEffectEvent } from "react";
 import { AppState } from "react-native";
 
+import { connection } from "../../lib/connection";
 import { api } from "../auth/authorized";
 import { apiUrl, mobileSession } from "../auth/session";
 import { request } from "../auth/transport";
@@ -29,6 +30,7 @@ const realtime = new Realtime({
 });
 
 AppState.addEventListener("change", (state) => realtime.setForeground(state === "active"));
+connection.onReturn(() => realtime.retryNow());
 
 /** Calls `listener` for every live update, and with "resumed" after each connection, while mounted. */
 export function useRealtime(listener: RealtimeListener): void {

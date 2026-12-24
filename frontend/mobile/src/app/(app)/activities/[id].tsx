@@ -6,12 +6,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import Link2 from "lucide-react-native/icons/link-2";
 import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
-import { RefreshControl, ScrollView, StatusBar, View } from "react-native";
+import { ScrollView, StatusBar, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { onPhoto, useTheme } from "../../../l0-foundations";
 import { AppText, Button, IconButton, Skeleton } from "../../../l1-controls";
-import { ErrorState, GlassBar, Notice } from "../../../l2-compositions";
+import { ErrorState, GlassBar, Notice, PullToRefresh } from "../../../l2-compositions";
 import { ActivityCover } from "../../../l3-components/ActivityCover";
 import { ActivityDetails } from "../../../l4-features/activity/ActivityDetails";
 import { useActivityRealtime } from "../../../l4-features/activity/use-activity-realtime";
@@ -213,7 +213,7 @@ function Loaded({ activity, routeId, from, invite, onInviteJoined, refreshing, o
           scrollEventThrottle={32}
           onScroll={({ nativeEvent }) => setSolid(nativeEvent.contentOffset.y > coverHeight - insets.top - HEADER)}
           refreshControl={
-            <RefreshControl
+            <PullToRefresh
               refreshing={pulled}
               progressViewOffset={insets.top + HEADER}
               onRefresh={() => {

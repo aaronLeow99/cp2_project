@@ -8,6 +8,7 @@ import { useDrafts } from "./drafts-store";
 import { SessionRequired, shouldRetry } from "./errors";
 import { applyLocale, deviceLanguages } from "./i18n";
 import { chooseLocale } from "./preferences";
+import { deletePreferencesFile } from "./preferences-file";
 import { usePreferences } from "./preferences-store";
 import { useToasts } from "./toast-store";
 
@@ -22,6 +23,7 @@ export function clearSignedInState(client: QueryClient): void {
   client.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] });
   client.setQueryData(meKey, null);
   usePreferences.getState().reset();
+  deletePreferencesFile();
   useToasts.getState().clear();
   useDrafts.getState().clear();
   deleteDraftFile();

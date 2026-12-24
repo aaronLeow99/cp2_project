@@ -5,7 +5,7 @@ import { FlatList, View } from "react-native";
 
 import { useTheme } from "../../l0-foundations";
 import { AppText, Button } from "../../l1-controls";
-import { EmptyState, ErrorState, Notice } from "../../l2-compositions";
+import { EmptyState, ErrorState, Notice, PullToRefresh } from "../../l2-compositions";
 import { ActivityCard, type CardCategory } from "../../l3-components/ActivityCard";
 import { useAppTranslation } from "../../lib/i18n";
 import type { OpenedFrom } from "../rsvp/attribution";
@@ -62,8 +62,7 @@ export function BrowseList({ filters, enabled, categories, canClear, onClear, em
       keyboardShouldPersistTaps="handled"
       data={items}
       keyExtractor={(item) => item.id}
-      refreshing={feed.isRefetching && !feed.isFetchingNextPage}
-      onRefresh={() => void feed.refetch()}
+      refreshControl={<PullToRefresh refreshing={feed.isRefetching && !feed.isFetchingNextPage} onRefresh={() => void feed.refetch()} />}
       ListHeaderComponent={
         <View style={{ gap: space.md }}>
           {header}

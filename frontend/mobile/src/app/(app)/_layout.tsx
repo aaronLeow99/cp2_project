@@ -3,13 +3,17 @@
 // onboarded yet (A1.02): only the onboarding screen is reachable until it saves, as on the web.
 import { Redirect, router, Stack, usePathname } from "expo-router";
 import { useEffect, useEffectEvent } from "react";
+import { View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { useMe } from "../../l4-features/auth/use-me";
+import { ConnectionBanner } from "../../l4-features/connection/ConnectionBanner";
 import { waitingInvite } from "../../l4-features/invites/pending";
 import { OfferPopup } from "../../l4-features/notifications/OfferPopup";
 import { useSettings } from "../../l4-features/settings/use-settings";
 import { applyLocale, deviceLanguages, useAppTranslation } from "../../lib/i18n";
 import { chooseLocale, themePreference } from "../../lib/preferences";
+import { writePreferencesFile } from "../../lib/preferences-file";
 import { usePreferences } from "../../lib/preferences-store";
 import { useTheme } from "../../l0-foundations";
 import { headerOptions } from "../../l5-shell/navigation-theme";
@@ -30,7 +34,9 @@ export default function SignedInLayout() {
 
   useEffect(() => {
     if (savedLocale === undefined) return;
-    setSaved({ locale: savedLocale, theme: themePreference(savedTheme) });
+    const saved = { locale: savedLocale, theme: themePreference(savedTheme) };
+    setSaved(saved);
+    writePreferencesFile(saved);
     void applyLocale(chooseLocale(savedLocale, deviceLanguages()));
   }, [savedLocale, savedTheme, setSaved]);
 
@@ -59,28 +65,34 @@ export default function SignedInLayout() {
   }
   return (
     <>
-      <Stack screenOptions={headerOptions(theme)}>
-        <Stack.Protected guard={onboarded}>
-          <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
-          <Stack.Screen name="activities/[id]" options={{ title: t("nav:activity"), headerShown: false }} />
-          <Stack.Screen name="chat/[id]" options={{ title: t("nav:chat"), headerShown: false }} />
-          <Stack.Screen name="manage/[id]" options={{ title: t("activity:manage.action") }} />
-          <Stack.Screen name="edit/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="my-rsvps" options={{ title: t("activity:rsvp.mine") }} />
-          <Stack.Screen name="settings/index" options={{ title: t("nav:settings") }} />
-          {SETTINGS.map((section) => (
-            <Stack.Screen key={section} name={`settings/${section}`} options={{ title: t(`settings:sections.${section}`) }} />
-          ))}
-          <Stack.Screen name="profile/index" options={{ title: t("nav:profile") }} />
-          <Stack.Screen name="profile/edit" options={{ title: t("profile:edit.title") }} />
-          <Stack.Screen name="u/[username]" options={{ title: t("nav:profile") }} />
-          <Stack.Screen name="history" options={{ title: t("nav:history") }} />
-          <Stack.Screen name="calendar" options={{ title: t("nav:calendar") }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!onboarded}>
-          <Stack.Screen name="onboarding" options={{ title: t("onboarding:title") }} />
-        </Stack.Protected>
-      </Stack>
+      {/* The pages end where the banner begins: a nested provider measures their own space. */}
+      <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+        <SafeAreaProvider>
+          <Stack screenOptions={headerOptions(theme)}>
+            <Stack.Protected guard={onboarded}>
+              <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
+              <Stack.Screen name="activities/[id]" options={{ title: t("nav:activity"), headerShown: false }} />
+              <Stack.Screen name="chat/[id]" options={{ title: t("nav:chat"), headerShown: false }} />
+              <Stack.Screen name="manage/[id]" options={{ title: t("activity:manage.action") }} />
+              <Stack.Screen name="edit/[id]" options={{ headerShown: false }} />
+              <Stack.Screen name="my-rsvps" options={{ title: t("activity:rsvp.mine") }} />
+              <Stack.Screen name="settings/index" options={{ title: t("nav:settings") }} />
+              {SETTINGS.map((section) => (
+                <Stack.Screen key={section} name={`settings/${section}`} options={{ title: t(`settings:sections.${section}`) }} />
+              ))}
+              <Stack.Screen name="profile/index" options={{ title: t("nav:profile") }} />
+              <Stack.Screen name="profile/edit" options={{ title: t("profile:edit.title") }} />
+              <Stack.Screen name="u/[username]" options={{ title: t("nav:profile") }} />
+              <Stack.Screen name="history" options={{ title: t("nav:history") }} />
+              <Stack.Screen name="calendar" options={{ title: t("nav:calendar") }} />
+            </Stack.Protected>
+            <Stack.Protected guard={!onboarded}>
+              <Stack.Screen name="onboarding" options={{ title: t("onboarding:title") }} />
+            </Stack.Protected>
+          </Stack>
+        </SafeAreaProvider>
+        <ConnectionBanner />
+      </View>
       {onboarded && <OfferPopup />}
     </>
   );

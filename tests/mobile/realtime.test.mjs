@@ -131,3 +131,31 @@ test("the last listener to leave closes the socket, also while a ticket is on it
   await settle();
   assert.equal(second.sockets.length, 1);
 });
+
+test("when the server is known to answer again, the wait before the next attempt ends", async () => {
+  const { realtime, asked } = setup(() => null);
+  await settle();
+  for (const wait of [1_000, 2_000, 4_000]) {
+    mock.timers.tick(wait);
+    await settle();
+  }
+  assert.equal(asked(), 4);
+  realtime.retryNow();
+  await settle();
+  assert.equal(asked(), 5);
+  // Back to the short wait, with one timer only.
+  mock.timers.tick(1_000);
+  await settle();
+  assert.equal(asked(), 6);
+});
+
+test("retry now does nothing while connected or stopped", async () => {
+  const { realtime, sockets, stop, asked } = setup();
+  await settle();
+  sockets[0].onopen();
+  realtime.retryNow();
+  stop();
+  realtime.retryNow();
+  await settle();
+  assert.equal(asked(), 1);
+});

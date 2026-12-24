@@ -93,6 +93,19 @@ export class Realtime {
     this.update();
   }
 
+  /** Ends the wait before the next attempt, when the server is known to answer again. */
+  retryNow(): void {
+    if (this.retry === undefined) return;
+    this.stopWaiting();
+    this.attempts = 0;
+    void this.connect(this.run);
+  }
+
+  private stopWaiting(): void {
+    clearTimeout(this.retry);
+    this.retry = undefined;
+  }
+
   private update(): void {
     const wanted = this.foreground && this.listeners.size > 0;
     if (wanted === this.running) return;
@@ -103,7 +116,7 @@ export class Realtime {
       void this.connect(this.run);
       return;
     }
-    clearTimeout(this.retry);
+    this.stopWaiting();
     this.drop();
     if (this.listeners.size === 0) this.seen.clear();
   }
@@ -121,7 +134,10 @@ export class Realtime {
     if (run !== this.run) return;
     const delay = Math.min(MAX_DELAY_MS, 1_000 * 2 ** Math.min(this.attempts++, 5));
     const jitter = Math.floor(Math.random() * delay * 0.25);
-    this.retry = setTimeout(() => void this.connect(run), Math.min(MAX_DELAY_MS, delay + jitter));
+    this.retry = setTimeout(() => {
+      this.retry = undefined;
+      void this.connect(run);
+    }, Math.min(MAX_DELAY_MS, delay + jitter));
   }
 
   private emit(event: RealtimeUpdate): void {
