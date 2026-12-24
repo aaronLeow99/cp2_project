@@ -54,6 +54,7 @@ def test_settings_without_a_row_follow_the_browser(accounts: Accounts) -> None:
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert response.json() == {
+        "browse_region_id": None,
         "locale": None,
         "theme": "system",
         "email_notifications": True,
@@ -71,6 +72,7 @@ def test_patch_creates_the_row_then_changes_only_the_fields_sent(
     assert first.json() == {
         "locale": "zh-CN",
         "theme": "dark",
+        "browse_region_id": None,
         "email_notifications": True,
         "extra_reminder_offsets": [],
         "profile_visibility": "everyone",
@@ -78,6 +80,7 @@ def test_patch_creates_the_row_then_changes_only_the_fields_sent(
 
     second = client.patch(SETTINGS, headers=owner, json={"locale": "ms"})
     assert second.json() == {
+        "browse_region_id": None,
         "locale": "ms",
         "theme": "dark",
         "email_notifications": True,
@@ -85,6 +88,7 @@ def test_patch_creates_the_row_then_changes_only_the_fields_sent(
         "profile_visibility": "everyone",
     }
     assert client.get(SETTINGS, headers=owner).json() == {
+        "browse_region_id": None,
         "locale": "ms",
         "theme": "dark",
         "email_notifications": True,
@@ -93,6 +97,7 @@ def test_patch_creates_the_row_then_changes_only_the_fields_sent(
     }
     # Another user's settings are untouched.
     assert client.get(SETTINGS, headers=other).json() == {
+        "browse_region_id": None,
         "locale": None,
         "theme": "system",
         "email_notifications": True,
@@ -110,6 +115,7 @@ def test_a_first_write_without_a_locale_stores_the_column_default(
     assert response.json() == {
         "locale": "en",
         "theme": "light",
+        "browse_region_id": None,
         "email_notifications": True,
         "extra_reminder_offsets": [],
         "profile_visibility": "everyone",
@@ -121,6 +127,7 @@ def test_an_empty_patch_creates_the_defaults(accounts: Accounts) -> None:
     assert client.patch(SETTINGS, headers=owner, json={}).json() == {
         "locale": "en",
         "theme": "system",
+        "browse_region_id": None,
         "email_notifications": True,
         "extra_reminder_offsets": [],
         "profile_visibility": "everyone",
@@ -149,6 +156,7 @@ def test_invalid_settings_are_rejected(accounts: Accounts, body: dict[str, objec
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "VALIDATION_FAILED"
     assert client.get(SETTINGS, headers=owner).json() == {
+        "browse_region_id": None,
         "locale": None,
         "theme": "system",
         "email_notifications": True,

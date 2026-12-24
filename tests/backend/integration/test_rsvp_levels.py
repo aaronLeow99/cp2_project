@@ -75,7 +75,7 @@ class World:
     ) -> dict[str, Any]:
         """A published activity hosted by HOST, in its own time slot (INV-03)."""
         self.slots += 1
-        starts = datetime(2041, 3, 1, 2, tzinfo=UTC) + timedelta(hours=3 * self.slots)
+        starts = datetime.now(UTC).replace(microsecond=0) + timedelta(days=68, hours=3 * self.slots)
         created = self.client.post(
             f"{ROOT}/activities",
             headers=self.headers(HOST),
@@ -443,6 +443,7 @@ def test_a_host_change_of_the_activity_level_posts_one_unread_chat_notice(
 # `test_inv29_every_route_with_activity_or_rsvp_data_is_checked`.
 _READ = {
     ("GET", "/api/v1/activities"),
+    ("GET", "/api/v1/activities/home-sections"),
     ("GET", "/api/v1/activities/{activity_id}"),
     ("GET", "/api/v1/activities/{activity_id}/attendance"),
     ("GET", "/api/v1/activities/{activity_id}/gear"),
@@ -467,6 +468,7 @@ _READ = {
 # is checked like a read, as its caller. Writes that answer with no such data (an invite, the
 # reminders, attendance, a vote) are not listed: the route check shows that they carry none.
 _WRITTEN = {
+    ("PATCH", "/api/v1/venues/{venue_id}/address"),
     ("POST", "/api/v1/activities"),
     ("PATCH", "/api/v1/activities/{activity_id}"),
     ("POST", "/api/v1/activities/{activity_id}/publish"),
@@ -735,7 +737,7 @@ class _Inspector:
         return self.seen.setdefault(actor, _Seen({}, []))
 
     def __call__(self, response: Response) -> None:
-        from gatherx.core.security import decode_access_token
+        from gatherx.core.security import decode_access_session
 
         request = response.request
         path = request.url.path
@@ -748,7 +750,7 @@ class _Inspector:
             return
         self.answered.add((request.method, route))
         scheme, _, token = request.headers.get("authorization", "").partition(" ")
-        actor = decode_access_token(token, self.secret) if scheme == "Bearer" else None
+        actor = decode_access_session(token, self.secret).user_id if scheme == "Bearer" else None
         response.read()
         view = self.view(actor)
         view.answered += 1
@@ -793,9 +795,12 @@ def _read_all(
     requests += [
         ("POST", f"{ROOT}/activities/{private['id']}/invites/redeem", {"token": token}, signed_in),
         ("GET", f"{ROOT}/activities?limit=50", None, signed_in),
+        ("GET", f"{ROOT}/activities?browse=true&limit=50", None, signed_in),
+        ("GET", f"{ROOT}/activities/home-sections", None, signed_in),
         ("GET", f"{ROOT}/chats", None, signed_in),
         ("GET", f"{ROOT}/notifications", None, signed_in),
         ("GET", f"{ROOT}/recommendations", None, signed_in),
+        ("GET", f"{ROOT}/recommendations?browse=true", None, signed_in),
         ("GET", f"{ROOT}/users/me/rsvps", None, signed_in),
     ]
     for username in world.usernames:
@@ -1053,8 +1058,15 @@ def test_inv29_levels_reach_only_the_member_and_the_host(
     assert said.status_code == 201, said.text
     extra = _writes(world, monkeypatch)
     world.detail(CAI, activity)  # her last level now comes from the change in `extra`
+    venue = world.detail(HOST, activity)["venue"]
+    address_preview = world.client.patch(
+        f"{ROOT}/venues/{venue['id']}/address",
+        headers=world.headers(HOST),
+        json={"address": "Address change review"},
+    )
+    assert address_preview.status_code == 200 and address_preview.json()["requires_confirmation"]
     # Recommendations: these two activities near home, in a pinned category, and no others.
-    area = world.detail(HOST, activity)["venue"]["area_id"]
+    area = venue["area_id"]
     with Session(get_engine()) as session, session.begin():
         session.execute(
             text("UPDATE users SET home_area_id = :area WHERE id = ANY(:users)"),

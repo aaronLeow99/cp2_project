@@ -37,10 +37,11 @@ async def subscribe_activity(activity_id: UUID) -> AsyncIterator[PubSub]:
         ) as client,
         client.pubsub() as subscription,
     ):
-        await subscription.subscribe(activity_channel(activity_id))
-        acknowledgement = await subscription.get_message(timeout=2)
-        if acknowledgement is None or acknowledgement["type"] != "subscribe":
-            raise RedisConnectionError("Activity channel subscription unavailable")
+        await subscription.subscribe(activity_channel(activity_id), CONTROL_CHANNEL)
+        for _ in range(2):
+            acknowledgement = await subscription.get_message(timeout=2)
+            if acknowledgement is None or acknowledgement["type"] != "subscribe":
+                raise RedisConnectionError("Activity channel subscription unavailable")
         yield subscription
 
 

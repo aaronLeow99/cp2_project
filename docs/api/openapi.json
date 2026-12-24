@@ -57,6 +57,18 @@
             "title": "Max Players",
             "type": "integer"
           },
+          "meeting_point": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Point"
+          },
           "min_players": {
             "maximum": 2147483647.0,
             "minimum": 1.0,
@@ -78,6 +90,15 @@
             "format": "date-time",
             "title": "Starts At",
             "type": "string"
+          },
+          "tags": {
+            "items": {
+              "pattern": "^[a-z][a-z0-9-]{0,31}$",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "minLength": 1,
@@ -154,6 +175,17 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Count"
           }
         },
         "required": [
@@ -256,6 +288,18 @@
             ],
             "title": "Max Players"
           },
+          "meeting_point": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Point"
+          },
           "min_players": {
             "anyOf": [
               {
@@ -269,6 +313,17 @@
             ],
             "title": "Min Players"
           },
+          "payment_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Note"
+          },
           "starts_at": {
             "anyOf": [
               {
@@ -280,6 +335,22 @@
               }
             ],
             "title": "Starts At"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                  "type": "string"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
           },
           "title": {
             "anyOf": [
@@ -346,6 +417,16 @@
         ],
         "title": "ActivityPatch",
         "type": "object"
+      },
+      "ActivitySort": {
+        "enum": [
+          "soonest",
+          "fee_asc",
+          "fee_desc",
+          "seats_desc"
+        ],
+        "title": "ActivitySort",
+        "type": "string"
       },
       "ActivityStatus": {
         "enum": [
@@ -442,6 +523,17 @@
             "title": "Max Players",
             "type": "integer"
           },
+          "meeting_point": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Point"
+          },
           "min_players": {
             "maximum": 2147483647.0,
             "minimum": 1.0,
@@ -484,6 +576,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/ActivityStatus"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
           },
           "title": {
             "minLength": 1,
@@ -1627,6 +1726,44 @@
           "next_cursor"
         ],
         "title": "HistoryPage",
+        "type": "object"
+      },
+      "HomeCategorySection": {
+        "properties": {
+          "category_id": {
+            "format": "uuid",
+            "title": "Category Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "category_id",
+          "items"
+        ],
+        "title": "HomeCategorySection",
+        "type": "object"
+      },
+      "HomeCategorySections": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/HomeCategorySection"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "title": "HomeCategorySections",
         "type": "object"
       },
       "HomePoint": {
@@ -3431,6 +3568,19 @@
       },
       "Settings": {
         "properties": {
+          "browse_region_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Private browse region for Home and Explore. Null means Malaysia.",
+            "title": "Browse Region Id"
+          },
           "email_notifications": {
             "default": true,
             "title": "Email Notifications",
@@ -3477,6 +3627,18 @@
         "additionalProperties": false,
         "description": "Only the fields sent change. A first write stores `en` unless it sends a locale.",
         "properties": {
+          "browse_region_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browse Region Id"
+          },
           "email_notifications": {
             "anyOf": [
               {
@@ -3664,6 +3826,54 @@
         "title": "ShowUpRate",
         "type": "object"
       },
+      "TagLabels": {
+        "properties": {
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "ms": {
+            "title": "Ms",
+            "type": "string"
+          },
+          "zh-CN": {
+            "title": "Zh-Cn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "en",
+          "zh-CN",
+          "ms"
+        ],
+        "title": "TagLabels",
+        "type": "object"
+      },
+      "TagView": {
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "labels": {
+            "$ref": "#/components/schemas/TagLabels"
+          }
+        },
+        "required": [
+          "code",
+          "categories",
+          "labels"
+        ],
+        "title": "TagView",
+        "type": "object"
+      },
       "Theme": {
         "enum": [
           "system",
@@ -3671,6 +3881,15 @@
           "dark"
         ],
         "title": "Theme",
+        "type": "string"
+      },
+      "TimeOfDay": {
+        "enum": [
+          "morning",
+          "afternoon",
+          "evening"
+        ],
+        "title": "TimeOfDay",
         "type": "string"
       },
       "TokenPair": {
@@ -3756,6 +3975,98 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VenueAddressPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "confirm": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maximum": 2147483647.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "format": "uuid"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Map the affected activity IDs from the preview to their versions",
+            "title": "Confirm"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "VenueAddressPatch",
+        "type": "object"
+      },
+      "VenueAddressResult": {
+        "properties": {
+          "affected_activities": {
+            "items": {
+              "$ref": "#/components/schemas/VenueAffectedActivity"
+            },
+            "title": "Affected Activities",
+            "type": "array"
+          },
+          "requires_confirmation": {
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          },
+          "venue": {
+            "$ref": "#/components/schemas/VenueSuggestion"
+          }
+        },
+        "required": [
+          "venue",
+          "requires_confirmation",
+          "affected_activities"
+        ],
+        "title": "VenueAddressResult",
+        "type": "object"
+      },
+      "VenueAffectedActivity": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "starts_at",
+          "version"
+        ],
+        "title": "VenueAffectedActivity",
+        "type": "object"
+      },
       "VenueCreate": {
         "additionalProperties": false,
         "properties": {
@@ -3781,6 +4092,55 @@
           "address"
         ],
         "title": "VenueCreate",
+        "type": "object"
+      },
+      "VenueCreated": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "address_conflict": {
+            "default": false,
+            "title": "Address Conflict",
+            "type": "boolean"
+          },
+          "area_id": {
+            "format": "uuid",
+            "title": "Area Id",
+            "type": "string"
+          },
+          "existing_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Address"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "area_id",
+          "name",
+          "address",
+          "id"
+        ],
+        "title": "VenueCreated",
         "type": "object"
       },
       "VenueInput": {
@@ -4170,6 +4530,129 @@
             }
           },
           {
+            "description": "Use the viewer's saved browse region.",
+            "in": "query",
+            "name": "browse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Use the viewer's saved browse region.",
+              "title": "Browse",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "all_levels",
+                    "beginner",
+                    "intermediate",
+                    "advanced"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "weekend",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Weekend",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "time_of_day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TimeOfDay"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time Of Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_fee_minor_units",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Fee Minor Units"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_fee_minor_units",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Fee Minor Units"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_seats_left",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Seats Left"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ActivitySort",
+              "default": "soonest"
+            }
+          },
+          {
             "in": "query",
             "name": "q",
             "required": false,
@@ -4459,6 +4942,16 @@
             },
             "description": "Unprocessable Content"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -4476,6 +4969,87 @@
           }
         ],
         "summary": "Create Activity",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/api/v1/activities/home-sections": {
+      "get": {
+        "description": "Upcoming public activities grouped by category in the viewer's saved region.",
+        "operationId": "home_category_sections_api_v1_activities_home_sections_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "per_category",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Per Category",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeCategorySections"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Home Category Sections",
         "tags": [
           "activities"
         ]
@@ -7629,6 +8203,31 @@
         ]
       }
     },
+    "/api/v1/activity-tags": {
+      "get": {
+        "operationId": "list_tags_api_v1_activity_tags_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagView"
+                  },
+                  "title": "Response List Tags Api V1 Activity Tags Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tags",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
     "/api/v1/auth/csrf": {
       "get": {
         "operationId": "bootstrap_csrf_api_v1_auth_csrf_get",
@@ -8249,7 +8848,7 @@
     },
     "/api/v1/auth/reset-password": {
       "post": {
-        "description": "Use a reset link once; every refresh session of the account is revoked.\n\n422 when the link is invalid, expired or already used.",
+        "description": "Use a reset link once. Every session of the account is revoked.\n\n422 when the link is invalid, expired or already used.",
         "operationId": "reset_password_api_v1_auth_reset_password_post",
         "parameters": [
           {
@@ -9016,8 +9615,20 @@
     },
     "/api/v1/recommendations": {
       "get": {
-        "description": "For You: at most 10 cards. Every call is recorded as a recommendation request (ADR 0014).",
+        "description": "For You: at most 10 cards. Browse mode uses interests and the saved browse region.",
         "operationId": "recommendations_api_v1_recommendations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "browse",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Browse",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -9154,6 +9765,20 @@
     "/api/v1/regions": {
       "get": {
         "operationId": "list_regions_api_v1_regions_get",
+        "parameters": [
+          {
+            "description": "Include states and federal territories with no seeded areas.",
+            "in": "query",
+            "name": "include_empty",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Include states and federal territories with no seeded areas.",
+              "title": "Include Empty",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -9164,6 +9789,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
           }
         },
         "summary": "List Regions",
@@ -11086,11 +11721,35 @@
           {
             "in": "query",
             "name": "area_id",
-            "required": true,
+            "required": false,
             "schema": {
-              "format": "uuid",
-              "title": "Area Id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Area Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
             }
           },
           {
@@ -11174,6 +11833,25 @@
       },
       "post": {
         "operationId": "create_venue_api_v1_venues_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -11189,7 +11867,218 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VenueSuggestion"
+                  "$ref": "#/components/schemas/VenueCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Venue",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/api/v1/venues/{venue_id}/address": {
+      "patch": {
+        "operationId": "replace_venue_address_api_v1_venues__venue_id__address_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "venue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Venue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueAddressPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueAddressResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replace Venue Address",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/api/v1/ws-tickets": {
+      "post": {
+        "operationId": "websocket_ticket_api_v1_ws_tickets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSocketTicket"
                 }
               }
             },
@@ -11241,57 +12130,6 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Create Venue",
-        "tags": [
-          "activities"
-        ]
-      }
-    },
-    "/api/v1/ws-tickets": {
-      "post": {
-        "operationId": "websocket_ticket_api_v1_ws_tickets_post",
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WebSocketTicket"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
         "summary": "Websocket Ticket",
         "tags": [
           "realtime"

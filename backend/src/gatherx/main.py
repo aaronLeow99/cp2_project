@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
+from gatherx.core.config import get_settings
 from gatherx.core.errors import ApiError, error_response
 from gatherx.core.health import router as health_router
 from gatherx.core.logging import OmitAccessQuery
@@ -17,6 +18,7 @@ from gatherx.modules.activities.router import catalog_router, me_router
 from gatherx.modules.activities.router import router as activities_router
 from gatherx.modules.activities.service import ActivityRsvpHooks
 from gatherx.modules.auth.router import router as auth_router
+from gatherx.modules.auth.service import require_access_session
 from gatherx.modules.chat import service as chat_service
 from gatherx.modules.chat.router import router as chat_router
 from gatherx.modules.checkin import service as attendance_service
@@ -62,7 +64,20 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         await hub.close()
 
 
-app = FastAPI(title="GatherX", version="0.1.0", lifespan=lifespan)
+def _create_app() -> FastAPI:
+    production = get_settings().app_env == "production"
+    return FastAPI(
+        title="GatherX",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None if production else "/docs",
+        redoc_url=None if production else "/redoc",
+        openapi_url=None if production else "/openapi.json",
+    )
+
+
+app = _create_app()
+app.state.validate_access_session = require_access_session
 app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     reserve_host_seat=rsvp_service.reserve_host_seat,
     confirmed_activities=rsvp_service.confirmed_activities,
@@ -76,6 +91,7 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     attendance=attendance_service.schedule_activity,
     record_chat_cancellation=chat_service.record_cancellation,
     seat_counts=rsvp_service.seat_counts,
+    occupied_counts=rsvp_service.occupied_counts,
     venue_member_activities=rsvp_service.venue_member_activities,
     viewer_rsvps=rsvp_service.viewer_rsvps,
     member_activities=rsvp_service.member_activities,

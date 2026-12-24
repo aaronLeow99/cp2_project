@@ -10,7 +10,8 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response as ApiResponse
-from sqlalchemy import delete, text
+from sqlalchemy import delete, select, text
+from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_engine
@@ -29,7 +30,7 @@ pytestmark = [
 ]
 PATH = "/api/v1/activities"
 SPORTS = "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"
-START = datetime(2040, 1, 7, 10, tzinfo=UTC)
+START = datetime.now(UTC) + timedelta(days=28)
 END = START + timedelta(hours=1)
 
 
@@ -105,7 +106,7 @@ def actors() -> Iterator[Actors]:
             ):
                 session.execute(text(statement), {"owners": user_ids})
             session.execute(delete(Activity).where(Activity.organiser_id.in_(user_ids)))
-            session.execute(delete(Venue).where(Venue.name == venue_name))
+            session.execute(delete(Venue).where(Venue.created_by.in_(user_ids)))
             session.execute(delete(User).where(User.id.in_(user_ids)))
 
 
@@ -169,7 +170,10 @@ def test_creator_scoped_venues_do_not_disclose_other_hosts(actors: Actors) -> No
     assert reused.json()["venue"]["id"] == other.json()["id"]
     assert reused.json()["venue"]["address"] == "Another address"
     suggestions = client.get(path, headers=actors.other, params=query)
-    assert suggestions.json() == [other.json()]
+    assert other.json()["address_conflict"] is False
+    assert suggestions.json() == [
+        {key: other.json()[key] for key in ("id", "area_id", "name", "address")}
+    ]
     rejected = client.patch(
         f"{PATH}/{reused.json()['id']}",
         headers=actors.other,
@@ -199,7 +203,7 @@ def test_owned_venue_list_excludes_the_confirmed_participants_foreign_venue(acto
         json={**query, "name": actors.venue_name, "address": "My court"},
     )
     assert own.status_code == 200, own.text
-    owned = own.json()
+    owned = {key: own.json()[key] for key in ("id", "area_id", "name", "address")}
     foreign = {key: original[key] for key in ("id", "area_id", "name", "address")}
     expected = sorted([owned, foreign], key=lambda venue: venue["id"])
 
@@ -210,6 +214,17 @@ def test_owned_venue_list_excludes_the_confirmed_participants_foreign_venue(acto
     suggestions = client.get(path, headers=actors.other, params={**query, "owned_only": "true"})
     assert suggestions.status_code == 200, suggestions.text
     assert suggestions.json() == [owned]
+    for params in ({"q": actors.venue_name}, {**query, "q": actors.venue_name}, {}):
+        searched = client.get(path, headers=actors.other, params=params)
+        assert searched.status_code == 200
+        assert searched.json() == expected
+    assert client.get(path, headers=actors.other, params={"q": "My court"}).json() == [owned]
+    assert client.get(path, headers=actors.other, params={"q": "Test court"}).json() == [foreign]
+    for params in ({"q": actors.venue_name, "owned_only": True}, {"owned_only": True}):
+        assert client.get(path, headers=actors.other, params=params).json() == [owned]
+    assert (
+        client.get(path, headers=actors.participant, params={"q": actors.venue_name}).json() == []
+    )
 
 
 def test_expired_offer_cannot_authorize_venue_writes(actors: Actors) -> None:
@@ -621,3 +636,439 @@ def test_create_gear_is_atomic_and_replayed_with_the_activity(actors: Actors) ->
     removed = client.delete(f"{root}/{draft['items'][1]['id']}", headers=headers)
     assert removed.status_code == 204
     assert len(client.get(root, headers=headers).json()["items"]) == 1
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"title": " A "},
+        {"title": "A" * 81},
+        {"description": "D" * 1001},
+        {"min_players": 0},
+        {"min_players": 101, "max_players": 101},
+        {"min_players": 1, "max_players": 1},
+        {"max_players": 101},
+        {"waitlist_capacity": 51},
+        {"fee_minor_units": 99},
+        {"fee_minor_units": 50_001},
+        {"payment_note": "P" * 501},
+        {"meeting_point": "M" * 201},
+        {"tags": ["badminton", "badminton"]},
+        {"tags": ["badminton", "basketball", "futsal", "football", "tennis", "volleyball"]},
+        {"tags": ["karaoke"]},
+        {"tags": ["unlisted-code"]},
+    ],
+)
+def test_form_write_rejects_out_of_range_fields(actors: Actors, fields: dict[str, object]) -> None:
+    client = actors.client
+    assert client.post(PATH, headers=actors.owner, json=_draft(actors) | fields).status_code == 422
+    activity = _create(actors, _draft(actors))
+    assert (
+        client.patch(
+            f"{PATH}/{activity['id']}", headers=actors.owner, json={"version": 1} | fields
+        ).status_code
+        == 422
+    )
+
+
+@pytest.mark.parametrize(
+    ("defer", "duration"),
+    [
+        (timedelta(minutes=14), timedelta(hours=1)),
+        (timedelta(days=181), timedelta(hours=1)),
+        (timedelta(days=2), timedelta(hours=12, minutes=1)),
+    ],
+)
+def test_form_write_checks_time_bounds(
+    actors: Actors, defer: timedelta, duration: timedelta
+) -> None:
+    start = datetime.now(UTC) + defer
+    times = {"starts_at": start.isoformat(), "ends_at": (start + duration).isoformat()}
+    client = actors.client
+    assert client.post(PATH, headers=actors.owner, json=_draft(actors) | times).status_code == 422
+    activity = _create(actors, _draft(actors))
+    assert (
+        client.patch(
+            f"{PATH}/{activity['id']}", headers=actors.owner, json={"version": 1} | times
+        ).status_code
+        == 422
+    )
+
+
+def test_form_can_create_and_publish_without_a_minimum_player_count(actors: Actors) -> None:
+    draft = _create(actors, _draft(actors) | {"min_players": 1})
+    assert draft["min_players"] == 1
+    published = _publish(actors, draft)
+    assert published.status_code == 200, published.text
+    assert published.json()["min_players"] == 1
+
+
+@pytest.mark.parametrize(("seconds", "status"), [(885, 200), (839, 422)])
+def test_publish_start_lead_allows_one_minute_of_grace(
+    actors: Actors, seconds: int, status: int
+) -> None:
+    draft = _create(actors, _draft(actors))
+    start = datetime.now(UTC) + timedelta(seconds=seconds)
+    with Session(get_engine()) as session, session.begin():
+        activity = session.get_one(Activity, UUID(str(draft["id"])))
+        activity.time_range = Range(start, start + timedelta(hours=1))
+    result = _publish(actors, draft)
+    assert result.status_code == status, result.text
+
+
+@pytest.mark.parametrize(("field", "size"), [("name", 121), ("address", 301)])
+def test_venue_write_bounds_apply_to_both_entry_points(
+    actors: Actors, field: str, size: int
+) -> None:
+    body = _draft(actors)
+    venue = body["venue"]
+    assert isinstance(venue, dict)
+    assert (
+        actors.client.post(
+            PATH, headers=actors.owner, json=body | {"venue": venue | {field: "x" * size}}
+        ).status_code
+        == 422
+    )
+    created = _create(actors, body)["venue"]
+    assert isinstance(created, dict)
+    request = {"name": actors.venue_name, "address": "Place", "area_id": created["area_id"]}
+    assert (
+        actors.client.post(
+            "/api/v1/venues", headers=actors.owner, json=request | {field: "x" * size}
+        ).status_code
+        == 422
+    )
+
+
+def test_publication_rechecks_start_but_legacy_draft_can_be_read_and_edited(actors: Actors) -> None:
+    created = _create(actors, _draft(actors))
+    activity_id = UUID(str(created["id"]))
+    with Session(get_engine()) as session, session.begin():
+        draft = session.get_one(Activity, activity_id)
+        draft.title = "A" * 81
+        draft.description = "D" * 1001
+        draft.max_players = 101
+        draft.min_players = 1
+    path = f"{PATH}/{activity_id}"
+    response = actors.client.get(path, headers=actors.owner)
+    assert response.status_code == 200
+    assert len(response.json()["title"]) == 81
+    patched = actors.client.patch(
+        path,
+        headers=actors.owner,
+        json={
+            "version": 1,
+            "meeting_point": "  Side gate  ",
+            "title": "A" * 81,
+            "max_players": 101,
+        },
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["meeting_point"] == "Side gate"
+    cleared = actors.client.patch(
+        path, headers=actors.owner, json={"version": 2, "meeting_point": None}
+    )
+    assert cleared.status_code == 200 and cleared.json()["meeting_point"] is None
+    assert _publish(actors, cleared.json()).status_code == 422
+    with Session(get_engine()) as session, session.begin():
+        draft = session.get_one(Activity, activity_id)
+        draft.title = "Revised"
+        draft.description = ""
+        draft.min_players, draft.max_players = (2, 8)
+        now = datetime.now(UTC)
+        draft.time_range = Range(now + timedelta(minutes=10), now + timedelta(hours=1))
+    assert _publish(actors, cleared.json()).status_code == 422
+
+
+def test_published_payment_note_changes_and_clears(actors: Actors) -> None:
+    client = actors.client
+    draft = _create(
+        actors, _draft(actors) | {"fee_minor_units": 500, "payment_note": "Pay at desk"}
+    )
+    assert _publish(actors, draft).status_code == 200
+    path = f"{PATH}/{draft['id']}"
+    assert client.get(path, headers=actors.other).json()["payment_note"] is None
+    for version, changes, note in (
+        (2, {"payment_note": "Bring exact change"}, "Bring exact change"),
+        (3, {"payment_note": None}, None),
+        (4, {"payment_note": "Pay after play"}, "Pay after play"),
+        (5, {"fee_minor_units": 0, "payment_note": "Should be cleared"}, None),
+    ):
+        result = client.patch(path, headers=actors.owner, json={"version": version} | changes)
+        assert result.status_code == 200, result.text
+        assert result.json()["payment_note"] == note
+    assert (
+        client.patch(path, headers=actors.owner, json={"version": 6, "title": None}).status_code
+        == 422
+    )
+
+
+def test_tags_catalogue_search_and_category_change(actors: Actors) -> None:
+    client = actors.client
+    catalog = client.get("/api/v1/activity-tags")
+    assert catalog.status_code == 200
+    labels = [tag for tag in catalog.json() if tag["code"] == "basketball"]
+    assert labels[0]["categories"] == ["sports"]
+    assert set(labels[0]["labels"]) == {"en", "zh-CN", "ms"}
+    by_code = {tag["code"]: tag for tag in catalog.json()}
+    assert len(by_code) == len(catalog.json())
+    assert by_code["swimming"]["labels"] == {"en": "Swimming", "zh-CN": "游泳", "ms": "Renang"}
+    assert by_code["swimming"]["categories"] == ["sports"]
+    assert by_code["yoga"]["labels"] == {"en": "Yoga", "zh-CN": "瑜伽", "ms": "Yoga"}
+    assert by_code["yoga"]["categories"] == ["fitness-wellness"]
+    assert by_code["drawing"]["labels"]["zh-CN"] == "素描"
+    assert by_code["painting"]["labels"]["ms"] == "Seni catan"
+    assert by_code["baking"]["labels"]["ms"] == "Membuat kek dan roti"
+    published = _create(actors, _draft(actors) | {"tags": ["basketball", "indoors"]})
+    assert _publish(actors, published).status_code == 200
+    for word in ("Basket", "篮球", "keran", "Bola keranjang"):
+        result = client.get(PATH, headers=actors.other, params={"q": word})
+        assert result.status_code == 200, result.text
+        assert published["id"] in {item["id"] for item in result.json()["items"]}
+
+    for word in ("asketball", "ranjang"):
+        result = client.get(PATH, headers=actors.other, params={"q": word})
+        assert result.status_code == 200
+        assert published["id"] not in {item["id"] for item in result.json()["items"]}
+    theatre = _create(
+        actors,
+        _draft(actors)
+        | {
+            "category_id": "72d6bda6-575c-4f08-a8ef-800a59dfae6d",
+            "title": "Community showcase",
+            "tags": ["theatre"],
+        },
+    )
+    assert _publish(actors, theatre).status_code == 200
+    tea = _create(
+        actors,
+        _draft(actors)
+        | {
+            "category_id": "975bbe7b-94c9-4fd6-af3e-6e4ea78617b9",
+            "title": "Community tasting",
+            "tags": ["tea"],
+        },
+    )
+    assert _publish(actors, tea).status_code == 200
+    for word in ("tea", "eatre", "Teat"):
+        result = client.get(PATH, headers=actors.other, params={"q": word})
+        assert result.status_code == 200
+        found = {item["id"] for item in result.json()["items"]}
+        assert (theatre["id"] in found) == (word == "Teat")
+        assert (tea["id"] in found) == (word == "tea")
+
+    draft = _create(actors, _draft(actors) | {"tags": ["badminton", "indoors"]})
+    edited = client.patch(
+        f"{PATH}/{draft['id']}",
+        headers=actors.owner,
+        json={"version": 1, "category_id": "72d6bda6-575c-4f08-a8ef-800a59dfae6d"},
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["tags"] == ["indoors"]
+
+
+def test_create_quotas_count_each_idempotency_key_once(actors: Actors) -> None:
+    client = actors.client
+    body = _draft(actors)
+    first = None
+    for index in range(10):
+        headers = actors.owner | {"Idempotency-Key": f"activity-{index}"}
+        response = client.post(PATH, headers=headers, json=body)
+        assert response.status_code == 201, response.text
+        assert client.post(PATH, headers=headers, json=body).json()["id"] == response.json()["id"]
+        if first is None:
+            first = response.json()
+    assert (
+        client.post(
+            PATH, headers=actors.owner | {"Idempotency-Key": "activity-11"}, json=body
+        ).status_code
+        == 429
+    )
+    assert first is not None
+    venue = first["venue"]
+    body = {"area_id": venue["area_id"], "name": actors.venue_name, "address": venue["address"]}
+    # The repeated inline venue used one slot. Only new venue names count now.
+    for index in range(19):
+        headers = actors.owner | {"Idempotency-Key": f"venue-{index}"}
+        named = body | {"name": f"{actors.venue_name} {index}"}
+        assert client.post("/api/v1/venues", headers=headers, json=named).status_code == 200
+        assert client.post("/api/v1/venues", headers=headers, json=named).status_code == 200
+    assert (
+        client.post(
+            "/api/v1/venues",
+            headers=actors.owner | {"Idempotency-Key": "another-venue"},
+            json=body | {"name": "One venue too many"},
+        ).status_code
+        == 429
+    )
+    assert client.post("/api/v1/venues", headers=actors.other, json=body).status_code == 200
+
+
+def test_venue_replacement_leaves_other_hosts_and_past_activities_on_original(
+    actors: Actors,
+) -> None:
+    client = actors.client
+    original = _create(actors, _draft(actors))
+    assert _publish(actors, original).status_code == 200
+    assert _join(actors, actors.other, original["id"]).status_code == 201
+    venue = original["venue"]
+    assert isinstance(venue, dict)
+    old_id = venue["id"]
+    draft = _create(actors, _draft(actors))
+    past = _create(actors, _draft(actors))
+    cancelled = _create(actors, _draft(actors))
+    assert (
+        client.post(
+            f"{PATH}/{cancelled['id']}/cancel", headers=actors.owner, json={"version": 1}
+        ).status_code
+        == 200
+    )
+    with Session(get_engine()) as session, session.begin():
+        previous = session.get_one(Activity, UUID(str(past["id"])))
+        now = datetime.now(UTC)
+        previous.time_range = Range(now - timedelta(hours=2), now - timedelta(hours=1))
+        previous.status = "completed"
+
+    shared_body = _draft(actors)
+    shared_body.pop("venue")
+    other = client.post(PATH, headers=actors.other, json=shared_body | {"venue_id": old_id})
+    assert other.status_code == 201, other.text
+    assert _publish_as(actors, actors.other, other.json()).status_code == 200
+    foreign_id = other.json()["id"]
+    assert _join(actors, actors.participant, foreign_id).status_code == 201
+    venue_url = f"/api/v1/venues/{old_id}/address"
+
+    duplicate = client.post(
+        "/api/v1/venues",
+        headers=actors.owner,
+        json={"area_id": venue["area_id"], "name": venue["name"], "address": "New location"},
+    )
+    assert duplicate.status_code == 200
+    assert duplicate.json()["id"] == old_id and duplicate.json()["address_conflict"] is True
+    assert duplicate.json()["existing_address"] == venue["address"]
+    assert (
+        client.patch(venue_url, headers=actors.other, json={"address": "New location"}).status_code
+        == 404
+    )
+
+    first = client.patch(venue_url, headers=actors.owner, json={"address": "New location"})
+    assert first.status_code == 200
+    preview = first.json()
+    assert preview["requires_confirmation"]
+    assert {row["id"] for row in preview["affected_activities"]} == {draft["id"], original["id"]}
+    assert foreign_id not in first.text
+    old_confirmation = {row["id"]: row["version"] for row in preview["affected_activities"]}
+
+    assert (
+        client.patch(
+            f"{PATH}/{draft['id']}",
+            headers=actors.owner,
+            json={"version": 1, "title": "Edited draft"},
+        ).status_code
+        == 200
+    )
+    stale = client.patch(
+        venue_url,
+        headers=actors.owner,
+        json={"address": "New location", "confirm": old_confirmation},
+    ).json()
+    assert stale["requires_confirmation"]
+    assert foreign_id not in str(stale)
+    final = client.patch(
+        venue_url,
+        headers=actors.owner,
+        json={
+            "address": "New location",
+            "confirm": {row["id"]: row["version"] for row in stale["affected_activities"]},
+        },
+    )
+    assert final.status_code == 200, final.text
+    result = final.json()
+    assert not result["requires_confirmation"]
+    assert result["venue"]["id"] != old_id and result["venue"]["address"] == "New location"
+    assert foreign_id not in final.text
+
+    for item in (past["id"], cancelled["id"], foreign_id):
+        headers = actors.other if item == foreign_id else actors.owner
+        assert (
+            client.get(f"{PATH}/{item}", headers=headers).json()["venue"]["address"]
+            == venue["address"]
+        )
+    assert (
+        client.get(f"{PATH}/{original['id']}", headers=actors.owner).json()["venue"]["address"]
+        == "New location"
+    )
+    visible = client.get(
+        "/api/v1/venues", headers=actors.other, params={"area_id": venue["area_id"]}
+    ).json()
+    assert all(item["id"] != old_id for item in visible)
+    shared = client.get("/api/v1/venues", headers=actors.other, params={"q": "New location"})
+    assert shared.status_code == 200
+    assert {item["id"] for item in shared.json()} == {result["venue"]["id"]}
+    assert (
+        client.get("/api/v1/venues", headers=actors.participant, params={"q": venue["name"]}).json()
+        == []
+    )
+    assert (
+        client.post(PATH, headers=actors.other, json=shared_body | {"venue_id": old_id}).status_code
+        == 404
+    )
+    assert (
+        client.patch(
+            f"{PATH}/{foreign_id}", headers=actors.other, json={"version": 2, "venue_id": old_id}
+        ).status_code
+        == 200
+    )
+
+    with Session(get_engine()) as session:
+        schedules = dict(
+            session.execute(
+                select(Activity.id, Activity.schedule_version).where(
+                    Activity.id.in_(
+                        [original["id"], draft["id"], foreign_id, past["id"], cancelled["id"]]
+                    )
+                )
+            )
+            .tuples()
+            .all()
+        )
+        assert schedules[UUID(str(original["id"]))] == 2
+        assert all(
+            schedules[UUID(str(item))] == 1
+            for item in (draft["id"], foreign_id, past["id"], cancelled["id"])
+        )
+        notices = session.scalars(
+            text(
+                "SELECT payload->>'activity_id' FROM outbox_events"
+                " WHERE payload->>'reason' = 'venue_changed'"
+                " AND payload->>'activity_id' IN (:own, :other)"
+            ),
+            {"own": original["id"], "other": foreign_id},
+        ).all()
+        assert notices == [original["id"]]
+        assert session.get_one(Venue, UUID(result["venue"]["id"])).location is None
+
+
+def test_concurrent_venue_replacements_keep_one_active_name(actors: Actors) -> None:
+    client = actors.client
+    draft = _create(actors, _draft(actors))
+    venue = draft["venue"]
+    assert isinstance(venue, dict)
+    path = f"/api/v1/venues/{venue['id']}/address"
+    confirm = {str(draft["id"]): 1}
+    barrier = Barrier(2)
+
+    def replace(address: str) -> int:
+        barrier.wait(timeout=10)
+        response: ApiResponse = client.patch(
+            path, headers=actors.owner, json={"address": address, "confirm": confirm}
+        )
+        return response.status_code
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(replace, ["Address two", "Address three"])) == [200, 409]
+    with Session(get_engine()) as session:
+        matching = session.scalars(
+            select(Venue).where(Venue.name == venue["name"], Venue.superseded_at.is_(None))
+        ).all()
+        assert len(matching) == 1

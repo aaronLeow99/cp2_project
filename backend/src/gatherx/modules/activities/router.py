@@ -2,13 +2,15 @@ from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
+from redis import Redis
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_session
 from gatherx.core.errors import ErrorEnvelope
+from gatherx.core.redis_client import get_redis
 from gatherx.core.security import require_user_id
 from gatherx.integrations.realtime import signal_cancelled, signal_membership
-from gatherx.modules.activities import service
+from gatherx.modules.activities import service, tags
 from gatherx.modules.activities.schemas import (
     ActivityCreate,
     ActivityPage,
@@ -19,12 +21,17 @@ from gatherx.modules.activities.schemas import (
     CancelRequest,
     CategoryList,
     EffectiveCategoryPrefs,
+    HomeCategorySections,
     InviteCreate,
     InviteCreated,
     InvitePage,
     InviteToken,
     PublishRequest,
+    TagView,
+    VenueAddressPatch,
+    VenueAddressResult,
     VenueCreate,
+    VenueCreated,
     VenueSuggestion,
 )
 from gatherx.modules.users.schemas import CategoryPrefs, CategorySelection
@@ -40,6 +47,12 @@ def list_categories(
 ) -> CategoryList:
     response.headers["Cache-Control"] = _CATALOG_CACHE
     return service.list_categories(session)
+
+
+@catalog_router.get("/activity-tags")
+def list_tags(response: Response) -> list[TagView]:
+    response.headers["Cache-Control"] = _CATALOG_CACHE
+    return list(tags.CATALOG)
 
 
 # The signed-in user's catalogue view. Pins are stored by users; the default rule needs category
@@ -90,6 +103,10 @@ router = APIRouter(
     responses={code: {"model": ErrorEnvelope} for code in (401, 403, 422, 503)},
 )
 SessionDep = Annotated[Session, Depends(get_session)]
+RedisDep = Annotated[Redis, Depends(get_redis)]
+CreateKey = Annotated[
+    str | None, Header(alias="Idempotency-Key", pattern=r"^[A-Za-z0-9._:-]{1,128}$")
+]
 CurrentUserId = Annotated[UUID, Depends(require_user_id)]
 missing: dict[int | str, dict[str, object]] = {404: {"model": ErrorEnvelope}}
 change_errors: dict[int | str, dict[str, object]] = {**missing, 409: {"model": ErrorEnvelope}}
@@ -109,35 +126,61 @@ venue_errors: dict[int | str, dict[str, object]] = {
 
 @catalog_router.get("/venues", responses=venue_errors)
 def list_venues(
-    area_id: UUID,
     response: Response,
     session: SessionDep,
     user_id: CurrentUserId,
     hooks: RsvpHooks,
+    area_id: UUID | None = None,
+    q: Annotated[str | None, Query(max_length=120)] = None,
     owned_only: Annotated[bool, Query(description="Only venues created by the caller")] = False,
 ) -> list[VenueSuggestion]:
     response.headers["Cache-Control"] = "no-store"
-    return service.list_venues(session, user_id, area_id, hooks, owned_only=owned_only)
+    return service.list_venues(session, user_id, area_id, hooks, owned_only=owned_only, q=q)
 
 
-@catalog_router.post("/venues", responses=venue_errors)
-def create_venue(data: VenueCreate, session: SessionDep, user_id: CurrentUserId) -> VenueSuggestion:
-    return service.create_venue(session, user_id, data)
+@catalog_router.post("/venues", responses={**venue_errors, 429: {"model": ErrorEnvelope}})
+def create_venue(
+    data: VenueCreate,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    redis: RedisDep,
+    key: CreateKey = None,
+) -> VenueCreated:
+    return service.create_venue(session, user_id, data, redis, key)
 
 
-@router.post("", status_code=201, responses=missing)
+@catalog_router.patch(
+    "/venues/{venue_id}/address",
+    responses={**venue_errors, **change_errors, 429: {"model": ErrorEnvelope}},
+)
+def replace_venue_address(
+    venue_id: UUID,
+    data: VenueAddressPatch,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+    redis: RedisDep,
+) -> VenueAddressResult:
+    response.headers["Cache-Control"] = "no-store"
+    return service.replace_venue_address(
+        session, user_id, venue_id, data, hooks, request.state.request_id, redis
+    )
+
+
+@router.post("", status_code=201, responses={**missing, 429: {"model": ErrorEnvelope}})
 def create_activity(
     data: ActivityCreate,
     request: Request,
     session: SessionDep,
     user_id: CurrentUserId,
     hooks: RsvpHooks,
-    key: Annotated[
-        str | None, Header(alias="Idempotency-Key", pattern=r"^[A-Za-z0-9._:-]{1,128}$")
-    ] = None,
+    redis: RedisDep,
+    key: CreateKey = None,
 ) -> ActivityView:
     create_gear = cast(service.CreateGear, request.app.state.create_gear)
-    return service.create_activity(session, user_id, data, hooks, key, create_gear)
+    return service.create_activity(session, user_id, data, hooks, key, create_gear, redis=redis)
 
 
 @router.get("")
@@ -150,6 +193,19 @@ def list_activities(
 ) -> ActivityPage:
     response.headers["Cache-Control"] = "no-store"
     return service.list_activities(session, user_id, filters, hooks)
+
+
+@router.get("/home-sections")
+def home_category_sections(
+    response: Response,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+    per_category: Annotated[int, Query(ge=1, le=12)] = 6,
+) -> HomeCategorySections:
+    """Upcoming public activities grouped by category in the viewer's saved region."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.home_category_sections(session, user_id, hooks, per_category)
 
 
 @router.get("/{activity_id}", responses=missing)
