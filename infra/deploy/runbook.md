@@ -20,40 +20,45 @@ The Linux VM login and file owner is `azureuser`. The PostgreSQL database role r
 Run every `docker compose` command below from `/opt/gatherx/app` with
 `--env-file /opt/gatherx/.env`.
 
-## 1. Provision the VM (Azure Portal and host setup)
+## 1. Host setup (VM already provisioned — do not redo)
 
-1. **Generate the owner SSH key once on the PC** (outside the repository, with a passphrase):
+> **Already completed on the live VM — do not recreate.** Azure resource group `rg-gatherx-prod`,
+> VM `vm-gatherx` (login `azureuser`, SSH key `gatherx-key`), a **4 GiB swap file**, and **Docker
+> Engine + Compose plugin** are already set up on the server. Do **not** recreate the VM, add a
+> second swap file, or add Docker's `apt` repository again.
 
-   ```powershell
-   ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\gatherx_azure -C gatherx-test
-   ```
+Connect over SSH (`ssh -i ~/.ssh/gatherx-key azureuser@<VM_IP>`), check each remaining host item
+before changing it, and run only what is not yet configured:
 
-2. **Create the VM in `portal.azure.com`** (Azure for Students):
-   - Resource group: `gatherx-test-rg`, region **Southeast Asia** (or nearest allowed region).
-   - VM: `gatherx-test`, Ubuntu Server 24.04 LTS (x64 Gen2), Trusted launch, size **Standard_B2s**
-     (2 vCPU, 4 GiB), authentication SSH public key (`azureuser`), inbound ports **None**.
-   - Disk: Standard SSD, 64 GiB, Delete with VM enabled.
-   - Networking: Standard static public IP, new NSG `gatherx-test-nsg` (delete IP and NIC with VM).
-   - Management: **auto-shutdown off** (worker and Beat run continuously during the test); tags
-     `project=gatherx-test`.
-   - NSG `gatherx-test-nsg` inbound rules:
-     - Priority 100 (`allow-https`): TCP `443` from the Cloudflare IPv4 ranges
-       (`https://www.cloudflare.com/ips-v4`). Do not open port `80`.
-     - Priority 120 (`allow-ssh-owner`): TCP `22` from the owner's current IP only.
-
-3. **Harden the host over SSH** (`ssh -i ~/.ssh/gatherx_azure azureuser@<VM_IP>`):
+1. **Timezone (`Asia/Kuala_Lumpur`):**
 
    ```sh
+   timedatectl show -p Timezone --value
+   # Run only if not already Asia/Kuala_Lumpur:
    sudo timedatectl set-timezone Asia/Kuala_Lumpur
+   ```
 
-   # 2 GiB swap file
-   sudo fallocate -l 2G /swapfile
-   sudo chmod 600 /swapfile
-   sudo mkswap /swapfile
-   sudo swapon /swapfile
-   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+2. **Confirm 4 GiB swap and Docker group membership (read-only check first):**
 
-   # Key-only SSH for azureuser only (never AllowUsers gatherx, which would lock azureuser out)
+   ```sh
+   swapon --show
+   docker --version && docker compose version
+   id -nG azureuser
+   # Run only if `docker` is missing from `azureuser`'s groups (then log out and back in):
+   sudo usermod -aG docker azureuser
+   ```
+
+3. **Key-only SSH for `azureuser` only:**
+
+   ```sh
+   sudo ls -la /etc/ssh/sshd_config.d/
+   sudo cat /etc/ssh/sshd_config.d/90-gatherx.conf 2>/dev/null || echo "not configured yet"
+   ```
+
+   If `/etc/ssh/sshd_config.d/90-gatherx.conf` is missing, write it (never `AllowUsers gatherx`,
+   which would lock `azureuser` out):
+
+   ```sh
    sudo tee /etc/ssh/sshd_config.d/90-gatherx.conf >/dev/null <<'EOF'
    PasswordAuthentication no
    KbdInteractiveAuthentication no
@@ -64,19 +69,27 @@ Run every `docker compose` command below from `/opt/gatherx/app` with
    ```
 
    **Important:** Before closing the current SSH terminal, open a second terminal and confirm
-   `ssh -i ~/.ssh/gatherx_azure azureuser@<VM_IP>` succeeds.
+   `ssh -i ~/.ssh/gatherx-key azureuser@<VM_IP>` succeeds.
+
+4. **Host firewall (`ufw`, second layer behind the Azure NSG; only Nginx publishes port 443):**
 
    ```sh
-   # Host firewall (second layer behind NSG; only Nginx publishes a Docker port)
+   sudo ufw status verbose
+   # Run only if ufw is inactive or missing the 22/443 rules:
    sudo ufw default deny incoming
    sudo ufw default allow outgoing
    sudo ufw allow 22/tcp
    sudo ufw allow 443/tcp
    sudo ufw --force enable
+   ```
 
-   # Automatic security updates with 04:00 MYT reboot window
-   sudo apt-get update
-   sudo apt-get install -y unattended-upgrades ca-certificates curl gnupg
+5. **Automatic security updates (`04:00` MYT reboot window):**
+
+   ```sh
+   dpkg -s unattended-upgrades >/dev/null 2>&1 && echo "installed" || echo "not installed"
+   ls -la /etc/apt/apt.conf.d/51gatherx-unattended 2>/dev/null || echo "reboot window not set"
+   # Run only the missing steps:
+   sudo apt-get update && sudo apt-get install -y unattended-upgrades
    sudo dpkg-reconfigure -plow unattended-upgrades
    sudo tee /etc/apt/apt.conf.d/51gatherx-unattended >/dev/null <<'EOF'
    Unattended-Upgrade::Automatic-Reboot "true";
@@ -84,27 +97,40 @@ Run every `docker compose` command below from `/opt/gatherx/app` with
    EOF
    ```
 
-4. **Install Docker Engine and Compose plugin** (official Docker repository for Ubuntu 24.04):
+6. **Create `/opt/gatherx` directories (safe to check first):**
 
    ```sh
-   sudo install -m 0755 -d /etc/apt/keyrings
-   curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-   sudo chmod a+r /etc/apt/keyrings/docker.gpg
-   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
-     | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
-   sudo apt-get update
-   sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
-   sudo usermod -aG docker azureuser
-   ```
-
-   Log out and back in so group membership takes effect.
-
-5. **Create `/opt/gatherx` directories and clone the repository:**
-
-   ```sh
+   ls -ld /opt/gatherx /opt/gatherx/web /opt/gatherx/certs /opt/gatherx/backups 2>/dev/null || true
    sudo install -d -o azureuser -g azureuser -m 755 /opt/gatherx /opt/gatherx/web
    sudo install -d -o azureuser -g azureuser -m 700 /opt/gatherx/certs /opt/gatherx/backups
-   git clone https://github.com/aaronLeow99/cp2_project.git /opt/gatherx/app
+   ```
+
+7. **Clone the private repository with a read-only GitHub deploy key:**
+
+   ```sh
+   ls -la ~/.ssh/github_deploy* /opt/gatherx/app 2>/dev/null || true
+   ```
+
+   If no deploy key exists yet, generate one on the VM, add the `.pub` key in GitHub
+   (**Repository -> Settings -> Deploy keys -> Add deploy key**, read-only), and configure SSH:
+
+   ```sh
+   ssh-keygen -t ed25519 -N "" -f ~/.ssh/github_deploy -C "vm-gatherx-deploy"
+   cat ~/.ssh/github_deploy.pub
+   # Add the printed public key as a read-only Deploy key on aaronLeow99/cp2_project, then:
+   cat >> ~/.ssh/config <<'EOF'
+   Host github.com
+     IdentityFile ~/.ssh/github_deploy
+     IdentitiesOnly yes
+   EOF
+   chmod 600 ~/.ssh/config
+   ssh -T git@github.com
+   ```
+
+   Then clone into `/opt/gatherx/app` (only if `/opt/gatherx/app` does not exist yet):
+
+   ```sh
+   git clone git@github.com:aaronLeow99/cp2_project.git /opt/gatherx/app
    ```
 
 ## 2. Domain, Cloudflare, and TLS certificates
@@ -112,18 +138,33 @@ Run every `docker compose` command below from `/opt/gatherx/app` with
 1. Confirm `gatherx.me` has **Auto-Renew off** in Namecheap and uses the two Cloudflare
    nameservers.
 2. In Cloudflare (`gatherx.me`):
-   - **DNS:** `A` record `@` -> `<VM_IP>`, **Proxied** (orange cloud).
+   - **DNS:** `A` record `@` -> `<VM_IP>`, **Proxied** (orange cloud). If `www` is also proxied to
+     the VM, Nginx redirects `https://www.gatherx.me/...` to `https://gatherx.me/...` (`301`,
+     preserving path and query) so browser `Origin` checks always match `https://gatherx.me`.
    - **SSL/TLS -> Overview:** **Full (strict)**.
-   - **SSL/TLS -> Origin Server -> Create Certificate:** RSA 2048 for `gatherx.me` and
-     `*.gatherx.me`. Save the certificate to `/opt/gatherx/certs/origin.pem` (`chmod 644`) and the
-     private key to `/opt/gatherx/certs/origin.key` (`chmod 600`).
    - **SSL/TLS -> Edge Certificates:** Always Use HTTPS on; Minimum TLS 1.2; HSTS off for the short
      test.
    - **Network:** WebSockets on.
    - **Security:** Bot Fight Mode off (avoid challenging Android API calls).
    - **Caching -> Cache Rules:** Bypass cache for `/api/*`, `/ws/*`, and `/media/*` (origin
      verifies media authorization on every request, including conditional requests).
-3. Before opening traffic, verify `infra/nginx/gatherx.conf` `set_real_ip_from` ranges still match
+3. **Copy the existing Cloudflare Origin Certificate into `/opt/gatherx/certs`** (the live certs
+   are already at `/home/azureuser/placeholder/certs`; copy them and do **not** delete the originals
+   so the placeholder can still be restored):
+
+   ```sh
+   ls -la /home/azureuser/placeholder/certs
+   cp /home/azureuser/placeholder/certs/origin.pem /opt/gatherx/certs/origin.pem
+   cp /home/azureuser/placeholder/certs/origin.key /opt/gatherx/certs/origin.key
+   chmod 644 /opt/gatherx/certs/origin.pem
+   chmod 600 /opt/gatherx/certs/origin.key
+   ls -la /opt/gatherx/certs
+   ```
+
+   If the files under `/home/azureuser/placeholder/certs` use different filenames, copy them to
+   `/opt/gatherx/certs/origin.pem` (certificate) and `/opt/gatherx/certs/origin.key` (private key)
+   with those exact permissions.
+4. Before opening traffic, verify `infra/nginx/gatherx.conf` `set_real_ip_from` ranges still match
    `https://www.cloudflare.com/ips-v4` and `https://www.cloudflare.com/ips-v6`.
 
 ## 3. Email (Brevo) and `/opt/gatherx/.env`
@@ -131,7 +172,14 @@ Run every `docker compose` command below from `/opt/gatherx/app` with
 1. Add Brevo's domain authentication DNS records in Cloudflare as **DNS only** (grey cloud):
    ownership `TXT @`, DKIM `CNAME` records (`brevo1._domainkey`, `brevo2._domainkey`), `SPF TXT @`
    (if requested by Brevo), and DMARC `TXT _dmarc` (`v=DMARC1; p=none; rua=mailto:<owner>`).
-2. On the VM, generate strong secrets and create `/opt/gatherx/.env` (`chmod 600`):
+2. Brevo SMTP relay values to set in `/opt/gatherx/.env`:
+   - `SMTP_HOST=smtp-relay.brevo.com`
+   - `SMTP_PORT=587`
+   - `SMTP_STARTTLS=true`
+   - `SMTP_USER=<brevo-smtp-login>` (from Brevo -> SMTP & API -> SMTP)
+   - `SMTP_PASSWORD=<brevo-smtp-key>` (SMTP key, not account password)
+   - `MAIL_FROM=GatherX <no-reply@gatherx.me>`
+3. On the VM, generate strong secrets and create `/opt/gatherx/.env` (`chmod 600`):
 
    ```sh
    # Generate random values on the server (never commit or paste into chat)
@@ -173,8 +221,8 @@ directory on the VM (keeping the previous `<PREV_TAG>` directory for rollback):
 ```powershell
 # On the owner's PC, from the repository root at commit <TAG>
 pnpm --filter web build
-ssh -i $env:USERPROFILE\.ssh\gatherx_azure azureuser@<VM_IP> "mkdir -p /opt/gatherx/web/<TAG>"
-scp -i $env:USERPROFILE\.ssh\gatherx_azure -r frontend/web/dist/* azureuser@<VM_IP>:/opt/gatherx/web/<TAG>/
+ssh -i $env:USERPROFILE\.ssh\gatherx-key azureuser@<VM_IP> "mkdir -p /opt/gatherx/web/<TAG>"
+scp -i $env:USERPROFILE\.ssh\gatherx-key -r frontend/web/dist/* azureuser@<VM_IP>:/opt/gatherx/web/<TAG>/
 ```
 
 ## 5. Stop the placeholder page
@@ -301,8 +349,9 @@ docker compose -f compose.prod.yaml --env-file /opt/gatherx/.env exec -T api \
 Run these checks after every release (and against the local rehearsal stack before deploying):
 
 - [ ] **Health & Cloudflare edge:** `curl -I https://gatherx.me/health/ready` returns `200` (with
-      `server: cloudflare` on live). From a non-Cloudflare IP, `curl -I --max-time 5 http://<VM_IP>`
-      and `https://<VM_IP>` time out (NSG check on live).
+      `server: cloudflare` on live). `curl -I "https://www.gatherx.me/login?next=%2F"` returns
+      `301` with `Location: https://gatherx.me/login?next=%2F`. From a non-Cloudflare IP,
+      `curl -I --max-time 5 http://<VM_IP>` and `https://<VM_IP>` time out (NSG check on live).
 - [ ] **SPA fallback & static assets:** `GET /login` and `GET /status` return `200` (`index.html`);
       `GET /assets/does-not-exist.js` returns `404`.
 - [ ] **API docs disabled:** `/docs`, `/docs/oauth2-redirect`, `/redoc`, and `/openapi.json` all
@@ -442,14 +491,14 @@ Follow `deploy-azure.md` §10:
 
 1. Notify testers that the test has ended and ask them to uninstall the APK.
 2. Export nothing and keep no backup; delete all data.
-3. **Azure:** Virtual machines -> `gatherx-test` -> **Stop** (confirm status reads
-   `Stopped (deallocated)`). Then Resource groups -> `gatherx-test-rg` -> **Delete resource
+3. **Azure:** Virtual machines -> `vm-gatherx` -> **Stop** (confirm status reads
+   `Stopped (deallocated)`). Then Resource groups -> `rg-gatherx-prod` -> **Delete resource
    group**. If Azure created `NetworkWatcherRG`, delete it too.
 4. **Brevo:** Delete the sending domain, contacts list, SMTP key, and transactional logs (or close
    the account).
 5. **Cloudflare:** Revoke the Origin Certificate (`SSL/TLS -> Origin Server`), delete DNS records or
    the zone, and disable Email Routing if used.
 6. **Expo:** Revoke the Expo access token if one was configured.
-7. **Owner's PC:** Delete downloaded logs or dumps, remove `~/.ssh/gatherx_azure` if not reused, and
+7. **Owner's PC:** Delete downloaded logs or dumps, remove `~/.ssh/gatherx-key` if not reused, and
    confirm `gatherx.me` Auto-Renew remains off in Namecheap.
 8. Record the deletion date and completed steps in `PLAN.md`.

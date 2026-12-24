@@ -87,12 +87,12 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
 ### Create the VM in the Azure portal (owner)
 
 1. On the PC, make an SSH key once (it never goes into the repository):
-   `ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\gatherx_azure -C gatherx-test`. Give it a
+   `ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\gatherx-key -C gatherx-test`. Give it a
    passphrase. The `.pub` file is the public key.
 2. `portal.azure.com`, sign in with the student account. **Resource groups, Create**: subscription
-   "Azure for Students", name `gatherx-test-rg`, region Southeast Asia. Review + create.
+   "Azure for Students", name `rg-gatherx-prod`, region Southeast Asia. Review + create.
 3. **Virtual machines, Create, Azure virtual machine.**
-   - Basics: resource group `gatherx-test-rg`; name `gatherx-test`; region Southeast Asia;
+   - Basics: resource group `rg-gatherx-prod`; name `vm-gatherx`; region Southeast Asia;
      availability options "No infrastructure redundancy required"; security type "Trusted launch";
      image **Ubuntu Server 24.04 LTS, x64 Gen2**; size **Standard_B2s** ("See all sizes" if not
      listed); authentication **SSH public key**, username `azureuser`, "Use existing public key",
@@ -118,11 +118,11 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
 - **During the test the VM is never stopped** (section 3, cost). After a crash or an Azure
   maintenance restart, Docker restarts the containers by their restart policy; check
   `https://<domain>/health/ready`.
-- **Stop (deallocate) at the end:** Virtual machines, `gatherx-test`, **Stop**, confirm. The status
+- **Stop (deallocate) at the end:** Virtual machines, `vm-gatherx`, **Stop**, confirm. The status
   must read "Stopped (deallocated)"; a shutdown from inside Linux leaves it "Stopped" and still
   billed. Then delete (below). **Start** on the same page brings it back if the test is extended
   before deletion.
-- **Delete at the end (section 10):** Resource groups, `gatherx-test-rg`, **Delete resource group**,
+- **Delete at the end (section 10):** Resource groups, `rg-gatherx-prod`, **Delete resource group**,
   type the name, Delete. Then check Resource groups again: if Azure created `NetworkWatcherRG` for
   this region, delete it too. Nothing of GatherX's then remains in Azure.
 
@@ -318,7 +318,7 @@ section 7 are merged:
 1. Tell the testers the test is over and to uninstall the app.
 2. Nothing is exported and no backup is kept (section 8, section 4; the temporary dumps of
    section 9 were deleted after each migration): all data is deleted.
-3. Azure: stop (deallocate) the VM, then delete `gatherx-test-rg` (section 3) and
+3. Azure: stop (deallocate) the VM (`vm-gatherx`), then delete `rg-gatherx-prod` (section 3) and
    `NetworkWatcherRG` if created. This removes the VM, its disk (the database, media, logs and
    `.env`), the IP and the network.
 4. Brevo (or Resend): delete the sending domain, the contacts list and the SMTP key or API key;
@@ -327,7 +327,7 @@ section 7 are merged:
    whole zone. Turn off Email Routing if used.
 6. Expo (once push exists, A1.06): revoke the access token; Expo keeps no message content beyond
    its short receipt period.
-7. The owner's PC: delete any downloaded logs or dumps; remove the SSH key `gatherx_azure` if not
+7. The owner's PC: delete any downloaded logs or dumps; remove the SSH key `gatherx-key` if not
    reused. The domain is left to expire (auto-renew was turned off in section 5).
 8. Record the deletion date and steps in PLAN.md.
 
