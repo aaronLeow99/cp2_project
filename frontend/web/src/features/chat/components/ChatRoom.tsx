@@ -1,10 +1,12 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
-import { ArrowDown, ChevronLeft, Info, LoaderCircle } from "lucide-react";
+import { ArrowDown, ChevronLeft, Info } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
+import { Waiting } from "../../../components/common/Waiting";
 import { Avatar } from "../../../components/ui/avatar";
 import { Button } from "../../../components/ui/button";
+import { PendingStar } from "../../../components/ui/pending-star";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../../../components/ui/sheet";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { notify } from "../../../components/ui/toast";
@@ -202,9 +204,9 @@ export function ChatRoom({ slug }: { slug: string }) {
           </Button>
           <Avatar name={title || "?"} />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-base font-bold">{title}</h1>
+            <h1 className="truncate text-h3">{title}</h1>
             {data && (
-              <p className="truncate text-xs text-text-muted">
+              <p className="truncate text-small text-text-muted">
                 {t("chat:room.members", { count: data.confirmed_count })}
                 {" · "}
                 {data.viewer?.role === "host"
@@ -227,7 +229,7 @@ export function ChatRoom({ slug }: { slug: string }) {
         </header>
 
         {data && (
-          <p className="border-b border-border bg-surface-muted px-4 py-2 text-xs text-text-muted">
+          <p className="border-b border-border bg-surface-muted px-4 py-2 text-small text-text-muted">
             <strong className="font-semibold text-text">
               {formatDateTime(data.starts_at, locale)}
             </strong>
@@ -241,11 +243,13 @@ export function ChatRoom({ slug }: { slug: string }) {
         <div className="relative min-h-0 flex-1">
           <div className="h-full" role="log" aria-label={t("chat:room.conversation")}>
             {room.history.isPending && (
-              <div className="flex flex-col gap-3 p-4" aria-hidden="true">
-                <Skeleton className="h-10 w-2/3 rounded-xl" />
-                <Skeleton className="ml-auto h-10 w-1/2 rounded-xl" />
-                <Skeleton className="h-10 w-3/5 rounded-xl" />
-              </div>
+              <Waiting className="p-4">
+                <div className="flex flex-col gap-3">
+                  <Skeleton className="h-10 w-2/3 rounded-xl" />
+                  <Skeleton className="ml-auto h-10 w-1/2 rounded-xl" />
+                  <Skeleton className="h-10 w-3/5 rounded-xl" />
+                </div>
+              </Waiting>
             )}
             {room.history.isError && !gone && (
               <div className="flex flex-col items-start gap-2 p-4">
@@ -280,13 +284,13 @@ export function ChatRoom({ slug }: { slug: string }) {
                     room.history.isFetchingNextPage ? (
                       <p
                         role="status"
-                        className="flex items-center justify-center gap-2 py-3 text-xs text-text-muted"
+                        className="flex items-center justify-center gap-2 py-3 text-small text-text-muted"
                       >
-                        <LoaderCircle aria-hidden="true" className="size-3 animate-spin" />
+                        <PendingStar />
                         {t("chat:room.loadingOlder")}
                       </p>
                     ) : !room.history.hasNextPage ? (
-                      <p className="py-6 text-center text-sm text-text-muted">
+                      <p className="py-6 text-center text-body text-text-muted">
                         {t("chat:room.start")}
                       </p>
                     ) : (
@@ -316,7 +320,7 @@ export function ChatRoom({ slug }: { slug: string }) {
         </div>
 
         {room.readOnly ? (
-          <div className="border-t border-border bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-sm text-text-muted">
+          <div className="border-t border-border bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-body text-text-muted">
             <p>{t("chat:room.readOnly")}</p>
             {cancelled && data?.cancellation_reason && (
               <p className="mt-1 break-words text-text">

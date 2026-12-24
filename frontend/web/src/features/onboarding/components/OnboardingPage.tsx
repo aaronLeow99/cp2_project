@@ -17,7 +17,7 @@ import { saveOnboarding, useRegions } from "../api";
 
 /** Native select styled like the Input pill (ui-spec field). */
 const SELECT =
-  "h-12 w-full rounded-full border border-input bg-surface px-4 text-base text-text transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger md:h-11";
+  "h-12 w-full rounded-full border border-input bg-surface px-4 text-body text-text transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger md:h-11";
 
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
@@ -110,7 +110,7 @@ export function OnboardingPage() {
             }
             {...usernameField}
           />
-          <p id="onboarding-username-note" className="text-sm text-text-muted">
+          <p id="onboarding-username-note" className="text-body text-text-muted">
             {t("onboarding:username.note")}
           </p>
           <FieldError id="onboarding-username-error" message={errors.username?.message} />
@@ -119,7 +119,7 @@ export function OnboardingPage() {
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-2 font-semibold">{t("onboarding:area.legend")}</legend>
           {regions.isError ? (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-body text-danger">
               {t(errorKey(regions.error, "errors:onboarding.regionsFailed"))}
             </p>
           ) : (
@@ -175,11 +175,11 @@ export function OnboardingPage() {
           }
         >
           <legend className="mb-2 font-semibold">{t("onboarding:interests.legend")}</legend>
-          <p id="onboarding-interests-note" className="text-sm text-text-muted">
+          <p id="onboarding-interests-note" className="text-body text-text-muted">
             {t("onboarding:interests.note")}
           </p>
           {categories.isError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-body text-danger">
               {t(errorKey(categories.error, "errors:categories.loadFailed"))}
             </p>
           )}
@@ -212,11 +212,11 @@ export function OnboardingPage() {
         </fieldset>
 
         <Button type="submit" loading={save.isPending} className="w-full">
-          {save.isPending ? t("common:pleaseWait") : t("onboarding:action")}
+          {t("onboarding:action")}
         </Button>
       </form>
       {save.isError && !usernameTaken && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {t(errorKey(save.error, "errors:onboarding.saveFailed"))}
         </p>
       )}

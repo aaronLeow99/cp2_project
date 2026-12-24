@@ -1,0 +1,271 @@
+/*
+ * Everything that moves by itself (ui-spec 3.7). Only `transform` and `opacity` change, so nothing
+ * is laid out or drawn again on a frame. The timings are in tokens.css; with reduced motion they
+ * are 100 ms there, and the end of this file turns every movement into a fade.
+ */
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes zoom-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-out-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes slide-out-left {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes slide-in-bottom {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes slide-out-bottom {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes starlight {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.4;
+    transform: scale(0.75) rotate(-8deg);
+  }
+}
+@keyframes join-ring {
+  from {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+  55%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* A page after a navigation. The activity page's bar is fixed to the screen on a phone, and a moved
+   ancestor would carry it along, so that page only fades. */
+@utility page-enter {
+  animation: page-enter var(--motion-page) var(--ease-enter);
+  &:has([data-fixed-bar]) {
+    animation-name: fade-in;
+  }
+}
+
+/* A list of cards: the first six rise one after another, the rest are simply there. */
+@utility cards-enter {
+  & > :nth-child(-n + 6) {
+    animation: card-enter var(--motion-card) var(--ease-enter) backwards;
+  }
+  @media not (prefers-reduced-motion: reduce) {
+    & > :nth-child(2) {
+      animation-delay: 40ms;
+    }
+    & > :nth-child(3) {
+      animation-delay: 80ms;
+    }
+    & > :nth-child(4) {
+      animation-delay: 120ms;
+    }
+    & > :nth-child(5) {
+      animation-delay: 160ms;
+    }
+    & > :nth-child(6) {
+      animation-delay: 200ms;
+    }
+  }
+}
+
+/* One heatmap cell; `--column` is 0 for the oldest week and 1 for this one. The last column starts
+   at 60% of the time, so the whole map takes --motion-heatmap. */
+@utility heat-enter {
+  animation: fade-in calc(var(--motion-heatmap) * 0.4) var(--ease-enter) backwards;
+  animation-delay: calc(var(--motion-heatmap) * 0.6 * var(--column));
+  @media (prefers-reduced-motion: reduce) {
+    animation: fade-in var(--motion-heatmap) linear;
+  }
+}
+
+/* The filled part of a bar: set `transform: scaleX(share)`, never a width. */
+@utility progress-fill {
+  transform-origin: left;
+  transition: transform var(--motion-progress) var(--ease-enter);
+}
+
+/* A place was confirmed: one ring closes on the button that was pressed, lights and goes. */
+@utility join-ring {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  border: 2px solid var(--teal);
+  border-radius: 999px;
+  box-shadow:
+    -3px 0 14px 0 var(--aurora-teal),
+    3px 0 14px 0 var(--aurora-violet);
+  animation: join-ring var(--motion-join) var(--ease-enter) both;
+}
+
+/* Waiting (ui-spec 9.3). Nothing shows for `spinner.delay`: components/ui/waiting.tsx shortens
+   --wait-delay by the time already waited. It only fades; the place is taken from the start, so
+   nothing shifts when the content arrives. */
+@utility wait-delay {
+  animation: fade-in var(--motion-state) linear var(--wait-delay, 300ms) backwards;
+}
+/* One faint light crosses the whole skeleton, not every block for itself. */
+@utility starlight {
+  position: relative;
+  overflow: clip;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent 32%, var(--starlight) 50%, transparent 68%);
+    transform: translateX(-100%);
+    animation: starlight 1.6s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      display: none;
+    }
+  }
+}
+/* The small four-pointed star of a pending button. */
+@utility twinkle {
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  background: currentcolor;
+  animation: twinkle 700ms ease-in-out infinite alternate;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* The toast library brings its own 400 ms; `[data-…]` twice wins over its stylesheet, which loads
+   later. */
+[data-sonner-toast][data-sonner-toast] {
+  transition-duration: var(--motion-toast) !important;
+  &[data-removed="true"] {
+    transition-duration: var(--motion-dialog-exit) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes zoom-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes zoom-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-out-right {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-in-left {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-out-left {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-in-bottom {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes slide-out-bottom {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes page-enter {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes card-enter {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes join-ring {
+    from,
+    to {
+      opacity: 0;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  [data-sonner-toast][data-sonner-toast] {
+    transition: opacity var(--motion-toast) linear !important;
+  }
+  /* Movement a library writes into a style attribute (sorting by drag) stops. */
+  [style*="transition"] {
+    transition: none !important;
+  }
+}

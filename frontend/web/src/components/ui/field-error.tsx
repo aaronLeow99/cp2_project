@@ -9,7 +9,7 @@ export function FieldError({ id, message }: { id: string; message?: string }) {
   const { t } = useAppTranslation();
   if (!message) return null;
   return (
-    <p id={id} className="text-sm text-danger">
+    <p id={id} className="text-body text-danger">
       {/* The schema package cannot import the web key type; the test above keeps it in step. */}
       {t(message as TranslationKey)}
     </p>

@@ -136,18 +136,22 @@
       opacity 150ms var(--ease-enter);
   }
 
-  /* Reduced motion: no lift and no moving light; a still edge fades in over 100 ms. In a layer an
-     `!important` wins over the page-wide rule in globals.css that stops every transition. */
+  /* Reduced motion: no lift and no moving light; a still edge fades in over 100 ms. The line beside
+     the selected item changes place without sliding. */
   @media (prefers-reduced-motion: reduce) {
     .aurora-lift,
     .aurora-card:hover .aurora-lift,
     .aurora-card:active .aurora-lift {
       transform: none;
+      transition: none;
     }
     .aurora-halo {
       transition:
         opacity 100ms linear,
-        display 100ms allow-discrete !important;
+        display 100ms allow-discrete;
+    }
+    .aurora-line {
+      transition: opacity 100ms linear;
     }
     @media (hover: hover) {
       .aurora-card:hover .aurora-near {
@@ -221,7 +225,7 @@
   @media (prefers-reduced-motion: reduce) {
     &::before,
     &::after {
-      transition: opacity 100ms linear !important;
+      transition: opacity 100ms linear;
     }
   }
 }
@@ -270,7 +274,7 @@
   @media (prefers-reduced-motion: reduce) {
     &::before,
     &::after {
-      transition: opacity 100ms linear !important;
+      transition: opacity 100ms linear;
     }
   }
 }

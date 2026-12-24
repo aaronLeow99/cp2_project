@@ -415,7 +415,9 @@ describe("ActivityRoute", () => {
       await screen.findByText("Dianjurkan oleh Nurul Aisyah binti Abdul Rahman"),
     ).toBeInTheDocument();
     expect(screen.getByText("Perlu 1 lagi untuk diteruskan")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveClass("break-words");
+    // In full, and one step smaller below 1024 px because it is long (ui-spec 3.3).
+    expect(screen.getByRole("heading", { level: 1 })).toHaveClass("text-h1", "lg:text-display");
+    expect(screen.getByRole("heading", { level: 1 }).className).not.toMatch(/truncate|line-clamp/);
     malay.unmount();
 
     initI18n("zh-CN");
@@ -538,7 +540,7 @@ describe("ActivityRoute actions (T-W3.02)", () => {
     await waitFor(() => expect(calls.activity).toBe(2));
   });
 
-  it("shows Joining… with a spinner while the join is on its way", async () => {
+  it("keeps the label and shows the small star while the join is on its way, then one ring", async () => {
     const user = userEvent.setup();
     backend();
     let release = () => {};
@@ -552,16 +554,21 @@ describe("ActivityRoute actions (T-W3.02)", () => {
       }),
     );
     renderPage();
-    await user.click(await screen.findByRole("button", { name: "Join activity" }));
-    const busy = await screen.findByRole("button", { name: "Joining…" });
+    const busy = await screen.findByRole("button", { name: "Join activity" });
+    await user.click(busy);
+    await waitFor(() => expect(busy.querySelector("[data-pending-star]")).not.toBeNull());
+    expect(busy).toHaveAccessibleName("Join activity");
     // Stays focusable so focus is not dropped to <body>; a second click sends nothing.
     expect(busy).toHaveAttribute("aria-disabled", "true");
     expect(busy).toHaveAttribute("aria-busy", "true");
     expect(busy).toHaveFocus();
     await user.click(busy);
     expect(posts).toBe(1);
+    expect(document.querySelector("[data-join-ring]")).toBeNull();
     release();
     await toast("status", "You're in. See you there.");
+    // It goes when its animation ends (e2e/motion.spec.ts).
+    expect(document.querySelector("[data-join-ring]")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("sends `other` and no impression when the page was opened without history state", async () => {

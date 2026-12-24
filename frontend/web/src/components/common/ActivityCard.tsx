@@ -59,14 +59,14 @@ export function ActivityCardFace({
       <div className="relative aspect-video shrink-0 border-b-2 border-(--level) bg-sky">
         {stars && <stars.ActivityPlaceholder seed={seed} icon={icon} />}
         {tag && (
-          <div className="absolute top-2 right-2 rounded-full border border-border bg-surface px-2.5 py-0.5 text-2xs font-semibold text-text">
+          <div className="absolute top-2 right-2 rounded-full border border-border bg-surface px-2.5 py-0.5 text-small font-semibold text-text">
             {tag}
           </div>
         )}
       </div>
       <div className="relative flex flex-1 flex-col gap-2 p-3 sm:p-4">
         {stars && <stars.StarDust seed={seed} />}
-        <div className="relative flex items-center gap-2 text-2xs font-semibold text-text-muted">
+        <div className="relative flex items-center gap-2 text-small font-semibold text-text-muted">
           {createElement(categoryIcon(icon), {
             "aria-hidden": true,
             className: "size-5 shrink-0",
@@ -74,15 +74,13 @@ export function ActivityCardFace({
           <div className="min-w-0 wrap-break-word">{category}</div>
         </div>
         <div className="relative flex flex-col gap-1">
-          <div className="text-xs text-text-muted tabular-nums">{when}</div>
-          <h3 className="line-clamp-2 text-base leading-snug font-semibold wrap-break-word text-text sm:text-lg">
-            {title}
-          </h3>
-          <div className="text-xs wrap-break-word text-text-muted tabular-nums">{place}</div>
+          <div className="text-meta text-text-muted tabular-nums">{when}</div>
+          <h3 className="line-clamp-2 text-h3 text-text">{title}</h3>
+          <div className="text-meta wrap-break-word text-text-muted tabular-nums">{place}</div>
         </div>
         <div className="relative mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-1">
           <LevelBadge level={level} />
-          <div className="text-xs font-semibold text-text tabular-nums">{seats}</div>
+          <div className="text-meta font-semibold text-text tabular-nums">{seats}</div>
         </div>
       </div>
     </div>

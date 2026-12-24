@@ -107,7 +107,7 @@ export function OfferPopup() {
 
   if (offers.length === 0) return null;
   return (
-    <TranslationGate required={offerTranslations}>
+    <TranslationGate required={offerTranslations} fallback={null}>
       <OfferDialog offers={offers} close={close} />
     </TranslationGate>
   );
@@ -139,11 +139,11 @@ function OfferDialog({ offers, close }: { offers: MyRsvp[]; close: () => void })
               className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3"
             >
               <p className="font-semibold break-words">{rsvp.activity_title}</p>
-              <p className="text-sm text-text-muted">
+              <p className="text-body text-text-muted">
                 {t("notifications:when", { time: formatDateTime(rsvp.activity_starts_at, locale) })}
               </p>
               {rsvp.offer_expires_at && (
-                <p className="text-sm text-text-muted">
+                <p className="text-body text-text-muted">
                   {t("notifications:offer.until", {
                     time: formatDateTime(rsvp.offer_expires_at, locale),
                   })}

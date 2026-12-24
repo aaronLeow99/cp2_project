@@ -2,10 +2,10 @@ import { matchLocale } from "@gatherx/i18n/metadata";
 import { BellOff, MessageCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
+import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
-import { Skeleton } from "../../../components/ui/skeleton";
 import { cn } from "../../../lib/cn";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
@@ -56,20 +56,23 @@ function ChatRowItem({
     >
       <span
         aria-hidden="true"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-sm font-semibold"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-label font-semibold"
       >
         {Array.from(chat.title)[0]?.toLocaleUpperCase()}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-center gap-2">
           <strong
-            className={cn("min-w-0 flex-1 truncate text-sm", unread > 0 && !muted && "font-bold")}
+            className={cn(
+              "min-w-0 flex-1 truncate text-label",
+              unread > 0 && !muted && "font-semibold",
+            )}
           >
             {chat.title}
           </strong>
           <time
             dateTime={at}
-            className={cn("shrink-0 text-xs", active ? "text-text" : "text-text-muted")}
+            className={cn("shrink-0 text-small", active ? "text-text" : "text-text-muted")}
           >
             {today ? formatTime(at, locale) : formatDay(at, locale)}
           </time>
@@ -77,7 +80,7 @@ function ChatRowItem({
         <span className="flex items-center gap-2">
           <span
             className={cn(
-              "min-w-0 flex-1 truncate text-xs",
+              "min-w-0 flex-1 truncate text-small",
               active ? "text-text" : "text-text-muted",
             )}
           >
@@ -127,7 +130,7 @@ export function ChatList({ activeSlug }: { activeSlug: string | undefined }) {
       )}
     >
       <div className="flex flex-col gap-3 p-4 pb-2">
-        <h1 className="font-display text-xl font-bold">{t("chat:list.title")}</h1>
+        <h1 className="text-h1">{t("chat:list.title")}</h1>
         <Input
           type="search"
           value={query}
@@ -139,11 +142,9 @@ export function ChatList({ activeSlug }: { activeSlug: string | undefined }) {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
         {chats.isPending && (
-          <div className="flex flex-col gap-2 p-2" aria-hidden="true">
-            <Skeleton className="h-14 rounded-xl" />
-            <Skeleton className="h-14 rounded-xl" />
-            <Skeleton className="h-14 rounded-xl" />
-          </div>
+          <Waiting className="p-2">
+            <SkeletonRows className="rounded-xl" />
+          </Waiting>
         )}
         {chats.isError && (
           <div className="flex flex-col items-start gap-2 p-3">
@@ -156,15 +157,15 @@ export function ChatList({ activeSlug }: { activeSlug: string | undefined }) {
         {chats.isSuccess && all.length === 0 && (
           <div className="flex flex-col items-center gap-3 p-6 text-center">
             <MessageCircle aria-hidden="true" className="size-10 text-text-muted" />
-            <h2 className="font-display text-lg font-bold">{t("chat:list.empty.title")}</h2>
-            <p className="text-sm text-text-muted">{t("chat:list.empty.body")}</p>
+            <h2 className="text-h2">{t("chat:list.empty.title")}</h2>
+            <p className="text-body text-text-muted">{t("chat:list.empty.body")}</p>
             <Button asChild>
               <Link to="/explore">{t("chat:list.empty.cta")}</Link>
             </Button>
           </div>
         )}
         {chats.isSuccess && all.length > 0 && shown.length === 0 && (
-          <p className="p-3 text-sm text-text-muted">{t("chat:list.noMatch")}</p>
+          <p className="p-3 text-body text-text-muted">{t("chat:list.noMatch")}</p>
         )}
         {shown.map((chat) => (
           <ChatRowItem

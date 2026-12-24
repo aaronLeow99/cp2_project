@@ -52,7 +52,7 @@ describe("RequireAuth", () => {
   it("shows loading, then the page when signed in", async () => {
     server.use(http.get("*/api/v1/users/me", () => HttpResponse.json(profile())));
     renderAt("/explore");
-    expect(screen.getByRole("status")).toHaveTextContent("Loading GatherX…");
+    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
     expect(await screen.findByText("Explore page")).toBeInTheDocument();
   });
 

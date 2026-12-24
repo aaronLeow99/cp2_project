@@ -78,7 +78,7 @@ export function AddGear({
         {t("activity:gear.add")}
       </Button>
       {message && (
-        <p role="alert" className="text-sm text-danger sm:col-span-3">
+        <p role="alert" className="text-body text-danger sm:col-span-3">
           {t(message)}
         </p>
       )}
@@ -103,10 +103,10 @@ export function CreateGear({
       className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
     >
       <div className="space-y-1">
-        <h2 id={heading} className="font-display text-xl font-semibold">
+        <h2 id={heading} className="text-h2">
           {t("activity:gear.title")}
         </h2>
-        <p className="text-sm text-text-muted">{t("activity:gear.intro")}</p>
+        <p className="text-body text-text-muted">{t("activity:gear.intro")}</p>
       </div>
       {items.length > 0 && (
         <ul className="divide-y divide-border">
@@ -114,7 +114,7 @@ export function CreateGear({
             <li key={item.label} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0 wrap-anywhere">{item.label}</span>
               <div className="flex items-center gap-2">
-                <span className="text-sm text-text-muted">{t(`activity:gear.${item.kind}`)}</span>
+                <span className="text-body text-text-muted">{t(`activity:gear.${item.kind}`)}</span>
                 <Button
                   type="button"
                   size="sm"

@@ -53,20 +53,20 @@ export function ForgotPasswordPage() {
           <FieldError id="forgot-email-error" message={errors.email?.message} />
         </div>
         <Button type="submit" loading={request.isPending} className="mt-2 w-full">
-          {request.isPending ? t("common:pleaseWait") : t("auth:recovery.action")}
+          {t("auth:recovery.action")}
         </Button>
       </form>
       {request.isError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {t(errorKey(request.error, "errors:auth.requestFailed"))}
         </p>
       )}
       {request.isSuccess && (
-        <p role="status" className="text-sm text-success">
+        <p role="status" className="text-body text-success">
           {t("auth:recovery.sent")}
         </p>
       )}
-      <Link to="/login" className={`self-center text-sm ${TEXT_LINK}`}>
+      <Link to="/login" className={`self-center text-body ${TEXT_LINK}`}>
         {t("auth:link.backToSignIn")}
       </Link>
     </>

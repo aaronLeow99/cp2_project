@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useActivity, type Activity } from "../features/activities/api";
@@ -9,6 +10,7 @@ import { InviteManager } from "../features/invites/InviteManager";
 import { ActivityEditor } from "../features/manage/components/ActivityEditor";
 import { Attendance } from "../features/manage/components/Attendance";
 import { CancelActivity, Roster } from "../features/manage/components/HostActions";
+import { hanLang } from "../lib/han";
 import { useAppTranslation } from "../lib/i18n";
 
 export function ManageActivityRoute() {
@@ -16,7 +18,12 @@ export function ManageActivityRoute() {
   const { slug = "" } = useParams();
   const account = useSession().data?.id;
   const activity = useActivity(slug);
-  if (activity.isPending) return <p role="status">{t("common:loading")}</p>;
+  if (activity.isPending)
+    return (
+      <Waiting>
+        <SkeletonRows className="h-24 rounded-lg" />
+      </Waiting>
+    );
   if (activity.isError)
     return (
       <div className="flex flex-col items-start gap-3">
@@ -26,9 +33,9 @@ export function ManageActivityRoute() {
         </Button>
       </div>
     );
-  if (!activity.data) return <h1 className="text-xl font-bold">{t("activity:notFound.title")}</h1>;
+  if (!activity.data) return <h1 className="text-h1">{t("activity:notFound.title")}</h1>;
   if (!account || !activity.data.viewer?.actions.includes("manage"))
-    return <h1 className="text-xl font-bold">{t("common:forbidden.title")}</h1>;
+    return <h1 className="text-h1">{t("common:forbidden.title")}</h1>;
   return <ManagePage key={account + activity.data.id} account={account} activity={activity.data} />;
 }
 
@@ -61,8 +68,10 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
       </div>
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-5">
         <div>
-          <p className="text-sm text-text-muted">{t("activity:manage.action")}</p>
-          <h1 className="font-display text-2xl font-semibold break-words">{activity.title}</h1>
+          <p className="text-body text-text-muted">{t("activity:manage.action")}</p>
+          <h1 lang={hanLang(activity.title)} className="line-clamp-2 text-h1">
+            {activity.title}
+          </h1>
         </div>
         {canCancel && <CancelActivity account={account} activity={activity} afterStart={started} />}
       </header>

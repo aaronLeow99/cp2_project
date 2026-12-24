@@ -96,7 +96,7 @@ export function PollCard({
             <label
               key={option.id}
               className={cn(
-                "relative flex min-h-12 items-center gap-3 overflow-hidden rounded-lg border px-3 py-2 text-base has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                "relative flex min-h-12 items-center gap-3 overflow-hidden rounded-lg border px-3 py-2 text-body has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                 checked ? "border-primary" : "border-border",
                 open ? "cursor-pointer hover:border-text-muted" : "cursor-default",
               )}
@@ -104,8 +104,8 @@ export function PollCard({
               {/* The bar repeats the number next to it, so a screen reader skips it. */}
               <span
                 aria-hidden="true"
-                className="absolute inset-y-0 left-0 bg-primary-soft"
-                style={{ width: `${share}%` }}
+                className="progress-fill absolute inset-0 bg-primary-soft"
+                style={{ transform: `scaleX(${share / 100})` }}
               />
               <input
                 type="radio"
@@ -118,7 +118,7 @@ export function PollCard({
               <span className="relative min-w-0 flex-1 break-words whitespace-pre-wrap">
                 {option.label}
               </span>
-              <span className="relative shrink-0 text-sm font-semibold tabular-nums">
+              <span className="relative shrink-0 text-label font-semibold tabular-nums">
                 {option.votes}
                 <span className="sr-only"> {t("chat:poll.votesUnit")}</span>
               </span>
@@ -127,7 +127,7 @@ export function PollCard({
         })}
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p className="text-xs text-text-muted">
+        <p className="text-small text-text-muted">
           {t("chat:poll.total", { count: poll.voters })}
           {" · "}
           {t("chat:poll.anonymous")}
@@ -144,7 +144,7 @@ export function PollCard({
           </Button>
         )}
       </div>
-      {deadline && <p className="mt-1 text-xs text-text-muted">{deadline}</p>}
+      {deadline && <p className="mt-1 text-small text-text-muted">{deadline}</p>}
     </div>
   );
 }

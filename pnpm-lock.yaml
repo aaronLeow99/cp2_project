@@ -330,9 +330,6 @@ importers:
       '@fontsource/inter':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource/space-grotesk':
-        specifier: 5.3.1
-        version: 5.3.1
       '@gatherx/api-client':
         specifier: workspace:*
         version: link:../shared/api-client
@@ -1323,9 +1320,6 @@ packages:
 
   '@fontsource/inter@5.3.1':
     resolution: {integrity: sha512-RaUCOltVCcHt10SO6RK5+93r+TfQkvgqZNetztdxEfEwb/+nLNGrDryDKg3giaDv5w5b9jL3WGFh4PIBUHhRHw==}
-
-  '@fontsource/space-grotesk@5.3.1':
-    resolution: {integrity: sha512-z5zh+8Ik923J2wJy51NxiDVcGEV5PAkYCXKJ4PMle6m6A6p4nIYKdTcN+MWxxRvsQG25/8Cg3FzY7gn0V9Xsnw==}
 
   '@full-ui/headless-calendar@7.2.0':
     resolution: {integrity: sha512-BL74QrAYpxuTceH2/EilmpPcLbdjsyQuDqE8ZgiZw3y8xd/odAfp6ElJn5PrRPX8/GjuekKyl1B62J5vDN9kEg==}
@@ -6784,8 +6778,6 @@ snapshots:
   '@floating-ui/utils@0.2.12': {}
 
   '@fontsource/inter@5.3.1': {}
-
-  '@fontsource/space-grotesk@5.3.1': {}
 
   '@full-ui/headless-calendar@7.2.0(temporal-polyfill@1.0.9)':
     dependencies:

@@ -21,7 +21,7 @@ export function LevelBadge({
     <span
       data-level={level}
       className={cn(
-        "inline-flex min-h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-2xs font-semibold text-on-level",
+        "inline-flex min-h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-small font-semibold text-on-level",
         fill,
         className,
       )}

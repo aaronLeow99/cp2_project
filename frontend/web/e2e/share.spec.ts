@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 const publicSlug = "SharePubl1";
 const unlistedSlug = "ShareList1";
@@ -230,6 +231,7 @@ async function mockBackend(context: BrowserContext) {
 
 async function expectAccessible(page: Page, width: number) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  await waitForFiniteAnimations(page);
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();

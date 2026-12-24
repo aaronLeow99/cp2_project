@@ -5,6 +5,11 @@
   "retry": "Retry",
   "systemStatus": "System status",
   "pleaseWait": "Please wait…",
+  "waiting": {
+    "status": "Loading…",
+    "slow": "This is taking longer than usual.",
+    "tryAgain": "Try again"
+  },
   "comingSoon": "Coming soon",
   "forbidden": {
     "title": "You don't have access to this page",

@@ -84,12 +84,7 @@ export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
 }
 
 export function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
-  return (
-    <DialogPrimitive.Title
-      className={cn("font-display text-xl font-semibold", className)}
-      {...props}
-    />
-  );
+  return <DialogPrimitive.Title className={cn("text-h2 wrap-anywhere", className)} {...props} />;
 }
 
 export function DialogDescription({
@@ -97,6 +92,9 @@ export function DialogDescription({
   ...props
 }: ComponentProps<typeof DialogPrimitive.Description>) {
   return (
-    <DialogPrimitive.Description className={cn("text-sm text-text-muted", className)} {...props} />
+    <DialogPrimitive.Description
+      className={cn("text-body text-text-muted", className)}
+      {...props}
+    />
   );
 }

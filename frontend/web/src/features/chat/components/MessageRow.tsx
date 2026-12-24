@@ -1,8 +1,9 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
-import { LoaderCircle, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { Avatar } from "../../../components/ui/avatar";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
+import { PendingStar } from "../../../components/ui/pending-star";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
 import { formatTime } from "../../../lib/time";
@@ -27,7 +28,7 @@ function DayHeading({ instant, now }: { instant: string; now: Date }) {
   });
   return (
     <div className="flex justify-center py-3" role="separator" aria-label={label}>
-      <span className="rounded-full bg-surface-muted px-3 py-1 text-xs font-medium text-text-muted">
+      <span className="rounded-full bg-surface-muted px-3 py-1 text-small text-text-muted">
         {label}
       </span>
     </div>
@@ -51,7 +52,7 @@ function Notice({ row }: { row: NoticeRow }) {
   return (
     // The same side margins as a message, so the box never touches the edge of a phone.
     <div className="my-2 px-4">
-      <p className="mx-auto max-w-md rounded-xl border border-border bg-surface px-4 py-2 text-center text-sm break-words text-text-muted">
+      <p className="mx-auto max-w-md rounded-xl border border-border bg-surface px-4 py-2 text-center text-body break-words text-text-muted">
         {line(row.message)}
       </p>
     </div>
@@ -102,7 +103,7 @@ function Bubble({
         )}
       >
         {!row.own && row.showSender && (
-          <p className="mb-1 flex items-center gap-2 text-xs text-text-muted">
+          <p className="mb-1 flex items-center gap-2 text-small text-text-muted">
             <span className="font-semibold break-words text-text">{name}</span>
             {host && <Badge variant="primary">{t("chat:room.hostTag")}</Badge>}
           </p>
@@ -118,7 +119,7 @@ function Bubble({
           /* The body is a text node: any markup a member types is shown as typed (INV-22). */
           <p
             className={cn(
-              "rounded-xl px-4 py-2 text-base break-words whitespace-pre-wrap",
+              "rounded-xl px-4 py-2 text-body break-words whitespace-pre-wrap",
               row.own ? "bg-primary text-primary-fg" : "border border-border bg-surface text-text",
               sending && "opacity-60",
             )}
@@ -126,10 +127,10 @@ function Bubble({
             {message.body}
           </p>
         )}
-        <p className="mt-1 flex items-center gap-2 text-xs text-text-muted">
+        <p className="mt-1 flex items-center gap-2 text-small text-text-muted">
           {sending && (
             <>
-              <LoaderCircle aria-hidden="true" className="size-3 animate-spin" />
+              <PendingStar />
               <span>{t("chat:room.sending")}</span>
             </>
           )}

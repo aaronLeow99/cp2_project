@@ -60,7 +60,7 @@ export function SearchField({
         defaultValue={defaultValue}
         aria-label={t("home:search.label")}
         placeholder={t("home:search.placeholder")}
-        className="pl-12"
+        className="pr-3 pl-12 text-ellipsis"
       />
     </form>
   );

@@ -1,7 +1,16 @@
 import { CalendarCheck, LogOut } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, matchPath, NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router";
+import {
+  Link,
+  matchPath,
+  NavLink,
+  Outlet,
+  useLocation,
+  useMatch,
+  useMatches,
+  useNavigate,
+} from "react-router";
 import {
   BellIcon,
   CalendarIcon,
@@ -14,6 +23,7 @@ import {
   UserIcon,
   type DuotoneIcon,
 } from "../../components/icons/coolicons";
+import { PageWaiting } from "../../components/common/Waiting";
 import { Avatar } from "../../components/ui/avatar";
 import {
   DropdownMenu,
@@ -94,7 +104,7 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 // Rail: icon only, label in a tooltip. Sidebar: icon and label in a pill row. Every row is 48 px, so
 // the selection line can find its place from the row's number (ui-spec 8.1).
 const SIDE_ITEM = cn(
-  "pressable relative isolate flex h-12 items-center justify-center gap-3 rounded-full px-3 [--press-scale:0.98] xl:justify-start xl:px-4 xl:text-lg [&_svg]:size-6 [&_svg]:shrink-0",
+  "pressable relative isolate flex h-12 items-center justify-center gap-3 rounded-full px-3 [--press-scale:0.98] xl:justify-start xl:px-4 xl:text-label [&_svg]:size-6 [&_svg]:shrink-0",
   FOCUS,
 );
 const BAR_ITEM = cn(
@@ -158,7 +168,7 @@ function Destination({
               {count > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute -top-2 -right-2.5 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-surface bg-primary px-1 text-2xs leading-none font-bold text-primary-fg"
+                  className="absolute -top-2 -right-2.5 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-surface bg-primary px-1 text-count text-primary-fg tabular-nums"
                 >
                   {count > 9 ? "9+" : count}
                 </span>
@@ -218,7 +228,7 @@ function SidebarCreate() {
           className={cn(
             SIDE_ITEM,
             "mt-4 shrink-0 text-text-muted hover:bg-glass-fill hover:text-text focus-visible:text-text active:bg-glass-fill-strong aria-[current=page]:bg-glass-fill-selected aria-[current=page]:text-text",
-            "max-xl:aurora-side xl:aurora-edge xl:border xl:border-input xl:text-base xl:font-semibold xl:text-text xl:hover:border-text",
+            "max-xl:aurora-side xl:aurora-edge xl:border xl:border-input xl:font-semibold xl:text-text xl:hover:border-text",
           )}
         >
           <PlusIcon aria-hidden="true" />
@@ -264,9 +274,9 @@ function AccountMenu({ name, email, username, onSignOut, signingOut }: AccountPr
         <Avatar name={triggerName} />
         {/* The button's name is the person: hidden visually in the rail, shown in the sidebar. */}
         <span className="sr-only flex-col xl:not-sr-only xl:flex xl:min-w-0">
-          <span className="truncate text-sm font-semibold">{triggerName}</span>{" "}
+          <span className="truncate text-label font-semibold">{triggerName}</span>{" "}
           {username && (
-            <span className="truncate text-xs text-text-muted group-hover:text-text group-active:text-text group-data-[state=open]:text-text">
+            <span className="truncate text-small text-text-muted group-hover:text-text group-active:text-text group-data-[state=open]:text-text">
               @{username}
             </span>
           )}
@@ -297,12 +307,7 @@ function AccountMenu({ name, email, username, onSignOut, signingOut }: AccountPr
         <ListRow asChild icon={CalendarCheck} label={t("nav:hosted")} chevron>
           <DropdownMenuRowItem onSelect={() => void navigate("/hosted")} />
         </ListRow>
-        <ListRow
-          asChild
-          icon={LogOut}
-          label={t("auth:action.signOut")}
-          value={signingOut ? t("common:pleaseWait") : undefined}
-        >
+        <ListRow asChild icon={LogOut} label={t("auth:action.signOut")} pending={signingOut}>
           <DropdownMenuRowItem disabled={signingOut} onSelect={onSignOut} />
         </ListRow>
       </DropdownMenuContent>
@@ -333,7 +338,7 @@ function AccountDrawer({ name, email, username, onSignOut, signingOut }: Account
         <div className="flex flex-col gap-3 pr-10">
           <Avatar name={name} size="lg" />
           <div className="flex min-w-0 flex-col">
-            <SheetTitle className="truncate text-lg">{name}</SheetTitle>
+            <SheetTitle className="truncate text-h3">{name}</SheetTitle>
             <SheetDescription className="truncate">{email}</SheetDescription>
           </div>
         </div>
@@ -364,9 +369,8 @@ function AccountDrawer({ name, email, username, onSignOut, signingOut }: Account
           <ListRow
             icon={LogOut}
             label={t("auth:action.signOut")}
-            value={signingOut ? t("common:pleaseWait") : undefined}
+            pending={signingOut}
             disabled={signingOut}
-            aria-busy={signingOut || undefined}
             onClick={onSignOut}
           />
         </ListGroup>
@@ -375,15 +379,15 @@ function AccountDrawer({ name, email, username, onSignOut, signingOut }: Account
   );
 }
 
-/** The text wordmark (D-14), visible in every layout: 14 px in the 80 px rail, 20 px in the
- * sidebar, 18 px in the phone top bar. Never translated (`lib/brand.ts`). */
+/** The text wordmark (D-14, D-43), visible in every layout: 14 px in the 80 px rail, 22 px in the
+ * sidebar, 17 px in the phone top bar. Never translated (`lib/brand.ts`). */
 function Logo({ place }: { place: "panel" | "bar" }) {
   return (
     <NavLink
       to="/"
       className={cn(
-        "rounded-full font-display font-bold tracking-tight whitespace-nowrap",
-        place === "panel" ? "text-sm xl:text-xl" : "text-lg",
+        "rounded-full font-semibold whitespace-nowrap",
+        place === "panel" ? "text-label xl:text-h2" : "text-h3",
         FOCUS,
       )}
     >
@@ -474,10 +478,26 @@ export function AppShell({ children }: { children?: ReactNode }) {
         </button>
       </div>
     ) : (
-      <div aria-busy="true" className="min-h-dvh bg-bg" />
+      <div aria-busy="true" className="min-h-dvh bg-bg">
+        <PageWaiting />
+      </div>
     );
   }
   return <SignedInShell>{children}</SignedInShell>;
+}
+
+/**
+ * A page fades in and rises 5 px after a navigation (ui-spec 3.7), not on the first screen. The key
+ * is the route, so another chat or settings section keeps its page.
+ */
+function PageEnter({ children }: { children: ReactNode }) {
+  const route = useMatches().at(-1)?.id;
+  const first = useLocation().key === "default";
+  return (
+    <div key={route} className={first ? undefined : "page-enter"}>
+      {children}
+    </div>
+  );
 }
 
 function SignedInShell({ children }: { children?: ReactNode }) {
@@ -600,7 +620,7 @@ function SignedInShell({ children }: { children?: ReactNode }) {
             </p>
           )}
           {session.data?.email_verified === false && <VerifyEmailBanner email={email} />}
-          {children ?? <Outlet />}
+          <PageEnter>{children ?? <Outlet />}</PageEnter>
         </main>
         {afterFirstScreen && (
           <Suspense fallback={null}>

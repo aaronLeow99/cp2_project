@@ -123,11 +123,11 @@ function LevelForm({
         </DialogTitle>
         <DialogDescription>{t("activity:levelPicker.body")}</DialogDescription>
       </DialogHeader>
-      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+      <p className="flex flex-wrap items-center gap-2 text-label">
         {t("activity:levelPicker.activity")} <LevelBadge level={activityLevel} />
       </p>
       <fieldset className="min-w-0" aria-describedby={tried && !level ? `${id}-error` : undefined}>
-        <legend className="mb-2 text-sm font-semibold">
+        <legend className="mb-2 text-label font-semibold">
           {t("activity:levelPicker.joinTitle")}
         </legend>
         <div className="grid gap-2">
@@ -149,13 +149,13 @@ function LevelForm({
           ))}
         </div>
         {/* Polite and always present: the note follows the choice without moving focus. */}
-        <p aria-live="polite" className="mt-3 text-sm text-text-muted">
+        <p aria-live="polite" className="mt-3 text-body text-text-muted">
           {mismatch &&
             t("activity:levelPicker.mismatch", { level: t(`common:levels.${activityLevel}`) })}
         </p>
       </fieldset>
       {tried && !level && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-danger">
+        <p id={`${id}-error`} role="alert" className="text-body text-danger">
           {t("activity:levelPicker.choose")}
         </p>
       )}

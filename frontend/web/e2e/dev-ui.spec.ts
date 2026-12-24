@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { waitForFiniteAnimations } from "./animations";
 
 // /dev/ui exists only in the Vite dev server, which Playwright starts. No backend calls.
 for (const theme of ["light", "dark"] as const) {
@@ -8,6 +9,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
     await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark)/);
     await expect(page.getByText("--primary", { exact: true })).toHaveCount(2);
+    await waitForFiniteAnimations(page);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
@@ -44,6 +46,7 @@ for (const theme of ["light", "dark"] as const) {
     const alert = page.locator('[role="alert"]').filter({ hasText: "filled up" });
     await expect(alert).toBeVisible();
     await expect(page.getByRole("button", { name: "Show error toast" })).toBeFocused();
+    await waitForFiniteAnimations(page);
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();

@@ -27,7 +27,7 @@ export function ReminderChoices({
       disabled={disabled}
     >
       <legend className="px-1 font-semibold">{title}</legend>
-      <p id={hintId} className="text-sm text-text-muted">
+      <p id={hintId} className="text-body text-text-muted">
         {hint}
       </p>
       <div className="flex flex-wrap gap-x-4">
@@ -45,7 +45,7 @@ export function ReminderChoices({
                 )
               }
             />
-            <span className="text-sm">
+            <span className="text-body">
               {t("notifications:reminders.offset", { minutes: offset })}
             </span>
           </label>

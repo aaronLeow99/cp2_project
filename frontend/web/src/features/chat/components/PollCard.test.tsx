@@ -69,7 +69,7 @@ describe("PollCard", () => {
     const option = screen.getByRole("radio", { name: /Roti canai/ }).closest("label")!;
     expect(option).toHaveTextContent("1 votes");
     const bar = option.querySelector("span[aria-hidden='true']");
-    expect(bar).toHaveStyle({ width: "33%" });
+    expect(bar).toHaveStyle({ transform: "scaleX(0.33)" });
   });
 
   it("votes for an option, and ignores a click on the one already chosen", async () => {

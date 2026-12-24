@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { RequireAuth, RequireOnboarded } from "../app/guards";
 import { AppShell } from "../app/layouts/AppShell";
+import { Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
 import { useActivity, useCategories } from "../features/activities/api";
 import {
@@ -118,12 +119,9 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
 
   if (activity.isPending) {
     return (
-      <>
-        <p role="status" className="sr-only">
-          {t("common:loading")}
-        </p>
+      <Waiting>
         <ActivityDetailsSkeleton />
-      </>
+      </Waiting>
     );
   }
   if (activity.isError) {
@@ -139,9 +137,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
   if (!activity.data) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-start gap-3">
-        <h1 className="font-display text-2xl font-bold tracking-tight">
-          {t("activity:notFound.title")}
-        </h1>
+        <h1 className="text-h1">{t("activity:notFound.title")}</h1>
         <p className="text-text-muted">{t("activity:notFound.body")}</p>
         <Button asChild variant="outline">
           <Link to="/">{t("activity:notFound.home")}</Link>
@@ -164,7 +160,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
         <OfferLinkNotice activity={data} viewer={viewer} now={now} attribution={attribution} />
       )}
       {entry && (
-        <p className="mx-auto mb-4 max-w-5xl rounded-lg border border-border bg-surface px-4 py-3 text-sm">
+        <p className="mx-auto mb-4 max-w-5xl rounded-lg border border-border bg-surface px-4 py-3 text-body">
           {t("activity:invites.preview")}
         </p>
       )}

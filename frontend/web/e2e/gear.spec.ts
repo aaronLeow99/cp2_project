@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 const activityId = "00000000-0000-4000-8000-000000000711";
 const hostId = "00000000-0000-4000-8000-000000000712";
@@ -267,6 +268,7 @@ for (const width of [375, 768, 1440]) {
       await expect(gear.getByRole("alert")).toContainText("Someone else claimed");
       await expect(row("Court cones").getByText("Claimed by Nina Lim")).toBeVisible();
       await shot("08-claim-conflict");
+      await waitForFiniteAnimations(page);
       const result = await new AxeBuilder({ page })
         .include("[aria-labelledby]")
         .withTags(["wcag2a", "wcag2aa"])

@@ -4,6 +4,7 @@ import type { DatesSetInfo } from "fullcalendar";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, ExternalLink } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
 import { addDays, parseDay, today } from "../features/activities/explore-filters";
 import { useSession } from "../features/auth/api";
@@ -65,10 +66,8 @@ function PersonalCalendar({ account }: { account: string }) {
     <section className="mx-auto grid w-full max-w-6xl min-w-0 gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">
-            {t("nav:calendar")}
-          </h1>
-          <p className="mt-1 text-sm text-text-muted">{t("calendar:timeZone")}</p>
+          <h1 className="text-h1">{t("nav:calendar")}</h1>
+          <p className="mt-1 text-body text-text-muted">{t("calendar:timeZone")}</p>
         </div>
         <div className="flex gap-1 rounded-full bg-surface p-1">
           {(["month", "week"] as const).map((mode) => (
@@ -86,7 +85,7 @@ function PersonalCalendar({ account }: { account: string }) {
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="min-w-0 rounded-xl border border-border bg-surface p-3 md:p-4">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold" aria-live="polite">
+            <h2 className="text-h2" aria-live="polite">
               {range?.title}
             </h2>
             <div className="flex items-center gap-1">
@@ -121,11 +120,11 @@ function PersonalCalendar({ account }: { account: string }) {
           />
         </div>
         <aside className="grid gap-4 rounded-xl border border-border bg-surface p-4">
-          <h2 className="font-display text-lg font-semibold">{t("calendar:agenda")}</h2>
+          <h2 className="text-h2">{t("calendar:agenda")}</h2>
           {query.isPending && (
-            <p role="status" className="text-sm text-text-muted">
-              {t("common:loading")}
-            </p>
+            <Waiting>
+              <SkeletonRows />
+            </Waiting>
           )}
           {query.isError && (
             <div className="grid gap-2">
@@ -160,8 +159,10 @@ function PersonalCalendar({ account }: { account: string }) {
                       aria-hidden="true"
                     />
                     <span className="min-w-0 break-words">
-                      <span className="block text-sm font-semibold">{event.title}</span>
-                      <span className="block text-xs text-text-muted">
+                      <span className="line-clamp-2 text-label font-semibold wrap-anywhere">
+                        {event.title}
+                      </span>
+                      <span className="block text-small text-text-muted">
                         {formatTimeRange(event.start, event.end, locale)} ·{" "}
                         {t(`calendar:status.${event.status}`)}
                       </span>
@@ -199,11 +200,11 @@ function CalendarExports({ activity, locale }: { activity: CalendarEvent; locale
       role="group"
     >
       <div>
-        <h3 className="font-display font-semibold wrap-break-word">{activity.title}</h3>
-        <p className="mt-1 text-sm text-text-muted">
+        <h3 className="line-clamp-2 text-h3">{activity.title}</h3>
+        <p className="mt-1 text-body text-text-muted">
           {formatTimeRange(activity.start, activity.end, locale)}
         </p>
-        <p className="text-sm text-text-muted">{t(`calendar:status.${activity.status}`)}</p>
+        <p className="text-body text-text-muted">{t(`calendar:status.${activity.status}`)}</p>
       </div>
       <Button variant="outline" loading={download.isPending} onClick={() => download.mutate()}>
         <Download aria-hidden="true" />
@@ -224,8 +225,8 @@ function CalendarExports({ activity, locale }: { activity: CalendarEvent; locale
         </a>
       </Button>
       {download.isError && <p role="alert">{t("calendar:downloadFailed")}</p>}
-      <p className="text-xs text-text-muted">{t("calendar:exportOnly")}</p>
-      <Link className="text-sm font-medium text-teal underline underline-offset-4" to={path}>
+      <p className="text-small text-text-muted">{t("calendar:exportOnly")}</p>
+      <Link className="text-label text-teal underline underline-offset-4" to={path}>
         {t("calendar:openActivity")}
       </Link>
     </div>

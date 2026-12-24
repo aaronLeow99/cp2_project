@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 // The activity page (T-W2.06) and its actions (T-W3.02) with a mocked backend (page.route).
 const AREA = "00000000-0000-4000-8000-000000000020";
@@ -835,6 +836,7 @@ for (const width of [390, 1440]) {
 }
 
 async function expectNoAxeViolations(page: Page) {
+  await waitForFiniteAnimations(page);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -1112,6 +1114,7 @@ for (const width of [390, 1440]) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
       const axe = async () => {
+        await waitForFiniteAnimations(page);
         const results = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .analyze();
@@ -1225,6 +1228,7 @@ test("a confirmed member can update this booking's reminders", async ({ page }) 
   await page.getByText("Your reminders", { exact: true }).click();
   await expect(sixty).toBeChecked();
 
+  await waitForFiniteAnimations(page);
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -1259,6 +1263,7 @@ for (const locale of ["en", "zh-CN", "ms"] as const) {
           await page.goto("/a/Game1abcde");
           await expect(page.getByText(words)).toBeVisible();
           await expect(page.getByText("Mei Ling")).toHaveCount(0);
+          await waitForFiniteAnimations(page);
           const results = await new AxeBuilder({ page })
             .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
             .analyze();
