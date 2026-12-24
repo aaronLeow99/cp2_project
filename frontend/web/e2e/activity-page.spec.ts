@@ -834,34 +834,58 @@ for (const width of [390, 1440]) {
   });
 }
 
+async function expectNoAxeViolations(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+}
+
+// Two tests, not one: a full accessibility scan is slow, and all eight in one test came too close to
+// the time limit.
 for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
-    test(`the activity page has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
+    test(`a member's activity page has no axe violations at ${width}px in ${scheme}`, async ({
+      page,
+    }) => {
       const world: World = { ...MEMBER };
       await mockBackend(page, world);
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
-      const axe = async () => {
-        const results = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-          .analyze();
-        expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
-      };
 
       // Member, then the leave dialog open.
       await page.goto("/a/Game1abcde");
       await expect(title(page)).toBeVisible();
       await expect(bar(page).getByText("You're in.")).toBeVisible();
-      await axe();
+      await expectNoAxeViolations(page);
       await page.getByRole("button", { name: "Leave activity" }).click();
       await expect(page.getByRole("dialog", { name: "Leave this activity?" })).toBeVisible();
-      await axe();
+      await expectNoAxeViolations(page);
+
+      // PR 6: a member's own level, then the change dialog with a mismatch note.
+      Object.assign(world, { asksLevel: true, level: "intermediate", rsvpLevel: "beginner" });
+      await page.reload();
+      await expect(bar(page).getByText("Your level: Beginner")).toBeVisible();
+      await expectNoAxeViolations(page);
+      await page.getByRole("button", { name: "Change level" }).click();
+      await expect(page.getByRole("dialog", { name: "Change your level" })).toBeVisible();
+      await expect(page.getByText(/A different level is fine/)).toBeVisible();
+      await expectNoAxeViolations(page);
+    });
+
+    test(`the activity page has no axe violations for an offer, the waitlist, the host and a failed join at ${width}px in ${scheme}`, async ({
+      page,
+    }) => {
+      const world: World = { ...OFFERED };
+      await mockBackend(page, world);
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
 
       // An offer with its countdown.
-      Object.assign(world, OFFERED);
-      await page.reload();
+      await page.goto("/a/Game1abcde");
+      await expect(title(page)).toBeVisible();
       await expect(page.getByRole("button", { name: "Accept spot" })).toBeVisible();
-      await axe();
+      await expectNoAxeViolations(page);
 
       // The waitlist with its position.
       Object.assign(world, {
@@ -872,43 +896,25 @@ for (const width of [375, 390, 768, 1440]) {
       });
       await page.reload();
       await expect(page.getByRole("button", { name: "Leave waitlist" })).toBeVisible();
-      await axe();
-
-      // PR 6: a member's own level, then the change dialog with a mismatch note.
-      Object.assign(world, {
-        role: "member",
-        actions: ["leave"],
-        rsvpStatus: "confirmed",
-        position: null,
-        asksLevel: true,
-        level: "intermediate",
-        rsvpLevel: "beginner",
-      });
-      await page.reload();
-      await expect(bar(page).getByText("Your level: Beginner")).toBeVisible();
-      await axe();
-      await page.getByRole("button", { name: "Change level" }).click();
-      await expect(page.getByRole("dialog", { name: "Change your level" })).toBeVisible();
-      await expect(page.getByText(/A different level is fine/)).toBeVisible();
-      await axe();
-      Object.assign(world, { asksLevel: false, level: "all_levels", rsvpLevel: null });
+      await expectNoAxeViolations(page);
 
       // The host: a bar with no buttons.
-      Object.assign(world, { role: "host", actions: ["manage"], rsvpStatus: "confirmed" });
+      Object.assign(world, {
+        role: "host",
+        actions: ["manage"],
+        rsvpStatus: "confirmed",
+        position: null,
+      });
       await page.reload();
       await expect(bar(page).getByText("You are hosting")).toBeVisible();
-      await axe();
+      await expectNoAxeViolations(page);
 
       // A visitor after a failed join: an alert toast, focus stays on the button.
-      Object.assign(world, VISITOR, {
-        rsvpStatus: null,
-        position: null,
-        answer: failed(409, "ACTIVITY_FULL"),
-      });
+      Object.assign(world, VISITOR, { rsvpStatus: null, answer: failed(409, "ACTIVITY_FULL") });
       await page.reload();
       await page.getByRole("button", { name: "Join activity" }).click();
       await expect(toast(page, "alert", "This activity just filled up.")).toBeVisible();
-      await axe();
+      await expectNoAxeViolations(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
