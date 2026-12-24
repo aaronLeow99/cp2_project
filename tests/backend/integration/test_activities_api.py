@@ -821,7 +821,7 @@ def test_tags_catalogue_search_and_category_change(actors: Actors) -> None:
     assert by_code["baking"]["labels"]["ms"] == "Membuat kek dan roti"
     published = _create(actors, _draft(actors) | {"tags": ["basketball", "indoors"]})
     assert _publish(actors, published).status_code == 200
-    for word in ("Basket", "球", "keran", "Bola keranjang"):
+    for word in ("Basket", "篮球", "keran", "Bola keranjang"):
         result = client.get(PATH, headers=actors.other, params={"q": word})
         assert result.status_code == 200, result.text
         assert published["id"] in {item["id"] for item in result.json()["items"]}
@@ -840,10 +840,22 @@ def test_tags_catalogue_search_and_category_change(actors: Actors) -> None:
         },
     )
     assert _publish(actors, theatre).status_code == 200
-    for word in ("tea", "eatre"):
+    tea = _create(
+        actors,
+        _draft(actors)
+        | {
+            "category_id": "975bbe7b-94c9-4fd6-af3e-6e4ea78617b9",
+            "title": "Community tasting",
+            "tags": ["tea"],
+        },
+    )
+    assert _publish(actors, tea).status_code == 200
+    for word in ("tea", "eatre", "Teat"):
         result = client.get(PATH, headers=actors.other, params={"q": word})
         assert result.status_code == 200
-        assert theatre["id"] not in {item["id"] for item in result.json()["items"]}
+        found = {item["id"] for item in result.json()["items"]}
+        assert (theatre["id"] in found) == (word == "Teat")
+        assert (tea["id"] in found) == (word == "tea")
 
     draft = _create(actors, _draft(actors) | {"tags": ["badminton", "indoors"]})
     edited = client.patch(

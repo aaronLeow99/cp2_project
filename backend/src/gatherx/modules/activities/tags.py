@@ -168,12 +168,17 @@ def matching_codes(query: str) -> list[str]:
     term = _normalized(query)
     if not term:
         return []
-    return [
-        tag.code
-        for tag in CATALOG
-        if term in _normalized(tag.labels.zh_cn)
-        or any(
-            f" {term}" in f" {_normalized(alias)}"
-            for alias in (tag.code, tag.labels.en, tag.labels.ms)
-        )
-    ]
+    chinese = set()
+    exact = set()
+    prefixes = set()
+    for tag in CATALOG:
+        if term in _normalized(tag.labels.zh_cn):
+            chinese.add(tag.code)
+        for alias in (tag.code, tag.labels.en, tag.labels.ms):
+            label = _normalized(alias)
+            if term == label:
+                exact.add(tag.code)
+            elif f" {term}" in f" {label}":
+                prefixes.add(tag.code)
+    # An exact tag, such as Tea, wins over longer aliases such as the Malay Teater.
+    return sorted(chinese | (exact or prefixes))
