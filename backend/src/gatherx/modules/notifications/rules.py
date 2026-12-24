@@ -65,6 +65,10 @@ RULES: dict[str, Rule] = {
     "user_reminder": _rule(
         ("email", "in_app"), critical=False, email_optional=True, stale_check="reminder"
     ),
+    # To the host, while someone's attendance is not confirmed: when the activity ends, and 4 h
+    # before the 24 h deadline (ADR 0011).
+    "verify_reminder": _rule(("in_app",), critical=False),
+    "verify_last_call": _rule(("in_app",), critical=False),
 }
 REMINDER_KINDS = tuple(kind for kind, rule in RULES.items() if rule.stale_check == "reminder")
 

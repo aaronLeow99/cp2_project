@@ -322,8 +322,10 @@ def test_inv11_attendance_finalisation_uses_latest_deadline_and_unknown(
             now=lambda: Clock.current,
         ),
     )
-    assert worker.drain_scheduled() == 1
+    # The two reminders to the host are due as well, but too late: they make no notification.
+    assert worker.drain_scheduled() == 3
     assert worker.drain_scheduled() == 0
+    assert _host_reminders(schedule) == []
     result = schedule.client.get(path, headers=owner).json()
     assert result["activity_status"] == "completed"
     assert [(row["label"], row["source"], row["label_version"]) for row in result["items"]] == [
@@ -1486,8 +1488,8 @@ def test_label_finalise_follows_schedule_version(schedule: Schedule) -> None:
         Session(bind=schedule.conn, join_transaction_mode="create_savepoint") as session,
         session.begin(),
     ):
-        attendance_repository.schedule_finalisation(
-            session, activity_id, 1, NOW + timedelta(hours=29)
+        attendance_repository.schedule_task(
+            session, activity_id, "label_finalise", 1, NOW + timedelta(hours=29)
         )
 
     def tasks() -> list[tuple[str, str]]:
@@ -1519,6 +1521,127 @@ def test_label_finalise_follows_schedule_version(schedule: Schedule) -> None:
     """)
     ).scalar_one()
     assert unfinished == 1
+
+
+def _attendance_worker(schedule: Schedule, monkeypatch: pytest.MonkeyPatch) -> None:
+    _push_worker(schedule, monkeypatch)
+    monkeypatch.setattr(worker, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(attendance_service, "datetime", Clock)
+
+
+def _host_reminders(schedule: Schedule) -> list[str]:
+    """The reminders to confirm attendance made so far: only for the host, and only in the app."""
+    rows = schedule.conn.execute(
+        select(Notification.kind, Notification.user_id, Notification.channel)
+        .where(
+            Notification.activity_id == schedule.activities[0],
+            Notification.kind.in_(("verify_reminder", "verify_last_call")),
+        )
+        .order_by(Notification.kind.desc())
+    ).all()
+    assert {(row.user_id, row.channel) for row in rows} <= {(schedule.users[0], "in_app")}
+    return [row.kind for row in rows]
+
+
+def _reminders_at(schedule: Schedule, at: datetime) -> list[str]:
+    _run_workers(at)
+    _run_workers(at)
+    return _host_reminders(schedule)
+
+
+def test_the_host_is_reminded_to_confirm_attendance_at_the_end_and_before_the_deadline(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _attendance_worker(schedule, monkeypatch)
+    _move(schedule, 1, NOW + timedelta(hours=6))
+    schedule.join(1, "guest", version=2)
+    end = NOW + timedelta(hours=7)
+    activity_id = schedule.activities[0]
+    tasks = schedule.conn.execute(
+        text("""
+        SELECT idempotency_key, due_at FROM scheduled_tasks
+        WHERE activity_id = :id AND rsvp_id IS NULL
+    """),
+        {"id": activity_id},
+    )
+    assert {row.idempotency_key: row.due_at for row in tasks} == {
+        f"{activity_id}:verify_reminder:v2": end,
+        f"{activity_id}:verify_last_call:v2": end + timedelta(hours=20),
+        f"{activity_id}:label_finalise:v2": end + timedelta(hours=24),
+    }
+
+    assert _reminders_at(schedule, end - timedelta(seconds=1)) == []
+    assert _reminders_at(schedule, end) == ["verify_reminder"]
+    assert _reminders_at(schedule, end + timedelta(hours=19, minutes=59)) == ["verify_reminder"]
+    both = ["verify_reminder", "verify_last_call"]
+    assert _reminders_at(schedule, end + timedelta(hours=20)) == both
+    assert _reminders_at(schedule, end + timedelta(hours=24)) == both
+
+    inbox = schedule.client.get("/api/v1/notifications", headers=schedule.headers(0)).json()
+    assert {item["kind"] for item in inbox["items"]} == set(both)
+    assert {item["activity"]["id"] for item in inbox["items"]} == {str(activity_id)}
+    assert inbox["unread_count"] == 2
+
+
+def test_the_host_is_not_reminded_once_nobody_is_left_to_confirm(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _attendance_worker(schedule, monkeypatch)
+    _move(schedule, 1, NOW + timedelta(hours=6))
+    end = NOW + timedelta(hours=7)
+    # Nobody has joined yet.
+    Clock.current = end
+    assert (
+        attendance_service.host_to_remind(
+            Session(bind=schedule.conn, join_transaction_mode="create_savepoint"),
+            schedule.activities[0],
+            schedule_version=2,
+        )
+        is None
+    )
+    Clock.current = NOW
+    schedule.join(1, "guest", version=2)
+    assert _reminders_at(schedule, end) == ["verify_reminder"]
+    confirmed = schedule.client.put(
+        f"/api/v1/activities/{schedule.activities[0]}/attendance",
+        headers=schedule.headers(0),
+        json={"action": "mark_remaining_present", "activity_version": 2},
+    )
+    assert confirmed.json() == {"updated": 1}
+    assert _reminders_at(schedule, end + timedelta(hours=20)) == ["verify_reminder"]
+
+
+def test_reminders_to_confirm_attendance_follow_the_schedule(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _attendance_worker(schedule, monkeypatch)
+    _move(schedule, 1, NOW + timedelta(hours=6))
+    schedule.join(1, "guest", version=2)
+    _move(schedule, 2, NOW + timedelta(hours=8))
+    end = NOW + timedelta(hours=9)
+    assert _reminders_at(schedule, NOW + timedelta(hours=7)) == []
+    assert _reminders_at(schedule, end) == ["verify_reminder"]
+
+    # A new venue after the end moves the tasks to a new key; the first reminder is not repeated.
+    _patch(schedule, {"version": 3, "venue_id": str(_second_venue(schedule))})
+    assert _schedule_version(schedule) == 4
+    assert _reminders_at(schedule, end + timedelta(hours=1)) == ["verify_reminder"]
+
+    cancelled = schedule.client.post(
+        f"/api/v1/activities/{schedule.activities[0]}/cancel",
+        headers=schedule.headers(0),
+        json={"version": 4, "reason": "Nobody came", "no_activity_held": True},
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    assert _reminders_at(schedule, end + timedelta(hours=20)) == ["verify_reminder"]
+    unfinished = schedule.conn.execute(
+        text("""
+        SELECT count(*) FROM scheduled_tasks WHERE activity_id = :id AND rsvp_id IS NULL
+            AND status IN ('pending', 'retry_pending', 'processing')
+    """),
+        {"id": schedule.activities[0]},
+    ).scalar_one()
+    assert unfinished == 0
 
 
 def test_cancellation_reason_is_for_signed_in_detail_only(schedule: Schedule) -> None:

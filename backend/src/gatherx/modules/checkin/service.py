@@ -31,6 +31,8 @@ from gatherx.modules.rsvp import service as rsvps
 from gatherx.modules.users.service import get_display_names
 
 _VERIFICATION_WINDOW = timedelta(hours=24)
+# The second reminder to the host comes this long before the deadline (ADR 0011).
+_LAST_CALL = timedelta(hours=4)
 
 
 def _deadline(activity: activities.RsvpActivity) -> datetime:
@@ -220,7 +222,7 @@ def schedule_activity(
     now: datetime,
 ) -> None:
     if current.status == ActivityStatus.CANCELLED:
-        repository.cancel_finalisation(session, current.id)
+        repository.cancel_tasks(session, current.id)
         ids = {row.id for row in rsvps.attendance_bookings(session, current.id)}
         labels: dict[UUID, AttendanceStatus] = dict.fromkeys(ids, "not_applicable")
         _record_labels(session, labels, repository.latest_labels(session, ids), "system", now)
@@ -234,10 +236,38 @@ def schedule_activity(
             ids = {row.id for row in rsvps.attendance_bookings(session, current.id)}
             if repository.latest_labels(session, ids):
                 raise AttendanceAlreadyRecorded
-        repository.cancel_finalisation(session, current.id)
-    repository.schedule_finalisation(
-        session, current.id, current.schedule_version, _deadline(current)
+        repository.cancel_tasks(session, current.id)
+    deadline = _deadline(current)
+    reminders: dict[repository.TaskKind, datetime] = {
+        "verify_reminder": current.ends_at,
+        "verify_last_call": deadline - _LAST_CALL,
+    }
+    for kind, due_at in reminders.items():
+        # A new venue after the end moves the tasks too; a reminder already sent is not repeated.
+        if due_at > now:
+            repository.schedule_task(session, current.id, kind, current.schedule_version, due_at)
+    repository.schedule_task(
+        session, current.id, "label_finalise", current.schedule_version, deadline
     )
+
+
+def host_to_remind(session: Session, activity_id: UUID, *, schedule_version: int) -> UUID | None:
+    """The host who still has attendance to confirm (ADR 0011), or None.
+
+    None: everyone has a label, nobody but the host had a seat, or the reminder is stale because
+    the schedule changed, the activity was cancelled or the 24 hours are over.
+    """
+    with session.begin():
+        activity = activities.read_for_rsvp(session, activity_id)
+        if activity.schedule_version != schedule_version or not _verification_open(
+            activity, datetime.now(UTC)
+        ):
+            return None
+        bookings = rsvps.attendance_bookings(session, activity_id, cutoff=activity.ends_at)
+        ids = {row.id for row in bookings}
+        if ids == repository.latest_labels(session, ids).keys():
+            return None
+        return activities.organiser_ids(session, {activity_id})[activity_id]
 
 
 def finalise(
