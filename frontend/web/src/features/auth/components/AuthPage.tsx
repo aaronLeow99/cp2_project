@@ -88,7 +88,7 @@ function SignInForm({ carried, sessionPending, onError, onSwitch }: FormProps) {
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-4">
           <Label htmlFor="auth-password">{t("auth:field.password")}</Label>
-          <Link to="/forgot-password" className={`text-sm ${TEXT_LINK}`}>
+          <Link to="/forgot-password" className={`text-body ${TEXT_LINK}`}>
             {t("auth:link.forgotPassword")}
           </Link>
         </div>
@@ -105,9 +105,9 @@ function SignInForm({ carried, sessionPending, onError, onSwitch }: FormProps) {
         <FieldError id="auth-password-error" message={errors.password?.message} />
       </div>
       <Button type="submit" loading={busy} className="mt-2 w-full">
-        {busy ? t("common:pleaseWait") : t("auth:action.signIn")}
+        {t("auth:action.signIn")}
       </Button>
-      <p className="text-center text-sm text-text-muted">
+      <p className="text-center text-body text-text-muted">
         {t("auth:switch.newHere")}{" "}
         <button
           type="button"
@@ -199,15 +199,15 @@ function RegisterForm({
           aria-describedby={describedBy("password-note", errors.password && "auth-password-error")}
           {...field("password")}
         />
-        <p id="password-note" className="text-sm text-text-muted">
+        <p id="password-note" className="text-body text-text-muted">
           {t("auth:passwordNote")}
         </p>
         <FieldError id="auth-password-error" message={errors.password?.message} />
       </div>
       <Button type="submit" loading={busy} className="mt-2 w-full">
-        {busy ? t("common:pleaseWait") : t("auth:action.createAccount")}
+        {t("auth:action.createAccount")}
       </Button>
-      <p className="text-center text-sm text-text-muted">
+      <p className="text-center text-body text-text-muted">
         {t("auth:switch.haveAccount")}{" "}
         <button
           type="button"
@@ -272,12 +272,12 @@ export function AuthPage({ initialMode = "login" }: { initialMode?: Mode }) {
         <SignInForm key="login" {...props} onSwitch={(text) => show("register", text)} />
       )}
       {shownError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {t(shownError)}
         </p>
       )}
       {notice && (
-        <p role="status" className="text-sm text-success">
+        <p role="status" className="text-body text-success">
           {t(notice)}
         </p>
       )}

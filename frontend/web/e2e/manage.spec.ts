@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 test.use({ timezoneId: "UTC" });
 
@@ -290,6 +291,7 @@ for (const width of [375, 768, 1440]) {
         dialog.getByRole("heading", { name: "Correct attendance for Sam Lee" }),
       ).toBeVisible();
       await shot("correction");
+      await waitForFiniteAnimations(page);
       const results = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
       expect(results.violations.map(({ id }) => id)).toEqual([]);
       await dialog.getByLabel("Reason").fill("Corrected against the sign-in sheet");

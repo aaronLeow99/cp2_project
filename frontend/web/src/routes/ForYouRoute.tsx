@@ -4,10 +4,10 @@ import { Component, useId, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
 import { StarField } from "../components/common/StarField";
+import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
 import { CategoryEditorButton } from "../features/activities/components/CategoryEditorButton";
 import { SearchField } from "../features/activities/components/SearchField";
-import { Skeleton } from "../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
   isCategoryCode,
@@ -26,6 +26,7 @@ import { useRecommendations } from "../features/recommend/api";
 import { useImpressions } from "../features/recommend/hooks/useImpressions";
 import { useUpcomingRsvps, type MyRsvp } from "../features/rsvp/api";
 import { openedFrom } from "../features/rsvp/attribution";
+import { cn } from "../lib/cn";
 import { useAppTranslation } from "../lib/i18n";
 import type { Sky } from "../lib/star-field";
 import { formatBadge, formatTime, weekendRange } from "../lib/time";
@@ -61,7 +62,7 @@ const SKY: Sky = {
 
 // relative: keeps each tab's text inside the scrolling tab list.
 const TAB =
-  "relative h-10 shrink-0 rounded-full px-4 text-base font-medium whitespace-nowrap data-[state=active]:bg-glass-fill-selected data-[state=active]:font-semibold data-[state=active]:shadow-none";
+  "relative h-10 shrink-0 rounded-full px-4 text-label whitespace-nowrap data-[state=active]:bg-glass-fill-selected data-[state=active]:font-semibold data-[state=active]:shadow-none";
 // Home: two columns, three from 1280 px, where the right rail is beside them (ui-spec 3.9).
 const GRID = "grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3";
 
@@ -111,7 +112,7 @@ function Section({
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 id={id} className="font-display text-xl font-semibold">
+        <h2 id={id} className="text-h2">
           {title}
         </h2>
         {action}
@@ -123,11 +124,13 @@ function Section({
 
 function CardSkeletons({ count }: { count: number }) {
   return (
-    <div className={GRID}>
-      {Array.from({ length: count }, (_, index) => (
-        <ActivityCardSkeleton key={index} />
-      ))}
-    </div>
+    <Waiting>
+      <div className={GRID}>
+        {Array.from({ length: count }, (_, index) => (
+          <ActivityCardSkeleton key={index} />
+        ))}
+      </div>
+    </Waiting>
   );
 }
 
@@ -157,7 +160,7 @@ function CardGrid({ activities }: { activities: Activity[] }) {
   const { byId } = useCategoryLookup();
   const areas = useActivityAreaNames();
   return (
-    <div className={GRID}>
+    <div className={cn("cards-enter", GRID)}>
       {activities.map((activity) => (
         <ActivityCard
           key={activity.id}
@@ -249,7 +252,7 @@ function PickedCards({
     );
   else
     body = (
-      <div className={GRID}>
+      <div className={cn("cards-enter", GRID)}>
         {picks.data.items.map(({ activity, impression_id: impressionId }) => (
           <div key={activity.id} ref={impressionId ? impressions.track(impressionId) : undefined}>
             <ActivityCard
@@ -289,7 +292,7 @@ function CategorySection({ category, areaId }: { category: Category; areaId: str
         <Link
           to={`/explore?cat=${encodeURIComponent(category.code)}`}
           aria-label={t("home:seeAllIn", { category: title })}
-          className="inline-flex min-h-11 shrink-0 items-center rounded-full px-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-full px-2 text-label font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {t("home:seeAll")}
         </Link>
@@ -377,13 +380,13 @@ function NextGame({ rsvp }: { rsvp: MyRsvp }) {
         to={`/a/${rsvp.activity_id}`}
         className="flex items-center gap-3 rounded-md p-1 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-sm bg-surface-muted leading-none">
-          <div className="text-2xs font-semibold text-text-muted uppercase">{badge.month}</div>
-          <div className="font-display text-lg font-bold text-text">{badge.day}</div>
+        <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-sm bg-surface-muted">
+          <div className="text-small font-semibold text-text-muted uppercase">{badge.month}</div>
+          <div className="text-h3 text-text">{badge.day}</div>
         </div>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="truncate text-sm font-semibold text-text">{rsvp.activity_title}</div>
-          <div className="text-xs text-text-muted">
+          <div className="truncate text-label font-semibold text-text">{rsvp.activity_title}</div>
+          <div className="text-meta text-text-muted tabular-nums">
             {formatTime(rsvp.activity_starts_at, locale)}
             {status && ` · ${status}`}
           </div>
@@ -399,15 +402,14 @@ function NextGames() {
   let body: ReactNode;
   if (next.isPending)
     body = (
-      <div className="flex flex-col gap-3" aria-hidden="true">
-        <Skeleton className="h-12" />
-        <Skeleton className="h-12" />
-      </div>
+      <Waiting>
+        <SkeletonRows count={2} className="h-12" />
+      </Waiting>
     );
   else if (next.isError)
     body = <Failed message={t("errors:home.nextFailed")} onRetry={() => void next.refetch()} />;
   else if (next.data.length === 0)
-    body = <p className="text-sm text-text-muted">{t("home:next.empty")}</p>;
+    body = <p className="text-body text-text-muted">{t("home:next.empty")}</p>;
   else
     body = (
       <ul className="flex flex-col gap-2">
@@ -418,7 +420,7 @@ function NextGames() {
     );
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5">
-      <h2 className="font-display text-lg font-semibold">{t("home:next.title")}</h2>
+      <h2 className="text-h2">{t("home:next.title")}</h2>
       {body}
     </section>
   );
@@ -463,7 +465,7 @@ export function ForYouRoute() {
         <Link
           to="/settings/account"
           aria-label={t("home:areaLink", { label: t("home:regionLabel"), area: area.full })}
-          className="flex h-12 min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-input bg-surface px-3 text-sm font-semibold text-text hover:border-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:max-w-[44%] md:h-11 md:gap-2 md:px-5"
+          className="flex h-12 min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-input bg-surface px-3 text-label font-semibold text-text hover:border-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:max-w-[44%] md:h-11 md:gap-2 md:px-5"
         >
           <MapPin aria-hidden="true" className="size-4 shrink-0" />
           <span className="truncate md:hidden">{area.short}</span>
@@ -492,7 +494,7 @@ export function ForYouRoute() {
           <TabsContent value="forYou" className="mt-8 flex flex-col gap-10">
             <PickedSection area={area.full} onSeeNearby={() => selectTab("nearby")} />
             <div className="flex items-center justify-between border-b border-border">
-              <h2 className="text-base font-semibold">{t("explore:pins.title")}</h2>
+              <h2 className="text-body font-semibold">{t("explore:pins.title")}</h2>
               <CategoryEditorButton />
             </div>
             <PinnedSections areaId={home.id} />
@@ -508,7 +510,7 @@ export function ForYouRoute() {
         <aside className="hidden flex-col gap-4 xl:flex">
           <NextGames />
           <section className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-5">
-            <h2 className="font-display text-lg font-semibold">{t("home:short.title")}</h2>
+            <h2 className="text-h2">{t("home:short.title")}</h2>
             <Button asChild size="sm">
               <Link to="/create">{t("home:short.action")}</Link>
             </Button>

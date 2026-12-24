@@ -1,3 +1,4 @@
+import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import { gearLabel, gearListIssue } from "../../../lib/schemas";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button";
@@ -51,7 +52,7 @@ function Modified({
   return (
     <span
       ref={badge}
-      className="self-start rounded-full border border-border px-2 py-0.5 text-xs font-medium"
+      className="self-start rounded-full border border-border px-2 py-0.5 text-small"
     >
       {t("activity:gear.modified")}
     </span>
@@ -133,11 +134,11 @@ export function GearListPanel({
       className="mx-auto flex w-full max-w-5xl flex-col gap-4 rounded-xl border border-border bg-surface p-5"
     >
       <div className="space-y-1">
-        <h2 id={heading} className="font-display text-xl font-semibold">
+        <h2 id={heading} className="text-h2">
           {t("activity:gear.title")}
         </h2>
         {personal.length > 0 && (
-          <p className="text-sm text-text-muted">
+          <p className="text-body text-text-muted">
             {t("activity:gear.checked", {
               checked: personal.filter((item) => item.checked).length,
               total: personal.length,
@@ -145,17 +146,19 @@ export function GearListPanel({
           </p>
         )}
         {data && !data.can_use && !data.can_manage && (
-          <p className="text-sm text-text-muted">{t("activity:gear.readOnly")}</p>
+          <p className="text-body text-text-muted">{t("activity:gear.readOnly")}</p>
         )}
         {data && manage && !data.can_manage && data.can_use && (
-          <p className="text-sm text-text-muted">{t("activity:gear.locked")}</p>
+          <p className="text-body text-text-muted">{t("activity:gear.locked")}</p>
         )}
       </div>
 
       {isError ? (
         <p role="alert">{t("activity:gear.failure")}</p>
       ) : !data ? (
-        <p role="status">{t("common:loading")}</p>
+        <Waiting>
+          <SkeletonRows />
+        </Waiting>
       ) : data.items.length === 0 ? (
         <p className="text-text-muted">{t("activity:gear.empty")}</p>
       ) : (
@@ -167,7 +170,7 @@ export function GearListPanel({
             >
               <div className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium wrap-anywhere">{item.label}</span>
-                <span className="text-sm text-text-muted">
+                <span className="text-body text-text-muted">
                   {item.claimant_name
                     ? t("activity:gear.claimant", { name: item.claimant_name })
                     : t(`activity:gear.${item.kind}`)}
@@ -251,7 +254,7 @@ export function GearListPanel({
         />
       )}
       {!dialog && error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {error}
         </p>
       )}
@@ -302,7 +305,7 @@ export function GearListPanel({
                 </div>
               )}
               {(issue || error) && (
-                <p role="alert" className="text-sm text-danger">
+                <p role="alert" className="text-body text-danger">
                   {issue ? t(issue) : error}
                 </p>
               )}

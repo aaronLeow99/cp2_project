@@ -114,7 +114,7 @@ export function ShareDialog({ slug, title }: { slug: string; title: string }) {
               fgColor="currentColor"
             />
           </div>
-          <figcaption className="text-sm text-text-muted">{t("activity:share.scan")}</figcaption>
+          <figcaption className="text-body text-text-muted">{t("activity:share.scan")}</figcaption>
         </figure>
       </DialogContent>
     </Dialog>

@@ -1,6 +1,7 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import { Button } from "../../../components/ui/button";
 import {
   Dialog,
@@ -38,7 +39,12 @@ export function Attendance({ activity, account }: { activity: Activity; account:
     onError: () => manage.refresh(),
   });
 
-  if (attendance.isPending) return <p role="status">{t("common:loading")}</p>;
+  if (attendance.isPending)
+    return (
+      <Waiting>
+        <SkeletonRows />
+      </Waiting>
+    );
   if (attendance.isError)
     return <p role="alert">{t(errorKey(attendance.error, "activity:manage.failed"))}</p>;
   const [page] = attendance.data.pages;
@@ -66,7 +72,7 @@ export function Attendance({ activity, account }: { activity: Activity; account:
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm">{t("activity:manage.deadline", { date: deadline })}</p>
+        <p className="text-body">{t("activity:manage.deadline", { date: deadline })}</p>
         {page.verification_open && rows.length > 0 && (
           <Button
             variant="outline"
@@ -83,7 +89,7 @@ export function Attendance({ activity, account }: { activity: Activity; account:
         )}
       </div>
       {!page.verification_open && (
-        <p className="text-sm text-text-muted">{t("activity:manage.attendanceClosed")}</p>
+        <p className="text-body text-text-muted">{t("activity:manage.attendanceClosed")}</p>
       )}
       {save.error && !correction && (
         <p role="alert" className="text-danger">
@@ -100,7 +106,7 @@ export function Attendance({ activity, account }: { activity: Activity; account:
             >
               <div className="min-w-0">
                 <p className="font-medium break-words">{row.display_name}</p>
-                <p className="text-sm text-text-muted">
+                <p className="text-body text-text-muted">
                   {t(
                     row.source === "checkin"
                       ? "activity:manage.checkedIn"

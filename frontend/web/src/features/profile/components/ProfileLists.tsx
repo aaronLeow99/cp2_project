@@ -14,7 +14,7 @@ export function ProfileGroups({ items, locale }: { items: Activity[]; locale: Lo
   const { t } = useAppTranslation();
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-surface">
-      <h2 className="p-4 font-display text-xl font-semibold">{t("profile:upcoming")}</h2>
+      <h2 className="p-4 text-h2">{t("profile:upcoming")}</h2>
       {items.length === 0 ? (
         <p className="px-4 pb-5 text-text-muted">{t("profile:noGroups")}</p>
       ) : (
@@ -27,7 +27,7 @@ export function ProfileGroups({ items, locale }: { items: Activity[]; locale: Lo
                 </span>
                 <span className="min-w-0 flex-1 break-words">
                   <strong className="block font-medium">{item.title}</strong>
-                  <time className="text-sm text-text-muted" dateTime={item.starts_at}>
+                  <time className="text-body text-text-muted" dateTime={item.starts_at}>
                     {formatDateTime(item.starts_at, locale)}
                   </time>
                 </span>
@@ -66,7 +66,7 @@ export function ProfileHistory({
   );
   return (
     <section className="overflow-hidden rounded-lg border border-border bg-surface">
-      <h2 className="p-4 font-display text-xl font-semibold">{t("profile:recent")}</h2>
+      <h2 className="p-4 text-h2">{t("profile:recent")}</h2>
       {items.length === 0 ? (
         <p className="px-4 pb-5 text-text-muted">{t("profile:noHistory")}</p>
       ) : (
@@ -78,24 +78,24 @@ export function ProfileHistory({
                 <Link to={`/a/${item.public_slug}`} className={ROW}>
                   <span
                     aria-hidden="true"
-                    className="flex size-11 shrink-0 flex-col items-center justify-center rounded-md bg-surface-muted text-xs"
+                    className="flex size-11 shrink-0 flex-col items-center justify-center rounded-md bg-surface-muted text-small"
                   >
                     <span className="font-semibold">{date.day}</span>
                     <span>{date.month}</span>
                   </span>
                   <span className="min-w-0 flex-1 break-words">
                     <strong className="block font-medium">{item.title}</strong>
-                    <time dateTime={item.starts_at} className="text-sm text-text-muted">
+                    <time dateTime={item.starts_at} className="text-body text-text-muted">
                       {formatDateTime(item.starts_at, locale)}
                     </time>
                     {names.has(item.category_id) && (
-                      <span className="block text-sm text-text-muted">
+                      <span className="block text-body text-text-muted">
                         {names.get(item.category_id)}
                       </span>
                     )}
                   </span>
                   {own && item.outcome && (
-                    <span className="max-w-28 shrink-0 rounded-full bg-surface-muted px-2 py-1 text-xs text-text-muted">
+                    <span className="max-w-28 shrink-0 rounded-full bg-surface-muted px-2 py-1 text-small text-text-muted">
                       {t(`profile:outcome.${item.outcome}`)}
                     </span>
                   )}

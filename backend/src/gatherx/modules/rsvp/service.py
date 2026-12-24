@@ -834,6 +834,10 @@ def seat_counts(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tu
     return repository.counts_for(session, activity_ids)
 
 
+def occupied_counts() -> Select[tuple[UUID, int]]:
+    return repository.occupied_counts()
+
+
 def member_activities(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
     """Of these activities, where the user is a member (T-W6.01)."""
     return repository.member_activity_ids(session, user_id, activity_ids, datetime.now(UTC))

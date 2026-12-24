@@ -42,8 +42,8 @@ export function SettingsRoute() {
   return (
     <div className="flex flex-col gap-6">
       <div className={cn("flex flex-col gap-1", current && "max-md:sr-only")}>
-        <h1 className="font-display text-2xl font-bold tracking-tight">{t("settings:title")}</h1>
-        <p className="text-sm text-text-muted">{t("settings:intro")}</p>
+        <h1 className="text-h1">{t("settings:title")}</h1>
+        <p className="text-body text-text-muted">{t("settings:intro")}</p>
       </div>
       <div className="flex flex-col gap-6 md:grid md:grid-cols-[13rem_minmax(0,1fr)] md:items-start xl:grid-cols-[15rem_minmax(0,47.5rem)]">
         <nav
@@ -72,7 +72,7 @@ export function SettingsRoute() {
           <div className="flex min-w-0 flex-col gap-4">
             <Link
               to="/settings"
-              className="-ml-2 inline-flex min-h-11 items-center gap-1 self-start rounded-full pr-3 pl-2 text-sm font-semibold hover:bg-glass-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
+              className="-ml-2 inline-flex min-h-11 items-center gap-1 self-start rounded-full pr-3 pl-2 text-label font-semibold hover:bg-glass-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
             >
               <ChevronLeft aria-hidden="true" className="size-5" />
               {t("settings:back")}

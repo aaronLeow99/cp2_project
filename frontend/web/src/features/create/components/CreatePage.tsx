@@ -179,7 +179,7 @@ export function CreatePage({
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 id="create-page-title" className="font-display text-3xl font-semibold tracking-tight">
+          <h1 id="create-page-title" className="text-h1">
             {t("activity:create.heading")}
           </h1>
           <p className="text-text-muted">{t("activity:create.intro")}</p>
@@ -236,7 +236,7 @@ export function CreatePage({
             onChange={(value) => form.setValue("visibility", value, { shouldDirty: true })}
           />
           {(categories.isError || regions.isError) && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-body text-danger">
               {t(
                 categories.isError
                   ? errorKey(categories.error, "errors:categories.loadFailed")
@@ -272,7 +272,7 @@ export function CreatePage({
 
         <aside aria-labelledby="create-preview-title" className="hidden lg:block">
           <div className="sticky top-6 flex flex-col gap-3">
-            <h2 id="create-preview-title" className="text-sm font-semibold text-text-muted">
+            <h2 id="create-preview-title" className="text-label font-semibold text-text-muted">
               {t("activity:create.previewTitle")}
             </h2>
             <CreatePreview {...shown} />
@@ -312,7 +312,7 @@ export function CreatePage({
           <SheetTitle>{t("activity:create.reviewTitle")}</SheetTitle>
           <CreateSummary {...shown} />
           {failure && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-body text-danger">
               {failure}
             </p>
           )}

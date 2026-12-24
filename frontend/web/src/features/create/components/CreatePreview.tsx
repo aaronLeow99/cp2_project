@@ -99,8 +99,8 @@ export function CreateSummary({
   ];
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-lg font-semibold break-words">{values.title.trim()}</p>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+      <p className="line-clamp-2 text-h3 wrap-anywhere">{values.title.trim()}</p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-body">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-text-muted">{label}</dt>
@@ -108,7 +108,7 @@ export function CreateSummary({
           </div>
         ))}
       </dl>
-      <p className="text-sm text-text-muted">
+      <p className="text-body text-text-muted">
         {t(`activity:invites.${values.visibility ?? "public"}Hint`)}
       </p>
     </div>

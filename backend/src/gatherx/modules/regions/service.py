@@ -9,10 +9,9 @@ from gatherx.modules.regions.exceptions import RegionNotFound
 from gatherx.modules.regions.schemas import RegionLevel, RegionList, RegionView
 
 
-def list_regions(session: Session) -> RegionList:
-    return RegionList(
-        items=[RegionView.model_validate(row) for row in repository.list_regions(session)]
-    )
+def list_regions(session: Session, *, include_empty: bool) -> RegionList:
+    regions = repository.list_regions(session, include_empty=include_empty)
+    return RegionList(items=[RegionView.model_validate(row) for row in regions])
 
 
 def area_name(session: Session, region_id: UUID) -> str | None:
@@ -34,6 +33,22 @@ def areas_within(session: Session, region_id: UUID) -> list[UUID]:
     if repository.level_of(session, region_id) is None:
         raise RegionNotFound
     return repository.areas_within(session, region_id)
+
+
+def normalize_browse_region(session: Session, region_id: UUID | None) -> UUID | None:
+    """Normalize the country and an unset choice to the same unrestricted search."""
+    if region_id is None:
+        return None
+    level = repository.level_of(session, region_id)
+    if level is None:
+        raise RegionNotFound
+    return None if level == RegionLevel.COUNTRY else region_id
+
+
+def browse_area_ids(session: Session, region_id: UUID | None) -> list[UUID] | None:
+    """None means nationwide. An empty list means this region has no seeded areas yet."""
+    region_id = normalize_browse_region(session, region_id)
+    return repository.areas_within(session, region_id) if region_id is not None else None
 
 
 def areas_in_radius(

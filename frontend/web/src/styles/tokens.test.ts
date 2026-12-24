@@ -275,10 +275,153 @@ describe("radius classes", () => {
   });
 });
 
+/** ui-spec 3.3: size and line height in px, on a phone and from 768 px. */
+const TYPE: Record<string, [phone: [number, number], wide: [number, number]]> = {
+  display: [
+    [36, 40],
+    [44, 48],
+  ],
+  h1: [
+    [27, 34],
+    [32, 38],
+  ],
+  h2: [
+    [22, 28],
+    [22, 28],
+  ],
+  h3: [
+    [17, 24],
+    [17, 24],
+  ],
+  body: [
+    [16, 24],
+    [14, 21],
+  ],
+  label: [
+    [14, 20],
+    [14, 20],
+  ],
+  meta: [
+    [14, 20],
+    [13, 18],
+  ],
+  small: [
+    [12, 16],
+    [12, 16],
+  ],
+  count: [
+    [11, 16],
+    [11, 16],
+  ],
+};
+
+describe("type roles (ui-spec 3.3)", () => {
+  const [phone, wide] = tokensCss.split("@media (min-width: 48rem)");
+  const px = (css: string, name: string) => {
+    const rem = css.match(new RegExp(`--type-${name}: ([\\d.]+)rem;`))?.[1];
+    return rem === undefined ? undefined : Number(rem) * 16;
+  };
+
+  it.each(Object.entries(TYPE))("%s has the sizes of the spec", (role, [small, large]) => {
+    const line = `${role}-line`;
+    expect([px(phone, role), px(phone, line)]).toEqual(small);
+    expect([px(wide, role) ?? small[0], px(wide, line) ?? small[1]]).toEqual(large);
+  });
+
+  // Each role says so itself: small text inside a large number would inherit its tight spacing.
+  it.each(Object.keys(TYPE))("%s sets its own letter spacing", (role) => {
+    const spacing = cssFiles["./globals.css"].match(
+      new RegExp(`--text-${role}--letter-spacing: ([^;]+);`),
+    )?.[1];
+    expect(spacing).toBe(["display", "h1", "h2"].includes(role) ? "var(--type-tracking)" : "0em");
+  });
+
+  it("is the only scale: no other size, weight or typeface class is used", () => {
+    const roles = Object.keys(TYPE);
+    const offenders = Object.entries(sources)
+      .filter(([path]) => !/\.test\./.test(path))
+      .flatMap(([path, source]) =>
+        [
+          ...source.matchAll(
+            /(?<![\w-])(?:text-(?:\d?xs|sm|base|lg|\d?xl)|font-(?:display|bold|extrabold|black|mono)|tracking-\w+|leading-\w+)\b/g,
+          ),
+        ].map(([name]) => `${path}: ${name}`),
+      );
+    expect(
+      offenders,
+      `Type class outside the scale. Root cause: ui-spec 3.3 has nine roles and one typeface, 600 at most. Fix: use text-${roles.join(", text-")}; each sets the size, the line height and the weight.`,
+    ).toEqual([]);
+  });
+});
+
+/** The names a keyframe or a transition may change: nothing that lays out or draws again. */
+describe("motion (ui-spec 3.7)", () => {
+  const motionCss = cssFiles["./motion.css"].replaceAll("\r\n", "\n");
+  const [moving, reduced] = motionCss.split(/\n@media \(prefers-reduced-motion: reduce\) \{/);
+  const frames = (css: string) =>
+    new Map(
+      [...css.matchAll(/@keyframes ([\w-]+) \{([\s\S]*?\n\s*\})\n\s*\}/g)].map(([, name, body]) => [
+        name,
+        [...body.matchAll(/^\s*([\w-]+):/gm)].map(([, property]) => property),
+      ]),
+    );
+
+  it("has the timings of the spec", () => {
+    const timing = (name: string) =>
+      tokensCss.match(new RegExp(`--motion-${name}: (\\d+)ms;`))?.[1];
+    expect({
+      state: timing("state"),
+      press: timing("press"),
+      page: timing("page"),
+      popover: timing("popover"),
+      toast: timing("toast"),
+      dialog: timing("dialog"),
+      dialogExit: timing("dialog-exit"),
+      progress: timing("progress"),
+      card: timing("card"),
+      heatmap: timing("heatmap"),
+      join: timing("join"),
+    }).toEqual({
+      state: "150",
+      press: "100",
+      page: "180",
+      popover: "220",
+      toast: "250",
+      dialog: "320",
+      dialogExit: "200",
+      progress: "280",
+      card: "320",
+      heatmap: "400",
+      join: "700",
+    });
+  });
+
+  it("animates transform and opacity only", () => {
+    const all = frames(moving);
+    expect(all.size).toBeGreaterThan(10);
+    for (const [name, properties] of all)
+      expect(
+        properties.filter((property) => !["opacity", "transform"].includes(property)),
+        `${name} changes a property that makes the browser lay out or draw on every frame`,
+      ).toEqual([]);
+  });
+
+  it("only fades with reduced motion", () => {
+    const fades = frames(reduced);
+    for (const [name, properties] of fades)
+      expect(new Set(properties), name).toEqual(new Set(["opacity"]));
+    const moves = [...frames(moving)]
+      .filter(([, properties]) => properties.includes("transform"))
+      .map(([name]) => name);
+    // These two loop; with reduced motion they are switched off instead.
+    expect(moves.filter((name) => !fades.has(name))).toEqual(["starlight", "twinkle"]);
+  });
+});
+
 describe("raw colours in CSS", () => {
   it("finds the CSS files", () => {
     expect(Object.keys(cssFiles)).toEqual(
-      expect.arrayContaining(["./tokens.css", "./globals.css", "./aurora.css"]),
+      expect.arrayContaining(["./tokens.css", "./globals.css", "./aurora.css", "./motion.css"]),
     );
   });
 

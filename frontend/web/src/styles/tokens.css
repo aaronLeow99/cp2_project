@@ -62,6 +62,8 @@
   --glass-fill: rgb(0 0 0 / 0.08);
   --glass-fill-strong: rgb(0 0 0 / 0.1);
   --glass-fill-selected: rgb(0 0 0 / 0.12);
+  /* The light that crosses a skeleton (ui-spec 3.7). */
+  --starlight: rgb(255 255 255 / 0.6);
   --shadow-control: 0 1px 2px rgb(0 0 0 / 0.05);
   --shadow-float: 0 4px 16px rgb(0 0 0 / 0.08);
   --shadow-overlay: 0 12px 40px rgb(0 0 0 / 0.16);
@@ -101,20 +103,45 @@
   --font-sans:
     "Inter", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif, system-ui,
     sans-serif;
-  --font-display:
-    "Space Grotesk", "Inter", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif,
-    system-ui, sans-serif;
+
+  /* Type (ui-spec 3.3): size and line height of each role, here for a phone; from 768 px below. */
+  --type-display: 2.25rem;
+  --type-display-line: 2.5rem;
+  --type-h1: 1.6875rem;
+  --type-h1-line: 2.125rem;
+  --type-h2: 1.375rem;
+  --type-h2-line: 1.75rem;
+  --type-h3: 1.0625rem;
+  --type-h3-line: 1.5rem;
+  --type-body: 1rem;
+  --type-body-line: 1.5rem;
+  --type-label: 0.875rem;
+  --type-label-line: 1.25rem;
+  --type-meta: 0.875rem;
+  --type-meta-line: 1.25rem;
+  --type-small: 0.75rem;
+  --type-small-line: 1rem;
+  --type-count: 0.6875rem;
+  --type-count-line: 1rem;
+  /* Large text is set tighter, in Latin letters only (below). */
+  --type-tracking: -0.04em;
 
   --glass-blur: 20px;
   --glass-saturate: 120%;
 
-  /* Motion (ui-spec section 5): fixed durations, no springs. */
-  --duration-hover: 120ms;
-  --duration-press: 80ms;
-  --duration-release: 160ms;
-  --duration-enter: 220ms;
-  --duration-exit: 140ms;
-  --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Motion (ui-spec 3.7): fixed durations, no springs. With reduced motion: the end of this file. */
+  --motion-state: 150ms;
+  --motion-press: 100ms;
+  --motion-page: 180ms;
+  --motion-popover: 220ms;
+  --motion-toast: 250ms;
+  --motion-dialog: 320ms;
+  --motion-dialog-exit: 200ms;
+  --motion-progress: 280ms;
+  --motion-card: 320ms;
+  --motion-heatmap: 400ms;
+  --motion-join: 700ms;
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
@@ -158,6 +185,7 @@
   --glass-fill: rgb(255 255 255 / 0.08);
   --glass-fill-strong: rgb(255 255 255 / 0.1);
   --glass-fill-selected: rgb(255 255 255 / 0.12);
+  --starlight: rgb(255 255 255 / 0.07);
   --shadow-control: 0 1px 2px rgb(0 0 0 / 0.5);
   --shadow-float: 0 4px 16px rgb(0 0 0 / 0.5);
   --shadow-overlay: 0 12px 40px rgb(0 0 0 / 0.7);
@@ -177,10 +205,33 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --duration-hover: 0ms;
-    --duration-press: 0ms;
-    --duration-release: 0ms;
-    --duration-enter: 0ms;
-    --duration-exit: 0ms;
+    --motion-state: 100ms;
+    --motion-press: 100ms;
+    --motion-page: 100ms;
+    --motion-popover: 100ms;
+    --motion-toast: 100ms;
+    --motion-dialog: 100ms;
+    --motion-dialog-exit: 100ms;
+    --motion-progress: 0ms;
+    --motion-card: 100ms;
+    --motion-heatmap: 100ms;
+    --motion-join: 100ms;
+  }
+}
+
+:lang(zh) {
+  --type-tracking: 0em;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --type-display: 2.75rem;
+    --type-display-line: 3rem;
+    --type-h1: 2rem;
+    --type-h1-line: 2.375rem;
+    --type-body: 0.875rem;
+    --type-body-line: 1.3125rem;
+    --type-meta: 0.8125rem;
+    --type-meta-line: 1.125rem;
   }
 }

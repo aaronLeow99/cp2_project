@@ -43,24 +43,19 @@ function BrandPanel() {
       className="relative isolate flex flex-col justify-between gap-12 border-brand-panel-edge bg-brand-panel px-6 py-12 text-brand-panel-fg md:px-16 lg:basis-130 lg:py-16 dark:border-b lg:dark:border-r lg:dark:border-b-0"
     >
       <StarField sky={SKY} className="inset-0" />
-      <p className="sky-clear w-fit rounded-xs font-display text-2xl font-bold tracking-tight">
-        {BRAND_NAME}
-      </p>
+      <p className="sky-clear w-fit rounded-xs text-h2">{BRAND_NAME}</p>
       <div className="sky-clear flex max-w-140 flex-col gap-5 rounded-xs">
-        <h2
-          id="brand-headline"
-          className="font-display text-4xl leading-tight font-bold tracking-tight"
-        >
+        <h2 id="brand-headline" className="text-h1">
           <span className="block">{t("auth:brand.headlineTop")}</span>{" "}
           <span className="block">{t("auth:brand.headlineBottom")}</span>
         </h2>
-        <p className="text-lg text-brand-panel-muted">{t("auth:brand.pitch")}</p>
+        <p className="text-body text-brand-panel-muted">{t("auth:brand.pitch")}</p>
         {chips.length > 0 && (
           <ul aria-label={t("auth:brand.categories")} className="flex flex-wrap gap-2">
             {chips.map((category) => (
               <li
                 key={category.id}
-                className="rounded-full border border-brand-panel-edge px-4 py-2 text-sm"
+                className="rounded-full border border-brand-panel-edge px-4 py-2 text-body"
               >
                 {isCategoryCode(category.code) ? t(`categories:${category.code}`) : category.name}
               </li>
@@ -68,7 +63,7 @@ function BrandPanel() {
           </ul>
         )}
       </div>
-      <p className="sky-clear w-fit rounded-xs text-xs text-brand-panel-muted">
+      <p className="sky-clear w-fit rounded-xs text-small text-brand-panel-muted">
         {t("auth:brand.location")}
       </p>
     </section>
@@ -95,10 +90,10 @@ function AppCard() {
         />
       </div>
       <div className="flex max-w-38 flex-col gap-1">
-        <strong id="app-card-title" className="text-sm">
+        <strong id="app-card-title" className="text-body">
           {t("auth:app.title")}
         </strong>
-        <span className="text-xs text-text-muted">{t("auth:app.scan")}</span>
+        <span className="text-small text-text-muted">{t("auth:app.scan")}</span>
       </div>
     </aside>
   );
@@ -130,7 +125,7 @@ function AuthLayoutContent() {
             {/* Phones and tablets get a link; the QR card is for wide screens. */}
             <a
               href={DOWNLOAD_PATH}
-              className="mt-4 inline-flex items-center gap-2 self-center rounded-xs text-sm font-semibold text-teal underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden [&_svg]:size-4"
+              className="mt-4 inline-flex items-center gap-2 self-center rounded-xs text-label font-semibold text-teal underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden [&_svg]:size-4"
             >
               <Download aria-hidden="true" />
               {t("auth:app.download")}

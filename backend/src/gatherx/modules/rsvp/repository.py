@@ -250,6 +250,15 @@ def counts(session: Session, activity_id: UUID) -> tuple[int, int]:
     return int(occupied), int(waiting)
 
 
+def occupied_counts() -> Select[tuple[UUID, int]]:
+    """The seat totals used by the roster and by public availability filters."""
+    return (
+        select(Rsvp.activity_id, func.count().label("occupied"))
+        .where(Rsvp.status.in_(OCCUPIED))
+        .group_by(Rsvp.activity_id)
+    )
+
+
 def counts_for(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tuple[int, int]]:
     """(occupied, waitlisted) for each id given, zero when an activity has no RSVPs."""
     found: dict[UUID, tuple[int, int]] = {activity_id: (0, 0) for activity_id in activity_ids}

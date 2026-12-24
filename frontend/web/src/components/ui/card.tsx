@@ -16,14 +16,14 @@ export function CardHeader({ className, ...props }: ComponentProps<"div">) {
 
 export function CardTitle({ className, children, ...props }: ComponentProps<"h3">) {
   return (
-    <h3 className={cn("font-display text-lg font-semibold", className)} {...props}>
+    <h3 className={cn("text-h3", className)} {...props}>
       {children}
     </h3>
   );
 }
 
 export function CardDescription({ className, ...props }: ComponentProps<"p">) {
-  return <p className={cn("text-sm text-text-muted", className)} {...props} />;
+  return <p className={cn("text-body text-text-muted", className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: ComponentProps<"div">) {

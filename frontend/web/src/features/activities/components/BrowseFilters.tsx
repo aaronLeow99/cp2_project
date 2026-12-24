@@ -23,7 +23,7 @@ import {
 
 // Pills: 44 px on touch, 40 px from the tablet layout up (ui-spec).
 export const PILL =
-  "inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium whitespace-nowrap md:h-10";
+  "inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-label whitespace-nowrap md:h-10";
 
 function Chip({
   pressed,
@@ -67,7 +67,7 @@ function Group({
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className={cn("flex flex-wrap gap-2", className)}>
-      <span id={id} className={visibleLabel ? "basis-full text-sm font-semibold" : "sr-only"}>
+      <span id={id} className={visibleLabel ? "basis-full text-label font-semibold" : "sr-only"}>
         {label}
       </span>
       {children}
@@ -228,7 +228,7 @@ export function FiltersSheet({
           {count > 0 && (
             <span
               aria-hidden="true"
-              className="inline-flex size-5 items-center justify-center rounded-full bg-text text-2xs font-bold text-surface"
+              className="inline-flex size-5 items-center justify-center rounded-full bg-text text-count text-surface tabular-nums"
             >
               {count}
             </span>

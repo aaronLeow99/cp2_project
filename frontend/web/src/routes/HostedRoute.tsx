@@ -38,9 +38,7 @@ function HostedPeriod({
   );
   return (
     <section className="grid justify-items-start gap-4">
-      <h2 className="text-lg font-semibold">
-        {t(upcoming ? "history:notStarted" : "history:earlier")}
-      </h2>
+      <h2 className="text-h2">{t(upcoming ? "history:notStarted" : "history:earlier")}</h2>
       <div className="w-full">
         <HistoryMonths
           rows={rows}
@@ -52,7 +50,7 @@ function HostedPeriod({
                 to={`/a/${item.public_slug}/manage`}
               >
                 <p className="font-semibold">{item.title}</p>
-                <p className="text-sm text-text-muted">
+                <p className="text-body text-text-muted">
                   <time dateTime={item.starts_at}>{formatDateTime(item.starts_at, locale)}</time>
                   {" · "}
                   {t(`activity:manage.activityStatus.${item.status}`)}

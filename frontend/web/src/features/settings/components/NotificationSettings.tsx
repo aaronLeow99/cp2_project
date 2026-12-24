@@ -1,8 +1,10 @@
 import { Mail } from "lucide-react";
 import { useId } from "react";
 import { TranslationGate } from "../../../components/common/TranslationGate";
+import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
+import { reloadIfReachable } from "../../../lib/reload";
 import { ReminderChoices } from "../../rsvp/components/ReminderChoices";
 import { useSaveSettings } from "../api";
 import { SettingsSection, WithSettings } from "./SettingsSection";
@@ -15,7 +17,14 @@ const reminderTranslations = ["notifications"] as const;
  */
 export function NotificationSettings() {
   return (
-    <TranslationGate required={reminderTranslations}>
+    <TranslationGate
+      required={reminderTranslations}
+      fallback={
+        <Waiting onRetry={() => void reloadIfReachable()}>
+          <SkeletonRows />
+        </Waiting>
+      }
+    >
       <NotificationSettingsContent />
     </TranslationGate>
   );
@@ -43,7 +52,7 @@ function NotificationSettingsContent() {
                   <span id={labelId} className="font-semibold">
                     {t("settings:notifications.emailLabel")}
                   </span>
-                  <span id={hintId} className="text-sm text-text-muted">
+                  <span id={hintId} className="text-body text-text-muted">
                     {t("settings:notifications.emailHint")}
                   </span>
                 </div>
@@ -83,11 +92,11 @@ function NotificationSettingsContent() {
         }}
       </WithSettings>
       {save.isError && (
-        <p id={errorId} role="alert" className="text-sm text-danger">
+        <p id={errorId} role="alert" className="text-body text-danger">
           {t("errors:settings.saveFailed")}
         </p>
       )}
-      <p className="rounded-md bg-surface-muted p-4 text-sm text-text-muted">
+      <p className="rounded-md bg-surface-muted p-4 text-body text-text-muted">
         {t("settings:notifications.always")}
       </p>
     </SettingsSection>

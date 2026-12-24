@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 test.use({ timezoneId: "America/New_York" });
 
@@ -147,6 +148,7 @@ test("loads FullCalendar on demand and renders both views under the existing pro
   ]);
   expect(download.suggestedFilename()).toBe("gatherx.ics");
   expect(await download.failure()).toBeNull();
+  await waitForFiniteAnimations(page);
   const axe = await new AxeBuilder({ page }).analyze();
   expect(
     axe.violations.filter(({ impact }) => impact === "serious" || impact === "critical"),

@@ -13,7 +13,7 @@ import type { Venue } from "../api";
 
 /** Native select styled like the Input pill (ui-spec field), as on /onboarding. */
 const SELECT =
-  "h-12 w-full rounded-full border border-input bg-surface px-4 text-base text-text transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger md:h-11";
+  "h-12 w-full rounded-full border border-input bg-surface px-4 text-body text-text transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger md:h-11";
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
 type Form = UseFormReturn<CreateValues>;
@@ -53,7 +53,7 @@ function Field({
         "aria-describedby": describedBy(name, Boolean(hint), Boolean(error)),
       })}
       {hint && (
-        <p id={`create-${name}-hint`} className="text-sm text-text-muted">
+        <p id={`create-${name}-hint`} className="text-body text-text-muted">
           {hint}
         </p>
       )}
@@ -80,10 +80,10 @@ function Section({
       className="flex min-w-0 flex-col gap-5 rounded-lg border border-glass-edge bg-surface p-5 md:p-6"
     >
       <legend className="float-left mb-1 flex w-full items-baseline gap-3">
-        <span aria-hidden="true" className="font-display text-sm text-text-muted">
+        <span aria-hidden="true" className="text-body text-text-muted">
           {number}
         </span>
-        <span className="font-display text-lg font-semibold">{title}</span>
+        <span className="text-h3">{title}</span>
       </legend>
       {children}
     </fieldset>
@@ -198,7 +198,7 @@ export function IdeaAndPlace({
             {(aria) => <Input {...aria} type="time" required {...register("end")} />}
           </Field>
         </div>
-        <p className="text-sm text-text-muted">{t("activity:create.timeNote")}</p>
+        <p className="text-body text-text-muted">{t("activity:create.timeNote")}</p>
         <Field form={form} name="area_id" label={t("activity:create.area")}>
           {(aria) => (
             <select
@@ -353,7 +353,7 @@ export function SpotsAndFee({
       )}
       <fieldset disabled={locked} className="flex min-w-0 flex-col gap-5">
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">{t("activity:create.price")}</legend>
+          <legend className="mb-2 text-label">{t("activity:create.price")}</legend>
           <div className="flex flex-wrap gap-3">
             {([false, true] as const).map((value) => (
               <label key={String(value)} className="flex min-h-11 items-center gap-2">

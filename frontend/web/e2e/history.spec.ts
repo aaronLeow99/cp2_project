@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 const AREA = "00000000-0000-4000-8000-000000000020";
 const HOME = "00000000-0000-4000-8000-000000000021";
@@ -188,6 +189,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
           ? page.screenshot({ path: info.outputPath(`history-${locale}-${width}-${name}.png`) })
           : undefined;
       await shot("participation");
+      await waitForFiniteAnimations(page);
       const axe = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();

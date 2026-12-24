@@ -1,5 +1,5 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
-import { ArrowRight, LoaderCircle } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { notify } from "../../../components/ui/toast";
@@ -52,7 +52,7 @@ export function OfferLinkNotice({
     return (
       <p
         role="status"
-        className="mx-auto mb-4 max-w-5xl rounded-lg border border-border bg-surface px-4 py-3 text-sm"
+        className="mx-auto mb-4 max-w-5xl rounded-lg border border-border bg-surface px-4 py-3 text-body"
       >
         {t("activity:bar.done.accepted")}
       </p>
@@ -65,10 +65,10 @@ export function OfferLinkNotice({
         aria-labelledby="offer-link-generic"
         className="mx-auto mb-4 flex max-w-5xl flex-col gap-1 rounded-lg border border-border bg-surface px-4 py-3"
       >
-        <h2 id="offer-link-generic" className="text-sm font-semibold">
+        <h2 id="offer-link-generic" className="text-label font-semibold">
           {t("activity:offerLink.genericTitle")}
         </h2>
-        <p className="text-sm text-text-muted">{t("activity:offerLink.genericBody")}</p>
+        <p className="text-body text-text-muted">{t("activity:offerLink.genericBody")}</p>
       </section>
     );
   }
@@ -96,23 +96,14 @@ export function OfferLinkNotice({
           {t("activity:offerLink.title")}
         </h2>
         {until && (
-          <p className="text-sm break-words text-text-muted">
+          <p className="text-body break-words text-text-muted">
             {t("activity:offerLink.body", { time: formatDateTime(until, locale) })}
           </p>
         )}
       </div>
       <Button aria-busy={busy} aria-disabled={busy || undefined} onClick={accept}>
-        {busy ? (
-          <>
-            <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-            {t("activity:bar.joining")}
-          </>
-        ) : (
-          <>
-            {t("activity:bar.accept")}
-            <ArrowRight aria-hidden="true" />
-          </>
-        )}
+        {t("activity:bar.accept")}
+        <ArrowRight aria-hidden="true" />
       </Button>
     </section>
   );

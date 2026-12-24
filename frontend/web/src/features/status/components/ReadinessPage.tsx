@@ -19,10 +19,10 @@ export function ReadinessPage({ baseUrl }: { baseUrl: string }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-bg p-6 text-text">
       <section className="w-full max-w-md rounded-md border border-border bg-surface p-8">
-        <a className="text-sm text-teal underline" href="/">
+        <a className="text-body text-teal underline" href="/">
           {t("common:home")}
         </a>
-        <h1 className="mt-3 font-display text-2xl font-semibold">{t("status:title")}</h1>
+        <h1 className="mt-3 text-h1">{t("status:title")}</h1>
         <p className="mt-4 text-text-muted" role="status">
           {status}
         </p>

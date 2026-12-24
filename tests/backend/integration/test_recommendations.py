@@ -260,6 +260,51 @@ def test_v0_serves_the_soonest_in_pinned_categories_and_the_home_area(world: Wor
     assert request["context"]["pins_source"] == "explicit"
 
 
+def test_browse_recommendations_use_interests_and_a_separate_snapshot(world: World) -> None:
+    viewer = world.user(interests=("sports",), pins=("tabletop-games",))
+    headers = world.headers(viewer)
+    (pinned,) = world.activities([soon(1)])
+    (local,) = world.activities([soon(3)], category="sports")
+    with Session(get_engine()) as session:
+        other = session.scalars(select(Region.id).where(Region.code == OTHER_AREA)).one()
+    (outside,) = world.activities([soon(2)], category="sports", area=other)
+
+    def browse() -> dict[str, Any]:
+        reply = world.client.get(PATH, headers=headers, params={"browse": "true"})
+        assert reply.status_code == 200, reply.text
+        body: dict[str, Any] = reply.json()
+        return body
+
+    legacy = world.get(viewer)
+    assert _ids(legacy) == [pinned]
+    nationwide = browse()
+    assert outside in _ids(nationwide) and local in _ids(nationwide)
+    assert _ids(nationwide).index(outside) < _ids(nationwide).index(local)
+    assert pinned not in _ids(nationwide)
+    assert nationwide["recommendation_id"] != legacy["recommendation_id"]
+    assert browse()["recommendation_id"] == nationwide["recommendation_id"]
+
+    updated = world.client.patch(
+        "/api/v1/users/me/settings", headers=headers, json={"browse_region_id": str(world.area_id)}
+    )
+    assert updated.status_code == 200, updated.text
+    selected = browse()
+    assert _ids(selected) == [local]
+    request = _request(selected["recommendation_id"])
+    assert request["ranker_version"] == "chronological-browse-v1"
+    assert request["feature_schema"] == "rq1-candidate-v3"
+    assert request["context"] == {
+        "browse_region_id": str(world.area_id),
+        "interests": [{"category_id": str(_category("sports"))}],
+        "excluded": {"hosted": 0, "joined": 0},
+    }
+    (candidate,) = _candidates(selected["recommendation_id"])
+    assert candidate["features"]["category_interest"] is True
+    assert "pinned_position" not in candidate["features"]
+    assert "same_area" not in candidate["features"]
+    assert world.get(viewer)["recommendation_id"] == legacy["recommendation_id"]
+
+
 def test_equal_start_times_are_ordered_by_activity_id(world: World) -> None:
     viewer = world.user()
     start = soon(30)

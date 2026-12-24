@@ -22,7 +22,7 @@ export function HistoryRoute() {
   const tab = params.get("filter") === "hosting" ? "hosting" : "participation";
   return (
     <section className="mx-auto grid w-full max-w-4xl gap-5">
-      <h1 className="font-display text-2xl font-semibold">{t("nav:history")}</h1>
+      <h1 className="text-h1">{t("nav:history")}</h1>
       <Tabs
         value={tab}
         onValueChange={(value) => setParams(value === "hosting" ? { filter: value } : {})}
@@ -76,7 +76,7 @@ function Participation({ account, username }: { account: string; username: strin
 
   return (
     <div className="grid justify-items-start gap-4 py-3">
-      <label className="flex flex-wrap items-center gap-3 text-sm">
+      <label className="flex flex-wrap items-center gap-3 text-body">
         {t("history:outcomeFilter")}
         <select
           className="min-h-11 rounded-full border border-input bg-surface px-3"
@@ -104,7 +104,7 @@ function Participation({ account, username }: { account: string; username: strin
                 >
                   {item.title}
                 </Link>
-                <p className="text-sm text-text-muted">
+                <p className="text-body text-text-muted">
                   <time dateTime={item.starts_at}>{formatDateTime(item.starts_at, locale)}</time>
                   {item.area_name && ` · ${item.area_name}`}
                   {item.outcome && ` · ${t(`profile:outcome.${item.outcome}`)}`}
@@ -130,7 +130,7 @@ function Participation({ account, username }: { account: string; username: strin
                 </Button>
               )}
               {joinAgain.isError && joinAgain.variables?.activity_id === item.activity_id && (
-                <p className="basis-full text-sm text-danger" role="alert">
+                <p className="basis-full text-body text-danger" role="alert">
                   {t("history:joinAgainFailed")}
                 </p>
               )}

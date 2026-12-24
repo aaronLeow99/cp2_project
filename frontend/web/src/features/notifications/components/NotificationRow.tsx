@@ -1,6 +1,6 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, LoaderCircle } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { createElement, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../../components/ui/button";
@@ -68,17 +68,8 @@ export function AcceptOfferButton({
       aria-disabled={busy || undefined}
       onClick={() => void accept()}
     >
-      {busy ? (
-        <>
-          <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-          {t("notifications:offer.accepting")}
-        </>
-      ) : (
-        <>
-          {t("notifications:offer.accept")}
-          <ArrowRight aria-hidden="true" />
-        </>
-      )}
+      {t("notifications:offer.accept")}
+      <ArrowRight aria-hidden="true" />
     </Button>
   );
 }
@@ -119,29 +110,29 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
           {createElement(kindIcon(item.kind), { className: "size-5" })}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={cn("text-sm break-words", unread && "font-semibold")}>
+          <span className={cn("text-label break-words", unread && "font-semibold")}>
             {line(item.kind, item.activity.title)}
             {unread && <span className="sr-only"> {t("notifications:unread")}</span>}
           </span>
-          <span className="text-xs text-text-muted">
+          <span className="text-small text-text-muted">
             {t("notifications:when", { time: formatDateTime(item.activity.starts_at, locale) })}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-2">
-          <time dateTime={item.created_at} className="text-xs text-text-muted">
+          <time dateTime={item.created_at} className="text-small text-text-muted">
             {today ? formatTime(item.created_at, locale) : formatDay(item.created_at, locale)}
           </time>
           {unread && <span aria-hidden="true" className="size-2.5 rounded-full bg-teal" />}
         </span>
       </Link>
       {isOffer && accepted && (
-        <p role="status" className="pl-13 text-sm">
+        <p role="status" className="pl-13 text-body">
           {t("notifications:offer.accepted")}
         </p>
       )}
       {isOffer && !accepted && item.offer && (
         <div className="flex flex-wrap items-center justify-between gap-2 pl-13">
-          <p className="text-xs text-text-muted">
+          <p className="text-small text-text-muted">
             {t("notifications:offer.until", {
               time: formatDateTime(item.offer.expires_at, locale),
             })}
@@ -155,7 +146,7 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
         </div>
       )}
       {isOffer && !accepted && !item.offer && (
-        <p className="pl-13 text-xs text-text-muted">{t("notifications:offer.ended")}</p>
+        <p className="pl-13 text-small text-text-muted">{t("notifications:offer.ended")}</p>
       )}
     </li>
   );

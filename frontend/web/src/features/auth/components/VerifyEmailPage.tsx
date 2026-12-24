@@ -50,16 +50,16 @@ function ResendForm({ email }: { email: string }) {
           <FieldError id="verify-email-error" message={errors.email?.message} />
         </div>
         <Button type="submit" loading={resend.isPending} className="mt-2 w-full">
-          {resend.isPending ? t("common:pleaseWait") : t("auth:verify.resend")}
+          {t("auth:verify.resend")}
         </Button>
       </form>
       {resend.isError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {t(errorKey(resend.error, "errors:auth.requestFailed"))}
         </p>
       )}
       {resend.isSuccess && (
-        <p role="status" className="text-sm text-success">
+        <p role="status" className="text-body text-success">
           {t("auth:verify.sent")}
         </p>
       )}
@@ -90,7 +90,7 @@ export function VerifyEmailPage() {
       <h1 className={AUTH_TITLE}>{t("auth:verify.title")}</h1>
       {verify.isSuccess ? (
         <>
-          <p role="status" className="text-sm text-success">
+          <p role="status" className="text-body text-success">
             {t("auth:verify.success")}
           </p>
           <Button asChild className="w-full">
@@ -108,10 +108,10 @@ export function VerifyEmailPage() {
             onClick={() => verify.mutate()}
             className="mt-2 w-full"
           >
-            {verify.isPending ? t("common:pleaseWait") : t("auth:verify.action")}
+            {t("auth:verify.action")}
           </Button>
           {verify.isError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-body text-danger">
               {t(errorKey(verify.error, "errors:auth.requestFailed"))}
             </p>
           )}
@@ -119,7 +119,7 @@ export function VerifyEmailPage() {
       ) : (
         <>
           {unusable && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-body text-danger">
               {t("errors:auth.linkUnusable")}
             </p>
           )}
@@ -128,7 +128,7 @@ export function VerifyEmailPage() {
         </>
       )}
       {!signedIn && !verify.isSuccess && (
-        <Link to="/login" className={`self-center text-sm ${TEXT_LINK}`}>
+        <Link to="/login" className={`self-center text-body ${TEXT_LINK}`}>
           {t("auth:link.backToSignIn")}
         </Link>
       )}

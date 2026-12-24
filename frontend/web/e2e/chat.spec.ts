@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 /*
  * Chat (T-W4.04) with a mocked backend and socket. The browser runs in New York; every time shown
@@ -1331,6 +1332,7 @@ for (const [name, viewport] of [
       await page.emulateMedia({ colorScheme: scheme });
       await mock(page, world);
       const check = async (label: string) => {
+        await waitForFiniteAnimations(page);
         const results = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
           .analyze();
@@ -1370,6 +1372,7 @@ for (const [name, viewport] of [
       await page.emulateMedia({ colorScheme: scheme });
       await mock(page, world);
       const check = async (label: string) => {
+        await waitForFiniteAnimations(page);
         const results = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
           .analyze();

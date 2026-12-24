@@ -63,7 +63,7 @@ export function useAreaFilter(param: string | null): AreaFilter {
 }
 
 const ROW =
-  "flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-10";
+  "flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-body hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-10";
 
 function Row({
   current,
@@ -157,7 +157,7 @@ function AreaLists({
         >
           <ChevronLeft aria-hidden="true" className="size-5" />
         </button>
-        <h3 className="text-sm font-semibold">{state.name}</h3>
+        <h3 className="text-label font-semibold">{state.name}</h3>
       </div>
       <ul ref={list} className="flex flex-col gap-1">
         {!areasOnly && (
@@ -297,7 +297,7 @@ export function HomeAreaPicker({
         </div>
         <div className="flex flex-col gap-2">
           {error && (
-            <p id={errorId} role="alert" className="text-sm text-danger">
+            <p id={errorId} role="alert" className="text-body text-danger">
               {error}
             </p>
           )}

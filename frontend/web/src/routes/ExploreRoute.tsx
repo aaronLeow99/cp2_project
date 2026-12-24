@@ -33,7 +33,7 @@ const ALL = "all";
 
 // Same tab as For You.
 const TAB =
-  "relative h-12 shrink-0 rounded-none px-5 text-base font-medium whitespace-nowrap data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_-3px_0_var(--primary)]";
+  "relative h-12 shrink-0 rounded-none px-5 text-label whitespace-nowrap data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_-3px_0_var(--primary)]";
 
 export function ExploreRoute() {
   const { t } = useAppTranslation();
@@ -111,7 +111,7 @@ export function ExploreRoute() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 id={headingId} className="font-display text-2xl font-bold tracking-tight">
+      <h1 id={headingId} className="text-h1">
         {t("nav:explore")}
       </h1>
 

@@ -67,13 +67,13 @@ export function LanguageSettings() {
                   >
                     <span
                       aria-hidden="true"
-                      className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-surface-muted text-sm font-semibold"
+                      className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-surface-muted text-label font-semibold"
                     >
                       {mark}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="font-semibold">{localeNames[value]}</span>
-                      <span lang={i18n.language} className="text-sm text-text-muted">
+                      <span lang={i18n.language} className="text-body text-text-muted">
                         {t(`settings:language.names.${key}`)}
                       </span>
                     </span>
@@ -86,11 +86,11 @@ export function LanguageSettings() {
         }}
       </WithSettings>
       {(save.isError || loadFailed) && (
-        <p id={errorId} role="alert" className="text-sm text-danger">
+        <p id={errorId} role="alert" className="text-body text-danger">
           {t(loadFailed ? "errors:translation.loadFailed" : "errors:settings.saveFailed")}
         </p>
       )}
-      <p className="flex items-start gap-3 rounded-md bg-surface-muted p-4 text-sm text-text-muted">
+      <p className="flex items-start gap-3 rounded-md bg-surface-muted p-4 text-body text-text-muted">
         <Globe aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         {t("settings:language.timeNote")}
       </p>

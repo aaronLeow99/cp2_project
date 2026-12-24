@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import {
   activityTimes,
   createSchema,
@@ -134,7 +135,12 @@ export function ActivityEditor({ account, activity }: { account: string; activit
   };
   // Reading dirtyFields subscribes RHF so keepDirtyValues can keep the edit on refresh.
   const dirty = Object.keys(form.formState.dirtyFields).length > 0 || form.formState.isDirty;
-  if (categories.isPending || regions.isPending) return <p role="status">{t("common:loading")}</p>;
+  if (categories.isPending || regions.isPending)
+    return (
+      <Waiting>
+        <SkeletonRows count={4} className="h-12 rounded-full" />
+      </Waiting>
+    );
   if (categories.isError || regions.isError)
     return (
       <div className="flex flex-wrap items-center gap-3">
@@ -160,7 +166,7 @@ export function ActivityEditor({ account, activity }: { account: string; activit
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4"
         >
-          <p className="text-sm">{t("activity:manage.stale")}</p>
+          <p className="text-body">{t("activity:manage.stale")}</p>
           <Button type="button" variant="outline" onClick={reconcile}>
             {t("activity:manage.reconcile")}
           </Button>
@@ -187,7 +193,7 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         onChange={(value) => form.setValue("visibility", value, { shouldDirty: true })}
       />
       {save.error && !stale && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {t(errorKey(save.error, "activity:manage.failed"))}
         </p>
       )}

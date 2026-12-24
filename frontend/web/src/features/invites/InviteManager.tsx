@@ -1,6 +1,7 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { SkeletonRows, Waiting } from "../../components/common/Waiting";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -125,7 +126,7 @@ export function InviteManager({
               />
             </div>
           </div>
-          <p className="text-sm text-text-muted">
+          <p className="text-body text-text-muted">
             {t("activity:invites.expiryHint", {
               date: formatDateTime(latest, matchLocale(i18n.languages)),
             })}
@@ -135,7 +136,11 @@ export function InviteManager({
           </Button>
         </form>
       )}
-      {invitations.isPending && <p role="status">{t("common:loading")}</p>}
+      {invitations.isPending && (
+        <Waiting>
+          <SkeletonRows count={2} />
+        </Waiting>
+      )}
       {invitations.isSuccess && !rows.length && <p>{t("activity:invites.empty")}</p>}
       {rows.length > 0 && (
         <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
@@ -150,7 +155,7 @@ export function InviteManager({
                     date: formatDateTime(invite.expires_at, matchLocale(i18n.languages)),
                   })}
                 </p>
-                <p className="text-sm text-text-muted">
+                <p className="text-body text-text-muted">
                   {t(
                     invite.max_uses == null
                       ? "activity:invites.usesUnlimited"

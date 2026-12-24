@@ -3,8 +3,9 @@
 import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from secrets import token_urlsafe
+from typing import Any, Self
 from uuid import UUID, uuid4
 
 import pytest
@@ -30,6 +31,7 @@ pytestmark = [
     ),
 ]
 PATH = "/api/v1/activities"
+SETTINGS = "/api/v1/users/me/settings"
 TABLETOP_GAMES = "3a1bae8a-1a2d-4098-93e9-a24e0de77ed6"
 SPORTS = "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"
 # A window no other test or the demo seed uses, so list filters see only these rows.
@@ -81,6 +83,9 @@ class World:
         day: int = 0,
         fee: int = 0,
         status: str = "published",
+        visibility: str = "public",
+        level: str = "all_levels",
+        starts_at: datetime | None = None,
     ) -> Activity:
         with Session(get_engine(), expire_on_commit=False) as session, session.begin():
             if area not in self.venues:
@@ -95,7 +100,7 @@ class World:
                 session.add(venue)
                 session.flush()
                 self.venues[area] = venue.id
-            start = WINDOW + timedelta(days=day, hours=12)
+            start = starts_at or WINDOW + timedelta(days=day, hours=12)
             activity = Activity(
                 id=uuid4(),
                 organiser_id=self.host_id,
@@ -109,6 +114,9 @@ class World:
                 waitlist_capacity=4,
                 fee_minor_units=fee,
                 status=status,
+                visibility=visibility,
+                level=level,
+                meeting_point="Behind the counter",
             )
             session.add(activity)
         return activity
@@ -133,6 +141,10 @@ class World:
             )
 
     def search(self, **params: str) -> list[dict[str, object]]:
+        items: list[dict[str, object]] = self.page(**params)["items"]
+        return items
+
+    def page(self, **params: str) -> dict[str, Any]:
         query = {
             "from_at": WINDOW.isoformat(),
             "until_at": (WINDOW + timedelta(days=60)).isoformat(),
@@ -141,8 +153,137 @@ class World:
         }
         response = self.client.get(PATH, headers=self.viewer, params=query)
         assert response.status_code == 200, response.text
-        items: list[dict[str, object]] = response.json()["items"]
-        return items
+        body: dict[str, Any] = response.json()
+        return body
+
+
+def test_browse_region_is_private_and_shared_between_explore_and_home(world: World) -> None:
+    pj = world.activity(title="Browse pilot PJ", fee=1000)
+    subang = world.activity(area="my-sgr-subang-jaya", title="Browse pilot Subang", day=1)
+    kl = world.activity(area="my-kl-bangsar", title="Browse pilot KL", category=SPORTS, day=2)
+    world.activity(title="Browse pilot hidden", visibility="invite_only")
+    world.activity(title="Browse pilot draft", status="draft")
+    world.activity(title="Browse pilot cancelled", status="cancelled")
+    codes = ("my", "my-sgr", "my-sgr-petaling-jaya", "my-sbh")
+    with Session(get_engine()) as session, session.begin():
+        regions = {
+            code: id_
+            for code, id_ in session.execute(
+                select(Region.code, Region.id).where(Region.code.in_(codes))
+            ).tuples()
+        }
+        session.get_one(User, world.viewer_id).home_area_id = regions["my-sgr-petaling-jaya"]
+
+    def both(expected: set[UUID]) -> None:
+        wanted = {str(id_) for id_ in expected}
+        page = world.page(browse="true", q="Browse pilot")
+        assert {item["id"] for item in page["items"]} == wanted
+        assert page["total_count"] == len(wanted)
+        home = world.client.get(f"{PATH}/home-sections", headers=world.viewer)
+        assert home.status_code == 200, home.text
+        items = [
+            item
+            for section in home.json()["sections"]
+            for item in section["items"]
+            if item["title"].startswith("Browse pilot")
+        ]
+        assert {item["id"] for item in items} == wanted
+        assert all(
+            item["meeting_point"] is None and item["venue"]["address"] is None for item in items
+        )
+
+    both({pj.id, subang.id, kl.id})
+    for code, expected in (
+        ("my-sgr", {pj.id, subang.id}),
+        ("my-sgr-petaling-jaya", {pj.id}),
+        ("my-sbh", set()),
+        ("my", {pj.id, subang.id, kl.id}),
+        (None, {pj.id, subang.id, kl.id}),
+    ):
+        id_ = str(regions[code]) if code is not None else None
+        response = world.client.patch(
+            SETTINGS, headers=world.viewer, json={"browse_region_id": id_}
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["browse_region_id"] == (None if code == "my" else id_)
+        assert world.client.get(SETTINGS, headers=world.host).json()["browse_region_id"] is None
+        both(expected)
+
+    unknown = world.client.patch(
+        SETTINGS, headers=world.viewer, json={"browse_region_id": str(uuid4())}
+    )
+    assert unknown.status_code == 422
+    legacy = world.page(area_id=str(regions["my-sgr-petaling-jaya"]), q="Browse pilot")
+    assert [item["id"] for item in legacy["items"]] == [str(pj.id)]
+    assert legacy["total_count"] is None
+
+    home = world.client.get(
+        f"{PATH}/home-sections", headers=world.viewer, params={"per_category": 1}
+    )
+    assert home.status_code == 200, home.text
+    sections = {
+        section["category_id"]: [item["id"] for item in section["items"]]
+        for section in home.json()["sections"]
+    }
+    assert sections == {SPORTS: [str(kl.id)], TABLETOP_GAMES: [str(pj.id)]}
+
+
+def test_explore_filters_use_local_time_and_paginate_with_a_total(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Saturday 01:00 in Malaysia is still Friday UTC.
+    saturday = datetime(2046, 6, 1, 17, tzinfo=UTC)
+
+    class BeforeWeekend(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> Self:
+            instant = cls(2046, 6, 1, 8, tzinfo=UTC)
+            return instant.astimezone(tz) if tz is not None else instant.replace(tzinfo=None)
+
+    monkeypatch.setattr(activity_service, "datetime", BeforeWeekend)
+    early = world.activity(
+        title="Browse prices beginner",
+        category=SPORTS,
+        level="beginner",
+        starts_at=saturday,
+        fee=1200,
+    )
+    late = world.activity(
+        title="Browse prices advanced",
+        category=SPORTS,
+        level="advanced",
+        starts_at=saturday + timedelta(hours=18),
+        fee=700,
+    )
+    weekday = world.activity(
+        title="Browse prices Monday",
+        category=SPORTS,
+        level="beginner",
+        starts_at=saturday + timedelta(days=2),
+    )
+    world.rsvp(early, world.user(), "confirmed")
+    world.rsvp(early, world.user(), "waitlisted")
+    common = {"browse": "true", "q": "Browse prices", "category_id": SPORTS}
+    params = common | {"weekend": "true"}
+    page = world.page(**params, sort="fee_asc", limit="1")
+    assert page["total_count"] == 2
+    assert [item["id"] for item in page["items"]] == [str(late.id)]
+    next_page = world.page(**params, sort="fee_asc", limit="1", cursor=page["next_cursor"])
+    assert next_page["total_count"] == 2 and next_page["next_cursor"] is None
+    assert [item["id"] for item in next_page["items"]] == [str(early.id)]
+    for filters, expected in (
+        ({"level": "beginner"}, [early.id]),
+        ({"time_of_day": "morning"}, [early.id]),
+        ({"time_of_day": "evening"}, [late.id]),
+        ({"min_fee_minor_units": "1000", "max_fee_minor_units": "1200"}, [early.id]),
+        ({"min_seats_left": "8"}, [late.id]),
+        ({"sort": "seats_desc"}, [late.id, early.id]),
+        ({"sort": "fee_desc"}, [early.id, late.id]),
+    ):
+        filtered = world.page(**params, **filters)
+        assert filtered["total_count"] == len(expected)
+        assert [item["id"] for item in filtered["items"]] == [str(id_) for id_ in expected]
+    assert [item["id"] for item in world.search(**common, price="free")] == [str(weekday.id)]
 
 
 @pytest.fixture
