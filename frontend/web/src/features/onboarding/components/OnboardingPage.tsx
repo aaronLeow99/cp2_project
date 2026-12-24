@@ -18,15 +18,12 @@ import { saveOnboarding, useRegions } from "../api";
 /** Native select styled like the Input pill (ui-spec field). */
 const SELECT =
   "h-12 w-full rounded-full border border-input bg-surface px-4 text-base text-text transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger md:h-11";
-const LEVELS = [1, 2, 3, 4, 5] as const;
-/** 0 = no level chosen yet; the schema asks for 1 to 5 (nothing preselected, owner 2026-12-11). */
-const NO_LEVEL = 0;
 
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
 /**
- * /onboarding (T-W1.06): username, home area (state, then area) and 1 to 5 activities with a
- * level each. Saving sets the username, which ends onboarding; then on to ?next= or /.
+ * /onboarding (T-W1.06): username, home area (state, then area) and 1 to 5 activities (no
+ * level: a participant gives one per activity on joining, PR 6). Saving sets the username, which ends onboarding; then on to ?next= or /.
  */
 export function OnboardingPage() {
   const { t } = useAppTranslation();
@@ -77,17 +74,7 @@ export function OnboardingPage() {
   function toggle(categoryId: string) {
     const without = chosen.filter((interest) => interest.category_id !== categoryId);
     interests.onChange(
-      without.length < chosen.length
-        ? without
-        : [...chosen, { category_id: categoryId, self_skill: NO_LEVEL }],
-    );
-  }
-
-  function setLevel(categoryId: string, level: number) {
-    interests.onChange(
-      chosen.map((interest) =>
-        interest.category_id === categoryId ? { ...interest, self_skill: level } : interest,
-      ),
+      without.length < chosen.length ? without : [...chosen, { category_id: categoryId }],
     );
   }
 
@@ -201,13 +188,8 @@ export function OnboardingPage() {
               const name = isCategoryCode(category.code)
                 ? t(`categories:${category.code}`)
                 : category.name;
-              const position = chosen.findIndex((item) => item.category_id === category.id);
-              const picked = position >= 0;
-              const level = picked ? chosen[position].self_skill : NO_LEVEL;
-              const levelError = picked
-                ? errors.interests?.[position]?.self_skill?.message
-                : undefined;
-              const levelErrorId = `onboarding-level-${category.id}-error`;
+              // An interest is a category only; levels are given per activity (PR 6).
+              const picked = chosen.some((item) => item.category_id === category.id);
               return (
                 <li key={category.id} className="flex flex-col gap-2">
                   <label className="flex min-h-11 items-center gap-3">
@@ -222,35 +204,6 @@ export function OnboardingPage() {
                     />
                     <span>{name}</span>
                   </label>
-                  {picked && (
-                    <fieldset
-                      className="ml-8 flex flex-col gap-2"
-                      aria-describedby={levelError ? levelErrorId : undefined}
-                    >
-                      <legend className="sr-only">
-                        {t("onboarding:interests.level", { name })}
-                      </legend>
-                      <div className="flex flex-wrap gap-2">
-                        {LEVELS.map((value) => (
-                          <label
-                            key={value}
-                            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-input px-3 text-sm has-checked:border-primary has-checked:bg-primary has-checked:text-primary-fg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
-                          >
-                            <input
-                              type="radio"
-                              className="sr-only"
-                              name={`level-${category.id}`}
-                              value={value}
-                              checked={level === value}
-                              onChange={() => setLevel(category.id, value)}
-                            />
-                            {t(`onboarding:interests.levels.${value}`)}
-                          </label>
-                        ))}
-                      </div>
-                      <FieldError id={levelErrorId} message={levelError} />
-                    </fieldset>
-                  )}
                 </li>
               );
             })}

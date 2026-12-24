@@ -30,7 +30,7 @@ from gatherx.core.config import get_settings
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 
 DEMO_DOMAIN = "demo.gatherx.localhost"
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "postgres"})
@@ -97,7 +97,7 @@ AREAS = [
 ]
 
 # Place + facility type, never a business name; road-level addresses with no house number.
-# (name, address, area, categories)
+# (name, address, area, kinds of activity)
 VENUES = [
     (
         "SS3 community hall courts",
@@ -170,7 +170,7 @@ VENUES = [
 
 @dataclass(frozen=True)
 class Plan:
-    """How one category is usually played: titles, start hours, length, size, price."""
+    """How one kind of activity is usually played: titles, start hours, length, size, price."""
 
     titles: tuple[str, ...]
     hours: tuple[float, ...]
@@ -178,7 +178,7 @@ class Plan:
     length: float
     sizes: tuple[int, ...]
     fees: tuple[int, ...]  # sen; 0 = free
-    skill: tuple[int, int] = (1, 5)
+    level: str = "all_levels"
 
 
 PLANS: dict[str, Plan] = {
@@ -188,7 +188,7 @@ PLANS: dict[str, Plan] = {
             "Morning rally, beginners welcome",
             "Mixed doubles practice",
             "Casual doubles after work",
-            "Competitive doubles, level 4+",
+            "Competitive doubles, advanced",
             "Sunday social badminton",
         ),
         (20, 20.5, 21),
@@ -196,7 +196,6 @@ PLANS: dict[str, Plan] = {
         2,
         (4, 6, 8, 8),
         (800, 1000, 1200, 1500),
-        (1, 5),
     ),
     "futsal": Plan(
         (
@@ -300,7 +299,22 @@ PLANS: dict[str, Plan] = {
         ("Friday karaoke night", "Karaoke after work"), (20.5,), (15, 20), 3, (6, 8), (2000,)
     ),
 }
-# Pilot categories appear about 60% of the time (system_design §1).
+# The broad category of each kind (ADR 0026; the same mapping as migration 0036).
+CATEGORY_OF = {
+    "badminton": "sports",
+    "futsal": "sports",
+    "basketball": "sports",
+    "volleyball": "sports",
+    "pickleball": "sports",
+    "table-tennis": "sports",
+    "football": "sports",
+    "board-games": "tabletop-games",
+    "mahjong": "tabletop-games",
+    "hiking": "outdoor-adventure",
+    "running": "fitness-wellness",
+    "karaoke": "music-performance",
+}
+# Kinds in the pilot categories (Sports, Tabletop Games) are most of the demo.
 WEIGHTS = {
     "badminton": 9,
     "futsal": 8,
@@ -380,7 +394,6 @@ def reset(session: Session) -> int:
         ),
         # A demo venue kept because another activity still uses it must not block the users.
         ("UPDATE venues SET created_by = NULL WHERE created_by = ANY(:ids)", users),
-        ("DELETE FROM user_roles WHERE user_id = ANY(:ids)", users),
         ("DELETE FROM user_interests WHERE user_id = ANY(:ids)", users),
         ("DELETE FROM users WHERE id = ANY(:ids)", users),
     ):
@@ -434,7 +447,7 @@ def seed(session: Session, *, today: date, rng: Random, join_as: str | None = No
     password = PasswordHash.recommended().hash(token_urlsafe(32))
     verified = datetime.now(UTC)
 
-    def add_user(username: str, name: str, area: str, roles: tuple[str, ...]) -> UUID:
+    def add_user(username: str, name: str, area: str) -> UUID:
         user_id = demo_user_id(username)
         session.add(
             User(
@@ -448,15 +461,13 @@ def seed(session: Session, *, today: date, rng: Random, join_as: str | None = No
             )
         )
         session.flush()
-        session.add_all(UserRole(user_id=user_id, role=role) for role in roles)
         summary.users += 1
         return user_id
 
-    # Hosts join activities too, so they hold `participant` like every registered user.
-    hosts = {area: add_user(u, n, area, ("organiser", "participant")) for u, n, area in HOSTS}
+    # One user type (ADR 0026): a host is only the creator of an activity.
+    hosts = {area: add_user(u, n, area) for u, n, area in HOSTS}
     players = [
-        add_user(_username(name), name, AREAS[i % len(AREAS)], ("participant",))
-        for i, name in enumerate(PLAYERS)
+        add_user(_username(name), name, AREAS[i % len(AREAS)]) for i, name in enumerate(PLAYERS)
     ]
 
     venues: list[tuple[UUID, str, tuple[str, ...]]] = []
@@ -489,7 +500,7 @@ def seed(session: Session, *, today: date, rng: Random, join_as: str | None = No
             plan = PLANS[code]
             hours = plan.weekend_hours if weekend else plan.hours
             places = [v for v in venues if code in v[2]]
-            if not hours or not places or code not in categories:
+            if not hours or not places or CATEGORY_OF[code] not in categories:
                 continue
             hour = rng.choice(hours)
             titles = [title for title in plan.titles if _fits(title, when, hour)]
@@ -506,7 +517,7 @@ def seed(session: Session, *, today: date, rng: Random, join_as: str | None = No
             activity = Activity(
                 id=uuid4(),
                 organiser_id=hosts[area],
-                category_id=categories[code],
+                category_id=categories[CATEGORY_OF[code]],
                 venue_id=venue_id,
                 title=rng.choice(titles),
                 description="",
@@ -515,8 +526,7 @@ def seed(session: Session, *, today: date, rng: Random, join_as: str | None = No
                 max_players=size,
                 waitlist_capacity=4,
                 fee_minor_units=rng.choice(plan.fees),
-                skill_min=plan.skill[0],
-                skill_max=plan.skill[1],
+                level=plan.level,
                 status="published",
             )
             session.add(activity)

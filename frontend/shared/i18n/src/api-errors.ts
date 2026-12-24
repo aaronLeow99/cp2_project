@@ -30,4 +30,7 @@ export const rsvpErrorKeys: Readonly<Record<string, TranslationKey>> = {
   RSVP_INVALID_TRANSITION: "errors:rsvp.changed",
   STALE_ACTIVITY_VERSION: "errors:rsvp.stale",
   PERMISSION_DENIED: "errors:rsvp.denied",
+  LEVEL_REQUIRED: "errors:rsvp.levelRequired",
+  LEVEL_NOT_ASKED: "errors:rsvp.levelNotAsked",
+  IDEMPOTENCY_CONFLICT: "errors:rsvp.retryChanged",
 };

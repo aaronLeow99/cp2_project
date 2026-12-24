@@ -1,6 +1,8 @@
 # ADR 0014: Recommendation candidate snapshots and offline attribution
 
-- Status: Accepted 2026-12-11 (owner).
+- Status: Accepted 2026-12-11 (owner). Superseded in part by ADR 0027 (2026-12-24): the home area
+  in the candidate rule and the request context, and decision 4's open question (there is no
+  randomised exposure).
 - Changes: `system_design.md` 3.3 -> 3.4 (applied in place: §5.3, §6.5, §11.2, §15.4),
   `web-roadmap.md` (T-W2.02, T-W3.02, T-W8.05).
 

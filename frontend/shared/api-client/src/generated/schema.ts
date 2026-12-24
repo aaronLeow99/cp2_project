@@ -779,6 +779,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rsvps/{rsvp_id}/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Level
+         * @description Change the caller's own level for an active RSVP before the activity starts. Only the
+         *     caller and the host see it (INV-29); nobody is notified.
+         */
+        put: operations["set_level_api_v1_rsvps__rsvp_id__level_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rsvps/{rsvp_id}/reminders": {
         parameters: {
             query?: never;
@@ -1013,26 +1034,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/users/{username}/badges": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Badges
-         * @description Earned attendance badges, subject to the owner's current profile visibility.
-         */
-        get: operations["get_badges_api_v1_users__username__badges_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/users/{username}/history": {
         parameters: {
             query?: never;
@@ -1062,7 +1063,7 @@ export interface paths {
         };
         /**
          * Get Stats
-         * @description 52-week heatmap and category mix from verified attendance; the show-up rate for the owner.
+         * @description 20-week heatmap and category mix from host-confirmed attendance; the owner's show-up rate.
          */
         get: operations["get_stats_api_v1_users__username__stats_get"];
         put?: never;
@@ -1212,22 +1213,18 @@ export interface components {
             fee_minor_units: number;
             /** Gear Items */
             gear_items?: components["schemas"]["GearItemInput"][];
+            /**
+             * Level
+             * @default all_levels
+             * @enum {string}
+             */
+            level: "all_levels" | "beginner" | "intermediate" | "advanced";
             /** Max Players */
             max_players: number;
             /** Min Players */
             min_players: number;
             /** Payment Note */
             payment_note?: string | null;
-            /**
-             * Skill Max
-             * @default 5
-             */
-            skill_max: number;
-            /**
-             * Skill Min
-             * @default 1
-             */
-            skill_min: number;
             /**
              * Starts At
              * Format: date-time
@@ -1269,14 +1266,12 @@ export interface components {
             ends_at?: string | null;
             /** Fee Minor Units */
             fee_minor_units?: number | null;
+            /** Level */
+            level?: ("all_levels" | "beginner" | "intermediate" | "advanced") | null;
             /** Max Players */
             max_players?: number | null;
             /** Min Players */
             min_players?: number | null;
-            /** Skill Max */
-            skill_max?: number | null;
-            /** Skill Min */
-            skill_min?: number | null;
             /** Starts At */
             starts_at?: string | null;
             /** Title */
@@ -1297,6 +1292,11 @@ export interface components {
         ActivityStatus: "draft" | "published" | "cancelled" | "completed";
         /** ActivityView */
         ActivityView: {
+            /**
+             * Asks Level
+             * @description The category's asks_level, so the page knows without the categories list whether joining, the waitlist and a level change ask the participant's level (ADR 0026).
+             */
+            asks_level: boolean;
             /** Cancellation Reason */
             cancellation_reason?: string | null;
             /** Cancelled At */
@@ -1333,6 +1333,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Level
+             * @default all_levels
+             * @enum {string}
+             */
+            level: "all_levels" | "beginner" | "intermediate" | "advanced";
             /** Max Players */
             max_players: number;
             /** Min Players */
@@ -1353,16 +1359,6 @@ export interface components {
             payment_note: string | null;
             /** Public Slug */
             public_slug: string;
-            /**
-             * Skill Max
-             * @default 5
-             */
-            skill_max: number;
-            /**
-             * Skill Min
-             * @default 1
-             */
-            skill_min: number;
             /**
              * Starts At
              * Format: date-time
@@ -1396,6 +1392,8 @@ export interface components {
             /** Actions */
             actions: components["schemas"]["ViewerAction"][];
             join_blocked: components["schemas"]["JoinBlocked"] | null;
+            /** Last Level */
+            last_level?: ("beginner" | "intermediate" | "advanced") | null;
             role: components["schemas"]["ViewerRole"];
             rsvp: components["schemas"]["ViewerRsvp"] | null;
         };
@@ -1505,10 +1503,13 @@ export interface components {
          * @description `name` is the English fallback; clients show the i18n name for `code`.
          */
         CategoryView: {
+            /**
+             * Asks Level
+             * @description Whether a participant gives their own level when joining or entering the waitlist (ADR 0026). It never changes the activity's own level.
+             */
+            asks_level: boolean;
             /** Code */
             code: string;
-            /** Cover Color Key */
-            cover_color_key: string;
             /** Icon */
             icon: string;
             /**
@@ -1520,8 +1521,6 @@ export interface components {
             is_outdoor: boolean;
             /** Is Pilot */
             is_pilot: boolean;
-            /** Is Team Based */
-            is_team_based: boolean;
             /** Name */
             name: string;
             /** Sort Order */
@@ -1636,16 +1635,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-        };
-        /**
-         * EarnedBadge
-         * @description A badge as a notice or a profile names it.
-         */
-        EarnedBadge: {
-            /** Badge Code */
-            badge_code: string;
-            /** Category Id */
-            category_id: string | null;
         };
         /**
          * EffectiveCategoryPrefs
@@ -1816,8 +1805,6 @@ export interface components {
              * Format: uuid
              */
             category_id: string;
-            /** Self Skill */
-            self_skill: number;
         };
         /** InviteCreate */
         InviteCreate: {
@@ -1883,7 +1870,7 @@ export interface components {
          * @description Why a visitor cannot join. A time clash is not predicted; the join answer reports it.
          * @enum {string}
          */
-        JoinBlocked: "email_not_verified" | "level" | "full" | "started" | "cancelled" | "invite_required";
+        JoinBlocked: "email_not_verified" | "full" | "started" | "cancelled" | "invite_required";
         /**
          * JoinRequest
          * @description `version` is the activity's. `source` and `impression_id` are optional (additive): an
@@ -1895,6 +1882,8 @@ export interface components {
             impression_id?: string | null;
             /** Invite Token */
             invite_token?: string | null;
+            /** Level */
+            level?: ("beginner" | "intermediate" | "advanced") | null;
             source?: components["schemas"]["JoinSource"] | null;
             /** Version */
             version: number;
@@ -1905,6 +1894,17 @@ export interface components {
          * @enum {string}
          */
         JoinSource: "for_you" | "explore" | "search" | "share_link" | "other";
+        /**
+         * LevelChange
+         * @description A participant's new level for their RSVP, until the activity starts (ADR 0026).
+         */
+        LevelChange: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "beginner" | "intermediate" | "advanced";
+        };
         /** Liveness */
         Liveness: {
             /**
@@ -2010,22 +2010,11 @@ export interface components {
             title: string;
         };
         /**
-         * NotificationBadge
-         * @description The badge a `badge_awarded` row is about.
-         */
-        NotificationBadge: {
-            /** Category Id */
-            category_id: string | null;
-            /** Code */
-            code: string;
-        };
-        /**
          * NotificationItem
          * @description One in-app notification. The client writes the text from `kind` (rows store no text).
          */
         NotificationItem: {
             activity: components["schemas"]["NotificationActivity"];
-            badge?: components["schemas"]["NotificationBadge"] | null;
             /**
              * Created At
              * Format: date-time
@@ -2101,6 +2090,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Level */
+            level?: ("beginner" | "intermediate" | "advanced") | null;
             /** Offer Expires At */
             offer_expires_at: string | null;
             /**
@@ -2178,15 +2169,8 @@ export interface components {
             id: string;
             /** Interests */
             interests: components["schemas"]["Interest"][];
-            /** Roles */
-            roles: components["schemas"]["Role"][];
             /** Username */
             username: string | null;
-        };
-        /** ProfileBadges */
-        ProfileBadges: {
-            /** Items */
-            items: components["schemas"]["EarnedBadge"][];
         };
         /** ProfilePatch */
         ProfilePatch: {
@@ -2392,11 +2376,6 @@ export interface components {
             /** Offsets */
             offsets: (30 | 60 | 180)[];
         };
-        /**
-         * Role
-         * @enum {string}
-         */
-        Role: "participant" | "organiser" | "researcher" | "admin";
         /** RosterEntry */
         RosterEntry: {
             /**
@@ -2416,6 +2395,8 @@ export interface components {
              * @default false
              */
             is_organiser: boolean;
+            /** Level */
+            level?: ("beginner" | "intermediate" | "advanced") | null;
             /** Offer Expires At */
             offer_expires_at: string | null;
             /**
@@ -2456,6 +2437,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Level */
+            level?: ("beginner" | "intermediate" | "advanced") | null;
             /** Offer Expires At */
             offer_expires_at: string | null;
             /**
@@ -2522,8 +2505,6 @@ export interface components {
             category_icon: string;
             /** Category Name */
             category_name: string;
-            /** Cover Color Key */
-            cover_color_key: string;
             /** Currency */
             currency: string;
             /**
@@ -2717,6 +2698,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Level */
+            level?: ("beginner" | "intermediate" | "advanced") | null;
             /** Offer Expires At */
             offer_expires_at: string | null;
             /** Position */
@@ -6404,6 +6387,86 @@ export interface operations {
             };
         };
     };
+    set_level_api_v1_rsvps__rsvp_id__level_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rsvp_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LevelChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RsvpView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     set_reminders_api_v1_rsvps__rsvp_id__reminders_put: {
         parameters: {
             query?: never;
@@ -7437,64 +7500,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileView"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Unprocessable Content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    get_badges_api_v1_users__username__badges_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                username: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProfileBadges"];
                 };
             };
             /** @description Unauthorized */

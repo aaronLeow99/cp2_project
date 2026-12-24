@@ -5,7 +5,6 @@ import {
   CircleCheck,
   Hourglass,
   MapPin,
-  Medal,
   TimerOff,
   UserMinus,
   type LucideIcon,
@@ -24,7 +23,6 @@ const ICONS: Record<string, LucideIcon> = {
   t24_standard: CalendarClock,
   t2_standard: CalendarClock,
   user_reminder: CalendarClock,
-  badge_awarded: Medal,
 };
 
 export function kindIcon(kind: string): LucideIcon {

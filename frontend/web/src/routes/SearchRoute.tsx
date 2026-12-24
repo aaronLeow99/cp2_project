@@ -101,7 +101,7 @@ export function SearchRoute() {
     );
   else
     body = (
-      <p className="rounded-xl border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
+      <p className="rounded-lg border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
         {search.state === "short"
           ? t("explore:search.tooShort", { count: SEARCH_MIN })
           : search.state === "long"

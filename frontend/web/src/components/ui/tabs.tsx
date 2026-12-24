@@ -40,7 +40,7 @@ export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrim
   return (
     <TabsPrimitive.List
       ref={ref}
-      className={cn("inline-flex items-center gap-1 rounded-md bg-surface-muted p-1", className)}
+      className={cn("inline-flex items-center gap-1 rounded-sm bg-surface-muted p-1", className)}
       {...props}
     />
   );
@@ -50,7 +50,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "inline-flex h-9 items-center justify-center rounded-sm px-3 text-sm font-medium text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-surface data-[state=active]:text-text data-[state=active]:shadow-control",
+        "inline-flex h-9 items-center justify-center rounded-xs px-3 text-sm font-medium text-text-muted transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-surface data-[state=active]:text-text data-[state=active]:shadow-control",
         className,
       )}
       {...props}

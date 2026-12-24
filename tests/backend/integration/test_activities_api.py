@@ -18,7 +18,7 @@ from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 
 pytestmark = [
     pytest.mark.integration,
@@ -28,7 +28,7 @@ pytestmark = [
     ),
 ]
 PATH = "/api/v1/activities"
-FUTSAL = "498d10d3-df01-4dec-a2bc-2c181696f57c"
+SPORTS = "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"
 START = datetime(2040, 1, 7, 10, tzinfo=UTC)
 END = START + timedelta(hours=1)
 
@@ -49,7 +49,7 @@ def actors() -> Iterator[Actors]:
     user_ids = [uuid4() for _ in range(3)]
     venue_name = f"Activity test {uuid4()}"
     with Session(get_engine()) as session, session.begin():
-        for user_id, role in zip(user_ids, ("organiser", "organiser", "participant"), strict=True):
+        for user_id in user_ids:
             session.add(
                 User(
                     id=user_id,
@@ -59,8 +59,7 @@ def actors() -> Iterator[Actors]:
                     email_verified_at=datetime.now(UTC),  # as backfilled by migration 0012
                 )
             )
-            session.flush()
-            session.add(UserRole(user_id=user_id, role=role))
+        session.flush()
     app.dependency_overrides[get_signing_key] = lambda: key
     headers = [
         {"Authorization": f"Bearer {issue_access_token(user_id, key, datetime.now(UTC))}"}
@@ -112,7 +111,7 @@ def actors() -> Iterator[Actors]:
 
 def _draft(actor: Actors, longitude: float = 101.68) -> dict[str, object]:
     return {
-        "category_id": FUTSAL,
+        "category_id": SPORTS,
         "title": "Evening futsal",
         "starts_at": START.isoformat(),
         "ends_at": END.isoformat(),
@@ -350,7 +349,7 @@ def test_discovery_filters_half_open_time_and_distance_and_pages_by_id(
         assert client.post(path, headers=actors.owner, json={"version": 1}).status_code == 200
 
     params: dict[str, str | int | float] = {
-        "category_id": FUTSAL,
+        "category_id": SPORTS,
         "from_at": START.isoformat(),
         "until_at": END.isoformat(),
         "latitude": 3.13,
@@ -445,11 +444,15 @@ def _publish(
 
 
 def _join(actors: Actors, headers: dict[str, str], activity_id: object) -> ApiResponse:
-    version = actors.client.get(f"{PATH}/{activity_id}", headers=headers).json()["version"]
+    activity = actors.client.get(f"{PATH}/{activity_id}", headers=headers).json()
+    body: dict[str, object] = {"version": activity["version"]}
+    # Sports asks a participant for a level; the host's own level is not asked (T-W8.04).
+    if activity["viewer"]["role"] != "host":
+        body["level"] = "beginner"
     response: ApiResponse = actors.client.post(
         f"{PATH}/{activity_id}/rsvps",
         headers={**headers, "Idempotency-Key": token_urlsafe(12)},
-        json={"version": version},
+        json=body,
     )
     return response
 

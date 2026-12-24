@@ -38,8 +38,7 @@ function valuesFor(activity: Activity): CreateValues {
     min_players: activity.min_players,
     max_players: activity.max_players,
     waitlist: activity.waitlist_capacity,
-    skill_min: activity.skill_min ?? 1,
-    skill_max: activity.skill_max ?? 5,
+    level: activity.level,
     paid: activity.fee_minor_units > 0,
     fee: String(activity.fee_minor_units / 100),
     payment_note: activity.payment_note ?? "",
@@ -79,8 +78,7 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         min_players: values.min_players,
         max_players: values.max_players,
         waitlist_capacity: values.waitlist,
-        skill_min: values.skill_min,
-        skill_max: values.skill_max,
+        level: values.level,
         fee_minor_units: feeMinorUnits(values),
       };
       const patch: ActivityPatch = { version: base.version };
@@ -95,8 +93,7 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         "max_players",
         "waitlist_capacity",
         "fee_minor_units",
-        "skill_min",
-        "skill_max",
+        "level",
       ] as const) {
         const before = key === "venue_id" ? base.venue.id : base[key];
         if (body[key] !== before && !(key === "description" && !body.description && !before)) {
@@ -161,7 +158,7 @@ export function ActivityEditor({ account, activity }: { account: string; activit
       {stale && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4"
         >
           <p className="text-sm">{t("activity:manage.stale")}</p>
           <Button type="button" variant="outline" onClick={reconcile}>

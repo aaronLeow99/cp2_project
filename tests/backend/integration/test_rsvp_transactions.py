@@ -37,7 +37,7 @@ from gatherx.modules.notifications.models import Notification
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp import repository, service
 from gatherx.modules.rsvp.models import Rsvp, RsvpStatusHistory
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 from gatherx.outbox import service as outbox_service
 from gatherx.outbox.repository import Queue
 from gatherx.realtime import router as websocket_router
@@ -118,7 +118,10 @@ def schedule(monkeypatch: pytest.MonkeyPatch) -> Iterator[Schedule]:
                 ).one(),
                 location="SRID=4326;POINT(0 0)",
             )
-            category = session.scalars(select(Category).where(Category.code == "futsal")).one()
+            # Seats, not levels: a category that asks for no level (levels: test_rsvp_levels.py).
+            category = session.scalars(
+                select(Category).where(Category.code == "social-meetups")
+            ).one()
             session.add(venue)
             for user in users:
                 session.add(
@@ -131,10 +134,6 @@ def schedule(monkeypatch: pytest.MonkeyPatch) -> Iterator[Schedule]:
                     )
                 )
             session.flush()
-            for index, user in enumerate(users):
-                session.add(
-                    UserRole(user_id=user, role="organiser" if index == 0 else "participant")
-                )
             for activity_id in ids:
                 session.add(
                     Activity(
@@ -149,8 +148,6 @@ def schedule(monkeypatch: pytest.MonkeyPatch) -> Iterator[Schedule]:
                         max_players=1,
                         waitlist_capacity=2,
                         fee_minor_units=0,
-                        skill_min=1,
-                        skill_max=5,
                         time_range=Range(NOW + timedelta(hours=4), NOW + timedelta(hours=5)),
                     )
                 )
@@ -492,11 +489,7 @@ def test_websocket_handshake_and_rsvp_privacy(
                 assert delivered["event_type"] == kind
                 assert delivered["event_version"] == 1
 
-    # A legacy organiser account still has access through a live offer on someone else's activity.
-    schedule.conn.execute(
-        text("UPDATE user_roles SET role = 'organiser' WHERE user_id = :id"),
-        {"id": schedule.users[2]},
-    )
+    # A live offer on someone else's activity gives access, whoever else the account hosts for.
     # Do not run expiry. An offer remains in the allocation state but loses access at its deadline.
     headers = schedule.headers(2)
     with schedule.client.websocket_connect(path, headers=headers) as socket:
@@ -918,10 +911,7 @@ def test_personal_rsvps_and_roster_respect_scope_and_cursor(schedule: Schedule) 
     assert all(
         row["display_name"] == "RSVP fixture" and "email" not in row for row in first["items"]
     )
-    schedule.conn.execute(
-        text("INSERT INTO user_roles (user_id, role) VALUES (:id, 'organiser')"),
-        {"id": schedule.users[2]},
-    )
+    # Hosting is per activity: a member is not the host of this one.
     assert schedule.client.get(path, headers=schedule.headers(2)).status_code == 403
 
 
@@ -2006,18 +1996,16 @@ def test_invite_same_account_rejoin_and_past_access(schedule: Schedule) -> None:
 
 
 @pytest.mark.parametrize(
-    ("role", "visibility", "status", "code"),
+    ("signed_in", "visibility", "status", "code"),
     [
-        (None, "public", 401, "AUTH_REQUIRED"),
-        ("participant", "public", 403, "PERMISSION_DENIED"),
-        ("admin", "unlisted", 403, "PERMISSION_DENIED"),
-        ("researcher", "unlisted", 403, "PERMISSION_DENIED"),
-        ("admin", "invite_only", 404, "ACTIVITY_NOT_FOUND"),
-        ("researcher", "invite_only", 404, "ACTIVITY_NOT_FOUND"),
+        (False, "public", 401, "AUTH_REQUIRED"),
+        (True, "public", 403, "PERMISSION_DENIED"),
+        (True, "unlisted", 403, "PERMISSION_DENIED"),
+        (True, "invite_only", 404, "ACTIVITY_NOT_FOUND"),
     ],
 )
 def test_w3_host_routes_require_ownership_and_hide_inaccessible_activities(
-    schedule: Schedule, role: str | None, visibility: str, status: int, code: str
+    schedule: Schedule, signed_in: bool, visibility: str, status: int, code: str
 ) -> None:
     activity_id = schedule.activities[0]
     root = f"/api/v1/activities/{activity_id}"
@@ -2034,10 +2022,8 @@ def test_w3_host_routes_require_ownership_and_hide_inaccessible_activities(
         text("UPDATE activities SET visibility = :visibility WHERE id = :id"),
         {"id": activity_id, "visibility": visibility},
     )
-    if role in ("admin", "researcher"):
-        schedule.conn.execute(insert(UserRole).values(user_id=schedule.users[3], role=role))
-    headers = schedule.headers(3) if role is not None else {}
-    if role is not None:
+    headers = schedule.headers(3) if signed_in else {}
+    if signed_in:
         read = schedule.client.get(root, headers=headers)
         assert read.status_code == (404 if visibility == "invite_only" else 200)
     operations = [
@@ -2092,7 +2078,7 @@ def test_w3_host_routes_require_ownership_and_hide_inaccessible_activities(
     ]
 
 
-def test_w3_foreign_rsvp_actions_hide_live_offer_from_host_and_admin(schedule: Schedule) -> None:
+def test_w3_foreign_rsvp_actions_hide_live_offer_from_host_and_others(schedule: Schedule) -> None:
     first = schedule.join(1, "confirmed")
     waiting = schedule.join(2, "waiting")
     cancelled = schedule.client.post(
@@ -2101,7 +2087,6 @@ def test_w3_foreign_rsvp_actions_hide_live_offer_from_host_and_admin(schedule: S
         json={"version": first.version},
     )
     assert cancelled.status_code == 200
-    schedule.conn.execute(insert(UserRole).values(user_id=schedule.users[3], role="admin"))
     for action in ("accept", "cancel"):
         for actor in (0, 3):
             headers = schedule.headers(actor, f"foreign-{action}")
@@ -2527,8 +2512,11 @@ def test_chat_cancel_notice_preserves_only_current_seats(
         assert session.scalar(notice) is None
 
 
-def _chat_notices(schedule: Schedule, monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
-    """Post the queued chat notices as the worker would; each call stamps them `Clock.current`."""
+def _chat_notices(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch, *, restamp: bool = True
+) -> Callable[[], int]:
+    """Post the queued chat notices as the worker would. Each call stamps the queued events
+    `Clock.current` first, unless `restamp` is off (the test then sets the event time itself)."""
     monkeypatch.setattr(outbox_service, "get_engine", lambda: schedule.conn)
     monkeypatch.setattr(worker, "get_engine", lambda: schedule.conn)
     monkeypatch.setattr(
@@ -2540,13 +2528,14 @@ def _chat_notices(schedule: Schedule, monkeypatch: pytest.MonkeyPatch) -> Callab
     )
 
     def drain() -> int:
-        schedule.conn.execute(
-            text(
-                "UPDATE outbox_events SET created_at = :now "
-                "WHERE event_type = 'chat.system_message' AND status = 'pending'"
-            ),
-            {"now": Clock.current},
-        )
+        if restamp:
+            schedule.conn.execute(
+                text(
+                    "UPDATE outbox_events SET created_at = :now "
+                    "WHERE event_type = 'chat.system_message' AND status = 'pending'"
+                ),
+                {"now": Clock.current},
+            )
         return worker.drain_outbox()
 
     return drain
@@ -2562,6 +2551,90 @@ def _chat_timeline(schedule: Schedule, actor: int = 0) -> list[tuple[object, ...
 def _unread(schedule: Schedule, actor: int) -> int:
     rooms = schedule.client.get("/api/v1/chats", headers=schedule.headers(actor)).json()["items"]
     return int(rooms[0]["unread_count"])
+
+
+@pytest.mark.parametrize("change", ["time_changed", "venue_changed", "level_changed"])
+def test_a_late_notice_takes_its_posting_time_last_and_unread(
+    chat_schedule: Schedule, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """ADR 0020 amendment (2026-12-23): the event comes first, another member then posts and the
+    member reads through it, and only then does the worker post the notice. It is last, unread
+    and shown after the read marker; posting the same event again adds nothing and keeps its
+    time."""
+    s = chat_schedule
+    drain = _chat_notices(s, monkeypatch, restamp=False)
+    root = _chat_root(s)
+    owner = s.headers(0)
+    s.join(1, "member")
+    if change == "time_changed":
+        start, end = NOW + timedelta(hours=6), NOW + timedelta(hours=7)
+        fields: dict[str, object] = {"starts_at": start.isoformat(), "ends_at": end.isoformat()}
+    elif change == "venue_changed":
+        other_venue = s.conn.scalar(
+            text("""
+            INSERT INTO venues (id, name, address, area_id, created_by, location)
+            SELECT gen_random_uuid(), 'Late venue', 'Late address', v.area_id, :owner, v.location
+            FROM venues v JOIN activities a ON a.venue_id = v.id WHERE a.id = :activity
+            RETURNING id
+        """),
+            {"owner": s.users[0], "activity": s.activities[0]},
+        )
+        fields = {"venue_id": str(other_venue)}
+    else:
+        fields = {"level": "advanced"}
+    event_time = NOW + timedelta(minutes=1)
+    Clock.current = event_time
+    version = s.client.get(root, headers=owner).json()["version"]
+    patched = s.client.patch(root, headers=owner, json={"version": version, **fields})
+    assert patched.status_code == 200, patched.text
+    s.conn.execute(
+        text(
+            "UPDATE outbox_events SET created_at = :at "
+            "WHERE event_type = 'chat.system_message' AND status = 'pending' "
+            "AND aggregate_id = :activity"
+        ),
+        {"at": event_time, "activity": s.activities[0]},
+    )
+    # The host posts, and the member reads through that message, before the worker runs.
+    Clock.current = NOW + timedelta(minutes=2)
+    posted = _chat_send(s, 0, "See you all").json()
+    read = s.client.post(
+        root + "/chat/read", headers=s.headers(1), json={"message_id": posted["id"]}
+    )
+    assert read.status_code == 204
+    assert _unread(s, 1) == 0
+    late = NOW + timedelta(minutes=5)
+    Clock.current = late
+    assert drain() == 1
+
+    items = s.client.get(root + "/messages", headers=s.headers(1)).json()["items"]
+    assert [(m["kind"], m["system_code"]) for m in items] == [("text", None), ("system", change)]
+    assert datetime.fromisoformat(items[-1]["created_at"]) == late
+    assert _unread(s, 1) == 1
+    # What the page asks for after its read marker (realtime catch-up) includes the notice.
+    after = s.client.get(
+        root + "/messages", headers=s.headers(1), params={"after": posted["id"]}
+    ).json()["items"]
+    assert [m["system_code"] for m in after] == [change]
+    # The chat list previews the notice.
+    room = s.client.get("/api/v1/chats", headers=s.headers(1)).json()["items"][0]
+    assert room["last_message"]["system_code"] == change
+
+    # The same event again, later: no second notice, and the time does not move.
+    (key,) = s.conn.execute(
+        text(
+            "SELECT idempotency_key FROM outbox_events "
+            "WHERE event_type = 'chat.system_message' AND aggregate_id = :activity"
+        ),
+        {"activity": s.activities[0]},
+    ).scalars()
+    Clock.current = NOW + timedelta(minutes=9)
+    with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
+        chat_service.compose_notice(session, key, s.activities[0], change, None, "again")
+    items = s.client.get(root + "/messages", headers=s.headers(1)).json()["items"]
+    assert [m["system_code"] for m in items] == [None, change]
+    assert datetime.fromisoformat(items[-1]["created_at"]) == late
+    assert _unread(s, 1) == 1
 
 
 def test_chat_time_and_venue_notices_are_idempotent_and_unread(
@@ -2629,7 +2702,7 @@ def test_chat_time_and_venue_notices_are_idempotent_and_unread(
     assert len(keys) == 2
     with Session(bind=s.conn, join_transaction_mode="create_savepoint") as session:
         chat_service.compose_notice(
-            session, keys[0], s.activities[0], "venue_changed", None, Clock.current, "again"
+            session, keys[0], s.activities[0], "venue_changed", None, "again"
         )
     assert len(_chat_timeline(s)) == 2
     assert (
@@ -3739,3 +3812,128 @@ def test_user_reminder_choices_start_from_defaults_and_follow_the_schedule(
     assert response.status_code == 200 and choices() == []
     assert all(status == "cancelled" for status, _ in jobs().values())
     assert _reminder_rows(schedule, booking.id)[f"{booking.id}:t2_standard:2"][0] == "pending"
+
+
+# PR 3 (ADR 0026): the account checks that used to sit inside the role lookup stay the same.
+# A deactivated account gets the same 401 AUTH_REQUIRED at every RSVP entry, before and after.
+
+
+def _deactivate(schedule: Schedule, actor: int) -> None:
+    schedule.conn.execute(
+        text("UPDATE users SET account_status = 'disabled' WHERE id = :id"),
+        {"id": schedule.users[actor]},
+    )
+
+
+def _assert_refused(response: ClientResponse) -> None:
+    assert response.status_code == 401, response.text
+    error = response.json()["error"]
+    assert error.pop("request_id") == response.headers["X-Request-ID"]
+    assert error == {"code": "AUTH_REQUIRED", "message": "Authentication failed"}
+
+
+def _rows_of(schedule: Schedule, actor: int) -> tuple[int, int]:
+    user = {"u": schedule.users[actor]}
+    return (
+        schedule.conn.scalar(text("SELECT count(*) FROM rsvps WHERE user_id = :u"), user),
+        schedule.conn.scalar(
+            text("SELECT count(*) FROM rsvp_request_receipts WHERE user_id = :u"), user
+        ),
+    )
+
+
+def test_a_deactivated_account_cannot_join_or_enter_the_waitlist(schedule: Schedule) -> None:
+    schedule.join(1, "seat")  # activity 0 is now full, so a join there enters the waitlist
+    _deactivate(schedule, 2)
+    for activity in (1, 0):  # an open seat, then the waitlist
+        refused = schedule.client.post(
+            f"/api/v1/activities/{schedule.activities[activity]}/rsvps",
+            headers=schedule.headers(2, f"inactive-{activity}"),
+            json={"version": 1},
+        )
+        _assert_refused(refused)
+    assert _rows_of(schedule, 2) == (0, 0)
+
+
+def test_an_unverified_email_cannot_join_or_enter_the_waitlist(schedule: Schedule) -> None:
+    schedule.join(1, "seat")
+    schedule.conn.execute(
+        text("UPDATE users SET email_verified_at = NULL WHERE id = :id"),
+        {"id": schedule.users[2]},
+    )
+    for activity in (1, 0):  # an open seat, then the waitlist
+        denied = schedule.client.post(
+            f"/api/v1/activities/{schedule.activities[activity]}/rsvps",
+            headers=schedule.headers(2, f"unverified-{activity}"),
+            json={"version": 1},
+        )
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["error"]["code"] == "EMAIL_NOT_VERIFIED"
+    assert _rows_of(schedule, 2) == (0, 0)
+
+
+def test_a_deactivated_account_cannot_leave_or_change_its_rsvps(schedule: Schedule) -> None:
+    booked = schedule.join(1, "seat")
+    _deactivate(schedule, 1)
+    rsvp = f"/api/v1/rsvps/{booked.id}"
+    headers = schedule.headers(1)
+    _assert_refused(schedule.client.put(f"{rsvp}/reminders", headers=headers, json={"offsets": []}))
+    _assert_refused(
+        schedule.client.post(f"{rsvp}/cancel", headers=headers, json={"version": booked.version})
+    )
+    _assert_refused(schedule.client.get("/api/v1/users/me/rsvps", headers=headers))
+    seat = schedule.conn.execute(select(Rsvp.status, Rsvp.version).where(Rsvp.id == booked.id))
+    assert seat.one() == ("confirmed", booked.version)
+
+
+def test_promotion_skips_a_deactivated_account_which_cannot_accept_either(
+    schedule: Schedule,
+) -> None:
+    seat = schedule.join(1, "seat")
+    first = schedule.join(2, "first")
+    second = schedule.join(3, "second")
+    assert (first.status, second.status) == ("waitlisted", "waitlisted")
+    _deactivate(schedule, 2)
+    left = schedule.client.post(
+        f"/api/v1/rsvps/{seat.id}/cancel",
+        headers=schedule.headers(1),
+        json={"version": seat.version},
+    )
+    assert left.status_code == 200, left.text
+
+    def state(rsvp_id: UUID) -> tuple[str, int]:
+        row = schedule.conn.execute(
+            select(Rsvp.status, Rsvp.version).where(Rsvp.id == rsvp_id)
+        ).one()
+        return row.status, row.version
+
+    assert state(first.id) == ("waitlisted", first.version)  # skipped, not offered
+    status, version = state(second.id)
+    assert status == "offered"
+    _deactivate(schedule, 3)
+    refused = schedule.client.post(
+        f"/api/v1/rsvps/{second.id}/accept",
+        headers=schedule.headers(3, "accept"),
+        json={"version": version},
+    )
+    _assert_refused(refused)
+    assert state(second.id) == ("offered", version)
+
+
+def test_websocket_refuses_a_deactivated_member_and_host(
+    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(websocket_router, "get_engine", lambda: schedule.conn)
+    monkeypatch.setattr(websocket_router, "get_signing_key", lambda: schedule.secret)
+    path = f"/ws/activities/{schedule.activities[0]}"
+    schedule.join(1, "seat")
+    for actor in (1, 0):  # a member with a seat, then the host
+        with schedule.client.websocket_connect(path, headers=schedule.headers(actor)):
+            pass  # allowed while active
+        _deactivate(schedule, actor)
+        with (
+            pytest.raises(WebSocketDisconnect) as denied,
+            schedule.client.websocket_connect(path, headers=schedule.headers(actor)),
+        ):
+            pytest.fail("A deactivated account must not open the activity socket")
+        assert denied.value.code == 1008

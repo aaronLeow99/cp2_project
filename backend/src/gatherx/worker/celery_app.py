@@ -3,8 +3,6 @@ from importlib import import_module
 from gatherx.core.config import get_settings
 from gatherx.integrations.task_queue import EMAIL_DISPATCH, EMAIL_QUEUE
 from gatherx.worker.dispatch import (
-    drain_badge_notices,
-    drain_badges,
     drain_email,
     drain_notifications,
     drain_outbox,
@@ -45,8 +43,6 @@ app.conf.update(
         "dispatch-scheduled": {"task": "gatherx.scheduled.dispatch", "schedule": 60.0},
         "dispatch-push": {"task": "gatherx.push.dispatch", "schedule": 60.0},
         "dispatch-notifications": {"task": "gatherx.notifications.dispatch", "schedule": 30.0},
-        "dispatch-badges": {"task": "gatherx.badges.dispatch", "schedule": 30.0},
-        "dispatch-badge-notices": {"task": "gatherx.badges.notices", "schedule": 30.0},
         "check-push-receipts": {"task": "gatherx.push.receipts", "schedule": 900.0},
     },
 )
@@ -57,5 +53,3 @@ app.task(name="gatherx.scheduled.dispatch")(drain_scheduled)
 app.task(name="gatherx.push.dispatch")(drain_push)
 app.task(name="gatherx.notifications.dispatch")(drain_notifications)
 app.task(name="gatherx.push.receipts")(drain_receipts)
-app.task(name="gatherx.badges.dispatch")(drain_badges)
-app.task(name="gatherx.badges.notices")(drain_badge_notices)

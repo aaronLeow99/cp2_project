@@ -67,13 +67,6 @@ def test_every_rule_has_a_channel_and_every_email_kind_a_template() -> None:
     assert RULES["rsvp_confirmed"].stale_check == "confirmed"
 
 
-def test_a_badge_notice_is_in_app_only_and_not_critical() -> None:
-    rule = RULES["badge_awarded"]
-    assert rule.channels == {"in_app"}
-    assert not rule.critical
-    assert not rule.email_optional
-
-
 @pytest.mark.parametrize(
     ("status", "reason", "kind"),
     [

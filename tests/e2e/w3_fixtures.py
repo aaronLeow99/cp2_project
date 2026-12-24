@@ -10,7 +10,6 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from email import message_from_bytes, policy
 from email.message import EmailMessage
-from runpy import run_path
 from typing import Any, Self
 from unittest import mock
 from uuid import uuid4
@@ -24,14 +23,14 @@ from sqlalchemy.orm import Session
 from gatherx.core.config import get_settings
 from gatherx.core.database import get_engine
 from gatherx.modules.activities.models import Activity, Category
-from gatherx.modules.badges.models import BadgeAttendance, UserBadge
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
 from gatherx.modules.notifications.models import Notification
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp import service as rsvp_service
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserInterest, UserRole
+from gatherx.modules.users.models import User, UserInterest
 from gatherx.outbox import service as outbox_service
+from gatherx.outbox.repository import Queue, _due, _implemented
 from gatherx.worker import dispatch as worker
 from gatherx.worker.dispatch import drain_email, drain_outbox
 
@@ -46,13 +45,7 @@ MAX_OUTBOX_PASSES = 10
 
 
 def drain_outbox_fully() -> int:
-    total = 0
-    for _ in range(MAX_OUTBOX_PASSES):
-        processed = drain_outbox()
-        total += processed
-        if processed == 0:
-            break
-    return total
+    return drain_fully(drain_outbox, Queue.OUTBOX)
 
 
 @contextmanager
@@ -89,14 +82,88 @@ def clock(instant: datetime | None) -> Iterator[None]:
         yield
 
 
-def drain_fully(step: Callable[[], int]) -> int:
+def _rows(queue: Queue, kind: str | None, at: datetime) -> tuple[int, list[str], list[str]]:
+    """How many rows `step` would still claim at `at`, the rows that failed or wait to retry, and
+    the rows another process still holds.
+
+    The same conditions as `claim_next` and `recover_expired`, read from the database, so a call
+    whose consumer failed (and so handled 0 rows) is not mistaken for an idle queue. A
+    `processing` row whose lease has expired is due: the next call takes it back. One whose lease
+    still runs belongs to another process (a worker on this database, or a call that died).
+    """
+    column = "event_type" if queue == Queue.OUTBOX else "kind"
+    scope = _implemented(queue, kind)
+    with get_engine().connect() as conn:
+        due = conn.execute(
+            text(
+                f"SELECT count(*) FROM {queue} WHERE {scope} AND ("
+                f"(status IN ('pending', 'retry_pending') AND {_due(queue)} <= :now)"
+                " OR (status = 'processing' AND locked_until <= :now))"
+            ),
+            {"now": at, "kind": kind},
+        ).scalar_one()
+        broken = conn.execute(
+            text(
+                f"SELECT {column}, id, status, last_error FROM {queue}"
+                f" WHERE status IN ('retry_pending', 'failed') AND {scope} ORDER BY {column}, id"
+            ),
+            {"kind": kind},
+        ).all()
+        held = conn.execute(
+            text(
+                f"SELECT {column}, id, locked_until FROM {queue} WHERE status = 'processing'"
+                f" AND locked_until > :now AND {scope} ORDER BY {column}, id"
+            ),
+            {"now": at, "kind": kind},
+        ).all()
+    # Event type, row id, status, the error class and the lease only: no payload, so no personal
+    # data.
+    return (
+        int(due),
+        [f"{name} {row_id} {status} ({error})" for name, row_id, status, error in broken],
+        [
+            f"{name} {row_id} processing (lease until {until:%Y-%m-%d %H:%M:%S%z})"
+            for name, row_id, until in held
+        ],
+    )
+
+
+def drain_fully(
+    step: Callable[[], int], queue: Queue, kind: str | None = None, at: datetime | None = None
+) -> int:
+    """Call `step` until no row it handles is due; fail on a failed or retrying row, and on a row
+    still processing when nothing else is due.
+
+    `step` returns the rows it handled successfully, so 0 also follows a call whose consumer
+    failed; the database says whether the queue is really idle (as `drain_until_idle` in
+    tests/backend/conftest.py). Past the limit, fail rather than stop early.
+    """
     total = 0
     for _ in range(MAX_OUTBOX_PASSES):
-        processed = step()
-        total += processed
-        if processed == 0:
-            break
-    return total
+        total += step()
+        due, broken, held = _rows(queue, kind, at or datetime.now(UTC))
+        if broken:
+            raise SystemExit(f"{queue} rows failed or wait to retry: " + "; ".join(broken))
+        if due == 0:
+            if held:
+                raise SystemExit(f"{queue} rows still processing: " + "; ".join(held))
+            return total
+    raise SystemExit(
+        f"{due} {queue} rows still due after {MAX_OUTBOX_PASSES} dispatch calls ({total} handled):"
+        " a consumer keeps adding work, or the journey database holds more than expected."
+    )
+
+
+def outbox_counts(session: Session, kinds: list[str]) -> dict[str, int]:
+    """How many outbox events of each kind the journey database holds, published or not."""
+    rows = session.execute(
+        text(
+            "SELECT event_type, count(*) FROM outbox_events WHERE event_type = ANY(:kinds)"
+            " GROUP BY event_type"
+        ),
+        {"kinds": kinds},
+    ).tuples()
+    return {kind: 0 for kind in kinds} | {kind: int(count) for kind, count in rows}
 
 
 def inspect(session: Session, slug: str) -> dict[str, Any]:
@@ -217,7 +284,7 @@ def mailbox(recipient: str) -> list[dict[str, Any]]:
 
 
 def seed(session: Session, run: str, password: str) -> dict[str, str]:
-    category = session.scalars(select(Category.id).where(Category.code == "futsal")).one()
+    category = session.scalars(select(Category.id).where(Category.code == "sports")).one()
     area = session.scalars(select(Region.id).where(Region.code == "my-sgr-petaling-jaya")).one()
     password_hash = PasswordHash.recommended().hash(password)
     for actor, name in (
@@ -238,8 +305,7 @@ def seed(session: Session, run: str, password: str) -> dict[str, str]:
             )
         )
         session.flush()
-        session.add(UserRole(user_id=user_id, role="participant"))
-        session.add(UserInterest(user_id=user_id, category_id=category, self_skill=3))
+        session.add(UserInterest(user_id=user_id, category_id=category))
     return {"categoryId": str(category), "areaId": str(area)}
 
 
@@ -324,67 +390,6 @@ def finish_w6(
     }
 
 
-def badge_state(session: Session, slug: str) -> dict[str, Any]:
-    activity = session.scalars(select(Activity).where(Activity.public_slug == slug)).one()
-    assert activity.title.startswith("W6 ")
-    rows = session.execute(
-        text("""
-            SELECT event_type, published_at IS NOT NULL AS delivered,
-                   payload->>'revision' AS revision
-            FROM outbox_events
-            WHERE event_type IN ('attendance.verified', 'badge.awarded')
-              AND payload->>'activity_id' = :activity
-            ORDER BY event_type, (payload->>'revision')::integer
-            """),
-        {"activity": str(activity.id)},
-    )
-    return {
-        "events": [dict(row) for row in rows.mappings()],
-        "ledger": [
-            {
-                "rsvp": str(seat.rsvp_id),
-                "user": str(seat.user_id),
-                "category": str(seat.category_id),
-                "revision": seat.revision,
-                "at": seat.verified_at.isoformat(),
-            }
-            for seat in session.scalars(
-                select(BadgeAttendance)
-                .where(BadgeAttendance.activity_id == activity.id)
-                .order_by(BadgeAttendance.rsvp_id)
-            )
-        ],
-        "awards": [
-            {
-                "id": str(award.id),
-                "user": str(award.user_id),
-                "code": award.badge_code,
-                "at": award.awarded_at.isoformat(),
-            }
-            for award in session.scalars(
-                select(UserBadge)
-                .where(UserBadge.source_activity_id == activity.id)
-                .order_by(UserBadge.id)
-            )
-        ],
-        "notices": [
-            {
-                "user": str(notice.user_id),
-                "channel": notice.channel,
-                "badge": str(notice.badge_id),
-            }
-            for notice in session.scalars(
-                select(Notification)
-                .where(
-                    Notification.activity_id == activity.id,
-                    Notification.kind == "badge_awarded",
-                )
-                .order_by(Notification.id)
-            )
-        ],
-    }
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     subcommands = parser.add_subparsers(dest="command", required=True)
@@ -395,14 +400,11 @@ def main() -> None:
     finish_command.add_argument("checked_in_email")
     subcommands.add_parser("drain-email")
     subcommands.add_parser("drain-outbox")
-    subcommands.add_parser("drain-badges")
     past = subcommands.add_parser("w6-finish")
     past.add_argument("slug")
     past.add_argument("--days", type=int, default=0)
     past.add_argument("--label", choices=("attended", "no_show", "unknown"))
     past.add_argument("--visibility", choices=("public", "unlisted", "invite_only"))
-    subcommands.add_parser("w6-badges").add_argument("slug")
-    subcommands.add_parser("w6-backfill")
     for name in ("drain-scheduled", "drain-notifications"):
         timed = subcommands.add_parser(name)
         timed.add_argument("--at", help="act as if it were this UTC time (ISO 8601)")
@@ -410,6 +412,8 @@ def main() -> None:
     inspect_command.add_argument("slug")
     mail_command = subcommands.add_parser("mail")
     mail_command.add_argument("recipient")
+    events_command = subcommands.add_parser("events")
+    events_command.add_argument("kinds", nargs="+")
     args = parser.parse_args()
 
     loopback = {"127.0.0.1", "localhost", "::1"}
@@ -417,24 +421,8 @@ def main() -> None:
     url = make_url(settings.database_url)
     if url.host not in loopback or not (url.database or "").startswith(DISPOSABLE_DATABASES):
         parser.error("Use a disposable loopback database named gatherx_w[3456]_exit_*.")
-    if (args.command.startswith("w6-") or args.command == "drain-badges") and not (
-        url.database or ""
-    ).startswith("gatherx_w6_exit_"):
+    if args.command.startswith("w6-") and not (url.database or "").startswith("gatherx_w6_exit_"):
         parser.error("Use a disposable gatherx_w6_exit_* database for the W6 fixtures.")
-    if args.command == "w6-backfill":
-        # Execute the real CLI after validating the database in this process.
-        run_path("backend/scripts/backfill_badges.py")["main"]([])
-        return
-    if args.command == "drain-badges":
-        print(
-            json.dumps(
-                {
-                    "verified": drain_fully(worker.drain_badges),
-                    "awarded": drain_fully(worker.drain_badge_notices),
-                }
-            )
-        )
-        return
     if args.command == "drain-email":
         if settings.smtp_host not in loopback:
             parser.error("Use the local Mailpit SMTP capture server.")
@@ -451,11 +439,17 @@ def main() -> None:
             parser.error("--at needs a time zone, for example 2027-01-02T00:00:00+00:00")
         if args.command == "drain-notifications" and settings.smtp_host not in loopback:
             parser.error("Use the local Mailpit SMTP capture server.")
-        step = worker.drain_scheduled if args.command == "drain-scheduled" else None
         with clock(instant):
             # The scheduler claims reminder tasks; the email notifications are sent from the
             # outbox through the real SMTP adapter, to Mailpit. Both read `worker.dispatch`.
-            print(drain_fully(step or worker.drain_notifications))
+            if args.command == "drain-scheduled":
+                print(drain_fully(worker.drain_scheduled, Queue.SCHEDULED, at=instant))
+            else:
+                print(
+                    drain_fully(
+                        worker.drain_notifications, Queue.OUTBOX, "notification.deliver", instant
+                    )
+                )
         return
     if args.command == "mail":
         if (
@@ -470,10 +464,10 @@ def main() -> None:
     with Session(get_engine()) as session, session.begin():
         if args.command == "inspect":
             print(json.dumps(inspect(session, args.slug)))
+        elif args.command == "events":
+            print(json.dumps(outbox_counts(session, args.kinds)))
         elif args.command == "w6-finish":
             print(json.dumps(finish_w6(session, args.slug, args.days, args.label, args.visibility)))
-        elif args.command == "w6-badges":
-            print(json.dumps(badge_state(session, args.slug)))
         elif args.command == "seed":
             print(json.dumps(seed(session, args.run, os.environ["GATHERX_W3_TEST_PASSWORD"])))
         else:

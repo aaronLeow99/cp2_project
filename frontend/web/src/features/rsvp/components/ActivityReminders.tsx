@@ -11,7 +11,7 @@ export function ActivityReminders({ activityId, rsvpId }: { activityId: string; 
   return (
     <details
       onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="rounded-xl border border-border bg-surface px-3"
+      className="rounded-lg border border-border bg-surface px-3"
     >
       <summary className="min-h-11 cursor-pointer content-center font-semibold">
         {t("notifications:reminders.title")}

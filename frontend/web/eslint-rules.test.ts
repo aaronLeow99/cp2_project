@@ -65,6 +65,57 @@ describe("web guardrails fire", () => {
     );
   });
 
+  it.each([
+    [
+      "ui -> query",
+      "src/components/ui/button.tsx",
+      'import { useQuery } from "@tanstack/react-query";',
+    ],
+    [
+      "ui -> common",
+      "src/components/ui/card.tsx",
+      'import { ActivityCard } from "../common/ActivityCard";',
+    ],
+    [
+      "ui -> feature api",
+      "src/components/ui/card.tsx",
+      'import { x } from "../../features/chat/api";',
+    ],
+    ["ui -> router", "src/components/ui/card.tsx", 'import { Link } from "react-router";'],
+    ["common -> lib/api", "src/components/common/Chip.tsx", 'import { api } from "../../lib/api";'],
+    [
+      "common -> query",
+      "src/components/common/Chip.tsx",
+      'import { useMutation } from "@tanstack/react-query";',
+    ],
+    [
+      "common -> navigate",
+      "src/components/common/Chip.tsx",
+      'import { useNavigate } from "react-router";',
+    ],
+    [
+      "common -> route",
+      "src/components/common/Chip.tsx",
+      'import { Home } from "../../routes/Home";',
+    ],
+  ])("bans %s in the UI layers (ui-spec section 1.1)", async (_name, filePath, code) => {
+    await expectBanned(
+      filePath,
+      `${code}\nexport {};`,
+      "@typescript-eslint/no-restricted-imports",
+      "ui-spec layer rules",
+    );
+  });
+
+  it("allows type imports, cn, i18n and plain links in the UI layers", async () => {
+    const ui =
+      'import { cn } from "../../lib/cn";\nimport type { Schemas } from "../../lib/api";\nexport const c = cn("a");\nexport type S = Schemas;';
+    expect(await problems("src/components/ui/card.tsx", ui)).toEqual([]);
+    const common =
+      'import { Link } from "react-router";\nimport type { Schemas } from "../../lib/api";\nexport { Link };\nexport type S = Schemas;';
+    expect(await problems("src/components/common/Chip.tsx", common)).toEqual([]);
+  });
+
   it("bans dangerouslySetInnerHTML", async () => {
     const code = "export const A = () => <p dangerouslySetInnerHTML={{ __html: 'x' }} />;";
     await expectBanned(COMPONENT, code, "no-restricted-syntax", "INV-22");

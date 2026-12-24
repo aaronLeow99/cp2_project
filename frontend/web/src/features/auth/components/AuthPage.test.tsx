@@ -16,7 +16,6 @@ const profile = {
   email: "ada@example.com",
   email_verified: true,
   display_name: "Ada",
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -25,14 +24,14 @@ const unauthenticated = { error: { code: "AUTH_REQUIRED", message: "Sign in." } 
 
 /** Catalogue order with pilots spread out, as GET /categories might return them. */
 const CATALOGUE = [
-  ["mahjong", false],
-  ["futsal", true],
-  ["basketball", false],
-  ["badminton", true],
-  ["volleyball", false],
-  ["board-games", true],
-  ["hiking", false],
-  ["running", false],
+  ["video-games", false],
+  ["fitness-wellness", true],
+  ["music-performance", false],
+  ["sports", true],
+  ["arts-crafts", false],
+  ["tabletop-games", true],
+  ["outdoor-adventure", false],
+  ["food-drink", false],
   ["new-sport", false],
 ] as const;
 const categories = CATALOGUE.map(([code, isPilot], index) => ({
@@ -40,10 +39,9 @@ const categories = CATALOGUE.map(([code, isPilot], index) => ({
   code,
   name: code === "new-sport" ? "New sport" : code,
   icon: "circle",
-  cover_color_key: "slate",
   is_pilot: isPilot,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: index,
 }));
 
@@ -144,12 +142,12 @@ describe("AuthPage", () => {
     const list = await screen.findByRole("list", { name: "Activity types" });
     const chips = within(list).getAllByRole("listitem");
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      "Futsal",
-      "Badminton",
-      "Board games",
-      "Mahjong",
-      "Basketball",
-      "Volleyball",
+      "Fitness & Wellness",
+      "Sports",
+      "Tabletop Games",
+      "Video Games",
+      "Music & Performance",
+      "Arts & Crafts",
     ]);
   });
 

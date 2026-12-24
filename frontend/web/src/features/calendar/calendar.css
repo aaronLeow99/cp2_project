@@ -4,11 +4,11 @@
   --fc-classic-event: var(--primary);
   --fc-classic-event-contrast: var(--primary-fg);
   --fc-classic-background-event: var(--success);
-  --fc-classic-highlight: var(--primary-soft);
-  --fc-classic-today: var(--primary-soft);
+  --fc-classic-highlight: var(--glass-fill-selected);
+  --fc-classic-today: var(--glass-fill-selected);
   --fc-classic-now: var(--text);
   --fc-classic-background: var(--surface);
-  --fc-classic-faint: var(--glass-fill);
+  --fc-classic-faint: var(--surface-muted);
   --fc-classic-muted: var(--surface-muted);
   --fc-classic-strong: var(--glass-fill-strong);
   --fc-classic-foreground: var(--text);
@@ -16,10 +16,10 @@
   --fc-classic-muted-foreground: var(--text-muted);
   --fc-classic-border: var(--border);
   --fc-classic-strong-border: var(--input);
-  --fc-classic-view-radius: var(--radius-lg);
-  --fc-classic-popover-radius: var(--radius-lg);
-  --fc-classic-popover-shadow: var(--shadow-float);
-  --fc-classic-event-radius: var(--radius-sm);
+  --fc-classic-view-radius: var(--radius-md);
+  --fc-classic-popover-radius: var(--radius-md);
+  --fc-classic-popover-shadow: var(--shadow-overlay);
+  --fc-classic-event-radius: var(--radius-xs);
   --fc-classic-event-padding: 0.25rem;
   --fc-classic-slot-header-font-size: 0.75rem;
 }

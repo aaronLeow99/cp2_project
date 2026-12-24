@@ -65,6 +65,9 @@ export type Venue = Schemas["VenueSuggestion"];
 export type Activity = Schemas["ActivityView"];
 export type Seed = { categoryId: string; areaId: string };
 
+/** Each run's activities get their own titles, so a database used before does not show two alike. */
+const RUN = `${Date.now().toString(36)}${process.pid.toString(36)}`;
+
 export function makeVenue(page: Page, areaId: string, name: string) {
   return post<Venue>(page, "/venues", { area_id: areaId, name, address: "18 Jalan " + name });
 }
@@ -80,7 +83,7 @@ export async function publish(
   const starts = Date.now() + days * 86_400_000;
   const draft = await post<Activity>(host, "/activities", {
     category_id: seed.categoryId,
-    title,
+    title: `${title} ${RUN}`,
     starts_at: new Date(starts).toISOString(),
     ends_at: new Date(starts + 3_600_000).toISOString(),
     venue_id: venue.id,
@@ -98,6 +101,7 @@ export async function publish(
 export async function join(page: Page, item: Activity) {
   const seat = await post<Schemas["RsvpView"]>(page, `/activities/${item.id}/rsvps`, {
     version: item.version,
+    level: "beginner", // Sports asks a level (PR 6)
   });
   expect(seat.status).toBe("confirmed");
 }
@@ -108,15 +112,6 @@ export function finish(item: Activity, ...options: string[]) {
     item.public_slug,
     ...options,
   ]);
-}
-
-export function state(item: Activity) {
-  return fixtureData<{
-    events: { event_type: string; delivered: boolean; revision: string | null }[];
-    awards: { id: string; user: string; code: string; at: string }[];
-    ledger: { rsvp: string; user: string; category: string; revision: number; at: string }[];
-    notices: { user: string; channel: string; badge: string }[];
-  }>(["w6-badges", item.public_slug]);
 }
 
 /** Observe the actual socket upgrade before sending an event to the open page. */

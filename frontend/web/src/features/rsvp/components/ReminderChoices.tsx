@@ -22,7 +22,7 @@ export function ReminderChoices({
   const hintId = useId();
   return (
     <fieldset
-      className="min-w-0 rounded-xl border border-border bg-surface px-3 pb-2"
+      className="min-w-0 rounded-lg border border-border bg-surface px-3 pb-2"
       aria-describedby={hintId}
       disabled={disabled}
     >
@@ -32,7 +32,7 @@ export function ReminderChoices({
       </p>
       <div className="flex flex-wrap gap-x-4">
         {OFFSETS.map((offset) => (
-          <label key={offset} className="flex min-h-11 items-center gap-2 rounded-md">
+          <label key={offset} className="flex min-h-11 items-center gap-2 rounded-sm">
             <input
               type="checkbox"
               className="size-4 shrink-0 accent-text focus-visible:outline-2 focus-visible:outline-ring"

@@ -68,9 +68,7 @@ describe("create schema", () => {
     expect(issues({ ...VALID, waitlist: 51 })).toEqual({
       waitlist: "activity:create.waitlistLimit",
     });
-    expect(issues({ ...VALID, skill_min: 4, skill_max: 2 })).toEqual({
-      skill_max: "activity:create.levelLimit",
-    });
+    expect(issues({ ...VALID, level: "expert" as never })).toHaveProperty("level");
   });
 
   it("takes a paid fee of RM 1 to 500 with up to two decimals", () => {

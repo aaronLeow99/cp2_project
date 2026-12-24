@@ -1,6 +1,5 @@
 {
   "title": "通知",
-  "badgeEarned": "获得徽章：{{badge}}。",
   "unreadSummary": "{{count}} 条未读",
   "caughtUp": "已全部查看",
   "markAll": "全部标为已读",
@@ -35,7 +34,6 @@
     "rsvp_expired": "你在「{{title}}」保留的名额已过期。",
     "t24_standard": "「{{title}}」大约一天后开始。",
     "t2_standard": "「{{title}}」大约 2 小时后开始。",
-    "badge_awarded": "你获得了一枚出席徽章。",
     "other": "关于「{{title}}」的更新。",
     "user_reminder": "你为“{{title}}”设置的提醒"
   },

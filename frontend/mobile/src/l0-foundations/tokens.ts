@@ -1,5 +1,5 @@
 // Design tokens for the Android app (A1.01): the light and dark values of the web's
-// frontend/web/src/styles/tokens.css (D-14, Refined Mono). tests/mobile/tokens.test.mjs parses that
+// frontend/web/src/styles/tokens.css (D-32, ui-spec 3.1). tests/mobile/tokens.test.mjs parses that
 // file and fails when a value here drifts from it. Glass blur is not used on Android yet.
 import type { ColorScheme } from "../lib/preferences";
 
@@ -42,70 +42,43 @@ export const cssNames: Record<keyof Palette, string> = {
 
 export const palettes: Record<ColorScheme, Palette> = {
   light: {
-    bg: "#f5f5f5",
+    bg: "#f4f4f2",
     surface: "#ffffff",
-    surfaceMuted: "#ececec",
-    border: "#d4d4d4",
-    input: "#767676",
-    text: "#111111",
-    textMuted: "#595959",
-    primary: "#111111",
+    surfaceMuted: "#e9e9e6",
+    border: "#cbcac6",
+    input: "#7f7d78",
+    text: "#0b0b0c",
+    textMuted: "#5a5955",
+    primary: "#0b0b0c",
     primaryFg: "#ffffff",
-    primarySoft: "#e8e8e8",
-    primaryHover: "#333333",
-    success: "#166534",
-    warning: "#92400e",
-    danger: "#b91c1c",
-    dangerHover: "#991b1b",
+    primarySoft: "#e9e9e6",
+    primaryHover: "#1f1f1f",
+    success: "#2e6b12",
+    warning: "#a03c00",
+    danger: "#b3263a",
+    dangerHover: "#a52335",
   },
   dark: {
-    bg: "#0a0a0a",
-    surface: "#171717",
-    surfaceMuted: "#222222",
-    border: "#383838",
-    input: "#8a8a8a",
-    text: "#f2f2f2",
-    textMuted: "#a3a3a3",
-    primary: "#f2f2f2",
-    primaryFg: "#111111",
-    primarySoft: "#2a2a2a",
-    primaryHover: "#cfcfcf",
-    success: "#4ade80",
-    warning: "#fbbf24",
-    danger: "#f87171",
-    dangerHover: "#fca5a5",
+    bg: "#000000",
+    surface: "#0d0d0e",
+    surfaceMuted: "#19191b",
+    border: "#343437",
+    input: "#74726d",
+    text: "#f5f3ee",
+    textMuted: "#a9a7a2",
+    primary: "#f5f3ee",
+    primaryFg: "#000000",
+    primarySoft: "#19191b",
+    primaryHover: "#e1e0db",
+    success: "#8fd96f",
+    warning: "#ff9a5c",
+    danger: "#ff8a8a",
+    dangerHover: "#ff9393",
   },
 };
 
-/** Category cover tints, keyed by `categories.cover_color_key` (the web's `--cover-*` tokens). */
-export const coverKeys = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"] as const;
-export type CoverKey = (typeof coverKeys)[number];
-export type Cover = { bg: string; fg: string };
-export const covers: Record<ColorScheme, Record<CoverKey, Cover>> = {
-  light: {
-    orange: { bg: "#f0e4d8", fg: "#52392a" },
-    green: { bg: "#dfe8dc", fg: "#34482f" },
-    violet: { bg: "#e6e1ef", fg: "#443a5e" },
-    teal: { bg: "#d9e8e6", fg: "#2a4745" },
-    slate: { bg: "#e4e6e9", fg: "#363c45" },
-    rose: { bg: "#f0dfe1", fg: "#5a3640" },
-    blue: { bg: "#dde6f0", fg: "#2e4562" },
-    amber: { bg: "#efe8d2", fg: "#54461f" },
-  },
-  dark: {
-    orange: { bg: "#33291f", fg: "#e8d5c0" },
-    green: { bg: "#222e22", fg: "#c8dcc8" },
-    violet: { bg: "#2b2638", fg: "#d8d0ea" },
-    teal: { bg: "#1f3030", fg: "#c2deda" },
-    slate: { bg: "#2a2c30", fg: "#d4d8de" },
-    rose: { bg: "#35242a", fg: "#ebd0d6" },
-    blue: { bg: "#202c3c", fg: "#c6d8ee" },
-    amber: { bg: "#332d1b", fg: "#e8dcb4" },
-  },
-};
-
-/** Corner radii in dp, from --radius-sm to --radius-2xl. */
-export const radius = { sm: 8, md: 12, lg: 16, xl: 24, xxl: 28 } as const;
+/** Corner radii in dp, from --radius-xs to --radius-xl (ui-spec 3.4). */
+export const radius = { xs: 8, sm: 12, md: 16, lg: 20, xl: 28 } as const;
 
 /** Spacing steps in dp (a 4 dp grid). */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

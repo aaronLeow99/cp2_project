@@ -1,4 +1,4 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -76,6 +76,27 @@ def list_categories(session: Session) -> list[Category]:
             .where(Category.is_active.is_(True))
             .order_by(Category.sort_order, Category.code)
         )
+    )
+
+
+def activity_categories(session: Session, activity_ids: Iterable[UUID]) -> dict[UUID, UUID]:
+    ids = list(activity_ids)
+    if not ids:
+        return {}
+    rows = session.execute(select(Activity.id, Activity.category_id).where(Activity.id.in_(ids)))
+    return {activity_id: category_id for activity_id, category_id in rows.tuples()}
+
+
+def category_asks_level(session: Session, category_id: UUID) -> bool:
+    return bool(session.scalar(select(Category.asks_level).where(Category.id == category_id)))
+
+
+def categories_asking_level(session: Session, category_ids: Iterable[UUID]) -> set[UUID]:
+    ids = set(category_ids)
+    if not ids:
+        return set()
+    return set(
+        session.scalars(select(Category.id).where(Category.id.in_(ids), Category.asks_level))
     )
 
 
@@ -333,7 +354,7 @@ def search_activities(
 
 def public_share_fields(
     session: Session, slug: str, now: datetime
-) -> tuple[UUID, str, str, Range[datetime], int, str, int, str, str, str, str, UUID] | None:
+) -> tuple[UUID, str, str, Range[datetime], int, str, int, str, str, str, UUID] | None:
     """Scalar fields for share previews, with a deliberately limited projection (INV-20)."""
     query = (
         select(
@@ -347,7 +368,6 @@ def public_share_fields(
             Category.code,
             Category.name,
             Category.icon,
-            Category.cover_color_key,
             Venue.area_id,
         )
         .join(Category, Activity.category_id == Category.id)

@@ -4,7 +4,6 @@
   "tabsLabel": "Bahagian profil",
   "groups": "Kumpulan",
   "history": "Sejarah",
-  "stats": "Statistik",
   "attendanceRate": {
     "title": "Kadar kehadiran",
     "insufficient": "Rekod tidak mencukupi"
@@ -22,15 +21,17 @@
     "zero": "0",
     "one": "1",
     "two": "2",
-    "threePlus": "3+",
+    "three": "3",
+    "fourPlus": "4+",
     "days": "Lihat kiraan harian",
     "date": "Tarikh",
     "attended": "Kehadiran",
     "dayCount": "{{date}} · {{count}} kehadiran",
     "radar": "Kehadiran mengikut kategori",
-    "allTime": "Kehadiran yang disahkan sepanjang masa",
-    "other": "Lain-lain",
-    "empty": "Tiada kehadiran yang disahkan untuk dipaparkan."
+    "allTime": "Kehadiran yang disahkan oleh hos sepanjang masa",
+    "note": "Hanya kehadiran yang disahkan oleh hos dikira.",
+    "empty": "Aktiviti anda akan dipaparkan di sini.",
+    "emptyOther": "Belum ada aktiviti untuk dipaparkan."
   },
   "edit": {
     "title": "Edit profil",

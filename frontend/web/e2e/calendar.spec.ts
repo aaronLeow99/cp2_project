@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
+import type { Profile } from "../src/lib/api";
 
 test.use({ timezoneId: "America/New_York" });
 
@@ -27,13 +28,14 @@ async function mockCalendar(page: Page, locale: Locale = "en") {
         id: viewer,
         email: "ada@example.com",
         email_verified: true,
+        bio: null,
+        home_point: null,
         username: "ada",
         display_name: "Ada Lim",
-        roles: ["participant"],
         interests: [],
         consents: [],
         home_area_id: "00000000-0000-4000-8000-000000000100",
-      },
+      } satisfies Profile,
     }),
   );
   await page.route("**/api/v1/users/me/settings", (route) =>

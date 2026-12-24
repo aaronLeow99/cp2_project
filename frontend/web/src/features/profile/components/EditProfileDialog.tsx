@@ -113,11 +113,11 @@ function ImageEditor({ kind, current }: { kind: ProfileImage; current?: string |
   }
 
   return (
-    <fieldset className="grid min-w-0 gap-2 rounded-lg border border-border p-3" disabled={busy}>
+    <fieldset className="grid min-w-0 gap-2 rounded-md border border-border p-3" disabled={busy}>
       <legend className="px-1 text-sm font-semibold">{label}</legend>
       {avatar && selection ? (
         <>
-          <div className="relative h-44 overflow-hidden rounded-lg bg-surface-muted sm:h-52">
+          <div className="relative h-44 overflow-hidden rounded-md bg-surface-muted sm:h-52">
             <Cropper
               key={selection.url}
               image={selection.url}
@@ -162,7 +162,7 @@ function ImageEditor({ kind, current }: { kind: ProfileImage; current?: string |
           className={
             avatar
               ? "size-14 rounded-full object-cover"
-              : "aspect-[3/1] max-h-24 w-full rounded-lg object-cover"
+              : "aspect-[3/1] max-h-24 w-full rounded-md object-cover"
           }
         />
       ) : null}

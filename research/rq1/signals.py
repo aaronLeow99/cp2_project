@@ -7,11 +7,9 @@ development and validation folds, before the test fold is evaluated.
 import math
 from dataclasses import asdict, dataclass
 
-from research.rq1.config import DISTANCE_SCALES_KM, SOCIAL_SATURATIONS, URGENCY_HOURS
-from research.rq1.replay import Evidence
-
-from gatherx.ml.recommend.ranker import Candidate
 from gatherx.ml.recommend.weighted import Signals
+from research.rq1.config import DISTANCE_SCALES_KM, SOCIAL_SATURATIONS, URGENCY_HOURS
+from research.rq1.replay import CandidateV1, Evidence
 
 PIN_WEIGHTS = {1: 1.0, 2: 0.7, 3: 0.4}
 
@@ -35,7 +33,7 @@ def grid() -> list[Rules]:
     ]
 
 
-def normalise(evidence: Evidence, candidate: Candidate, rules: Rules) -> Signals:
+def normalise(evidence: Evidence, candidate: CandidateV1, rules: Rules) -> Signals:
     pin = PIN_WEIGHTS.get(evidence.pin_position or 0, 0.0)
     interest = pin if evidence.history_share is None else 0.5 * pin + 0.5 * evidence.history_share
     skill = None

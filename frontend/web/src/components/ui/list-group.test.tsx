@@ -31,7 +31,7 @@ describe("ListGroup and ListRow", () => {
       </ListGroup>,
     );
     const list = screen.getByRole("list", { name: "Settings" });
-    expect(list).toHaveClass("glass", "rounded-2xl");
+    expect(list).toHaveClass("bg-surface", "rounded-lg");
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(2);
 

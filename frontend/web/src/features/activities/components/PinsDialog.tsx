@@ -115,8 +115,9 @@ function PinsForm({
     },
   });
   const [ids, selected] = useWatch({ control, name: ["pins", "interests"] });
-  const levels = new Map(selected.map(({ category_id, self_skill }) => [category_id, self_skill]));
-  const validPins = ids.filter((id) => levels.has(id));
+  // An interest is a category only: no level since ADR 0026 (PR 6).
+  const chosen = new Set(selected.map(({ category_id }) => category_id));
+  const validPins = ids.filter((id) => chosen.has(id));
   const [announcement, setAnnouncement] = useState("");
   const [failed, setFailed] = useState(false);
   const name = (category: Category) =>
@@ -126,13 +127,9 @@ function PinsForm({
 
   const toggle = (id: string) =>
     setValue("pins", ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
-  const setLevel = (id: string, level: number) =>
-    setValue(
-      "interests",
-      levels.has(id)
-        ? selected.map((item) => (item.category_id === id ? { ...item, self_skill: level } : item))
-        : [...selected, { category_id: id, self_skill: level }],
-    );
+  const add = (id: string) => {
+    if (!chosen.has(id)) setValue("interests", [...selected, { category_id: id }]);
+  };
   const remove = (id: string) => {
     setValue(
       "interests",
@@ -203,7 +200,7 @@ function PinsForm({
                 return (
                   <li
                     key={id}
-                    className="flex items-center gap-3 rounded-lg border border-border bg-surface py-1 pr-1 pl-3"
+                    className="flex items-center gap-3 rounded-md border border-border bg-surface py-1 pr-1 pl-3"
                   >
                     <span className="w-5 text-sm font-semibold text-text-muted tabular-nums">
                       {index + 1}
@@ -258,8 +255,8 @@ function PinsForm({
               {t("explore:pins.last")}
             </p>
           )}
-          {ids.some((id) => !levels.has(id)) && (
-            <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+          {ids.some((id) => !chosen.has(id)) && (
+            <p className="rounded-md border border-border bg-surface px-3 py-2 text-sm">
               {t("explore:pins.legacyHint")}
             </p>
           )}
@@ -267,15 +264,15 @@ function PinsForm({
             {categories.map((category) => {
               const { id } = category;
               const label = name(category);
-              const level = levels.get(id);
+              const interested = chosen.has(id);
               const checked = ids.includes(id);
               const lastPin =
-                checked && (ids.length === 1 || (level !== undefined && validPins.length === 1));
+                checked && (ids.length === 1 || (interested && validPins.length === 1));
               const lastInterest = selected.length === 1;
               return (
                 <div
                   key={id}
-                  className="grid gap-2 rounded-lg border border-border bg-surface px-3 py-2"
+                  className="grid gap-2 rounded-md border border-border bg-surface px-3 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
@@ -291,7 +288,7 @@ function PinsForm({
                         aria-label={t("explore:pins.pinName", { name: label })}
                         aria-describedby={lastPin ? lastId : pickId}
                         checked={checked}
-                        disabled={lastPin || (!checked && (full || level === undefined))}
+                        disabled={lastPin || (!checked && (full || !interested))}
                         onChange={() => toggle(id)}
                         className="size-4 accent-primary"
                       />
@@ -299,22 +296,18 @@ function PinsForm({
                     </label>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2">
-                    <select
-                      aria-label={t("explore:pins.levelFor", { name: label })}
-                      value={level ?? ""}
-                      onChange={(event) => setLevel(id, Number(event.target.value))}
-                      className="min-h-11 min-w-0 rounded-lg border border-border bg-surface px-2 text-sm text-text"
-                    >
-                      <option value="" disabled>
-                        {t(checked ? "explore:pins.needsLevel" : "explore:pins.chooseLevel")}
-                      </option>
-                      {[1, 2, 3, 4, 5].map((value) => (
-                        <option key={value} value={value}>
-                          {t("explore:pins.level", { level: value })}
-                        </option>
-                      ))}
-                    </select>
-                    {level !== undefined && (
+                    {!interested && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-label={t("explore:pins.addName", { name: label })}
+                        onClick={() => add(id)}
+                      >
+                        {t("explore:pins.add")}
+                      </Button>
+                    )}
+                    {interested && (
                       <Button
                         type="button"
                         variant="ghost"

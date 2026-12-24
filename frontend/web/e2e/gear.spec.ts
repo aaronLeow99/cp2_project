@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
+import type { Profile } from "../src/lib/api";
 
 const activityId = "00000000-0000-4000-8000-000000000711";
 const hostId = "00000000-0000-4000-8000-000000000712";
@@ -47,8 +48,7 @@ async function mockGear(page: Page) {
         home_point: null,
         interests: [],
         consents: [],
-        roles: ["participant"],
-      },
+      } satisfies Profile,
     }),
   );
   await page.route("**/api/v1/users/me/settings", (route) =>
@@ -69,13 +69,12 @@ async function mockGear(page: Page) {
         items: [
           {
             id: categoryId,
-            code: "badminton",
-            name: "Badminton",
-            icon: "feather",
-            cover_color_key: "green",
+            code: "sports",
+            name: "Sports",
+            icon: "trophy",
             is_pilot: true,
             is_outdoor: false,
-            is_team_based: false,
+            asks_level: true,
             sort_order: 0,
           },
         ],
@@ -102,8 +101,7 @@ async function mockGear(page: Page) {
         confirmed_count: 6,
         waitlist_capacity: 4,
         waitlist_count: 0,
-        skill_min: 1,
-        skill_max: 4,
+        level: "all_levels",
         fee_minor_units: 1200,
         currency: "MYR",
         payment_note: null,

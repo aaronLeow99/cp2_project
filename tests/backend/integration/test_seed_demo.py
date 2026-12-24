@@ -131,25 +131,21 @@ def test_seed_writes_realistic_rows_without_side_effects_and_reruns_cleanly(
     assert all(re.fullmatch(r"[0-9A-Za-z]{10}", row["public_slug"]) for row in rows)
     tomorrow = datetime(2026, 12, 12, tzinfo=UTC) - timedelta(hours=8)
     assert all(tomorrow <= row["starts"] < tomorrow + timedelta(days=22) for row in rows)
-    pilot = sum(row["code"] in {"badminton", "futsal", "board-games"} for row in rows)
-    assert pilot / len(rows) > 0.45
+    pilot = sum(row["code"] in {"sports", "tabletop-games"} for row in rows)
+    assert pilot / len(rows) > 0.6
+    assert {row["code"] for row in rows} <= {
+        "sports",
+        "tabletop-games",
+        "outdoor-adventure",
+        "fitness-wellness",
+        "music-performance",
+    }
     assert {row["fee_minor_units"] for row in rows} & {0}
     owner_bookings = conn.execute(
         text("SELECT count(*) FROM rsvps WHERE user_id = :id AND status = 'confirmed'"),
         {"id": owner},
     ).scalar_one()
     assert owner_bookings == 2
-    # Every demo account holds `participant`, hosts included (owner, 2026-12-17).
-    assert (
-        conn.execute(
-            text("""
-        SELECT count(*) FROM users u WHERE u.email LIKE :demo AND NOT EXISTS (
-            SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'participant')
-    """),
-            {"demo": f"%@{seed_demo.DEMO_DOMAIN}"},
-        ).scalar_one()
-        == 0
-    )
     # Each venue's creator is its activities' host (the 0018 rule); unused venues have none.
     assert (
         conn.execute(

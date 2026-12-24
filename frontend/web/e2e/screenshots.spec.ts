@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Review screenshots, not assertions on pixels. Skipped unless SCREENSHOTS=1:
@@ -15,30 +16,36 @@ const dir = path.join(import.meta.dirname, "..", "screenshots", commit);
 const WIDTHS = [375, 768, 1440];
 const SCHEMES = ["light", "dark"] as const;
 
-const profile = {
+const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
   email_verified: true,
+  bio: null,
+  home_area_id: null,
+  username: "ada",
   display_name: "Ada Lovelace",
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
 };
 
-const categories = ["futsal", "badminton", "board-games", "mahjong", "basketball", "hiking"].map(
-  (code, index) => ({
-    id: `00000000-0000-4000-8000-00000000001${index}`,
-    code,
-    name: code,
-    icon: "circle",
-    cover_color_key: "slate",
-    is_pilot: index < 3,
-    is_outdoor: false,
-    is_team_based: false,
-    sort_order: index,
-  }),
-);
+const categories = [
+  "fitness-wellness",
+  "sports",
+  "tabletop-games",
+  "video-games",
+  "music-performance",
+  "outdoor-adventure",
+].map((code, index) => ({
+  id: `00000000-0000-4000-8000-00000000001${index}`,
+  code,
+  name: code,
+  icon: "circle",
+  is_pilot: index < 3,
+  is_outdoor: false,
+  asks_level: true,
+  sort_order: index,
+}));
 
 async function setUp(
   page: Page,
@@ -202,8 +209,8 @@ for (const scheme of SCHEMES) {
           await page.getByLabel("State").selectOption("Selangor");
           await page.getByLabel("Area").selectOption("Petaling Jaya");
           for (const [name, level] of [
-            ["Futsal", "Intermediate"],
-            ["Board games", "Beginner"],
+            ["Fitness & Wellness", "Intermediate"],
+            ["Tabletop Games", "Beginner"],
           ]) {
             await page.getByRole("checkbox", { name }).check();
             await page

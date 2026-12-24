@@ -10,11 +10,12 @@ import { errorKey } from "../../../lib/errors";
 import { formatPrice } from "../../../lib/format";
 import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
 import { formatDateTime } from "../../../lib/time";
-import { phase, seatsLeft } from "../../activities/activity-facts";
+import { phase, seatsLeft, type RsvpLevel } from "../../activities/activity-facts";
 import type { Viewer } from "../../activities/hooks/useViewerRole";
 import type { JoinAttribution, RsvpView } from "../api";
 import { useRsvpAction, type RsvpAction } from "../hooks/useRsvpAction";
 import { ConfirmDialog, type Confirm } from "./ConfirmDialog";
+import { LevelDialog, type LevelDialogMode } from "./LevelDialog";
 
 type Activity = Schemas["ActivityView"];
 
@@ -27,6 +28,10 @@ type Activity = Schemas["ActivityView"];
  * A button shows only for an action the server listed in `viewer.actions`, so nothing here decides
  * a permission. Results are toasts (success role="status", error role="alert"); focus stays where
  * it is. Leaving a confirmed place and declining an offer ask first; leaving the waitlist does not.
+ *
+ * Where the category asks for a level (`asksLevel`), joining and the waitlist first ask the
+ * participant's own level (LevelDialog), and a member or someone waiting sees it with a way to
+ * change it until the start. The level never blocks anything (ADR 0026 decision 4).
  */
 export function RsvpPanel({
   activity,
@@ -36,29 +41,59 @@ export function RsvpPanel({
   inviteToken,
   onInviteJoined,
   offerCardShown = false,
+  asksLevel = false,
 }: {
   activity: Activity;
   viewer: Viewer;
   now: Date;
   attribution: JoinAttribution;
   inviteToken?: string;
-  onInviteJoined?: () => void;
+  /** Ends the invitation preview. False when its page is no longer open: then nothing is said. */
+  onInviteJoined?: () => boolean;
   /** The `?offer=1` card above has its own Accept: the bar leaves it out (Decline stays). */
   offerCardShown?: boolean;
+  /** The category asks a participant for their own level (the activity's `asks_level`). */
+  asksLevel?: boolean;
 }) {
   const { t, i18n } = useAppTranslation();
   const locale = matchLocale([i18n.language]);
-  const { mutation, refresh } = useRsvpAction(
+  // A join from an invitation that finds a place ends the preview, and the page then loads the
+  // detail: this panel may be replaced before the request's own callbacks run, so the join's
+  // message is said when the place is found, once.
+  const inviteReply = useRef<{ done: (rsvp: RsvpView) => TranslationKey; told: boolean } | null>(
+    null,
+  );
+  const {
+    mutation,
+    level: levelChange,
+    refresh,
+  } = useRsvpAction(
     activity,
     viewer.rsvp,
     attribution,
     undefined,
-    inviteToken,
+    inviteToken
+      ? {
+          token: inviteToken,
+          onPlace: (joined, refusal) => {
+            const open = onInviteJoined?.() ?? true;
+            const reply = inviteReply.current;
+            if (!reply || reply.told) return;
+            reply.told = true;
+            // The answer belongs to this activity: another one's page does not show it.
+            if (!open) return;
+            if (joined) notify("success", t(reply.done(joined)));
+            else notify("error", t(errorKey(refusal, "errors:rsvp.failed")));
+          },
+        }
+      : undefined,
   );
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [offerEnded, setOfferEnded] = useState(false);
   const [joining, setJoining] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const [levelMode, setLevelMode] = useState<LevelDialogMode | null>(null);
+  const levelRef = useRef<HTMLButtonElement>(null);
 
   const can = (action: Schemas["ViewerAction"]) => viewer.actions.includes(action);
   const busy = mutation.isPending;
@@ -69,21 +104,62 @@ export function RsvpPanel({
     if (!busy) setConfirm(kind);
   }
 
-  function run(action: RsvpAction, done: (rsvp: RsvpView) => TranslationKey) {
+  function run(
+    action: RsvpAction,
+    done: (rsvp: RsvpView) => TranslationKey,
+    level: RsvpLevel | null = null,
+  ) {
     if (mutation.isPending) return;
     setJoining(action !== "leave");
-    mutation.mutate(action, {
+    const reply = action === "join" && inviteToken ? { done, told: false } : null;
+    inviteReply.current = reply;
+    mutation.mutate(action === "join" ? { action, level } : action, {
       onSuccess: (rsvp) => {
-        notify("success", t(done(rsvp)));
+        if (!reply?.told) notify("success", t(done(rsvp)));
         if (action === "join") onInviteJoined?.();
       },
-      onError: (cause) => notify("error", t(errorKey(cause, "errors:rsvp.failed"))),
+      onError: (cause) => {
+        if (!reply?.told) notify("error", t(errorKey(cause, "errors:rsvp.failed")));
+      },
       onSettled: () => setJoining(false),
     });
   }
 
   const when = phase(activity, now);
   const role = viewer.role;
+  // The participant's own level, shown to them where the category asks; "Not set" for an RSVP
+  // from before levels. They may change it until the start.
+  const mine = viewer.rsvp?.level ?? null;
+  const levelLine =
+    asksLevel && viewer.rsvp && role.kind !== "host"
+      ? t("activity:bar.yourLevel", {
+          level: t(mine ? `common:levels.${mine}` : "common:levels.notSet"),
+        })
+      : null;
+  const changeLevel = levelLine !== null && when === "upcoming" && activity.status === "published";
+  const changeButton = changeLevel && (
+    <Button
+      ref={levelRef}
+      variant="outline"
+      aria-disabled={busy || levelChange.isPending || undefined}
+      onClick={() => !busy && setLevelMode("change")}
+    >
+      {t("activity:bar.changeLevel")}
+    </Button>
+  );
+  /** Join or the waitlist: ask the level first where the category asks for one. */
+  function startJoin(mode: "join" | "waitlist", done: (rsvp: RsvpView) => TranslationKey) {
+    if (busy) return;
+    if (asksLevel) setLevelMode(mode);
+    else run("join", done);
+  }
+  // What a join holds now: a retried join may find the viewer queued or already offered a spot.
+  const joined = (rsvp: RsvpView): TranslationKey =>
+    rsvp.status === "waitlisted"
+      ? "activity:bar.done.waitlisted"
+      : rsvp.status === "offered"
+        ? "activity:bar.done.offered"
+        : "activity:bar.done.joined";
   // The host's state stays in the page. Match the phone spacer to the bar as its text wraps.
   const floating = role.kind !== "host";
   const barRef = useRef<HTMLElement>(null);
@@ -132,17 +208,22 @@ export function RsvpPanel({
     title = t("activity:bar.host");
   } else if (role.kind === "member") {
     title = t("activity:bar.member");
-    if (can("leave"))
-      actions = (
-        <Button
-          ref={confirmRef}
-          variant="outline"
-          aria-disabled={busy || undefined}
-          onClick={() => ask("leave")}
-        >
-          {t("activity:bar.leave")}
-        </Button>
-      );
+    line = levelLine;
+    actions = (
+      <>
+        {changeButton}
+        {can("leave") && (
+          <Button
+            ref={confirmRef}
+            variant="outline"
+            aria-disabled={busy || undefined}
+            onClick={() => ask("leave")}
+          >
+            {t("activity:bar.leave")}
+          </Button>
+        )}
+      </>
+    );
   } else if (role.kind === "offered") {
     title = t("activity:bar.offered");
     const open = !offerEnded;
@@ -162,6 +243,7 @@ export function RsvpPanel({
             }}
           />
         )}
+        {levelLine && <span className="block">{levelLine}</span>}
       </>
     );
     if (open)
@@ -191,31 +273,31 @@ export function RsvpPanel({
   } else if (role.kind === "waitlisted") {
     const position = viewer.rsvp?.position;
     title = position ? t("activity:bar.waitlistedAt", { position }) : t("activity:bar.waitlisted");
-    if (can("leave"))
-      actions = (
-        <Button
-          variant="outline"
-          aria-busy={busy}
-          aria-disabled={busy || undefined}
-          onClick={() => run("leave", () => "activity:bar.done.leftWaitlist")}
-        >
-          {busy ? spinner(t("activity:bar.leaveWaitlist")) : t("activity:bar.leaveWaitlist")}
-        </Button>
-      );
+    line = levelLine;
+    actions = (
+      <>
+        {changeButton}
+        {can("leave") && (
+          <Button
+            variant="outline"
+            aria-busy={busy}
+            aria-disabled={busy || undefined}
+            onClick={() => run("leave", () => "activity:bar.done.leftWaitlist")}
+          >
+            {busy ? spinner(t("activity:bar.leaveWaitlist")) : t("activity:bar.leaveWaitlist")}
+          </Button>
+        )}
+      </>
+    );
   } else if (can("join")) {
     title = priceLine;
     line = t("activity:bar.spotsLeft", { count: seatsLeft(activity) });
     actions = (
       <Button
+        ref={levelRef}
         aria-busy={busy}
         aria-disabled={busy || undefined}
-        onClick={() =>
-          run("join", (rsvp) =>
-            rsvp.status === "waitlisted"
-              ? "activity:bar.done.waitlisted"
-              : "activity:bar.done.joined",
-          )
-        }
+        onClick={() => startJoin("join", joined)}
       >
         {joinLabel(t("activity:bar.join"))}
       </Button>
@@ -225,15 +307,10 @@ export function RsvpPanel({
     line = t("activity:bar.waitlistOpen");
     actions = (
       <Button
+        ref={levelRef}
         aria-busy={busy}
         aria-disabled={busy || undefined}
-        onClick={() =>
-          run("join", (rsvp) =>
-            rsvp.status === "confirmed"
-              ? "activity:bar.done.joined"
-              : "activity:bar.done.waitlisted",
-          )
-        }
+        onClick={() => startJoin("waitlist", joined)}
       >
         {joinLabel(t("activity:bar.joinWaitlist"))}
       </Button>
@@ -251,9 +328,6 @@ export function RsvpPanel({
             <Link to="/verify-email">{t("activity:bar.verifyLink")}</Link>
           </Button>
         );
-        break;
-      case "level":
-        title = t("activity:bar.level");
         break;
       case "full":
         title = t("activity:bar.full");
@@ -289,7 +363,7 @@ export function RsvpPanel({
         ref={barRef}
         aria-label={t("activity:bar.label")}
         className={cn(
-          "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl px-5 py-4",
+          "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg px-5 py-4",
           floating
             ? // Phone: a glass bar above the navigation bar. From 768 px: a solid bar in the page.
               "max-md:glass max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.5rem)] max-md:z-30 max-md:gap-x-2 max-md:px-3.5 max-md:py-3 max-md:shadow-float md:border md:border-border md:bg-surface-muted"
@@ -315,6 +389,29 @@ export function RsvpPanel({
           );
         }}
         returnFocus={() => confirmRef.current?.focus()}
+      />
+      <LevelDialog
+        mode={levelMode}
+        activityLevel={activity.level}
+        initial={levelMode === "change" ? (mine ?? viewer.lastLevel) : viewer.lastLevel}
+        busy={busy || levelChange.isPending}
+        onCancel={() => setLevelMode(null)}
+        onConfirm={(level) => {
+          if (levelMode === "change") {
+            levelChange.mutate(level, {
+              onSuccess: () => {
+                setLevelMode(null);
+                notify("success", t("activity:levelPicker.saved"));
+              },
+              onError: (cause) =>
+                notify("error", t(errorKey(cause, "activity:levelPicker.failed"))),
+            });
+            return;
+          }
+          setLevelMode(null);
+          run("join", joined, level);
+        }}
+        returnFocus={() => levelRef.current?.focus()}
       />
     </>
   );

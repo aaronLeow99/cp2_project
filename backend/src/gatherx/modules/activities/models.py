@@ -35,11 +35,11 @@ class Category(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(32), unique=True)
     name: Mapped[str] = mapped_column(String(100))
-    is_team_based: Mapped[bool] = mapped_column(Boolean)
     is_outdoor: Mapped[bool] = mapped_column(Boolean)
     is_pilot: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Whether a participant gives their own level when joining (ADR 0026, ui-spec 7.3).
+    asks_level: Mapped[bool] = mapped_column(Boolean, server_default="false")
     icon: Mapped[str] = mapped_column(String(32), server_default="circle")
-    cover_color_key: Mapped[str] = mapped_column(String(16), server_default="slate")
     sort_order: Mapped[int] = mapped_column(server_default="0")
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
 
@@ -66,7 +66,10 @@ class Activity(Base):
         CheckConstraint("max_players >= min_players", name="ck_activities_max_players"),
         CheckConstraint("waitlist_capacity >= 0", name="ck_activities_waitlist_capacity"),
         CheckConstraint("fee_minor_units >= 0", name="ck_activities_fee"),
-        CheckConstraint("skill_min <= skill_max", name="ck_activities_skill_range"),
+        CheckConstraint(
+            "level IN ('all_levels', 'beginner', 'intermediate', 'advanced')",
+            name="ck_activities_level",
+        ),
         CheckConstraint(
             "NOT isempty(time_range) AND NOT lower_inf(time_range) AND NOT upper_inf(time_range) "
             "AND isfinite(lower(time_range)) AND isfinite(upper(time_range)) "
@@ -121,8 +124,8 @@ class Activity(Base):
     waitlist_capacity: Mapped[int]
     fee_minor_units: Mapped[int]
     currency: Mapped[str] = mapped_column(CHAR(3), server_default="MYR")
-    skill_min: Mapped[int]
-    skill_max: Mapped[int]
+    # The host's level for the activity (ADR 0026 decision 4); never null.
+    level: Mapped[str] = mapped_column(String(16), server_default="all_levels")
     status: Mapped[str] = mapped_column(String(16), server_default="draft")
     version: Mapped[int] = mapped_column(server_default="1")
     # Bumped only when time_range or venue changes; keys reminder and finalisation tasks.

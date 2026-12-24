@@ -13,15 +13,7 @@
   },
   "interests": {
     "legend": "Aktiviti yang anda main",
-    "note": "Pilih 1 hingga 5, kemudian tahap anda bagi setiap satu.",
-    "level": "Tahap anda dalam {{name}}",
-    "levels": {
-      "1": "Pemula",
-      "2": "Santai",
-      "3": "Pertengahan",
-      "4": "Mahir",
-      "5": "Pakar"
-    }
+    "note": "Pilih 1 hingga 5."
   },
   "action": "Teruskan"
 }

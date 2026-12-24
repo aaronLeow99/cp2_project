@@ -11,8 +11,9 @@ page (the Azure pricing calculator for prices) before anything is created.
 ## 1. Scope and order
 
 1. A1 is done first, continuously: A1.01 to A1.08, with no W7 task in between (owner, 2026-12-21).
-2. The pre-deploy security tasks (section 7): the security part of T-W7.05 and T-W7.02's immediate
-   token revocation, each merged before deploy.
+2. The pre-deploy security tasks (section 7): the security part of T-W7.05, merged before deploy, and
+   a recheck of the immediate refusal (INV-30), which is built earlier with the account deletion
+   (D-40 step 4, amended 2026-12-24).
 3. **Deploy** (the deploy half of T-W8.06, brought forward; section 9): the files in section 2,
    the VM, domain, Cloudflare and mail (sections 3 to 6).
 4. Build the release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (A1.08's signing runbook,
@@ -21,7 +22,7 @@ page (the Azure pricing calculator for prices) before anything is created.
 6. The APK and the web address go to the testers (iPhone users can use only the web address).
 7. After the test: stop the VM and delete the resource group (section 10).
 
-T-W8.06's pilot items (consent dry run, frozen configs, badge catalogue freeze, end-of-study
+T-W8.06's pilot items (consent dry run, frozen configs, end-of-study
 deletion of research snapshots) stay with the pilot (D-25). The deploy half does not wait for
 T-W8.07's CI job or the Actions quota: its checks run locally and against the server (section 9).
 
@@ -152,10 +153,13 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
 - **Application:** `APP_ENV=production` turns off `/docs` (section 2); no SQLAdmin route is exposed;
   rate limits work on real client IPs (Nginx real IP from Cloudflare only); logs keep no tokens or
   precise locations (INV-16, checked in T-W7.05).
-- **Accounts:** the owner's admin account uses a long unique password; testers get ordinary
-  participant accounts.
-- **Backups:** none (owner, 2026-12-21). The data is throwaway, and every extra copy is one more
-  thing to delete. All data is deleted when the test ends.
+- **Accounts:** there is one user type (ADR 0026); the owner's own account uses a long unique
+  password, and account and activity actions go through the server CLI over SSH (T-W8.05).
+- **Backups:** only the first deployment skips the backup, because its database is still empty.
+  From then on, whenever the database holds data, it is dumped before every migration (section 9,
+  step 1; owner, 2026-12-23). The dump stays on the VM only until the migrated stack passes its
+  checks, then it is deleted. No other backup is kept (owner, 2026-12-21): the data is throwaway,
+  every extra copy is one more thing to delete, and all data is deleted when the test ends.
 
 ## 5. Domain, Cloudflare and HTTPS
 
@@ -244,14 +248,15 @@ the shapes are):
 
 ## 7. W7 tasks before going public
 
-Decided by the owner (2026-12-21): both of the first two rows are done **before deploy and after
-A1**; the other tasks do not block it.
+Decided by the owner (2026-12-21, amended 2026-12-24 by D-40): the first row is done **before deploy
+and after A1**. The immediate refusal in the second row is built before A1 and only rechecked before
+deploy. The other tasks do not block it.
 
 | Task | Blocks going public? | Reason |
 |---|---|---|
 | **T-W7.05 Hardening audit** (security part) | **Yes, before deploy, after A1** | A public server needs: the authorization matrix reviewed, security headers and CSP set behind Nginx, rate limits working on real client IPs, `pnpm audit` and `pip-audit` with no high findings, log redaction of tokens and locations checked (INV-16), and the f-string SQL review (deferred from T-W0.06). The roadmap's W7 exit is "no open high findings". Its other parts (outbox migration to the API, axe and Lighthouse on every route, the share-click limit) follow after deploy; the split is approved. |
-| **T-W7.02 Sessions and account** | **Partly: the immediate token revocation, before deploy, after A1** | Today a revoked session, a password reset or a disabled account keeps its access token for up to 15 minutes (PLAN.md Known issues, W3 follow-up). The immediate revocation lets an abused account be stopped at once. The rest (account deletion with a 30-day grace, email and password change) is not needed for the test because all data is deleted afterwards. |
-| T-W7.01 MFA | No | Testers are ordinary participants; the owner's admin account uses a long unique password. If it lands first, A1.02 adds the MFA step (a1.md section 1). |
+| **T-W7.02 Sessions and account** | **Partly: the immediate refusal (INV-30), built in D-40 step 4 and rechecked before deploy** | Today a revoked session, a password reset or a disabled account keeps its access token for up to 15 minutes (PLAN.md Known issues, W3 follow-up). The immediate revocation lets an abused account be stopped at once. Account deletion (ADR 0028) and the password change come in the same step, so they exist before the deployment. The rest (the session list and the email change) is not needed for the test because all data is deleted afterwards. |
+| T-W7.01 MFA | No | Every account is an ordinary user (ADR 0026); the owner's account uses a long unique password. If it lands first, A1.02 adds the MFA step (a1.md section 1). |
 | T-W7.03 Privacy | No | `profile_visibility` is already enforced server-side in the profiles module (T-W6.01); the rest of the task can follow, testers being a known group. |
 | T-W7.04 Translation | No | Machine-drafted zh-CN and ms are acceptable in a test that says so; human review stays open. |
 | T-W7.06 Google sign-in | No | Optional (P2); email sign-in is enough. |
@@ -267,7 +272,7 @@ A1**; the other tasks do not block it.
   is stored because the app needs it, and is deleted with the VM.
 - Testers are told in writing: a short test, what is stored, that everything is deleted on a stated
   date, and to use details they are happy to have stored (a real email is needed for verification).
-- Whether this informal test needs ethics approval: the owner confirms with the supervisor (D-05)
+- Whether this informal test needs ethics approval: the project lead decides (D-05, D-41)
   before inviting testers.
 
 ## 9. The deploy task (T-W8.06, deploy half)
@@ -283,6 +288,25 @@ section 7 are merged:
 3. Owner steps: sections 3 to 6. Agent steps on the VM over SSH, with the owner's go-ahead:
    Docker install, `ufw`, `unattended-upgrades`, the `.env` and certificates, `compose up`,
    `alembic upgrade head` as a one-off job (§16.3), the checks in sections 5 and 6.
+   Every migration, the first one and each later one, keeps this order (found at 0034,
+   2026-12-22; the same order as README "Run locally", which has the local commands):
+   1. back up the database whenever it holds data (owner, 2026-12-23); on the test VM the dump
+      stays on the VM only until step 7 passes, then it is deleted (section 4);
+   2. build or pull the new backend image from the latest `main`, starting nothing;
+   3. stop the API and Celery Beat, so nothing new is queued;
+   4. let the worker finish every task still queued (no task the new code no longer registers may
+      be left: every queue is empty and `celery inspect active` is empty), then stop the worker;
+   5. run `alembic upgrade head` as the one-off job with the new image;
+   6. start the new worker and Beat;
+   7. start the API last; check `/health/ready` and that the worker log has no unregistered-task
+      error.
+   An old worker or API left running against the new schema can fail, as the 0033 worker image
+   did when 0034 dropped `user_roles`.
+   Migration 0036 (PR 5, twelve broad categories) and PR 6 (levels) are deployed together, never
+   0036 alone, and the service is not open to anyone between them (owner, 2026-12-23): 0036
+   merges each user's interests at the higher self-rated level, which then applies to every
+   activity of the broad category, while joins still check the old `skill_min` and `skill_max`
+   range until PR 6 removes that check (PLAN.md D-34).
 4. Release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (a1.md section 9); A1.08 adds a build
    check that refuses a release without an `https://` address.
 5. Smoke test: register through the app and the web, verify the email, join an activity, chat
@@ -291,7 +315,8 @@ section 7 are merged:
 ## 10. Deleting everything after the test
 
 1. Tell the testers the test is over and to uninstall the app.
-2. Nothing is exported and no backup exists (section 8, section 4): all data is deleted.
+2. Nothing is exported and no backup is kept (section 8, section 4; the temporary dumps of
+   section 9 were deleted after each migration): all data is deleted.
 3. Azure: stop (deallocate) the VM, then delete `gatherx-test-rg` (section 3) and
    `NetworkWatcherRG` if created. This removes the VM, its disk (the database, media, logs and
    `.env`), the IP and the network.
@@ -317,13 +342,17 @@ The nine questions of the first draft were answered; the answers are applied abo
    After the test, stop the VM and delete the resource group (sections 3 and 10).
 4. **Ports:** only 443, and only from Cloudflare's IP ranges, with a Cloudflare Origin Certificate;
    port 80 is not opened. SSH is key-only and limited to the owner's IP (section 4).
-5. **Security before deploy:** the security part of T-W7.05 and T-W7.02's immediate token
-   revocation are both done before deploy, after A1 (section 7).
+5. **Security before deploy:** the security part of T-W7.05 is done before deploy, after A1. The
+   immediate refusal (INV-30) is built in D-40 step 4 and rechecked here (section 7; amended
+   2026-12-24).
 6. **Deploy task scope:** approved, including SMTP login and TLS, no API docs in production, and
    the new `compose.prod.yaml` and Nginx configuration (sections 2 and 9).
 7. **Testers** get the web address as well as the APK; iPhone users can use only the web.
-8. **Backups:** none. All data is deleted at the end of the test.
-9. **Ethics:** the owner confirms with the supervisor whether the test needs approval, before
+8. **Backups:** only the first deployment, on an empty database, has no backup. Once the database
+   holds data, it is dumped before every migration and the dump is deleted once the migration is
+   checked (section 9; amended 2026-12-23). Nothing else is kept, and all data is deleted at the
+   end of the test.
+9. **Ethics:** the project lead decides whether the test needs approval, before
    inviting testers (section 8).
 
 ## Sources (searched 2026-12-21; verify before use)

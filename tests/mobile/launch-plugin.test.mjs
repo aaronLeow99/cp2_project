@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
+import { palettes } from "../../frontend/mobile/src/l0-foundations/tokens.ts";
+
 const require = createRequire(import.meta.url);
 const { FILES, useGatherxSplash } = require("../../frontend/mobile/plugins/with-gatherx-launch.js");
 
@@ -41,8 +43,8 @@ test("every resource file is XML with one root and matching tags", () => {
 });
 
 test("the splash colours are the light and dark backgrounds of the theme", () => {
-  assert.match(FILES["res/values/gatherx_splash.xml"], /#F5F5F5/);
-  assert.match(FILES["res/values-night/gatherx_splash.xml"], /#0A0A0A/);
+  assert.ok(FILES["res/values/gatherx_splash.xml"].toLowerCase().includes(`>${palettes.light.bg}<`));
+  assert.ok(FILES["res/values-night/gatherx_splash.xml"].toLowerCase().includes(`>${palettes.dark.bg}<`));
 });
 
 test("Android 12 and later draw the mark on the splash", () => {

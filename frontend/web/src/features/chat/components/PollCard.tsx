@@ -78,7 +78,7 @@ export function PollCard({
   }
 
   return (
-    <div className="w-full rounded-2xl border border-border bg-surface p-4 text-text">
+    <div className="w-full rounded-xl border border-border bg-surface p-4 text-text">
       {/* The question and the options are text nodes: markup typed by a member shows as typed. */}
       <p id={questionId} className="font-semibold break-words whitespace-pre-wrap">
         {message.body}
@@ -96,7 +96,7 @@ export function PollCard({
             <label
               key={option.id}
               className={cn(
-                "relative flex min-h-12 items-center gap-3 overflow-hidden rounded-xl border px-3 py-2 text-base has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                "relative flex min-h-12 items-center gap-3 overflow-hidden rounded-lg border px-3 py-2 text-base has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                 checked ? "border-primary" : "border-border",
                 open ? "cursor-pointer hover:border-text-muted" : "cursor-default",
               )}

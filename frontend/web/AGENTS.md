@@ -2,8 +2,8 @@
 
 Local rules for the web app. Root `AGENTS.md` still applies; here this file wins.
 Design: `docs/architecture/web_architecture.md`. Tasks: `docs/plans/web-roadmap.md`.
-Before any UI work, read `docs/design/ui-spec.md` (visual language, materials, motion).
-Layout follows `docs/design/refs/sample/LAYOUT.md` (approved sample; colours from the spec).
+Before any UI work, read `docs/design/ui-spec.md`: it is the UI rule for the web and the app.
+Page structure follows `docs/design/refs/LAYOUT.md` (Web part); visual values only from the spec.
 
 ## Rules
 
@@ -24,7 +24,7 @@ Layout follows `docs/design/refs/sample/LAYOUT.md` (approved sample; colours fro
 12. Chat is plain text (INV-22); never `dangerouslySetInnerHTML`. Never show `p_attend` (INV-13).
 13. `/a/:slug` is for signed-in users only until T-W3.05; T-W3.05 adds a public preview that shows
     no address (INV-20). `/u/:username` works logged out and calls no member-only endpoint.
-14. Lazy-load FullCalendar, ECharts, react-easy-crop, `/admin`.
+14. Lazy-load FullCalendar, ECharts, react-easy-crop.
 15. `api.ts`, schemas, formatters use no browser APIs (reused by the Android rebuild).
 16. Never import from or edit `frontend/mobile/`.
 
@@ -43,6 +43,7 @@ pnpm --filter web build
 
 - Component tests: happy, validation, server error, empty (MSW). Playwright when the phase exit needs it.
 - axe clean on touched routes; checked at 375 and 1440 px, light and dark; §9 checklist passes.
-- New UI text is written in en, zh-CN and ms together (`frontend/shared/i18n`); every new ms key goes
-  into `frontend/shared/i18n/review.json`. The owner checks zh-CN on `/dev/ui`; T-W7.04 does the human review.
+- New UI text is written in en, zh-CN and ms together (`frontend/shared/i18n`). Review marking
+  follows the `PLAN.md` i18n entry; screenshots and the zh-CN and ms layout checks follow the root
+  `AGENTS.md` (English screenshots only; the other languages are checked by tests).
 - lint, typecheck, test green; `make gen-client` leaves no diff.

@@ -11,7 +11,6 @@ export const schemaMessages = {
   username: "errors:validation.username",
   area: "errors:validation.area",
   interests: "errors:validation.interests",
-  skill: "errors:validation.skill",
 
   createTitle: "activity:create.titleLimit",
   createStart: "activity:create.startLimit",
@@ -19,7 +18,6 @@ export const schemaMessages = {
   createSpots: "activity:create.spotsLimit",
   createMin: "activity:create.minLimit",
   createWaitlist: "activity:create.waitlistLimit",
-  createLevel: "activity:create.levelLimit",
   createFee: "activity:create.feeLimit",
   gearLabel: "activity:gear.required",
   gearDuplicate: "activity:gear.duplicate",

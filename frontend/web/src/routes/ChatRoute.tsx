@@ -21,7 +21,7 @@ export function ChatRoute() {
     <div
       ref={frame}
       className={cn(
-        "flex w-full overflow-hidden rounded-3xl border border-border bg-surface md:h-[calc(100dvh-3rem)]",
+        "flex w-full overflow-hidden rounded-lg border border-border bg-surface md:h-[calc(100dvh-3rem)]",
         slug
           ? "max-md:h-(--chat-vh,100dvh) max-md:rounded-none max-md:border-0"
           : "max-md:min-h-[65dvh]",

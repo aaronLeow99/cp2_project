@@ -50,13 +50,13 @@ function ChatRowItem({
       to={`/chat/${chat.public_slug}`}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "pressable flex min-h-16 items-center gap-3 rounded-2xl p-3 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        active && "bg-surface-muted",
+        "pressable flex min-h-16 items-center gap-3 rounded-xl p-3 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        active && "bg-glass-fill-selected hover:bg-glass-fill-selected",
       )}
     >
       <span
         aria-hidden="true"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-semibold"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-sm font-semibold"
       >
         {Array.from(chat.title)[0]?.toLocaleUpperCase()}
       </span>
@@ -67,24 +67,34 @@ function ChatRowItem({
           >
             {chat.title}
           </strong>
-          <time dateTime={at} className="shrink-0 text-xs text-text-muted">
+          <time
+            dateTime={at}
+            className={cn("shrink-0 text-xs", active ? "text-text" : "text-text-muted")}
+          >
             {today ? formatTime(at, locale) : formatDay(at, locale)}
           </time>
         </span>
         <span className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-xs text-text-muted">
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate text-xs",
+              active ? "text-text" : "text-text-muted",
+            )}
+          >
             <Preview chat={chat} viewerId={viewerId} />
           </span>
           {muted && (
             <BellOff
               aria-label={t("chat:list.muted")}
               role="img"
-              className="size-3.5 shrink-0 text-text-muted"
+              className={cn("size-3.5 shrink-0", active ? "text-text" : "text-text-muted")}
             />
           )}
           {unread > 0 && (
             <Badge
-              variant={muted ? "neutral" : "primary"}
+              variant={muted ? "count-quiet" : "count"}
+              // The control border and the muted text are too faint on the selected layer.
+              className={cn(muted && active && "border-text-muted text-text")}
               aria-label={t("chat:list.unread", { count: unread })}
             >
               {unread > 99 ? "99+" : unread}
@@ -130,9 +140,9 @@ export function ChatList({ activeSlug }: { activeSlug: string | undefined }) {
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
         {chats.isPending && (
           <div className="flex flex-col gap-2 p-2" aria-hidden="true">
-            <Skeleton className="h-14 rounded-2xl" />
-            <Skeleton className="h-14 rounded-2xl" />
-            <Skeleton className="h-14 rounded-2xl" />
+            <Skeleton className="h-14 rounded-xl" />
+            <Skeleton className="h-14 rounded-xl" />
+            <Skeleton className="h-14 rounded-xl" />
           </div>
         )}
         {chats.isError && (

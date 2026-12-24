@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
+import type { Profile } from "../src/lib/api";
 
 test.use({ timezoneId: "UTC" });
 
@@ -30,6 +31,7 @@ async function stub(page: Page, staleFirst = true) {
     title: "Friday badminton",
     description: "Bring an extra shuttle. All levels welcome.",
     category_id: CATEGORY,
+    asks_level: true,
     status: "published",
     visibility: "public",
     version: 3,
@@ -40,8 +42,7 @@ async function stub(page: Page, staleFirst = true) {
     waitlist_capacity: 3,
     confirmed_count: 5,
     waitlist_count: 1,
-    skill_min: 1,
-    skill_max: 5,
+    level: "all_levels",
     fee_minor_units: 1200,
     currency: "MYR",
     payment_note: null,
@@ -59,7 +60,7 @@ async function stub(page: Page, staleFirst = true) {
     },
     viewer: { role: "host", actions: ["manage"], join_blocked: null, rsvp: null },
   };
-  const profile = {
+  const profile: Profile = {
     id: USER,
     email: "mei@example.com",
     email_verified: true,
@@ -67,7 +68,6 @@ async function stub(page: Page, staleFirst = true) {
     username: "mei",
     bio: null,
     home_area_id: AREA,
-    roles: ["participant"],
     interests: [],
     home_point: null,
     consents: [],
@@ -87,13 +87,12 @@ async function stub(page: Page, staleFirst = true) {
         items: [
           {
             id: CATEGORY,
-            code: "badminton",
-            name: "Badminton",
-            icon: "feather",
-            cover_color_key: "green",
+            code: "sports",
+            name: "Sports",
+            icon: "trophy",
             is_pilot: true,
             is_outdoor: false,
-            is_team_based: false,
+            asks_level: true,
             sort_order: 0,
           },
         ],
@@ -154,6 +153,8 @@ async function stub(page: Page, staleFirst = true) {
             display_name: "Sam Lee",
             queued_at: NOW,
             offer_expires_at: null,
+            // The roster sends levels to the host alone (INV-29).
+            level: "beginner",
           },
         ],
         next_cursor: null,
@@ -242,6 +243,18 @@ for (const width of [375, 768, 1440]) {
       await dialog.getByRole("button", { name: "Keep activity" }).click();
 
       await page.getByRole("tab", { name: "RSVPs" }).click();
+      await expect(page.getByText("Level: Beginner")).toBeVisible();
+      await shot("roster");
+      if (theme === "light" && process.env.LEVEL_SCREENSHOTS) {
+        for (const size of [390, 1440]) {
+          await page.setViewportSize({ width: size, height: 900 });
+          await page.screenshot({
+            path: join(process.env.LEVEL_SCREENSHOTS, `${size}-host-roster.png`),
+            animations: "disabled",
+          });
+        }
+        await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+      }
       await page.getByRole("button", { name: "Remove Sam Lee" }).click();
       await expect(dialog.getByRole("heading", { name: "Remove Sam Lee" })).toBeVisible();
       await shot("remove-confirmation");
@@ -311,6 +324,17 @@ test("hosted links to management and a visitor cannot open roster or attendance"
   await page.reload();
   await expect(page.getByRole("heading", { name: "This activity is not available" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "RSVPs" })).toHaveCount(0);
+});
+
+test("the host changes the activity level, and only the change is sent", async ({ page }) => {
+  const calls = await stub(page, false);
+  await page.goto(PATH);
+  const level = page.getByLabel("Activity level");
+  await expect(level).toHaveValue("all_levels");
+  await level.selectOption("advanced");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Activity updated.")).toBeVisible();
+  expect(calls.patches).toEqual([{ version: 3, level: "advanced" }]);
 });
 
 test("venue edits create an authorised venue before patching the activity", async ({ page }) => {

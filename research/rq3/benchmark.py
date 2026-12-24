@@ -243,7 +243,6 @@ def manifest(cases: list[Case], workers: int, mode: str) -> dict:
         "mode": mode,
         "algorithm_version": "ga_v1",
         "dataset_version": "rq3_synthetic_v1",
-        "badge_catalog_version": "badges_v1",
         "code_commit": git("rev-parse", "HEAD"),
         "config": config,
         "config_hash": digest(canonical(config)),

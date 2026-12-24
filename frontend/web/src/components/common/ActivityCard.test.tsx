@@ -1,21 +1,20 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Schemas } from "../../lib/api";
 import { initI18n } from "../../lib/i18n";
 import { ActivityCard } from "./ActivityCard";
-import { categoryIcon, coverClasses } from "./category-visual";
+import { categoryIcon } from "./category-visual";
 
 const category: Schemas["CategoryView"] = {
   id: "fixture-10",
-  code: "badminton",
-  name: "badminton",
-  icon: "feather",
-  cover_color_key: "green",
+  code: "sports",
+  name: "sports",
+  icon: "trophy",
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: 20,
 };
 
@@ -29,6 +28,7 @@ function activity(overrides: Partial<Schemas["ActivityView"]> = {}): Schemas["Ac
     visibility: "public",
     payment_note: null,
     viewer: null,
+    asks_level: true,
     category_id: category.id,
     title: "Doubles night, intermediate",
     description: "",
@@ -40,8 +40,7 @@ function activity(overrides: Partial<Schemas["ActivityView"]> = {}): Schemas["Ac
     waitlist_capacity: 4,
     fee_minor_units: 1200,
     currency: "MYR",
-    skill_min: 1,
-    skill_max: 5,
+    level: "all_levels",
     status: "published",
     version: 1,
     cancelled_at: null,
@@ -75,20 +74,55 @@ describe("ActivityCard", () => {
     initI18n("en");
   });
 
-  it("always shows the category icon and name on the cover, with price, seats and time", () => {
+  it("shows the category, date, title, area, price, level and seats, in that order", () => {
     const link = renderCard(activity());
     expect(link).toHaveAttribute("href", "/a/Ab3dE5gH7j");
     const card = within(link);
-    expect(card.getByText("Badminton")).toBeInTheDocument();
-    expect(link.querySelector("svg.lucide-feather")).not.toBeNull();
+    expect(card.getByText("Sports")).toBeInTheDocument();
+    expect(link.querySelector("svg[data-icon='trophy']")).not.toBeNull();
     expect(card.getByText("RM 12")).toBeInTheDocument();
     expect(card.getByText("6/8 joined")).toBeInTheDocument();
-    expect(card.getByText("20:00")).toBeInTheDocument();
+    expect(card.getByText("Sat, 12 Dec · 20:00")).toBeInTheDocument();
     expect(card.getByRole("heading", { name: "Doubles night, intermediate" })).toBeInTheDocument();
-    expect(card.getByText("Sat, 12 Dec")).toBeInTheDocument();
     expect(link).toHaveAccessibleName(
-      "Badminton RM 12 6/8 joined 20:00 Doubles night, intermediate Sat, 12 Dec",
+      "Sports Sat, 12 Dec · 20:00 Doubles night, intermediate RM 12 All levels 6/8 joined",
     );
+  });
+
+  it("shows the level as a gold badge with its name, and sets the same gold on the card", () => {
+    const link = renderCard({ ...activity(), level: "advanced" });
+    expect(within(link).getByText("Advanced")).toHaveClass("bg-level-advanced");
+    expect(link.querySelector('[class*="--level:var(--level-advanced)"]')).not.toBeNull();
+  });
+
+  it("draws the same placeholder for the same activity and another one for another", async () => {
+    const drawing = async (id: string) => {
+      const view = render(
+        <MemoryRouter>
+          <ActivityCard activity={activity({ id })} category={category} />
+        </MemoryRouter>,
+      );
+      // The drawings are loaded on demand (card-stars.ts).
+      const paths = () => [...view.container.querySelectorAll("[data-placeholder] path")];
+      await waitFor(() => expect(paths()).not.toHaveLength(0));
+      const stars = paths().map((path) => path.getAttribute("d"));
+      view.unmount();
+      return stars.join();
+    };
+    const first = await drawing("fixture-100");
+    expect(first).toMatch(/^M/);
+    expect(await drawing("fixture-100")).toBe(first);
+    expect(await drawing("fixture-101")).not.toBe(first);
+  });
+
+  it("marks an activity the viewer hosts on the picture", () => {
+    render(
+      <MemoryRouter>
+        <ActivityCard activity={activity()} category={category} tag="hosting" />
+      </MemoryRouter>,
+    );
+    // On its own surface, never on bare stars.
+    expect(screen.getByText("Hosting")).toHaveClass("bg-surface", "text-text");
   });
 
   it("shows the supplied area without the venue name or address", () => {
@@ -100,21 +134,24 @@ describe("ActivityCard", () => {
       </MemoryRouter>,
     );
     const card = screen.getByRole("link");
-    expect(card).toHaveTextContent(/Sat, 12 Dec.*Petaling Jaya/);
+    expect(card).toHaveTextContent("Petaling Jaya · RM 12");
     expect(card).not.toHaveTextContent(item.venue.name);
     expect(card).not.toHaveTextContent(item.venue.address);
   });
 
-  it("shows FREE, and Full with the waitlist count when every seat is taken", () => {
+  it("shows Free, and Full with the waitlist count in the text colour when every seat is taken", () => {
     renderCard(activity({ fee_minor_units: 0, confirmed_count: 8, waitlist_count: 2 }));
-    expect(screen.getByText("FREE")).toBeInTheDocument();
-    expect(screen.getByText("Full · Waitlist 2")).toBeInTheDocument();
+    expect(screen.getByText("Free")).toBeInTheDocument();
+    // Not a fault: never the danger colour (ui-spec 7.2).
+    const full = screen.getByText("Full · Waitlist 2");
+    expect(full).toHaveClass("text-text");
+    expect(full).not.toHaveClass("text-danger");
   });
 
   it("translates the card text", () => {
     initI18n("zh-CN");
     renderCard(activity({ confirmed_count: 8, waitlist_count: 3 }));
-    expect(screen.getByText("羽毛球")).toBeInTheDocument();
+    expect(screen.getByText("体育运动")).toBeInTheDocument();
     expect(screen.getByText("已满 · 候补 3")).toBeInTheDocument();
   });
 
@@ -128,9 +165,7 @@ describe("ActivityCard", () => {
     expect(onOpen).toHaveBeenCalledTimes(2);
   });
 
-  it("falls back to a neutral icon and the slate cover for unknown keys", () => {
+  it("falls back to a neutral icon for unknown keys", () => {
     expect(categoryIcon("unknown")).toBe(categoryIcon(undefined));
-    expect(coverClasses("purple")).toBe(coverClasses("slate"));
-    expect(coverClasses("rose")).toContain("bg-cover-rose");
   });
 });

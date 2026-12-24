@@ -4,14 +4,13 @@ import { schemaMessages as m } from "./messages";
 
 /**
  * Create page limits (web_architecture section 10, T-W3.01). The API checks only the order rules
- * (end after start, minimum <= maximum players and level); these are the form's own bounds.
+ * (end after start, minimum <= maximum players); these are the form's own bounds.
  */
 export const CREATE_LIMITS = {
   title: { min: 3, max: 80 },
   description: 1000,
   spots: { min: 2, max: 100 },
   waitlist: { min: 0, max: 50 },
-  level: { min: 1, max: 5 },
   fee: { min: 1, max: 500 },
   leadMinutes: 60,
   maxHours: 12,
@@ -48,8 +47,8 @@ export const createValues = z.object({
     .int(m.createMin)
     .min(1, m.createMin),
   waitlist: whole(L.waitlist.min, L.waitlist.max, m.createWaitlist),
-  skill_min: whole(L.level.min, L.level.max, m.createLevel),
-  skill_max: whole(L.level.min, L.level.max, m.createLevel),
+  /** The host's level for the activity, in every category; All levels by default (ADR 0026). */
+  level: z.enum(["all_levels", "beginner", "intermediate", "advanced"]),
   paid: z.boolean(),
   fee: z.string(),
   payment_note: z.string(),
@@ -115,7 +114,6 @@ export function createSchema(
     }
     if (values.min_players > values.max_players)
       issue("min_players", m.createMin);
-    if (values.skill_min > values.skill_max) issue("skill_max", m.createLevel);
     if (feeMinorUnits(values) === null) issue("fee", m.createFee);
   });
 }

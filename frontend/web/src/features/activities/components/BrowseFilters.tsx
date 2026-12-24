@@ -44,7 +44,7 @@ function Chip({
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         pressed
           ? "border-text bg-text text-surface"
-          : "border-input bg-surface text-text hover:bg-surface-muted",
+          : "border-input bg-surface text-text hover:border-text hover:bg-surface-muted",
       )}
     >
       {children}
@@ -219,7 +219,7 @@ export function FiltersSheet({
           type="button"
           className={cn(
             PILL,
-            "border-input bg-surface text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "border-input bg-surface text-text hover:border-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             className,
           )}
         >

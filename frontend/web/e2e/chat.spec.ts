@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Chat (T-W4.04) with a mocked backend and socket. The browser runs in New York; every time shown
@@ -14,7 +15,7 @@ const ACTIVITY = "00000000-0000-4000-8000-000000000101";
 const SECOND = "00000000-0000-4000-8000-000000000102";
 const AREA = "00000000-0000-4000-8000-000000000020";
 const RSVP = "00000000-0000-4000-8000-000000000201";
-const profile = {
+const profile: Profile = {
   id: VIEWER,
   email: "ada@example.com",
   email_verified: true,
@@ -22,7 +23,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: AREA,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -46,6 +46,19 @@ function text(user: string, name: string | null, host: boolean, body: string, at
     sender_is_organiser: host,
   };
 }
+/** Plain messages from another member, an hour apart, to make the room scroll. */
+function longer(count: number): Msg[] {
+  return Array.from({ length: count }, (_, index) =>
+    text(
+      MEMBER,
+      "Sam Tan",
+      false,
+      `Message ${index + 1}`,
+      new Date(Date.UTC(2026, 11, 1, index)).toISOString(),
+    ),
+  );
+}
+
 function notice(code: string, at: string, params: Record<string, string> | null = null): Msg {
   return {
     id: id(),
@@ -104,6 +117,44 @@ function poll(
   };
 }
 
+/** The colours an element is painted with, its translucent layers flattened, as contrast ratios. */
+async function painted(element: Locator) {
+  return element.evaluate((node) => {
+    const parse = (colour: string) => {
+      const [r = 0, g = 0, b = 0, a = 1] = (colour.match(/[\d.]+/g) ?? []).map(Number);
+      return { rgb: [r, g, b], a };
+    };
+    const layers: ReturnType<typeof parse>[] = [];
+    for (let at: Element | null = node; at; at = at.parentElement)
+      layers.unshift(parse(getComputedStyle(at).backgroundColor));
+    const flat = (stack: typeof layers) =>
+      stack.reduce(
+        (under, { rgb, a }) => under.map((channel, i) => rgb[i] * a + channel * (1 - a)),
+        [255, 255, 255],
+      );
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((channel) => {
+        const c = channel / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: number[], b: number[]) => {
+      const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (high + 0.05) / (low + 0.05);
+    };
+    const style = getComputedStyle(node);
+    const fill = flat(layers);
+    const behind = flat(layers.slice(0, -1));
+    return {
+      text: contrast(parse(style.color).rgb, fill),
+      fill: contrast(fill, behind),
+      border:
+        style.borderTopWidth === "0px" ? 1 : contrast(parse(style.borderTopColor).rgb, behind),
+    };
+  });
+}
+
 /** Everything the mocked server knows; a test changes it and the next request shows it. */
 interface World {
   messages: Msg[];
@@ -113,6 +164,12 @@ interface World {
   unread: number;
   mutedUntil: string | null;
   sendStatus: number[];
+  /** While set, the server holds each send until this settles; the test settles it. */
+  sendHold: Promise<void> | null;
+  /** One hold per send, in order, before `sendHold`: answers the sends one at a time. */
+  sendHolds: Promise<void>[];
+  /** How long the server takes to answer a history request, in milliseconds. */
+  historyDelayMs: number;
   sends: { body: string; client: string }[];
   reads: string[];
   mutes: (string | null)[];
@@ -145,6 +202,9 @@ function newWorld(over: Partial<World> = {}): World {
     unread: 0,
     mutedUntil: null,
     sendStatus: [],
+    sendHold: null,
+    sendHolds: [],
+    historyDelayMs: 0,
     sends: [],
     reads: [],
     mutes: [],
@@ -181,6 +241,7 @@ function activity(world: World) {
     title: "Doubles night",
     description: "Shuttles provided.",
     category_id: "00000000-0000-4000-8000-000000000031",
+    asks_level: false,
     organiser_id: HOST,
     organiser_name: "Mei Ling",
     status: world.status,
@@ -188,8 +249,7 @@ function activity(world: World) {
     ends_at: "2026-12-20T12:00:00Z",
     min_players: 4,
     max_players: 8,
-    skill_min: 2,
-    skill_max: 4,
+    level: "all_levels",
     fee_minor_units: 1200,
     currency: "MYR",
     waitlist_capacity: 4,
@@ -345,6 +405,8 @@ async function mock(page: Page, world: World) {
       const body = request.postDataJSON() as { body: string; client_message_id: string };
       world.sends.push({ body: body.body, client: body.client_message_id });
       const status = world.sendStatus.shift() ?? 201;
+      const hold = world.sendHolds.shift() ?? world.sendHold;
+      if (hold) await hold;
       if (status !== 201)
         return route.fulfill({ status, json: { error: { code: "X", message: "x" } } });
       const message = text(VIEWER, "Ada Lovelace", false, body.body, "2026-12-12T05:00:00Z");
@@ -353,6 +415,7 @@ async function mock(page: Page, world: World) {
       return route.fulfill({ status: 201, json: message });
     }
     world.historyRequests.push(url.search);
+    if (world.historyDelayMs) await new Promise((done) => setTimeout(done, world.historyDelayMs));
     const limit = Number(url.searchParams.get("limit") ?? 30);
     const before = url.searchParams.get("before");
     const after = url.searchParams.get("after");
@@ -523,6 +586,172 @@ test.describe("English", () => {
     await expect(page.getByText("Not sent")).toHaveCount(0);
     expect(world.sends).toHaveLength(2);
     expect(world.sends[1]?.client).toBe(world.sends[0]?.client);
+  });
+
+  test("a send right after opening, before the list settles, shows Not sent in view", async ({
+    page,
+  }) => {
+    // Short rows first and tall ones last: the list's first guess at the row heights is far off,
+    // so a scroll made before it has measured them stops short of the end.
+    const tall = longer(6).map((message, index) => ({
+      ...message,
+      body: Array.from({ length: 12 }, (_, line) => `Tall ${index + 1}, line ${line + 1}`).join(
+        "\n",
+      ),
+    }));
+    const world = newWorld({ sendStatus: [500], messages: [...longer(30), ...tall] });
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    const box = page.getByRole("textbox", { name: "Message" });
+    await box.fill("try me");
+    // Send the moment the list appears, before it has measured its rows and settled at the end.
+    await page.locator("[data-virtuoso-scroller]").waitFor({ state: "attached" });
+    await box.press("Enter");
+    await expect(page.getByText("Not sent", { exact: true })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: /not sent/ })).toHaveCount(0);
+  });
+
+  test("a send that fails after scrolling up keeps the place and offers a jump", async ({
+    page,
+  }) => {
+    let answer: () => void = () => undefined;
+    const world = newWorld({
+      sendStatus: [500, 500],
+      sendHold: new Promise<void>((done) => {
+        answer = done;
+      }),
+      messages: longer(60),
+    });
+    await mock(page, world);
+    // Review screenshots: NOT_SENT_SCREENSHOTS names a folder, NOT_SENT_WIDTH the page width.
+    const shots = process.env.NOT_SENT_SCREENSHOTS;
+    const width = Number(process.env.NOT_SENT_WIDTH) || 0;
+    if (width) await page.setViewportSize({ width, height: 900 });
+    await page.goto("/chat/Chat1abcde");
+    const log = page.getByRole("log");
+    await expect(log.getByText("Message 60", { exact: true })).toBeVisible();
+    const box = page.getByRole("textbox", { name: "Message" });
+    for (const body of ["first try", "second try"]) {
+      await box.fill(body);
+      await box.press("Enter");
+    }
+    await expect(page.getByText("Sending…")).toHaveCount(2);
+    // The viewer scrolls up to older messages before the server answers.
+    const scroller = page.locator("[data-virtuoso-scroller]");
+    const top = () => scroller.evaluate((element) => Math.round(element.scrollTop));
+    const fromBottom = () =>
+      scroller.evaluate((element) =>
+        Math.round(element.scrollHeight - element.scrollTop - element.clientHeight),
+      );
+    const scrollUp = async () => {
+      await log.hover();
+      for (let step = 0; step < 40 && (await fromBottom()) < 1000; step += 1) {
+        await page.mouse.wheel(0, -400);
+        await page.waitForTimeout(50);
+      }
+      await expect.poll(fromBottom).toBeGreaterThan(1000);
+      // Wheel scrolling animates: wait until the list has stopped.
+      await expect
+        .poll(async () => {
+          const before = await top();
+          await page.waitForTimeout(150);
+          return (await top()) === before;
+        })
+        .toBe(true);
+    };
+    await scrollUp();
+    // Only now does the server answer: both sends fail while the viewer reads older messages.
+    answer();
+    const jump = page.getByRole("button", { name: "2 messages not sent" });
+    await expect(jump).toBeVisible();
+    const place = await top();
+    await page.waitForTimeout(300);
+    expect(Math.abs((await top()) - place)).toBeLessThan(2);
+    for (const line of await page.getByText("Not sent", { exact: true }).all())
+      await expect(line).not.toBeInViewport();
+    if (shots)
+      await page.screenshot({
+        path: `${shots}/${width || "default"}-chat-not-sent.png`,
+        animations: "disabled",
+      });
+
+    // Keyboard: the button takes the viewer to the message and onto its Retry.
+    await jump.focus();
+    await page.keyboard.press("Enter");
+    const retry = page.getByRole("button", { name: "Retry" }).first();
+    await expect(retry).toBeFocused();
+    await expect(page.getByText("Not sent", { exact: true }).first()).toBeInViewport();
+    await expect(jump).toHaveCount(0);
+    world.sendHold = null;
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Not sent", { exact: true })).toHaveCount(1);
+
+    // Scrolled up again with one still unsent: the count follows, and a retry that works clears it.
+    await scrollUp();
+    const one = page.getByRole("button", { name: "1 message not sent" });
+    await expect(one).toBeVisible();
+    await one.click();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("Not sent", { exact: true })).toHaveCount(0);
+    await scrollUp();
+    await expect(page.getByRole("button", { name: /not sent/ })).toHaveCount(0);
+    expect(world.sends).toHaveLength(4);
+  });
+
+  test("one send works and one fails while scrolled up: the place stays, the jump says 1", async ({
+    page,
+  }) => {
+    const answers: (() => void)[] = [];
+    const world = newWorld({
+      sendStatus: [201, 500],
+      sendHolds: [0, 1].map(() => new Promise<void>((done) => answers.push(done))),
+      messages: longer(60),
+    });
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    const log = page.getByRole("log");
+    await expect(log.getByText("Message 60", { exact: true })).toBeVisible();
+    const box = page.getByRole("textbox", { name: "Message" });
+    for (const body of ["first try", "second try"]) {
+      await box.fill(body);
+      await box.press("Enter");
+    }
+    await expect(page.getByText("Sending…")).toHaveCount(2);
+    const scroller = page.locator("[data-virtuoso-scroller]");
+    const top = () => scroller.evaluate((element) => Math.round(element.scrollTop));
+    const fromBottom = () =>
+      scroller.evaluate((element) =>
+        Math.round(element.scrollHeight - element.scrollTop - element.clientHeight),
+      );
+    await log.hover();
+    for (let step = 0; step < 40 && (await fromBottom()) < 1000; step += 1) {
+      await page.mouse.wheel(0, -400);
+      await page.waitForTimeout(50);
+    }
+    await expect.poll(fromBottom).toBeGreaterThan(1000);
+    await expect
+      .poll(async () => {
+        const before = await top();
+        await page.waitForTimeout(150);
+        return (await top()) === before;
+      })
+      .toBe(true);
+    const place = await top();
+
+    // The first send works: the viewer is not pulled down.
+    answers[0]?.();
+    await expect.poll(() => world.messages.length).toBe(61);
+    await page.waitForTimeout(400);
+    expect(Math.abs((await top()) - place)).toBeLessThan(2);
+    // The second fails: still not pulled down, and the jump counts the one left.
+    answers[1]?.();
+    await expect(page.getByRole("button", { name: "1 message not sent" })).toBeVisible();
+    await page.waitForTimeout(400);
+    expect(Math.abs((await top()) - place)).toBeLessThan(2);
+    for (const line of await page.getByText("Not sent", { exact: true }).all())
+      await expect(line).not.toBeInViewport();
+    expect(world.sends).toHaveLength(2);
   });
 
   test("the rate limit shows the retry message", async ({ page }) => {
@@ -840,11 +1069,16 @@ test.describe("polls", () => {
     world.messages.push(poll());
     await mock(page, world);
     await page.goto("/chat/Chat1abcde");
-    await page.getByRole("radio", { name: /Roti canai/ }).check();
+    const roti = page.getByRole("radio", { name: /Roti canai/ });
+    // click, not check(): the card marks the choice at once and clears it when the server
+    // refuses, so check()'s own "is it checked now?" passed only if it ran before the 409 came.
+    await roti.click();
     await expect(
       page.getByRole("alert").filter({ hasText: "This poll has closed." }),
     ).toBeVisible();
+    await expect(roti).not.toBeChecked();
     await expect(page.getByText("Total votes: 3")).toBeVisible();
+    expect(world.votes.map((vote) => vote.method)).toEqual(["PUT"]);
   });
 
   test("a read-only chat shows its polls frozen", async ({ page }) => {
@@ -997,6 +1231,71 @@ for (const [locale, words] of [
     });
   });
 }
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const muted of [false, true]) {
+    test(`the unread count of ${muted ? "a muted" : "an unmuted"} chat stands out, also when selected, in ${scheme}`, async ({
+      page,
+    }) => {
+      // Tall enough to hold the whole room: the list only renders what is in view.
+      await page.setViewportSize({ width: 1440, height: 1500 });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await mock(page, newWorld({ unread: 3, mutedUntil: muted ? "2126-01-01T00:00:00Z" : null }));
+      const row = page.getByRole("link", { name: /Doubles night/ });
+      const badge = row.getByLabel("3 unread");
+      for (const url of ["/chat", "/chat/Chat1abcde"]) {
+        await page.goto(url);
+        await expect(badge).toBeVisible();
+        await expect(page.locator('a[href^="/chat/"][aria-current="page"]')).toHaveCount(
+          url === "/chat" ? 0 : 1,
+        );
+        const colours = await painted(badge);
+        expect(colours.text, url).toBeGreaterThanOrEqual(4.5);
+        // A muted chat keeps the quieter outline; the others are filled.
+        expect(muted ? colours.border : colours.fill, url).toBeGreaterThanOrEqual(3);
+        if (muted) expect(colours.fill, url).toBe(1);
+      }
+      // The Host label is a quiet label, not a count.
+      const host = page.getByRole("log").getByText("Host", { exact: true });
+      expect((await painted(host)).fill).toBeLessThan(2);
+    });
+  }
+}
+
+test("a notice keeps the side margins of a message on a phone and its width on a desktop", async ({
+  page,
+}) => {
+  await mock(
+    page,
+    newWorld({
+      messages: [
+        text(VIEWER, "Ada Lovelace", false, "On my way ".repeat(30), "2026-12-11T03:00:00Z"),
+        notice("time_changed", "2026-12-11T04:00:00Z", {
+          starts_at: "2026-12-20T10:00:00Z",
+          ends_at: "2026-12-20T12:00:00Z",
+        }),
+      ],
+    }),
+  );
+  const log = page.getByRole("log", { name: "Conversation" });
+  const edges = async (element: Locator) => {
+    const [box, room] = await Promise.all([element.boundingBox(), log.boundingBox()]);
+    if (!box || !room) throw new Error("not on screen");
+    return {
+      left: Math.round(box.x - room.x),
+      right: Math.round(room.x + room.width - box.x - box.width),
+      width: Math.round(box.width),
+    };
+  };
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/chat/Chat1abcde");
+  const said = log.getByText("The time changed to", { exact: false });
+  await expect(said).toBeVisible();
+  expect((await edges(log.getByText("On my way", { exact: false }))).right).toBe(16);
+  expect(await edges(said)).toMatchObject({ left: 16, right: 16 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(async () => (await edges(said)).width).toBe(448);
+});
 
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 800 } });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isFull,
-  level,
+  levelMismatch,
   moreNeeded,
   phase,
   seatShare,
@@ -20,8 +20,6 @@ const base = {
   waitlist_capacity: 4,
   confirmed_count: 6,
   waitlist_count: 0,
-  skill_min: 1,
-  skill_max: 5,
 };
 
 describe("seats", () => {
@@ -73,15 +71,12 @@ describe("phase", () => {
   });
 });
 
-describe("level", () => {
-  it("reads the full range as all levels, else one level or a range", () => {
-    expect(level(base)).toEqual({ kind: "all" });
-    expect(level({ ...base, skill_min: 3, skill_max: 3 })).toEqual({ kind: "one", level: 3 });
-    expect(level({ ...base, skill_min: 2, skill_max: 4 })).toEqual({
-      kind: "range",
-      min: 2,
-      max: 4,
-    });
+describe("levelMismatch", () => {
+  it("is a note only where the activity has one level and the participant another", () => {
+    expect(levelMismatch("all_levels", "beginner")).toBe(false);
+    expect(levelMismatch("advanced", "advanced")).toBe(false);
+    expect(levelMismatch("advanced", "beginner")).toBe(true);
+    expect(levelMismatch("beginner", null)).toBe(false);
   });
 });
 

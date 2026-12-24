@@ -13,15 +13,7 @@
   },
   "interests": {
     "legend": "Activities you play",
-    "note": "Choose 1 to 5, then your level in each.",
-    "level": "Your level in {{name}}",
-    "levels": {
-      "1": "Beginner",
-      "2": "Casual",
-      "3": "Intermediate",
-      "4": "Advanced",
-      "5": "Expert"
-    }
+    "note": "Choose 1 to 5."
   },
   "action": "Continue"
 }

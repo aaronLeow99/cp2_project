@@ -1,14 +1,14 @@
 {
-  "futsal": "Futsal",
-  "badminton": "Badminton",
-  "board-games": "Permainan papan",
-  "mahjong": "Mahjong",
-  "basketball": "Bola keranjang",
-  "volleyball": "Bola tampar",
-  "pickleball": "Pickleball",
-  "table-tennis": "Pingpong",
-  "football": "Bola sepak",
-  "hiking": "Mendaki",
-  "running": "Larian",
-  "karaoke": "Karaoke"
+  "sports": "Sukan",
+  "tabletop-games": "Permainan Meja",
+  "video-games": "Permainan Video",
+  "outdoor-adventure": "Luar & Pengembaraan",
+  "fitness-wellness": "Kecergasan & Kesejahteraan",
+  "music-performance": "Muzik & Persembahan",
+  "arts-crafts": "Seni & Kraf",
+  "food-drink": "Makanan & Minuman",
+  "learning-workshops": "Pembelajaran & Bengkel",
+  "social-meetups": "Sosial & Pertemuan",
+  "volunteering": "Kesukarelawanan",
+  "culture-trips": "Budaya & Lawatan"
 }

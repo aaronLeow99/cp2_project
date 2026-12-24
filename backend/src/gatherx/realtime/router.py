@@ -26,7 +26,7 @@ from gatherx.core.web_session import ACCESS_COOKIE, check_origin, require_csrf
 from gatherx.integrations.realtime import subscribe_activity
 from gatherx.modules.activities.service import is_activity_owner
 from gatherx.modules.rsvp.service import has_activity_seat
-from gatherx.modules.users.service import get_account_roles
+from gatherx.modules.users.service import require_active_account
 from gatherx.realtime import tickets
 from gatherx.realtime.multiplex import Hub, Peer, serve
 from gatherx.realtime.schemas import (
@@ -122,7 +122,7 @@ def _socket_token(socket: WebSocket) -> str:
 def _membership(activity_id: UUID, token: str) -> Member:
     user_id = decode_access_token(token, get_signing_key())
     with Session(get_engine()) as session:
-        get_account_roles(session, user_id)  # Reject inactive accounts before authorizing a socket.
+        require_active_account(session, user_id)  # Reject inactive accounts before authorizing.
         organiser = is_activity_owner(session, activity_id, user_id)
         seat = has_activity_seat(session, activity_id, user_id)
     return Member(user_id, organiser, seat)

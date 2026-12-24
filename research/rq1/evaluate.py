@@ -5,6 +5,10 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from uuid import UUID
 
+from gatherx.ml.recommend.chronological import ChronologicalRanker
+from gatherx.ml.recommend.popularity import PopularityRanker
+from gatherx.ml.recommend.ranker import Candidate, Ranker, UserContext
+from gatherx.ml.recommend.weighted import Signals, WeightedMmrRanker, WeightedRanker
 from research.pipelines.temporal_split import fingerprint
 from research.rq1 import model as m
 from research.rq1.config import (
@@ -21,11 +25,6 @@ from research.rq1.metrics import category_coverage, intra_list_diversity, ndcg_a
 from research.rq1.replay import Replay, Snapshot
 from research.rq1.signals import Rules, grid, normalise
 from research.rq1.simulator import simulate
-
-from gatherx.ml.recommend.chronological import ChronologicalRanker
-from gatherx.ml.recommend.popularity import PopularityRanker
-from gatherx.ml.recommend.ranker import Candidate, Ranker, UserContext
-from gatherx.ml.recommend.weighted import Signals, WeightedMmrRanker, WeightedRanker
 
 METHODS = ("chronological", "popularity", "weighted", "weighted_mmr")
 
@@ -145,8 +144,11 @@ def snapshots_for(prepared: Prepared, wanted: set[UUID]) -> Iterator[Snapshot]:
 
 
 def rankers(snapshot: Snapshot, rules: Rules) -> dict[str, Ranker]:
+    # The rankers see the app's Candidate type; replay-v1's own candidate keeps its skill range.
+    v1 = {c.activity_id: c for c in snapshot.candidates}
+
     def signals(_: UserContext, candidate: Candidate) -> Signals:
-        return normalise(snapshot.evidence[candidate.activity_id], candidate, rules)
+        return normalise(snapshot.evidence[candidate.activity_id], v1[candidate.activity_id], rules)
 
     return {
         "chronological": ChronologicalRanker(),

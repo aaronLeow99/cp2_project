@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       web: ${{ steps.paths.outputs.web }}
+      mobile: ${{ steps.paths.outputs.mobile }}
       research_only: ${{ steps.paths.outputs.research_only }}
     steps:
       - uses: actions/checkout@v7
@@ -28,23 +29,38 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           web=true
+          mobile=true
           research_only=false
           if [[ -n "$BASE_SHA" ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             # Check both paths of a move, including moves out of research.
             git diff --no-renames --name-only -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/ci-paths"
             if [[ -s "$RUNNER_TEMP/ci-paths" ]]; then
               web=false
+              mobile=false
               research_only=true
               while IFS= read -r -d '' path; do
                 case "$path" in
                   research/*) ;;
                   docs/*|*.md) research_only=false ;;
+                  # The app's node tests run only when the app or the shared code changed.
+                  frontend/mobile/*|frontend/shared/*) mobile=true; web=true; research_only=false ;;
                   *) web=true; research_only=false ;;
                 esac
               done < "$RUNNER_TEMP/ci-paths"
             fi
           fi
-          printf 'web=%s\nresearch_only=%s\n' "$web" "$research_only" >> "$GITHUB_OUTPUT"
+          printf 'web=%s\nmobile=%s\nresearch_only=%s\n' "$web" "$mobile" "$research_only" >> "$GITHUB_OUTPUT"
+      # Backstop for the git hooks, which `--no-verify` skips: AI attribution in commit messages,
+      # env files, keys, screenshots, secret formats and protected files (scripts/guard.mjs).
+      - name: Guard commits and files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$BASE_SHA" ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            node scripts/guard.mjs range "$BASE_SHA" HEAD
+          else
+            echo "No usable base commit; guard skipped."
+          fi
 
   foundation:
     needs: changes
@@ -132,6 +148,8 @@ jobs:
         if: needs.changes.outputs.research_only != 'true'
       - run: pnpm --filter mobile exec expo config --type public
         if: needs.changes.outputs.research_only != 'true'
+      - run: pnpm --filter mobile test
+        if: needs.changes.outputs.research_only != 'true' && needs.changes.outputs.mobile == 'true'
 
   web:
     needs: changes
@@ -147,6 +165,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web typecheck
       - run: pnpm --filter web lint
+      # frontend/shared without the DOM library: no browser APIs in code the app also uses.
+      - run: pnpm run lint:shared
       - run: pnpm --filter web test
       - run: pnpm --filter web build
       # Initial JS < 250 kB gzip (web_architecture §14).

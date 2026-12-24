@@ -24,7 +24,7 @@ export function TextField({ label, hint, error, editable = true, ...props }: Pro
         style={{
           minHeight: 48,
           paddingHorizontal: space.md,
-          borderRadius: radius.md,
+          borderRadius: radius.sm,
           borderWidth: 1,
           borderColor: error ? colors.danger : colors.input,
           backgroundColor: colors.surface,

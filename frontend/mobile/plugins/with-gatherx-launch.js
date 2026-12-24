@@ -11,8 +11,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { withAndroidStyles, withDangerousMod } = require("expo/config-plugins");
 
-const LIGHT_BG = "#F5F5F5"; // palettes.light.bg
-const DARK_BG = "#0A0A0A"; // palettes.dark.bg
+const LIGHT_BG = "#F4F4F2"; // palettes.light.bg
+const DARK_BG = "#000000"; // palettes.dark.bg
 
 function icon(square, cross) {
   return `<?xml version="1.0" encoding="utf-8"?>

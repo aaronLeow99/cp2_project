@@ -33,6 +33,8 @@
     "sending": "Menghantar…",
     "notSent": "Tidak dihantar",
     "retry": "Cuba lagi",
+    "notSentOne": "1 mesej tidak dihantar",
+    "notSentMany": "{{count}} mesej tidak dihantar",
     "messageLabel": "Mesej",
     "placeholder": "Mesej kumpulan anda…",
     "send": "Hantar mesej",
@@ -51,6 +53,12 @@
     "venueChanged": "Tempat ditukar. Semak halaman aktiviti.",
     "gearRenamed": "{{from}} dinamakan semula kepada {{to}}.",
     "gearRenamedUnknown": "Satu barang kongsi dinamakan semula.",
+    "levelChanged": {
+      "all_levels": "Penganjur menukar tahap kepada Semua tahap.",
+      "beginner": "Penganjur menukar tahap kepada Permulaan.",
+      "intermediate": "Penganjur menukar tahap kepada Pertengahan.",
+      "advanced": "Penganjur menukar tahap kepada Mahir."
+    },
     "other": "Kumpulan dikemas kini."
   },
   "panel": {

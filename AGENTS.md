@@ -1,201 +1,68 @@
 # AGENTS.md
 
-Rules for AI coding agents (Codex, Claude Code, Antigravity) in the GatherX repo. Loaded every session. Keep it short.
+Working agreement for AI agents in the GatherX repository. It covers only what the code, lint and tests cannot tell you.
+Status, dates, versions and temporary exceptions are in `PLAN.md`. The owner approves every change to this file.
 
-## 1. Project
+## Sources of truth
 
-GatherX (FYP): coordination platform for recreational activities that need a minimum headcount
-(pilot categories: futsal, badminton, board games). One FastAPI modular monolith.
-**Web app is the product now** (participants, hosts, role-gated `/admin`).
-**Android app is being rebuilt** (A1, ADR 0025, plan `docs/plans/a1.md`): edit `frontend/mobile/` only
-for an approved A1 task, one pull request at a time; new mobile dependencies need approval (D-13).
-Research: RQ1 recommendation, RQ2 no-show prediction + risk intervention, RQ3 GA teams vs CP-SAT.
-Solo developer, zero budget, no iOS, no map UI.
+If documents disagree, the earlier one in this list wins, and a newer accepted ADR replaces an older one.
 
-## 2. Sources of truth (in order)
+1. `docs/adr/`: design decisions
+2. `docs/architecture/system_design.md`: the design and invariants `INV-xx`
+3. `PLAN.md`: owner decisions `D-xx`, status, active exceptions
+4. `docs/plans/web-roadmap.md`, `docs/plans/a1.md`: scope and acceptance
+5. `docs/design/ui-spec.md`: all UI work
+6. `docs/architecture/web_architecture.md`, `frontend/web/AGENTS.md`: web implementation
 
-1. `docs/architecture/system_design.md` (v3.16): WHAT. Frozen. Invariants `INV-xx`.
-2. `docs/adr/`: WHY. A design change needs a new ADR first.
-3. `PLAN.md`: status of every task, decisions, session log.
-4. `docs/plans/web-roadmap.md`: scope and acceptance of web tasks `T-Wx.yy`.
-5. `docs/architecture/web_architecture.md` and `frontend/web/AGENTS.md`: HOW the web is built.
+Code shows what exists; documents show what is intended. Design documents may name modules that are not built yet.
+Read `frontend/web/AGENTS.md` before working in `frontend/web/`. Some tools do not load it automatically.
+Ask when this order does not settle a conflict, or when a request contradicts an invariant or ADR.
 
-Code, PLAN and design disagree: stop and ask. Read only the sections the task references.
+## Workflow
 
-## 3. Work loop
+1. Work on one task, one branch and one open PR at a time.
+2. Read the acceptance criteria and the existing code. Reply with a short plan and wait for the owner's approval.
+3. Ask before going beyond that plan: features, UI, dependencies, public API, schema, CI, or deleting, moving and renaming files.
+4. For work over an hour or across modules, keep an ExecPlan in `docs/plans/<task-id>.md`. Other new `.md` files, except an approved ADR, need approval.
+5. Update `PLAN.md`, push, open the PR and stop. The owner merges with a merge commit.
 
-1. Take the task the user names, or "Next" in PLAN.md. Start a short branch from an up-to-date
-   `main` (`web/t-wX.YY`, `fix/<topic>`, or `docs/<topic>`).
-2. Read its acceptance and referenced sections. **Read the existing code it touches first.**
-3. Reply with a short plan (files, tests, risks, questions). Wait for approval unless told "go ahead".
-4. Implement in small steps (aim < 300 changed lines). Extend existing code; do not rewrite working code.
-5. Run checks (section 5). Never weaken, skip or delete a test.
-6. Update PLAN.md: status, one Session log line, open items under Known issues.
-7. Open a PR to `main`. The user merges after CI passes, using **Create a merge commit** to
-   preserve the branch history.
-   A task is not done until the branch is pushed, the PR is open and CI is green.
-8. Stop and report the result.
+## Before opening a PR
 
-Temporary Actions quota exception. The 3,000 monthly Pro Actions minutes are exhausted
-until the January 1, 2027 reset. The owner may merge any PR after full local verification.
-List the executed commands and results in each PR description: full backend tests, import-linter,
-Ruff, mypy, Web lint, typecheck, unit tests, build, size, the full `pnpm --filter web e2e`
-suite, and any affected W3–W6 real-stack journeys. After the quota resets, run full CI on
-`main` with `workflow_dispatch`. Remove this exception and its PLAN.md entry after CI passes.
+- Run `pnpm check`. Fix the cause of a failure; do not weaken a test or disable a rule.
+- Web: also run build, size and the full e2e suite. Android: also run its lint, tests and `pnpm --filter mobile exec expo export --platform android`, plus the emulator when UI changes.
+- RSVP, waitlist, sharing, attendance or chat: also run the affected real-stack journeys.
+- Migration: upgrade from an empty database and from the previous revision. If it removes or merges data, back up and rehearse on a copy first.
+- A new or changed invariant has a `test_invXX_*` test.
+- Put commands and real results in the PR, including failures that later passed and anything you did not run.
+- If CI cannot run, follow the exception in `PLAN.md`.
 
-Stop and ask for approval before adding anything outside the approved scope, including features,
-fields, UI elements, dependencies, or behavior changes. Wait for approval before making the
-change. Reporting it afterward does not replace approval. If meeting the acceptance criteria
-requires deviating from the plan, ask before making that change too.
+## Facts the code does not show
 
-ExecPlan: for `execplan: yes`, multi-module, or > 1 hour tasks, first write `docs/plans/<task-id>.md`
-(goal, context, milestones, validation per milestone, decision log, checklist). Keep it current.
+- The web app is the baseline. Android follows it. Changing web code for Android, including moving it to `frontend/shared`, needs approval.
+- There is one user type. A host is the creator of one activity, not an account role.
+- Non-members do not see an address, coordinates or participants (INV-20). Nobody sees an individual's attendance risk (INV-13). Chat is plain text (INV-22).
+- Services own transactions; repositories do not commit. Side effects go through the outbox, never a network call inside a transaction (INV-06).
+- Backend API changes are additive unless an accepted ADR allows a breaking change.
+- Merged migrations and published research configs, data and results do not change. A new run gets a new version name.
+- `unknown` attendance does not mean absent (INV-11). Report research results as measured.
+- UI text exists in `en`, `zh-CN` and `ms`. Screenshots are English only and stay out of Git.
+- Budget is zero. iOS, maps, payments and trackers are out of scope.
+- Development is on Windows. The Celery worker and Beat run in Docker.
 
-## 4. Repository map
+## Actions that need an explicit request
 
-```
-cp2_project/
-├── AGENTS.md  PLAN.md  README.md  Makefile  compose.yaml
-├── package.json  pnpm-workspace.yaml  pnpm-lock.yaml  .env.example  .github/workflows/ci.yml
-├── backend/
-│   ├── pyproject.toml  uv.lock  alembic.ini
-│   └── src/gatherx/
-│       ├── main.py  openapi.py
-│       ├── core/            config, database, security, permissions, errors, logging, health
-│       ├── modules/         one folder per module; files: router service repository models schemas
-│       │   │                [state_machine exceptions tasks]
-│       │   ├── auth/  users/  activities/  rsvp/  checkin/  notifications/     (built)
-│       │   ├── chat/  share/  media/                                          (web track)
-│       │   └── recommend/  prediction/  grouping/  skill/  experiment/  analytics/  admin/
-│       ├── integrations/    smtp, expo_push, weather: the only external I/O
-│       ├── outbox/          events, dispatcher
-│       ├── realtime/        WebSocket hub, Redis pub/sub, tickets (or where T-5.05 put it)
-│       ├── worker/          Celery app, Beat schedule; no business logic
-│       └── ml/              pure algorithms: stats/ features/ models/ grouping/ recommend/
-├── database/
-│   ├── init/01_extensions.sql
-│   ├── migrations/versions/ 0001_baseline ... (append only)
-│   └── seeds/               regions, categories (web track)
-├── frontend/
-│   ├── web/                 ACTIVE. Structure in frontend/web/AGENTS.md
-│   ├── shared/
-│   │   ├── api-client/      GENERATED by `make gen-client`. Never edit
-│   │   ├── i18n/            locale JSON en, zh-CN, ms (shared with the Android app)
-│   │   └── schemas/         zod form schemas (shared with the Android app)
-│   └── mobile/              Android app, rebuilt under A1 (ADR 0025); only for A1 tasks
-├── tests/backend/           unit/ integration/ concurrency/ property/
-├── research/                configs/ (read-only) protocols/ simulation/ pipelines/ benchmarks/
-│                            results/ data/ (git-ignored)
-├── docs/
-│   ├── architecture/        system_design.md  web_architecture.md
-│   ├── adr/                 0001 to 0011
-│   ├── api/                 openapi.json  websocket.md
-│   └── plans/               web-roadmap.md, ExecPlans (<task-id>.md)
-└── infra/                   nginx/, deploy, backup, restore scripts
-```
+- Pushing to `main`, force-pushing, or deleting a branch
+- Discarding or overwriting uncommitted work you did not create
+- Reading or printing secrets, or touching production
+- Installing anything globally or running tools fetched from the network
+- Deleting files you did not create, or clearing shared caches
 
-If a real path differs from this map, the repo wins: note it in PLAN.md Known issues and ask
-before moving files.
+Stage files by name so unrelated changes stay out of the commit.
+Secrets, `.env`, participant data, raw datasets and model files are never committed.
 
-## 5. Commands
+## Communication
 
-```
-make dev          compose up (postgres, redis, mailpit) + API with reload
-make test         backend pytest (tests/backend)
-make lint         ruff, mypy, web and mobile tsc
-make migrate      alembic upgrade head
-make gen-client   OpenAPI snapshot + frontend/shared/api-client
-pnpm --filter web dev | test | lint | typecheck | e2e | build
-pnpm --filter mobile typecheck | test | start | android   Android app (A1; plan section 2 sets the SDK paths)
-pnpm check | lint | test | gen-client   root copies of the make targets (no make on Windows)
-```
-
-Passing = `make lint test` green, web checks green, `make gen-client` leaves no diff.
-Missing target: run the underlying command and note it in PLAN.md.
-
-## 6. Backend rules (Python 3.14, uv)
-
-- Modules talk only through each other's service. router -> service -> repository -> models.
-- Services own the transaction; repositories `flush()`, never `commit()`.
-- A module writes only the tables it owns. Other modules use its service (system_design §5.4).
-- New code writes outbox events through the outbox insertion helper. Existing producers move in T-W7.05.
-- SQLAlchemy 2.0 sync only. No blocking DB call in `async def`; WebSocket loops never query inline.
-- No network call inside a transaction (INV-06). Side effects via `outbox_events`, timed jobs via
-  `scheduled_tasks` (INV-07), idempotency key on every retryable task (INV-08).
-- Constraints in the database. UTC `timestamptz`, half-open ranges, money in minor units.
-- Keyset pagination; explicit `selectinload`. Full type hints; Ruff and mypy pass.
-- **Backend changes are additive** for both clients. Existing endpoints and bearer auth keep
-  working; `/ws/activities/{id}` stays until A1.08 removes it (ADR 0025). Before adding a table or column,
-  check models and migrations and reuse what exists.
-- Celery does not run on native Windows: run worker and Beat in Docker.
-
-## 7. Frontend rules (TypeScript strict)
-
-- Backend only through `frontend/shared/api-client`. OpenAPI is the contract; zod for forms only.
-- Server state: TanStack Query. UI state: Zustand. No `any` without a reason comment.
-- Web: httpOnly cookies + CSRF header, single-flight refresh; JS never touches tokens.
-- Never show an individual attendance probability (INV-13). Chat is plain text (INV-22).
-- No map library, map SDK or geocoding API.
-- Keep non-DOM logic (schemas, i18n strings, query hooks, formatters) free of browser APIs so the
-  Android app can reuse it.
-- The web is the baseline and the app follows it. Do not change the web's behaviour, UI or code
-  unless truly necessary; then report the reason and the change first and wait for the owner's
-  approval. When the app and the web disagree, change the app. Moving web helpers into
-  `frontend/shared` counts as a web change: ask first, even when the output stays the same.
-
-## 8. Database
-
-- Schema changes only as new Alembic revisions in `database/migrations/versions/`.
-- Never edit a merged migration. Every migration upgrades from an empty DB.
-- SQL identifiers and sort directions use fixed mappings or allowlists. Bind input values.
-
-## 9. Research and ML
-
-- `ml/` pure and seeded; record seed, config hash, version.
-- Point-in-time features only (INV-10). `unknown` is never a negative label (INV-11).
-- Never edit `research/configs/` or a frozen config. Never invent results; report the command.
-
-## 10. Testing
-
-- Each invariant has `test_invXX_*`. Concurrency tests on real PostgreSQL.
-- Algorithms: Hypothesis property tests + brute-force oracles.
-- Tests change in the same commit as the code.
-
-## 11. Boundaries
-
-Ask first: new dependency (web list in web_architecture §2 is pre-approved); public API or WS event
-change; schema change outside the task; CI or deploy edits; deleting, moving or renaming files;
-any change to the web's behaviour, UI or code made for the app (section 7).
-
-Never: edit `frontend/mobile/` outside an approved A1 task; commit secrets, `.env`, participant data, raw Kaggle data or model
-artifacts; touch production; force-push; disable tests; log tokens, passwords or precise locations
-(INV-16); add microservices, Kubernetes, Kafka, GraphQL, async SQLAlchemy, maps, payments, trackers.
-
-Never push to `main` or delete a branch the user has not named.
-
-## 12. Definition of done
-
-- [ ] Acceptance met; lint, types, tests green; client regenerated
-- [ ] Migration upgrades from empty DB; object-level permission checks
-- [ ] Standard error codes; logs carry `request_id`
-- [ ] RQ data captured where the feature feeds an RQ
-- [ ] Web: keyboard reachable, i18n keys (en, zh-CN, ms), light and dark checked
-- [ ] PLAN.md updated
-
-## 13. Communication
-
-- Reply in Chinese; explain what you are doing and why. Code, identifiers, commits, docs in English.
-- End each task with: what changed, how verified (commands, results), open questions.
-- Commits: `feat(scope): ...`, `fix`, `test`, `refactor`, `docs`, `chore`.
-- Unclear requirement: ask one precise question.
-
-## 14. Environment hygiene
-
-- Reuse installed tools (Windows: Python 3.14 + uv, Node 26 + pnpm 12, Docker Desktop). Diagnose
-  PATH before reinstalling. No global installs or network-fetched tooling without approval.
-- pnpm for frontend, uv for backend; dev dependencies declared; lockfiles preserved.
-- Track temporary artifacts by absolute path; ask before deleting; never clear shared caches.
-- Drop the isolated database when real-stack tests finish, without asking for confirmation.
-  Keep it only if a failed run needs investigation, then drop it when diagnosis is complete.
-- At the end of every task, run `docker compose stop` from the repository root.
-- Report environment changes and leftover temp paths at task end.
+- Report to the owner in plain Chinese. Code, commits, PRs and documents are in English.
+- State what changed, how it was checked, what is unfinished and what you only assume.
+- Do not add AI attribution to commits, PRs or documents. The AI-use statement in `README.md` belongs to the owner and stays.
+- At the end, run `docker compose stop` unless asked to keep services running, and report leftover processes and files.

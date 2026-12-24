@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from gatherx.modules.activities import service as activities
 from gatherx.modules.activities.exceptions import StaleActivityVersion
 from gatherx.modules.activities.schemas import ActivityStatus
-from gatherx.modules.badges.schemas import AttendanceVerified, AttendedRsvp
 from gatherx.modules.checkin import repository
 from gatherx.modules.checkin.exceptions import (
     AttendanceAlreadyRecorded,
@@ -30,7 +29,6 @@ from gatherx.modules.checkin.schemas import (
 )
 from gatherx.modules.rsvp import service as rsvps
 from gatherx.modules.users.service import get_display_names
-from gatherx.outbox.repository import enqueue
 
 _VERIFICATION_WINDOW = timedelta(hours=24)
 
@@ -50,72 +48,11 @@ def current_labels(session: Session, booking_ids: set[UUID]) -> dict[UUID, Curre
         rsvp_id: CurrentLabel(
             label=cast(AttendanceStatus, row.label),
             verified=row.source in ("checkin", "organiser"),
+            host_confirmed=row.source == "organiser",
             verified_at=row.verified_at,
         )
         for rsvp_id, row in repository.latest_labels(session, booking_ids).items()
     }
-
-
-def _verified_event(
-    session: Session, activity: activities.RsvpActivity, bookings: list[rsvps.AttendanceBooking]
-) -> AttendanceVerified | None:
-    """What a finished verification tells the badges, or None if it is not finished (INV-26).
-
-    Finished means the activity has at least one booking and every booking has a label from the
-    host or a check-in: nobody is pending and nobody was left to the 24 h timeout. The attended
-    list may be empty. Live verification and the backfill both ask this one function.
-    """
-    labels = repository.latest_labels(session, {booking.id for booking in bookings})
-    if not bookings or any(
-        (label := labels.get(booking.id)) is None or label.source not in ("checkin", "organiser")
-        for booking in bookings
-    ):
-        return None
-    return AttendanceVerified(
-        activity_id=activity.id,
-        category_id=activity.category_id,
-        verified_at=max(label.verified_at or label.created_at for label in labels.values()),
-        revision=sum(label.label_version for label in labels.values()),
-        attended=[
-            AttendedRsvp(rsvp_id=booking.id, user_id=booking.user_id)
-            for booking in bookings
-            if labels[booking.id].label == "attended"
-        ],
-    )
-
-
-def _announce_verified(
-    session: Session,
-    activity: activities.RsvpActivity,
-    bookings: list[rsvps.AttendanceBooking],
-    request_id: str,
-) -> None:
-    """In the verification's own transaction: queue `attendance.verified` if it is finished."""
-    event = _verified_event(session, activity, bookings)
-    if event is None:
-        return
-    enqueue(
-        session,
-        event_type="attendance.verified",
-        aggregate_type="activity",
-        aggregate_id=activity.id,
-        payload=event.model_dump(mode="json"),
-        request_id=request_id,
-        key=f"{activity.id}:attendance.verified:{event.revision}",
-    )
-
-
-def verified_events(session: Session) -> list[AttendanceVerified]:
-    """Every finished verification on record, oldest first (the badge backfill, T-W6.06)."""
-    found = []
-    for activity_id in rsvps.activity_ids_of_bookings(session, repository.host_labelled_bookings()):
-        activity = activities.read_for_rsvp(session, activity_id)
-        if activity.status not in (ActivityStatus.PUBLISHED, ActivityStatus.COMPLETED):
-            continue
-        bookings = rsvps.attendance_bookings(session, activity_id, cutoff=activity.ends_at)
-        if (event := _verified_event(session, activity, bookings)) is not None:
-            found.append(event)
-    return sorted(found, key=lambda event: (event.verified_at, str(event.activity_id)))
 
 
 def can_cancel_after_start(
@@ -232,7 +169,6 @@ def verify_attendance(
     activity_id: UUID,
     user_id: UUID,
     data: VerifyAttendance | MarkRemainingPresent,
-    request_id: str,
 ) -> AttendanceResult:
     with session.begin():
         activities.require_roster_access(
@@ -254,8 +190,6 @@ def verify_attendance(
             previous = repository.latest_labels(session, ids)
             labels: dict[UUID, AttendanceStatus] = dict.fromkeys(ids - previous.keys(), "attended")
             _record_labels(session, labels, previous, "organiser", now, actor=user_id)
-            if labels:
-                _announce_verified(session, activity, bookings, request_id)
             return AttendanceResult(updated=len(labels))
         if data.rsvp_id not in ids:
             raise AttendanceNotFound
@@ -276,7 +210,6 @@ def verify_attendance(
             actor=user_id,
             reason=data.correction_reason,
         )
-        _announce_verified(session, activity, bookings, request_id)
         return AttendanceResult(updated=1)
 
 

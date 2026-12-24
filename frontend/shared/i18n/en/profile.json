@@ -4,7 +4,6 @@
   "tabsLabel": "Profile sections",
   "groups": "Groups",
   "history": "History",
-  "stats": "Stats",
   "attendanceRate": {
     "title": "Attendance rate",
     "insufficient": "Insufficient records"
@@ -22,15 +21,17 @@
     "zero": "0",
     "one": "1",
     "two": "2",
-    "threePlus": "3+",
+    "three": "3",
+    "fourPlus": "4+",
     "days": "View daily counts",
     "date": "Date",
     "attended": "Attended",
     "dayCount": "{{date}} · {{count}} attended",
     "radar": "Attendance by category",
-    "allTime": "Verified attendance across all time",
-    "other": "Other",
-    "empty": "No verified attendance to show."
+    "allTime": "Host-confirmed attendance across all time",
+    "note": "Only attendance confirmed by the host counts.",
+    "empty": "Your activity will show up here.",
+    "emptyOther": "No activity to show yet."
   },
   "edit": {
     "title": "Edit profile",

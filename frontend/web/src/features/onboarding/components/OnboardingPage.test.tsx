@@ -18,7 +18,6 @@ const profile = {
   display_name: "Ada",
   bio: null,
   home_area_id: null as string | null,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -42,16 +41,22 @@ const regions = [
   region(crypto.randomUUID(), KL, "area", "Bukit Bintang", 0),
   region(PJ, SELANGOR, "area", "Petaling Jaya", 0),
 ];
-const CODES = ["futsal", "badminton", "board-games", "mahjong", "basketball", "hiking"];
+const CODES = [
+  "fitness-wellness",
+  "sports",
+  "tabletop-games",
+  "video-games",
+  "music-performance",
+  "outdoor-adventure",
+];
 const categories = CODES.map((code, index) => ({
   id: `cat-${code}`,
   code,
   name: code,
   icon: "circle",
-  cover_color_key: "slate",
   is_pilot: index < 3,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: index,
 }));
 
@@ -107,9 +112,7 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText("Username"), " Ada_L ");
   await user.selectOptions(await screen.findByLabelText("State"), "Selangor");
   await user.selectOptions(screen.getByLabelText("Area"), "Petaling Jaya");
-  await user.click(await screen.findByRole("checkbox", { name: "Futsal" }));
-  const level = screen.getByRole("group", { name: "Your level in Futsal" });
-  await user.click(within(level).getByRole("radio", { name: "Intermediate" }));
+  await user.click(await screen.findByRole("checkbox", { name: "Fitness & Wellness" }));
 }
 
 beforeEach(() => {
@@ -128,7 +131,7 @@ describe("OnboardingPage", () => {
     await fill(user);
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Explore page")).toBeInTheDocument();
-    expect(calls.interests).toEqual([{ category_id: "cat-futsal", self_skill: 3 }]);
+    expect(calls.interests).toEqual([{ category_id: "cat-fitness-wellness" }]);
     expect(calls.patch).toEqual({ username: "ada_l", home_area_id: PJ });
   });
 
@@ -153,7 +156,7 @@ describe("OnboardingPage", () => {
     const calls = backend();
     const user = userEvent.setup();
     renderAt();
-    await screen.findByRole("checkbox", { name: "Futsal" });
+    await screen.findByRole("checkbox", { name: "Fitness & Wellness" });
     await user.click(screen.getByRole("button", { name: "Continue" }));
     const username = screen.getByLabelText("Username");
     await waitFor(() => expect(username).toHaveFocus());
@@ -166,36 +169,31 @@ describe("OnboardingPage", () => {
     expect(calls).toEqual({});
   });
 
-  it("asks for a level for each activity, with none preselected", async () => {
-    const calls = backend();
+  it("asks no level: a level is given per activity on joining", async () => {
+    backend();
     const user = userEvent.setup();
     renderAt();
-    await user.type(await screen.findByLabelText("Username"), "ada");
-    await user.selectOptions(await screen.findByLabelText("State"), "Selangor");
-    await user.selectOptions(screen.getByLabelText("Area"), "Petaling Jaya");
-    await user.click(await screen.findByRole("checkbox", { name: "Badminton" }));
-    const level = screen.getByRole("group", { name: "Your level in Badminton" });
-    expect(
-      within(level)
-        .getAllByRole("radio")
-        .filter((radio) => radio.matches(":checked")),
-    ).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(await within(level).findByText("Choose your level.")).toBeInTheDocument();
-    expect(level).toHaveAccessibleDescription("Choose your level.");
-    expect(calls).toEqual({});
+    await user.click(await screen.findByRole("checkbox", { name: "Sports" }));
+    expect(screen.queryAllByRole("radio")).toEqual([]);
+    expect(screen.getByText("Choose 1 to 5.")).toBeInTheDocument();
   });
 
   it("allows at most five activities", async () => {
     backend();
     const user = userEvent.setup();
     renderAt();
-    for (const name of ["Futsal", "Badminton", "Board games", "Mahjong", "Basketball"]) {
+    for (const name of [
+      "Fitness & Wellness",
+      "Sports",
+      "Tabletop Games",
+      "Video Games",
+      "Music & Performance",
+    ]) {
       await user.click(await screen.findByRole("checkbox", { name }));
     }
-    expect(screen.getByRole("checkbox", { name: "Hiking" })).toBeDisabled();
-    await user.click(screen.getByRole("checkbox", { name: "Mahjong" }));
-    expect(screen.getByRole("checkbox", { name: "Hiking" })).toBeEnabled();
+    expect(screen.getByRole("checkbox", { name: "Outdoor & Adventure" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Video Games" }));
+    expect(screen.getByRole("checkbox", { name: "Outdoor & Adventure" })).toBeEnabled();
   });
 
   it("shows a taken username on the field and keeps the answers", async () => {
@@ -246,7 +244,7 @@ describe("OnboardingPage", () => {
       renderAt();
       expect(await screen.findByRole("heading", { name: "设置你的个人资料" })).toBeVisible();
       expect(screen.getByLabelText("用户名")).toBeInTheDocument();
-      expect(await screen.findByRole("checkbox", { name: "五人制足球" })).toBeInTheDocument();
+      expect(await screen.findByRole("checkbox", { name: "健身与养生" })).toBeInTheDocument();
     } finally {
       initI18n("en");
     }

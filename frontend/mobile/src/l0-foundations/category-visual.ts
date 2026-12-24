@@ -17,8 +17,6 @@ import Shapes from "lucide-react-native/icons/shapes";
 import Trophy from "lucide-react-native/icons/trophy";
 import Volleyball from "lucide-react-native/icons/volleyball";
 
-import { coverKeys, type CoverKey } from "./tokens";
-
 export type CategoryIcon = ComponentType<LucideProps>;
 
 const ICONS: Record<string, CategoryIcon> = {
@@ -39,9 +37,4 @@ const ICONS: Record<string, CategoryIcon> = {
 /** The icon for a category's icon key; a neutral shape for unknown keys. */
 export function categoryIcon(key: string | undefined): CategoryIcon {
   return (key && ICONS[key]) || Shapes;
-}
-
-/** The cover key to use: the category's own, or slate for unknown keys. */
-export function coverKey(key: string | undefined): CoverKey {
-  return (coverKeys as readonly string[]).includes(key ?? "") ? (key as CoverKey) : "slate";
 }

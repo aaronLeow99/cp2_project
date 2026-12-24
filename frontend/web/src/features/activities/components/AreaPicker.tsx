@@ -63,7 +63,7 @@ export function useAreaFilter(param: string | null): AreaFilter {
 }
 
 const ROW =
-  "flex h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-10";
+  "flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-10";
 
 function Row({
   current,
@@ -199,7 +199,7 @@ export function AreaPicker({
           aria-label={label ? `${t("explore:area.label")}: ${label.full}` : t("explore:area.label")}
           className={cn(
             PILL,
-            "min-w-0 shrink border-input bg-surface font-semibold text-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-100",
+            "min-w-0 shrink border-input bg-surface font-semibold text-text hover:border-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-100",
           )}
         >
           <MapPin aria-hidden="true" className="size-4 shrink-0" />
@@ -218,7 +218,7 @@ export function AreaPicker({
         side="bottom"
         closeLabel={t("common:close")}
         aria-describedby={undefined}
-        className="overflow-y-auto md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[85dvh] md:w-full md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:pb-6 md:data-[state=closed]:animate-zoom-out md:data-[state=open]:animate-zoom-in"
+        className="overflow-y-auto md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[85dvh] md:w-full md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:pb-6 md:data-[state=closed]:animate-zoom-out md:data-[state=open]:animate-zoom-in"
       >
         <SheetTitle>{t("explore:area.choose")}</SheetTitle>
         {regions.data && (
@@ -281,7 +281,7 @@ export function HomeAreaPicker({
         side="bottom"
         closeLabel={t("common:close")}
         aria-describedby={undefined}
-        className="overflow-hidden md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[85dvh] md:w-full md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:pb-6 md:data-[state=closed]:animate-zoom-out md:data-[state=open]:animate-zoom-in"
+        className="overflow-hidden md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[85dvh] md:w-full md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:pb-6 md:data-[state=closed]:animate-zoom-out md:data-[state=open]:animate-zoom-in"
       >
         <SheetTitle>{t("settings:account.choose")}</SheetTitle>
         {/* Only the lists scroll, so Save stays in view below them. */}

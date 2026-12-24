@@ -43,7 +43,7 @@ export function Button({
         justifyContent: "center",
         alignItems: "center",
         paddingHorizontal: variant === "link" ? space.sm : space.lg,
-        borderRadius: radius.md,
+        borderRadius: radius.sm,
         borderWidth: variant === "link" ? 0 : 1,
         borderColor: filled ? fill : colors.border,
         backgroundColor: filled

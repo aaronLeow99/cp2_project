@@ -1,5 +1,5 @@
 // "Pinned activity types" (A1.03a), after the web's PinsDialog: reorder the 1 to 3 pinned types,
-// give each interest a level from 1 to 5, pin or unpin, remove an interest. The pins show on
+// add or remove an interest, pin or unpin (no level since ADR 0026). The pins show on
 // Explore's tabs and in For You. A fresh draft on each open, so a cancelled edit never comes back.
 import { isCategoryCode } from "@gatherx/i18n/metadata";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
@@ -12,15 +12,14 @@ import { useAppTranslation } from "../../lib/i18n";
 import { categorySelectionSchema } from "../../lib/schemas";
 import { useTheme } from "../../l0-foundations";
 import { AppText, Button } from "../../l1-controls";
-import { CheckRow, Notice, Select, Sheet } from "../../l2-compositions";
+import { CheckRow, Notice, Sheet } from "../../l2-compositions";
 import { useMe } from "../auth/use-me";
 import { useCategories } from "../onboarding/mobile";
 import { categoryIcon } from "../../l0-foundations/category-visual";
 import { useCategoryPrefs, useSaveCategories } from "./mobile";
-import { movePin, removeInterest, rowRules, setLevel, togglePin, validPins, type Interest } from "./pins";
+import { addInterest, movePin, removeInterest, rowRules, togglePin, validPins, type Interest } from "./pins";
 
 type Category = { id: string; code: string; name: string; icon?: string };
-const LEVELS = [1, 2, 3, 4, 5] as const;
 
 /** The editor's state: `show` opens it once the categories, pins and profile load; `sheet` is the dialog. */
 export function usePinsEditor(onSaved: (unpinned: string[]) => void) {
@@ -80,7 +79,7 @@ function PinsSheet({
   const { colors, radius, space } = useTheme();
   const save = useSaveCategories();
   const byId = new Map(categories.map((category) => [category.id, category]));
-  // Pins from before levels were required have no interest: they are dropped on save.
+  // Older pins may have no interest: they are dropped on save.
   const [legacy] = useState(() => pinned.filter((id) => byId.has(id) && !interests.some((item) => item.category_id === id)));
   const [selected, setSelected] = useState<Interest[]>(() => interests.filter(({ category_id }) => byId.has(category_id)));
   const [ids, setIds] = useState<string[]>(() => pinned.filter((id) => byId.has(id)));
@@ -191,20 +190,20 @@ function PinsSheet({
             </View>
             <CheckRow
               label={t("explore:pins.pin")}
+              accessibilityLabel={t("explore:pins.pinName", { name: label })}
               checked={rules.pinned}
               disabled={saving || rules.pinDisabled}
               onPress={() => setIds(togglePin(ids, category.id))}
             />
-            <Select
-              label={t("explore:pins.levelFor", { name: label })}
-              value={rules.level === undefined ? "" : String(rules.level)}
-              options={LEVELS.map((level) => ({ value: String(level), label: t("explore:pins.level", { level }) }))}
-              onChange={(value) => setSelected(setLevel(selected, category.id, Number(value)))}
-              placeholder={t(rules.pinned ? "explore:pins.needsLevel" : "explore:pins.chooseLevel")}
-              closeLabel={t("common:close")}
-              disabled={saving}
-            />
-            {rules.level !== undefined && (
+            {!rules.interested && (
+              <Button
+                label={t("explore:pins.add")}
+                accessibilityLabel={t("explore:pins.addName", { name: label })}
+                disabled={saving}
+                onPress={() => setSelected(addInterest(selected, category.id))}
+              />
+            )}
+            {rules.interested && (
               <Button
                 label={t("explore:pins.remove")}
                 accessibilityLabel={t("explore:pins.removeName", { name: label })}

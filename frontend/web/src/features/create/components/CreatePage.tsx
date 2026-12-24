@@ -33,7 +33,7 @@ import { CreatePreview, CreateSummary } from "./CreatePreview";
 
 /** A bottom sheet on phones that becomes a centred dialog from 768 px (as the area picker). */
 const PANEL =
-  "overflow-y-auto md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[85dvh] md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:pb-6 md:data-[state=closed]:animate-zoom-out md:data-[state=open]:animate-zoom-in";
+  "overflow-y-auto md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[85dvh] md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:pb-6 md:data-[state=closed]:animate-zoom-out md:data-[state=open]:animate-zoom-in";
 
 /**
  * /create (T-W3.01): the refined-mono Create layout. Three numbered sections, a live preview
@@ -192,12 +192,12 @@ export function CreatePage({
       </header>
 
       {!verified && (
-        <p role="status" className="rounded-lg border border-glass-edge bg-surface-muted p-4">
+        <p role="status" className="rounded-md border border-glass-edge bg-surface-muted p-4">
           {t("activity:create.verify")}
         </p>
       )}
       {locked && (
-        <p role="status" className="rounded-lg border border-glass-edge bg-surface-muted p-4">
+        <p role="status" className="rounded-md border border-glass-edge bg-surface-muted p-4">
           {t("activity:create.locked")}
         </p>
       )}
@@ -217,7 +217,6 @@ export function CreatePage({
           }}
         >
           <IdeaAndPlace
-            compactSkillRange
             form={form}
             categories={categories.data ?? []}
             regions={regions.data ?? []}

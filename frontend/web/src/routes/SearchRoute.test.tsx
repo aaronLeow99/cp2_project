@@ -21,7 +21,6 @@ const profile = {
   display_name: "Ada",
   bio: null,
   home_area_id: PJ,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -32,13 +31,12 @@ const regions = [
 ];
 const badminton = {
   id: "cat-badminton",
-  code: "badminton",
-  name: "Badminton",
-  icon: "feather",
-  cover_color_key: "green",
+  code: "sports",
+  name: "Sports",
+  icon: "trophy",
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: 1,
 };
 const activity = {
@@ -58,8 +56,7 @@ const activity = {
   waitlist_capacity: 4,
   fee_minor_units: 0,
   currency: "MYR",
-  skill_min: null,
-  skill_max: null,
+  level: "all_levels",
   status: "published",
   version: 1,
   cancelled_at: null,
@@ -155,7 +152,7 @@ describe("SearchRoute", () => {
     vi.setSystemTime(new Date("2026-12-18T15:30:00Z"));
     const calls = backend();
     const user = userEvent.setup();
-    const { search } = renderPage("/search?q=doubles&cat=badminton");
+    const { search } = renderPage("/search?q=doubles&cat=sports");
     await waitFor(() => expect(search().has("cat")).toBe(false));
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 

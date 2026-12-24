@@ -92,7 +92,7 @@ export function Attendance({ activity, account }: { activity: Activity; account:
       )}
       {!rows.length && <p>{t("activity:manage.emptyAttendance")}</p>}
       {rows.length > 0 && (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+        <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
           {rows.map((row) => (
             <li
               key={row.rsvp_id}

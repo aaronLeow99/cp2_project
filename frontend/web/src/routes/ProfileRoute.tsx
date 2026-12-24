@@ -11,15 +11,13 @@ import { Dialog, DialogTrigger } from "../components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSession } from "../features/auth/api";
 import {
-  useProfileBadges,
   useProfileGroups,
   useProfileHeader,
   useProfileHistory,
   useProfileStats,
   type ProfileView,
 } from "../features/profile/api";
-import { BadgeWall } from "../features/profile/components/BadgeWall";
-import { ProfileCharts } from "../features/profile/components/ProfileCharts";
+import { ProfileCharts, ProfileChartsLoading } from "../features/profile/components/ProfileCharts";
 import { ProfileGroups, ProfileHistory } from "../features/profile/components/ProfileLists";
 import { profileKeys } from "../features/profile/keys";
 import { BRAND_NAME } from "../lib/brand";
@@ -33,24 +31,18 @@ const editorTranslations = ["settings"] as const;
 function ProfileLoading() {
   const { t } = useAppTranslation();
   return (
-    <p role="status" className="rounded-xl border border-border bg-surface p-6 text-text-muted">
+    <p role="status" className="rounded-lg border border-border bg-surface p-6 text-text-muted">
       {t("common:loading")}
     </p>
   );
 }
 
-function ProfileError({
-  retry,
-  message = "profile:loadFailed",
-}: {
-  retry: () => void;
-  message?: "profile:loadFailed" | "badges:loadFailed";
-}) {
+function ProfileError({ retry }: { retry: () => void }) {
   const { t } = useAppTranslation();
   return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border border-border bg-surface p-6">
+    <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-6">
       <p role="alert" className="text-text-muted">
-        {t(message)}
+        {t("profile:loadFailed")}
       </p>
       <Button variant="outline" onClick={retry}>
         {t("common:retry")}
@@ -62,7 +54,7 @@ function ProfileError({
 function ProfileNotFound() {
   const { t } = useAppTranslation();
   return (
-    <section className="flex min-h-64 flex-col items-start justify-center gap-4 rounded-2xl border border-border bg-surface p-7 sm:p-10">
+    <section className="flex min-h-64 flex-col items-start justify-center gap-4 rounded-xl border border-border bg-surface p-7 sm:p-10">
       <h1 className="font-display text-3xl font-semibold tracking-tight">
         {t("profile:notFound")}
       </h1>
@@ -82,7 +74,7 @@ function PublicProfileLayout({ children }: { children: ReactNode }) {
       <header className="mx-auto flex h-16 max-w-5xl items-center px-6">
         <Link
           to="/"
-          className="rounded-sm font-display text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+          className="rounded-xs font-display text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
         >
           {BRAND_NAME}
         </Link>
@@ -107,7 +99,7 @@ function ProfileHeader({
 }) {
   const { t } = useAppTranslation();
   return (
-    <header className="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface">
+    <header className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface">
       <div className="relative aspect-[3/1] max-h-64 w-full bg-linear-to-br from-surface-muted to-primary-soft">
         {view.banner_url && (
           <img src={view.banner_url} alt="" className="absolute inset-0 size-full object-cover" />
@@ -174,23 +166,21 @@ function ProfileContent({ username }: { username: string }) {
   const own = view?.relation === "self";
   const owner = own && session?.username === username ? account : undefined;
   const [params, setParams] = useSearchParams();
-  const requested = params.get("tab");
-  const tab =
-    requested === "stats" || requested === "history" ? requested : own ? "groups" : "history";
+  // There is no Stats tab: an old ?tab=stats link opens the default tab, with the charts above it.
+  const tab = params.get("tab") === "history" || !own ? "history" : "groups";
   const edit = Boolean(owner && params.get("edit") === "1");
   const authorized = Boolean(view && !profile.isError && !profile.isFetching);
   const groups = useProfileGroups(owner, username, authorized && tab === "groups");
   const history = useProfileHistory(account, username, authorized && tab === "history");
-  const stats = useProfileStats(account, username, authorized && tab === "stats");
-  const badges = useProfileBadges(account, username, authorized);
+  const stats = useProfileStats(account, username, authorized);
   const historyDenied = history.data?.pages.includes(null) ?? false;
-  const denied = view === null || historyDenied || stats.data === null || badges.data === null;
+  const denied = view === null || historyDenied || stats.data === null;
 
   useEffect(() => {
     if (!denied) return;
     const keys = profileKeys(account, username);
     if (view !== null) client.setQueryData(keys.header, null);
-    for (const queryKey of [keys.history, keys.stats, keys.groups, keys.badges]) {
+    for (const queryKey of [keys.history, keys.stats, keys.groups]) {
       void client.cancelQueries({ queryKey, exact: true });
       client.removeQueries({ queryKey, exact: true });
     }
@@ -208,7 +198,7 @@ function ProfileContent({ username }: { username: string }) {
   else if (profile.isError) content = <ProfileError retry={() => void profile.refetch()} />;
   else if (!view || (!authorized && !edit)) content = <ProfileLoading />;
   else {
-    const panel = tab === "groups" ? groups : tab === "stats" ? stats : history;
+    const panel = tab === "groups" ? groups : history;
     content = (
       <>
         <ProfileHeader
@@ -218,12 +208,12 @@ function ProfileContent({ username }: { username: string }) {
           editing={edit}
           onEdit={(open) => changeParam("edit", open ? "1" : undefined)}
         />
-        {badges.isError ? (
-          <ProfileError retry={() => void badges.refetch()} message="badges:loadFailed" />
-        ) : badges.isFetching || badges.isPending ? (
-          <ProfileLoading />
+        {stats.isError ? (
+          <ProfileError retry={() => void stats.refetch()} />
+        ) : stats.data ? (
+          <ProfileCharts stats={stats.data} locale={locale} own={Boolean(owner)} />
         ) : (
-          badges.data && <BadgeWall items={badges.data} />
+          <ProfileChartsLoading />
         )}
         <Tabs value={tab} onValueChange={(value) => changeParam("tab", value)} className="min-w-0">
           <TabsList
@@ -238,9 +228,6 @@ function ProfileContent({ username }: { username: string }) {
             <TabsTrigger className="h-10 rounded-full" value="history">
               {t("profile:history")}
             </TabsTrigger>
-            <TabsTrigger className="h-10 rounded-full" value="stats">
-              {t("profile:stats")}
-            </TabsTrigger>
           </TabsList>
           <TabsContent value={tab}>
             {panel.isError ? (
@@ -249,7 +236,7 @@ function ProfileContent({ username }: { username: string }) {
               <ProfileLoading />
             ) : tab === "groups" ? (
               <ProfileGroups items={groups.data ?? []} locale={locale} />
-            ) : tab === "history" ? (
+            ) : (
               <ProfileHistory
                 items={history.data?.pages.flatMap((page) => page?.items ?? []) ?? []}
                 own={own}
@@ -258,10 +245,6 @@ function ProfileContent({ username }: { username: string }) {
                 loadingMore={history.isFetchingNextPage}
                 loadMore={() => void history.fetchNextPage()}
               />
-            ) : (
-              stats.data && (
-                <ProfileCharts stats={stats.data} locale={locale} own={Boolean(owner)} />
-              )
             )}
           </TabsContent>
         </Tabs>

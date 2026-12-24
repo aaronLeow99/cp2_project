@@ -23,7 +23,6 @@ const profile = {
   display_name: "Ada",
   bio: null,
   home_area_id: PJ,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -44,17 +43,16 @@ const category = (code: string, index: number) => ({
   id: `cat-${code}`,
   code,
   name: code,
-  icon: "goal",
-  cover_color_key: "orange",
+  icon: "dumbbell",
   is_pilot: true,
   is_outdoor: false,
-  is_team_based: false,
+  asks_level: true,
   sort_order: index,
 });
-const categories = [category("futsal", 0), category("badminton", 1)];
+const categories = [category("fitness-wellness", 0), category("sports", 1)];
 
 let serial = 0;
-function activity(title: string, categoryId = "cat-futsal") {
+function activity(title: string, categoryId = "cat-fitness-wellness") {
   serial += 1;
   return {
     id: `fixture-activity-${serial}`,
@@ -71,8 +69,7 @@ function activity(title: string, categoryId = "cat-futsal") {
     ends_at: "2026-12-12T14:00:00Z",
     min_players: 4,
     max_players: 10,
-    skill_min: 1,
-    skill_max: 5,
+    level: "all_levels",
     fee_minor_units: 0,
     currency: "MYR",
     waitlist_capacity: 5,
@@ -115,7 +112,7 @@ function backend({ picks = [], feed, rsvps = [] }: Backend = {}) {
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
     http.get("*/api/v1/categories", () => HttpResponse.json({ items: categories })),
     http.get("*/api/v1/users/me/category-prefs", () =>
-      HttpResponse.json({ category_ids: ["cat-badminton"], is_default: true }),
+      HttpResponse.json({ category_ids: ["cat-sports"], is_default: true }),
     ),
     http.get("*/api/v1/users/me/rsvps", () => HttpResponse.json(page(rsvps))),
     http.get("*/api/v1/recommendations", () => {
@@ -170,8 +167,8 @@ describe("ForYouRoute", () => {
     backend({
       picks: [activity("Friday night futsal")],
       feed: (url) =>
-        url.searchParams.get("category_id") === "cat-badminton"
-          ? page([activity("Doubles night", "cat-badminton")])
+        url.searchParams.get("category_id") === "cat-sports"
+          ? page([activity("Doubles night", "cat-sports")])
           : page([]),
       rsvps: [
         {
@@ -194,12 +191,12 @@ describe("ForYouRoute", () => {
     expect(
       await within(picked).findByRole("link", { name: /Friday night futsal/ }),
     ).toHaveAttribute("href", expect.stringMatching(/^\/a\/slug-\d+$/));
-    const badminton = await screen.findByRole("region", { name: "Badminton" });
-    expect(await within(badminton).findByRole("link", { name: /Doubles night/ })).toBeVisible();
+    const sports = await screen.findByRole("region", { name: "Sports" });
+    expect(await within(sports).findByRole("link", { name: /Doubles night/ })).toBeVisible();
     // "See all" opens Explore on that category; the picks have no "See all".
-    expect(within(badminton).getByRole("link", { name: "See all Badminton" })).toHaveAttribute(
+    expect(within(sports).getByRole("link", { name: "See all Sports" })).toHaveAttribute(
       "href",
-      "/explore?cat=badminton",
+      "/explore?cat=sports",
     );
     expect(within(picked).queryByRole("link", { name: /See all/ })).not.toBeInTheDocument();
 
@@ -237,9 +234,9 @@ describe("ForYouRoute", () => {
     await screen.findByText("Nothing scheduled yet.");
     const section = calls.activities.find((url) => url.searchParams.has("category_id"));
     expect(Object.fromEntries(section?.searchParams ?? [])).toEqual({
-      category_id: "cat-badminton",
+      category_id: "cat-sports",
       area_id: PJ,
-      limit: "4",
+      limit: "6",
     });
   });
 
@@ -270,8 +267,8 @@ describe("ForYouRoute", () => {
       backend({
         feed: (url) =>
           url.searchParams.has("category_id")
-            ? page([activity("Pinned doubles", "cat-badminton")])
-            : page([activity("Browse session", "cat-badminton")]),
+            ? page([activity("Pinned doubles", "cat-sports")])
+            : page([activity("Browse session", "cat-sports")]),
         rsvps: [
           {
             id: "fixture-rsvp",

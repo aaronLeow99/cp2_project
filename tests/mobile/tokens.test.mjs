@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { covers, coverKeys, cssNames, palettes, radius } from "../../frontend/mobile/src/l0-foundations/tokens.ts";
+import { cssNames, palettes, radius } from "../../frontend/mobile/src/l0-foundations/tokens.ts";
 
 const css = readFileSync(new URL("../../frontend/web/src/styles/tokens.css", import.meta.url), "utf8");
 
@@ -30,15 +30,7 @@ test("dark palette matches the web's .dark tokens", () => {
 });
 
 test("radii match the web's --radius tokens", () => {
-  const css2xl = { sm: "--radius-sm", md: "--radius-md", lg: "--radius-lg", xl: "--radius-xl", xxl: "--radius-2xl" };
-  for (const [key, name] of Object.entries(css2xl)) assert.equal(`${radius[key]}px`, light[name], name);
-});
-
-test("category cover tints match the web's --cover-* tokens in both themes", () => {
-  for (const [scheme, source] of [["light", light], ["dark", dark]]) {
-    for (const key of coverKeys) {
-      assert.equal(covers[scheme][key].bg, source[`--cover-${key}-bg`], `${scheme} ${key} bg`);
-      assert.equal(covers[scheme][key].fg, source[`--cover-${key}-fg`], `${scheme} ${key} fg`);
-    }
-  }
+  const web = Object.keys(light).filter((name) => name.startsWith("--radius-"));
+  assert.deepEqual(Object.keys(radius).map((key) => `--radius-${key}`), web);
+  for (const [key, value] of Object.entries(radius)) assert.equal(`${value}px`, light[`--radius-${key}`], key);
 });

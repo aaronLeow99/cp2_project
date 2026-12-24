@@ -13,6 +13,9 @@ from uuid import UUID
 import numpy as np
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
+
+from gatherx.ml.recommend.ranker import Candidate
+from gatherx.ml.recommend.weighted import mmr_order
 from research.rq1 import model as m
 from research.rq1.config import (
     LABEL_WINDOW,
@@ -39,9 +42,6 @@ from research.rq1.run import evaluate
 from research.rq1.signals import grid
 from research.rq1.simulator import simulate
 from research.rq1.stats import interval, user_totals
-
-from gatherx.ml.recommend.ranker import Candidate
-from gatherx.ml.recommend.weighted import mmr_order
 
 T0 = datetime(2026, 3, 2, 12, tzinfo=UTC)
 SMALL = SimConfig(users=60, activities=60, outside_utility=3.0)
@@ -459,7 +459,7 @@ class MetricTests(TestCase):
     def candidate(self, number: int, category: UUID, venue: UUID, hours: float) -> Candidate:
         a = activity(number, hours=hours, category=category, venue=venue)
         return Candidate(
-            a.id, category, venue, AREA0, a.starts_at, a.ends_at, 2, 6, 0, 0, 1, 5, 0, 0
+            a.id, category, venue, AREA0, a.starts_at, a.ends_at, 2, 6, 0, 0, "all_levels", 0, 0
         )
 
     def test_coverage_and_diversity_on_a_tiny_list(self) -> None:
@@ -497,8 +497,7 @@ class MmrPropertyTests(TestCase):
                     6,
                     0,
                     0,
-                    1,
-                    5,
+                    "all_levels",
                     0,
                     0,
                 )

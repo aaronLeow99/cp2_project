@@ -13,7 +13,7 @@ const ROW =
 export function ProfileGroups({ items, locale }: { items: Activity[]; locale: Locale }) {
   const { t } = useAppTranslation();
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-surface">
+    <section className="overflow-hidden rounded-lg border border-border bg-surface">
       <h2 className="p-4 font-display text-xl font-semibold">{t("profile:upcoming")}</h2>
       {items.length === 0 ? (
         <p className="px-4 pb-5 text-text-muted">{t("profile:noGroups")}</p>
@@ -22,7 +22,7 @@ export function ProfileGroups({ items, locale }: { items: Activity[]; locale: Lo
           {items.map((item) => (
             <li key={item.id}>
               <Link to={`/a/${item.public_slug}`} className={ROW}>
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-muted">
+                <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-muted">
                   <Users className="size-5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1 break-words">
@@ -65,7 +65,7 @@ export function ProfileHistory({
     ]),
   );
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-surface">
+    <section className="overflow-hidden rounded-lg border border-border bg-surface">
       <h2 className="p-4 font-display text-xl font-semibold">{t("profile:recent")}</h2>
       {items.length === 0 ? (
         <p className="px-4 pb-5 text-text-muted">{t("profile:noHistory")}</p>
@@ -78,7 +78,7 @@ export function ProfileHistory({
                 <Link to={`/a/${item.public_slug}`} className={ROW}>
                   <span
                     aria-hidden="true"
-                    className="flex size-11 shrink-0 flex-col items-center justify-center rounded-lg bg-surface-muted text-xs"
+                    className="flex size-11 shrink-0 flex-col items-center justify-center rounded-md bg-surface-muted text-xs"
                   >
                     <span className="font-semibold">{date.day}</span>
                     <span>{date.month}</span>

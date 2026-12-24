@@ -20,10 +20,12 @@ from gatherx.modules.activities.exceptions import (
     CapacityBelowWaitlist,
     StaleActivityVersion,
 )
-from gatherx.modules.activities.schemas import ActivityStatus, ViewerRsvp
+from gatherx.modules.activities.schemas import ActivityStatus, RsvpLevel, ViewerRsvp
 from gatherx.modules.activities.service import (
     RsvpActivity,
+    activity_categories,
     booked_activities,
+    category_asks_level,
     check_invite,
     is_activity_owner,
     lock_for_rsvp,
@@ -35,9 +37,11 @@ from gatherx.modules.rsvp import repository
 from gatherx.modules.rsvp.exceptions import (
     HostCannotLeave,
     IdempotencyConflict,
+    IdempotencyLevelConflict,
     InvalidRsvpTransition,
+    LevelNotAsked,
+    LevelRequired,
     RsvpBlockedByOrganiser,
-    RsvpNotEligible,
     RsvpNotFound,
     RsvpTimeConflict,
 )
@@ -62,11 +66,10 @@ from gatherx.modules.rsvp.state_machine import (
     transition,
 )
 from gatherx.modules.users.service import (
-    get_account_roles,
-    get_category_skill,
     get_display_names,
     lock_research_consent,
     reminder_defaults,
+    require_active_account,
     require_verified_email,
 )
 
@@ -97,24 +100,45 @@ def _published(activity: RsvpActivity) -> None:
         raise ActivityNotFound
 
 
-def _participant(session: Session, user_id: UUID) -> None:
-    if not {"participant", "organiser"}.intersection(get_account_roles(session, user_id)):
-        raise RsvpNotEligible
+def _active(session: Session, user_id: UUID) -> None:
+    """A deactivated or unknown account gets 401 AUTH_REQUIRED (InvalidCredentials)."""
+    require_active_account(session, user_id)
 
 
-def _eligible_skill(session: Session, activity: RsvpActivity, user_id: UUID) -> None:
-    skill = get_category_skill(session, user_id, activity.category_id)
-    if skill is None:
-        if not activity.skill_min <= 1 <= 5 <= activity.skill_max:
-            raise RsvpNotEligible
-    elif not activity.skill_min <= skill <= activity.skill_max:
-        raise RsvpNotEligible
+def _check_level(
+    session: Session, activity: RsvpActivity, level: RsvpLevel | None, *, host: bool
+) -> None:
+    """A level is required where the category asks for one and refused where it does not
+    (ADR 0026 decision 4; owner, 2026-12-23). The host's own level is not asked (T-W8.04). A
+    mismatch with the activity level never blocks anything."""
+    asks = category_asks_level(session, activity.category_id)
+    if asks and level is None and not host:
+        raise LevelRequired
+    if level is not None and (not asks or host):
+        raise LevelNotAsked
 
 
-def _replay(receipt: RsvpRequestReceipt, target: UUID, version: int) -> RsvpView | None:
-    if receipt.target_id != target or receipt.target_version != version:
+def _replay(
+    receipt: RsvpRequestReceipt,
+    target: UUID,
+    version: int,
+    *,
+    join_level: tuple[RsvpLevel | None] | None = None,
+) -> RsvpView | None:
+    """The stored answer for a key already used, or None for a new key.
+
+    `join_level` holds a join's requested level. It is compared before the version: the same key
+    with another level is another request (IDEMPOTENCY_CONFLICT, 409) even when the page has
+    since read a newer version, so the client reads the saved place (owner, 2026-12-23).
+    """
+    if receipt.target_id != target:
         raise IdempotencyConflict
-    return RsvpView.model_validate(receipt.response) if receipt.response is not None else None
+    replay = RsvpView.model_validate(receipt.response) if receipt.response is not None else None
+    if replay is not None and join_level is not None and replay.level != join_level[0]:
+        raise IdempotencyLevelConflict
+    if receipt.target_version != version:
+        raise IdempotencyConflict
+    return replay
 
 
 @dataclass(frozen=True)
@@ -277,9 +301,8 @@ def _promote(
         if candidate.status != RsvpStatus.WAITLISTED:
             continue
         try:
-            _participant(session, candidate.user_id)
-            _eligible_skill(session, activity, candidate.user_id)
-        except InvalidCredentials, RsvpNotEligible:
+            _active(session, candidate.user_id)
+        except InvalidCredentials:
             continue
         try:
             with session.begin_nested():
@@ -303,6 +326,7 @@ def join(
     *,
     attribution: JoinAttribution | None = None,
     invite_token: str | None = None,
+    level: RsvpLevel | None = None,
 ) -> RsvpView:
     with _transaction(session):
         activity = lock_rsvp_reference(session, activity_id)
@@ -336,11 +360,11 @@ def join(
                 invite_id = check_invite(
                     session, activity_id, user_id, invite_token, now, known=False, lock=True
                 )
-        _participant(session, user_id)
+        _active(session, user_id)
         # system_design §15.1: joining needs a verified email (EMAIL_NOT_VERIFIED, 403).
         require_verified_email(session, user_id)
         receipt = repository.claim_receipt(session, user_id, "join", key, activity_id, version)
-        replay = _replay(receipt, activity_id, version)
+        replay = _replay(receipt, activity_id, version, join_level=(level,))
         if replay is not None:
             return replay
         _published(activity)
@@ -348,7 +372,7 @@ def join(
             raise StaleActivityVersion
         if now >= activity.starts_at:
             raise InvalidRsvpTransition
-        _eligible_skill(session, activity, user_id)
+        _check_level(session, activity, level, host=host)
         occupied, waiting = repository.counts(session, activity_id)
         if rsvp is not None and rsvp.cancellation_reason == "removed_by_host":
             raise RsvpBlockedByOrganiser
@@ -374,6 +398,9 @@ def join(
         rsvp.offer_expires_at = rsvp.cancelled_at = None
         rsvp.cancellation_reason = None
         rsvp.invite_id = invite_id
+        # A new join replaces the level; waitlist, offer and accept keep it (owner, 2026-12-23).
+        rsvp.level = level
+        rsvp.level_at = now if level is not None else None
         if invite_id is not None:
             record_invite_use(session, invite_id, user_id)
         source, impression = _join_attribution(session, activity.id, user_id, attribution)
@@ -405,7 +432,7 @@ def accept(
 ) -> RsvpView:
     with _transaction(session):
         activity, rsvp = _owned(session, rsvp_id, user_id)
-        _participant(session, user_id)
+        _active(session, user_id)
         repository.lock_user_joins(session, user_id)
         receipt = repository.claim_receipt(session, user_id, "accept", key, rsvp_id, version)
         replay = _replay(receipt, rsvp_id, version)
@@ -413,7 +440,6 @@ def accept(
             return replay
         _published(activity)
         now = datetime.now(UTC)
-        _eligible_skill(session, activity, user_id)
         if rsvp.version != version and rsvp.status != RsvpStatus.EXPIRED:
             raise InvalidRsvpTransition
         _change(
@@ -431,12 +457,42 @@ def accept(
 
 
 @retry_on_deadlock
+def change_level(session: Session, rsvp_id: UUID, user_id: UUID, level: RsvpLevel) -> RsvpView:
+    """The participant's own level, until the activity starts; the host is not told (owner,
+    2026-12-23). The activity row lock (`_owned`) orders this with accept, removal and the
+    host's edits. The RSVP version is not bumped, so an offer being accepted is not refused."""
+    with _transaction(session):
+        activity, rsvp = _owned(session, rsvp_id, user_id)
+        _active(session, user_id)
+        _published(activity)
+        now = datetime.now(UTC)
+        if now >= activity.starts_at or rsvp.status not in ACTIVE or rsvp.is_organiser:
+            raise InvalidRsvpTransition
+        if not category_asks_level(session, activity.category_id):
+            raise LevelNotAsked
+        if rsvp.level != level:
+            rsvp.level = level
+            rsvp.level_at = now
+        return RsvpView.model_validate(rsvp)
+
+
+def last_levels(session: Session, user_id: UUID) -> dict[UUID, str]:
+    """The user's last given level per category, to pre-fill a join (ADR 0026 decision 4)."""
+    given = repository.given_levels(session, user_id)
+    categories = activity_categories(session, {activity_id for activity_id, _ in given})
+    levels: dict[UUID, str] = {}
+    for activity_id, level in given:
+        levels.setdefault(categories[activity_id], level)
+    return levels
+
+
+@retry_on_deadlock
 def cancel(
     session: Session, rsvp_id: UUID, user_id: UUID, version: int, request_id: str
 ) -> RsvpView:
     with _transaction(session):
         activity, rsvp = _owned(session, rsvp_id, user_id)
-        _participant(session, user_id)
+        _active(session, user_id)
         if rsvp.is_organiser:
             raise HostCannotLeave
         if rsvp.status == RsvpStatus.CANCELLED:
@@ -662,7 +718,7 @@ def set_reminders(
 ) -> ReminderSelection:
     with _transaction(session):
         activity, rsvp = _owned(session, rsvp_id, user_id)
-        _participant(session, user_id)
+        _active(session, user_id)
         _published(activity)
         now = datetime.now(UTC)
         if rsvp.status != RsvpStatus.CONFIRMED or now >= activity.starts_at:
@@ -910,11 +966,6 @@ class AttendanceBooking:
     user_id: UUID
 
 
-def activity_ids_of_bookings(session: Session, booking_ids: Select[tuple[UUID]]) -> list[UUID]:
-    """The activities that own these bookings (the badge backfill walks them)."""
-    return repository.activity_ids_of(session, booking_ids)
-
-
 def attendance_bookings(
     session: Session,
     activity_id: UUID,
@@ -946,7 +997,7 @@ def my_rsvps(
 ) -> PersonalRsvpPage:
     """`upcoming`: only confirmed, offered and waitlisted RSVPs not yet started, soonest first."""
     with session.begin():
-        _participant(session, user_id)
+        _active(session, user_id)
         rows = repository.page(
             session,
             user_id=user_id,
@@ -992,12 +1043,16 @@ def roster(
         next_cursor = rows[limit - 1].id if len(rows) > limit else None
         rows = rows[:limit]
         names = get_display_names(session, {row.user_id for row in rows})
+        # A member's level: only the host and the member themselves see it (INV-29).
+        host = is_activity_owner(session, activity_id, user_id)
+        views = [(row, RsvpView.model_validate(row)) for row in rows]
         items = [
             RosterEntry(
-                **RsvpView.model_validate(row).model_dump(),
+                **view.model_dump(exclude={"level"}),
+                level=view.level if host or row.user_id == user_id else None,
                 display_name=names[row.user_id],
                 is_organiser=row.is_organiser,
             )
-            for row in rows
+            for row, view in views
         ]
         return RosterPage(items=items, next_cursor=next_cursor)

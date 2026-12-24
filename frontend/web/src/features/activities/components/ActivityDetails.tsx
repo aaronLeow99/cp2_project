@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { createElement, type ReactNode } from "react";
 import { categoryIcon } from "../../../components/common/category-visual";
+import { LevelBadge } from "../../../components/common/LevelBadge";
 import { Avatar } from "../../../components/ui/avatar";
 import { Badge } from "../../../components/ui/badge";
 import { Skeleton } from "../../../components/ui/skeleton";
@@ -19,15 +20,7 @@ import { formatPrice } from "../../../lib/format";
 import { useAppTranslation } from "../../../lib/i18n";
 import { formatDay, formatTime } from "../../../lib/time";
 import { isCategoryCode, type Activity, type Category } from "../api";
-import {
-  isFull,
-  level,
-  moreNeeded,
-  phase,
-  seatShare,
-  seatsLeft,
-  timeSpan,
-} from "../activity-facts";
+import { isFull, moreNeeded, phase, seatShare, seatsLeft, timeSpan } from "../activity-facts";
 
 /**
  * Details read the current activity projection. The server supplies capacity and venue
@@ -68,14 +61,13 @@ export function ActivityDetails({
   const full = isFull(activity);
   const badge = when === "cancelled" || when === "ended" ? when : full ? "full" : null;
   const venue = activity.venue;
-  const skill = level(activity);
   const needed = moreNeeded(activity);
   const preStart = activity.status === "published" && when === "upcoming";
   const price = formatPrice(activity.fee_minor_units, activity.currency);
 
   return (
     <article className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <header className="flex min-h-48 flex-col justify-between gap-6 rounded-xl border border-brand-panel-edge bg-brand-panel px-5 py-5 text-brand-panel-fg sm:min-h-64 sm:p-8">
+      <header className="flex min-h-48 flex-col justify-between gap-6 rounded-lg border border-brand-panel-edge bg-brand-panel px-5 py-5 text-brand-panel-fg sm:min-h-64 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {createElement(categoryIcon(category?.icon), {
@@ -92,7 +84,7 @@ export function ActivityDetails({
           {titleAction && <div className="rounded-full bg-surface text-text">{titleAction}</div>}
         </div>
         <div className="flex flex-col items-start gap-2">
-          <p className="max-w-full rounded-md border border-brand-panel-edge px-2.5 py-1 text-sm font-medium break-words">
+          <p className="max-w-full rounded-sm border border-brand-panel-edge px-2.5 py-1 text-sm font-medium break-words">
             {formatDay(activity.starts_at, locale)}
           </p>
           <h1 className="text-3xl font-display font-bold tracking-tight break-words sm:text-4xl">
@@ -123,7 +115,7 @@ export function ActivityDetails({
       {preStart && needed > 0 && (
         <p
           role="status"
-          className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-muted px-4 py-3 font-semibold text-text"
+          className="flex items-center gap-2.5 rounded-lg border border-border bg-surface-muted px-4 py-3 font-semibold text-text"
         >
           <UsersRound aria-hidden="true" className="size-5 shrink-0" />
           {t("activity:side.moreNeeded", { count: needed })}
@@ -134,7 +126,7 @@ export function ActivityDetails({
         <div className="flex min-w-0 flex-col gap-6">
           <ul
             aria-label={t("activity:facts.label")}
-            className="glass flex flex-col divide-y divide-border rounded-xl"
+            className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface"
           >
             <Fact icon={CalendarDays} title={formatDay(activity.starts_at, locale)}>
               <span className="tabular-nums">
@@ -154,7 +146,7 @@ export function ActivityDetails({
                     href={venue.maps_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center gap-1.5 font-medium text-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="inline-flex min-h-11 items-center gap-1.5 font-medium text-teal underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {t("activity:facts.openMaps")}
                     <ExternalLink aria-hidden="true" className="size-4" strokeWidth={1.75} />
@@ -164,16 +156,7 @@ export function ActivityDetails({
             ) : (
               <Fact icon={Lock} title={t("activity:facts.addressHidden")} muted />
             )}
-            <Fact
-              icon={Signal}
-              title={
-                skill.kind === "all"
-                  ? t("activity:facts.allLevels")
-                  : skill.kind === "one"
-                    ? t("activity:facts.levelOne", { level: skill.level })
-                    : t("activity:facts.levelRange", { min: skill.min, max: skill.max })
-              }
-            >
+            <Fact icon={Signal} title={<LevelBadge level={activity.level} className="mb-1" />}>
               {t("activity:facts.levelHint")}
             </Fact>
           </ul>
@@ -192,7 +175,7 @@ export function ActivityDetails({
         </div>
 
         <aside className="flex min-w-0 flex-col gap-4">
-          <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4">
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-4">
             <Avatar name={hostName} />
             <div className="min-w-0">
               <p className="font-semibold break-words text-text">
@@ -205,7 +188,7 @@ export function ActivityDetails({
           </div>
           <section
             aria-label={t("activity:side.label")}
-            className="rounded-xl border border-border bg-surface p-4"
+            className="rounded-lg border border-border bg-surface p-4"
           >
             <SidePanel activity={activity} joined={joined} />
           </section>
@@ -219,7 +202,7 @@ export function ActivityDetails({
 
 function SummaryCard({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 rounded-xl border border-border bg-surface px-3 py-3 sm:p-4">
+    <div className="min-w-0 rounded-lg border border-border bg-surface px-3 py-3 sm:p-4">
       <dt className="text-xs font-medium break-words text-text-muted sm:text-sm">{label}</dt>
       <dd className="mt-1 font-display text-lg leading-tight font-semibold break-words tabular-nums text-text sm:text-2xl">
         {children}
@@ -235,7 +218,7 @@ function Fact({
   children,
 }: {
   icon: LucideIcon;
-  title: string;
+  title: ReactNode;
   muted?: boolean;
   children?: ReactNode;
 }) {
@@ -296,19 +279,19 @@ function SidePanel({ activity, joined }: { activity: Activity; joined: boolean }
 export function ActivityDetailsSkeleton() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6" aria-hidden="true">
-      <Skeleton className="min-h-48 rounded-xl sm:min-h-64" />
+      <Skeleton className="min-h-48 rounded-lg sm:min-h-64" />
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-        <Skeleton className="h-20 rounded-xl" />
-        <Skeleton className="h-20 rounded-xl" />
-        <Skeleton className="h-20 rounded-xl" />
+        <Skeleton className="h-20 rounded-lg" />
+        <Skeleton className="h-20 rounded-lg" />
+        <Skeleton className="h-20 rounded-lg" />
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-4">
-          <Skeleton className="h-56 rounded-xl" />
+          <Skeleton className="h-56 rounded-lg" />
         </div>
         <div className="flex flex-col gap-4">
-          <Skeleton className="h-20 rounded-xl" />
-          <Skeleton className="h-28 rounded-xl" />
+          <Skeleton className="h-20 rounded-lg" />
+          <Skeleton className="h-28 rounded-lg" />
         </div>
       </div>
     </div>

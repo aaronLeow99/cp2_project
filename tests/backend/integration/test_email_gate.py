@@ -20,7 +20,7 @@ from gatherx.core.web_session import ACCESS_COOKIE, CLIENT_HEADER, CSRF_COOKIE, 
 from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.auth.models import EmailToken
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 
 pytestmark = [
     pytest.mark.integration,
@@ -32,7 +32,7 @@ pytestmark = [
 ORIGIN = "https://gatherx.test"
 ACTIVITIES = "/api/v1/activities"
 PROFILE = "/api/v1/users/me"
-FUTSAL = "498d10d3-df01-4dec-a2bc-2c181696f57c"
+SPORTS = "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"
 START = datetime(2042, 5, 3, 10, tzinfo=UTC)
 
 
@@ -40,9 +40,9 @@ START = datetime(2042, 5, 3, 10, tzinfo=UTC)
 class Accounts:
     client: TestClient
     key: str
-    verified: UUID  # organiser, verified (an account backfilled by migration 0012)
-    unverified: UUID  # organiser who registered after T-W1.05 and has not verified yet
-    participant: UUID  # unverified participant (registered after T-W1.05)
+    verified: UUID  # verified (an account backfilled by migration 0012)
+    unverified: UUID  # registered after T-W1.05 and has not verified yet
+    participant: UUID  # a second unverified account (registered after T-W1.05)
     venue_name: str
 
     def bearer(self, user_id: UUID) -> dict[str, str]:
@@ -51,7 +51,7 @@ class Accounts:
 
     def draft(self) -> dict[str, object]:
         return {
-            "category_id": FUTSAL,
+            "category_id": SPORTS,
             "title": "Gate test",
             "starts_at": START.isoformat(),
             "ends_at": (START + timedelta(hours=1)).isoformat(),
@@ -79,10 +79,9 @@ def accounts(monkeypatch: pytest.MonkeyPatch) -> Iterator[Accounts]:
     get_settings.cache_clear()
     key = token_urlsafe(48)
     ids = [uuid4() for _ in range(3)]
-    roles = ("organiser", "organiser", "participant")
     verified_at = (datetime.now(UTC), None, None)
     with Session(get_engine()) as session, session.begin():
-        for user_id, role, at in zip(ids, roles, verified_at, strict=True):
+        for user_id, at in zip(ids, verified_at, strict=True):
             session.add(
                 User(
                     id=user_id,
@@ -92,8 +91,6 @@ def accounts(monkeypatch: pytest.MonkeyPatch) -> Iterator[Accounts]:
                     email_verified_at=at,
                 )
             )
-            session.flush()
-            session.add(UserRole(user_id=user_id, role=role))
     monkeypatch.setitem(app.dependency_overrides, get_signing_key, lambda: key)
     venue_name = f"Gate test {uuid4()}"
     try:
@@ -143,7 +140,7 @@ def test_unverified_email_cannot_create_an_activity_with_bearer_or_cookies(
     # No activity, inline venue or outbox event was written.
     assert accounts.side_effects() == (None, None)
 
-    # A verified organiser is unaffected.
+    # A verified host is unaffected.
     created = client.post(
         ACTIVITIES, headers=accounts.bearer(accounts.verified), json=accounts.draft()
     )
@@ -191,7 +188,7 @@ def test_unverified_email_cannot_join_until_verified(accounts: Accounts) -> None
     )
     assert published.status_code == 200, published.text
     path = f"{ACTIVITIES}/{activity['id']}/rsvps"
-    body = {"version": published.json()["version"]}
+    body = {"version": published.json()["version"], "level": "beginner"}  # Sports asks for one
     key = f"gate-{uuid4()}"
     joiner = {**accounts.bearer(accounts.participant), "Idempotency-Key": key}
 

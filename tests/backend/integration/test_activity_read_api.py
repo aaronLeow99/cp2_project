@@ -20,7 +20,7 @@ from gatherx.modules.activities import service as activity_service
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserRole
+from gatherx.modules.users.models import User
 
 pytestmark = [
     pytest.mark.integration,
@@ -30,8 +30,8 @@ pytestmark = [
     ),
 ]
 PATH = "/api/v1/activities"
-BADMINTON = "c619b919-e3e0-4168-b1d6-a2361830a622"
-FUTSAL = "498d10d3-df01-4dec-a2bc-2c181696f57c"
+TABLETOP_GAMES = "3a1bae8a-1a2d-4098-93e9-a24e0de77ed6"
+SPORTS = "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"
 # A window no other test or the demo seed uses, so list filters see only these rows.
 WINDOW = datetime(2046, 6, 1, tzinfo=UTC)
 
@@ -57,7 +57,7 @@ class World:
     def viewer(self) -> dict[str, str]:
         return self.headers(self.viewer_id)
 
-    def user(self, role: str = "participant") -> UUID:
+    def user(self) -> UUID:
         user_id = uuid4()
         with Session(get_engine()) as session, session.begin():
             session.add(
@@ -69,8 +69,6 @@ class World:
                     email_verified_at=datetime.now(UTC),
                 )
             )
-            session.flush()
-            session.add(UserRole(user_id=user_id, role=role))
         self.users.append(user_id)
         return user_id
 
@@ -79,7 +77,7 @@ class World:
         *,
         area: str = "my-sgr-petaling-jaya",
         title: str = "Weeknight doubles",
-        category: str = BADMINTON,
+        category: str = TABLETOP_GAMES,
         day: int = 0,
         fee: int = 0,
         status: str = "published",
@@ -110,8 +108,6 @@ class World:
                 max_players=8,
                 waitlist_capacity=4,
                 fee_minor_units=fee,
-                skill_min=1,
-                skill_max=5,
                 status=status,
             )
             session.add(activity)
@@ -155,7 +151,7 @@ def world() -> Iterator[World]:
     app.dependency_overrides[get_signing_key] = lambda: key
     with TestClient(app) as client:
         state = World(client, key, uuid4(), uuid4())
-        state.host_id = state.user("organiser")
+        state.host_id = state.user()
         state.viewer_id = state.user()
         try:
             yield state
@@ -234,7 +230,7 @@ def test_created_activity_gets_a_slug_and_a_taken_slug_is_drawn_again(
         PATH,
         headers=world.host,
         json={
-            "category_id": FUTSAL,
+            "category_id": SPORTS,
             "title": "Slug retry",
             "starts_at": start.isoformat(),
             "ends_at": (start + timedelta(hours=1)).isoformat(),

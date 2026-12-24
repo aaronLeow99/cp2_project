@@ -34,7 +34,7 @@ _RETENTION = timedelta(days=30)
 _WRITE_GRACE = timedelta(days=7)
 # The notices other modules ask for through the outbox. `cancelled` is recorded by the
 # cancellation transaction itself. There is no join or leave notice (owner, T-W4.03).
-NOTICE_CODES = frozenset({"time_changed", "venue_changed", "gear_renamed"})
+NOTICE_CODES = frozenset({"time_changed", "venue_changed", "level_changed", "gear_renamed"})
 _MEMBER_KINDS = ("text", "poll")
 
 
@@ -464,16 +464,21 @@ def compose_notice(
     activity_id: UUID,
     code: str,
     params: dict[str, str] | None,
-    occurred_at: datetime,
     request_id: str,
 ) -> None:
-    """Post one system notice for an outbox event. Idempotent: `key` fixes the message ID."""
+    """Post one system notice for an outbox event. Idempotent: `key` fixes the message ID.
+
+    The notice takes the time it is written to the chat, as a member's message does: the same
+    chat lock first, then the clock, so one the worker posts late is still the newest message
+    and unread (ADR 0020, amended 2026-12-23).
+    """
     if code not in NOTICE_CODES:
         raise ValueError("Unknown chat notice")
     with session.begin():
         # A late notice for a cancelled, purged or missing chat is dropped, not an error: the
         # purge must stay final and the cancellation transaction wrote its own notice.
-        if not activities.chat_accepts_notice(session, activity_id, _now()):
+        now = activities.lock_chat_for_notice(session, activity_id, _now)
+        if now is None:
             return
         message = repository.insert_system(
             session,
@@ -481,7 +486,7 @@ def compose_notice(
             activity_id,
             code,
             params or None,
-            occurred_at,
+            now,
         )
         if message is not None:
             _announce(session, message, request_id)

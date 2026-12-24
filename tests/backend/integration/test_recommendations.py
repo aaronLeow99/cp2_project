@@ -30,7 +30,7 @@ from gatherx.modules.recommend import repository as recommend_repository
 from gatherx.modules.recommend import service as recommendations
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserCategoryPref, UserInterest, UserRole
+from gatherx.modules.users.models import User, UserCategoryPref, UserInterest
 
 pytestmark = [
     pytest.mark.integration,
@@ -69,9 +69,8 @@ class World:
     def user(
         self,
         *,
-        role: str = "participant",
         area: bool = True,
-        interests: tuple[str, ...] = ("badminton",),
+        interests: tuple[str, ...] = ("tabletop-games",),
         pins: tuple[str, ...] = (),
         research: bool = True,
     ) -> UUID:
@@ -87,17 +86,15 @@ class World:
                 )
             )
             session.flush()
-            session.add(UserRole(user_id=user_id, role=role))
             session.add_all(
-                UserInterest(user_id=user_id, category_id=_category(code), self_skill=3)
-                for code in interests
+                UserInterest(user_id=user_id, category_id=_category(code)) for code in interests
             )
             session.add_all(
                 UserCategoryPref(user_id=user_id, category_id=_category(code), position=index)
                 for index, code in enumerate(pins, start=1)
             )
         self.users.append(user_id)
-        if research and role == "participant":
+        if research:
             _consent(self, user_id, "research")
         return user_id
 
@@ -105,7 +102,7 @@ class World:
         self,
         starts: list[datetime],
         *,
-        category: str = "badminton",
+        category: str = "tabletop-games",
         area: UUID | None = None,
         status: str = "published",
         organiser: UUID | None = None,
@@ -139,8 +136,6 @@ class World:
                         max_players=8,
                         waitlist_capacity=2,
                         fee_minor_units=1500,
-                        skill_min=1,
-                        skill_max=5,
                         status=status,
                     )
                 )
@@ -177,7 +172,7 @@ def world() -> Iterator[World]:
         )
     with TestClient(app) as client:
         world = World(client, key, area_id)
-        world.host_id = world.user(role="organiser", area=False)
+        world.host_id = world.user(area=False, research=False)
         try:
             yield world
         finally:
@@ -241,9 +236,9 @@ def _ids(body: dict[str, Any]) -> list[UUID]:
 
 
 def test_v0_serves_the_soonest_in_pinned_categories_and_the_home_area(world: World) -> None:
-    viewer = world.user(interests=("badminton", "futsal"), pins=("badminton",))
+    viewer = world.user(interests=("tabletop-games", "sports"), pins=("tabletop-games",))
     later, first, second = world.activities([soon(72), soon(24), soon(48)])
-    world.activities([soon(1)], category="futsal")  # not pinned
+    world.activities([soon(1)], category="sports")  # not pinned
     with Session(get_engine()) as session:
         other = session.scalars(select(Region.id).where(Region.code == OTHER_AREA)).one()
     world.activities([soon(2)], area=other)  # outside the home area
@@ -274,28 +269,32 @@ def test_equal_start_times_are_ordered_by_activity_id(world: World) -> None:
 
 
 def test_default_pins_are_three_interests_pilot_categories_first(world: World) -> None:
-    viewer = world.user(interests=("mahjong", "board-games", "basketball", "futsal"))
-    for code in ("mahjong", "board-games", "basketball", "futsal"):
+    viewer = world.user(
+        interests=("outdoor-adventure", "video-games", "fitness-wellness", "sports")
+    )
+    for code in ("outdoor-adventure", "video-games", "fitness-wellness", "sports"):
         world.activities([soon(10)], category=code)
 
     body = world.get(viewer)
 
     context = _request(body["recommendation_id"])["context"]
-    expected = [str(_category(code)) for code in ("futsal", "board-games", "mahjong")]
+    expected = [str(_category(code)) for code in ("sports", "video-games", "outdoor-adventure")]
     assert context["pins"] == expected
     assert context["pins_source"] == "interests"
     assert {item["activity"]["category_id"] for item in body["items"]} == set(expected)
 
 
 def test_explicit_pins_replace_the_default(world: World) -> None:
-    viewer = world.user(interests=("futsal", "badminton"), pins=("mahjong",))
-    world.activities([soon(5)], category="futsal")
-    (mahjong,) = world.activities([soon(6)], category="mahjong")
+    viewer = world.user(interests=("sports", "tabletop-games"), pins=("outdoor-adventure",))
+    world.activities([soon(5)], category="sports")
+    (outdoor,) = world.activities([soon(6)], category="outdoor-adventure")
 
     body = world.get(viewer)
 
-    assert _ids(body) == [mahjong]
-    assert _request(body["recommendation_id"])["context"]["pins"] == [str(_category("mahjong"))]
+    assert _ids(body) == [outdoor]
+    assert _request(body["recommendation_id"])["context"]["pins"] == [
+        str(_category("outdoor-adventure"))
+    ]
 
 
 def test_serves_ten_and_stores_up_to_two_hundred_candidates(world: World) -> None:
@@ -340,7 +339,7 @@ def test_serves_ten_and_stores_up_to_two_hundred_candidates(world: World) -> Non
 
 
 def test_candidates_store_point_in_time_features_and_scores(world: World) -> None:
-    viewer = world.user(interests=("badminton",), pins=("badminton",))
+    viewer = world.user(interests=("tabletop-games",), pins=("tabletop-games",))
     start = soon(26)
     (activity,) = world.activities([start])
     seated = world.user()
@@ -362,7 +361,7 @@ def test_candidates_store_point_in_time_features_and_scores(world: World) -> Non
     assert row["score"] == -start.timestamp()
     lead = int((start - request["generated_at"]).total_seconds())
     assert row["features"] == {
-        "category_id": str(_category("badminton")),
+        "category_id": str(_category("tabletop-games")),
         "venue_id": str(world.venues[world.area_id]),
         "area_id": str(world.area_id),
         "starts_at": start.isoformat(),
@@ -375,10 +374,9 @@ def test_candidates_store_point_in_time_features_and_scores(world: World) -> Non
         "occupied": 1,
         "waitlisted": 0,
         "fee_minor_units": 1500,
-        "skill_min": 1,
-        "skill_max": 5,
+        "level": "all_levels",
         "pinned_position": 1,
-        "self_skill": 3,
+        "last_level": None,
         "same_area": True,
     }
     (impression,) = _impressions(body["recommendation_id"])
@@ -480,14 +478,24 @@ def test_empty_requests_are_recorded(world: World) -> None:
         assert _candidates(body["recommendation_id"]) == []
 
 
-def test_response_is_not_cached_and_needs_a_participant(world: World) -> None:
+def test_response_is_not_cached_and_needs_a_signed_in_user(world: World) -> None:
     viewer = world.user()
     response = world.client.get(PATH, headers=world.headers(viewer))
     assert response.headers["Cache-Control"] == "no-store"
     assert world.client.get(PATH).status_code == 401
-    researcher = world.user(role="researcher")
-    denied = world.client.get(PATH, headers=world.headers(researcher))
-    assert (denied.status_code, denied.json()["error"]["code"]) == (403, "PERMISSION_DENIED")
+
+
+def test_a_deactivated_account_gets_no_recommendations(world: World) -> None:
+    viewer = world.user()
+    with Session(get_engine()) as session, session.begin():
+        session.execute(
+            text("UPDATE users SET account_status = 'disabled' WHERE id = :id"), {"id": viewer}
+        )
+    refused = world.client.get(PATH, headers=world.headers(viewer))
+    assert refused.status_code == 401, refused.text
+    error = refused.json()["error"]
+    assert error.pop("request_id") == refused.headers["X-Request-ID"]
+    assert error == {"code": "AUTH_REQUIRED", "message": "Authentication failed"}
 
 
 def _consent(world: World, user: UUID, consent_type: str) -> str:
@@ -584,16 +592,16 @@ def test_consented_requests_reuse_snapshot_until_ten_minutes(
 def test_category_save_refreshes_next_snapshot_respecting_consent(
     world: World, consented: bool
 ) -> None:
-    viewer = world.user(pins=("badminton",), research=consented)
+    viewer = world.user(pins=("tabletop-games",), research=consented)
     first_game = world.activities([soon(10)])
-    next_game = world.activities([soon(11)], category="futsal")
+    next_game = world.activities([soon(11)], category="sports")
     first = world.get(viewer)
     assert _ids(first) == first_game
-    futsal = str(_category("futsal"))
+    sports = str(_category("sports"))
     saved = world.client.put(
         "/api/v1/users/me/categories",
         headers=world.headers(viewer),
-        json={"interests": [{"category_id": futsal, "self_skill": 5}], "pins": [futsal]},
+        json={"interests": [{"category_id": sports}], "pins": [sports]},
     )
     assert saved.status_code == 200, saved.text
     next_result = world.get(viewer)
@@ -797,16 +805,19 @@ def test_concurrent_reports_keep_the_earliest_view(world: World) -> None:
 def _replay(recommendation_id: str) -> list[Ranked]:
     """Re-rank a stored request from its context and candidate features only."""
     request = _request(recommendation_id)
+    rows = _candidates(recommendation_id)
     context = UserContext(
         generated_at=request["generated_at"],
         home_area_id=UUID(request["context"]["home_area_id"]),
         pins=tuple(UUID(pin) for pin in request["context"]["pins"]),
-        self_skill={
-            UUID(row["category_id"]): row["self_skill"] for row in request["context"]["interests"]
+        last_levels={
+            UUID(row["features"]["category_id"]): row["features"]["last_level"]
+            for row in rows
+            if row["features"]["last_level"] is not None
         },
     )
     candidates = []
-    for row in _candidates(recommendation_id):
+    for row in rows:
         values = row["features"]
         candidates.append(
             Candidate(
@@ -820,8 +831,7 @@ def _replay(recommendation_id: str) -> list[Ranked]:
                 max_players=values["max_players"],
                 waitlist_capacity=values["waitlist_capacity"],
                 fee_minor_units=values["fee_minor_units"],
-                skill_min=values["skill_min"],
-                skill_max=values["skill_max"],
+                level=values["level"],
                 occupied=values["occupied"],
                 waitlisted=values["waitlisted"],
             )
@@ -832,7 +842,7 @@ def _replay(recommendation_id: str) -> list[Ranked]:
 
 
 def test_replay_from_the_snapshot_survives_pin_edits_and_reschedules(world: World) -> None:
-    viewer = world.user(interests=("badminton",), pins=("badminton",))
+    viewer = world.user(interests=("tabletop-games",), pins=("tabletop-games",))
     ids = world.activities([soon(20), soon(21), soon(22)])
     body = world.get(viewer)
     stored = _candidates(body["recommendation_id"])
@@ -840,7 +850,7 @@ def test_replay_from_the_snapshot_survives_pin_edits_and_reschedules(world: Worl
     world.client.put(
         "/api/v1/users/me/category-prefs",
         headers=world.headers(viewer),
-        json={"category_ids": [str(_category("futsal"))]},
+        json={"category_ids": [str(_category("sports"))]},
     ).raise_for_status()
     with Session(get_engine()) as session, session.begin():
         moved = soon(90)

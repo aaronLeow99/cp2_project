@@ -13,10 +13,10 @@ import { useAppTranslation, useLocale } from "../lib/i18n";
 import { AppText } from "../l1-controls";
 import { useTheme } from "../l0-foundations";
 import type { Activity } from "../lib/models";
-import { categoryIcon, coverKey } from "../l0-foundations/category-visual";
+import { categoryIcon } from "../l0-foundations/category-visual";
 import { viewerOf } from "../lib/viewer";
 
-export type CardCategory = { code: string; name: string; icon?: string; cover_color_key?: string };
+export type CardCategory = { code: string; name: string; icon?: string };
 
 type Props = {
   activity: Activity;
@@ -29,8 +29,8 @@ type Props = {
 export function ActivityCard({ activity, category, areaName, onOpen }: Props) {
   const { t } = useAppTranslation();
   const locale = useLocale();
-  const { colors, covers, fonts, radius, space } = useTheme();
-  const cover = covers[coverKey(category?.cover_color_key)];
+  const { colors, fonts, radius, space } = useTheme();
+  const cover = { bg: colors.surfaceMuted, fg: colors.text };
   const categoryName = category ? (isCategoryCode(category.code) ? t(`categories:${category.code}`) : category.name) : "";
   const price = formatPrice(activity.fee_minor_units, activity.currency) ?? t("home:card.free");
   const full = activity.confirmed_count >= activity.max_players;

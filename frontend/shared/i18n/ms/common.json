@@ -14,5 +14,12 @@
   "notifications": "Pemberitahuan",
   "loadMore": "Muatkan lagi",
   "loadingMore": "Memuatkan lagi…",
-  "checkingSession": "Menyemak sesi anda…"
+  "checkingSession": "Menyemak sesi anda…",
+  "levels": {
+    "all_levels": "Semua tahap",
+    "beginner": "Permulaan",
+    "intermediate": "Pertengahan",
+    "advanced": "Mahir",
+    "notSet": "Belum ditetapkan"
+  }
 }

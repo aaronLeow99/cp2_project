@@ -1,14 +1,14 @@
 {
-  "futsal": "Futsal",
-  "badminton": "Badminton",
-  "board-games": "Board games",
-  "mahjong": "Mahjong",
-  "basketball": "Basketball",
-  "volleyball": "Volleyball",
-  "pickleball": "Pickleball",
-  "table-tennis": "Table tennis",
-  "football": "Football",
-  "hiking": "Hiking",
-  "running": "Running",
-  "karaoke": "Karaoke"
+  "sports": "Sports",
+  "tabletop-games": "Tabletop Games",
+  "video-games": "Video Games",
+  "outdoor-adventure": "Outdoor & Adventure",
+  "fitness-wellness": "Fitness & Wellness",
+  "music-performance": "Music & Performance",
+  "arts-crafts": "Arts & Crafts",
+  "food-drink": "Food & Drink",
+  "learning-workshops": "Learning & Workshops",
+  "social-meetups": "Social & Meetups",
+  "volunteering": "Volunteering",
+  "culture-trips": "Culture & Trips"
 }

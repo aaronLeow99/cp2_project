@@ -39,12 +39,6 @@ REUSE_WINDOW = timedelta(minutes=10)
 _COLUMNS = {RecommendationEventType.VIEW: "viewed_at", RecommendationEventType.CLICK: "clicked_at"}
 
 
-class RecommendationPermissionDenied(ApiError):
-    status = 403
-    code = "PERMISSION_DENIED"
-    message = "Your account does not have permission to see recommendations"
-
-
 class InvalidRecommendationEvents(ApiError):
     """Unknown, foreign or impossible events: one answer, so other users' ids are not exposed."""
 
@@ -114,8 +108,7 @@ def recommend(
 ) -> RecommendationList:
     """Serve the top K and record research data only with active consent."""
     with session.begin():
-        if "participant" not in users.get_account_roles(session, user_id):
-            raise RecommendationPermissionDenied
+        users.require_active_account(session, user_id)
         has_consent = users.lock_research_consent(session, user_id)
         if has_consent:
             repository.lock_requests(session, user_id)
@@ -158,7 +151,7 @@ def recommend(
             generated_at=now,
             home_area_id=profile.home_area_id,
             pins=tuple(pins),
-            self_skill={i.category_id: i.self_skill for i in profile.interests},
+            last_levels=rsvp.last_levels(session, user_id),
         )
         candidates = [
             Candidate(
@@ -172,8 +165,7 @@ def recommend(
                 max_players=activity.max_players,
                 waitlist_capacity=activity.waitlist_capacity,
                 fee_minor_units=activity.fee_minor_units,
-                skill_min=activity.skill_min,
-                skill_max=activity.skill_max,
+                level=activity.level,
                 occupied=seats[activity.id][0],
                 waitlisted=seats[activity.id][1],
             )
@@ -219,11 +211,8 @@ def _context(profile: RankingProfile, pins: list[UUID], pins_source: str) -> dic
         "pins": [str(pin) for pin in pins],
         "pins_source": pins_source,
         "interests": sorted(
-            (
-                {"category_id": str(i.category_id), "self_skill": i.self_skill}
-                for i in profile.interests
-            ),
-            key=lambda interest: str(interest["category_id"]),
+            ({"category_id": str(i.category_id)} for i in profile.interests),
+            key=lambda interest: interest["category_id"],
         ),
     }
 

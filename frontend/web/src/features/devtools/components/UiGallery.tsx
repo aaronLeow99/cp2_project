@@ -6,7 +6,9 @@ import { Bell, Download, Layers, LogOut, MoreHorizontal, Play, Plus, Sparkles } 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ActivityCard } from "../../../components/common/ActivityCard";
-import { COVER_KEYS } from "../../../components/common/category-visual";
+import { LEVELS } from "../../../components/common/level-visual";
+import { LevelBadge } from "../../../components/common/LevelBadge";
+import * as icons from "../../../components/icons/coolicons";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -79,10 +81,21 @@ const COLORS = [
   "warning",
   "danger",
   "danger-hover",
+  "teal",
+  "violet",
+  "level-all",
+  "level-beginner",
+  "level-intermediate",
+  "level-advanced",
+  "on-level",
+  "sky",
+  "sky-star",
   "glass-bg",
   "glass-bg-strong",
   "glass-solid",
   "glass-fill",
+  "glass-fill-strong",
+  "glass-fill-selected",
   "brand-panel",
   "brand-panel-fg",
   "brand-panel-muted",
@@ -97,7 +110,9 @@ const MOTION = [
   "ease-enter",
   "ease-exit",
 ];
-const COVERS = ["orange", "green", "violet", "teal", "slate", "rose", "blue", "amber"];
+const COVERS = ["slate"];
+/** Flat fields behind the glass samples, so the blur has something to show. */
+const BACKDROP = ["surface-muted", "text", "input", "teal"];
 const SIZES = ["2xs", "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl"] as const;
 const SIZE_CLASS: Record<(typeof SIZES)[number], string> = {
   "2xs": "text-2xs",
@@ -111,17 +126,17 @@ const SIZE_CLASS: Record<(typeof SIZES)[number], string> = {
   "4xl": "text-4xl",
 };
 
-// One sample card per cover key: free and paid, open and full (T-W2.03 owner request).
+// Sample cards: free and paid, open and full (T-W2.03 owner request).
 const CARD_SAMPLES = (
   [
-    ["futsal", "goal", "5v5 friendly, Kelana Jaya", 800, 8, 10, 0],
-    ["badminton", "feather", "Doubles night, intermediate", 1200, 8, 8, 2],
-    ["board-games", "dices", "Catan and Avalon at SS15", 0, 5, 8, 0],
-    ["hiking", "mountain", "Bukit Gasing sunrise hike", 0, 12, 12, 0],
-    ["mahjong", "grid-3x3", "Need one more for a four", 0, 3, 4, 0],
-    ["volleyball", "volleyball", "Beach volleyball, beginners welcome", 1000, 4, 12, 0],
-    ["basketball", "dribbble", "Half-court three-on-three", 500, 6, 6, 4],
-    ["karaoke", "mic-vocal", "Friday night karaoke, Cheras", 2550, 7, 10, 0],
+    ["sports", "trophy", "5v5 friendly, Kelana Jaya", 800, 8, 10, 0],
+    ["sports", "trophy", "Doubles night, intermediate", 1200, 8, 8, 2],
+    ["tabletop-games", "dice", "Catan and Avalon at SS15", 0, 5, 8, 0],
+    ["outdoor-adventure", "mountain", "Bukit Gasing sunrise hike", 0, 12, 12, 0],
+    ["tabletop-games", "dice", "Need one more for a four", 0, 3, 4, 0],
+    ["food-drink", "utensils", "Nasi lemak breakfast walk", 1000, 4, 12, 0],
+    ["sports", "trophy", "Half-court three-on-three", 500, 6, 6, 4],
+    ["music-performance", "music-notes", "Friday night karaoke, Cheras", 2550, 7, 10, 0],
   ] as const
 ).map(([code, icon, title, fee, confirmed, max, waiting], index) => {
   const category: Schemas["CategoryView"] = {
@@ -129,13 +144,13 @@ const CARD_SAMPLES = (
     code,
     name: code,
     icon,
-    cover_color_key: COVER_KEYS[index],
-    is_pilot: index < 3,
-    is_outdoor: false,
-    is_team_based: false,
+    is_pilot: code === "sports" || code === "tabletop-games",
+    is_outdoor: code === "outdoor-adventure",
+    asks_level: code !== "food-drink",
     sort_order: index,
   };
   const activity: Schemas["ActivityView"] = {
+    asks_level: category.asks_level,
     id: `sample-activity-${index}`,
     public_slug: `Sample0${index}xy`.slice(0, 10),
     organiser_id: "fixture-1",
@@ -154,8 +169,7 @@ const CARD_SAMPLES = (
     waitlist_capacity: 4,
     fee_minor_units: fee,
     currency: "MYR",
-    skill_min: 1,
-    skill_max: 5,
+    level: (["all_levels", "intermediate", "beginner", "advanced"] as const)[index % 4],
     status: "published",
     version: 1,
     cancelled_at: null,
@@ -175,13 +189,15 @@ const CARD_SAMPLES = (
   return { activity, category };
 });
 
+const LEVEL_NAMES = Object.keys(LEVELS) as (keyof typeof LEVELS)[];
+
 function CardSamples({ theme }: { theme: "light" | "dark" }) {
   return (
     <div
-      className={`${theme} flex flex-col gap-4 rounded-lg border border-border bg-bg p-4 text-text`}
+      className={`${theme} flex flex-col gap-4 rounded-md border border-border bg-bg p-4 text-text`}
     >
       <h3 className="font-display text-lg font-semibold">{theme}</h3>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
         {CARD_SAMPLES.map(({ activity, category }) => (
           <ActivityCard
             key={activity.id}
@@ -200,7 +216,8 @@ function PinsSample() {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(CARD_SAMPLES.slice(0, 3).map(({ category }) => category.id));
   const [interests, setInterests] = useState(() =>
-    CARD_SAMPLES.map(({ category }) => ({ category_id: category.id, self_skill: 3 })),
+    // Two categories are left out, so their "Add" button shows.
+    CARD_SAMPLES.slice(0, 6).map(({ category }) => ({ category_id: category.id })),
   );
   const opener = useRef<HTMLButtonElement>(null);
   return (
@@ -235,6 +252,7 @@ const SAMPLE_RSVP = (status: Schemas["ViewerRsvp"]["status"], until: string | nu
   version: 1,
   queued_at: "2026-12-09T02:00:00Z",
   offer_expires_at: until,
+  level: "intermediate" as const,
 });
 // The offer runs against the real clock (its countdown ticks), so it ends 90 minutes from load.
 const OFFER_UNTIL = new Date(Date.now() + 90 * 60_000).toISOString();
@@ -252,7 +270,12 @@ const PAGE_SAMPLES: [string, Partial<Schemas["ActivityView"]>, Viewer, boolean][
     { role: "visitor", actions: [], join_blocked: "email_not_verified", rsvp: null },
     false,
   ],
-  ["Level", {}, { role: "visitor", actions: [], join_blocked: "level", rsvp: null }, false],
+  [
+    "Level",
+    {},
+    { role: "visitor", actions: ["join"], join_blocked: null, rsvp: null, last_level: "beginner" },
+    false,
+  ],
   [
     "Host",
     { min_players: 8 },
@@ -345,6 +368,7 @@ function PageSamples() {
                   activity={activity}
                   viewer={viewerOf(activity)}
                   now={PAGE_NOW}
+                  asksLevel={PAGE_BASE.category.asks_level}
                   attribution={{ source: "other" }}
                 />
               }
@@ -388,25 +412,25 @@ const ALL_TOKENS = [
   ...MOTION,
 ];
 
-/** Glass over busy content, its dense variant and the shadows (ui-spec section 4). */
+/** Glass over busy content, its dense variant and the shadows (ui-spec 3.2). */
 function Materials() {
   const { ref, values } = useTokenValues(MOTION);
   return (
     <div ref={ref} className="flex flex-col gap-4">
-      <div className="relative grid min-h-56 grid-cols-4 overflow-hidden rounded-xl">
-        {COVERS.slice(0, 4).map((key) => (
-          <div key={key} style={{ background: `var(--cover-${key}-bg)` }} />
+      <div className="relative grid min-h-56 grid-cols-4 overflow-hidden rounded-lg">
+        {BACKDROP.map((name) => (
+          <div key={name} style={{ background: `var(--${name})` }} />
         ))}
         <div className="absolute inset-0 flex flex-wrap items-center justify-center gap-4 p-6">
-          <div className="glass flex w-56 flex-col gap-1 rounded-xl p-4 shadow-float">
+          <div className="glass flex w-56 flex-col gap-1 rounded-lg p-4 shadow-float">
             <strong>glass</strong>
-            <span className="text-sm text-text-muted">Menus, popovers, navigation</span>
+            <span className="text-sm">Navigation, bottom bar</span>
           </div>
-          <div className="glass-strong flex w-56 flex-col gap-1 rounded-xl p-4 shadow-float">
+          <div className="glass-strong flex w-56 flex-col gap-1 rounded-lg p-4 shadow-overlay">
             <strong>glass-strong</strong>
-            <span className="text-sm text-text-muted">Dialogs and sheets</span>
+            <span className="text-sm text-text-muted">Menus, dialogs, sheets, toasts</span>
           </div>
-          <div className="flex w-56 flex-col gap-1 rounded-xl bg-brand-panel p-4 text-brand-panel-fg">
+          <div className="flex w-56 flex-col gap-1 rounded-lg bg-brand-panel p-4 text-brand-panel-fg">
             <strong>brand-panel</strong>
             <span className="text-sm text-brand-panel-muted">Sign-in brand area</span>
           </div>
@@ -414,7 +438,8 @@ function Materials() {
       </div>
       <div className="flex flex-wrap gap-4">
         <div className="rounded-full bg-surface px-4 py-2 shadow-control">shadow-control</div>
-        <div className="rounded-xl bg-surface px-4 py-2 shadow-float">shadow-float</div>
+        <div className="rounded-lg bg-surface px-4 py-2 shadow-float">shadow-float</div>
+        <div className="rounded-lg bg-surface px-4 py-2 shadow-overlay">shadow-overlay</div>
       </div>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 text-sm">
         {MOTION.map((name) => (
@@ -432,7 +457,7 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
   return (
     <div
       ref={ref}
-      className={`${theme} flex flex-col gap-4 rounded-lg border border-border bg-bg p-4 text-text`}
+      className={`${theme} flex flex-col gap-4 rounded-md border border-border bg-bg p-4 text-text`}
     >
       <h3 className="font-display text-lg font-semibold">{theme}</h3>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
@@ -440,7 +465,7 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
           <li key={name} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="size-10 shrink-0 rounded-sm border border-border"
+              className="size-10 shrink-0 rounded-xs border border-border"
               style={{ background: `var(--${name})` }}
             />
             <span className="flex flex-col">
@@ -454,7 +479,7 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
         {COVERS.map((key) => (
           <li
             key={key}
-            className="flex flex-col gap-1 rounded-md p-3"
+            className="flex flex-col gap-1 rounded-sm p-3"
             style={{ background: `var(--cover-${key}-bg)`, color: `var(--cover-${key}-fg)` }}
           >
             <span className="font-semibold">cover-{key}</span>
@@ -504,7 +529,7 @@ function Translations() {
   const locale = i18n.language as Locale;
   const pending = new Set(review[locale] ?? []);
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-md border border-border">
       <table className="w-full text-left text-sm">
         <thead className="bg-surface-muted">
           <tr>
@@ -617,7 +642,14 @@ export function UiGallery() {
           <p className="font-display text-2xl font-bold">Space Grotesk display</p>
           <div className="flex flex-wrap gap-3">
             {(
-              ["rounded-sm", "rounded-md", "rounded-lg", "rounded-xl", "rounded-full"] as const
+              [
+                "rounded-xs",
+                "rounded-sm",
+                "rounded-md",
+                "rounded-lg",
+                "rounded-xl",
+                "rounded-full",
+              ] as const
             ).map((radius) => (
               <div
                 key={radius}
@@ -672,10 +704,18 @@ export function UiGallery() {
         <Section title="Badges, card, skeleton">
           <div className="flex flex-wrap gap-2">
             <Badge>Neutral</Badge>
-            <Badge variant="primary">FREE</Badge>
+            <Badge variant="primary">Free</Badge>
             <Badge variant="success">Confirmed</Badge>
             <Badge variant="warning">Waitlist</Badge>
             <Badge variant="danger">Cancelled</Badge>
+            <Badge variant="count">3</Badge>
+            <Badge variant="count-quiet">3</Badge>
+            <span className="flex gap-2 rounded-full bg-glass-fill-selected px-2 py-1">
+              <Badge variant="count">3</Badge>
+              <Badge variant="count-quiet" className="border-text-muted text-text">
+                3
+              </Badge>
+            </span>
           </div>
           <Card className="max-w-sm">
             <CardHeader>
@@ -694,10 +734,23 @@ export function UiGallery() {
           <Separator />
         </Section>
 
+        <Section title="Level badges and icons">
+          <div className="flex flex-wrap gap-2">
+            {LEVEL_NAMES.map((level) => (
+              <LevelBadge key={level} level={level} />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3 [&_svg]:size-6">
+            {Object.entries(icons).map(([name, Icon]) => (
+              <Icon key={name} aria-hidden="true" />
+            ))}
+          </div>
+        </Section>
+
         <Section title="Activity card">
           <p className="text-sm text-text-muted">
-            Every cover key, free and paid, open and full. Covers are tints: the icon and name
-            always name the category (D-14).
+            Free and paid, open and full, at every level. The gold is the activity's level and
+            nothing else; hover, focus and press light the edge teal to violet (ui-spec 7.2, 3.7).
           </p>
           <div className="grid gap-4 lg:grid-cols-2">
             <CardSamples theme="light" />

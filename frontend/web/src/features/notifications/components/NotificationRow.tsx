@@ -7,14 +7,20 @@ import { Button } from "../../../components/ui/button";
 import { notify } from "../../../components/ui/toast";
 import { cn } from "../../../lib/cn";
 import { errorKey } from "../../../lib/errors";
-import { useAppTranslation } from "../../../lib/i18n";
+import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
 import { formatDateTime, formatDay, formatTime } from "../../../lib/time";
 import { useSession } from "../../auth/api";
 import { dayKey } from "../../chat/timeline";
 import { useRsvpAction } from "../../rsvp/hooks/useRsvpAction";
 import { openNotification, refreshNotifications, type NotificationItem } from "../api";
 import { kindIcon, useKindLine } from "../kind";
-import { useBadgeLabel } from "../../badges/labels";
+
+/** Away from the activity page there is no place to check here: say where to look instead. */
+const OFF_PAGE: Partial<Record<TranslationKey, TranslationKey>> = {
+  "errors:rsvp.retryChanged": "errors:rsvp.retryChangedOffPage",
+  "errors:rsvp.checkPlace": "errors:rsvp.checkPlaceOffPage",
+};
+const offPage = (key: TranslationKey) => OFF_PAGE[key] ?? key;
 
 /**
  * Accepts the offer an RSVP holds, through the same endpoint and hook as the activity page's bar.
@@ -48,7 +54,7 @@ export function AcceptOfferButton({
     try {
       await mutation.mutateAsync("accept");
     } catch (cause) {
-      notify("error", t(errorKey(cause, "errors:rsvp.failed")));
+      notify("error", t(offPage(errorKey(cause, "errors:rsvp.failed"))));
       return;
     }
     notify("success", t("notifications:offer.accepted"));
@@ -87,8 +93,6 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
   const locale = matchLocale([i18n.language]);
   const client = useQueryClient();
   const line = useKindLine();
-  const badge = item.kind === "badge_awarded" ? item.badge : undefined;
-  const badgeLabel = useBadgeLabel(Boolean(badge?.category_id));
   const unread = item.read_at === null;
   const isOffer = item.kind === "rsvp_offer";
   const [accepted, setAccepted] = useState(false);
@@ -102,23 +106,21 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-2xl p-3 hover:bg-surface-muted">
+    <li className="flex flex-col gap-2 rounded-xl p-3 hover:bg-surface-muted">
       <Link
         to={`/a/${item.activity.public_slug}${isOffer ? "?offer=1" : ""}`}
         onClick={opened}
-        className="pressable flex items-start gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="pressable flex items-start gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span
           aria-hidden="true"
-          className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"
         >
           {createElement(kindIcon(item.kind), { className: "size-5" })}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className={cn("text-sm break-words", unread && "font-semibold")}>
-            {badge
-              ? t("notifications:badgeEarned", { badge: badgeLabel(badge.code, badge.category_id) })
-              : line(item.kind, item.activity.title)}
+            {line(item.kind, item.activity.title)}
             {unread && <span className="sr-only"> {t("notifications:unread")}</span>}
           </span>
           <span className="text-xs text-text-muted">
@@ -129,7 +131,7 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
           <time dateTime={item.created_at} className="text-xs text-text-muted">
             {today ? formatTime(item.created_at, locale) : formatDay(item.created_at, locale)}
           </time>
-          {unread && <span aria-hidden="true" className="size-2.5 rounded-full bg-primary" />}
+          {unread && <span aria-hidden="true" className="size-2.5 rounded-full bg-teal" />}
         </span>
       </Link>
       {isOffer && accepted && (

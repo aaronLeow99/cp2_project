@@ -6,17 +6,20 @@ import { AppText } from "../l1-controls/AppText";
 
 type CheckRowProps = {
   label: string;
+  /** When the visible label needs more context, such as which category it pins. */
+  accessibilityLabel?: string;
   checked: boolean;
   onPress: () => void;
   disabled?: boolean;
 };
 
 /** A row that toggles on and off, such as an interest. 48 dp tall. */
-export function CheckRow({ label, checked, onPress, disabled = false }: CheckRowProps) {
+export function CheckRow({ label, accessibilityLabel, checked, onPress, disabled = false }: CheckRowProps) {
   const { colors, radius, space } = useTheme();
   return (
     <Pressable
       accessibilityRole="checkbox"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -26,7 +29,7 @@ export function CheckRow({ label, checked, onPress, disabled = false }: CheckRow
         style={{
           width: 24,
           height: 24,
-          borderRadius: radius.sm / 2,
+          borderRadius: radius.xs / 2,
           borderWidth: 2,
           borderColor: checked ? colors.primary : colors.input,
           backgroundColor: checked ? colors.primary : colors.surface,

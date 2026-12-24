@@ -11,7 +11,7 @@ export function Notice({ message, tone = "info" }: { message: string; tone?: "in
     <View
       accessibilityLiveRegion="polite"
       style={{
-        borderRadius: radius.md,
+        borderRadius: radius.sm,
         borderWidth: 1,
         borderColor: tone === "error" ? colors.danger : colors.border,
         backgroundColor: colors.surfaceMuted,

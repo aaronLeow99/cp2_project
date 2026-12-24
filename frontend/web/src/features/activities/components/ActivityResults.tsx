@@ -1,5 +1,9 @@
 import { useRef } from "react";
-import { ActivityCard, ActivityCardSkeleton } from "../../../components/common/ActivityCard";
+import {
+  ActivityCard,
+  ActivityCardSkeleton,
+  CARD_GRID,
+} from "../../../components/common/ActivityCard";
 import { Button } from "../../../components/ui/button";
 import { useAppTranslation } from "../../../lib/i18n";
 import { useActivityAreaNames, useActivityFeed, type ActivityFilters, type Category } from "../api";
@@ -8,7 +12,6 @@ import { viewerOf } from "../hooks/useViewerRole";
 /** Cards of a browse list (Explore, Search), soonest first, 20 per page with "Load more". */
 
 const PAGE = 20;
-const GRID = "grid w-full max-w-5xl grid-cols-2 gap-x-4 gap-y-6 xl:grid-cols-3";
 
 export function ActivityResults({
   filters,
@@ -35,7 +38,7 @@ export function ActivityResults({
   const feed = useActivityFeed(filters, PAGE, enabled);
   if (feed.isPending)
     return (
-      <div className={GRID}>
+      <div className={CARD_GRID}>
         {Array.from({ length: 8 }, (_, index) => (
           <ActivityCardSkeleton key={index} />
         ))}
@@ -55,7 +58,7 @@ export function ActivityResults({
   const activities = feed.data?.pages.flatMap((page) => page.items) ?? [];
   if (activities.length === 0)
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-surface-muted px-6 py-10 text-center text-text-muted">
         <p>{empty ?? t("explore:empty")}</p>
         {canClear && (
           <Button variant="outline" size="sm" onClick={onClear}>
@@ -78,7 +81,7 @@ export function ActivityResults({
       >
         {summary}
       </p>
-      <div className={GRID}>
+      <div className={CARD_GRID}>
         {activities.map((activity) => {
           const role = viewerOf(activity).role;
           return (

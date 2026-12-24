@@ -6,6 +6,7 @@ import {
   type Page,
   type WebSocketRoute,
 } from "@playwright/test";
+import type { Profile } from "../src/lib/api";
 
 /*
  * Notification center, bell and offer pop-up (T-W5.02) with a mocked backend and socket. The
@@ -21,7 +22,7 @@ const HIKE = "00000000-0000-4000-8000-000000000102";
 const BOARD = "00000000-0000-4000-8000-000000000103";
 const FUTSAL = "00000000-0000-4000-8000-000000000104";
 const OFFER_RSVP = "00000000-0000-4000-8000-000000000201";
-const profile = {
+const profile: Profile = {
   id: VIEWER,
   email: "ada@example.com",
   email_verified: true,
@@ -29,7 +30,6 @@ const profile = {
   display_name: "Ada Lovelace",
   bio: null,
   home_area_id: AREA,
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -458,6 +458,7 @@ test.describe("offer pop-up", () => {
             ...ACTIVITIES.hike,
             description: "",
             category_id: "badminton",
+            asks_level: false,
             organiser_name: "Ada",
             status: "published",
             visibility: "public",
@@ -465,8 +466,7 @@ test.describe("offer pop-up", () => {
             ends_at: "2099-12-20T12:00:00Z",
             min_players: 4,
             max_players: 8,
-            skill_min: 1,
-            skill_max: 5,
+            level: "all_levels",
             fee_minor_units: 0,
             currency: "MYR",
             confirmed_count: 3,

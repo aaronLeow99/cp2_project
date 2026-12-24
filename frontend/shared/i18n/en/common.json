@@ -14,5 +14,12 @@
   "notifications": "Notifications",
   "loadMore": "Load more",
   "loadingMore": "Loading more…",
-  "checkingSession": "Checking your session…"
+  "checkingSession": "Checking your session…",
+  "levels": {
+    "all_levels": "All levels",
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
+    "notSet": "Not set"
+  }
 }

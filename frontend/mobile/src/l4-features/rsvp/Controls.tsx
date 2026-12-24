@@ -70,7 +70,22 @@ export function RsvpControls({ rsvp, join }: { rsvp?: Rsvp; join?: () => Promise
   );
 }
 
-export function ActivityRsvp({ activityId, version, startsAt }: { activityId: string; version: number; startsAt: string }) {
+/**
+ * `asksLevel`: the category asks a joiner for their level. The App cannot ask it before U4, so it
+ * shows one line instead of Join (ADR 0026 decision 6); the server still requires the level.
+ * An offer is still accepted here: accepting asks nothing.
+ */
+export function ActivityRsvp({
+  activityId,
+  version,
+  startsAt,
+  asksLevel,
+}: {
+  activityId: string;
+  version: number;
+  startsAt: string;
+  asksLevel: boolean;
+}) {
   const { t } = useAppTranslation();
   const now = useNow();
   const query = useQuery({
@@ -80,6 +95,7 @@ export function ActivityRsvp({ activityId, version, startsAt }: { activityId: st
       state.state.data?.items.some((item) => item.status === "offered" || item.status === "waitlisted") ? 15_000 : false,
   });
   const rsvp = query.data?.items[0];
+  const open = Date.parse(startsAt) > now;
   return (
     <Card>
       <AppText variant="heading">{t("activity:rsvp.title")}</AppText>
@@ -93,8 +109,11 @@ export function ActivityRsvp({ activityId, version, startsAt }: { activityId: st
       {query.isSuccess && (
         <RsvpControls
           rsvp={rsvp}
-          join={Date.parse(startsAt) > now ? () => joinActivity(activityId, version, rsvp?.version ?? 0) : undefined}
+          join={open && !asksLevel ? () => joinActivity(activityId, version, rsvp?.version ?? 0) : undefined}
         />
+      )}
+      {query.isSuccess && open && asksLevel && (!rsvp || rsvp.status === "cancelled") && (
+        <AppText variant="muted">{t("activity:bar.levelOnWeb")}</AppText>
       )}
     </Card>
   );

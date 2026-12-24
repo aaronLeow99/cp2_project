@@ -142,7 +142,7 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> Iterator[Setup]:
                     for id_ in (guest, host)
                 ]
             )
-            category = session.scalars(select(Category.id).where(Category.code == "futsal")).one()
+            category = session.scalars(select(Category.id).where(Category.code == "sports")).one()
             area = session.scalars(
                 select(Region.id).where(Region.code == "my-kl-city-centre")
             ).one()
@@ -162,8 +162,6 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> Iterator[Setup]:
                 max_players=4,
                 waitlist_capacity=2,
                 fee_minor_units=0,
-                skill_min=1,
-                skill_max=5,
                 status="published",
             )
             session.add(row)
@@ -726,7 +724,7 @@ def _old_rows(setup: Setup, ended_days_ago: int) -> UUID:
     """An activity that ended `ended_days_ago` days ago, with one row per user and channel."""
     activity = uuid4()
     end = NOW - timedelta(days=ended_days_ago)
-    category = setup.db.scalar(text("SELECT id FROM categories WHERE code = 'futsal'"))
+    category = setup.db.scalar(text("SELECT id FROM categories WHERE code = 'sports'"))
     venue = setup.db.scalar(
         text("SELECT venue_id FROM activities WHERE id = :id"), {"id": setup.activity}
     )
@@ -747,8 +745,6 @@ def _old_rows(setup: Setup, ended_days_ago: int) -> UUID:
                 max_players=4,
                 waitlist_capacity=0,
                 fee_minor_units=0,
-                skill_min=1,
-                skill_max=5,
                 status="completed",
             )
         )
@@ -986,8 +982,7 @@ def test_the_list_shows_only_the_callers_in_app_rows_newest_first_without_snapsh
         "starts_at": item["activity"]["starts_at"],
         "status": "published",
     }
-    assert set(item) == {"id", "kind", "created_at", "read_at", "activity", "offer", "badge"}
-    assert item["badge"] is None
+    assert set(item) == {"id", "kind", "created_at", "read_at", "activity", "offer"}
     body = setup.client.get(INBOX, headers=setup.headers(setup.guest)).text
     for word in (ADDRESS, "Secret Court", "101.654321", "Channels fixture"):
         assert word not in body

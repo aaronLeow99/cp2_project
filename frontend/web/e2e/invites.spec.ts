@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
+import type { Profile } from "../src/lib/api";
 
 test.use({ timezoneId: "UTC" });
 
@@ -32,6 +33,7 @@ const activity = {
   title: "Friday badminton",
   description: "Bring a racket. All levels welcome.",
   category_id: category,
+  asks_level: true,
   status: "published",
   visibility: "invite_only",
   version: 3,
@@ -42,8 +44,7 @@ const activity = {
   waitlist_capacity: 3,
   confirmed_count: 4,
   waitlist_count: 0,
-  skill_min: 1,
-  skill_max: 5,
+  level: "all_levels",
   fee_minor_units: 0,
   currency: "MYR",
   payment_note: null,
@@ -100,12 +101,11 @@ async function stub(page: Page, fixedNow = true) {
             display_name: account === host ? "Mei Tan" : "Sam Lee",
             username: "player",
             home_area_id: area,
-            roles: ["participant"],
             bio: null,
             interests: [],
             home_point: null,
             consents: [],
-          },
+          } satisfies Profile,
         })
       : route.fulfill({ status: 401, json: {} }),
   );
@@ -126,13 +126,12 @@ async function stub(page: Page, fixedNow = true) {
         items: [
           {
             id: category,
-            code: "badminton",
-            name: "Badminton",
-            icon: "feather",
-            cover_color_key: "green",
+            code: "sports",
+            name: "Sports",
+            icon: "trophy",
             is_pilot: true,
             is_outdoor: false,
-            is_team_based: false,
+            asks_level: true,
             sort_order: 0,
           },
         ],
@@ -306,9 +305,15 @@ for (const width of [375, 768, 1440]) {
       ).toBe(false);
       await shot("06-preview");
       await page.getByRole("button", { name: "Join activity" }).click();
+      // The category asks a level (PR 6): chosen in the dialog, sent with the invitation.
+      const level = page.getByRole("dialog", { name: "Your level" });
+      await level.getByRole("radio", { name: "Beginner" }).check();
+      await level.getByRole("button", { name: "Join activity" }).click();
       await expect(page.getByText("18 Jalan Sukan")).toBeVisible();
       expect(await stored(page)).toBeNull();
-      expect(calls.join).toEqual([expect.objectContaining({ version: 3, invite_token: token })]);
+      expect(calls.join).toEqual([
+        expect.objectContaining({ version: 3, invite_token: token, level: "beginner" }),
+      ]);
       await shot("07-joined");
 
       for (const [secret, message] of [
@@ -358,6 +363,9 @@ test("a failed RSVP keeps the invitation and sign-out in another tab clears it",
   await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("button", { name: "Join activity" }).click();
+  const level = page.getByRole("dialog", { name: "Your level" });
+  await level.getByRole("radio", { name: "Advanced" }).check();
+  await level.getByRole("button", { name: "Join activity" }).click();
   await expect(page.getByText("This activity just filled up.")).toBeVisible();
   expect(await stored(page)).toContain(token);
 

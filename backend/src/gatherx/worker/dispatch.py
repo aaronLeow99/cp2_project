@@ -1,14 +1,13 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
+import structlog
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key
 from gatherx.integrations.realtime import publish_activity_event
 from gatherx.modules.auth import service as auth_service
-from gatherx.modules.badges import service as badges_service
-from gatherx.modules.badges.schemas import AttendanceVerified
 from gatherx.modules.chat import service as chat_service
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.gear import service as gear_service
@@ -18,6 +17,20 @@ from gatherx.modules.rsvp import service as rsvp_service
 from gatherx.modules.users.schemas import ProfileMediaKind
 from gatherx.outbox.repository import Claim, Queue
 from gatherx.outbox.service import dispatch, purge_old_work
+
+logger = structlog.get_logger()
+# The outbox events the sockets push (system_design section 9.4), and only these. Another kind
+# is logged and finished, so it reaches no one and does not hold the queue.
+PUSHED_EVENTS = frozenset(
+    {
+        "activity.updated",
+        "activity.cancelled",
+        "rsvp.updated",
+        "chat.message_created",
+        "chat.poll_updated",
+        "notification.created",
+    }
+)
 
 
 def _scheduled_rsvp_job(claim: Claim) -> None:
@@ -105,7 +118,6 @@ def _chat_notice(claim: Claim) -> None:
             UUID(str(claim.payload["activity_id"])),
             str(claim.payload["code"]),
             {str(k): str(v) for k, v in params.items()} if isinstance(params, dict) else None,
-            claim.occurred_at,
             claim.correlation_id,
         )
 
@@ -119,6 +131,10 @@ def _activity_event(claim: Claim) -> None:
     if claim.kind == "chat.system_message":
         # The composer queues its own chat.message_created; this request is not published.
         _chat_notice(claim)
+        return
+    if claim.kind not in PUSHED_EVENTS:
+        # The type and the row only: no payload, which may name a person.
+        logger.error("realtime_event_not_listed", event_type=claim.kind, event_id=str(claim.id))
         return
     if claim.kind == "rsvp.updated":
         if claim.payload["status"] in ("cancelled", "withdrawn", "expired"):
@@ -159,30 +175,6 @@ def drain_push() -> int:
 def drain_notifications() -> int:
     """Send the email notifications (`notification.deliver`); in-app rows need no sending."""
     return dispatch(Queue.OUTBOX, _deliver_notification, kind="notification.deliver")
-
-
-def _verify_badges(claim: Claim) -> None:
-    with Session(get_engine()) as session, session.begin():
-        badges_service.apply_verified(
-            session,
-            AttendanceVerified.model_validate(claim.payload),
-            notify=True,
-            request_id=claim.correlation_id,
-        )
-
-
-def _notify_badge(claim: Claim) -> None:
-    notifications_service.enqueue_badge_awarded(claim.payload, claim.correlation_id)
-
-
-def drain_badges() -> int:
-    """Award badges from `attendance.verified`. Its payload names people: never published."""
-    return dispatch(Queue.OUTBOX, _verify_badges, kind="attendance.verified")
-
-
-def drain_badge_notices() -> int:
-    """Turn each `badge.awarded` into one in-app notice."""
-    return dispatch(Queue.OUTBOX, _notify_badge, kind="badge.awarded")
 
 
 def drain_email() -> int:

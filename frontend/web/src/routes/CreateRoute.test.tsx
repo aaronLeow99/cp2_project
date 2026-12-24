@@ -20,7 +20,6 @@ const profile = {
   display_name: "Ada",
   bio: null,
   home_area_id: "area-pj",
-  roles: ["participant"],
   interests: [],
   home_point: null,
   consents: [],
@@ -28,11 +27,10 @@ const profile = {
 const categories = [
   {
     id: "cat-badminton",
-    code: "badminton",
-    name: "Badminton",
-    icon: "feather",
-    cover_color_key: "sage",
-    is_team_based: false,
+    code: "sports",
+    name: "Sports",
+    icon: "trophy",
+    asks_level: true,
     is_outdoor: false,
     sort_order: 0,
   },
