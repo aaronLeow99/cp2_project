@@ -96,18 +96,9 @@ export function CreateGear({
   disabled: boolean;
 }) {
   const { t } = useAppTranslation();
-  const heading = useId();
   return (
-    <section
-      aria-labelledby={heading}
-      className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
-    >
-      <div className="space-y-1">
-        <h2 id={heading} className="text-h2">
-          {t("activity:gear.title")}
-        </h2>
-        <p className="text-body text-text-muted">{t("activity:gear.intro")}</p>
-      </div>
+    <div className="flex flex-col gap-4">
+      <p className="text-body text-text-muted">{t("activity:gear.intro")}</p>
       {items.length > 0 && (
         <ul className="divide-y divide-border">
           {items.map((item) => (
@@ -130,6 +121,6 @@ export function CreateGear({
         </ul>
       )}
       <AddGear items={items} disabled={disabled} onAdd={(item) => onChange([...items, item])} />
-    </section>
+    </div>
   );
 }

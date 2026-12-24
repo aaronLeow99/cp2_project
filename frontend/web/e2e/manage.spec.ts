@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
+import { newPlace } from "./create-form";
 
 test.use({ timezoneId: "UTC" });
 
@@ -349,8 +350,7 @@ test("venue edits create an authorised venue before patching the activity", asyn
     return route.fulfill({ status: 201, json: { ...venue, id: nextId } });
   });
   await page.goto(PATH);
-  await page.getByLabel("Venue name").fill("New badminton hall");
-  await page.getByLabel("Address").fill("19 Jalan Sukan");
+  await newPlace(page, { name: "New badminton hall", address: "19 Jalan Sukan" });
   await page.getByLabel("Starts").fill("18:30");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Activity updated.")).toBeVisible();

@@ -8,6 +8,7 @@ import {
 } from "../../../lib/schemas";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "../../../components/ui/button";
 import { notify } from "../../../components/ui/toast";
@@ -16,7 +17,7 @@ import { useAppTranslation } from "../../../lib/i18n";
 import { toLocalInput } from "../../../lib/time";
 import { useCategories, type Activity } from "../../activities/api";
 import { useVenues } from "../../create/api";
-import { IdeaAndPlace, SpotsAndFee } from "../../create/components/CreateFields";
+import { AdvancedSettings, IdeaAndPlace, SpotsAndFee } from "../../create/components/CreateFields";
 import { toInstant } from "../../create/publish";
 import { VisibilityField, VISIBILITIES } from "../../invites/VisibilityField";
 import { useRegions } from "../../onboarding/api";
@@ -51,6 +52,7 @@ export function ActivityEditor({ account, activity }: { account: string; activit
   const { t } = useAppTranslation();
   const [base, setBase] = useState(activity);
   const defaults = valuesFor(base);
+  const [advanced, setAdvanced] = useState(false);
   const operations = useManagement(account, activity);
   const form = useForm<CreateValues>({
     defaultValues: defaults,
@@ -159,7 +161,13 @@ export function ActivityEditor({ account, activity }: { account: string; activit
   return (
     <form
       className="flex flex-col gap-4"
-      onSubmit={form.handleSubmit((values) => save.mutate(values))}
+      onSubmit={form.handleSubmit(
+        (values) => save.mutate(values),
+        (errors) => {
+          // A field in a folded part cannot take the focus.
+          if (errors.min_players || errors.waitlist) flushSync(() => setAdvanced(true));
+        },
+      )}
     >
       {stale && (
         <div
@@ -182,6 +190,12 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         categoryLocked={activity.status === "published"}
       />
       <SpotsAndFee form={form} locked={save.isPending} editing />
+      <AdvancedSettings
+        form={form}
+        locked={save.isPending}
+        open={advanced}
+        onOpenChange={setAdvanced}
+      />
       <VisibilityField
         value={visibility ?? base.visibility}
         disabled={save.isPending}
