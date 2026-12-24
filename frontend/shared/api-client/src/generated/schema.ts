@@ -419,6 +419,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password
+         * @description Change the password with the current one (422 `WRONG_PASSWORD` when it is not correct).
+         *
+         *     This login stays. Every other one is signed out at once (INV-30).
+         */
+        post: operations["change_password_api_v1_auth_change_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -1074,6 +1096,28 @@ export interface paths {
         patch: operations["patch_settings_api_v1_users_me_settings_patch"];
         trace?: never;
     };
+    "/api/v1/users/me/username": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Username
+         * @description Change the username, once every 30 days (`USERNAME_CHANGE_TOO_SOON`).
+         *
+         *     The old name leads to the profile for 90 days and is never given to anyone else.
+         */
+        put: operations["change_username_api_v1_users_me_username_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{username}": {
         parameters: {
             query?: never;
@@ -1084,6 +1128,9 @@ export interface paths {
         /**
          * Get Profile
          * @description The profile header, if the owner's `profile_visibility` lets this viewer see it.
+         *
+         *     A username its owner gave up in the last 90 days answers too: `username` is then the current
+         *     name, for the client to move the link to.
          */
         get: operations["get_profile_api_v1_users__username__get"];
         put?: never;
@@ -2179,6 +2226,24 @@ export interface components {
             /** Unread Count */
             unread_count: number;
         };
+        /** PasswordChange */
+        PasswordChange: {
+            /**
+             * Current Password
+             * Format: password
+             */
+            current_password: string;
+            /**
+             * Device Id
+             * @description This device's push registration. Push stops on every other device.
+             */
+            device_id?: string | null;
+            /**
+             * New Password
+             * Format: password
+             */
+            new_password: string;
+        };
         /** PasswordReset */
         PasswordReset: {
             /**
@@ -2290,8 +2355,18 @@ export interface components {
             id: string;
             /** Interests */
             interests: components["schemas"]["Interest"][];
+            /**
+             * Profile Location Id
+             * @description Optional region shown on the profile.
+             */
+            profile_location_id?: string | null;
             /** Username */
             username: string | null;
+            /**
+             * Username Changeable At
+             * @description When the username can change again. Null means now.
+             */
+            username_changeable_at?: string | null;
         };
         /** ProfilePatch */
         ProfilePatch: {
@@ -2302,6 +2377,8 @@ export interface components {
             /** Home Area Id */
             home_area_id?: string | null;
             home_point?: components["schemas"]["HomePoint"] | null;
+            /** Profile Location Id */
+            profile_location_id?: string | null;
             /** Username */
             username?: string | null;
         };
@@ -2331,6 +2408,8 @@ export interface components {
             display_name: string;
             /** Home Area Name */
             home_area_name: string | null;
+            /** Location Name */
+            location_name?: string | null;
             /**
              * Member Since
              * Format: date-time
@@ -2718,6 +2797,11 @@ export interface components {
         UnreadCount: {
             /** Unread Count */
             unread_count: number;
+        };
+        /** UsernameChange */
+        UsernameChange: {
+            /** Username */
+            username: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -5476,6 +5560,73 @@ export interface operations {
             };
         };
     };
+    change_password_api_v1_auth_change_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     bootstrap_csrf_api_v1_auth_csrf_get: {
         parameters: {
             query?: never;
@@ -7834,6 +7985,75 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    change_username_api_v1_users_me_username_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsernameChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

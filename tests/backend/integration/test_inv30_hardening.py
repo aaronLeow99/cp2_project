@@ -122,12 +122,12 @@ def _materialize_path(template: str) -> str:
 
 
 def _all_token_checked_routes() -> list[tuple[str, str]]:
-    """Every HTTP route that validates an access token (`require_user_id`, `optional_user_id`,
-    or `/api/v1/ws-tickets`)."""
+    """Every HTTP route that validates an access token (`require_access`, which `require_user_id`
+    uses, `optional_user_id`, or `/api/v1/ws-tickets`)."""
     routes: list[tuple[str, str]] = []
     for full_path, route in _walk_api_routes(app.routes):
         deps = _dependency_names(route.dependant)
-        if "require_user_id" in deps or "optional_user_id" in deps or full_path == TICKETS:
+        if "require_access" in deps or "optional_user_id" in deps or full_path == TICKETS:
             for method in sorted((route.methods or set()) - {"HEAD", "OPTIONS"}):
                 routes.append((method, full_path))
     return sorted(routes)

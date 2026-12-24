@@ -44,6 +44,10 @@ class User(Base):
         )
     )
     home_area_id: Mapped[UUID | None] = mapped_column(ForeignKey("regions.id"))
+    # Optional, shown on the profile (ADR 0027): a region id, never coordinates (INV-16).
+    profile_location_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("regions.id", name="fk_users_profile_location", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -121,7 +125,7 @@ class UserSettings(Base):
 
 
 class UsernameHistory(Base):
-    """Old usernames stay reserved (and redirect, T-W6.05) after a change."""
+    """Names given up by a change: reserved for good, and redirected for 90 days (D-39)."""
 
     __tablename__ = "username_history"
 

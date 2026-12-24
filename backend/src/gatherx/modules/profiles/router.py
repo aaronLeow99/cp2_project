@@ -65,7 +65,11 @@ def get_profile_media(
 def get_profile(
     username: str, response: Response, session: SessionDep, viewer: Viewer
 ) -> ProfileView:
-    """The profile header, if the owner's `profile_visibility` lets this viewer see it."""
+    """The profile header, if the owner's `profile_visibility` lets this viewer see it.
+
+    A username its owner gave up in the last 90 days answers too: `username` is then the current
+    name, for the client to move the link to.
+    """
     response.headers["Cache-Control"] = "no-store"
     return service.get_profile(session, viewer, username)
 

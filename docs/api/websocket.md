@@ -75,7 +75,8 @@ multiplexed route on both clients. `notification.created` is queued in the same 
 and only when the row is new, so a repeated outbox event publishes nothing. Poll text, options and the viewer's own vote are read through REST.
 
 Logout closes sockets for the revoked refresh-token family with 1008. A
-password reset or account deactivation revokes all of the account's sessions.
+password reset or account deactivation revokes all of the account's sessions. A
+password change revokes every session but the one that made it.
 The next API request with an old access token returns 401. Sockets validate
 before event delivery and check for revocation during idle periods as a
 fallback when the broker signal is missed. An open connection with a broker or
