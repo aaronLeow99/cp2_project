@@ -2,8 +2,9 @@ import re
 from base64 import b64decode, urlsafe_b64encode
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta, timezone
 from hashlib import sha256
+from itertools import groupby
 from secrets import token_urlsafe
 from typing import Literal, cast
 from urllib.parse import quote_plus
@@ -43,6 +44,7 @@ from gatherx.modules.activities.schemas import (
     ActivityPage,
     ActivityPatch,
     ActivitySearch,
+    ActivitySort,
     ActivityStatus,
     ActivityView,
     ActivityViewer,
@@ -52,6 +54,8 @@ from gatherx.modules.activities.schemas import (
     CategoryView,
     EffectiveCategoryPrefs,
     HistoryActivity,
+    HomeCategorySection,
+    HomeCategorySections,
     InviteCreate,
     InviteCreated,
     InvitePage,
@@ -76,6 +80,7 @@ from gatherx.modules.users.schemas import CategoryPrefs, CategorySelection, Prof
 from gatherx.modules.users.service import (
     InvalidCategoryPrefs,
     InvalidInterests,
+    browse_region_id,
     get_display_names,
     is_email_verified,
     profile_visibilities,
@@ -123,6 +128,7 @@ class ActivityRsvpHooks:
     record_chat_cancellation: Callable[[Session, UUID, datetime, str], None]
     # (seats taken, waitlisted) per activity id, for the ids given; one query.
     seat_counts: Callable[[Session, Sequence[UUID]], Mapping[UUID, tuple[int, int]]]
+    occupied_counts: Callable[[], Select[tuple[UUID, int]]]
     # The ids, of those given, where the user holds a seat (confirmed or offered, INV-19).
     venue_member_activities: Callable[[UUID], Select[tuple[UUID]]]
     # The user's active RSVP per activity, of the ids given; one query (T-W3.02).
@@ -1459,21 +1465,25 @@ def revoke_invite(
 
 
 def opened_for_recommendations(
-    session: Session, user_id: UUID, pins: Sequence[UUID], areas: Sequence[UUID], now: datetime
+    session: Session,
+    user_id: UUID,
+    pins: Sequence[UUID],
+    areas: Sequence[UUID] | None,
+    now: datetime,
 ) -> list[UUID]:
-    if not pins or not areas:
+    if not pins or (areas is not None and not areas):
         return []
     return repository.opened_for_recommendations(session, user_id, pins, areas, now)
 
 
 def recommendation_candidates(
-    session: Session, category_ids: Sequence[UUID], area_ids: Sequence[UUID], after: datetime
+    session: Session, category_ids: Sequence[UUID], area_ids: Sequence[UUID] | None, after: datetime
 ) -> list[CandidateActivity]:
     """Published activities starting after `after`, in these categories and areas (T-W2.02).
 
     Runs in the caller's transaction. Ordered by start time, then id.
     """
-    if not category_ids or not area_ids:
+    if not category_ids or (area_ids is not None and not area_ids):
         return []
     return [
         CandidateActivity(
@@ -1504,6 +1514,10 @@ def activity_views(
     found = [record[0].id for record in ordered]
     seats = rsvp_hooks.seat_counts(session, found)
     return _views(session, ordered, seats, _viewer_context(session, user_id, found, rsvp_hooks))
+
+
+def active_interest_categories(session: Session, category_ids: Sequence[UUID]) -> list[UUID]:
+    return repository.pin_order(session, category_ids)
 
 
 DEFAULT_PINS = 3
@@ -1557,45 +1571,97 @@ def get_category_prefs(session: Session, user_id: UUID) -> EffectiveCategoryPref
         )
 
 
-def _decode_cursor(encoded: str) -> ActivityCursor:
+def _decode_cursor(encoded: str, sort: ActivitySort) -> ActivityCursor:
     try:
         raw = b64decode(encoded, altchars=b"-_", validate=True).decode()
-        iso_time, value = raw.split("|")
+        if sort == ActivitySort.SOONEST:
+            iso_time, value = raw.split("|")
+            score = None
+        else:
+            iso_time, value, cursor_sort, position = raw.split("|")
+            score = int(position)
+            if cursor_sort != sort or not -2_147_483_647 <= score <= 2_147_483_647:
+                raise ValueError
         start = datetime.fromisoformat(iso_time)
         if start.utcoffset() is None:
             raise ValueError
-        return start.astimezone(UTC), UUID(value)
+        return ActivityCursor(start.astimezone(UTC), UUID(value), score)
     except ValueError as exc:
         raise InvalidActivity from exc
+
+
+def _weekend_window(now: datetime) -> tuple[datetime, datetime]:
+    malaysia = timezone(timedelta(hours=8))
+    today = now.astimezone(malaysia).date()
+    weekday = today.weekday()
+    saturday = today + timedelta(days=5 - weekday)
+    start = datetime.combine(saturday, time.min, malaysia)
+    return start, start + timedelta(days=2)
 
 
 def list_activities(
     session: Session, user_id: UUID, filters: ActivitySearch, rsvp_hooks: ActivityRsvpHooks
 ) -> ActivityPage:
-    after = _decode_cursor(filters.cursor) if filters.cursor else None
+    after = _decode_cursor(filters.cursor, filters.sort) if filters.cursor else None
+    now = datetime.now(UTC)
     with session.begin():
         area_ids = None
-        if filters.area_id is not None:
-            try:
+        try:
+            if filters.browse:
+                area_ids = regions.browse_area_ids(session, browse_region_id(session, user_id))
+            elif filters.area_id is not None:
                 area_ids = regions.areas_within(session, filters.area_id)
-            except RegionNotFound as error:
-                raise InvalidActivity from error
+        except RegionNotFound as error:
+            raise InvalidActivity from error
         if filters.radius_m is not None:
             assert filters.latitude is not None and filters.longitude is not None
             nearby = regions.areas_in_radius(
                 session, filters.latitude, filters.longitude, filters.radius_m
             )
             area_ids = nearby if area_ids is None else list(set(nearby).intersection(area_ids))
-        records = repository.search_activities(
-            session, filters, _access(user_id, rsvp_hooks), after, area_ids
+        counts = (
+            rsvp_hooks.occupied_counts()
+            if filters.min_seats_left is not None or filters.sort == ActivitySort.SEATS_DESC
+            else None
         )
-        page = records[: filters.limit]
+        result = repository.search_activities(
+            session,
+            filters,
+            _access(user_id, rsvp_hooks),
+            after,
+            area_ids,
+            now,
+            _weekend_window(now) if filters.weekend else None,
+            counts,
+        )
+        page = result.records[: filters.limit]
         ids = [record[0].id for record in page]
         seats = rsvp_hooks.seat_counts(session, ids)
         items = _views(session, page, seats, _viewer_context(session, user_id, ids, rsvp_hooks))
         cursor = None
-        if len(records) > filters.limit:
+        if len(result.records) > filters.limit:
             last = items[-1]
             value = f"{last.starts_at.isoformat()}|{last.id}"
+            if result.next_score is not None:
+                value += f"|{filters.sort.value}|{result.next_score}"
             cursor = urlsafe_b64encode(value.encode()).decode()
-        return ActivityPage(items=items, next_cursor=cursor)
+        return ActivityPage(items=items, next_cursor=cursor, total_count=result.total_count)
+
+
+def home_category_sections(
+    session: Session, user_id: UUID, rsvp_hooks: ActivityRsvpHooks, per_category: int
+) -> HomeCategorySections:
+    with session.begin():
+        areas = regions.browse_area_ids(session, browse_region_id(session, user_id))
+        records = repository.home_category_records(
+            session, _access(user_id, rsvp_hooks), areas, datetime.now(UTC), per_category
+        )
+        ids = [record[0].id for record in records]
+        seats = rsvp_hooks.seat_counts(session, ids)
+        items = _views(session, records, seats, _viewer_context(session, user_id, ids, rsvp_hooks))
+        return HomeCategorySections(
+            sections=[
+                HomeCategorySection(category_id=category_id, items=list(section))
+                for category_id, section in groupby(items, key=lambda item: item.category_id)
+            ]
+        )

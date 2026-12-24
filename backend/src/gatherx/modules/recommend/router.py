@@ -22,12 +22,16 @@ CurrentUserId = Annotated[UUID, Depends(require_user_id)]
 
 @router.get("/recommendations")
 def recommendations(
-    request: Request, response: Response, session: SessionDep, user_id: CurrentUserId
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    browse: bool = False,
 ) -> RecommendationList:
-    """For You: at most 10 cards. Every call is recorded as a recommendation request (ADR 0014)."""
+    """For You: at most 10 cards. Browse mode uses interests and the saved browse region."""
     response.headers["Cache-Control"] = "no-store"
     hooks = cast(ActivityRsvpHooks, request.app.state.activity_rsvp_hooks)
-    return service.recommend(session, user_id, request.state.request_id, hooks)
+    return service.recommend(session, user_id, request.state.request_id, hooks, browse=browse)
 
 
 @router.post("/recommendations/events", status_code=204)

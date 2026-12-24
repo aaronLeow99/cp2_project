@@ -443,6 +443,7 @@ def test_a_host_change_of_the_activity_level_posts_one_unread_chat_notice(
 # `test_inv29_every_route_with_activity_or_rsvp_data_is_checked`.
 _READ = {
     ("GET", "/api/v1/activities"),
+    ("GET", "/api/v1/activities/home-sections"),
     ("GET", "/api/v1/activities/{activity_id}"),
     ("GET", "/api/v1/activities/{activity_id}/attendance"),
     ("GET", "/api/v1/activities/{activity_id}/gear"),
@@ -794,9 +795,12 @@ def _read_all(
     requests += [
         ("POST", f"{ROOT}/activities/{private['id']}/invites/redeem", {"token": token}, signed_in),
         ("GET", f"{ROOT}/activities?limit=50", None, signed_in),
+        ("GET", f"{ROOT}/activities?browse=true&limit=50", None, signed_in),
+        ("GET", f"{ROOT}/activities/home-sections", None, signed_in),
         ("GET", f"{ROOT}/chats", None, signed_in),
         ("GET", f"{ROOT}/notifications", None, signed_in),
         ("GET", f"{ROOT}/recommendations", None, signed_in),
+        ("GET", f"{ROOT}/recommendations?browse=true", None, signed_in),
         ("GET", f"{ROOT}/users/me/rsvps", None, signed_in),
     ]
     for username in world.usernames:

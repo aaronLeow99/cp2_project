@@ -200,6 +200,8 @@ def read_settings(session: Session, user_id: UUID) -> UserSettings | None:
 
 def write_settings(session: Session, user_id: UUID, patch: SettingsPatch) -> UserSettings:
     values = patch.model_dump(mode="json", exclude_unset=True)
+    if "browse_region_id" in values:
+        values["browse_region_id"] = patch.browse_region_id
     statement = insert(UserSettings).values(user_id=user_id, **values)
     if values:
         statement = statement.on_conflict_do_update(index_elements=["user_id"], set_=values)

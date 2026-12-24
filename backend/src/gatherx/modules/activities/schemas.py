@@ -369,6 +369,29 @@ class HistoryActivity(BaseModel):
 class ActivityPage(BaseModel):
     items: list[ActivityView]
     next_cursor: str | None
+    total_count: int | None = None
+
+
+class HomeCategorySection(BaseModel):
+    category_id: UUID
+    items: list[ActivityView]
+
+
+class HomeCategorySections(BaseModel):
+    sections: list[HomeCategorySection]
+
+
+class ActivitySort(StrEnum):
+    SOONEST = "soonest"
+    FEE_ASC = "fee_asc"
+    FEE_DESC = "fee_desc"
+    SEATS_DESC = "seats_desc"
+
+
+class TimeOfDay(StrEnum):
+    MORNING = "morning"
+    AFTERNOON = "afternoon"
+    EVENING = "evening"
 
 
 class PriceFilter(StrEnum):
@@ -412,7 +435,15 @@ class ActivitySearch(BaseModel):
     # Any region level: a state or the country includes its areas (GET /regions).
     area_id: UUID | None = None
     price: PriceFilter | None = None
-    # Case-insensitive substring of the title (pg_trgm index); % and _ match literally.
+    browse: bool = Field(default=False, description="Use the viewer's saved browse region.")
+    level: ActivityLevel | None = None
+    weekend: bool = False
+    time_of_day: TimeOfDay | None = None
+    min_fee_minor_units: int | None = Field(default=None, ge=0, le=2_147_483_647)
+    max_fee_minor_units: int | None = Field(default=None, ge=0, le=2_147_483_647)
+    min_seats_left: Annotated[int | None, Field(ge=1, le=100)] = None
+    sort: ActivitySort = ActivitySort.SOONEST
+    # Case-insensitive substring of the title or match against localized tags.
     q: Annotated[
         str | None, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)
     ] = None
@@ -428,6 +459,16 @@ class ActivitySearch(BaseModel):
     @model_validator(mode="after")
     def validate_filters(self) -> Self:
         location = (self.latitude, self.longitude, self.radius_m)
+        if self.browse and (
+            self.mine or self.area_id is not None or any(v is not None for v in location)
+        ):
+            raise ValueError("Browse mode uses the saved region and the public activity list")
+        if (
+            self.min_fee_minor_units is not None
+            and self.max_fee_minor_units is not None
+            and self.min_fee_minor_units > self.max_fee_minor_units
+        ):
+            raise ValueError("Maximum fee must be at least the minimum fee")
         if any(value is None for value in location) and any(
             value is not None for value in location
         ):

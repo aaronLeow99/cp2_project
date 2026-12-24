@@ -91,6 +91,7 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     attendance=attendance_service.schedule_activity,
     record_chat_cancellation=chat_service.record_cancellation,
     seat_counts=rsvp_service.seat_counts,
+    occupied_counts=rsvp_service.occupied_counts,
     venue_member_activities=rsvp_service.venue_member_activities,
     viewer_rsvps=rsvp_service.viewer_rsvps,
     member_activities=rsvp_service.member_activities,

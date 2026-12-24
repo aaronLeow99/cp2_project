@@ -115,6 +115,9 @@ class UserSettings(Base):
     extra_reminder_offsets: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default="{}")
     # everyone | members | private (CHECK in 0013); who may open the profile (T-W6.01).
     profile_visibility: Mapped[str] = mapped_column(String(8), server_default="everyone")
+    browse_region_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("regions.id", name="fk_user_settings_browse_region", ondelete="SET NULL")
+    )
 
 
 class UsernameHistory(Base):

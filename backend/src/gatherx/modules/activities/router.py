@@ -21,6 +21,7 @@ from gatherx.modules.activities.schemas import (
     CancelRequest,
     CategoryList,
     EffectiveCategoryPrefs,
+    HomeCategorySections,
     InviteCreate,
     InviteCreated,
     InvitePage,
@@ -192,6 +193,19 @@ def list_activities(
 ) -> ActivityPage:
     response.headers["Cache-Control"] = "no-store"
     return service.list_activities(session, user_id, filters, hooks)
+
+
+@router.get("/home-sections")
+def home_category_sections(
+    response: Response,
+    session: SessionDep,
+    user_id: CurrentUserId,
+    hooks: RsvpHooks,
+    per_category: Annotated[int, Query(ge=1, le=12)] = 6,
+) -> HomeCategorySections:
+    """Upcoming public activities grouped by category in the viewer's saved region."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.home_category_sections(session, user_id, hooks, per_category)
 
 
 @router.get("/{activity_id}", responses=missing)
