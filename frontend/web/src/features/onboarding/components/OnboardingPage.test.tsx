@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
@@ -22,25 +22,6 @@ const profile = {
   home_point: null,
   consents: [],
 };
-const COUNTRY = crypto.randomUUID();
-const SELANGOR = crypto.randomUUID();
-const KL = crypto.randomUUID();
-const PJ = crypto.randomUUID();
-const region = (id: string, parent: string | null, level: string, name: string, order: number) => ({
-  id,
-  parent_id: parent,
-  level,
-  code: name.toLowerCase().replaceAll(" ", "-"),
-  name,
-  sort_order: order,
-});
-const regions = [
-  region(COUNTRY, null, "country", "Malaysia", 0),
-  region(KL, COUNTRY, "state", "Kuala Lumpur", 1),
-  region(SELANGOR, COUNTRY, "state", "Selangor", 2),
-  region(crypto.randomUUID(), KL, "area", "Bukit Bintang", 0),
-  region(PJ, SELANGOR, "area", "Petaling Jaya", 0),
-];
 const CODES = [
   "fitness-wellness",
   "sports",
@@ -62,16 +43,11 @@ const categories = CODES.map((code, index) => ({
 
 type Calls = { interests?: unknown; patch?: unknown };
 
-function backend({ patchStatus = 200, regionsStatus = 200 } = {}) {
+function backend({ patchStatus = 200 } = {}) {
   const calls: Calls = {};
   let saved = profile;
   server.use(
     http.get("*/api/v1/users/me", () => HttpResponse.json(saved)),
-    http.get("*/api/v1/regions", () =>
-      regionsStatus === 200
-        ? HttpResponse.json({ items: regions })
-        : HttpResponse.json({ error: { code: "X", message: "x" } }, { status: regionsStatus }),
-    ),
     http.get("*/api/v1/categories", () => HttpResponse.json({ items: categories })),
     http.put("*/api/v1/users/me/interests", async ({ request }) => {
       const interests = (await request.json()) as object[];
@@ -110,8 +86,6 @@ function renderAt(path = "/onboarding?next=%2Fexplore") {
 
 async function fill(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText("Username"), " Ada_L ");
-  await user.selectOptions(await screen.findByLabelText("State"), "Selangor");
-  await user.selectOptions(screen.getByLabelText("Area"), "Petaling Jaya");
   await user.click(await screen.findByRole("checkbox", { name: "Fitness & Wellness" }));
 }
 
@@ -123,33 +97,18 @@ afterEach(() => {
 });
 
 describe("OnboardingPage", () => {
-  it("saves interests, then the username and area, and goes on to ?next=", async () => {
+  it("saves interests and username without asking for a region, then goes on to ?next=", async () => {
     const calls = backend();
     const user = userEvent.setup();
     renderAt();
     expect(await screen.findByRole("heading", { name: "Set up your profile" })).toBeVisible();
+    expect(screen.queryByLabelText("State")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Area")).not.toBeInTheDocument();
     await fill(user);
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByText("Explore page")).toBeInTheDocument();
     expect(calls.interests).toEqual([{ category_id: "cat-fitness-wellness" }]);
-    expect(calls.patch).toEqual({ username: "ada_l", home_area_id: PJ });
-  });
-
-  it("lists only the areas of the chosen state and clears the area when the state changes", async () => {
-    backend();
-    const user = userEvent.setup();
-    renderAt();
-    const area = await screen.findByLabelText("Area");
-    expect(area).toBeDisabled();
-    await user.selectOptions(await screen.findByLabelText("State"), "Selangor");
-    expect(
-      within(area)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["Choose", "Petaling Jaya"]);
-    await user.selectOptions(area, "Petaling Jaya");
-    await user.selectOptions(screen.getByLabelText("State"), "Kuala Lumpur");
-    expect(area).toHaveValue("");
+    expect(calls.patch).toEqual({ username: "ada_l" });
   });
 
   it("shows every missing answer under its field and sends nothing", async () => {
@@ -164,7 +123,6 @@ describe("OnboardingPage", () => {
     expect(username).toHaveAccessibleDescription(
       "3 to 20 lowercase letters, digits or underscores. People see it on your profile. Fill in this field.",
     );
-    expect(screen.getByLabelText("Area")).toHaveAccessibleDescription("Choose your area.");
     expect(screen.getByText("Choose 1 to 5 activities.")).toBeInTheDocument();
     expect(calls).toEqual({});
   });
@@ -208,7 +166,7 @@ describe("OnboardingPage", () => {
       "3 to 20 lowercase letters, digits or underscores. People see it on your profile. This username is not available. Try another.",
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Area")).toHaveValue(PJ);
+    expect(screen.getByRole("checkbox", { name: "Fitness & Wellness" })).toBeChecked();
   });
 
   it("shows a save failure as an alert", async () => {
@@ -220,12 +178,6 @@ describe("OnboardingPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not save your profile. Try again.",
     );
-  });
-
-  it("shows when the areas cannot be loaded", async () => {
-    backend({ regionsStatus: 500 });
-    renderAt();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the areas.");
   });
 
   it("sends an onboarded account straight on", async () => {

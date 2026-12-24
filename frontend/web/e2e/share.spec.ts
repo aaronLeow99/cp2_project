@@ -339,8 +339,6 @@ for (const width of [375, 768, 1440]) {
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await expect(page).toHaveURL(/\/onboarding\?next=/);
       await page.getByRole("textbox", { name: "Username", exact: true }).fill("sam_lee");
-      await page.getByLabel("State").selectOption("Selangor");
-      await page.getByLabel("Area").selectOption("Petaling Jaya");
       await page.getByRole("checkbox", { name: "Fitness & Wellness" }).check();
       await page.getByRole("button", { name: "Continue" }).click();
 
