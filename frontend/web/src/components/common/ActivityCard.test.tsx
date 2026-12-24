@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Schemas } from "../../lib/api";
 import { initI18n } from "../../lib/i18n";
 import { ActivityCard } from "./ActivityCard";
@@ -70,6 +70,9 @@ function renderCard(item: Schemas["ActivityView"], onOpen?: () => void) {
 }
 
 describe("ActivityCard", () => {
+  // Loaded on demand: compiled here first, so a full parallel run does not spend findBy's 1 s on it.
+  beforeAll(() => import("./ActivityPlaceholder"));
+
   afterEach(() => {
     initI18n("en");
   });
