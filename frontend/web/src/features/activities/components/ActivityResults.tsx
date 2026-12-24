@@ -4,7 +4,9 @@ import {
   ActivityCardSkeleton,
   CARD_GRID,
 } from "../../../components/common/ActivityCard";
+import { Waiting } from "../../../components/common/Waiting";
 import { Button } from "../../../components/ui/button";
+import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
 import { useActivityAreaNames, useActivityFeed, type ActivityFilters, type Category } from "../api";
 import { viewerOf } from "../hooks/useViewerRole";
@@ -38,11 +40,13 @@ export function ActivityResults({
   const feed = useActivityFeed(filters, PAGE, enabled);
   if (feed.isPending)
     return (
-      <div className={CARD_GRID}>
-        {Array.from({ length: 8 }, (_, index) => (
-          <ActivityCardSkeleton key={index} />
-        ))}
-      </div>
+      <Waiting onRetry={() => void feed.refetch()}>
+        <div className={CARD_GRID}>
+          {Array.from({ length: 8 }, (_, index) => (
+            <ActivityCardSkeleton key={index} />
+          ))}
+        </div>
+      </Waiting>
     );
   if (feed.isError && !feed.data)
     return (
@@ -73,15 +77,10 @@ export function ActivityResults({
   const summary = t(`explore:results.${scope}${quantity}`, { count });
   return (
     <div className="flex flex-col gap-4">
-      <p
-        ref={summaryRef}
-        role="status"
-        tabIndex={-1}
-        className="text-sm font-medium text-text-muted"
-      >
+      <p ref={summaryRef} role="status" tabIndex={-1} className="text-label text-text-muted">
         {summary}
       </p>
-      <div className={CARD_GRID}>
+      <div className={cn("cards-enter", CARD_GRID)}>
         {activities.map((activity) => {
           const role = viewerOf(activity).role;
           return (

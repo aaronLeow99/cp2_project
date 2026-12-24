@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
+import { PageWaiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
 import { useSession } from "../features/auth/api";
 import { useCaptureInvite } from "../features/invites/useCaptureInvite";
@@ -24,11 +25,7 @@ function SessionState() {
       </div>
     );
   }
-  return (
-    <p role="status" className="p-6">
-      {t("common:loading")}
-    </p>
-  );
+  return <PageWaiting onRetry={() => void session.refetch()} />;
 }
 
 /** Renders its children (or the child routes) only when signed in; else goes to /login?next=. */

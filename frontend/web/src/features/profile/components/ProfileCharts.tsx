@@ -1,8 +1,10 @@
 import { isCategoryCode, type Locale } from "@gatherx/i18n/metadata";
-import { createElement, useId } from "react";
+import { createElement, useId, type CSSProperties } from "react";
+import { Waiting } from "../../../components/common/Waiting";
 import { categoryIcon } from "../../../components/common/category-visual";
 import { Button } from "../../../components/ui/button";
 import { Skeleton } from "../../../components/ui/skeleton";
+import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
 import { calendarDayFormatter, toLocalInput } from "../../../lib/time";
 import { useCategories } from "../../activities/api";
@@ -42,13 +44,15 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
   ];
   return (
     <section aria-labelledby={heading} className={CARD}>
-      <h2 id={heading} className="font-display text-lg font-semibold">
+      <h2 id={heading} className="text-h2">
         {t("profile:chart.heatmap")}
       </h2>
-      <p className="mt-1 text-sm text-text-muted">{t("profile:chart.period", { count: total })}</p>
+      <p className="mt-1 text-body text-text-muted">
+        {t("profile:chart.period", { count: total })}
+      </p>
       <svg viewBox="0 0 369 132" className="mt-4 w-full" aria-hidden="true" focusable="false">
         {[0, 2, 4, 6].map((index) => (
-          <text key={index} x="0" y={33 + index * CELL} className="fill-text-muted text-2xs">
+          <text key={index} x="0" y={33 + index * CELL} className="fill-text-muted text-small">
             {weekdayLabel(addDays("2024-01-01", index))}
           </text>
         ))}
@@ -58,7 +62,7 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
           return (
             <g key={day}>
               {day.endsWith("-01") && (
-                <text x={45 + col * CELL} y="12" className="fill-text-muted text-2xs">
+                <text x={45 + col * CELL} y="12" className="fill-text-muted text-small">
                   {monthLabel(day)}
                 </text>
               )}
@@ -68,7 +72,8 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
                 width="11"
                 height="11"
                 rx="2"
-                className={HEAT[Math.min(count, 4)]}
+                className={cn("heat-enter", HEAT[Math.min(count, 4)])}
+                style={{ "--column": col / 20 } as CSSProperties}
               >
                 <title>
                   {t("profile:chart.dayCount", {
@@ -83,7 +88,7 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
       </svg>
       <ul
         aria-label={t("profile:chart.legend")}
-        className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-muted"
+        className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-small text-text-muted"
       >
         {legend.map((label, index) => (
           <li key={label} className="flex items-center gap-1.5">
@@ -95,10 +100,10 @@ function Heatmap({ heatmap, locale }: { heatmap: ProfileStats["heatmap"]; locale
         ))}
       </ul>
       <details className="mt-4 border-t border-border pt-3">
-        <summary className="cursor-pointer rounded-xs text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+        <summary className="cursor-pointer rounded-xs text-label focus-visible:outline-2 focus-visible:outline-ring">
           {t("profile:chart.days")}
         </summary>
-        <table className="mt-2 w-full text-sm">
+        <table className="mt-2 w-full text-body">
           <caption className="sr-only">{t("profile:chart.heatmap")}</caption>
           <thead>
             <tr className="text-left">
@@ -204,7 +209,7 @@ function RadarDrawing({
               x={end.x}
               y={end.y + shift}
               textAnchor={anchor}
-              className="fill-text-muted text-xs"
+              className="fill-text-muted text-small"
             >
               {name}
             </text>
@@ -229,13 +234,13 @@ function Radar({ counts }: { counts: ProfileStats["categories"] }) {
   const max = Math.max(5, ...axes.map((axis) => axis.count));
   return (
     <section aria-labelledby={heading} className={CARD}>
-      <h2 id={heading} className="font-display text-lg font-semibold">
+      <h2 id={heading} className="text-h2">
         {t("profile:chart.radar")}
       </h2>
-      <p className="mt-1 text-sm text-text-muted">{t("profile:chart.allTime")}</p>
+      <p className="mt-1 text-body text-text-muted">{t("profile:chart.allTime")}</p>
       {categories.isError ? (
         <div className="mt-4 flex flex-col items-start gap-3">
-          <p role="alert" className="text-sm text-text-muted">
+          <p role="alert" className="text-body text-text-muted">
             {t("errors:categories.loadFailed")}
           </p>
           <Button variant="outline" onClick={() => void categories.refetch()}>
@@ -243,9 +248,9 @@ function Radar({ counts }: { counts: ProfileStats["categories"] }) {
           </Button>
         </div>
       ) : categories.isPending ? (
-        <p role="status" className="mt-4 text-sm text-text-muted">
-          {t("common:loading")}
-        </p>
+        <Waiting className="mt-4" onRetry={() => void categories.refetch()}>
+          <Skeleton className="h-64 rounded-md" />
+        </Waiting>
       ) : (
         <>
           <RadarDrawing
@@ -260,7 +265,7 @@ function Radar({ counts }: { counts: ProfileStats["categories"] }) {
             labels="icons"
             className="mx-auto mt-2 w-full max-w-72 sm:hidden"
           />
-          <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
+          <dl className="mt-2 grid grid-cols-2 gap-2 text-body">
             {axes.map(({ id, icon, name, count }) => (
               <div
                 key={id}
@@ -284,14 +289,14 @@ function Radar({ counts }: { counts: ProfileStats["categories"] }) {
 }
 
 /** The charts' place while the stats load: two cards of about their final size. */
-export function ProfileChartsLoading() {
-  const { t } = useAppTranslation();
+export function ProfileChartsLoading({ onRetry }: { onRetry: () => void }) {
   return (
-    <div role="status" className="grid min-w-0 gap-4 lg:grid-cols-2">
-      <span className="sr-only">{t("common:loading")}</span>
-      <Skeleton className="h-72 rounded-lg" />
-      <Skeleton className="h-72 rounded-lg" />
-    </div>
+    <Waiting onRetry={onRetry}>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-72 rounded-lg" />
+        <Skeleton className="h-72 rounded-lg" />
+      </div>
+    </Waiting>
   );
 }
 
@@ -314,18 +319,18 @@ export function ProfileCharts({
     <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
       {own && (
         <section aria-labelledby={rateHeading} className={`${CARD} lg:col-span-2`}>
-          <h2 id={rateHeading} className="font-display text-lg font-semibold">
+          <h2 id={rateHeading} className="text-h2">
             {t("profile:attendanceRate.title")}
           </h2>
           {rate ? (
-            <p className="mt-1 font-display text-2xl font-semibold tabular-nums">
+            <p className="mt-1 text-h2 tabular-nums">
               {new Intl.NumberFormat(locale, {
                 style: "percent",
                 maximumFractionDigits: 1,
               }).format(rate.rate)}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-text-muted">
+            <p className="mt-1 text-body text-text-muted">
               {t("profile:attendanceRate.insufficient")}
             </p>
           )}
@@ -333,7 +338,7 @@ export function ProfileCharts({
       )}
       <Heatmap heatmap={stats.heatmap} locale={locale} />
       <Radar counts={stats.categories} />
-      <div className="grid gap-1 text-sm text-text-muted lg:col-span-2">
+      <div className="grid gap-1 text-body text-text-muted lg:col-span-2">
         {empty && (
           <p className="font-medium text-text">
             {t(own ? "profile:chart.empty" : "profile:chart.emptyOther")}

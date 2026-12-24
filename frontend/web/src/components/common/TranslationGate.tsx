@@ -1,6 +1,8 @@
 import type { Namespace } from "@gatherx/i18n/metadata";
 import { matchLocale } from "@gatherx/i18n/metadata";
 import { useEffect, useState, type ReactNode } from "react";
+import { reloadIfReachable } from "../../lib/reload";
+import { PageWaiting } from "./Waiting";
 import {
   hasTranslations,
   loadTranslations,
@@ -8,23 +10,25 @@ import {
   useAppTranslation,
 } from "../../lib/i18n";
 
+/**
+ * A page whose code or text is still downloading. A download that hangs cannot be asked for again,
+ * so "Try again" loads the page anew, when the server answers.
+ */
 export function TranslationLoading() {
-  const { t } = useAppTranslation();
-  return (
-    <p role="status" className="p-6">
-      {t("common:loading")}
-    </p>
-  );
+  return <PageWaiting onRetry={() => void reloadIfReachable()} />;
 }
 
 /** Keep an untranslated route or dialog out of the DOM until its own text is ready. */
 export function TranslationGate({
   required,
   preload,
+  fallback = <TranslationLoading />,
   children,
 }: {
   required: readonly Namespace[];
   preload?: () => Promise<unknown>;
+  /** What shows while the text loads: a page's skeleton unless the gate is around a part of one. */
+  fallback?: ReactNode;
   children: ReactNode;
 }) {
   const { t, i18n } = useAppTranslation();
@@ -67,5 +71,5 @@ export function TranslationGate({
       </div>
     );
   }
-  return <TranslationLoading />;
+  return fallback;
 }

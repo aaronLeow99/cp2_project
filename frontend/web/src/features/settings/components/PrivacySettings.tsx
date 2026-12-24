@@ -14,7 +14,7 @@ export function PrivacySettings() {
       <WithSettings>
         {(settings) => (
           <fieldset className="min-w-0" disabled={save.isPending}>
-            <legend className="mb-3 text-sm font-semibold">
+            <legend className="mb-3 text-label font-semibold">
               {t("settings:privacy.visibility")}
             </legend>
             <div className="grid gap-2">
@@ -34,12 +34,12 @@ export function PrivacySettings() {
                     onChange={() => save.mutate({ profile_visibility: choice })}
                   />
                   <span className="flex min-w-0 flex-col gap-1">
-                    <span id={`${id}-${choice}-label`} className="text-sm font-semibold">
+                    <span id={`${id}-${choice}-label`} className="text-label font-semibold">
                       {t(`settings:privacy.${choice}`)}
                     </span>
                     <span
                       id={`${id}-${choice}`}
-                      className="text-sm text-text-muted group-has-checked:text-text"
+                      className="text-body text-text-muted group-has-checked:text-text"
                     >
                       {t(`settings:privacy.${choice}Hint`)}
                     </span>
@@ -48,11 +48,11 @@ export function PrivacySettings() {
               ))}
             </div>
             {save.isError ? (
-              <p role="alert" className="mt-3 text-sm text-danger">
+              <p role="alert" className="mt-3 text-body text-danger">
                 {t("errors:settings.saveFailed")}
               </p>
             ) : (
-              <p role="status" className="mt-3 text-sm text-text-muted empty:sr-only">
+              <p role="status" className="mt-3 text-body text-text-muted empty:sr-only">
                 {save.isPending
                   ? t("settings:saving")
                   : save.isSuccess

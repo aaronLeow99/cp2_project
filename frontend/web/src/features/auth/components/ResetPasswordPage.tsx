@@ -19,10 +19,10 @@ function UnusableLink() {
   const { t } = useAppTranslation();
   return (
     <>
-      <p role="alert" className="text-sm text-danger">
+      <p role="alert" className="text-body text-danger">
         {t("errors:auth.linkUnusable")}
       </p>
-      <Link to="/forgot-password" className={`self-start text-sm ${TEXT_LINK}`}>
+      <Link to="/forgot-password" className={`self-start text-body ${TEXT_LINK}`}>
         {t("auth:link.requestNew")}
       </Link>
     </>
@@ -58,7 +58,7 @@ export function ResetPasswordPage() {
       </h1>
       {reset.isSuccess ? (
         <>
-          <p role="status" className="text-sm text-success">
+          <p role="status" className="text-body text-success">
             {t("auth:reset.success")}
           </p>
           <Button asChild className="w-full">
@@ -92,7 +92,7 @@ export function ResetPasswordPage() {
                 }
                 {...register("password")}
               />
-              <p id="reset-password-note" className="text-sm text-text-muted">
+              <p id="reset-password-note" className="text-body text-text-muted">
                 {t("auth:passwordNote")}
               </p>
               <FieldError id="reset-password-error" message={errors.password?.message} />
@@ -112,18 +112,18 @@ export function ResetPasswordPage() {
               <FieldError id="reset-mismatch" message={errors.confirm?.message} />
             </div>
             <Button type="submit" loading={reset.isPending} className="mt-2 w-full">
-              {reset.isPending ? t("common:pleaseWait") : t("auth:reset.action")}
+              {t("auth:reset.action")}
             </Button>
           </form>
           {reset.isError && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-body text-danger">
               {t(errorKey(reset.error, "errors:auth.requestFailed"))}
             </p>
           )}
         </>
       )}
       {!reset.isSuccess && (
-        <Link to="/login" className={`self-center text-sm ${TEXT_LINK}`}>
+        <Link to="/login" className={`self-center text-body ${TEXT_LINK}`}>
           {t("auth:link.backToSignIn")}
         </Link>
       )}

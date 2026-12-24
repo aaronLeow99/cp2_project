@@ -34,7 +34,7 @@ export function AppearanceSettings() {
       title={t("settings:sections.appearance")}
       intro={t("settings:appearance.intro")}
     >
-      <h3 id={labelId} className="text-sm font-semibold">
+      <h3 id={labelId} className="text-label font-semibold">
         {t("settings:appearance.theme")}
       </h3>
       <WithSettings>
@@ -72,13 +72,13 @@ export function AppearanceSettings() {
                       <Preview scheme={value} />
                     )}
                   </span>
-                  <span className="flex min-h-6 items-center gap-2 text-sm font-semibold">
+                  <span className="flex min-h-6 items-center gap-2 text-label font-semibold">
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
                     <span className="flex-1">{t(`settings:appearance.${value}`)}</span>
                     {selected && <Check aria-hidden="true" className="size-4 shrink-0" />}
                   </span>
                   {value === "system" && (
-                    <span className="text-xs text-text-muted">
+                    <span className="text-small text-text-muted">
                       {t("settings:appearance.systemHint")}
                     </span>
                   )}
@@ -89,7 +89,7 @@ export function AppearanceSettings() {
         )}
       </WithSettings>
       {save.isError && (
-        <p id={errorId} role="alert" className="text-sm text-danger">
+        <p id={errorId} role="alert" className="text-body text-danger">
           {t("errors:settings.saveFailed")}
         </p>
       )}

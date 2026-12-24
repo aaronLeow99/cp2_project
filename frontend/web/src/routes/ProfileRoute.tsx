@@ -5,9 +5,11 @@ import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { AppShell } from "../app/layouts/AppShell";
 import { TranslationGate } from "../components/common/TranslationGate";
+import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Avatar } from "../components/ui/avatar";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogTrigger } from "../components/ui/dialog";
+import { Skeleton } from "../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useSession } from "../features/auth/api";
 import {
@@ -21,19 +23,29 @@ import { ProfileCharts, ProfileChartsLoading } from "../features/profile/compone
 import { ProfileGroups, ProfileHistory } from "../features/profile/components/ProfileLists";
 import { profileKeys } from "../features/profile/keys";
 import { BRAND_NAME } from "../lib/brand";
+import { hanLang } from "../lib/han";
 import { useAppTranslation } from "../lib/i18n";
+import { reloadIfReachable } from "../lib/reload";
 import { formatDate } from "../lib/time";
 
 const loadProfileEditor = () => import("../features/profile/components/EditProfileDialog");
 const EditProfileDialog = lazy(loadProfileEditor);
 const editorTranslations = ["settings"] as const;
 
-function ProfileLoading() {
-  const { t } = useAppTranslation();
+function ProfileLoading({ onRetry }: { onRetry: () => void }) {
   return (
-    <p role="status" className="rounded-lg border border-border bg-surface p-6 text-text-muted">
-      {t("common:loading")}
-    </p>
+    <Waiting onRetry={onRetry}>
+      <SkeletonRows className="h-24 rounded-lg" />
+    </Waiting>
+  );
+}
+
+/** Beside the button that opens the editor, while its code and text download. */
+function EditorLoading() {
+  return (
+    <Waiting onRetry={() => void reloadIfReachable()}>
+      <Skeleton className="h-10 w-40 rounded-full" />
+    </Waiting>
   );
 }
 
@@ -55,9 +67,7 @@ function ProfileNotFound() {
   const { t } = useAppTranslation();
   return (
     <section className="flex min-h-64 flex-col items-start justify-center gap-4 rounded-xl border border-border bg-surface p-7 sm:p-10">
-      <h1 className="font-display text-3xl font-semibold tracking-tight">
-        {t("profile:notFound")}
-      </h1>
+      <h1 className="text-h1">{t("profile:notFound")}</h1>
       <Button asChild variant="outline">
         <Link to="/">
           <ArrowLeft aria-hidden="true" />
@@ -74,7 +84,7 @@ function PublicProfileLayout({ children }: { children: ReactNode }) {
       <header className="mx-auto flex h-16 max-w-5xl items-center px-6">
         <Link
           to="/"
-          className="rounded-xs font-display text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+          className="rounded-xs text-h2 focus-visible:outline-2 focus-visible:outline-ring"
         >
           {BRAND_NAME}
         </Link>
@@ -111,7 +121,7 @@ function ProfileHeader({
             {view.avatar_url ? (
               <img src={view.avatar_url} alt="" className="size-full rounded-full object-cover" />
             ) : (
-              <Avatar name={view.display_name} className="size-full text-2xl" />
+              <Avatar name={view.display_name} className="size-full text-h1" />
             )}
           </div>
           {account && (
@@ -123,8 +133,12 @@ function ProfileHeader({
                 </Button>
               </DialogTrigger>
               {editing && (
-                <TranslationGate required={editorTranslations} preload={loadProfileEditor}>
-                  <Suspense fallback={<ProfileLoading />}>
+                <TranslationGate
+                  required={editorTranslations}
+                  preload={loadProfileEditor}
+                  fallback={<EditorLoading />}
+                >
+                  <Suspense fallback={<EditorLoading />}>
                     <EditProfileDialog view={view} account={account} />
                   </Suspense>
                 </TranslationGate>
@@ -132,12 +146,12 @@ function ProfileHeader({
             </Dialog>
           )}
         </div>
-        <h1 className="font-display text-3xl font-semibold tracking-tight break-words md:text-4xl">
+        <h1 lang={hanLang(view.display_name)} className="line-clamp-2 text-h1">
           {view.display_name}
         </h1>
         <p className="mt-1 break-words text-text-muted">@{view.username}</p>
         {view.bio && <p className="mt-4 max-w-prose break-words whitespace-pre-wrap">{view.bio}</p>}
-        <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-text-muted">
+        <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-body text-text-muted">
           {view.home_area_name && <span>{view.home_area_name}</span>}
           <span className="flex items-center gap-2">
             <CalendarDays className="size-4" aria-hidden="true" />
@@ -196,7 +210,8 @@ function ProfileContent({ username }: { username: string }) {
   let content: ReactNode;
   if (denied) content = <ProfileNotFound />;
   else if (profile.isError) content = <ProfileError retry={() => void profile.refetch()} />;
-  else if (!view || (!authorized && !edit)) content = <ProfileLoading />;
+  else if (!view || (!authorized && !edit))
+    content = <ProfileLoading onRetry={() => void profile.refetch()} />;
   else {
     const panel = tab === "groups" ? groups : history;
     content = (
@@ -213,7 +228,7 @@ function ProfileContent({ username }: { username: string }) {
         ) : stats.data ? (
           <ProfileCharts stats={stats.data} locale={locale} own={Boolean(owner)} />
         ) : (
-          <ProfileChartsLoading />
+          <ProfileChartsLoading onRetry={() => void stats.refetch()} />
         )}
         <Tabs value={tab} onValueChange={(value) => changeParam("tab", value)} className="min-w-0">
           <TabsList
@@ -233,7 +248,7 @@ function ProfileContent({ username }: { username: string }) {
             {panel.isError ? (
               <ProfileError retry={() => void panel.refetch()} />
             ) : panel.isPending ? (
-              <ProfileLoading />
+              <ProfileLoading onRetry={() => void panel.refetch()} />
             ) : tab === "groups" ? (
               <ProfileGroups items={groups.data ?? []} locale={locale} />
             ) : (

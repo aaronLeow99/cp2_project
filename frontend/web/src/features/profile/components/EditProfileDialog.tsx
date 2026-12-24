@@ -114,7 +114,7 @@ function ImageEditor({ kind, current }: { kind: ProfileImage; current?: string |
 
   return (
     <fieldset className="grid min-w-0 gap-2 rounded-md border border-border p-3" disabled={busy}>
-      <legend className="px-1 text-sm font-semibold">{label}</legend>
+      <legend className="px-1 text-label font-semibold">{label}</legend>
       {avatar && selection ? (
         <>
           <div className="relative h-44 overflow-hidden rounded-md bg-surface-muted sm:h-52">
@@ -142,7 +142,7 @@ function ImageEditor({ kind, current }: { kind: ProfileImage; current?: string |
               }}
             />
           </div>
-          <label className="grid gap-1 text-sm">
+          <label className="grid gap-1 text-body">
             {t("profile:edit.zoom")}
             <input
               type="range"
@@ -177,7 +177,7 @@ function ImageEditor({ kind, current }: { kind: ProfileImage; current?: string |
           if (file) void choose(file);
         }}
       />
-      <p id={`${id}-hint`} className="text-xs text-text-muted">
+      <p id={`${id}-hint`} className="text-small text-text-muted">
         {t("settings:images.hint", { limit })}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -226,12 +226,12 @@ function ImageEditor({ kind, current }: { kind: ProfileImage; current?: string |
         )}
       </div>
       {(error || change.isError) && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {t(error ?? errorKey(change.error, "settings:images.saveFailed"))}
         </p>
       )}
       {change.isSuccess && (
-        <p role="status" className="text-sm text-text-muted">
+        <p role="status" className="text-body text-text-muted">
           {t(change.data ? "settings:images.saved" : "settings:images.removed")}
         </p>
       )}
@@ -278,7 +278,7 @@ export default function EditProfileDialog({
         noValidate
       >
         <fieldset className="grid min-w-0 gap-3" disabled={save.isPending}>
-          <label className="grid gap-1 text-sm font-medium" htmlFor={`${id}-name`}>
+          <label className="grid gap-1 text-label" htmlFor={`${id}-name`}>
             {t("profile:edit.name")}
             <Input
               id={`${id}-name`}
@@ -289,7 +289,7 @@ export default function EditProfileDialog({
             />
             <FieldError id={`${id}-name-error`} message={errors.display_name?.message} />
           </label>
-          <label className="grid gap-1 text-sm font-medium" htmlFor={`${id}-bio`}>
+          <label className="grid gap-1 text-label" htmlFor={`${id}-bio`}>
             {t("profile:edit.bio")}
             <Textarea
               id={`${id}-bio`}
@@ -305,12 +305,12 @@ export default function EditProfileDialog({
               {t("profile:edit.save")}
             </Button>
             {save.isSuccess && !isDirty && (
-              <p role="status" className="text-sm text-text-muted">
+              <p role="status" className="text-body text-text-muted">
                 {t("profile:edit.saved")}
               </p>
             )}
             {save.isError && (
-              <p role="alert" className="text-sm text-danger">
+              <p role="alert" className="text-body text-danger">
                 {t("profile:edit.failed")}
               </p>
             )}

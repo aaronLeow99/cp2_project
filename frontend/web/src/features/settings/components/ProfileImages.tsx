@@ -1,5 +1,6 @@
 import { ImageIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { Waiting } from "../../../components/common/Waiting";
 import { Button } from "../../../components/ui/button";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { cn } from "../../../lib/cn";
@@ -39,7 +40,7 @@ function ImageField({ kind, current }: { kind: ProfileImage; current: string | n
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <label htmlFor={inputId} className="text-sm font-semibold">
+      <label htmlFor={inputId} className="text-label font-semibold">
         {label}
       </label>
       <div
@@ -83,10 +84,10 @@ function ImageField({ kind, current }: { kind: ProfileImage; current: string | n
           {t(kind === "avatar" ? "settings:images.chooseAvatar" : "settings:images.chooseBanner")}
         </Button>
         {file && (
-          <span className="min-w-0 break-all text-sm text-text-muted">{file.value.name}</span>
+          <span className="min-w-0 break-all text-body text-text-muted">{file.value.name}</span>
         )}
       </div>
-      <p id={`${inputId}-hint`} className="text-sm text-text-muted">
+      <p id={`${inputId}-hint`} className="text-body text-text-muted">
         {t("settings:images.hint", { limit })}
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -112,7 +113,7 @@ function ImageField({ kind, current }: { kind: ProfileImage; current: string | n
         )}
       </div>
       {(oversized || change.isError) && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {t(
             oversized
               ? "settings:images.tooLarge"
@@ -120,7 +121,7 @@ function ImageField({ kind, current }: { kind: ProfileImage; current: string | n
           )}
         </p>
       )}
-      <p role="status" className="text-sm text-text-muted empty:sr-only">
+      <p role="status" className="text-body text-text-muted empty:sr-only">
         {change.isSuccess
           ? t(change.data ? "settings:images.saved" : "settings:images.removed")
           : ""}
@@ -135,11 +136,15 @@ export function ProfileImages() {
   const images = useProfileImages();
   return (
     <div className="flex flex-col gap-4 rounded-md border border-border p-4">
-      <h3 className="text-sm font-semibold">{t("settings:images.title")}</h3>
-      {images.isPending && <Skeleton className="h-24 w-full" />}
+      <h3 className="text-label font-semibold">{t("settings:images.title")}</h3>
+      {images.isPending && (
+        <Waiting onRetry={() => void images.refetch()}>
+          <Skeleton className="h-24" />
+        </Waiting>
+      )}
       {images.isError && (
         <div className="flex flex-col items-start gap-2">
-          <p role="alert" className="text-sm text-text-muted">
+          <p role="alert" className="text-body text-text-muted">
             {t("settings:images.loadFailed")}
           </p>
           <Button type="button" variant="outline" onClick={() => void images.refetch()}>

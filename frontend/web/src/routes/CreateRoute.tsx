@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
 import { getActivity, useCategories } from "../features/activities/api";
 import { useSession } from "../features/auth/api";
@@ -147,12 +148,21 @@ function HostAgain({ profile, source }: { profile: Profile; source: string }) {
     checkingVenue ||
     (allowed && !existing && !failed)
   ) {
-    return <p role="status">{t("common:loading")}</p>;
+    return (
+      <Waiting
+        onRetry={() => {
+          if (template.isPending || template.isFetching) void template.refetch();
+          if (categories.isPending) void categories.refetch();
+        }}
+      >
+        <SkeletonRows count={4} className="h-24 rounded-lg" />
+      </Waiting>
+    );
   }
   const locked = existing?.server || existing?.request || existing?.pending;
   return (
     <section className="grid justify-items-start gap-3">
-      <h1 className="font-display text-2xl font-semibold">{t("activity:create.heading")}</h1>
+      <h1 className="text-h1">{t("activity:create.heading")}</h1>
       <p role={failed || !allowed ? "alert" : undefined}>
         {t(
           failed || !allowed

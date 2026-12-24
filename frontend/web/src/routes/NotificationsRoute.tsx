@@ -2,8 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
-import { Skeleton } from "../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { errorKey } from "../lib/errors";
 import { useAppTranslation } from "../lib/i18n";
@@ -56,9 +56,9 @@ export function NotificationsRoute() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-2xl font-bold">{t("notifications:title")}</h1>
+          <h1 className="text-h1">{t("notifications:title")}</h1>
           {list.isSuccess && (
-            <p role="status" className="text-sm text-text-muted">
+            <p role="status" className="text-body text-text-muted">
               {unreadCount > 0
                 ? t("notifications:unreadSummary", { count: unreadCount })
                 : t("notifications:caughtUp")}
@@ -77,7 +77,7 @@ export function NotificationsRoute() {
         </Button>
       </header>
       {markFailed && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {t("notifications:markAllFailed")}
         </p>
       )}
@@ -101,11 +101,9 @@ export function NotificationsRoute() {
 
         <TabsContent value={tab} className="flex flex-col gap-2">
           {list.isPending && (
-            <div className="flex flex-col gap-2" aria-hidden="true">
-              <Skeleton className="h-16 rounded-xl" />
-              <Skeleton className="h-16 rounded-xl" />
-              <Skeleton className="h-16 rounded-xl" />
-            </div>
+            <Waiting onRetry={() => void list.refetch()}>
+              <SkeletonRows className="h-16 rounded-xl" />
+            </Waiting>
           )}
           {list.isError && (
             <div className="flex flex-col items-start gap-2">
@@ -118,14 +116,14 @@ export function NotificationsRoute() {
           {list.isSuccess && shown.length === 0 && (
             <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface p-8 text-center">
               <Bell aria-hidden="true" className="size-10 text-text-muted" />
-              <h2 className="font-display text-lg font-bold">
+              <h2 className="text-h2">
                 {tab === "reminders"
                   ? t("notifications:empty.remindersTitle")
                   : tab === "unread" && all.length > 0
                     ? t("notifications:empty.unreadTitle")
                     : t("notifications:empty.title")}
               </h2>
-              <p className="text-sm text-text-muted">
+              <p className="text-body text-text-muted">
                 {tab === "reminders"
                   ? t("notifications:empty.remindersBody")
                   : tab === "unread" && all.length > 0

@@ -21,12 +21,12 @@ export function VerifyEmailBanner({ email }: { email: string }) {
       <div className="flex flex-1 flex-col gap-1">
         <p id="verify-banner-text">{t("auth:banner.text", { email })}</p>
         {resend.isSuccess && (
-          <p role="status" className="text-sm text-success">
+          <p role="status" className="text-body text-success">
             {t("auth:banner.sent", { email })}
           </p>
         )}
         {resend.isError && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-body text-danger">
             {t(errorKey(resend.error, "errors:auth.requestFailed"))}
           </p>
         )}
@@ -38,7 +38,7 @@ export function VerifyEmailBanner({ email }: { email: string }) {
         onClick={() => resend.mutate()}
         className="self-start sm:self-center"
       >
-        {resend.isPending ? t("common:pleaseWait") : t("auth:verify.resend")}
+        {t("auth:verify.resend")}
       </Button>
     </section>
   );

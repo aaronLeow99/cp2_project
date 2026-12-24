@@ -1,11 +1,11 @@
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { LoaderCircle } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
+import { PendingStar } from "./pending-star";
 
 export const buttonVariants = cva(
-  "pressable relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0",
+  "pressable relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full text-label font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:not-aria-busy:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -20,10 +20,10 @@ export const buttonVariants = cva(
         link: "text-primary underline underline-offset-4 hover:decoration-2",
       },
       size: {
-        sm: "h-9 px-4 text-sm",
+        sm: "h-9 px-4",
         // ui-spec: 48 px controls on phones, 44 px from 768 px.
-        md: "h-12 px-5 text-base md:h-11",
-        lg: "h-12 px-6 text-lg",
+        md: "h-12 px-5 md:h-11",
+        lg: "h-12 px-6",
         icon: "size-12 md:size-11",
       },
     },
@@ -35,13 +35,15 @@ type ButtonProps = ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     /** Render the child element (for example a link) with button styles. */
     asChild?: boolean;
-    /** Shows a spinner, sets aria-busy and blocks clicks. */
+    /** Shows the small star, sets aria-busy and blocks clicks. The label stays (ui-spec 4.2). */
     loading?: boolean;
   };
 
 /**
  * Pill button (ui-spec). One primary button per view (web_architecture section 9). Icon-only
- * buttons need aria-label. States: hover, pressed (pressable), focus-visible, disabled, loading.
+ * buttons need aria-label. States: hover, pressed (pressable), focus-visible, disabled, pending.
+ * Pending is `loading`, or `aria-busy` where the button must keep the focus: a small star appears in
+ * the padding after 300 ms, so the width does not change.
  */
 export function Button({
   className,
@@ -68,7 +70,15 @@ export function Button({
       aria-busy={loading || undefined}
       {...props}
     >
-      {loading && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+      {(loading || props["aria-busy"] === true) && (
+        <PendingStar
+          className={
+            size === "icon"
+              ? "absolute top-1 right-1"
+              : cn("absolute top-1/2 -mt-1.5", size === "sm" ? "left-0.5" : "left-1.5")
+          }
+        />
+      )}
       {children}
     </button>
   );

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./aurora.css";
+@import "./motion.css";
 
 /* Dark mode follows the `.dark` class on <html> (src/lib/theme.ts), not the media query. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -71,104 +72,62 @@
 
   --font-*: initial;
   --font-sans: var(--font-sans);
-  --font-display: var(--font-display);
+  /* 600 is the heaviest weight (ui-spec 3.3): font-bold does not exist. */
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
 
+  /* The type roles of ui-spec 3.3; each class sets the size, the line height and the weight. */
   --text-*: initial;
-  --text-2xs: 12px;
-  --text-xs: 13px;
-  --text-sm: 14px;
-  --text-base: 15px;
-  --text-lg: 17px;
-  --text-xl: 20px;
-  --text-2xl: 24px;
-  --text-3xl: 30px;
-  --text-4xl: 36px;
+  --text-display: var(--type-display);
+  --text-display--line-height: var(--type-display-line);
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: var(--type-tracking);
+  --text-h1: var(--type-h1);
+  --text-h1--line-height: var(--type-h1-line);
+  --text-h1--font-weight: 600;
+  --text-h1--letter-spacing: var(--type-tracking);
+  --text-h2: var(--type-h2);
+  --text-h2--line-height: var(--type-h2-line);
+  --text-h2--font-weight: 600;
+  --text-h2--letter-spacing: var(--type-tracking);
+  --text-h3: var(--type-h3);
+  --text-h3--line-height: var(--type-h3-line);
+  --text-h3--font-weight: 600;
+  --text-body: var(--type-body);
+  --text-body--line-height: var(--type-body-line);
+  --text-label: var(--type-label);
+  --text-label--line-height: var(--type-label-line);
+  --text-label--font-weight: 500;
+  --text-meta: var(--type-meta);
+  --text-meta--line-height: var(--type-meta-line);
+  --text-small: var(--type-small);
+  --text-small--line-height: var(--type-small-line);
+  --text-count: var(--type-count);
+  --text-count--line-height: var(--type-count-line);
+  --text-count--font-weight: 600;
 
   --ease-*: initial;
   --ease-enter: var(--ease-enter);
   --ease-exit: var(--ease-exit);
-  --default-transition-duration: var(--duration-hover);
+  --default-transition-duration: var(--motion-state);
   --default-transition-timing-function: var(--ease-enter);
 
-  --animate-fade-in: fade-in var(--duration-enter) var(--ease-enter);
-  --animate-fade-out: fade-out var(--duration-exit) var(--ease-exit);
-  --animate-zoom-in: zoom-in var(--duration-enter) var(--ease-enter);
-  --animate-slide-in-right: slide-in-right var(--duration-enter) var(--ease-enter);
-  --animate-slide-in-bottom: slide-in-bottom var(--duration-enter) var(--ease-enter);
-  --animate-slide-in-left: slide-in-left var(--duration-enter) var(--ease-enter);
-  --animate-slide-out-left: slide-out-left var(--duration-exit) var(--ease-exit);
-  --animate-slide-out-right: slide-out-right var(--duration-exit) var(--ease-exit);
-  --animate-slide-out-bottom: slide-out-bottom var(--duration-exit) var(--ease-exit);
-  --animate-zoom-out: zoom-out var(--duration-exit) var(--ease-exit);
-  /* Menus, popovers, tooltips: scale from the trigger (transform-origin set by the component)
-     with an 8 px shift towards it, set per side through --pop-x and --pop-y. */
-  --animate-pop-in: pop-in var(--duration-enter) var(--ease-enter);
-  --animate-pop-out: pop-out var(--duration-exit) var(--ease-exit);
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-  }
-  @keyframes fade-out {
-    to {
-      opacity: 0;
-    }
-  }
-  @keyframes zoom-in {
-    from {
-      opacity: 0;
-      transform: scale(0.94);
-    }
-  }
-  @keyframes slide-in-right {
-    from {
-      transform: translateX(100%);
-    }
-  }
-  @keyframes slide-in-bottom {
-    from {
-      transform: translateY(100%);
-    }
-  }
-  @keyframes slide-in-left {
-    from {
-      transform: translateX(-100%);
-    }
-  }
-  @keyframes slide-out-left {
-    to {
-      transform: translateX(-100%);
-    }
-  }
-  @keyframes slide-out-right {
-    to {
-      transform: translateX(100%);
-    }
-  }
-  @keyframes slide-out-bottom {
-    to {
-      transform: translateY(100%);
-    }
-  }
-  @keyframes zoom-out {
-    to {
-      opacity: 0;
-      transform: scale(0.94);
-    }
-  }
-  @keyframes pop-in {
-    from {
-      opacity: 0;
-      transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.94);
-    }
-  }
-  @keyframes pop-out {
-    to {
-      opacity: 0;
-      transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.94);
-    }
-  }
+  /* Dialogs and sheets, then menus, popovers and tooltips, which grow from their trigger
+     (transform-origin set by the component). The keyframes are in motion.css. */
+  --animate-fade-in: fade-in var(--motion-dialog) var(--ease-enter);
+  --animate-fade-out: fade-out var(--motion-dialog-exit) var(--ease-exit);
+  --animate-zoom-in: zoom-in var(--motion-dialog) var(--ease-enter);
+  --animate-zoom-out: zoom-out var(--motion-dialog-exit) var(--ease-exit);
+  --animate-slide-in-right: slide-in-right var(--motion-dialog) var(--ease-enter);
+  --animate-slide-in-left: slide-in-left var(--motion-dialog) var(--ease-enter);
+  --animate-slide-in-bottom: slide-in-bottom var(--motion-dialog) var(--ease-enter);
+  --animate-slide-out-right: slide-out-right var(--motion-dialog-exit) var(--ease-exit);
+  --animate-slide-out-left: slide-out-left var(--motion-dialog-exit) var(--ease-exit);
+  --animate-slide-out-bottom: slide-out-bottom var(--motion-dialog-exit) var(--ease-exit);
+  --animate-pop-in: zoom-in var(--motion-popover) var(--ease-enter);
+  --animate-pop-out: zoom-out var(--motion-state) var(--ease-exit);
 }
 
 /*
@@ -191,20 +150,16 @@
 }
 
 /*
- * Control state timing (ui-spec section 5): colours change in 120 ms, a press scales down in 80 ms
- * and releases in 160 ms. Disabled controls do not move; reduced motion keeps them still.
+ * Control state timing (ui-spec 3.7): colours change in 150 ms, a press scales down in 100 ms.
+ * Disabled controls do not move; reduced motion keeps them still.
  */
 @utility pressable {
   transition-property: color, background-color, border-color, box-shadow, opacity, transform;
-  transition-duration:
-    var(--duration-hover), var(--duration-hover), var(--duration-hover), var(--duration-hover),
-    var(--duration-hover), var(--duration-release);
+  transition-duration: var(--motion-state);
   transition-timing-function: var(--ease-enter);
   &:active:not(:disabled, [aria-disabled="true"]) {
-    transform: scale(var(--press-scale, 0.97));
-    transition-duration:
-      var(--duration-hover), var(--duration-hover), var(--duration-hover), var(--duration-hover),
-      var(--duration-hover), var(--duration-press);
+    transform: scale(var(--press-scale, 0.975));
+    transition-duration: var(--motion-press);
   }
   @media (prefers-reduced-motion: reduce) {
     &:active:not(:disabled, [aria-disabled="true"]) {
@@ -250,6 +205,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+    transition-duration: 100ms;
   }
 }
 /* The same sky as a negative in light theme: black stars on the page. */
@@ -301,10 +257,16 @@
     background: var(--bg);
     color: var(--text);
   }
-  /* 15 px body text; the root stays 16 px so rem spacing keeps the 4 px grid. */
+  /* 14 px body text, 16 px on a phone; the root stays 16 px so rem spacing keeps the 4 px grid. */
   body {
-    font-size: 15px;
-    line-height: 1.5;
+    font-size: var(--type-body);
+    line-height: var(--type-body-line);
+  }
+  /* A long word in a title wraps and never runs past its box (ui-spec 3.3). */
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: anywhere;
   }
   :focus-visible {
     outline: 2px solid var(--teal);
@@ -321,14 +283,5 @@
   :where(li + li) > [data-slot="list-row"] > [data-slot="list-row-body"],
   [data-slot="list-row"] + [data-slot="list-row"] > [data-slot="list-row-body"] {
     border-top: 1px solid var(--glass-edge);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0ms !important;
-    transition-duration: 0ms !important;
   }
 }

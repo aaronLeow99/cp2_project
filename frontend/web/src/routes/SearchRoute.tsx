@@ -112,7 +112,7 @@ export function SearchRoute() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 id={headingId} className="font-display text-2xl font-bold tracking-tight">
+      <h1 id={headingId} className="text-h1">
         {t("explore:search.title")}
       </h1>
       <SearchField

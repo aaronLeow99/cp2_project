@@ -836,6 +836,9 @@
     "common:loadMore",
     "common:loadingMore",
     "common:checkingSession",
+    "common:waiting.slow",
+    "common:waiting.status",
+    "common:waiting.tryAgain",
     "nav:activity",
     "errors:network.unreachable",
     "errors:session.required",
@@ -917,6 +920,9 @@
   ],
   "zh-CN": [
     "activity:levelPicker.activity",
+    "common:waiting.slow",
+    "common:waiting.status",
+    "common:waiting.tryAgain",
     "nav:createActivity"
   ],
   "ms_email": [

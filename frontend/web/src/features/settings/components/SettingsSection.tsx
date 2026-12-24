@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { Waiting } from "../../../components/common/Waiting";
 import { Button } from "../../../components/ui/button";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { useAppTranslation } from "../../../lib/i18n";
@@ -21,10 +22,10 @@ export function SettingsSection({
       className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5 md:p-7"
     >
       <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="font-display text-xl font-bold tracking-tight">
+        <h2 id={headingId} className="text-h2">
           {title}
         </h2>
-        <p className="text-sm text-text-muted">{intro}</p>
+        <p className="text-body text-text-muted">{intro}</p>
       </div>
       {children}
     </section>
@@ -37,17 +38,19 @@ export function WithSettings({ children }: { children: (settings: Settings) => R
   const settings = useSettings();
   if (settings.isPending) {
     return (
-      <div role="status" aria-label={t("common:loading")} className="grid gap-3 sm:grid-cols-3">
-        <Skeleton className="h-28 rounded-md" />
-        <Skeleton className="h-28 rounded-md" />
-        <Skeleton className="h-28 rounded-md" />
-      </div>
+      <Waiting onRetry={() => void settings.refetch()}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Skeleton className="h-28 rounded-md" />
+          <Skeleton className="h-28 rounded-md" />
+          <Skeleton className="h-28 rounded-md" />
+        </div>
+      </Waiting>
     );
   }
   if (settings.isError) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <p role="alert" className="text-sm text-text-muted">
+        <p role="alert" className="text-body text-text-muted">
           {t("errors:settings.loadFailed")}
         </p>
         <Button variant="outline" onClick={() => void settings.refetch()}>

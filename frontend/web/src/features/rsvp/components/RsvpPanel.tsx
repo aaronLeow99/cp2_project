@@ -1,6 +1,13 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
-import { ArrowRight, LoaderCircle } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router";
 import { Button } from "../../../components/ui/button";
 import { notify } from "../../../components/ui/toast";
@@ -32,6 +39,8 @@ type Activity = Schemas["ActivityView"];
  * Where the category asks for a level (`asksLevel`), joining and the waitlist first ask the
  * participant's own level (LevelDialog), and a member or someone waiting sees it with a way to
  * change it until the start. The level never blocks anything (ADR 0026 decision 4).
+ *
+ * When the server confirms a place, one ring closes on the button that was pressed (ui-spec 3.7).
  */
 export function RsvpPanel({
   activity,
@@ -91,6 +100,8 @@ export function RsvpPanel({
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [offerEnded, setOfferEnded] = useState(false);
   const [joining, setJoining] = useState(false);
+  /** Where the pressed button was, for the ring: the bar has changed by the time a join is done. */
+  const [ring, setRing] = useState<CSSProperties | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [levelMode, setLevelMode] = useState<LevelDialogMode | null>(null);
   const levelRef = useRef<HTMLButtonElement>(null);
@@ -111,10 +122,13 @@ export function RsvpPanel({
   ) {
     if (mutation.isPending) return;
     setJoining(action !== "leave");
+    setRing(null);
+    const spot = joinSpot(barRef.current);
     const reply = action === "join" && inviteToken ? { done, told: false } : null;
     inviteReply.current = reply;
     mutation.mutate(action === "join" ? { action, level } : action, {
       onSuccess: (rsvp) => {
+        if (action !== "leave" && rsvp.status === "confirmed") setRing(spot);
         if (!reply?.told) notify("success", t(done(rsvp)));
         if (action === "join") onInviteJoined?.();
       },
@@ -179,21 +193,12 @@ export function RsvpPanel({
   }, [floating]);
   const price = formatPrice(activity.fee_minor_units, activity.currency);
   const priceLine = price ? t("activity:bar.perPerson", { price }) : t("activity:bar.free");
-  const spinner = (label: string) => (
+  const joinLabel = (label: string) => (
     <>
-      <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
       {label}
+      <ArrowRight aria-hidden="true" />
     </>
   );
-  const joinLabel = (label: string) =>
-    busy && joining ? (
-      spinner(t("activity:bar.joining"))
-    ) : (
-      <>
-        {label}
-        <ArrowRight aria-hidden="true" />
-      </>
-    );
 
   let title: string;
   let line: ReactNode = null;
@@ -216,6 +221,7 @@ export function RsvpPanel({
           <Button
             ref={confirmRef}
             variant="outline"
+            aria-busy={busy}
             aria-disabled={busy || undefined}
             onClick={() => ask("leave")}
           >
@@ -253,6 +259,7 @@ export function RsvpPanel({
             <Button
               ref={confirmRef}
               variant="outline"
+              aria-busy={busy && !joining}
               aria-disabled={busy || undefined}
               onClick={() => ask("decline")}
             >
@@ -261,7 +268,8 @@ export function RsvpPanel({
           )}
           {can("accept_offer") && !offerCardShown && (
             <Button
-              aria-busy={busy}
+              data-join
+              aria-busy={busy && joining}
               aria-disabled={busy || undefined}
               onClick={() => run("accept", () => "activity:bar.done.accepted")}
             >
@@ -284,7 +292,7 @@ export function RsvpPanel({
             aria-disabled={busy || undefined}
             onClick={() => run("leave", () => "activity:bar.done.leftWaitlist")}
           >
-            {busy ? spinner(t("activity:bar.leaveWaitlist")) : t("activity:bar.leaveWaitlist")}
+            {t("activity:bar.leaveWaitlist")}
           </Button>
         )}
       </>
@@ -295,6 +303,7 @@ export function RsvpPanel({
     actions = (
       <Button
         ref={levelRef}
+        data-join
         aria-busy={busy}
         aria-disabled={busy || undefined}
         onClick={() => startJoin("join", joined)}
@@ -308,6 +317,7 @@ export function RsvpPanel({
     actions = (
       <Button
         ref={levelRef}
+        data-join
         aria-busy={busy}
         aria-disabled={busy || undefined}
         onClick={() => startJoin("waitlist", joined)}
@@ -361,9 +371,10 @@ export function RsvpPanel({
     <>
       <section
         ref={barRef}
+        data-fixed-bar={floating || undefined}
         aria-label={t("activity:bar.label")}
         className={cn(
-          "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg px-5 py-4",
+          "relative flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg px-5 py-4",
           floating
             ? // Phone: a glass bar above the navigation bar. From 768 px: a solid bar in the page.
               "max-md:glass max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.5rem)] max-md:z-30 max-md:gap-x-2 max-md:px-3.5 max-md:py-3 max-md:shadow-float md:border md:border-border md:bg-surface-muted"
@@ -372,9 +383,18 @@ export function RsvpPanel({
       >
         <div className="flex min-w-0 flex-auto flex-col gap-0.5">
           <p className="font-semibold break-words text-text">{title}</p>
-          {line && <div className="text-sm break-words text-text-muted">{line}</div>}
+          {line && <div className="text-body break-words text-text-muted">{line}</div>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+        {ring && (
+          <span
+            aria-hidden="true"
+            data-join-ring
+            className="join-ring"
+            style={ring}
+            onAnimationEnd={() => setRing(null)}
+          />
+        )}
       </section>
       {floating && <div ref={spacerRef} aria-hidden="true" className="md:hidden" />}
 
@@ -415,6 +435,20 @@ export function RsvpPanel({
       />
     </>
   );
+}
+
+/** The join button's place inside the bar; null when there is none, as after a retry. */
+function joinSpot(bar: HTMLElement | null): CSSProperties | null {
+  const button = bar?.querySelector<HTMLElement>("[data-join]");
+  if (!bar || !button) return null;
+  const [outer, inner] = [bar.getBoundingClientRect(), button.getBoundingClientRect()];
+  return {
+    // Positioned from inside the bar's border.
+    left: inner.left - outer.left - bar.clientLeft,
+    top: inner.top - outer.top - bar.clientTop,
+    width: inner.width,
+    height: inner.height,
+  };
 }
 
 /** "1:04:09" or "4:09": hours, minutes and seconds left. */

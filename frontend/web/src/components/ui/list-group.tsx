@@ -9,6 +9,7 @@ import {
   type SVGProps,
 } from "react";
 import { cn } from "../../lib/cn";
+import { PendingStar } from "./pending-star";
 
 /*
  * Grouped list (web_architecture section 10): a large-radius solid group of rows (ui-spec 3.2: glass
@@ -34,7 +35,7 @@ export function ListGroup({ className, children, ...props }: ComponentProps<"ul"
 }
 
 const ROW = cn(
-  "flex w-full cursor-default items-center gap-4 pl-4 text-left text-base text-text outline-none transition-colors select-none",
+  "flex w-full cursor-default items-center gap-4 pl-4 text-left text-body text-text outline-none transition-colors select-none",
   "hover:bg-glass-fill active:bg-glass-fill-strong data-[highlighted]:bg-glass-fill",
   "focus-visible:bg-glass-fill focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
   // Disabled rows (aria-disabled on buttons and links, data-disabled on menu items) stay
@@ -49,6 +50,8 @@ type ListRowProps = Omit<ComponentProps<"button">, "children"> & {
   label: ReactNode;
   /** Secondary value at the end of the row, for example a count or "Coming soon". */
   value?: ReactNode;
+  /** The row's action is running: the small star at its end, and `aria-busy`. */
+  pending?: boolean;
   /** A chevron for rows that open a page. */
   chevron?: boolean;
   /** Render the only child (a router Link or `DropdownMenuRowItem`) as the row. */
@@ -60,6 +63,7 @@ export function ListRow({
   icon: Icon,
   label,
   value,
+  pending = false,
   chevron = false,
   asChild = false,
   disabled = false,
@@ -81,6 +85,7 @@ export function ListRow({
       // value passed through Slot would overwrite it.
       {...(asChild ? {} : { type: "button" as const })}
       {...(disabled ? { "aria-disabled": true } : {})}
+      {...(pending ? { "aria-busy": true } : {})}
       className={cn(ROW, className)}
       onClick={click}
       {...props}
@@ -92,7 +97,8 @@ export function ListRow({
       >
         <span className="min-w-0 flex-1 break-words">{label}</span>
         {value !== undefined && " "}
-        {value !== undefined && <span className="shrink-0 text-sm text-text-muted">{value}</span>}
+        {value !== undefined && <span className="shrink-0 text-body text-text-muted">{value}</span>}
+        {pending && <PendingStar />}
         {chevron && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />}
       </span>
       <Slottable>{children}</Slottable>

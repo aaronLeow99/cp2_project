@@ -39,6 +39,8 @@ describe("Button", () => {
     const button = screen.getByRole("button", { name: "Save" });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("aria-busy", "true");
+    // The label stays and the star lies in the padding, so the width does not change (ui-spec 4.2).
+    expect(button.querySelector("[data-pending-star]")).toHaveClass("absolute", "wait-delay");
     await userEvent.setup().click(button);
     expect(clicks).toBe(0);
   });

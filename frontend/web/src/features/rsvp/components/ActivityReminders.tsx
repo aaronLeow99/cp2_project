@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Waiting } from "../../../components/common/Waiting";
 import { Button } from "../../../components/ui/button";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { useAppTranslation } from "../../../lib/i18n";
@@ -24,7 +25,12 @@ export function ActivityReminders({ activityId, rsvpId }: { activityId: string; 
 function ReminderEditor({ activityId, rsvpId }: { activityId: string; rsvpId: string }) {
   const { t } = useAppTranslation();
   const { query, save } = useRsvpReminders(activityId, rsvpId);
-  if (query.isPending) return <Skeleton className="h-20" aria-hidden="true" />;
+  if (query.isPending)
+    return (
+      <Waiting onRetry={() => void query.refetch()}>
+        <Skeleton className="h-20" />
+      </Waiting>
+    );
   if (query.isError)
     return (
       <div className="flex items-center gap-3">
@@ -44,7 +50,7 @@ function ReminderEditor({ activityId, rsvpId }: { activityId: string; rsvpId: st
         onChange={save.mutate}
       />
       {save.isError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {t("notifications:reminders.saveFailed")}
         </p>
       )}

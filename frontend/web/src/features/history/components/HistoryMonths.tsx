@@ -1,5 +1,6 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
 import type { ReactNode } from "react";
+import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import { Button } from "../../../components/ui/button";
 import { useAppTranslation } from "../../../lib/i18n";
 import { calendarDayFormatter, toLocalInput } from "../../../lib/time";
@@ -29,7 +30,7 @@ export function HistoryMonths<T extends { starts_at: string }>({
     <div className="grid gap-5">
       {[...months].map(([month, items]) => (
         <section key={month} className="grid gap-2">
-          <Heading className="text-sm font-semibold text-text-muted">
+          <Heading className="text-label font-semibold text-text-muted">
             {monthLabel(`${month}-01`)}
           </Heading>
           <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
@@ -59,7 +60,12 @@ export function HistoryPageState({
   next: () => void;
 }) {
   const { t } = useAppTranslation();
-  if (pending) return <p role="status">{t("common:loading")}</p>;
+  if (pending)
+    return (
+      <Waiting onRetry={retry}>
+        <SkeletonRows className="h-16" />
+      </Waiting>
+    );
   if (failed)
     return (
       <div className="grid justify-items-start gap-2">

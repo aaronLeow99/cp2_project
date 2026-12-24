@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import { Button } from "../../../components/ui/button";
 import {
   Dialog,
@@ -87,7 +88,7 @@ export function CancelActivity({
             />
           </div>
           {afterStart && (
-            <label className="flex min-h-11 items-center gap-3 text-sm">
+            <label className="flex min-h-11 items-center gap-3 text-body">
               <input
                 type="checkbox"
                 required
@@ -99,7 +100,7 @@ export function CancelActivity({
             </label>
           )}
           {cancel.error && (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-body text-danger">
               {t(errorKey(cancel.error, "activity:manage.failed"))}
             </p>
           )}
@@ -173,7 +174,7 @@ function RemoveParticipant({
           <DialogDescription>{t("activity:manage.removeHint")}</DialogDescription>
         </DialogHeader>
         {remove.error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-body text-danger">
             {t(errorKey(remove.error, "activity:manage.failed"))}
           </p>
         )}
@@ -204,7 +205,12 @@ export function Roster({
   // Levels are shown only where the category asks, as the detail says (`asks_level`); the
   // roster sends them to the host alone (INV-29). An RSVP from before levels reads "Not set".
   const asksLevel = activity.asks_level;
-  if (roster.isPending) return <p role="status">{t("common:loading")}</p>;
+  if (roster.isPending)
+    return (
+      <Waiting onRetry={() => void roster.refetch()}>
+        <SkeletonRows />
+      </Waiting>
+    );
   if (roster.isError)
     return <p role="alert">{t(errorKey(roster.error, "activity:manage.failed"))}</p>;
   const rows = roster.data.pages.flatMap(({ items }) => items);
@@ -217,13 +223,13 @@ export function Roster({
           <li key={row.id} className="flex min-h-16 items-center justify-between gap-3 px-4 py-2">
             <div className="min-w-0">
               <p className="font-medium break-words">{row.display_name}</p>
-              <p className="text-sm text-text-muted">
+              <p className="text-body text-text-muted">
                 {t(
                   row.is_organiser ? "activity:manage.host" : `activity:manage.rsvp.${row.status}`,
                 )}
               </p>
               {asksLevel && !row.is_organiser && (
-                <p className="text-sm text-text-muted">
+                <p className="text-body text-text-muted">
                   {t("activity:manage.levelOf", {
                     level: t(row.level ? `common:levels.${row.level}` : "common:levels.notSet"),
                   })}

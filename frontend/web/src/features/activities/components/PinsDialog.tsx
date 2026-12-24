@@ -184,11 +184,11 @@ function PinsForm({
 
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
         <section aria-labelledby={orderId} className="flex flex-col gap-2">
-          <h3 id={orderId} className="text-sm font-semibold">
+          <h3 id={orderId} className="text-label font-semibold">
             {t("explore:pins.order")}
           </h3>
           {ids.length === 0 ? (
-            <p className="text-sm text-text-muted">{t("explore:pins.min")}</p>
+            <p className="text-body text-text-muted">{t("explore:pins.min")}</p>
           ) : (
             <ol className="flex flex-col gap-2">
               {ids.map((id, index) => {
@@ -202,14 +202,14 @@ function PinsForm({
                     key={id}
                     className="flex items-center gap-3 rounded-md border border-border bg-surface py-1 pr-1 pl-3"
                   >
-                    <span className="w-5 text-sm font-semibold text-text-muted tabular-nums">
+                    <span className="w-5 text-label font-semibold text-text-muted tabular-nums">
                       {index + 1}
                     </span>
                     {createElement(categoryIcon(category.icon), {
                       "aria-hidden": true,
                       className: "size-5 shrink-0",
                     })}
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
+                    <span className="min-w-0 flex-1 truncate text-label">{label}</span>
                     {/* aria-disabled, not disabled: focus stays on the button at either end. */}
                     <Button
                       type="button"
@@ -246,17 +246,17 @@ function PinsForm({
         </section>
 
         <fieldset disabled={saving} aria-describedby={pickId} className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-semibold">{t("explore:pins.pick")}</legend>
-          <p id={pickId} className="text-sm text-text-muted">
+          <legend className="mb-2 text-label font-semibold">{t("explore:pins.pick")}</legend>
+          <p id={pickId} className="text-body text-text-muted">
             {full ? t("explore:pins.max") : t("explore:pins.hint")}
           </p>
           {hasLastPin && (
-            <p id={lastId} className="text-sm text-text-muted">
+            <p id={lastId} className="text-body text-text-muted">
               {t("explore:pins.last")}
             </p>
           )}
           {ids.some((id) => !chosen.has(id)) && (
-            <p className="rounded-md border border-border bg-surface px-3 py-2 text-sm">
+            <p className="rounded-md border border-border bg-surface px-3 py-2 text-body">
               {t("explore:pins.legacyHint")}
             </p>
           )}
@@ -275,14 +275,14 @@ function PinsForm({
                   className="grid gap-2 rounded-md border border-border bg-surface px-3 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                    <div className="flex min-w-0 items-center gap-2 text-label font-semibold">
                       {createElement(categoryIcon(category.icon), {
                         "aria-hidden": true,
                         className: "size-5 shrink-0",
                       })}
                       <span>{label}</span>
                     </div>
-                    <label className="flex min-h-11 shrink-0 items-center gap-2 text-sm">
+                    <label className="flex min-h-11 shrink-0 items-center gap-2 text-body">
                       <input
                         type="checkbox"
                         aria-label={t("explore:pins.pinName", { name: label })}
@@ -327,9 +327,11 @@ function PinsForm({
           </div>
         </fieldset>
       </div>
-      {validPins.length === 0 && <p className="text-sm text-text-muted">{t("explore:pins.min")}</p>}
+      {validPins.length === 0 && (
+        <p className="text-body text-text-muted">{t("explore:pins.min")}</p>
+      )}
       {failed && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {t("errors:explore.pinsFailed")}
         </p>
       )}

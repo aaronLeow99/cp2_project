@@ -147,7 +147,7 @@ function PollForm({
       </div>
 
       <fieldset className="grid gap-2" aria-describedby={optionsError ? ids.options : undefined}>
-        <legend className="mb-2 text-sm font-medium text-text">{t("chat:poll.options")}</legend>
+        <legend className="mb-2 text-label text-text">{t("chat:poll.options")}</legend>
         {fields.map((field, index) => {
           const error = errors.options?.[index]?.label?.message;
           return (
@@ -190,9 +190,9 @@ function PollForm({
       </fieldset>
 
       <fieldset className="grid gap-1">
-        <legend className="mb-2 text-sm font-medium text-text">{t("chat:poll.deadline")}</legend>
+        <legend className="mb-2 text-label text-text">{t("chat:poll.deadline")}</legend>
         {presets.map((preset) => (
-          <label key={preset} className="flex min-h-11 items-center gap-3 text-base">
+          <label key={preset} className="flex min-h-11 items-center gap-3 text-body">
             <input
               type="radio"
               value={preset}
@@ -205,7 +205,7 @@ function PollForm({
       </fieldset>
 
       {failure && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {failure}
         </p>
       )}

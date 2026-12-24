@@ -5,6 +5,11 @@
   "retry": "Cuba lagi",
   "systemStatus": "Status sistem",
   "pleaseWait": "Sila tunggu…",
+  "waiting": {
+    "status": "Memuatkan…",
+    "slow": "Ini mengambil masa lebih lama daripada biasa.",
+    "tryAgain": "Cuba lagi"
+  },
   "comingSoon": "Akan datang",
   "forbidden": {
     "title": "Anda tiada akses ke halaman ini",

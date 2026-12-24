@@ -5,7 +5,8 @@ import { localeEntries, localeNames, review, supportedLocales, type Locale } fro
 import { Bell, Download, Layers, LogOut, MoreHorizontal, Play, Plus, Sparkles } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ActivityCard } from "../../../components/common/ActivityCard";
+import { ActivityCard, ActivityCardSkeleton } from "../../../components/common/ActivityCard";
+import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import { LEVELS } from "../../../components/common/level-visual";
 import { LevelBadge } from "../../../components/common/LevelBadge";
 import * as icons from "../../../components/icons/coolicons";
@@ -49,7 +50,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "../../../components/ui/sheet";
-import { Skeleton } from "../../../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { notify } from "../../../components/ui/toast";
 import {
@@ -102,29 +102,35 @@ const COLORS = [
   "brand-panel-edge",
 ];
 const MOTION = [
-  "duration-hover",
-  "duration-press",
-  "duration-release",
-  "duration-enter",
-  "duration-exit",
+  "motion-state",
+  "motion-press",
+  "motion-page",
+  "motion-popover",
+  "motion-toast",
+  "motion-dialog",
+  "motion-dialog-exit",
+  "motion-progress",
+  "motion-card",
+  "motion-heatmap",
+  "motion-join",
   "ease-enter",
   "ease-exit",
 ];
 const COVERS = ["slate"];
 /** Flat fields behind the glass samples, so the blur has something to show. */
 const BACKDROP = ["surface-muted", "text", "input", "teal"];
-const SIZES = ["2xs", "xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl"] as const;
-const SIZE_CLASS: Record<(typeof SIZES)[number], string> = {
-  "2xs": "text-2xs",
-  xs: "text-xs",
-  sm: "text-sm",
-  base: "text-base",
-  lg: "text-lg",
-  xl: "text-xl",
-  "2xl": "text-2xl",
-  "3xl": "text-3xl",
-  "4xl": "text-4xl",
-};
+/** The type roles (ui-spec 3.3), each with a line of its own use. */
+const TYPE = [
+  ["text-display", "8:00 pm"],
+  ["text-h1", "Page title"],
+  ["text-h2", "Section title"],
+  ["text-h3", "Card title"],
+  ["text-body", "Default text"],
+  ["text-label", "Form label"],
+  ["text-meta", "Fri 25 Dec · Bangsar · RM 12"],
+  ["text-small", "Caption, 5 min ago"],
+  ["text-count", "12"],
+] as const;
 
 // Sample cards: free and paid, open and full (T-W2.03 owner request).
 const CARD_SAMPLES = (
@@ -196,7 +202,7 @@ function CardSamples({ theme }: { theme: "light" | "dark" }) {
     <div
       className={`${theme} flex flex-col gap-4 rounded-md border border-border bg-bg p-4 text-text`}
     >
-      <h3 className="font-display text-lg font-semibold">{theme}</h3>
+      <h3 className="text-h3">{theme}</h3>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
         {CARD_SAMPLES.map(({ activity, category }) => (
           <ActivityCard
@@ -384,7 +390,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = `ui-${title.toLowerCase().replace(/\W+/g, "-")}`;
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
-      <h2 id={id} className="font-display text-xl font-semibold">
+      <h2 id={id} className="text-h2">
         {title}
       </h2>
       {children}
@@ -424,15 +430,15 @@ function Materials() {
         <div className="absolute inset-0 flex flex-wrap items-center justify-center gap-4 p-6">
           <div className="glass flex w-56 flex-col gap-1 rounded-lg p-4 shadow-float">
             <strong>glass</strong>
-            <span className="text-sm">Navigation, bottom bar</span>
+            <span className="text-body">Navigation, bottom bar</span>
           </div>
           <div className="glass-strong flex w-56 flex-col gap-1 rounded-lg p-4 shadow-overlay">
             <strong>glass-strong</strong>
-            <span className="text-sm text-text-muted">Menus, dialogs, sheets, toasts</span>
+            <span className="text-body text-text-muted">Menus, dialogs, sheets, toasts</span>
           </div>
           <div className="flex w-56 flex-col gap-1 rounded-lg bg-brand-panel p-4 text-brand-panel-fg">
             <strong>brand-panel</strong>
-            <span className="text-sm text-brand-panel-muted">Sign-in brand area</span>
+            <span className="text-body text-brand-panel-muted">Sign-in brand area</span>
           </div>
         </div>
       </div>
@@ -441,7 +447,7 @@ function Materials() {
         <div className="rounded-lg bg-surface px-4 py-2 shadow-float">shadow-float</div>
         <div className="rounded-lg bg-surface px-4 py-2 shadow-overlay">shadow-overlay</div>
       </div>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 text-sm">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2 text-body">
         {MOTION.map((name) => (
           <li key={name}>
             <code>--{name}</code> <code className="text-text-muted">{values[name]}</code>
@@ -459,7 +465,7 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
       ref={ref}
       className={`${theme} flex flex-col gap-4 rounded-md border border-border bg-bg p-4 text-text`}
     >
-      <h3 className="font-display text-lg font-semibold">{theme}</h3>
+      <h3 className="text-h3">{theme}</h3>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
         {COLORS.map((name) => (
           <li key={name} className="flex items-center gap-2">
@@ -469,8 +475,8 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
               style={{ background: `var(--${name})` }}
             />
             <span className="flex flex-col">
-              <code className="text-xs">--{name}</code>
-              <code className="text-2xs text-text-muted">{values[name]}</code>
+              <code className="text-bodyall">--{name}</code>
+              <code className="text-bodyall text-text-muted">{values[name]}</code>
             </span>
           </li>
         ))}
@@ -483,7 +489,7 @@ function Palette({ theme }: { theme: "light" | "dark" }) {
             style={{ background: `var(--cover-${key}-bg)`, color: `var(--cover-${key}-fg)` }}
           >
             <span className="font-semibold">cover-{key}</span>
-            <code className="text-2xs">
+            <code className="text-bodyall">
               bg {values[`cover-${key}-bg`]} / fg {values[`cover-${key}-fg`]}
             </code>
           </li>
@@ -530,7 +536,7 @@ function Translations() {
   const pending = new Set(review[locale] ?? []);
   return (
     <div className="overflow-x-auto rounded-md border border-border">
-      <table className="w-full text-left text-sm">
+      <table className="w-full text-left text-body">
         <thead className="bg-surface-muted">
           <tr>
             <th scope="col" className="p-2">
@@ -548,7 +554,7 @@ function Translations() {
           {Object.entries(localeEntries(locale)).map(([key, text]) => (
             <tr key={key} className="border-t border-border">
               <td className="p-2">
-                <code className="text-xs">{key}</code>
+                <code className="text-bodyall">{key}</code>
               </td>
               <td className="p-2" lang={locale}>
                 {text}
@@ -579,8 +585,8 @@ export function UiGallery() {
       <main className="mx-auto flex max-w-[1200px] flex-col gap-10 bg-bg p-6 text-text">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl font-bold">GatherX UI</h1>
-            <p className="text-sm text-text-muted">
+            <h1 className="text-h1">GatherX UI</h1>
+            <p className="text-body text-text-muted">
               Dev only. Tokens: src/styles/tokens.css. Colour values are proposals until confirmed.
             </p>
           </div>
@@ -612,7 +618,7 @@ export function UiGallery() {
             ))}
           </div>
         </header>
-        <p className="text-sm text-text-muted" aria-live="polite">
+        <p className="text-body text-text-muted" aria-live="polite">
           Showing the {shown} theme.
         </p>
 
@@ -633,13 +639,12 @@ export function UiGallery() {
 
         <Section title="Type and radius">
           <ul className="flex flex-col gap-1">
-            {SIZES.map((size) => (
-              <li key={size} className={SIZE_CLASS[size]}>
-                text-{size}: GatherX 一起玩 Main bersama
+            {TYPE.map(([role, sample]) => (
+              <li key={role} className={role}>
+                {sample} <span lang="zh">一起玩</span> ({role})
               </li>
             ))}
           </ul>
-          <p className="font-display text-2xl font-bold">Space Grotesk display</p>
           <div className="flex flex-wrap gap-3">
             {(
               [
@@ -653,7 +658,7 @@ export function UiGallery() {
             ).map((radius) => (
               <div
                 key={radius}
-                className={`${radius} flex size-20 items-center justify-center border border-border bg-surface text-2xs`}
+                className={`${radius} flex size-20 items-center justify-center border border-border bg-surface text-small`}
               >
                 {radius}
               </div>
@@ -679,6 +684,16 @@ export function UiGallery() {
             <Button disabled>Disabled</Button>
             <Button loading>Saving</Button>
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {(["primary", "secondary", "outline", "ghost", "danger"] as const).map((variant) => (
+              <Button key={variant} variant={variant} size="sm" aria-busy aria-disabled>
+                {variant}, pending
+              </Button>
+            ))}
+            <Button size="icon" variant="outline" aria-label="Pending icon button" aria-busy>
+              <Plus />
+            </Button>
+          </div>
         </Section>
 
         <Section title="Fields">
@@ -687,7 +702,7 @@ export function UiGallery() {
             <Input id="ui-name" placeholder="Friday futsal" />
             <Label htmlFor="ui-invalid">Invalid field</Label>
             <Input id="ui-invalid" aria-invalid="true" defaultValue="x" aria-describedby="ui-err" />
-            <p id="ui-err" className="text-sm text-danger">
+            <p id="ui-err" className="text-body text-danger">
               Name must be 3 to 80 characters.
             </p>
             <Label htmlFor="ui-disabled">Disabled field</Label>
@@ -701,7 +716,7 @@ export function UiGallery() {
           <ListDemo />
         </Section>
 
-        <Section title="Badges, card, skeleton">
+        <Section title="Badges, card">
           <div className="flex flex-wrap gap-2">
             <Badge>Neutral</Badge>
             <Badge variant="primary">Free</Badge>
@@ -727,11 +742,25 @@ export function UiGallery() {
               <Button size="sm">Join</Button>
             </CardFooter>
           </Card>
-          <div className="flex max-w-sm flex-col gap-2">
-            <Skeleton className="h-5 w-2/3" />
-            <Skeleton className="h-5 w-1/2" />
-          </div>
           <Separator />
+        </Section>
+
+        <Section title="Waiting">
+          <p className="text-body text-text-muted">
+            Nothing for 300 ms, then the skeleton with one faint light; after 10 s a sentence and
+            Try again (ui-spec 9.3). With reduced motion it is a still grey.
+          </p>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Waiting onRetry={() => undefined}>
+              <div className="grid grid-cols-2 gap-4">
+                <ActivityCardSkeleton />
+                <ActivityCardSkeleton />
+              </div>
+            </Waiting>
+            <Waiting onRetry={() => undefined}>
+              <SkeletonRows />
+            </Waiting>
+          </div>
         </Section>
 
         <Section title="Level badges and icons">
@@ -748,7 +777,7 @@ export function UiGallery() {
         </Section>
 
         <Section title="Activity card">
-          <p className="text-sm text-text-muted">
+          <p className="text-body text-text-muted">
             Free and paid, open and full, at every level. The gold is the activity's level and
             nothing else; hover, focus and press light the edge teal to violet (ui-spec 7.2, 3.7).
           </p>
@@ -759,7 +788,7 @@ export function UiGallery() {
         </Section>
 
         <Section title="Activity page">
-          <p className="text-sm text-text-muted">
+          <p className="text-body text-text-muted">
             One example per viewer and state. Only members and the host see the address and the Maps
             link (INV-20). Switch the language above to check zh-CN and ms.
           </p>
@@ -767,7 +796,7 @@ export function UiGallery() {
         </Section>
 
         <Section title="Explore pins">
-          <p className="text-sm text-text-muted">
+          <p className="text-body text-text-muted">
             Pick 1 to 3 and order them with Move up and Move down. Switch the language above to
             check zh-CN and ms.
           </p>

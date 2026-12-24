@@ -20,15 +20,15 @@ export function AccountSettings() {
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 rounded-md border border-border p-4 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center">
         <MapPin aria-hidden="true" className="size-5 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h3 className="text-sm font-semibold">{t("settings:account.homeArea")}</h3>
+          <h3 className="text-label font-semibold">{t("settings:account.homeArea")}</h3>
           {home.label ? (
-            <p className="text-base break-words">
+            <p className="text-body break-words">
               {home.areaId ? home.label.full : t("settings:account.none")}
             </p>
           ) : (
             <Skeleton className="mt-1 h-5 w-40" />
           )}
-          <p className="text-sm text-text-muted">{t("settings:account.homeAreaHint")}</p>
+          <p className="text-body text-text-muted">{t("settings:account.homeAreaHint")}</p>
         </div>
         <div className="col-span-2 md:col-span-1 md:justify-self-end">
           <HomeAreaPicker
@@ -54,7 +54,7 @@ export function AccountSettings() {
           />
         </div>
       </div>
-      <p role="status" className="text-sm text-text-muted empty:sr-only">
+      <p role="status" className="text-body text-text-muted empty:sr-only">
         {saved ? t("settings:account.saved") : ""}
       </p>
       <ProfileImages />

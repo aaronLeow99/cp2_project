@@ -2,6 +2,9 @@ import { matchLocale } from "@gatherx/i18n/metadata";
 import { CalendarClock, MapPin, Users, Wallet } from "lucide-react";
 import { createElement } from "react";
 import { Link } from "react-router";
+import { Waiting } from "../../../components/common/Waiting";
+import { Skeleton } from "../../../components/ui/skeleton";
+import { hanLang } from "../../../lib/han";
 import { useCaptureInvite } from "../../invites/useCaptureInvite";
 import { COVER_CLASSES, categoryIcon } from "../../../components/common/category-visual";
 import { Button } from "../../../components/ui/button";
@@ -25,18 +28,18 @@ function PreviewFields({ data }: { data: SharePreview }) {
   return (
     <>
       <div className={`flex flex-col items-start gap-4 p-6 sm:p-8 ${COVER_CLASSES}`}>
-        <span className="flex items-center gap-2 text-sm font-semibold">
+        <span className="flex items-center gap-2 text-label font-semibold">
           {createElement(categoryIcon(data.category_icon), {
             "aria-hidden": true,
             className: "size-5",
           })}{" "}
           {category}
         </span>
-        <h1 className="font-display text-3xl leading-tight font-bold tracking-tight wrap-anywhere sm:text-4xl">
+        <h1 lang={hanLang(data.title)} className="text-h1">
           {data.title}
         </h1>
       </div>
-      <ul className="grid gap-x-4 gap-y-4 px-6 pt-6 text-sm sm:grid-cols-2 sm:px-8 sm:text-base">
+      <ul className="grid gap-x-4 gap-y-4 px-6 pt-6 text-body sm:grid-cols-2 sm:px-8">
         <li className="flex items-center gap-3">
           <CalendarClock aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
           <time dateTime={data.starts_at}>
@@ -74,14 +77,16 @@ export function SharePreviewPage({ slug }: { slug: string }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col gap-8 p-4 sm:gap-12 sm:px-8 sm:py-8">
       <header>
-        <Link to="/" className="font-display text-2xl font-bold tracking-tight">
+        <Link to="/" className="text-h2">
           {BRAND_NAME}
         </Link>
       </header>
       <main aria-label={t("activity:share.preview")}>
         {(!data || data.unlisted) && <meta name="robots" content="noindex" />}
         {capturing || preview.isPending || session.isPending ? (
-          <p role="status">{t("common:loading")}</p>
+          <Waiting onRetry={() => void (session.isPending ? session : preview).refetch()}>
+            <Skeleton className="h-96 rounded-xl" />
+          </Waiting>
         ) : preview.isError ? (
           <div className="flex flex-col items-start gap-3">
             <p role="alert">{t("activity:share.failed")}</p>
@@ -95,9 +100,7 @@ export function SharePreviewPage({ slug }: { slug: string }) {
               <PreviewFields data={data} />
             ) : (
               <div className="flex flex-col gap-3 px-6 pt-6 sm:px-8 sm:pt-8">
-                <h1 className="font-display text-2xl font-bold tracking-tight">
-                  {t("activity:share.unavailable")}
-                </h1>
+                <h1 className="text-h1">{t("activity:share.unavailable")}</h1>
                 <p className="text-text-muted">
                   {t(pendingInvite ? "activity:share.pending" : "activity:share.unavailableHint")}
                 </p>

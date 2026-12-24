@@ -35,10 +35,10 @@ export function VisibilityField({
           </option>
         ))}
       </select>
-      <p id={id + "-hint"} className="text-sm text-text-muted">
+      <p id={id + "-hint"} className="text-body text-text-muted">
         {t(`activity:invites.${value}Hint`)}
       </p>
-      {floor > 0 && <p className="text-sm text-text-muted">{t("activity:invites.widenOnly")}</p>}
+      {floor > 0 && <p className="text-body text-text-muted">{t("activity:invites.widenOnly")}</p>}
     </div>
   );
 }
