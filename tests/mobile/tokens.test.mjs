@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { cssNames, palettes, radius } from "../../frontend/mobile/src/theme/tokens.ts";
+import { cssNames, palettes, radius } from "../../frontend/mobile/src/l0-foundations/tokens.ts";
 
 const css = readFileSync(new URL("../../frontend/web/src/styles/tokens.css", import.meta.url), "utf8");
 
@@ -34,3 +34,33 @@ test("radii match the web's --radius tokens", () => {
   assert.deepEqual(Object.keys(radius).map((key) => `--radius-${key}`), web);
   for (const [key, value] of Object.entries(radius)) assert.equal(`${value}px`, light[`--radius-${key}`], key);
 });
+
+/** WCAG contrast of two #rrggbb colours. */
+function contrast(a, b) {
+  const light = (hex) => {
+    const [r, g, bl] = [1, 3, 5].map((at) => {
+      const part = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+      return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [light(a), light(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+for (const [scheme, colors] of Object.entries(palettes)) {
+  test(`${scheme}: text reaches 4.5:1 and control outlines 3:1 on every page colour (ui-spec 3.1)`, () => {
+    for (const under of ["bg", "surface", "surfaceMuted"]) {
+      for (const text of ["text", "textMuted", "danger", "teal"]) {
+        const ratio = contrast(colors[text], colors[under]);
+        assert.ok(ratio >= 4.5, `${text} on ${under}: ${ratio.toFixed(2)}`);
+      }
+      const ratio = contrast(colors.input, colors[under]);
+      assert.ok(ratio >= 3, `input on ${under}: ${ratio.toFixed(2)}`);
+    }
+    for (const fill of ["primary", "danger"]) {
+      const ratio = contrast(colors.primaryFg, colors[fill]);
+      assert.ok(ratio >= 4.5, `primaryFg on ${fill}: ${ratio.toFixed(2)}`);
+    }
+  });
+}

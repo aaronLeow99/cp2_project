@@ -7,7 +7,7 @@ Pure and deterministic: no database, clock or randomness. The caller reads every
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
@@ -17,6 +17,7 @@ type Json = None | bool | int | float | str | list[Json] | dict[str, Json]
 # v2 (ADR 0026): the activity level and the user's last level in the category replace the 1-5
 # skill range and the onboarding self-rating. Records stored under v1 keep their v1 features.
 FEATURE_SCHEMA = "rq1-candidate-v2"
+BROWSE_FEATURE_SCHEMA = "rq1-candidate-v3"
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class UserContext:
     home_area_id: UUID | None
     pins: tuple[UUID, ...]  # ordered, at most 3
     last_levels: Mapping[UUID, str]  # category -> the user's last given RSVP level
+    interests: tuple[UUID, ...] = field(default=(), kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -97,3 +99,10 @@ def features(context: UserContext, candidate: Candidate) -> dict[str, Json]:
         "last_level": context.last_levels.get(candidate.category_id),
         "same_area": candidate.area_id == context.home_area_id,
     }
+
+
+def browse_features(context: UserContext, candidate: Candidate) -> dict[str, Json]:
+    result = features(context, candidate)
+    del result["pinned_position"], result["same_area"]
+    result["category_interest"] = candidate.category_id in context.interests
+    return result

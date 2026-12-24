@@ -750,27 +750,32 @@ def test_offer_job_failure_rolls_back_cancel_and_promotion(
 
 
 def test_capacity_increase_offers_seat_and_decreases_preserve_holds(schedule: Schedule) -> None:
+    schedule.conn.execute(
+        text("UPDATE activities SET min_players = 2, max_players = 2 WHERE id = :id"),
+        {"id": schedule.activities[0]},
+    )
     schedule.join(1, "first")
-    waiting = schedule.join(2, "waiting")
+    schedule.join(2, "second")
+    waiting = schedule.join(3, "waiting")
     activity = f"/api/v1/activities/{schedule.activities[0]}"
     owner = schedule.headers(0)
     assert (
         schedule.client.patch(
-            activity, headers=owner, json={"version": 1, "max_players": 2}
+            activity, headers=owner, json={"version": 1, "max_players": 3}
         ).status_code
         == 200
     )
-    blocked = schedule.client.patch(activity, headers=owner, json={"version": 2, "max_players": 1})
+    blocked = schedule.client.patch(activity, headers=owner, json={"version": 2, "max_players": 2})
     assert (
         blocked.status_code == 409 and blocked.json()["error"]["code"] == "CAPACITY_BELOW_OCCUPIED"
     )
     accept = schedule.client.post(
         f"/api/v1/rsvps/{waiting.id}/accept",
-        headers=schedule.headers(2, "accept"),
+        headers=schedule.headers(3, "accept"),
         json={"version": 2},
     )
     assert accept.status_code == 200 and accept.json()["status"] == "confirmed"
-    blocked = schedule.client.patch(activity, headers=owner, json={"version": 2, "max_players": 1})
+    blocked = schedule.client.patch(activity, headers=owner, json={"version": 2, "max_players": 2})
     assert (
         blocked.status_code == 409 and blocked.json()["error"]["code"] == "CAPACITY_BELOW_CONFIRMED"
     )
@@ -783,7 +788,10 @@ def test_w3_third_place_goes_to_existing_waitlist_before_a_new_arrival(
     root = f"/api/v1/activities/{activity_id}"
     owner = schedule.headers(0)
     schedule.conn.execute(
-        text("UPDATE activities SET status = 'draft', max_players = 2 WHERE id = :id"),
+        text(
+            "UPDATE activities SET status = 'draft', min_players = 2, max_players = 2"
+            " WHERE id = :id"
+        ),
         {"id": activity_id},
     )
     published = schedule.client.post(
@@ -1855,7 +1863,11 @@ def test_published_visibility_cannot_narrow_and_drafts_can_change(schedule: Sche
     url = f"/api/v1/activities/{activity_id}"
     owner = schedule.headers(0)
     schedule.conn.execute(
-        text("UPDATE activities SET status = 'draft' WHERE id = :id"), {"id": activity_id}
+        text(
+            "UPDATE activities SET status = 'draft', min_players = 2, max_players = 2"
+            " WHERE id = :id"
+        ),
+        {"id": activity_id},
     )
     for version, visibility in enumerate(("unlisted", "public", "invite_only"), 1):
         changed = schedule.client.patch(

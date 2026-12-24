@@ -27,6 +27,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     display_name: Mapped[str] = mapped_column(String(100))
     account_status: Mapped[str] = mapped_column(String(32), server_default="active")
+    legacy_access_revoked: Mapped[bool] = mapped_column(server_default=text("false"))
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # NULL until the user onboards (T-W1.06); lowercase, ^[a-z0-9_]{3,20}$ (CHECK in 0013).
     username: Mapped[str | None] = mapped_column(String(20), unique=True)
@@ -114,6 +115,9 @@ class UserSettings(Base):
     extra_reminder_offsets: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default="{}")
     # everyone | members | private (CHECK in 0013); who may open the profile (T-W6.01).
     profile_visibility: Mapped[str] = mapped_column(String(8), server_default="everyone")
+    browse_region_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("regions.id", name="fk_user_settings_browse_region", ondelete="SET NULL")
+    )
 
 
 class UsernameHistory(Base):

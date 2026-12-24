@@ -2,6 +2,7 @@
 // Every key exists in en, zh-CN and ms (checked by frontend/web/src/lib/locales.test.ts); keys still
 // awaiting human review are listed in ../review.json.
 import enActivity from "../en/activity.json";
+import enApp from "../en/app.json";
 import enAuth from "../en/auth.json";
 import enCalendar from "../en/calendar.json";
 import enCategories from "../en/categories.json";
@@ -18,6 +19,7 @@ import enProfile from "../en/profile.json";
 import enSettings from "../en/settings.json";
 import enStatus from "../en/status.json";
 import msActivity from "../ms/activity.json";
+import msApp from "../ms/app.json";
 import msAuth from "../ms/auth.json";
 import msCalendar from "../ms/calendar.json";
 import msCategories from "../ms/categories.json";
@@ -35,6 +37,7 @@ import msSettings from "../ms/settings.json";
 import msStatus from "../ms/status.json";
 import reviewList from "../review.json";
 import zhActivity from "../zh-CN/activity.json";
+import zhApp from "../zh-CN/app.json";
 import zhAuth from "../zh-CN/auth.json";
 import zhCalendar from "../zh-CN/calendar.json";
 import zhCategories from "../zh-CN/categories.json";
@@ -72,6 +75,7 @@ const en = {
   notifications: enNotifications,
   calendar: enCalendar,
   profile: enProfile,
+  app: enApp,
 };
 export type Resources = typeof en;
 export const resources: Record<Locale, Resources> = {
@@ -93,6 +97,7 @@ export const resources: Record<Locale, Resources> = {
     notifications: zhNotifications,
     calendar: zhCalendar,
     profile: zhProfile,
+    app: zhApp,
   },
   ms: {
     common: msCommon,
@@ -111,6 +116,7 @@ export const resources: Record<Locale, Resources> = {
     notifications: msNotifications,
     calendar: msCalendar,
     profile: msProfile,
+    app: msApp,
   },
 };
 

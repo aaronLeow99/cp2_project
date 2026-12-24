@@ -45,15 +45,19 @@ ASKS_LEVEL = {
     "volunteering": False,
     "culture-trips": False,
 }
-START = datetime(2041, 3, 1, 10, tzinfo=UTC)
+START = datetime.now(UTC) + timedelta(days=38)
 
 
 def _area(session: Session, code: str) -> UUID:
     return session.scalars(select(Region.id).where(Region.code == code)).one()
 
 
-def test_regions_are_public_seeded_and_hide_centroids() -> None:
-    response = TestClient(app).get("/api/v1/regions")
+@pytest.mark.parametrize(("include_empty", "state_count"), [(None, 2), ("false", 2), ("true", 16)])
+def test_regions_are_public_seeded_and_hide_centroids(
+    include_empty: str | None, state_count: int
+) -> None:
+    params = {} if include_empty is None else {"include_empty": include_empty}
+    response = TestClient(app).get("/api/v1/regions", params=params)
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "public, max-age=3600"
@@ -62,7 +66,7 @@ def test_regions_are_public_seeded_and_hide_centroids() -> None:
     levels = [item["level"] for item in items]
     assert (levels.count("country"), levels.count("state"), levels.count("area")) == (
         1,
-        2,
+        state_count,
         36,
     )
     assert len({item["code"] for item in items}) == len(items)
@@ -73,6 +77,23 @@ def test_regions_are_public_seeded_and_hide_centroids() -> None:
             assert item["code"].startswith(by_id[item["parent_id"]]["code"] + "-")
     codes = {item["code"] for item in items}
     assert {"my-kl-bangsar", "my-sgr-petaling-jaya"} <= codes
+    if include_empty == "true":
+        assert {"my-sbh", "my-pjy", "my-lbn"} <= codes
+    else:
+        assert {item["name"] for item in items if item["level"] == "state"} == {
+            "Kuala Lumpur",
+            "Selangor",
+        }
+    assert all(
+        by_id[item["parent_id"]]["code"] == "my" for item in items if item["level"] == "state"
+    )
+
+
+def test_regions_reject_an_invalid_include_empty() -> None:
+    response = TestClient(app).get("/api/v1/regions", params={"include_empty": "invalid"})
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_FAILED"
 
 
 def test_categories_are_the_twelve_broad_ones_public_and_ordered() -> None:

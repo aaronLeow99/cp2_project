@@ -14,16 +14,19 @@ import { PanelContent } from "../../components/ui/panel";
 import { useReadActivity } from "../../features/activities/api";
 import { ActivityPanelSkeleton } from "../../features/activities/components/ActivityPanelSkeleton";
 import { loadTranslations, useAppTranslation } from "../../lib/i18n";
-import { reloadIfReachable } from "../../lib/reload";
+import { useReload } from "../../lib/reload";
 import { page } from "../pages";
 
 const TEXT: readonly Namespace[] = ["activity", "home", "categories"];
 const code = () => import("../../features/activities/components/ActivityPanel");
-const PANEL = page(
-  TEXT,
-  async () => (await code()).ActivityPanel,
-  <ActivityPanelSkeleton onRetry={() => void reloadIfReachable()} />,
-);
+
+/** Loading the whole page again opens the activity's own page: the panel has its address. */
+function PanelWaiting() {
+  const reload = useReload();
+  return <ActivityPanelSkeleton onRetry={() => void reload()} />;
+}
+
+const PANEL = page(TEXT, async () => (await code()).ActivityPanel, <PanelWaiting />);
 
 /**
  * Lets the cards of a page open the activity panel, and shows it over that page (panel-link.ts).

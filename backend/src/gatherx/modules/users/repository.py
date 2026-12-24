@@ -65,6 +65,14 @@ def revoke_device(
     )
 
 
+def revoke_all_devices(session: Session, user_id: UUID, now: datetime) -> None:
+    session.execute(
+        update(DeviceToken)
+        .where(DeviceToken.user_id == user_id, DeviceToken.revoked_at.is_(None))
+        .values(push_capable=False, revoked_at=now)
+    )
+
+
 def push_registrations(session: Session, user_id: UUID) -> list[DeviceToken]:
     return list(
         session.scalars(
@@ -192,6 +200,8 @@ def read_settings(session: Session, user_id: UUID) -> UserSettings | None:
 
 def write_settings(session: Session, user_id: UUID, patch: SettingsPatch) -> UserSettings:
     values = patch.model_dump(mode="json", exclude_unset=True)
+    if "browse_region_id" in values:
+        values["browse_region_id"] = patch.browse_region_id
     statement = insert(UserSettings).values(user_id=user_id, **values)
     if values:
         statement = statement.on_conflict_do_update(index_elements=["user_id"], set_=values)

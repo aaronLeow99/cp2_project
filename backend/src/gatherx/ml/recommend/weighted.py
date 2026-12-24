@@ -46,15 +46,17 @@ class Signals:
 type SignalSource = Callable[[UserContext, Candidate], Signals]
 
 
-def relevance(signals: Signals) -> float:
+def relevance(signals: Signals, weights: Mapping[str, float] = WEIGHTS) -> float:
     """`Rel` with the weights of the present signals renormalised to sum to 1."""
     present = signals.present()
     if not present:
         raise ValueError("At least one relevance signal is required")
     if any(not 0.0 <= value <= 1.0 for value in present.values()):
         raise ValueError("Relevance signals must lie in [0, 1]")
-    total = sum(WEIGHTS[name] for name in present)
-    return sum(WEIGHTS[name] * value for name, value in present.items()) / total
+    total = sum(weights[name] for name in present)
+    if total <= 0:
+        raise ValueError("At least one signal must have positive weight")
+    return sum(weights[name] * value for name, value in present.items()) / total
 
 
 def similarity(first: Candidate, second: Candidate) -> float:
@@ -90,13 +92,12 @@ def mmr_order(
     if not 0.0 <= lam <= 1.0:
         raise ValueError("λ must lie in [0, 1]")
     remaining = list(candidates)
-    selected: list[Candidate] = []
+    max_similarity = {c.activity_id: 0.0 for c in candidates}
     result: list[tuple[Candidate, float]] = []
     while remaining:
         scored = [
             (
-                lam * rel[c.activity_id]
-                - (1 - lam) * max((similarity(c, s) for s in selected), default=0.0),
+                lam * rel[c.activity_id] - (1 - lam) * max_similarity[c.activity_id],
                 c,
             )
             for c in remaining
@@ -105,8 +106,10 @@ def mmr_order(
             scored, key=lambda pair: (-pair[0], *_tie_key(pair[1], rel[pair[1].activity_id]))
         )
         remaining.remove(best)
-        selected.append(best)
         result.append((best, best_score))
+        for candidate in remaining:
+            key = candidate.activity_id
+            max_similarity[key] = max(max_similarity[key], similarity(candidate, best))
     return result
 
 
@@ -146,18 +149,32 @@ class WeightedMmrRanker:
 
     version = "weighted-mmr-v1"
 
-    def __init__(self, signals: SignalSource, lam: float = MMR_LAMBDA) -> None:
+    def __init__(
+        self,
+        signals: SignalSource,
+        lam: float = MMR_LAMBDA,
+        *,
+        weights: Mapping[str, float] = WEIGHTS,
+        version: str = "weighted-mmr-v1",
+        configuration: Mapping[str, Json] | None = None,
+    ) -> None:
+        self.version = version
         self._signals = signals
         self._lam = lam
+        self._weights = dict(weights)
         self.config: Mapping[str, Json] = _config(
             "weighted_mmr",
             {
                 "lambda": lam,
                 "similarity": dict(SIMILARITY_WEIGHTS),
                 "similarity_window_seconds": int(SIMILARITY_WINDOW.total_seconds()),
+                "weights": dict(weights),
+                **(configuration or {}),
             },
         )
 
     def rank(self, context: UserContext, candidates: Sequence[Candidate]) -> list[Ranked]:
-        rel = {c.activity_id: relevance(self._signals(context, c)) for c in candidates}
+        rel = {
+            c.activity_id: relevance(self._signals(context, c), self._weights) for c in candidates
+        }
         return _ranked(mmr_order(candidates, rel, self._lam), rel)
