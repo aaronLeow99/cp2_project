@@ -1,6 +1,6 @@
 // Calendar (A1.07), after the web's CalendarRoute and LAYOUT: the month at the top, and below it what
 // is on the chosen day. Each entry says its status in words as well as with its mark.
-import { calendarDayFormatter, formatTimeRange, toLocalInput } from "@gatherx/i18n/time";
+import { formatTimeRange, toLocalInput } from "@gatherx/i18n/time";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, MonthGrid, Screen } from "../../l2-compositions
 import { useCalendar } from "../../l4-features/calendar/api";
 import { byDay, type CalendarEvent, type CalendarStatus } from "../../l4-features/calendar/events";
 import { EventSheet } from "../../l4-features/calendar/EventSheet";
+import { calendarDayFormatter } from "../../lib/calendar-day";
 import { useAppTranslation, useLocale } from "../../lib/i18n";
 import { monthOf } from "../../lib/month-grid";
 import { useNow } from "../../lib/use-now";

@@ -1,12 +1,13 @@
 // Date and time fields. React Native has no picker of its own, so each one opens a sheet: a month
 // grid, or the hours and minutes. Values are the web's input values ("2026-12-24", "19:30"), in the
 // venue's time.
-import { calendarDayFormatter, formatTime, fromLocalInput } from "@gatherx/i18n/time";
+import { formatTime, fromLocalInput } from "@gatherx/i18n/time";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { useTheme } from "../l0-foundations";
 import { AppText } from "../l1-controls";
+import { calendarDayFormatter } from "../lib/calendar-day";
 import { useAppTranslation, useLocale } from "../lib/i18n";
 import { minuteChoices, monthOf } from "../lib/month-grid";
 import { GridCell, MonthGrid } from "./MonthGrid";
