@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { seeded, starCluster, starDust } from "./stars";
+import { seeded } from "./seeded";
+import { starCluster, starDust } from "./stars";
 
 const IDS = Array.from({ length: 40 }, (_, index) => `00000000-0000-4000-8000-${index}`);
 

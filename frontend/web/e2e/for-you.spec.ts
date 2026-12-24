@@ -1,7 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import type { Manifest } from "vite";
 import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
+import { useProductionCsp } from "./production-csp";
 
 // For You with a mocked backend (page.route): cards, view and click events, keyboard, axe.
 const AREA = "00000000-0000-4000-8000-000000000020";
@@ -321,18 +325,22 @@ test.describe("on a touch screen", () => {
     });
   }
 
-  test("a press lights a card, a sidebar item and Create activity at once", async ({ page }) => {
+  test("a press lights a card, a sidebar item, Create activity and a main button at once", async ({
+    page,
+  }) => {
     await mockBackend(page);
     await page.goto("/");
     const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
     const explore = page.getByRole("link", { name: "Explore", exact: true });
     const create = page.getByRole("link", { name: "Create activity", exact: true }).first();
+    const main = page.getByRole("complementary").getByRole("link", { name: "Create activity" });
     const opacity = (element: Locator, part: string) =>
       element.evaluate((node, pseudo) => Number(getComputedStyle(node, pseudo).opacity), part);
     for (const [target, light] of [
       [card, async () => (await aurora(card)).still],
       [explore, () => opacity(explore, "::before")],
       [create, () => opacity(create, "::after")],
+      [main, () => opacity(main, "::after")],
     ] as const) {
       await target.hover();
       expect(await light()).toBe(0);
@@ -388,6 +396,108 @@ for (const width of [375, 768, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
+
+// The built files: in development every module is a request of its own.
+test.describe("the star drawings of the cards", () => {
+  const drawings = () => {
+    const manifest: Manifest = JSON.parse(
+      readFileSync(path.join(import.meta.dirname, "../dist/.vite/manifest.json"), "utf8"),
+    );
+    // No entry of its own means that a page imports it directly again, so every page downloads it.
+    const chunk = manifest["src/components/common/ActivityPlaceholder.tsx"];
+    expect(chunk?.isDynamicEntry).toBe(true);
+    return `/${chunk.file}`;
+  };
+  const requests = (page: Page) => {
+    const names: string[] = [];
+    page.on("request", (request) => names.push(new URL(request.url()).pathname));
+    return names;
+  };
+
+  test("are not downloaded for sign-in, which only draws its own sky", async ({ page }) => {
+    const names = requests(page);
+    await mockBackend(page);
+    await page.route("**/api/v1/users/me", (route) =>
+      route.fulfill({ status: 401, json: { error: { code: "AUTH_REQUIRED", message: "x" } } }),
+    );
+    await useProductionCsp(page);
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Sign in to GatherX" })).toBeVisible();
+    await expect(page.locator("[data-star-field] canvas")).toHaveAttribute("data-drawn", "");
+    expect(names).not.toContain(drawings());
+  });
+
+  test("are not downloaded for Settings, and come with the first cards", async ({ page }) => {
+    const names = requests(page);
+    await mockBackend(page);
+    await useProductionCsp(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/settings/account");
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(names).not.toContain(drawings());
+    await page.getByRole("link", { name: "For You", exact: true }).click();
+    const cards = page.getByRole("region", { name: "Picked for you" }).getByRole("link");
+    await expect(cards).toHaveCount(3);
+    await expect(cards.locator("[data-placeholder]")).toHaveCount(3);
+    expect(names).toContain(drawings());
+  });
+
+  for (const width of [375, 1440]) {
+    test(`come late without moving a card at ${width}px`, async ({ page }) => {
+      await mockBackend(page);
+      await useProductionCsp(page);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(`**${drawings()}`, async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/");
+      const cards = page.locator("a.aurora-card");
+      await expect(cards).toHaveCount(4);
+      await page.evaluate(() => document.fonts.ready);
+      // Every part of every card: place and size, before and after the stars.
+      const layout = () =>
+        cards.evaluateAll((links) =>
+          links.map((link) =>
+            [link, ...link.querySelectorAll("h3, .aspect-video, [data-level]")].map((part) => {
+              const { x, y, width, height } = part.getBoundingClientRect();
+              return [x, y, width, height];
+            }),
+          ),
+        );
+      const before = await layout();
+      await expect(cards.locator("[data-placeholder]")).toHaveCount(0);
+      release();
+      await expect(cards.locator("[data-placeholder]")).toHaveCount(4);
+      expect(await layout()).toEqual(before);
+    });
+  }
+
+  test("are left out when they cannot be downloaded, and the card is still complete", async ({
+    page,
+  }) => {
+    await mockBackend(page);
+    await useProductionCsp(page);
+    await page.route(`**${drawings()}`, (route) => route.abort());
+    const failed = page.waitForEvent("requestfailed", (request) =>
+      request.url().endsWith(drawings()),
+    );
+    await page.goto("/");
+    await failed;
+    const picked = page.getByRole("region", { name: "Picked for you" });
+    await expect(picked.getByRole("link")).toHaveCount(3);
+    await expect(picked.getByRole("link").first()).toHaveAccessibleName(
+      /Friday night futsal.*Cheras · RM 12.*All levels.*5\/8 joined/,
+    );
+    await expect(picked.locator("[data-placeholder]")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+});
 
 test("tabs and cards are reachable by keyboard", async ({ page }) => {
   await mockBackend(page);

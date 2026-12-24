@@ -1,19 +1,9 @@
+import { seeded } from "./seeded";
+
 /**
  * Star drawings from a fixed seed (ui-spec 3.10, 7.2): the same text always gives the same stars.
  * Pure functions that return numbers and SVG path data; no browser APIs.
  */
-
-/** Numbers from 0 to 1 that depend only on `seed` (FNV-1a into mulberry32). */
-export function seeded(seed: string): () => number {
-  let state = 2166136261;
-  for (const letter of seed) state = Math.imul(state ^ (letter.codePointAt(0) ?? 0), 16777619);
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Roughly normal, from -1.5 to 1.5. */
 const spread = (random: () => number) => random() + random() + random() - 1.5;
