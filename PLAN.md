@@ -29,6 +29,9 @@ The owner approved four parallel tracks on 2026-12-24. Web work stays in `C:\cp2
 `C:\cp2a`, and backend work in `C:\cp2b`. The fourth track works in `C:\cp2d` and handles
 deployment, pre-deploy security work, and review.
 
+- The backend track works in `backend/`, `database/`, `tests/`, `docs/api/`, `docs/adr/`,
+  `frontend/shared/api-client/`, and the i18n `errors.json` and `api-errors.ts`. It can add
+  new files under `research/`.
 - Only the backend track adds migrations. After INV-30 migration 0038, the next revision is
   0039. API changes are additive. The fourth track owns deployment changes to `compose.prod.yaml`,
   `infra/`, `.env.example`, `backend/src/gatherx/integrations/smtp.py` and
@@ -44,7 +47,8 @@ deployment, pre-deploy security work, and review.
   migration from an empty database and from the previous revision. Use disposable databases.
 - The original holder removes the old `C:\gx-lock`. Wait until it is gone before using the new
   lock at `C:\Users\User\gx\lock`. Acquire the lock before the full backend suite with
-  `New-Item -ItemType Directory` and wait if the directory already exists. The holder removes it
+  `New-Item -ItemType Directory` without `-Force`. Wait if the directory already exists.
+  The holder removes it
   after the run. The backend track runs no Docker Compose commands and leaves the development
   database alone. Keep `.env` contents private.
 - Backend order after INV-30: Create form APIs, browse region with Explore filters and Home
