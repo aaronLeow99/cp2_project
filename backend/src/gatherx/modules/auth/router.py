@@ -171,13 +171,13 @@ def reset_password(
     secret: SigningKey,
     client: WebClient = None,
 ) -> Response:
-    """Use a reset link once; every refresh session of the account is revoked.
+    """Use a reset link once. Every session of the account is revoked.
 
     422 when the link is invalid, expired or already used.
     """
     if client == "web":
         require_csrf(request, secret)
-    service.reset_password(session, data)
+    service.reset_password(session, data, request.state.request_id)
     response = _browser_response()
     if client == "web":
         clear_session(response)
@@ -236,7 +236,7 @@ def refresh(
     try:
         if raw_token is None:
             raise InvalidCredentials
-        pair = service.refresh(session, raw_token, secret)
+        pair = service.refresh(session, raw_token, secret, request.state.request_id)
     except InvalidCredentials as exc:
         if client != "web":
             raise

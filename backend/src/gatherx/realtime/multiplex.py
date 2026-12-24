@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from time import monotonic
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -31,6 +32,7 @@ from gatherx.realtime.schemas import (
 
 logger = structlog.get_logger()
 _RETENTION = timedelta(days=30)
+_SESSION_RECHECK_SECONDS = 5
 
 
 class Membership(BaseModel):
@@ -115,6 +117,13 @@ def _envelope(kind: str, activity_id: UUID, payload: dict[str, object]) -> dict[
     }
 
 
+def _live_families(peers: list[Peer]) -> dict[UUID, datetime]:
+    with Session(get_engine()) as session:
+        return auth.live_websocket_families(
+            session, {peer.family for peer in peers}, datetime.now(UTC)
+        )
+
+
 def _snapshot(
     peers: list[Peer], activity_id: UUID | None
 ) -> tuple[dict[UUID, datetime], dict[UUID, dict[UUID, Room]]]:
@@ -182,12 +191,18 @@ class Hub:
         try:
             async with subscribe_multiplex() as sub:
                 ready.set_result(None)
+                next_session_check = monotonic() + _SESSION_RECHECK_SECONDS
                 while True:
                     message = await sub.get_message(ignore_subscribe_messages=True, timeout=0.5)
                     async with self.lock:
                         if message is not None:
                             await self._handle(message["channel"], message["data"])
                         await self._expire()
+                        if monotonic() >= next_session_check:
+                            await self._check_sessions(
+                                [peer for peer in self.peers if not peer.stopped]
+                            )
+                            next_session_check = monotonic() + _SESSION_RECHECK_SECONDS
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -255,7 +270,7 @@ class Hub:
             return
         notice = parse_notification_event(raw, activity_id)
         if notice is not None:
-            self._notify(notice.payload.user_id, notice.model_dump(mode="json"))
+            await self._notify(notice.payload.user_id, notice.model_dump(mode="json"))
             return
         event = parse_activity_event(raw, activity_id)
         if event is None:
@@ -270,15 +285,20 @@ class Hub:
         target = event.payload.user_id if isinstance(event, RsvpUpdated) else None
         await self._dispatch(activity_id, target, event=event)
 
-    def _notify(self, user_id: UUID, data: dict[str, object]) -> None:
-        """A notification is the user's own: every tab of theirs gets it, room or no room (a
-        removed or cancelled member is told too), and no one else does (T-W5.02). The session is
-        re-checked on the next broadcast or expiry as for every peer."""
-        now = datetime.now(UTC)
-        for peer in self.peers:
-            live = peer.expires is not None and peer.expires > now
-            if not peer.stopped and live and peer.user == user_id:
-                peer.emit(Frame(data))
+    async def _check_sessions(self, peers: list[Peer]) -> None:
+        if not peers:
+            return
+        families = await run_in_threadpool(_live_families, peers)
+        for peer in peers:
+            peer.expires = families.get(peer.family)
+            if peer.expires is None:
+                peer.stop(1008)
+
+    async def _notify(self, user_id: UUID, data: dict[str, object]) -> None:
+        peers = [peer for peer in self.peers if not peer.stopped and peer.user == user_id]
+        await self._check_sessions(peers)
+        for peer in peers:
+            peer.emit(Frame(data))
 
     async def _dispatch(
         self,
@@ -329,8 +349,12 @@ async def serve(socket: WebSocket, peer: Peer) -> None:
             packet = await socket.receive()
             if packet["type"] == "websocket.disconnect":
                 return
-            if packet.get("text") == "ping":
-                peer.emit(Frame({"type": "pong"}))
+            if packet.get("text") == "ping" and not peer.stopped:
+                families = await run_in_threadpool(_live_families, [peer])
+                if peer.family in families:
+                    peer.emit(Frame({"type": "pong"}))
+                else:
+                    peer.stop(1008)
 
     tasks = [asyncio.create_task(outgoing()), asyncio.create_task(incoming())]
     try:

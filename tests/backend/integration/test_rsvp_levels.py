@@ -735,7 +735,7 @@ class _Inspector:
         return self.seen.setdefault(actor, _Seen({}, []))
 
     def __call__(self, response: Response) -> None:
-        from gatherx.core.security import decode_access_token
+        from gatherx.core.security import decode_access_session
 
         request = response.request
         path = request.url.path
@@ -748,7 +748,7 @@ class _Inspector:
             return
         self.answered.add((request.method, route))
         scheme, _, token = request.headers.get("authorization", "").partition(" ")
-        actor = decode_access_token(token, self.secret) if scheme == "Bearer" else None
+        actor = decode_access_session(token, self.secret).user_id if scheme == "Bearer" else None
         response.read()
         view = self.view(actor)
         view.answered += 1

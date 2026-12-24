@@ -495,7 +495,7 @@ export interface paths {
         put?: never;
         /**
          * Reset Password
-         * @description Use a reset link once; every refresh session of the account is revoked.
+         * @description Use a reset link once. Every session of the account is revoked.
          *
          *     422 when the link is invalid, expired or already used.
          */
@@ -7786,7 +7786,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -7808,6 +7812,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

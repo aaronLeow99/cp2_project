@@ -90,7 +90,7 @@ def _test_database(request: pytest.FixtureRequest) -> Iterator[None]:
         return
     base = make_url(get_settings().database_url)
     name = f"{base.database}_test_{uuid4().hex[:8]}"
-    admin = create_engine(base, isolation_level="AUTOCOMMIT")
+    admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
     saved = os.environ.get("DATABASE_URL")
     try:
         with admin.connect() as conn:

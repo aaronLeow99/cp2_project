@@ -8249,7 +8249,7 @@
     },
     "/api/v1/auth/reset-password": {
       "post": {
-        "description": "Use a reset link once; every refresh session of the account is revoked.\n\n422 when the link is invalid, expired or already used.",
+        "description": "Use a reset link once. Every session of the account is revoked.\n\n422 when the link is invalid, expired or already used.",
         "operationId": "reset_password_api_v1_auth_reset_password_post",
         "parameters": [
           {
@@ -11250,6 +11250,23 @@
     "/api/v1/ws-tickets": {
       "post": {
         "operationId": "websocket_ticket_api_v1_ws_tickets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
@@ -11281,6 +11298,16 @@
             },
             "description": "Forbidden"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -11292,6 +11319,11 @@
             "description": "Service Unavailable"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Websocket Ticket",
         "tags": [
           "realtime"

@@ -23,6 +23,29 @@ for the named task. Use the archive on demand. Update status and the session log
 - Accepted exception to the web baseline: the A1.01 move of `time.ts` and `format.ts` into
   `frontend/shared` (web output and size unchanged). Ask first for any similar change.
 
+## Temporary parallel workflow
+
+The owner approved three parallel tracks on 2026-12-24. Web work stays in `C:\cp2`, App work in
+`C:\cp2a`, and backend work in `C:\cp2b`.
+
+- Backend owns `backend/`, `database/`, `tests/`, new files under `research/`, `docs/api/`,
+  `docs/adr/`, `frontend/shared/api-client/`, the i18n `errors.json` and `api-errors.ts`,
+  `infra/`, `compose.prod.yaml`, and `.env.example`. Only the backend track adds migrations,
+  starting at 0038. API changes are additive.
+- The backend scope is approved. Ask before adding a dependency, contradicting an ADR or
+  invariant, or applying a migration that deletes existing data.
+- Use one branch and one PR per task. Start the next task after opening its predecessor's PR.
+  If a required PR is still open, branch from it and name the dependency in the new PR. Put
+  backend status updates in PR descriptions after this entry.
+- For every backend PR, run backend lint, mypy, all backend tests, and `gen-client`. Check each
+  migration from an empty database and from the previous revision. Use disposable databases.
+  Acquire the directory lock at `C:\gx-lock` before the full suite, wait if held, and remove it
+  after the run. The backend track runs no Docker Compose commands and leaves the development
+  database alone. Keep `.env` contents private.
+- Backend order: INV-30 and native WebSocket tickets, deployment files, browse region and
+  profile location, account deletion, teams, recommendations, shortfall warnings, and
+  pre-deploy security verification.
+
 ## Current focus
 
 - Research: [T-6.08 offline recommendation replay](docs/plans/t-6.08.md) is done (PR #64). Offline
