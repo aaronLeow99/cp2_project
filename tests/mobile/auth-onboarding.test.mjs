@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { createAuthApi } from "../../frontend/mobile/src/l4-features/auth/api.ts";
 import { createOnboardingApi } from "../../frontend/mobile/src/l4-features/onboarding/api.ts";
+import { breakable } from "../../frontend/mobile/src/lib/breakable.ts";
 import { signInBody, signInSchema } from "../../frontend/mobile/src/lib/schemas.ts";
 
 /** Runs `work` with a stub fetch that answers from `replies` in order and records each request. */
@@ -157,4 +158,15 @@ test("sign-in takes an email or a username through the shared schema", () => {
   });
   assert.equal(signInSchema.safeParse({ identifier: "aina_zh", password: "pw" }).success, true);
   assert.equal(signInSchema.safeParse({ identifier: "", password: "" }).success, false);
+});
+
+test("the full stop after an address stays on the address's line, in every language", () => {
+  const address = "nurul.aisyah.binti.abdullah@student.example";
+  for (const locale of ["en", "ms", "zh-CN"]) {
+    const file = fileURLToPath(new URL(`../../frontend/shared/i18n/${locale}/auth.json`, import.meta.url));
+    const { banner } = JSON.parse(readFileSync(file, "utf8"));
+    for (const sentence of [banner.text, banner.sent])
+      // The last place to break (U+200B) is before the address's last part, not before the full stop.
+      assert.match(sentence.replace("{{email}}", breakable(address)), /abdullah@student\u200B\.example[.。]$/, `${locale}: ${sentence}`);
+  }
 });
