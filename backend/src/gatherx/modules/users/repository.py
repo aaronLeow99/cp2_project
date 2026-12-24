@@ -65,6 +65,14 @@ def revoke_device(
     )
 
 
+def revoke_all_devices(session: Session, user_id: UUID, now: datetime) -> None:
+    session.execute(
+        update(DeviceToken)
+        .where(DeviceToken.user_id == user_id, DeviceToken.revoked_at.is_(None))
+        .values(push_capable=False, revoked_at=now)
+    )
+
+
 def push_registrations(session: Session, user_id: UUID) -> list[DeviceToken]:
     return list(
         session.scalars(

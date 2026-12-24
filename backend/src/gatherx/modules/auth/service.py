@@ -16,8 +16,13 @@ from sqlalchemy.orm import Session
 
 from gatherx.core.config import get_settings
 from gatherx.core.database import get_engine
-from gatherx.core.security import AuthUnavailable, InvalidCredentials, issue_access_token
-from gatherx.integrations import smtp, task_queue
+from gatherx.core.security import (
+    AccessSession,
+    AuthUnavailable,
+    InvalidCredentials,
+    issue_access_token,
+)
+from gatherx.integrations import realtime, smtp, task_queue
 from gatherx.modules.auth import repository
 from gatherx.modules.auth.exceptions import InvalidEmailToken, RateLimited
 from gatherx.modules.auth.models import EmailToken, RefreshToken
@@ -127,8 +132,8 @@ def verify_email(session: Session, raw_token: str) -> None:
         repository.expire_email_tokens(session, user_id, "verify_email", now)
 
 
-def reset_password(session: Session, data: PasswordReset) -> None:
-    """Set the password and revoke every refresh session of the account in one transaction."""
+def reset_password(session: Session, data: PasswordReset, request_id: str) -> None:
+    """Replace the password and revoke all sessions in one transaction."""
     password_hash = _PASSWORDS.hash(data.password.get_secret_value())
     now = datetime.now(UTC)
     with session.begin():
@@ -137,7 +142,30 @@ def reset_password(session: Session, data: PasswordReset) -> None:
         if user_id is None or not users.set_password_hash(session, user_id, password_hash, now):
             raise InvalidEmailToken
         repository.expire_email_tokens(session, user_id, "reset_password", now)
-        repository.revoke_user_sessions(session, user_id, now)
+        families = revoke_all_sessions(session, user_id, now)
+    _signal_revoked(families, request_id)
+
+
+def revoke_all_sessions(session: Session, user_id: UUID, now: datetime) -> set[UUID]:
+    """Revoke credentials in the caller's account transaction."""
+    users.disable_legacy_access(session, user_id)
+    return repository.revoke_user_sessions(session, user_id, now)
+
+
+def deactivate_account(session: Session, user_id: UUID, request_id: str) -> bool:
+    """Disable an active account and revoke sessions and push registrations."""
+    with session.begin():
+        now = datetime.now(UTC)
+        if not users.disable_account(session, user_id, now):
+            return False
+        families = revoke_all_sessions(session, user_id, now)
+    _signal_revoked(families, request_id)
+    return True
+
+
+def _signal_revoked(families: set[UUID], request_id: str) -> None:
+    for family in families:
+        realtime.signal_logout(family, request_id)
 
 
 def _issue_pair(
@@ -151,7 +179,7 @@ def _issue_pair(
         token_hash=_digest(raw_token),
         expires_at=now + _REFRESH_LIFETIME,
     )
-    access_token = issue_access_token(user_id, secret, now)
+    access_token = issue_access_token(user_id, secret, now, family_id=family_id)
     repository.add_refresh_token(session, token)
     return token, TokenPair(access_token=access_token, refresh_token=raw_token)
 
@@ -169,10 +197,11 @@ def login_limit_key(session: Session, data: Credentials) -> str:
 def login(session: Session, data: Credentials, secret: str) -> TokenPair:
     with session.begin():
         user = users.read_credentials(session, data.email, username=data.username)
-        dummy_hash = _dummy_password_hash()
-        digest = user.password_hash if user is not None else dummy_hash
-        valid = _PASSWORDS.verify(data.password.get_secret_value(), digest)
-        if not valid or user is None or not user.active:
+    digest = user.password_hash if user is not None else _dummy_password_hash()
+    if not _PASSWORDS.verify(data.password.get_secret_value(), digest) or user is None:
+        raise InvalidCredentials
+    with session.begin():
+        if not users.allows_session_issue(session, user.id, digest):
             raise InvalidCredentials
         _, pair = _issue_pair(session, user.id, uuid4(), secret, datetime.now(UTC))
         return pair
@@ -192,8 +221,9 @@ def _lock_refresh_session(
     return (user_id, active, token) if token is not None else None
 
 
-def refresh(session: Session, raw_token: str, secret: str) -> TokenPair:
+def refresh(session: Session, raw_token: str, secret: str, request_id: str) -> TokenPair:
     pair = None
+    revoked_family = None
     with session.begin():
         locked = _lock_refresh_session(session, raw_token)
         if locked is None:
@@ -201,12 +231,16 @@ def refresh(session: Session, raw_token: str, secret: str) -> TokenPair:
         user_id, active, previous = locked
         now = datetime.now(UTC)
         if previous.replaced_by_id is not None:
-            repository.revoke_family(session, previous.family_id, now)
+            revoked_family = previous.family_id
+            repository.revoke_family(session, revoked_family, now)
+            users.disable_legacy_access(session, user_id)
         elif previous.revoked_at is None and previous.expires_at > now and active:
             replacement, pair = _issue_pair(session, user_id, previous.family_id, secret, now)
             previous.revoked_at = now
             previous.replaced_by_id = replacement.id
 
+    if revoked_family is not None:
+        realtime.signal_logout(revoked_family, request_id)
     if pair is None:
         raise InvalidCredentials
     return pair
@@ -217,9 +251,10 @@ def logout(session: Session, raw_token: str) -> UUID | None:
         locked = _lock_refresh_session(session, raw_token)
         if locked is None:
             return None
-        _, _, token = locked
+        user_id, _, token = locked
         family_id = token.family_id
         repository.revoke_family(session, family_id, datetime.now(UTC))
+        users.disable_legacy_access(session, user_id)
         return family_id
 
 
@@ -229,16 +264,30 @@ def live_websocket_families(
     return repository.live_families(session, families, users.active_account_ids(), now)
 
 
-def websocket_family(session: Session, user_id: UUID, refresh_cookie: str) -> UUID:
-    token = repository.get_refresh_token(session, _digest(refresh_cookie))
+def require_access_session(session: Session, access: AccessSession) -> None:
+    if access.family_id is None:
+        # A pre-deploy token cannot identify its session. On the first revocation
+        # refuse the account's remaining unbound tokens and let live sessions refresh.
+        allowed = users.permits_legacy_access(session, access.user_id)
+    else:
+        allowed = access.family_id in repository.live_families(
+            session, {access.family_id}, users.active_account_ids(access.user_id), datetime.now(UTC)
+        )
+    if not allowed:
+        raise InvalidCredentials
+
+
+def websocket_family(session: Session, access: AccessSession, refresh_token: str) -> UUID:
+    token = repository.get_refresh_token(session, _digest(refresh_token))
     if (
         token is None
-        or token.user_id != user_id
+        or token.user_id != access.user_id
+        or (access.family_id is not None and token.family_id != access.family_id)
         or token.revoked_at is not None
         or token.expires_at <= datetime.now(UTC)
-        or not users.is_active_account(session, user_id)
     ):
         raise InvalidCredentials
+    require_access_session(session, access)
     return token.family_id
 
 
