@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
+from gatherx.core.config import get_settings
 from gatherx.core.errors import ApiError, error_response
 from gatherx.core.health import router as health_router
 from gatherx.core.logging import OmitAccessQuery
@@ -63,7 +64,16 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         await hub.close()
 
 
-app = FastAPI(title="GatherX", version="0.1.0", lifespan=lifespan)
+def _create_app() -> FastAPI:
+    return FastAPI(
+        title="GatherX",
+        version="0.1.0",
+        lifespan=lifespan,
+        openapi_url=None if get_settings().app_env == "production" else "/openapi.json",
+    )
+
+
+app = _create_app()
 app.state.validate_access_session = require_access_session
 app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     reserve_host_seat=rsvp_service.reserve_host_seat,
