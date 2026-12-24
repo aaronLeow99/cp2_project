@@ -4,6 +4,7 @@ import type { components } from "@gatherx/api-client";
 import { apiErrorCode } from "@gatherx/i18n/api-errors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { GearInput } from "../../lib/schemas";
 import { AppError } from "../../lib/errors";
 import { api, authorized, type Auth, type Result } from "../auth/authorized";
 
@@ -11,10 +12,14 @@ type Schemas = components["schemas"];
 export type GearItem = Schemas["GearItemView"];
 export type GearAction =
   | { action: "check" | "uncheck" | "claim" | "release"; itemId: string }
+  | { action: "add"; body: GearInput }
+  | { action: "rename"; itemId: string; label: string }
+  | { action: "delete"; itemId: string }
   | { action: "seen"; itemId: string; version: number };
 
 const gearKey = (activityId: string) => ["gear", activityId] as const;
-const item = "/api/v1/activities/{activity_id}/gear/{item_id}";
+const root = "/api/v1/activities/{activity_id}/gear";
+const item = `${root}/{item_id}` as const;
 
 /** The checklist, or null when the server does not show it to this viewer. */
 export function useGear(activityId: string) {
@@ -33,8 +38,13 @@ export function useGear(activityId: string) {
 }
 
 function send(activityId: string, input: GearAction, auth: Auth): Promise<Result<unknown>> {
+  if (input.action === "add") return api.POST(root, { params: { path: { activity_id: activityId } }, body: input.body, ...auth });
   const options = { params: { path: { activity_id: activityId, item_id: input.itemId } }, ...auth };
   switch (input.action) {
+    case "rename":
+      return api.PATCH(item, { ...options, body: { label: input.label } });
+    case "delete":
+      return api.DELETE(item, options);
     case "check":
       return api.PUT(`${item}/check`, options);
     case "uncheck":

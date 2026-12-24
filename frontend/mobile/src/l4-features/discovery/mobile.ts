@@ -24,9 +24,10 @@ export const activityKeys = {
 const WAITING_MS = 15_000;
 
 /** One activity for its screen, read again when the app returns and while the viewer waits. */
-export function useActivity(id: string) {
+export function useActivity(id: string, enabled = true) {
   return useQuery({
     queryKey: activityKeys.detail(id),
+    enabled,
     queryFn: ({ signal }) => discoveryApi.detail(id, signal),
     refetchOnWindowFocus: "always",
     refetchInterval: ({ state }) => {

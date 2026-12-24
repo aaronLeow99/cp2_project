@@ -12,5 +12,15 @@
   "activity": {
     "back": "Kembali",
     "openChat": "Buka sembang"
+  },
+  "date": {
+    "previousMonth": "Bulan sebelumnya",
+    "nextMonth": "Bulan seterusnya",
+    "hour": "Jam",
+    "minute": "Minit"
+  },
+  "create": {
+    "step": "Langkah {{number}} daripada 3",
+    "next": "Seterusnya"
   }
 }

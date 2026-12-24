@@ -61,12 +61,12 @@ export async function readOwnRsvp(activityId: string, signal?: AbortSignal): Pro
  * activity's; `key` is the attempt's idempotency key. `level` is the participant's own, sent only
  * where the category asks for one (ADR 0026).
  */
-export function joinActivity(activityId: string, version: number, key: string, attribution: JoinAttribution, level: RsvpLevel | null) {
+export function joinActivity(activityId: string, version: number, key: string, attribution: JoinAttribution, level: RsvpLevel | null, inviteToken?: string) {
   return change<RsvpView>(
     (auth) =>
       api.POST("/api/v1/activities/{activity_id}/rsvps", {
         params: { path: { activity_id: activityId }, header: { "Idempotency-Key": key } },
-        body: { version, source: attribution.source, impression_id: attribution.impressionId ?? null, ...(level ? { level } : {}) },
+        body: { version, source: attribution.source, impression_id: attribution.impressionId ?? null, ...(level ? { level } : {}), ...(inviteToken ? { invite_token: inviteToken } : {}) },
         ...auth,
       }),
     "errors:rsvp.joinUnavailable",

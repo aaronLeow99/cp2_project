@@ -3,6 +3,7 @@
 import { focusManager, MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { AppState, type AppStateStatus } from "react-native";
 
+import { deleteDraftFile } from "./draft-file";
 import { useDrafts } from "./drafts-store";
 import { SessionRequired, shouldRetry } from "./errors";
 import { applyLocale, deviceLanguages } from "./i18n";
@@ -14,8 +15,8 @@ export const meKey = ["me"] as const;
 export const settingsKey = ["settings"] as const;
 
 /**
- * Forget everything of the signed-in user: cached data, messages, unsent chat text, saved language and theme. The gate then
- * sends the app to the sign-in screen, in the device's language.
+ * Forget everything of the signed-in user: cached data, messages, unsent chat text, the unfinished Create form,
+ * saved language and theme. The gate then sends the app to the sign-in screen, in the device's language.
  */
 export function clearSignedInState(client: QueryClient): void {
   client.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] });
@@ -23,6 +24,7 @@ export function clearSignedInState(client: QueryClient): void {
   usePreferences.getState().reset();
   useToasts.getState().clear();
   useDrafts.getState().clear();
+  deleteDraftFile();
   void applyLocale(chooseLocale(null, deviceLanguages()));
 }
 

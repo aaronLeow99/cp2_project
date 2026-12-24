@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { TextInput, View, type TextInputProps } from "react-native";
 
 import { useTheme } from "../l0-foundations";
@@ -7,6 +8,8 @@ type Props = Omit<TextInputProps, "style" | "placeholderTextColor"> & {
   label: string;
   hint?: string;
   error?: string;
+  /** Lets a form move to the field that needs fixing. */
+  ref?: Ref<TextInput>;
 };
 
 /** A labelled input; the label is also its accessible name. */
@@ -22,8 +25,10 @@ export function TextField({ label, hint, error, editable = true, ...props }: Pro
         placeholderTextColor={colors.textMuted}
         {...props}
         style={{
-          minHeight: 48,
+          minHeight: props.multiline ? 104 : 48,
           paddingHorizontal: space.lg,
+          paddingVertical: props.multiline ? space.md : 0,
+          textAlignVertical: props.multiline ? "top" : "center",
           borderRadius: props.multiline ? radius.md : 24,
           borderWidth: 1,
           borderColor: error ? colors.danger : colors.input,

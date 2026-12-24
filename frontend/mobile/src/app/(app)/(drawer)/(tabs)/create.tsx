@@ -1,8 +1,9 @@
-// The create tab: a placeholder until its task lands (owner, 2026-12-22).
-import { useAppTranslation } from "../../../../lib/i18n";
-import { ComingSoon } from "../../../../l5-shell/ComingSoon";
+// The Create tab (A1.04): full screen, without the app bar and the bottom bar (LAYOUT). `key` starts
+// afresh if the account changes.
+import { CreateForm } from "../../../../l4-features/create/CreateForm";
+import { useMe } from "../../../../l4-features/auth/use-me";
 
 export default function CreateScreen() {
-  const { t } = useAppTranslation();
-  return <ComingSoon title={t("nav:create")} />;
+  const me = useMe().data;
+  return me ? <CreateForm key={me.id} profile={me} /> : null;
 }

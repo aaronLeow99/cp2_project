@@ -6,7 +6,7 @@
 import { formatPrice } from "@gatherx/i18n/format";
 import { formatDateTime } from "@gatherx/i18n/time";
 import { router } from "expo-router";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 
 import { useTheme } from "../../l0-foundations";
@@ -33,12 +33,37 @@ function joinedKey(rsvp: RsvpView): TranslationKey {
   return "activity:bar.done.joined";
 }
 
-export function RsvpBar({ activity, now, attribution }: { activity: Activity; now: Date; attribution: JoinAttribution }) {
+type Props = {
+  activity: Activity;
+  now: Date;
+  attribution: JoinAttribution;
+  /** Set while the screen shows an invitation; `onJoined` ends it, and says if the screen is still open. */
+  invite?: { token: string; onJoined: () => boolean };
+};
+
+export function RsvpBar({ activity, now, attribution, invite }: Props) {
   const { t } = useAppTranslation();
   const locale = useLocale();
   const { space } = useTheme();
   const viewer = viewerOf(activity);
-  const { mutation, level: levelChange, refresh } = useRsvpAction(activity, viewer.rsvp, attribution);
+  // A join from an invitation that finds a place ends the preview, which may replace this bar before
+  // the request's own callbacks run: the message is said when the place is found, once.
+  const told = useRef(false);
+  const { mutation, level: levelChange, refresh } = useRsvpAction(
+    activity,
+    viewer.rsvp,
+    attribution,
+    invite && {
+      token: invite.token,
+      onPlace: (joined, refusal) => {
+        const open = invite.onJoined();
+        told.current = true;
+        if (!open) return;
+        if (joined) notify("success", t(joinedKey(joined)));
+        else notify("error", t(errorKey(refusal, "errors:rsvp.failed")));
+      },
+    },
+  );
   const [confirm, setConfirm] = useState<{ kind: Confirm; open: boolean }>({ kind: "leave", open: false });
   const [picker, setPicker] = useState<{ mode: LevelMode; open: boolean; opened: number }>({ mode: "join", open: false, opened: 0 });
   /** The offer whose countdown reached zero on this phone; the server decides what happened to it. */
@@ -52,9 +77,14 @@ export function RsvpBar({ activity, now, attribution }: { activity: Activity; no
 
   function run(request: RsvpRequest, done: (rsvp: RsvpView) => TranslationKey) {
     if (busy) return;
+    told.current = false;
     mutation.mutate(request, {
-      onSuccess: (rsvp) => notify("success", t(done(rsvp))),
-      onError: (cause) => notify("error", t(errorKey(cause, "errors:rsvp.failed"))),
+      onSuccess: (rsvp) => {
+        if (!told.current) notify("success", t(done(rsvp)));
+      },
+      onError: (cause) => {
+        if (!told.current) notify("error", t(errorKey(cause, "errors:rsvp.failed")));
+      },
     });
   }
   const openPicker = (mode: LevelMode) => {
@@ -103,6 +133,14 @@ export function RsvpBar({ activity, now, attribution }: { activity: Activity; no
       onPress={() => router.push({ pathname: "/chat/[id]", params: { id: activity.id } })}
     />
   );
+  const manageButton = can("manage") && (
+    <Button
+      variant="outline"
+      accessibilityRole="link"
+      label={t("activity:manage.action")}
+      onPress={() => router.push({ pathname: "/manage/[id]", params: { id: activity.id } })}
+    />
+  );
   const inGroup = activity.status !== "draft" && (role.kind === "host" || role.kind === "member");
 
   let title: string;
@@ -112,13 +150,28 @@ export function RsvpBar({ activity, now, attribution }: { activity: Activity; no
   if (when === "cancelled") {
     title = t("activity:bar.cancelled");
     lines = [activity.cancellation_reason ?? t("activity:bar.cancelledLine")];
-    actions = inGroup && openChat("outline");
+    actions = (
+      <>
+        {manageButton}
+        {inGroup && openChat("outline")}
+      </>
+    );
   } else if (when === "ended") {
     title = t("activity:bar.ended");
-    actions = inGroup && openChat("outline");
+    actions = (
+      <>
+        {manageButton}
+        {inGroup && openChat("outline")}
+      </>
+    );
   } else if (role.kind === "host") {
     title = t("activity:bar.host");
-    actions = inGroup && openChat("primary");
+    actions = (
+      <>
+        {manageButton}
+        {inGroup && openChat("primary")}
+      </>
+    );
   } else if (role.kind === "member") {
     title = t("activity:bar.member");
     lines = [levelLine];

@@ -12,5 +12,15 @@
   "activity": {
     "back": "返回",
     "openChat": "打开聊天"
+  },
+  "date": {
+    "previousMonth": "上个月",
+    "nextMonth": "下个月",
+    "hour": "时",
+    "minute": "分"
+  },
+  "create": {
+    "step": "第 {{number}} 步，共 3 步",
+    "next": "下一步"
   }
 }

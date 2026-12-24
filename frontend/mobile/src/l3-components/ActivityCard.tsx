@@ -37,7 +37,7 @@ type Props = {
 export function ActivityCard({ activity, category, areaName, onOpen }: Props) {
   const { t } = useAppTranslation();
   const locale = useLocale();
-  const { colors, fonts, radius, space } = useTheme();
+  const { colors, radius } = useTheme();
   const categoryName = useCategoryName()(category);
   const price = formatPrice(activity.fee_minor_units, activity.currency) ?? t("home:card.free");
   const seats =
@@ -45,7 +45,6 @@ export function ActivityCard({ activity, category, areaName, onOpen }: Props) {
       ? `${t("home:card.full")} · ${t("home:card.waitlist", { count: activity.waitlist_count })}`
       : t("home:card.joined", { confirmed: activity.confirmed_count, max: activity.max_players });
   const role = viewerOf(activity).role.kind;
-  const tag = role === "host" ? t("home:card.hosting") : role === "member" ? t("home:card.member") : null;
 
   return (
     <PressableScale
@@ -56,8 +55,41 @@ export function ActivityCard({ activity, category, areaName, onOpen }: Props) {
       containerStyle={{ flex: 1 }}
       style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
     >
-      <View style={{ borderBottomWidth: 2, borderBottomColor: colors[LEVELS[activity.level].gold] }}>
-        <ActivityPlaceholder seed={activity.id} level={activity.level} icon={category?.icon} />
+      <ActivityCardFace
+        seed={activity.id}
+        level={activity.level}
+        icon={category?.icon}
+        category={categoryName}
+        when={`${formatDay(activity.starts_at, locale)} · ${formatTime(activity.starts_at, locale)}`}
+        title={activity.title}
+        place={[areaName, price].filter(Boolean).join(" · ")}
+        seats={seats}
+        tag={role === "host" ? t("home:card.hosting") : role === "member" ? t("home:card.member") : null}
+      />
+    </PressableScale>
+  );
+}
+
+type FaceProps = {
+  /** Draws the star cluster: the activity's id, or any text for one that does not exist yet. */
+  seed: string;
+  level: Activity["level"];
+  icon: string | undefined;
+  category: string;
+  when: string;
+  title: string;
+  place: string;
+  seats: string;
+  tag?: string | null;
+};
+
+/** What a card shows, without the link: also the preview before publishing. */
+export function ActivityCardFace({ seed, level, icon, category, when, title, place, seats, tag }: FaceProps) {
+  const { colors, fonts, space } = useTheme();
+  return (
+    <>
+      <View style={{ borderBottomWidth: 2, borderBottomColor: colors[LEVELS[level].gold] }}>
+        <ActivityPlaceholder seed={seed} level={level} icon={icon} />
         {tag && (
           <View
             style={{
@@ -77,22 +109,22 @@ export function ActivityCard({ activity, category, areaName, onOpen }: Props) {
         )}
       </View>
       <View style={{ flex: 1, gap: space.sm, padding: space.md }}>
-        <StarDust seed={activity.id} level={activity.level} />
+        <StarDust seed={seed} level={level} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          {createElement(categoryIcon(category?.icon), { size: 20, color: colors.textMuted })}
-          <AppText variant="small" style={{ flex: 1, fontFamily: fonts.semibold }}>{categoryName}</AppText>
+          {createElement(categoryIcon(icon), { size: 20, color: colors.textMuted })}
+          <AppText variant="small" style={{ flex: 1, fontFamily: fonts.semibold }}>{category}</AppText>
         </View>
         <View style={{ gap: space.xs }}>
-          <AppText variant="muted">{`${formatDay(activity.starts_at, locale)} · ${formatTime(activity.starts_at, locale)}`}</AppText>
-          <AppText variant="card" accessibilityRole={undefined} numberOfLines={2}>{activity.title}</AppText>
-          <AppText variant="muted">{[areaName, price].filter(Boolean).join(" · ")}</AppText>
+          <AppText variant="muted">{when}</AppText>
+          <AppText variant="card" accessibilityRole={undefined} numberOfLines={2}>{title}</AppText>
+          <AppText variant="muted">{place}</AppText>
         </View>
         <View style={{ marginTop: "auto", paddingTop: space.xs, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
-          <LevelBadge level={activity.level} />
+          <LevelBadge level={level} />
           <AppText variant="small" style={{ color: colors.text, fontFamily: fonts.semibold }}>{seats}</AppText>
         </View>
       </View>
-    </PressableScale>
+    </>
   );
 }
 

@@ -25,6 +25,9 @@ import { useChats } from "../../../l4-features/chat/use-chats";
 import { useMe } from "../../../l4-features/auth/use-me";
 import { useActivity } from "../../../l4-features/discovery/mobile";
 import { openActivity } from "../../../l4-features/discovery/open-activity";
+import { activityLink, canShare } from "../../../l4-features/share/links";
+import { useCopyLink } from "../../../l4-features/share/use-copy-link";
+import { apiUrl } from "../../../l4-features/auth/session";
 import { attributionFrom, openedFrom } from "../../../l4-features/rsvp/attribution";
 import { useRsvpAction } from "../../../l4-features/rsvp/use-rsvp-action";
 import { AppError, errorKey, type TranslationKey } from "../../../lib/errors";
@@ -120,6 +123,7 @@ function Room({ id }: { id: string }) {
   const blurTarget = useRef<View>(null);
   const [barHeight, setBarHeight] = useState(64);
   const [info, setInfo] = useState(false);
+  const link = useCopyLink();
   const [leaving, setLeaving] = useState(false);
   const [poll, setPoll] = useState({ open: false, opened: 0 });
 
@@ -268,11 +272,21 @@ function Room({ id }: { id: string }) {
               setInfo(false);
               openActivity(id, openedFrom("other"));
             }}
+            onCopyLink={
+              canShare(data, now)
+                ? () => {
+                    // The message shows over the page, so the sheet closes first.
+                    setInfo(false);
+                    void link.copy(activityLink(apiUrl, data.public_slug));
+                  }
+                : undefined
+            }
             onLeave={() => {
               setInfo(false);
               setLeaving(true);
             }}
           />
+          {link.sheet}
           <LeaveSheet visible={leaving} activity={data} onClose={() => setLeaving(false)} />
         </>
       )}

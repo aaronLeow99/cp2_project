@@ -12,5 +12,15 @@
   "activity": {
     "back": "Back",
     "openChat": "Open chat"
+  },
+  "date": {
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "hour": "Hour",
+    "minute": "Minute"
+  },
+  "create": {
+    "step": "Step {{number}} of 3",
+    "next": "Next"
   }
 }

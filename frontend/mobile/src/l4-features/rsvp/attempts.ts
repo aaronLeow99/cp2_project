@@ -64,3 +64,30 @@ export class RsvpAttempts<T extends Place> {
     }
   }
 }
+
+/** A join refused because of what the viewer already did: their place may already exist. */
+const CONFLICTS = new Set(["IDEMPOTENCY_CONFLICT", "VALIDATION_FAILED", "RSVP_INVALID_TRANSITION", "STALE_ACTIVITY_VERSION"]);
+
+const holdsPlace = (rsvp: Place) => rsvp.status === "confirmed" || rsvp.status === "waitlisted" || openOffer(rsvp);
+
+/**
+ * A join from an invitation. Once the viewer holds a place the invitation has done its work, so
+ * `onPlace` ends its preview before anything is read again (the invitation may be used up by now).
+ * After a refusal that an earlier join can cause, the viewer's own RSVP says whether there is a place.
+ */
+export async function joinFromInvite<T extends Place>(
+  send: () => Promise<T>,
+  readOwn: () => Promise<T | null>,
+  onPlace: (joined: T | null, refusal?: unknown) => void,
+): Promise<T> {
+  try {
+    const result = await send();
+    if (holdsPlace(result)) onPlace(result);
+    return result;
+  } catch (cause) {
+    if (!(cause instanceof RsvpFailure) || cause.uncertain || !CONFLICTS.has(cause.code ?? "")) throw cause;
+    const current = await readOwn().catch(() => null);
+    if (current && holdsPlace(current)) onPlace(null, cause);
+    throw cause;
+  }
+}

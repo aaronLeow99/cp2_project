@@ -68,7 +68,11 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="home" options={{ title: t("app:tabs.home"), tabBarIcon: ({ color }) => <HouseIcon color={color} /> }} />
       <Tabs.Screen name="explore" options={{ title: t("nav:explore"), tabBarIcon: ({ color }) => <CompassIcon color={color} /> }} />
-      <Tabs.Screen name="create" options={{ title: t("nav:create"), tabBarIcon: ({ color }) => <PlusIcon color={color} /> }} />
+      <Tabs.Screen
+        name="create"
+        // A full screen of its own, with a close button (LAYOUT).
+        options={{ title: t("nav:create"), headerShown: false, tabBarStyle: { display: "none" }, tabBarIcon: ({ color }) => <PlusIcon color={color} /> }}
+      />
       <Tabs.Screen
         name="notifications"
         options={{

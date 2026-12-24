@@ -1,5 +1,5 @@
-// Group details, after the web's InfoPanel: the plan, Mute, a link to the activity and Leave. No
-// member list: a member has no roster. The web's Invite button waits for a way to copy the link.
+// Group details, after the web's InfoPanel: the plan, Mute, Copy link, a link to the activity and
+// Leave. No member list: a member has no roster.
 import { formatDateTime } from "@gatherx/i18n/time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
@@ -23,10 +23,12 @@ type Props = {
   mutedUntil: string | null;
   onClose: () => void;
   onDetails: () => void;
+  /** Absent for an activity that cannot be shared with a plain link. */
+  onCopyLink: (() => void) | undefined;
   onLeave: () => void;
 };
 
-export function InfoSheet({ visible, activity, mutedUntil, onClose, onDetails, onLeave }: Props) {
+export function InfoSheet({ visible, activity, mutedUntil, onClose, onDetails, onCopyLink, onLeave }: Props) {
   const { t } = useAppTranslation();
   const locale = useLocale();
   const { colors, space } = useTheme();
@@ -57,6 +59,7 @@ export function InfoSheet({ visible, activity, mutedUntil, onClose, onDetails, o
         {line(MapPin, activity.venue.name)}
       </View>
       <Button variant="outline" accessibilityRole="link" label={t("chat:panel.details")} onPress={onDetails} />
+      {onCopyLink && <Button variant="outline" label={t("activity:share.copy")} onPress={onCopyLink} />}
       <Button variant="outline" label={t(muted ? "chat:panel.unmute" : "chat:panel.mute")} pending={mute.isPending} onPress={() => mute.mutate()} />
       {activity.viewer?.actions.includes("leave") && <Button variant="outline" label={t("chat:panel.leave")} onPress={onLeave} />}
     </Sheet>

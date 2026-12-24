@@ -4,23 +4,30 @@
 import { BlurTargetView } from "expo-blur";
 import { router, useLocalSearchParams } from "expo-router";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import { createElement, useRef, useState, type ReactNode } from "react";
+import Link2 from "lucide-react-native/icons/link-2";
+import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, StatusBar, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { onPhoto, useTheme } from "../../../l0-foundations";
 import { AppText, Button, IconButton, Skeleton } from "../../../l1-controls";
-import { ErrorState, GlassBar } from "../../../l2-compositions";
+import { ErrorState, GlassBar, Notice } from "../../../l2-compositions";
 import { ActivityCover } from "../../../l3-components/ActivityCover";
 import { ActivityDetails } from "../../../l4-features/activity/ActivityDetails";
 import { useActivityRealtime } from "../../../l4-features/activity/use-activity-realtime";
 import { VerifyEmailBanner } from "../../../l4-features/auth/VerifyEmailBanner";
+import { apiUrl } from "../../../l4-features/auth/session";
+import { useMe } from "../../../l4-features/auth/use-me";
 import { useActivity } from "../../../l4-features/discovery/mobile";
 import { GearList } from "../../../l4-features/gear/GearList";
+import { useInvitePreview } from "../../../l4-features/invites/api";
+import { clearInvite, currentInvite, rememberRedeemed, type PendingInvite } from "../../../l4-features/invites/pending";
 import { useCategories, useRegions } from "../../../l4-features/onboarding/mobile";
 import { attributionFrom } from "../../../l4-features/rsvp/attribution";
 import { Reminders } from "../../../l4-features/rsvp/Reminders";
 import { RsvpBar } from "../../../l4-features/rsvp/RsvpBar";
+import { activityLink, canShare } from "../../../l4-features/share/links";
+import { useCopyLink } from "../../../l4-features/share/use-copy-link";
 import { phase } from "../../../lib/activity-facts";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
@@ -36,7 +43,7 @@ function goBack() {
 }
 
 /** The bar over the cover; it turns solid, with the title, once the cover has scrolled away. */
-function TopBar({ solid, title }: { solid: boolean; title: string }) {
+function TopBar({ solid, title, onCopyLink }: { solid: boolean; title: string; onCopyLink?: () => void }) {
   const { t } = useAppTranslation();
   const { colors, scheme, space } = useTheme();
   const insets = useSafeAreaInsets();
@@ -64,7 +71,12 @@ function TopBar({ solid, title }: { solid: boolean; title: string }) {
         <IconButton accessibilityLabel={t("app:activity.back")} onPress={goBack}>
           {createElement(ArrowLeft, { size: 24, strokeWidth: 1.75, color: solid ? colors.text : onPhoto.text })}
         </IconButton>
-        {solid && <AppText variant="card" numberOfLines={1} style={{ flex: 1 }}>{title}</AppText>}
+        <View pointerEvents="none" style={{ flex: 1 }}>{solid && <AppText variant="card" numberOfLines={1}>{title}</AppText>}</View>
+        {onCopyLink && (
+          <IconButton accessibilityLabel={t("activity:share.copy")} onPress={onCopyLink}>
+            {createElement(Link2, { size: 24, strokeWidth: 1.75, color: solid ? colors.text : onPhoto.text })}
+          </IconButton>
+        )}
       </View>
     </>
   );
@@ -87,7 +99,32 @@ export default function ActivityScreen() {
   const params = useLocalSearchParams<{ id: string; source?: string; impressionId?: string }>();
   const { t } = useAppTranslation();
   const { radius, space } = useTheme();
-  const result = useActivity(params.id);
+  const account = useMe().data?.id;
+  // An invitation opened for this activity: its preview shows until the viewer joins or it runs out.
+  const [entry, setEntry] = useState(() => currentInvite(params.id, account));
+  const preview = useInvitePreview(entry);
+  const detail = useActivity(params.id, !entry);
+  const result = entry ? preview : detail;
+  const redeemed = preview.isSuccess;
+  useEffect(() => {
+    if (!entry) return;
+    if (redeemed && account) rememberRedeemed(entry, account);
+    const timer = setTimeout(() => setEntry(undefined), Math.max(0, entry.deadline - Date.now()));
+    return () => clearTimeout(timer);
+  }, [account, entry, redeemed]);
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  /** Ends this screen's invitation; false when the screen is no longer open. */
+  const finishInvite = () => {
+    if (entry) clearInvite(entry);
+    setEntry(undefined);
+    return shown.current;
+  };
 
   if (result.isPending)
     return (
@@ -124,18 +161,34 @@ export default function ActivityScreen() {
     <Loaded
       key={result.data.id}
       activity={result.data}
-      from={params}
+      routeId={params.id}
+      from={entry ? { source: "share_link" } : params}
+      invite={entry}
+      onInviteJoined={finishInvite}
       refreshing={result.isRefetching}
       onRefresh={() => void result.refetch()}
     />
   );
 }
 
-function Loaded({ activity, from, refreshing, onRefresh }: { activity: Activity; from: unknown; refreshing: boolean; onRefresh: () => void }) {
+type LoadedProps = {
+  activity: Activity;
+  /** What the route holds: the activity's id, or its slug when a link opened it. */
+  routeId: string;
+  from: unknown;
+  invite: PendingInvite | undefined;
+  onInviteJoined: () => boolean;
+  refreshing: boolean;
+  onRefresh: () => void;
+};
+
+function Loaded({ activity, routeId, from, invite, onInviteJoined, refreshing, onRefresh }: LoadedProps) {
+  const { t } = useAppTranslation();
   const { colors, space } = useTheme();
   const insets = useSafeAreaInsets();
   const now = new Date(useNow());
-  useActivityRealtime(activity.id);
+  useActivityRealtime(activity.id, routeId);
+  const link = useCopyLink();
   const categories = useCategories();
   const regions = useRegions();
   const blurTarget = useRef<View>(null);
@@ -174,6 +227,7 @@ function Loaded({ activity, from, refreshing, onRefresh }: { activity: Activity;
             <ActivityCover activity={activity} icon={category?.icon} topInset={insets.top} />
           </View>
           <View style={{ padding: space.lg, gap: space.xl }}>
+            {invite && <Notice message={t("activity:invites.preview")} />}
             {viewer.joinBlocked === "email_not_verified" && <VerifyEmailBanner />}
             <ActivityDetails
               activity={activity}
@@ -188,14 +242,19 @@ function Loaded({ activity, from, refreshing, onRefresh }: { activity: Activity;
           </View>
         </ScrollView>
       </BlurTargetView>
-      <TopBar solid={solid} title={activity.title} />
+      <TopBar
+        solid={solid}
+        title={activity.title}
+        onCopyLink={canShare(activity, now) ? () => void link.copy(activityLink(apiUrl, activity.public_slug)) : undefined}
+      />
+      {link.sheet}
       <View
         onLayout={({ nativeEvent }) => setBarHeight(nativeEvent.layout.height)}
         style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
       >
         <GlassBar target={blurTarget}>
           <View style={{ paddingBottom: insets.bottom }}>
-            <RsvpBar activity={activity} now={now} attribution={attributionFrom(from)} />
+            <RsvpBar activity={activity} now={now} attribution={attributionFrom(from)} invite={invite && { token: invite.token, onJoined: onInviteJoined }} />
           </View>
         </GlassBar>
       </View>
