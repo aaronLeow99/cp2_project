@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { EMPTY_VALUES } from "../../frontend/mobile/src/l4-features/create/draft.ts";
 import { templateValues } from "../../frontend/mobile/src/l4-features/create/template.ts";
-import { byMonth, participated } from "../../frontend/mobile/src/l4-features/history/months.ts";
+import { byMonth, isAskedFor, participated } from "../../frontend/mobile/src/l4-features/history/months.ts";
 
 test("rows are grouped by their month in Malaysia, in the order given", () => {
   const rows = [{ starts_at: "2026-12-31T16:30:00Z" }, { starts_at: "2026-12-31T15:30:00Z" }, { starts_at: "2026-12-01T00:00:00Z" }];
@@ -19,6 +19,13 @@ test("Joined lists what is over or cancelled, without the hosted ones", () => {
   const rows = [row("attended", past), row("unknown", past), row("hosted", past), row("going", future, "published"), row("cancelled", future, "cancelled")];
   assert.deepEqual(participated(rows, false, now).map(({ outcome }) => outcome), ["attended", "unknown", "cancelled"]);
   assert.deepEqual(participated(rows, true, now).map(({ outcome }) => outcome), ["attended"]);
+});
+
+test("Join again waits and fails on the row that was asked for, also after the list was read again", () => {
+  const asked = { activity_id: "a1", title: "Badminton" };
+  const readAgain = [{ activity_id: "a1", title: "Badminton" }, { activity_id: "a2", title: "Badminton" }];
+  assert.deepEqual(readAgain.map((row) => isAskedFor(asked, row)), [true, false]);
+  assert.deepEqual(readAgain.map((row) => isAskedFor(undefined, row)), [false, false]);
 });
 
 const activity = { title: "Badminton", description: null, category_id: "cat", visibility: "unlisted", starts_at: "2026-01-01T00:00:00Z", max_players: 4, fee_minor_units: 500 };

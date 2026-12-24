@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 import { activeStatus, byDay, eventDays, googleCalendarLink, monthRange, toEvent } from "../../frontend/mobile/src/l4-features/calendar/events.ts";
 import { mayReach } from "../../frontend/mobile/src/l4-features/personal/reach.ts";
+import { calendarDayFormatter } from "../../frontend/mobile/src/lib/calendar-day.ts";
 
 const now = Date.parse("2027-01-08T10:00:00Z");
 const activity = { id: "a1", public_slug: "abcdefghij", title: "Badminton", status: "published", starts_at: "2027-01-08T14:00:00Z", ends_at: "2027-01-08T15:30:00Z" };
@@ -63,4 +64,17 @@ test("the Google link has the title, the times and the activity's link, safely e
 test("bookings of long ago are not read again", () => {
   assert.ok(mayReach({ activity_starts_at: "2026-12-20T00:00:00Z" }, now));
   assert.ok(!mayReach({ activity_starts_at: "2026-11-20T00:00:00Z" }, now));
+});
+
+test("day and month names follow the app's language on Android, which does not know zh-CN", (context) => {
+  const Real = Intl.DateTimeFormat;
+  // As measured in Hermes on Android: an unknown tag gives the device's language, here English.
+  context.mock.method(Intl, "DateTimeFormat", function (locale, options) {
+    return new Real(locale === "zh-CN" ? "en-US" : locale, options);
+  });
+  const month = (locale) => calendarDayFormatter(locale, { month: "long", year: "numeric" })("2026-12-01");
+  assert.equal(month("zh-CN"), "2026年12月");
+  assert.equal(month("ms"), "Disember 2026");
+  assert.equal(month("en"), "December 2026");
+  assert.equal(calendarDayFormatter("zh-CN", { weekday: "short" })("2026-12-01"), "周二");
 });

@@ -4,7 +4,8 @@
 import { isCategoryCode } from "@gatherx/i18n/metadata";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { View } from "react-native";
+import { useRef } from "react";
+import { type ScrollView, View } from "react-native";
 import { Controller, useController, useForm, useWatch } from "react-hook-form";
 
 import { clearSignedInState } from "../../l4-features/auth/clear-signed-in";
@@ -33,6 +34,9 @@ export default function OnboardingScreen() {
   });
   const { field: interests } = useController({ control, name: "interests" });
   const stateId = useWatch({ control, name: "state_id" });
+  // Continue is at the end of a long page, and these fields are at its top: an error there would not be seen.
+  const page = useRef<ScrollView>(null);
+  const showTop = () => page.current?.scrollTo({ y: 0 });
 
   const save = useMutation({
     mutationFn: onboardingApi.save,
@@ -41,6 +45,7 @@ export default function OnboardingScreen() {
     onError: (cause) => {
       if (cause instanceof AppError && cause.key === "errors:onboarding.usernameTaken") {
         setError("username", { message: cause.key });
+        showTop();
       }
     },
   });
@@ -66,12 +71,16 @@ export default function OnboardingScreen() {
     );
   }
 
-  const submit = handleSubmit(({ username, home_area_id, interests: picked }) =>
-    save.mutate({ username, home_area_id, interests: picked }),
-  );
+  const submit = () =>
+    handleSubmit(
+      ({ username, home_area_id, interests: picked }) => save.mutate({ username, home_area_id, interests: picked }),
+      (found) => {
+        if (found.username || found.state_id || found.home_area_id) showTop();
+      },
+    )();
 
   return (
-    <Screen edges={["left", "right", "bottom"]}>
+    <Screen edges={["left", "right", "bottom"]} scroller={page}>
       <AppText variant="muted">{t("onboarding:intro")}</AppText>
 
       <FormTextField
@@ -85,7 +94,6 @@ export default function OnboardingScreen() {
         autoComplete="username-new"
         maxLength={64}
       />
-      {usernameTaken && <AppText variant="error">{t("errors:onboarding.usernameTaken")}</AppText>}
 
       <AppText variant="heading">{t("onboarding:area.legend")}</AppText>
       {regions.isError ? (

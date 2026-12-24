@@ -21,7 +21,7 @@ import { useMe } from "../../../l4-features/auth/use-me";
 import { useActivity } from "../../../l4-features/discovery/mobile";
 import { GearList } from "../../../l4-features/gear/GearList";
 import { useInvitePreview } from "../../../l4-features/invites/api";
-import { clearInvite, currentInvite, rememberRedeemed, type PendingInvite } from "../../../l4-features/invites/pending";
+import { clearInvite, currentInvite, rememberRedeemed, screenKey, type PendingInvite } from "../../../l4-features/invites/pending";
 import { useCategories, useRegions } from "../../../l4-features/onboarding/mobile";
 import { attributionFrom } from "../../../l4-features/rsvp/attribution";
 import { Reminders } from "../../../l4-features/rsvp/Reminders";
@@ -102,8 +102,7 @@ type Params = { id: string; source?: string; impressionId?: string };
 export default function ActivityScreen() {
   const params = useLocalSearchParams<Params>();
   const account = useMe().data?.id;
-  // Another activity or another account starts the screen again, with its own invitation.
-  return <ActivityPage key={`${params.id} ${account ?? ""}`} params={params} account={account} />;
+  return <ActivityPage key={screenKey(params.id, account)} params={params} account={account} />;
 }
 
 function ActivityPage({ params, account }: { params: Params; account: string | undefined }) {

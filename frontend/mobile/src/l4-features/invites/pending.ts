@@ -34,6 +34,11 @@ export function currentInvite(slug: string, account: string | undefined): Pendin
   return entry?.slug === slug ? entry : undefined;
 }
 
+/** Another activity or another account starts the activity screen again, with its own invitation. */
+export function screenKey(slug: string, account: string | undefined): string {
+  return `${slug} ${account ?? ""}`;
+}
+
 /** The activity of an invitation nobody has redeemed yet, to open once the user is signed in. */
 export function waitingInvite(): string | undefined {
   const entry = read();

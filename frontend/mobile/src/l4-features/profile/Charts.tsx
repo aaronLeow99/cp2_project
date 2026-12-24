@@ -2,7 +2,6 @@
 // category. Every number is also there as text, so the drawings are hidden from TalkBack. Only
 // attendance the host confirmed counts; the rate is served to the owner alone (INV-13).
 import { isCategoryCode } from "@gatherx/i18n/metadata";
-import { calendarDayFormatter } from "@gatherx/i18n/time";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronUp from "lucide-react-native/icons/chevron-up";
 import { createElement, Fragment, useState, type ReactNode } from "react";
@@ -13,6 +12,7 @@ import { useTheme, type Theme } from "../../l0-foundations";
 import { categoryIcon } from "../../l0-foundations/category-visual";
 import { AppText, Card, Skeleton } from "../../l1-controls";
 import { ErrorState } from "../../l2-compositions";
+import { calendarDayFormatter } from "../../lib/calendar-day";
 import { useAppTranslation, useLocale } from "../../lib/i18n";
 import { addDays } from "../discovery/explore-filters";
 import { useCategories } from "../onboarding/mobile";

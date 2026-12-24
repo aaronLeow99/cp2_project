@@ -16,7 +16,7 @@ import type { HistoryItem } from "../profile/api";
 import { useProfileHistory } from "../profile/use-profile";
 import { openedFrom } from "../rsvp/attribution";
 import { MonthList, MonthRow } from "./MonthList";
-import { participated } from "./months";
+import { isAskedFor, participated } from "./months";
 
 /** Past activities the user joined or waited for. "Join again" looks for the same kind in the same area. */
 export function Joined({ username }: { username: string }) {
@@ -47,8 +47,7 @@ export function Joined({ username }: { username: string }) {
     },
   });
 
-  /** By id: a refetch replaces the row's object while it is being looked up. */
-  const isAgain = (item: HistoryItem) => again.variables?.activity_id === item.activity_id;
+  const isAgain = (item: HistoryItem) => isAskedFor(again.variables, item);
 
   return (
     <View style={{ gap: space.lg }}>
