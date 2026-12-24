@@ -25,6 +25,7 @@ from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.modules.activities.models import Category
+from gatherx.modules.activities.schemas import CandidateActivity
 from gatherx.modules.rsvp.models import Rsvp
 from gatherx.modules.users.models import User
 from gatherx.outbox import service as outbox_service
@@ -1083,11 +1084,12 @@ def test_inv29_levels_reach_only_the_member_and_the_host(
 
     candidates = activities_service.recommendation_candidates
     ours = {UUID(activity["id"]), UUID(private["id"])}
-    monkeypatch.setattr(
-        activities_service,
-        "recommendation_candidates",
-        lambda *args: [item for item in candidates(*args) if item.id in ours],
-    )
+
+    def only_ours(*args: Any) -> tuple[list[CandidateActivity], int]:
+        found, count = candidates(*args)
+        return [item for item in found if item.id in ours], count
+
+    monkeypatch.setattr(activities_service, "recommendation_candidates", only_ours)
 
     for reader in (HOST, ADA, FAY, DAN, EVE, None):
         _read_all(world, reader, activity, private, token)

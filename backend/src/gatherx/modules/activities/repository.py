@@ -49,6 +49,18 @@ class ActivityAccess:
 
 
 @dataclass(frozen=True)
+class RecommendationScope:
+    """The §11.1 eligibility inputs; the selects come from `rsvp`, which owns its tables."""
+
+    viewer_id: UUID
+    categories: Sequence[UUID]
+    areas: Sequence[UUID] | None
+    joined: Select[tuple[UUID]]
+    busy: Select[tuple[Range[datetime]]]
+    counts: Select[tuple[UUID, int, int]]
+
+
+@dataclass(frozen=True)
 class ActivityCursor:
     starts_at: datetime
     activity_id: UUID
@@ -361,20 +373,94 @@ def opened_for_recommendations(
     return list(session.scalars(query.order_by(Activity.id)))
 
 
-def recommendation_candidates(
-    session: Session, category_ids: Sequence[UUID], area_ids: Sequence[UUID] | None, after: datetime
-) -> list[ActivityRecord]:
-    """Published activities starting after `after` in these categories and areas."""
-    start = func.lower(Activity.time_range)
-    query = _activity_view().where(
-        Activity.status == "published",
-        Activity.visibility == "public",
-        start > after,
-        Activity.category_id.in_(category_ids),
+def _recommendation_inventory(
+    scope: RecommendationScope, now: datetime
+) -> Select[tuple[Activity, Venue]]:
+    query = (
+        select(Activity, Venue)
+        .join(Venue, Activity.venue_id == Venue.id)
+        .where(
+            Activity.status == "published",
+            Activity.visibility == "public",
+            func.lower(Activity.time_range) > now,
+            Activity.category_id.in_(scope.categories),
+        )
     )
-    if area_ids is not None:
-        query = query.where(Venue.area_id.in_(area_ids))
-    return list(session.execute(query.order_by(start, Activity.id)).tuples())
+    if scope.areas is not None:
+        query = query.where(Venue.area_id.in_(scope.areas))
+    return query
+
+
+def _eligible_recommendations(
+    scope: RecommendationScope, now: datetime
+) -> Select[tuple[Activity, Venue]]:
+    busy = scope.busy.subquery()
+    overlap = select(1).where(Activity.time_range.overlaps(busy.c.time_range)).exists()
+    seats = scope.counts.subquery()
+    return (
+        _recommendation_inventory(scope, now)
+        .outerjoin(seats, seats.c.activity_id == Activity.id)
+        .where(
+            Activity.organiser_id != scope.viewer_id,
+            Activity.id.not_in(scope.joined),
+            ~overlap,
+            or_(
+                func.coalesce(seats.c.occupied, 0) < Activity.max_players,
+                func.coalesce(seats.c.waiting, 0) < Activity.waitlist_capacity,
+            ),
+        )
+    )
+
+
+def recommendation_excluded_counts(
+    session: Session, scope: RecommendationScope, now: datetime
+) -> tuple[int, int]:
+    host = Activity.organiser_id == scope.viewer_id
+    row = session.execute(
+        _recommendation_inventory(scope, now).with_only_columns(
+            func.count().filter(host),
+            func.count().filter(~host, Activity.id.in_(scope.joined)),
+            maintain_column_froms=True,
+        )
+    ).one()
+    return int(row[0]), int(row[1])
+
+
+def recommendation_candidates(
+    session: Session, scope: RecommendationScope, now: datetime, limit: int, origin: str | None
+) -> list[tuple[Activity, Venue, int, float | None]]:
+    """The soonest `limit` eligible activities, as in the RQ1 replay, each with the total eligible
+    before the cap and the distance from `origin` in km. A venue without a point counts as its
+    area's centre, which is the origin: Home candidates are in the home area."""
+    distance = (
+        func.coalesce(func.ST_Distance(Venue.location, func.ST_GeogFromText(origin)), 0.0) / 1_000
+        if origin is not None
+        else literal(None).cast(Float())  # an untyped NULL comes back as text
+    )
+    query = (
+        _eligible_recommendations(scope, now)
+        .add_columns(func.count().over(), distance)
+        .order_by(func.lower(Activity.time_range), Activity.id)
+        .limit(limit)
+    )
+    return [
+        (activity, venue, int(count), float(km) if km is not None else None)
+        for activity, venue, count, km in session.execute(query).tuples()
+    ]
+
+
+def eligible_recommendation_ids(
+    session: Session, scope: RecommendationScope, now: datetime, ids: Sequence[UUID]
+) -> set[UUID]:
+    """Those of `ids` still eligible now. No row lock: a page view must never block a join."""
+    if not ids:
+        return set()
+    query = (
+        _eligible_recommendations(scope, now)
+        .with_only_columns(Activity.id, maintain_column_froms=True)
+        .where(Activity.id.in_(ids))
+    )
+    return set(session.scalars(query))
 
 
 def lock_active_categories(session: Session, category_ids: Sequence[UUID]) -> int:
