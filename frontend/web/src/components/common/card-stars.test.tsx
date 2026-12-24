@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A new visit: nothing has been loaded yet. */
 async function visit() {
@@ -11,6 +11,8 @@ async function visit() {
 }
 
 describe("useCardStars", () => {
+  // Loaded on demand: compiled here first, so a full parallel run does not spend findBy's 1 s on it.
+  beforeAll(() => import("./ActivityPlaceholder"));
   beforeEach(() => void vi.doUnmock("./ActivityPlaceholder"));
   afterEach(() => void vi.doUnmock("./ActivityPlaceholder"));
 
