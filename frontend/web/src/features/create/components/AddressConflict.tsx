@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Button } from "../../../components/ui/button";
 import { useAppTranslation } from "../../../lib/i18n";
 import type { SavedVenue } from "../api";
@@ -16,8 +17,11 @@ export function AddressConflict({
   onRename: () => void;
 }) {
   const { t } = useAppTranslation();
+  const box = useRef<HTMLDivElement>(null);
+  // It is taller than the buttons it replaces: on a phone its end would be below the sheet's edge.
+  useEffect(() => box.current?.scrollIntoView?.({ block: "nearest" }), []);
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+    <div ref={box} className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
       <div role="alert" className="flex flex-col gap-1 text-body">
         <p>{t("activity:create.addressConflict", { name: venue.name })}</p>
         <p className="font-semibold wrap-anywhere">{venue.address}</p>
