@@ -1,0 +1,55 @@
+# Local rehearsal override for compose.prod.yaml.
+# Usage:
+#   docker compose -p gatherx-rehearsal -f compose.prod.yaml \
+#     -f infra/deploy/compose.rehearsal.yaml --env-file <rehearsal-env> ...
+#
+# Binds Nginx to loopback only, adds a local Mailpit requiring STARTTLS + SMTP AUTH,
+# and trusts the rehearsal CA inside backend containers via SSL_CERT_FILE.
+
+services:
+  nginx:
+    ports: !override
+      - "127.0.0.1:${GATHERX_REHEARSAL_PORT:-8443}:443"
+
+  api:
+    environment:
+      SSL_CERT_FILE: /etc/ssl/rehearsal/ca.pem
+    volumes:
+      - ${GATHERX_REHEARSAL_CA:?Set GATHERX_REHEARSAL_CA to the rehearsal CA cert}:/etc/ssl/rehearsal/ca.pem:ro
+
+  worker:
+    environment:
+      SSL_CERT_FILE: /etc/ssl/rehearsal/ca.pem
+    volumes:
+      - ${GATHERX_REHEARSAL_CA:?Set GATHERX_REHEARSAL_CA to the rehearsal CA cert}:/etc/ssl/rehearsal/ca.pem:ro
+    depends_on:
+      mailpit:
+        condition: service_healthy
+
+  beat:
+    environment:
+      SSL_CERT_FILE: /etc/ssl/rehearsal/ca.pem
+    volumes:
+      - ${GATHERX_REHEARSAL_CA:?Set GATHERX_REHEARSAL_CA to the rehearsal CA cert}:/etc/ssl/rehearsal/ca.pem:ro
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    command:
+      - --smtp=0.0.0.0:587
+      - --smtp-tls-cert=/etc/mailpit/certs/mailpit.pem
+      - --smtp-tls-key=/etc/mailpit/certs/mailpit.key
+      - --smtp-require-starttls
+      - --smtp-auth-file=/etc/mailpit/auth
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports:
+      - "127.0.0.1:${GATHERX_REHEARSAL_MAILPIT_PORT:-18025}:8025"
+    volumes:
+      - ${GATHERX_REHEARSAL_MAILPIT_CERTS:?Set GATHERX_REHEARSAL_MAILPIT_CERTS}:/etc/mailpit/certs:ro
+      - ${GATHERX_REHEARSAL_SMTP_AUTH:?Set GATHERX_REHEARSAL_SMTP_AUTH}:/etc/mailpit/auth:ro
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [default]
