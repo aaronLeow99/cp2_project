@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { createQueryClient } from "../app/providers";
 import { renderWithProviders } from "../test/render";
 import { server } from "../test/server";
@@ -305,12 +305,22 @@ describe("CreateRoute", () => {
 
   it("goes back to the place for another name, and keeps the address the host typed", async () => {
     const calls = backend({ savedAddress: "9 Jalan Lama" });
+    // jsdom has no layout: this only shows that the question asks to be seen as a whole.
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
     renderPage();
     const user = await fill();
     await newPlace(user);
     await user.click(screen.getByRole("button", { name: "Publish" }));
     await user.click(await screen.findByRole("button", { name: "Publish activity" }));
-    await user.click(await screen.findByRole("button", { name: "Change place name" }));
+    const rename = await screen.findByRole("button", { name: "Change place name" });
+    expect(scrolled.at(-1)).toContainElement(rename);
+    await user.click(rename);
 
     const place = screen.getByRole("combobox", { name: "Place" });
     await waitFor(() => expect(place).toHaveFocus());
