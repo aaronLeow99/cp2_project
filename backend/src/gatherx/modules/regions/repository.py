@@ -6,10 +6,12 @@ from sqlalchemy.orm import Session
 from gatherx.modules.regions.models import Region
 
 
-def list_regions(session: Session) -> list[Region]:
-    return list(
-        session.scalars(select(Region).order_by(Region.level, Region.sort_order, Region.code))
-    )
+def list_regions(session: Session, *, include_empty: bool) -> list[Region]:
+    query = select(Region)
+    if not include_empty:
+        area_parent_ids = select(Region.parent_id).where(Region.level == "area")
+        query = query.where((Region.level != "state") | Region.id.in_(area_parent_ids))
+    return list(session.scalars(query.order_by(Region.level, Region.sort_order, Region.code)))
 
 
 def area_name(session: Session, region_id: UUID) -> str | None:

@@ -9765,6 +9765,20 @@
     "/api/v1/regions": {
       "get": {
         "operationId": "list_regions_api_v1_regions_get",
+        "parameters": [
+          {
+            "description": "Include states and federal territories with no seeded areas.",
+            "in": "query",
+            "name": "include_empty",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Include states and federal territories with no seeded areas.",
+              "title": "Include Empty",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -9775,6 +9789,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
           }
         },
         "summary": "List Regions",

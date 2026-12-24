@@ -9,10 +9,9 @@ from gatherx.modules.regions.exceptions import RegionNotFound
 from gatherx.modules.regions.schemas import RegionLevel, RegionList, RegionView
 
 
-def list_regions(session: Session) -> RegionList:
-    return RegionList(
-        items=[RegionView.model_validate(row) for row in repository.list_regions(session)]
-    )
+def list_regions(session: Session, *, include_empty: bool) -> RegionList:
+    regions = repository.list_regions(session, include_empty=include_empty)
+    return RegionList(items=[RegionView.model_validate(row) for row in regions])
 
 
 def area_name(session: Session, region_id: UUID) -> str | None:
