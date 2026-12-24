@@ -122,7 +122,7 @@ test("switching accounts clears both tabs even when a private response arrives l
       if (tab === page && isMember && route.request().url().endsWith(lateSlug)) await held;
       await route.fulfill({ json: response });
     });
-    await tab.route("**/api/v1/recommendations", (route) =>
+    await tab.route("**/api/v1/recommendations?*", (route) =>
       route.fulfill({
         json: {
           items: [
@@ -154,7 +154,7 @@ test("switching accounts clears both tabs even when a private response arrives l
   }
   const screenshots = process.env.REVIEW_W3_SCREENSHOTS_DIR;
   if (screenshots) await page.screenshot({ path: `${screenshots}/01-member.png`, fullPage: true });
-  await page.getByRole("link", { name: "For You", exact: true }).click();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
   await Promise.all([
     page.waitForRequest((request) => request.url().endsWith(`/api/v1/activities/${lateSlug}`)),
     page.getByRole("link", { name: /Late response activity/ }).click(),
@@ -192,7 +192,7 @@ test("a For You card opens the panel, and a reload the activity page", async ({ 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page
-    .getByRole("region", { name: "Picked for you" })
+    .getByRole("region", { name: "For You" })
     .getByRole("link", { name: /Doubles night/ })
     .click();
   await expect(page).toHaveURL(/\/a\/Game1abcde$/);
@@ -249,7 +249,7 @@ test(
     const sent = await mockBackend(page, world);
     await page.goto("/");
     await page
-      .getByRole("region", { name: "Picked for you" })
+      .getByRole("region", { name: "For You" })
       .getByRole("link", { name: /Doubles night/ })
       .click();
     await page.getByRole("button", { name: "Join activity" }).click();
@@ -599,7 +599,7 @@ for (const width of [390, 1440]) {
     // The card shows the activity's level as text (the gold badge comes in U1).
     await page.goto("/");
     const card = page
-      .getByRole("region", { name: "Picked for you" })
+      .getByRole("region", { name: "For You" })
       .getByRole("link", { name: /Doubles night/ });
     await expect(card).toContainText("Intermediate");
     await levelShot(page, "activity-card");

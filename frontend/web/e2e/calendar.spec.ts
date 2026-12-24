@@ -114,7 +114,7 @@ test("loads FullCalendar on demand and renders both views under the existing pro
     if (request.resourceType() === "script") scripts.add(request.url());
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   expect([...scripts].some((url) => url.includes("/assets/CalendarRoute-"))).toBe(false);
   await page.getByRole("link", { name: "Calendar", exact: true }).click();
   const grid = page.locator(".gatherx-calendar");

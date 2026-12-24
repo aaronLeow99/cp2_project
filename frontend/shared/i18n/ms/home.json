@@ -55,5 +55,7 @@
   },
   "seeAll": "Lihat semua",
   "seeAllIn": "Lihat semua {{category}}",
-  "areaLink": "{{label}}: {{area}}. Tukar dalam Tetapan"
+  "areaLink": "{{label}}: {{area}}. Tukar dalam Tetapan",
+  "forYouEmpty": "Belum ada aktiviti untuk minat anda di {{region}}.",
+  "exploreAll": "Teroka semua aktiviti"
 }

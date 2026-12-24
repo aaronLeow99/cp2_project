@@ -40,7 +40,9 @@ async function mockBackend(page: Page, signedIn: boolean) {
         : route.fulfill({ status: 401, json: { error: { code: "AUTH_REQUIRED", message: "x" } } });
     if (name === "users/me/settings")
       return route.fulfill({ json: { theme: "light", locale: "en" } });
-    return route.fulfill({ json: { items: [], next_cursor: null, unread_count: 0 } });
+    return route.fulfill({
+      json: { items: [], sections: [], next_cursor: null, total_count: 0, unread_count: 0 },
+    });
   });
   await useProductionCsp(page);
 }
@@ -84,9 +86,7 @@ for (const { name, source, address, signedIn, title } of [
       await page.goto(address);
       await expect(page.getByText(FAILED)).toBeVisible();
       if (signedIn)
-        await expect(
-          page.getByRole("link", { name: "For You", exact: true }).first(),
-        ).toBeVisible();
+        await expect(page.getByRole("link", { name: "Home", exact: true }).first()).toBeVisible();
       online = true;
       await retry(page).click();
       await expect(heading(page)).toBeVisible();

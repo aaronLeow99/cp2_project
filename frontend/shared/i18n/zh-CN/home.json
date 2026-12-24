@@ -55,5 +55,7 @@
   },
   "seeAll": "查看全部",
   "seeAllIn": "查看全部{{category}}",
-  "areaLink": "{{label}}：{{area}}。在设置中更改"
+  "areaLink": "{{label}}：{{area}}。在设置中更改",
+  "forYouEmpty": "{{region}}暂时没有符合你兴趣的活动。",
+  "exploreAll": "探索全部活动"
 }

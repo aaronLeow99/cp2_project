@@ -1,4 +1,5 @@
 import * as MenuPrimitive from "@radix-ui/react-dropdown-menu";
+import { Check } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 import { MENU_ITEM, MENU_PANEL } from "./menu-styles";
@@ -20,12 +21,14 @@ export const DropdownMenuGroup = MenuPrimitive.Group;
 export function DropdownMenuContent({
   className,
   sideOffset = 8,
+  collisionPadding = 12,
   ...props
 }: ComponentProps<typeof MenuPrimitive.Content>) {
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Content
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(
           MENU_PANEL,
           "origin-(--radix-dropdown-menu-content-transform-origin)",
@@ -47,6 +50,27 @@ export function DropdownMenuItem({
       className={cn(MENU_ITEM, destructive && "text-danger", className)}
       {...props}
     />
+  );
+}
+
+export const DropdownMenuRadioGroup = MenuPrimitive.RadioGroup;
+
+/** One of several choices; the chosen one has a tick. */
+export function DropdownMenuRadioItem({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof MenuPrimitive.RadioItem>) {
+  return (
+    <MenuPrimitive.RadioItem
+      className={cn(MENU_ITEM, "justify-between data-[state=checked]:font-semibold", className)}
+      {...props}
+    >
+      {children}
+      <MenuPrimitive.ItemIndicator>
+        <Check aria-hidden="true" />
+      </MenuPrimitive.ItemIndicator>
+    </MenuPrimitive.RadioItem>
   );
 }
 

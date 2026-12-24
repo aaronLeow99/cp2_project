@@ -3,15 +3,26 @@ import { useState } from "react";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
-import { HomeAreaPicker, useAreaFilter } from "../../activities/components/AreaPicker";
+import { HomeAreaPicker } from "../../activities/components/AreaPicker";
+import { useSession } from "../../auth/api";
+import { useRegions } from "../../onboarding/api";
 import { useSaveHomeArea } from "../api";
 import { ProfileImages } from "./ProfileImages";
 import { SettingsSection } from "./SettingsSection";
 
+/** The home area as "Selangor · Petaling Jaya". */
+function useHomeArea() {
+  const id = useSession().data?.home_area_id ?? undefined;
+  const { data, isPending } = useRegions();
+  const area = data?.find((region) => region.id === id);
+  const state = data?.find((region) => region.id === area?.parent_id);
+  const name = area && (state ? `${state.name} · ${area.name}` : area.name);
+  return { id, name, waiting: Boolean(id) && isPending };
+}
+
 export function AccountSettings() {
   const { t } = useAppTranslation();
-  // No `area` parameter: the home area.
-  const home = useAreaFilter(null);
+  const home = useHomeArea();
   const save = useSaveHomeArea();
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -21,18 +32,16 @@ export function AccountSettings() {
         <MapPin aria-hidden="true" className="size-5 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 className="text-label font-semibold">{t("settings:account.homeArea")}</h3>
-          {home.label ? (
-            <p className="text-body break-words">
-              {home.areaId ? home.label.full : t("settings:account.none")}
-            </p>
-          ) : (
+          {home.waiting ? (
             <Skeleton className="mt-1 h-5 w-40" />
+          ) : (
+            <p className="text-body break-words">{home.name ?? t("settings:account.none")}</p>
           )}
           <p className="text-body text-text-muted">{t("settings:account.homeAreaHint")}</p>
         </div>
         <div className="col-span-2 md:col-span-1 md:justify-self-end">
           <HomeAreaPicker
-            homeId={home.areaId}
+            homeId={home.id}
             open={open}
             onOpenChange={(next) => {
               setOpen(next);

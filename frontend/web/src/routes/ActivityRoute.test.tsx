@@ -143,7 +143,7 @@ function renderPage(slug = "Ab3dE5gH7j", state?: unknown, search = "") {
   const router = createMemoryRouter(
     [
       { path: "/a/:slug", element: <ActivityRoute /> },
-      { path: "/", element: <h1>For You page</h1> },
+      { path: "/", element: <h1>Home page</h1> },
     ],
     { initialEntries: [{ pathname: `/a/${slug}`, search, state }] },
   );
@@ -358,8 +358,8 @@ describe("ActivityRoute", () => {
     expect(
       await screen.findByRole("heading", { name: "This activity is not available" }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("link", { name: "Back to For You" }));
-    expect(await screen.findByRole("heading", { name: "For You page" })).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Back to Home" }));
+    expect(await screen.findByRole("heading", { name: "Home page" })).toBeInTheDocument();
   });
 
   it("shows a load error and retries", async () => {

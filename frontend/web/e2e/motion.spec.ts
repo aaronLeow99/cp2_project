@@ -131,7 +131,7 @@ async function mockBackend(page: Page, world: World = {}) {
       },
     });
   });
-  await page.route("**/api/v1/recommendations", async (route) => {
+  await page.route("**/api/v1/recommendations?*", async (route) => {
     reads.picks += 1;
     if (reads.picks === 1) await world.picks;
     await route
@@ -158,7 +158,7 @@ async function mockBackend(page: Page, world: World = {}) {
   return reads;
 }
 
-const picked = (page: Page) => page.getByRole("region", { name: "Picked for you" });
+const picked = (page: Page) => page.getByRole("region", { name: "For You" });
 
 /** Font size, line height, weight and letter spacing as the browser uses them. */
 const type = (page: Page, selector: string) =>

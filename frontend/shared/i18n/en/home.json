@@ -55,5 +55,7 @@
   },
   "seeAll": "See all",
   "seeAllIn": "See all {{category}}",
-  "areaLink": "{{label}}: {{area}}. Change it in Settings"
+  "areaLink": "{{label}}: {{area}}. Change it in Settings",
+  "forYouEmpty": "Nothing for your interests in {{region}} yet.",
+  "exploreAll": "Explore all activities"
 }

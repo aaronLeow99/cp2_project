@@ -8,6 +8,5 @@
   "notStarted": "Not started",
   "earlier": "Earlier",
   "noParticipation": "No activities match this history filter.",
-  "loadFailed": "Could not load history.",
-  "joinAgainFailed": "Could not find this activity's category and area."
+  "loadFailed": "Could not load history."
 }

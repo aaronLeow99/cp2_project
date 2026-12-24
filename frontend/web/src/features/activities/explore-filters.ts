@@ -1,15 +1,18 @@
 import { TZDate } from "@date-fns/tz";
 import { APP_TIME_ZONE } from "../../lib/time";
-import type { ActivityFilters } from "./api";
+import type { BrowseQuery } from "./api";
 
 /**
- * Explore's filters as they live in the URL (`/explore?cat=&area=&from=&to=&price=`,
- * web_architecture section 4) and as the activity list sends them. Days are calendar days in
- * Asia/Kuala_Lumpur, never the browser's zone. Pure functions with no browser APIs.
+ * Explore's search and filters as they live in the URL
+ * (`/explore?q=&cat=&from=&to=&level=&weekend=&time=&price=&max=&seats=&sort=`) and as the activity
+ * list sends them. Days are calendar days in Asia/Kuala_Lumpur, never the browser's zone. Pure
+ * functions with no browser APIs.
  */
 
-export type When = "any" | "today" | "weekend" | "week";
-export const WHEN_PRESETS: readonly When[] = ["any", "today", "weekend", "week"];
+export type When = "any" | "today" | "tomorrow" | "weekend" | "week";
+const WHEN_PRESETS: readonly When[] = ["any", "today", "tomorrow", "weekend", "week"];
+/** The date menu's answers; the weekend is in Filters (D-39), and still named in older links. */
+export const DATE_PRESETS = ["any", "today", "tomorrow", "week"] as const;
 export type Price = "free" | "paid";
 export const PRICES: readonly Price[] = ["free", "paid"];
 
@@ -19,6 +22,9 @@ export const PRICES: readonly Price[] = ["free", "paid"];
  */
 export const SEARCH_MIN = 2;
 export const SEARCH_MAX = 80;
+
+/** The wait after the last key before a search is sent (ui-spec 3.8, `search.debounce`). */
+export const SEARCH_DEBOUNCE = 250;
 
 /** The URL's `q`, trimmed: "none" (empty), "short" (under the minimum), "long" or "ok". */
 export function readSearchTerm(params: URLSearchParams): {
@@ -31,9 +37,6 @@ export function readSearchTerm(params: URLSearchParams): {
   if (term.length > SEARCH_MAX) return { term, state: "long" };
   return { term, state: "ok" };
 }
-
-/** `area=all`: every area (no `area` means the home area). */
-export const ALL_AREAS = "all";
 
 /** A calendar day, "2026-12-19". */
 export type Day = string;
@@ -90,6 +93,8 @@ export function presetDays(
       return null;
     case "today":
       return { from: start, to: start };
+    case "tomorrow":
+      return { from: addDays(start, 1), to: addDays(start, 1) };
     case "week":
       return { from: start, to: addDays(start, 6) };
     case "weekend": {
@@ -124,74 +129,151 @@ export function dayStart(day: Day, zone = APP_TIME_ZONE): string {
   return new Date(new TZDate(year, month - 1, date, 0, 0, zone).getTime()).toISOString();
 }
 
-/** The URL's filters after validation; `invalid` names the parameters to drop from the URL. */
-export interface ExploreParams {
+/** Upper price limits offered in Filters, in sen; free activities are inside each of them. */
+export const PRICE_LIMITS = [1000, 2000, 5000] as const;
+export const SEATS_LEFT = [1, 2, 4] as const;
+export const TIMES = ["morning", "afternoon", "evening"] as const;
+export const SORTS = ["soonest", "fee_asc", "fee_desc", "seats_desc"] as const;
+export const LEVELS = ["all_levels", "beginner", "intermediate", "advanced"] as const;
+export type TimeOfDay = (typeof TIMES)[number];
+export type Sort = (typeof SORTS)[number];
+export type Level = (typeof LEVELS)[number];
+
+/** Explore's filters after validation. `cat` is a category code; `max` is in sen. */
+export interface ExploreFilters {
   cat: string | null;
-  area: string | null;
   from: Day | null;
   to: Day | null;
+  level: Level | null;
+  weekend: boolean;
+  time: TimeOfDay | null;
   price: Price | null;
-  invalid: string[];
+  max: number | null;
+  seats: number | null;
 }
 
+/** Every filter a pill stands for; the two days are one. */
+export type FilterKey = "cat" | "days" | "level" | "weekend" | "time" | "price" | "seats";
+const PARAMS: Record<FilterKey, readonly string[]> = {
+  cat: ["cat"],
+  days: ["from", "to"],
+  level: ["level"],
+  weekend: ["weekend"],
+  time: ["time"],
+  price: ["price", "max"],
+  seats: ["seats"],
+};
+export const FILTER_KEYS = Object.keys(PARAMS) as FilterKey[];
+
+/** The filters in use, in the order of the pills. */
+export function chosenFilters(filters: ExploreFilters): FilterKey[] {
+  const { from, price, max } = filters;
+  return FILTER_KEYS.filter((key) =>
+    key === "days"
+      ? from !== null
+      : key === "price"
+        ? price !== null || max !== null
+        : Boolean(filters[key]),
+  );
+}
+
+/** The change that takes one filter away and leaves the others alone. */
+export function cleared(key: FilterKey): Partial<ExploreFilters> {
+  return Object.fromEntries(
+    PARAMS[key].map((param) => [param, NO_FILTERS[param as keyof ExploreFilters]]),
+  );
+}
+
+/** Writes the given filters into the URL's parameters; an empty one leaves it. */
+export function writeFilters(params: URLSearchParams, change: Partial<ExploreFilters>): void {
+  for (const [key, value] of Object.entries(change)) {
+    if (value === null || value === false) params.delete(key);
+    else params.set(key, value === true ? "1" : String(value));
+  }
+}
+
+export const NO_FILTERS: ExploreFilters = {
+  cat: null,
+  from: null,
+  to: null,
+  level: null,
+  weekend: false,
+  time: null,
+  price: null,
+  max: null,
+  seats: null,
+};
+
 /**
- * Reads the filters from the URL. A bad price, a bad day, a missing end or a range that ends before
- * it starts is invalid. Whether `cat` and `area` exist is checked against the catalogue by the
- * page, which has it.
+ * Reads the filters from the URL; `invalid` names the parameters to drop from it. A value that is
+ * not offered, a bad day, a missing end or a range that ends before it starts is invalid, and so is
+ * `area` of an older link: the region is a setting now (ADR 0027). Whether `cat` exists is checked
+ * by the page, which has the catalogue.
  */
-export function readExploreParams(params: URLSearchParams): ExploreParams {
-  const invalid: string[] = [];
-  const rawPrice = params.get("price");
-  const price = PRICES.find((value) => value === rawPrice) ?? null;
-  if (rawPrice !== null && price === null) invalid.push("price");
+export function readExploreParams(params: URLSearchParams): {
+  filters: ExploreFilters;
+  sort: Sort;
+  invalid: string[];
+} {
+  const invalid: string[] = params.has("area") ? ["area"] : [];
+  function one<T extends string | number>(key: string, offered: readonly T[]): T | null {
+    const raw = params.get(key);
+    const value = offered.find((item) => String(item) === raw) ?? null;
+    if (raw !== null && value === null) invalid.push(key);
+    return value;
+  }
   let from = parseDay(params.get("from"));
   let to = parseDay(params.get("to"));
-  const hasDays = params.has("from") || params.has("to");
-  if (hasDays && (from === null || to === null || to < from)) {
+  if ((params.has("from") || params.has("to")) && (from === null || to === null || to < from)) {
     invalid.push(...["from", "to"].filter((key) => params.has(key)));
     from = null;
     to = null;
   }
+  const price = one("price", PRICES);
+  let max = one("max", PRICE_LIMITS);
+  if (price === "free" && max !== null) {
+    invalid.push("max");
+    max = null;
+  }
   return {
-    cat: params.get("cat") || null,
-    area: params.get("area") || null,
-    from,
-    to,
-    price,
+    filters: {
+      cat: params.get("cat") || null,
+      from,
+      to,
+      level: one("level", LEVELS),
+      weekend: one("weekend", ["1"]) !== null,
+      time: one("time", TIMES),
+      price,
+      max,
+      seats: one("seats", SEATS_LEFT),
+    },
+    sort: one("sort", SORTS) ?? "soonest",
     invalid,
   };
 }
 
 /**
- * What the activity list sends: the days become the half-open range [from 00:00, the day after
- * `to` 00:00) in `zone`, so the last day runs to 23:59.
+ * What the activity list sends, in the user's browse region: the days become the half-open range
+ * [from 00:00, the day after `to` 00:00) in `zone`, so the last day runs to 23:59.
  */
-export function toActivityFilters(
-  {
-    categoryId,
-    areaId,
-    q,
-    from,
-    to,
-    price,
-  }: {
-    categoryId?: string;
-    areaId?: string;
-    q?: string;
-    from: Day | null;
-    to: Day | null;
-    price: Price | null;
-  },
+export function toBrowseQuery(
+  filters: ExploreFilters,
+  { categoryId, q, sort = "soonest" }: { categoryId?: string; q?: string; sort?: Sort },
   zone = APP_TIME_ZONE,
-): ActivityFilters {
-  const filters: ActivityFilters = {};
-  if (categoryId) filters.category_id = categoryId;
-  if (areaId) filters.area_id = areaId;
-  if (q) filters.q = q;
-  if (price) filters.price = price;
-  if (from && to) {
-    filters.from_at = dayStart(from, zone);
-    filters.until_at = dayStart(addDays(to, 1), zone);
+): BrowseQuery {
+  const query: BrowseQuery = { browse: true };
+  if (q) query.q = q;
+  if (categoryId) query.category_id = categoryId;
+  if (filters.from && filters.to) {
+    query.from_at = dayStart(filters.from, zone);
+    query.until_at = dayStart(addDays(filters.to, 1), zone);
   }
-  return filters;
+  if (filters.level) query.level = filters.level;
+  if (filters.weekend) query.weekend = true;
+  if (filters.time) query.time_of_day = filters.time;
+  if (filters.price) query.price = filters.price;
+  if (filters.max !== null) query.max_fee_minor_units = filters.max;
+  if (filters.seats !== null) query.min_seats_left = filters.seats;
+  if (sort !== "soonest") query.sort = sort;
+  return query;
 }

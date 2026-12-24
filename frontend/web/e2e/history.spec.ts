@@ -195,13 +195,13 @@ for (const locale of ["zh-CN", "ms"] as const) {
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
       expect(axe.violations.map(({ id }) => id)).toEqual([]);
-      await page.getByRole("button", { name: words.join }).click();
-      await expect(page).toHaveURL(`/explore?cat=sports&area=${AREA}`);
+      await page.getByRole("link", { name: words.join }).click();
+      await expect(page).toHaveURL("/explore?cat=sports");
       await expect
         .poll(() =>
           backend.browse.some(
             ({ searchParams }) =>
-              searchParams.get("area_id") === AREA && searchParams.get("category_id") === CATEGORY,
+              searchParams.get("browse") === "true" && searchParams.get("category_id") === CATEGORY,
           ),
         )
         .toBe(true);

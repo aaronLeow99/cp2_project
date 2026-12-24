@@ -14,7 +14,7 @@
   "account": {
     "intro": "你常在哪里活动。",
     "homeArea": "常住地区",
-    "homeAreaHint": "为你推荐和探索会从这个地区开始。",
+    "homeAreaHint": "显示在你的个人资料上。",
     "change": "更改",
     "choose": "选择常住地区",
     "save": "保存常住地区",

@@ -8,9 +8,9 @@ import type { Profile } from "../src/lib/api";
 
 const dist = path.join(import.meta.dirname, "../dist");
 const locales = {
-  en: { login: "Sign in to GatherX", home: "For You" },
-  "zh-CN": { login: "登录 GatherX", home: "为你推荐" },
-  ms: { login: "Log masuk ke GatherX", home: "Untuk Anda" },
+  en: { login: "Sign in to GatherX", home: "Home" },
+  "zh-CN": { login: "登录 GatherX", home: "首页" },
+  ms: { login: "Log masuk ke GatherX", home: "Utama" },
 } as const;
 type Locale = keyof typeof locales;
 
@@ -59,7 +59,9 @@ async function mockScreen(page: Page, locale: Locale, signedIn: boolean) {
     if (url.pathname === "/api/v1/users/me/category-prefs") {
       return route.fulfill({ json: { category_ids: [], is_default: true } });
     }
-    return route.fulfill({ json: { items: [], next_cursor: null, unread_count: 0 } });
+    return route.fulfill({
+      json: { items: [], sections: [], next_cursor: null, total_count: 0, unread_count: 0 },
+    });
   });
 }
 
@@ -95,7 +97,7 @@ for (const locale of Object.keys(locales) as Locale[]) {
           const readiness = { at: 0 };
           Object.defineProperty(window, "i18nReadiness", { value: readiness });
           const english =
-            /Sign in to GatherX|\bFor You\b|Picked for you|Loading GatherX|Main navigation/;
+            /Sign in to GatherX|\bFor You\b|\bHome\b|Search activities|Loading GatherX|Main navigation/;
           const rawKey =
             /\b(?:auth|calendar|categories|common|errors|explore|home|nav|profile|settings):[\w.-]+/;
           new MutationObserver(() => {
@@ -111,7 +113,7 @@ for (const locale of Object.keys(locales) as Locale[]) {
               flashes.add(content);
             const hasHeading = document.querySelector("h1")?.textContent?.trim() === heading;
             const canUseScreen = signedIn
-              ? document.querySelector("main input") !== null
+              ? document.querySelector('main a[href="/explore"]') !== null
               : document.querySelector('button[type="submit"]:enabled') !== null;
             if (!readiness.at && hasHeading && canUseScreen) readiness.at = performance.now();
           }).observe(document, {

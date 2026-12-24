@@ -42,10 +42,10 @@ type Saved = {
   email_notifications?: boolean;
   extra_reminder_offsets?: number[];
 };
-type Calls = { settings: unknown[]; profile: unknown[]; recommendations: number };
+type Calls = { settings: unknown[]; profile: unknown[] };
 
 async function mockBackend(page: Page, saved: Saved = { locale: null, theme: "system" }) {
-  const calls: Calls = { settings: [], profile: [], recommendations: 0 };
+  const calls: Calls = { settings: [], profile: [] };
   let settings: Saved = { email_notifications: true, ...saved };
   let me = profile;
   await page.route("**/api/v1/**", (route) =>
@@ -81,10 +81,9 @@ async function mockBackend(page: Page, saved: Saved = { locale: null, theme: "sy
   await page.route("**/api/v1/activities?*", (route) =>
     route.fulfill({ json: { items: [], next_cursor: null } }),
   );
-  await page.route("**/api/v1/recommendations", (route) => {
-    calls.recommendations += 1;
-    return route.fulfill({ json: { recommendation_id: null, items: [] } });
-  });
+  await page.route("**/api/v1/recommendations?*", (route) =>
+    route.fulfill({ json: { recommendation_id: null, items: [] } }),
+  );
   await page.route("**/api/v1/auth/csrf", (route) =>
     route.fulfill({
       status: 204,
@@ -304,18 +303,10 @@ test("exit: switch the theme and the language, reload /settings/appearance, both
   await expect(page.getByRole("button", { name: /Gelap/ })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("the home area changes in Settings, and For You follows", async ({ page }) => {
+test("the home area changes in Settings, and only Save saves it", async ({ page }) => {
   const calls = await mockBackend(page);
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/");
-  const area = page.getByRole("link", {
-    name: "Your area: Kuala Lumpur · Cheras. Change it in Settings",
-  });
-  // Phone: only the area name shows.
-  await expect(area).toHaveText("Cheras", { useInnerText: true });
-  await area.click();
-  await expect(page).toHaveURL("/settings/account");
-
+  await page.goto("/settings/account");
   await page.getByRole("button", { name: "Change Home area" }).click();
   const picker = page.getByRole("dialog", { name: "Choose your home area" });
   await picker.getByRole("button", { name: "Back to states" }).click();
@@ -328,14 +319,8 @@ test("the home area changes in Settings, and For You follows", async ({ page }) 
   await expect(picker).toBeHidden();
   await expect(page.getByText("Home area saved.")).toBeVisible();
   expect(calls.profile).toEqual([{ home_area_id: PJ }]);
-
-  const before = calls.recommendations;
-  await page.getByRole("link", { name: "All settings" }).click();
-  await page.goto("/");
-  await expect(
-    page.getByRole("link", { name: "Your area: Selangor · Petaling Jaya. Change it in Settings" }),
-  ).toHaveText("Petaling Jaya", { useInnerText: true });
-  expect(calls.recommendations).toBeGreaterThan(before);
+  await page.reload();
+  await expect(page.getByText("Selangor · Petaling Jaya", { exact: true })).toBeVisible();
 });
 
 test(

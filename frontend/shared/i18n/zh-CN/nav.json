@@ -15,5 +15,6 @@
   "newMessages": "有新消息",
   "unreadNotifications": "{{count}} 条未读",
   "hosted": "我发起的活动",
-  "activity": "活动"
+  "activity": "活动",
+  "home": "首页"
 }

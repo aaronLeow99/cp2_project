@@ -104,7 +104,7 @@ test("a new account signs in, onboards and lands where it was heading", async ({
   await expect(page.getByRole("radio")).toHaveCount(0);
   await page.getByRole("button", { name: "Continue" }).click();
 
-  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -127,7 +127,7 @@ test("onboarding works by keyboard", async ({ page }) => {
   await expect(page.getByRole("checkbox", { name: "Sports" })).toBeFocused();
   await page.getByRole("button", { name: "Continue" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 });
 
 test("the main button of the first setup has the aurora", async ({ page }) => {

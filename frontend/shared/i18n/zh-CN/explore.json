@@ -23,13 +23,15 @@
     "weekend": "本周末",
     "week": "未来 7 天",
     "custom": "自定义日期：{{range}}",
-    "clearCustom": "清除自定义日期 {{range}}"
+    "clearCustom": "清除自定义日期 {{range}}",
+    "tomorrow": "明天"
   },
   "price": {
     "label": "价格",
     "any": "不限价格",
     "free": "免费",
-    "paid": "收费"
+    "paid": "收费",
+    "upTo": "不超过 {{price}}"
   },
   "empty": "没有符合这些条件的活动。",
   "clear": "清除筛选",
@@ -38,12 +40,14 @@
     "selected": "（已选 {{count}} 项）",
     "title": "筛选",
     "apply": "应用",
-    "clear": "清除"
+    "clear": "清除",
+    "show": "查看：{{result}}",
+    "showing": "查看活动"
   },
   "pins": {
     "edit": "编辑置顶的活动类型",
     "title": "置顶的活动类型",
-    "description": "添加兴趣，并置顶 1 到 3 个类型。置顶类型会显示在探索和为你推荐中。",
+    "description": "添加兴趣，并置顶 1 到 3 个类型。置顶的类型是探索页的标签。",
     "order": "顺序",
     "pick": "活动类型",
     "hint": "添加兴趣后即可置顶。",
@@ -70,7 +74,10 @@
     "guide": "输入活动标题中的文字，然后按回车。",
     "tooShort": "至少输入 {{count}} 个字，然后按回车。",
     "tooLong": "最多 {{count}} 个字。",
-    "empty": "在这些条件下，没有标题包含“{{term}}”的活动。"
+    "empty": "在这些条件下，没有标题包含“{{term}}”的活动。",
+    "clear": "清除搜索",
+    "short": "至少输入 {{count}} 个字。",
+    "term": "搜索：{{term}}"
   },
   "upcoming": "即将开始的活动",
   "loading": "正在加载活动…",
@@ -84,5 +91,51 @@
     "latitude": "纬度",
     "longitude": "经度",
     "invalid": "请为参考点输入有效的纬度和经度。"
+  },
+  "region": "{{region}}的活动",
+  "category": {
+    "label": "类别",
+    "any": "所有类别"
+  },
+  "date": {
+    "label": "日期",
+    "any": "不限日期",
+    "pick": "指定某一天"
+  },
+  "level": {
+    "label": "水平",
+    "any": "任何水平"
+  },
+  "time": {
+    "label": "时段",
+    "any": "不限时段",
+    "morning": "上午",
+    "afternoon": "下午",
+    "evening": "晚上"
+  },
+  "seats": {
+    "label": "剩余名额",
+    "any": "不限",
+    "atLeast": "至少 {{count}} 个",
+    "pill": "至少剩 {{count}} 个名额"
+  },
+  "sort": {
+    "label": "排序",
+    "soonest": "最早开始",
+    "fee_asc": "价格最低",
+    "fee_desc": "价格最高",
+    "seats_desc": "剩余名额最多"
+  },
+  "chosen": {
+    "label": "已选的筛选",
+    "remove": "移除筛选：{{name}}",
+    "clear": "全部清除"
+  },
+  "none": {
+    "region": "{{region}}暂时还没有活动。",
+    "advice": "可以移除的筛选",
+    "withoutOne": "移除“{{name}}”，可看到 {{count}} 场活动",
+    "withoutMany": "移除“{{name}}”，可看到 {{count}} 场活动",
+    "several": "只移除一项还不够。全部清除后重新开始。"
   }
 }

@@ -8,6 +8,5 @@
   "notStarted": "未开始",
   "earlier": "较早的活动",
   "noParticipation": "没有符合条件的历史活动。",
-  "loadFailed": "无法加载历史记录。",
-  "joinAgainFailed": "无法找到此活动的类别和地区。"
+  "loadFailed": "无法加载历史记录。"
 }

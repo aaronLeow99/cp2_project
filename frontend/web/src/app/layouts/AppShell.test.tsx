@@ -142,11 +142,11 @@ describe("AppShell", () => {
   it("lists the eight sidebar destinations and links to the available pages", async () => {
     renderShell();
     const { side } = await navigations();
-    const forYou = within(side).getByRole("link", { name: "For You" });
-    expect(forYou).toHaveAttribute("href", "/");
-    expect(forYou).toHaveAttribute("aria-current", "page");
+    const home = within(side).getByRole("link", { name: "Home" });
+    expect(home).toHaveAttribute("href", "/");
+    expect(home).toHaveAttribute("aria-current", "page");
     // Regression: function className through the tooltip's Slot rendered as literal text.
-    expect(forYou).toHaveClass("bg-glass-fill-selected", "font-semibold", "rounded-full");
+    expect(home).toHaveClass("bg-glass-fill-selected", "font-semibold", "rounded-full");
     const explore = within(side).getByRole("link", { name: "Explore" });
     expect(explore).toHaveAttribute("href", "/explore");
     expect(explore).not.toHaveAttribute("aria-current");
@@ -202,7 +202,7 @@ describe("AppShell", () => {
     const { bar } = await navigations();
     const items = within(bar).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
-      "For You",
+      "Home",
       "Explore",
       "Create",
       "Chat",
@@ -232,7 +232,7 @@ describe("AppShell", () => {
       "aria-current",
       "page",
     );
-    expect(within(bar).getByRole("link", { name: "For You" })).not.toHaveAttribute("aria-current");
+    expect(within(bar).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   });
 
   it("signs out from the account card menu", async () => {
@@ -333,7 +333,7 @@ describe("AppShell", () => {
     try {
       renderShell(profile, { locale: "zh-CN", theme: "system" });
       const { side } = await navigations("主导航");
-      expect(within(side).getByRole("link", { name: "为你推荐" })).toBeInTheDocument();
+      expect(within(side).getByRole("link", { name: "首页" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "探索" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "通知" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "历史" })).toHaveAttribute("href", "/history");

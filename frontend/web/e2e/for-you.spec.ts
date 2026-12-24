@@ -7,7 +7,8 @@ import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
 import { useProductionCsp } from "./production-csp";
 
-// For You with a mocked backend (page.route): cards, view and click events, keyboard, axe.
+// Home (ui-spec 11, D-39) with a mocked backend (page.route): the sections, view and click events,
+// the light of the cards, the sky, keyboard, axe.
 const AREA = "00000000-0000-4000-8000-000000000020";
 const STATE = "00000000-0000-4000-8000-000000000021";
 const profile: Profile = {
@@ -92,16 +93,26 @@ async function mockBackend(page: Page) {
   await page.route("**/api/v1/categories", (route) =>
     route.fulfill({ json: { items: categories } }),
   );
-  await page.route("**/api/v1/users/me/category-prefs", (route) =>
-    route.fulfill({ json: { category_ids: [categories[1].id], is_default: true } }),
+  await page.route("**/api/v1/users/me/settings", (route) =>
+    route.fulfill({ json: { locale: "en", theme: "system", browse_region_id: AREA } }),
   );
   await page.route("**/api/v1/users/me/rsvps?*", (route) =>
     route.fulfill({ json: { items: [], next_cursor: null } }),
   );
   await page.route("**/api/v1/activities?*", (route) =>
-    route.fulfill({ json: { items: [picks[1]], next_cursor: null } }),
+    route.fulfill({ json: { items: [picks[1]], next_cursor: null, total_count: 1 } }),
   );
-  await page.route("**/api/v1/recommendations", (route) =>
+  await page.route("**/api/v1/activities/home-sections*", (route) =>
+    route.fulfill({
+      json: {
+        sections: [
+          { category_id: categories[0].id, items: [] },
+          { category_id: categories[1].id, items: [picks[1]] },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/v1/recommendations?*", (route) =>
     route.fulfill({
       json: {
         recommendation_id: "00000000-0000-4000-8000-000000000060",
@@ -130,11 +141,11 @@ type Sent = { events: { impression_id: string; type: string }[] };
 const sent = (requests: Request[]) =>
   requests.flatMap((request) => (request.postDataJSON() as Sent).events);
 
-test("For You shows picks and a pinned section, and reports views", async ({ page }) => {
+test("Home shows For You and a section per category, and reports views", async ({ page }) => {
   const events = await mockBackend(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const picked = page.getByRole("region", { name: "Picked for you" });
+  const picked = page.getByRole("region", { name: "For You" });
   await expect(picked.getByRole("link")).toHaveCount(3);
   await expect(picked.getByRole("link", { name: /Doubles night/ })).toContainText(
     "Full · Waitlist 2",
@@ -146,7 +157,9 @@ test("For You shows picks and a pinned section, and reports views", async ({ pag
     "/explore?cat=sports",
   );
   await expect(sports.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
-  await expect(page.getByText("Kuala Lumpur · Cheras")).toBeVisible();
+  // A category with no activity has no section, and there are no tabs.
+  await expect(page.getByRole("region", { name: "Fitness & Wellness" })).toHaveCount(0);
+  await expect(page.getByRole("tab")).toHaveCount(0);
 
   // Views are sent on the 5 s flush; each request carries the CSRF header.
   await expect.poll(() => sent(events).length, { timeout: 10_000 }).toBe(3);
@@ -154,31 +167,49 @@ test("For You shows picks and a pinned section, and reports views", async ({ pag
   expect(events[0].headers()["x-csrf-token"]).toBe("e2e");
 });
 
-test("phone search and home area are in one row, and cards show their own area", async ({
-  page,
-}) => {
+test("the search field and Ctrl+K open Explore with the search field focused", async ({ page }) => {
   await mockBackend(page);
   await page.setViewportSize({ width: 375, height: 812 });
+  const field = page.getByRole("searchbox", { name: "Search" });
   await page.goto("/");
-  const homeArea = page.getByRole("link", { name: /Kuala Lumpur.*Cheras/ });
-  await expect(homeArea.getByText("Cheras", { exact: true })).toBeVisible();
-  const input = page.getByRole("searchbox", { name: "Search", exact: true });
-  await expect(input).toBeVisible();
-  const inputBox = (await input.boundingBox())!;
-  const areaBox = (await homeArea.boundingBox())!;
-  expect(inputBox.x + inputBox.width).toBeLessThan(areaBox.x);
-  expect(inputBox.y).toBe(areaBox.y);
-  await expect(
-    page
-      .getByRole("region", { name: "Picked for you" })
-      .getByRole("link", { name: /Friday night futsal/ }),
-  ).toContainText("Cheras");
+  await page.getByRole("link", { name: "Search activities" }).click();
+  await expect(page).toHaveURL("/explore");
+  await expect(field).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole("region", { name: "For You" }).getByRole("link")).toHaveCount(3);
+  await page.keyboard.press("Control+k");
+  await expect(page).toHaveURL("/explore");
+  await expect(field).toBeFocused();
 });
+
+for (const width of [375, 800, 1024, 1440]) {
+  test(`at ${width}px the next games are in their place`, async ({ page }) => {
+    await mockBackend(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const picked = page.getByRole("region", { name: "For You" });
+    await expect(picked.getByRole("link")).toHaveCount(3);
+    await waitForFiniteAnimations(page);
+    const aside = page.getByRole("main").locator("aside");
+    // Left out on a phone, above the list on a tablet, at its right from 1024 px (ui-spec 3.9).
+    if (width < 768) return expect(aside).toBeHidden();
+    const [side, list] = [(await aside.boundingBox())!, (await picked.boundingBox())!];
+    if (width < 1024) expect(side.y + side.height).toBeLessThanOrEqual(list.y);
+    else {
+      expect(side.x).toBeGreaterThanOrEqual(list.x + list.width);
+      expect(side.y).toBe(list.y);
+    }
+    const columns = await picked
+      .locator(".cards-enter")
+      .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+    expect(columns).toBe(width < 1280 ? 2 : 3);
+  });
+}
 
 test("a click on a picked card is sent before the page moves on", async ({ page }) => {
   const events = await mockBackend(page);
   await page.goto("/");
-  const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+  const card = page.getByRole("region", { name: "For You" }).getByRole("link").first();
   await expect(card).toHaveAttribute("href", "/a/game-1");
   await card.click();
   await expect.poll(() => sent(events).map((event) => event.type)).toContain("click");
@@ -208,7 +239,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
-    const cards = page.getByRole("region", { name: "Picked for you" }).getByRole("link");
+    const cards = page.getByRole("region", { name: "For You" }).getByRole("link");
     await expect(cards).toHaveCount(3);
     const [card, neighbour] = [cards.first(), cards.nth(1)];
     expect(await aurora(card)).toEqual(RESTING);
@@ -250,10 +281,9 @@ test("a card lights up on keyboard focus and on a press, and keeps its focus rin
   await mockBackend(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
-  const cards = page.getByRole("region", { name: "Picked for you" }).getByRole("link");
+  const cards = page.getByRole("region", { name: "For You" }).getByRole("link");
   await expect(cards).toHaveCount(3);
-  await page.getByRole("tab", { name: "For You" }).focus();
-  await page.keyboard.press("Tab");
+  await page.getByRole("link", { name: "Search activities" }).focus();
   await page.keyboard.press("Tab");
   await expect(cards.first()).toBeFocused();
   await waitForFiniteAnimations(page);
@@ -281,7 +311,7 @@ test("with reduced motion a hovered card gets a still edge and the sky holds sti
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+  const card = page.getByRole("region", { name: "For You" }).getByRole("link").first();
   const box = (await card.boundingBox())!;
   await page.mouse.move(box.x + 40, box.y + 60);
   await page.mouse.move(box.x + 90, box.y + 90);
@@ -297,7 +327,7 @@ test("on a laptop with a touch screen a finger does not leave a card lit", async
   await mockBackend(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+  const card = page.getByRole("region", { name: "For You" }).getByRole("link").first();
   await card.hover();
   await waitForFiniteAnimations(page);
   expect(await aurora(card)).toMatchObject({ lift: "matrix(1, 0, 0, 1, 0, -4)", moving: 1 });
@@ -318,7 +348,7 @@ test.describe("on a touch screen", () => {
       await mockBackend(page);
       await page.emulateMedia({ reducedMotion });
       await page.goto("/");
-      const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+      const card = page.getByRole("region", { name: "For You" }).getByRole("link").first();
       await card.hover();
       expect(await card.evaluate((link) => link.matches(":hover"))).toBe(true);
       await waitForFiniteAnimations(page);
@@ -331,7 +361,7 @@ test.describe("on a touch screen", () => {
   }) => {
     await mockBackend(page);
     await page.goto("/");
-    const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+    const card = page.getByRole("region", { name: "For You" }).getByRole("link").first();
     const explore = page.getByRole("link", { name: "Explore", exact: true });
     const create = page.getByRole("link", { name: "Create activity", exact: true }).first();
     const main = page.getByRole("complementary").getByRole("link", { name: "Create activity" });
@@ -362,7 +392,7 @@ test("in high contrast mode a card keeps its edge and the open page its line", a
   await page.emulateMedia({ forcedColors: "active" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const card = page.getByRole("region", { name: "Picked for you" }).getByRole("link").first();
+  const card = page.getByRole("region", { name: "For You" }).getByRole("link").first();
   await expect(card.locator(".aurora-lift")).toHaveCSS("border-top-width", "1px");
   await expect(card.locator(".aurora-lift")).toHaveCSS("border-top-style", "solid");
   const colours = await page.locator("[data-selection-line]").evaluate((line) => {
@@ -391,7 +421,7 @@ for (const width of [375, 768, 1440]) {
     });
     expect(painted).toBe(true);
     const sky = (await page.locator("[data-star-field]").boundingBox())!;
-    const heading = (await page.getByRole("heading", { name: "Picked for you" }).boundingBox())!;
+    const heading = (await page.getByRole("heading", { name: "For You" }).boundingBox())!;
     expect(sky.y + sky.height).toBeLessThanOrEqual(heading.y);
     // The moving canvas is wider than its place; the page still does not scroll sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -437,8 +467,8 @@ test.describe("the star drawings of the cards", () => {
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(names).not.toContain(drawings());
-    await page.getByRole("link", { name: "For You", exact: true }).click();
-    const cards = page.getByRole("region", { name: "Picked for you" }).getByRole("link");
+    await page.getByRole("link", { name: "Home", exact: true }).click();
+    const cards = page.getByRole("region", { name: "For You" }).getByRole("link");
     await expect(cards).toHaveCount(3);
     await expect(cards.locator("[data-placeholder]")).toHaveCount(3);
     expect(names).toContain(drawings());
@@ -493,7 +523,7 @@ test.describe("the star drawings of the cards", () => {
     );
     await page.goto("/");
     await failed;
-    const picked = page.getByRole("region", { name: "Picked for you" });
+    const picked = page.getByRole("region", { name: "For You" });
     await expect(picked.getByRole("link")).toHaveCount(3);
     await expect(picked.getByRole("link").first()).toHaveAccessibleName(
       /Friday night futsal.*Cheras · RM 12.*All levels.*5\/8 joined/,
@@ -503,62 +533,37 @@ test.describe("the star drawings of the cards", () => {
   });
 });
 
-test("tabs and cards are reachable by keyboard", async ({ page }) => {
+test("the keyboard goes from the search field through the sections to the next games", async ({
+  page,
+}) => {
   await mockBackend(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const forYou = page.getByRole("tab", { name: "For You" });
-  await expect(page.getByRole("region", { name: "Picked for you" }).getByRole("link")).toHaveCount(
-    3,
-  );
-  await forYou.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Nearby" })).toBeFocused();
-  await expect(page.getByRole("tab", { name: "Nearby" })).toHaveAttribute("aria-selected", "true");
-  await expect(page).toHaveURL(/\?tab=nearby$/);
-  await page.keyboard.press("ArrowLeft");
-  await expect(page).toHaveURL(/\/$/);
-  // The For You panel mounts again; tab into it once its cards are back.
-  await expect(page.getByRole("link", { name: /Friday night futsal/ })).toBeVisible();
-  await page.keyboard.press("Tab"); // into the tab panel
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: /Friday night futsal/ })).toBeFocused();
+  const picked = page.getByRole("region", { name: "For You" }).getByRole("link");
+  const sports = page.getByRole("region", { name: "Sports" });
+  await expect(picked).toHaveCount(3);
+  await page.getByRole("link", { name: "Search activities" }).focus();
+  for (const next of [
+    picked.nth(0),
+    picked.nth(1),
+    picked.nth(2),
+    sports.getByRole("link", { name: "See all Sports" }),
+    sports.getByRole("link", { name: /Doubles night/ }),
+    page.getByRole("main").getByRole("link", { name: "Create activity", exact: true }),
+  ]) {
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+  }
 });
-
-for (const [tab, name] of [
-  ["nearby", "Nearby"],
-  ["thisWeekend", "This weekend"],
-  ["free", "Free only"],
-] as const) {
-  test(`at 375px the ${tab} tab opened from the URL is inside the tab list`, async ({ page }) => {
-    await mockBackend(page);
-    await page.setViewportSize({ width: 375, height: 800 });
-    await page.goto(`/?tab=${tab}`);
-    const active = page.getByRole("tab", { name, exact: true });
-    await expect(active).toHaveAttribute("aria-selected", "true");
-    const list = page.getByRole("tablist");
-    await expect
-      .poll(async () => {
-        const [outer, inner] = await Promise.all([list.boundingBox(), active.boundingBox()]);
-        if (!outer || !inner) return false;
-        return inner.x >= outer.x - 0.5 && inner.x + inner.width <= outer.x + outer.width + 0.5;
-      })
-      .toBe(true);
-    // Only the list scrolled sideways; the page did not.
-    expect(await page.evaluate(() => window.scrollX)).toBe(0);
-  });
-}
 
 for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
-    test(`For You has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
+    test(`Home has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
       await mockBackend(page);
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
-      await expect(
-        page.getByRole("region", { name: "Picked for you" }).getByRole("link"),
-      ).toHaveCount(3);
+      await expect(page.getByRole("region", { name: "For You" }).getByRole("link")).toHaveCount(3);
       // One card, plus "See all" (T-W2.04).
       const sports = page.getByRole("region", { name: "Sports" });
       await expect(sports.getByRole("link", { name: "See all Sports" })).toHaveAttribute(
@@ -577,11 +582,11 @@ for (const width of [375, 390, 768, 1440]) {
 
 for (const width of [375, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
-    test(`For You isolates a failed recommendation request at ${width}px in ${scheme}`, async ({
+    test(`Home isolates a failed recommendation request at ${width}px in ${scheme}`, async ({
       page,
     }) => {
       await mockBackend(page);
-      await page.route("**/api/v1/recommendations", (route) =>
+      await page.route("**/api/v1/recommendations?*", (route) =>
         route.fulfill({ status: 500, json: { error: { code: "INTERNAL_ERROR", message: "x" } } }),
       );
       await page.route("**/api/v1/users/me/rsvps?*", (route) =>
@@ -603,7 +608,7 @@ for (const width of [375, 1440]) {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
-      const picked = page.getByRole("region", { name: "Picked for you" });
+      const picked = page.getByRole("region", { name: "For You" });
       await expect(picked.getByRole("alert")).toHaveText("Could not load your picks.");
       await expect(picked.getByRole("button", { name: "Retry" })).toBeVisible();
       // One card, plus "See all" (T-W2.04).
@@ -635,8 +640,6 @@ for (const width of [375, 1440]) {
           fullPage: true,
         });
       }
-      await page.getByRole("tab", { name: "Nearby" }).click();
-      await expect(page.getByRole("link", { name: /Doubles night/ })).toBeVisible();
     });
   }
 }

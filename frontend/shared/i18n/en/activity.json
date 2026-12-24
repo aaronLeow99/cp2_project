@@ -8,7 +8,7 @@
   "notFound": {
     "title": "This activity is not available",
     "body": "It may have been removed, or the link may be wrong.",
-    "home": "Back to For You"
+    "home": "Back to Home"
   },
   "status": {
     "full": "Full",

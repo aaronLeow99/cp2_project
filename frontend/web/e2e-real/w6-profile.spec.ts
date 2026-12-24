@@ -313,7 +313,7 @@ test("Explore omits host identity while a private host has separate detail and c
   const item = await publish(host, cast.seed, "W6 Host privacy", venue, 2);
   await join(member, item);
   const explore = async () => {
-    await stranger.goto(`/explore?cat=sports&area=${cast.seed.areaId}`);
+    await stranger.goto("/explore?cat=sports");
     const card = stranger.getByRole("link", { name: new RegExp(item.title) });
     await expect(card).toBeVisible();
     await expect(card).not.toContainText(/W3 Host|\bHost\b \(name kept private\)|Hosted by/);
@@ -395,12 +395,12 @@ test("hosting order and repeat actions use the source category, area and owned v
     const { pathname, searchParams } = new URL(response.url());
     return (
       pathname === `${api}/activities` &&
-      searchParams.get("area_id") === cast.seed.areaId &&
+      searchParams.get("browse") === "true" &&
       searchParams.get("category_id") === cast.seed.categoryId
     );
   });
-  await participation.getByRole("button", { name: "Join again" }).click();
-  await expect(host).toHaveURL(`/explore?cat=sports&area=${cast.seed.areaId}`);
+  await participation.getByRole("link", { name: "Join again" }).click();
+  await expect(host).toHaveURL("/explore?cat=sports");
   expect((await filtered).ok()).toBe(true);
   await host.goto("/hosted");
   await expect(host).toHaveURL("/history?filter=hosting");

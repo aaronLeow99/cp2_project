@@ -15,5 +15,6 @@
   "newMessages": "new messages",
   "unreadNotifications": "{{count}} unread",
   "hosted": "My hosted activities",
-  "activity": "Activity"
+  "activity": "Activity",
+  "home": "Home"
 }

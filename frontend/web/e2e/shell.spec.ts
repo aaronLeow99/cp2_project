@@ -36,7 +36,7 @@ for (const { width, shape, navWidth } of SHAPES) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
       await expect(page.locator("html")).toHaveClass(scheme === "dark" ? /dark/ : /^(?!.*dark)/);
 
       // No horizontal scrolling at any width.
@@ -50,16 +50,13 @@ for (const { width, shape, navWidth } of SHAPES) {
       if (shape === "bottom bar") expect((box?.y ?? 0) + (box?.height ?? 0)).toBe(888);
       else expect(box?.y).toBe(12);
 
-      await expect(nav.getByRole("link", { name: "For You" })).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
+      await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
       await expect(nav.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/explore");
       // T-W4.04: Chat is a page now.
       await expect(nav.getByRole("link", { name: "Chat" })).toHaveAttribute("href", "/chat");
       if (shape === "bottom bar") {
         const controls = [
-          nav.getByRole("link", { name: "For You" }),
+          nav.getByRole("link", { name: "Home" }),
           nav.getByRole("link", { name: "Explore" }),
           nav.getByRole("link", { name: "Create" }),
           nav.getByRole("link", { name: "Chat" }),
@@ -146,10 +143,10 @@ for (const { width, shape } of SHAPES.slice(1)) {
       const box = (await locator.boundingBox())!;
       return box.y + box.height / 2;
     };
-    const forYou = nav.getByRole("link", { name: "For You" });
+    const home = nav.getByRole("link", { name: "Home" });
     const explore = nav.getByRole("link", { name: "Explore" });
     await expect
-      .poll(async () => Math.abs((await middle(line)) - (await middle(forYou))))
+      .poll(async () => Math.abs((await middle(line)) - (await middle(home))))
       .toBeLessThan(1);
     const light = (part: "::before" | "::after") =>
       explore.evaluate((link, name) => getComputedStyle(link, name).opacity, part);
@@ -207,7 +204,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 test("skip link moves focus to the main content", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to main content" });
   await expect(skip).toBeFocused();

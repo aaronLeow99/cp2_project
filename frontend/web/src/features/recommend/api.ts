@@ -11,7 +11,10 @@ export const recommendKeys = { list: ["recommendations"] as const };
 
 /** For You cards may also carry impressions for consenting participants (ADR 0015). */
 export async function getRecommendations(): Promise<Schemas["RecommendationList"]> {
-  const { data } = await api.GET("/api/v1/recommendations");
+  const { data } = await api.GET("/api/v1/recommendations", {
+    // From the interests, in the saved browse region (ADR 0027).
+    params: { query: { browse: true } },
+  });
   if (!data) throw new AppError("errors:home.recommendationsFailed");
   return data;
 }

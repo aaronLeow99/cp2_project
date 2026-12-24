@@ -148,7 +148,12 @@ export async function mockBackend(page: Page, world: World = VISITOR, { signedIn
     route.fulfill({ json: { items: [], next_cursor: null } }),
   );
   await page.route("**/api/v1/activities?*", (route) =>
-    route.fulfill({ json: { items: [activity(world)], next_cursor: null } }),
+    route.fulfill({ json: { items: [activity(world)], next_cursor: null, total_count: 1 } }),
+  );
+  await page.route("**/api/v1/activities/home-sections*", (route) =>
+    route.fulfill({
+      json: { sections: [{ category_id: badminton.id, items: [activity(world)] }] },
+    }),
   );
   await page.route("**/api/v1/activities/Game1abcde", (route) =>
     route.fulfill({ json: activity(world) }),
@@ -178,7 +183,7 @@ export async function mockBackend(page: Page, world: World = VISITOR, { signedIn
   await page.route("**/api/v1/rsvps/*/accept", rsvp);
   await page.route("**/api/v1/rsvps/*/cancel", rsvp);
   await page.route("**/api/v1/rsvps/*/level", rsvp);
-  await page.route("**/api/v1/recommendations", (route) =>
+  await page.route("**/api/v1/recommendations?*", (route) =>
     route.fulfill({
       json: {
         recommendation_id: "00000000-0000-4000-8000-000000000060",

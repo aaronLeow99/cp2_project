@@ -1,121 +1,152 @@
-import { useEffect, useId } from "react";
-import { useSearchParams } from "react-router";
+import { useCallback, useEffect, useRef } from "react";
+import { useLocation, useNavigationType } from "react-router";
+import { opensSearch } from "../components/common/search-link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
   isCategoryCode,
+  useActivityFeed,
   useCategories,
   useCategoryPrefs,
   type Category,
 } from "../features/activities/api";
-import { CategoryEditorButton } from "../features/activities/components/CategoryEditorButton";
-import { ActivityResults } from "../features/activities/components/ActivityResults";
-import { openedFrom } from "../features/rsvp/attribution";
-import { AreaPicker, useAreaFilter } from "../features/activities/components/AreaPicker";
 import {
-  FiltersSheet,
-  PriceOptions,
-  WhenOptions,
-  type Choice,
+  ActivityResults,
+  useCountText,
+  type Removal,
+} from "../features/activities/components/ActivityResults";
+import {
+  ChosenFilters,
+  DateMenu,
+  FilterMenu,
+  MoreFilters,
+  useFilterNames,
 } from "../features/activities/components/BrowseFilters";
-import { readExploreParams, toActivityFilters } from "../features/activities/explore-filters";
+import { CategoryEditorButton } from "../features/activities/components/CategoryEditorButton";
+import { SearchField } from "../features/activities/components/SearchField";
+import {
+  LEVELS,
+  NO_FILTERS,
+  SEARCH_MAX,
+  SEARCH_MIN,
+  chosenFilters,
+  cleared,
+  readExploreParams,
+  readSearchTerm,
+  toBrowseQuery,
+  writeFilters,
+  type ExploreFilters,
+} from "../features/activities/explore-filters";
+import { useBrowseRegion } from "../features/activities/hooks/useBrowseRegion";
+import { useUrlParams } from "../features/activities/hooks/useUrlParams";
+import { openedFrom } from "../features/rsvp/attribution";
 import { useAppTranslation } from "../lib/i18n";
 
 /**
- * /explore (T-W2.04): every published activity that has not started, soonest first, filtered by
- * category, area, day and price. Everything lives in the URL (web_architecture section 4), so
- * reload, back and a shared link show the same list. This is a browse list, not a recommendation:
- * it records no impressions and sends no recommendation events. The area picker (T-W2.05) writes
- * `area`; without it the list is in the home area. Below 768 px the day and price filters move into a bottom sheet so
- * the filters take one row.
+ * /explore (ui-spec 11, D-39): every published activity in the user's browse region that has not
+ * started, found by its title and by filters. Search and filters live in the URL and replace it, so
+ * reload, Back and a shared link show the same list, and Back leaves the page in one step. The
+ * region is a setting (ADR 0027): the page names it and has no control for it. This is a browse
+ * list, not a recommendation: it records no impressions and sends no recommendation events.
  */
 
 const ALL = "all";
+const PAGE = 20;
 
-// Same tab as For You.
 const TAB =
   "relative h-12 shrink-0 rounded-none px-5 text-label whitespace-nowrap data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_-3px_0_var(--primary)]";
 
 export function ExploreRoute() {
   const { t } = useAppTranslation();
-  const headingId = useId();
-  const [params, setParams] = useSearchParams();
-  const read = readExploreParams(params);
+  const [params, update] = useUrlParams();
+  const { filters, sort, invalid } = readExploreParams(params);
+  const search = readSearchTerm(params);
+  const q = search.state === "ok" ? search.term : undefined;
   const categories = useCategories();
   const prefs = useCategoryPrefs();
-  const area = useAreaFilter(read.area);
-  // `cat` and `area` must name an active category and a known region; unknown ones leave the URL.
-  const category = read.cat ? categories.data?.find(({ code }) => code === read.cat) : undefined;
-  const drop = [
-    ...read.invalid,
-    ...(read.cat && categories.isSuccess && !category ? ["cat"] : []),
-    ...(area.unknown ? ["area"] : []),
-  ].join(",");
+  const region = useBrowseRegion();
+  // Coming back to the page, the place in the list matters, not the field.
+  const returning = useNavigationType() === "POP";
+  const pressedSearch = opensSearch(useLocation().state) && !returning;
+  const filtersButton = useRef<HTMLButtonElement>(null);
+  const summary = useRef<HTMLParagraphElement>(null);
+
+  // `cat` must name an active category; unknown values leave the URL.
+  const category = filters.cat
+    ? categories.data?.find(({ code }) => code === filters.cat)
+    : undefined;
+  const drop = [...invalid, ...(filters.cat && categories.isSuccess && !category ? ["cat"] : [])]
+    .sort()
+    .join(",");
   useEffect(() => {
-    if (!drop) return;
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        for (const key of drop.split(",")) next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
-  }, [drop, setParams]);
+    if (drop) update((next) => drop.split(",").forEach((key) => next.delete(key)));
+  }, [drop, update]);
 
-  const update = (change: (next: URLSearchParams) => void) =>
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        change(next);
-        return next;
-      },
-      { replace: true },
-    );
-
-  // Wait until `cat` and `area` can be checked, so no request carries an unknown one.
-  const enabled = (!read.cat || !categories.isPending) && area.ready;
-  const filters = toActivityFilters({
-    categoryId: category?.id,
-    areaId: area.areaId,
-    from: read.from,
-    to: read.to,
-    price: read.price,
-  });
+  const query = (chosen: ExploreFilters, term = q) =>
+    toBrowseQuery(chosen, { categoryId: chosen.cat ? category?.id : undefined, q: term, sort });
+  // Wait until `cat` can be checked, so no request carries an unknown one.
+  const feed = useActivityFeed(query(filters), PAGE, !filters.cat || !categories.isPending);
+  const countText = useCountText();
 
   const byId = new Map((categories.data ?? []).map((item) => [item.id, item]));
   const name = (item: Category) =>
     isCategoryCode(item.code) ? t(`categories:${item.code}`) : item.name;
   const pinned = (prefs.data?.category_ids ?? []).flatMap((id) => byId.get(id) ?? []);
-  // A category from the URL that is not pinned shows as a temporary tab; it is not saved.
+  // A chosen category that is not pinned shows as a temporary tab; it is not saved.
   const tabs = category && !pinned.includes(category) ? [...pinned, category] : pinned;
   // An unknown `cat` shows All at once, before it leaves the URL.
-  const tab = category?.code ?? (read.cat && categories.isPending ? read.cat : ALL);
-  const choice: Choice = { from: read.from, to: read.to, price: read.price };
+  const tab = category?.code ?? (filters.cat && categories.isPending ? filters.cat : ALL);
 
-  const selectTab = (value: string) =>
-    update((next) => (value === ALL ? next.delete("cat") : next.set("cat", value)));
-  const apply = (change: Partial<Choice>) =>
-    update((next) => {
-      for (const key of ["from", "to", "price"] as const) {
-        if (!(key in change)) continue;
-        const value = change[key];
-        if (value) next.set(key, value);
-        else next.delete(key);
-      }
-    });
-  const canClear = read.from !== null || read.price !== null || read.area !== null;
-  const clear = () =>
-    update((next) => {
-      for (const key of ["from", "to", "price", "area"]) next.delete(key);
-    });
+  const apply = (change: Partial<ExploreFilters>) => update((next) => writeFilters(next, change));
+  const checked = category || !filters.cat ? filters : { ...filters, cat: null };
+  const chosen = chosenFilters(checked);
+  const names = useFilterNames(checked, category ? name(category) : null);
+  const removals: Removal[] = [
+    ...chosen.map((key) => {
+      const change = cleared(key);
+      return {
+        name: names[key],
+        query: query({ ...checked, ...change }),
+        remove: () => apply(change),
+      };
+    }),
+    ...(q
+      ? [
+          {
+            name: t("explore:search.term", { term: q }),
+            query: toBrowseQuery(checked, { categoryId: category?.id, sort }),
+            remove: () => update((next) => next.delete("q")),
+          },
+        ]
+      : []),
+  ];
+  const toFiltersButton = useCallback(() => filtersButton.current?.focus(), []);
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 id={headingId} className="text-h1">
-        {t("nav:explore")}
-      </h1>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-h1">{t("nav:explore")}</h1>
+        {/* Its line is there from the start, so nothing moves when the name arrives. */}
+        <p className="min-h-6 text-body text-text-muted">
+          {region && t("explore:region", { region })}
+        </p>
+      </div>
 
-      <Tabs value={tab} onValueChange={selectTab}>
+      <div className="flex flex-col gap-2">
+        <SearchField
+          value={search.term}
+          focused={pressedSearch}
+          onSearch={(term) => update((next) => (term ? next.set("q", term) : next.delete("q")))}
+        />
+        {(search.state === "short" || search.state === "long") && (
+          <p role="status" className="px-4 text-meta text-text-muted">
+            {search.state === "short"
+              ? t("explore:search.short", { count: SEARCH_MIN })
+              : t("explore:search.tooLong", { count: SEARCH_MAX })}
+          </p>
+        )}
+      </div>
+
+      <Tabs value={tab} onValueChange={(value) => apply({ cat: value === ALL ? null : value })}>
         <div className="flex items-center gap-2 border-b border-border">
           <TabsList
             aria-label={t("explore:tabs.label")}
@@ -133,29 +164,63 @@ export function ExploreRoute() {
           <CategoryEditorButton className="shrink-0" />
         </div>
 
-        {/* One row below 768 px: the area and the Filters button. */}
-        <div className="mt-5 flex items-center gap-2 md:flex-wrap">
-          <AreaPicker
-            filter={area}
-            onSelect={(value) => update((next) => next.set("area", value))}
+        <TabsContent value={tab} className="mt-5 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterMenu
+              label={t("explore:category.label")}
+              any={t("explore:category.any")}
+              options={(categories.data ?? []).map((item) => ({
+                value: item.code,
+                label: name(item),
+              }))}
+              value={category?.code ?? null}
+              onChange={(cat) => apply({ cat })}
+            />
+            <DateMenu from={filters.from} to={filters.to} onChange={apply} />
+            <FilterMenu
+              label={t("explore:level.label")}
+              any={t("explore:level.any")}
+              options={LEVELS.map((value) => ({ value, label: t(`common:levels.${value}`) }))}
+              value={filters.level}
+              onChange={(level) => apply({ level })}
+            />
+            <MoreFilters
+              buttonRef={filtersButton}
+              filters={filters}
+              sort={sort}
+              onChange={apply}
+              onSort={(value) =>
+                update((next) =>
+                  value === "soonest" ? next.delete("sort") : next.set("sort", value),
+                )
+              }
+              result={
+                feed.data && !feed.isPlaceholderData
+                  ? t("explore:filters.show", { result: countText(feed) })
+                  : t("explore:filters.showing")
+              }
+            />
+          </div>
+          <ChosenFilters
+            chosen={chosen}
+            names={names}
+            onRemove={(key) => apply(cleared(key))}
+            onClear={() => apply(NO_FILTERS)}
+            after={toFiltersButton}
           />
-          <FiltersSheet choice={choice} onApply={apply} className="md:hidden" />
-          <WhenOptions choice={choice} onChange={apply} className="hidden md:flex" />
-          <PriceOptions
-            price={read.price}
-            onChange={(price) => apply({ price })}
-            className="hidden md:flex"
-          />
-        </div>
-
-        <TabsContent value={tab} className="mt-8">
           <ActivityResults
-            filters={filters}
-            enabled={enabled}
+            feed={feed}
             categories={byId}
-            canClear={canClear}
-            onClear={clear}
-            linkState={openedFrom("explore")}
+            region={region ?? t("home:region")}
+            removals={removals}
+            onClear={() =>
+              update((next) => {
+                writeFilters(next, NO_FILTERS);
+                next.delete("q");
+              })
+            }
+            linkState={openedFrom(q ? "search" : "explore")}
+            summaryRef={summary}
           />
         </TabsContent>
       </Tabs>

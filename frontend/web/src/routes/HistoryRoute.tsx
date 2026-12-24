@@ -1,15 +1,12 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
-import { getActivity, useCategories } from "../features/activities/api";
+import { useCategories } from "../features/activities/api";
 import { useSession } from "../features/auth/api";
-import { isCurrentAccount } from "../features/auth/session-cache";
 import { HistoryMonths, HistoryPageState } from "../features/history/components/HistoryMonths";
-import { useRegions } from "../features/onboarding/api";
-import { useProfileHistory, type HistoryItem } from "../features/profile/api";
+import { useProfileHistory } from "../features/profile/api";
 import { useAppTranslation } from "../lib/i18n";
 import { formatDateTime } from "../lib/time";
 import { HostedList } from "./HostedRoute";
@@ -49,9 +46,6 @@ function Participation({ account, username }: { account: string; username: strin
   const attended = params.get("outcome") === "attended";
   const history = useProfileHistory(account, username, true);
   const categories = useCategories();
-  const regions = useRegions();
-  const navigate = useNavigate();
-  const client = useQueryClient();
   const [now] = useState(Date.now);
   const rows = (history.data?.pages.flatMap((page) => page?.items ?? []) ?? []).filter(
     (item) =>
@@ -59,20 +53,7 @@ function Participation({ account, username }: { account: string; username: strin
       (!attended || item.outcome === "attended") &&
       (item.status === "cancelled" || Date.parse(item.ends_at) <= now),
   );
-  const joinAgain = useMutation({
-    mutationFn: async (item: HistoryItem) => {
-      const category = categories.data?.find(({ id }) => id === item.category_id);
-      const areas = (regions.data ?? []).filter((region) => region.level === "area");
-      if (!category) throw new Error("Category is unavailable");
-      const detail = await getActivity(item.public_slug);
-      const matches = areas.filter(({ name }) => name === item.area_name);
-      const area =
-        areas.find(({ id }) => id === detail?.venue.area_id) ??
-        (matches.length === 1 ? matches[0] : undefined);
-      if (!area) throw new Error("Area is unavailable");
-      return `/explore?${new URLSearchParams({ cat: category.code, area: area.id })}`;
-    },
-  });
+  const codes = new Map((categories.data ?? []).map(({ id, code }) => [id, code]));
 
   return (
     <div className="grid justify-items-start gap-4 py-3">
@@ -110,29 +91,15 @@ function Participation({ account, username }: { account: string; username: strin
                   {item.outcome && ` · ${t(`profile:outcome.${item.outcome}`)}`}
                 </p>
               </div>
-              {categories.data?.some(({ id }) => id === item.category_id) && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={joinAgain.isPending || regions.isPending}
-                  loading={
-                    joinAgain.isPending && joinAgain.variables?.activity_id === item.activity_id
-                  }
-                  onClick={() =>
-                    joinAgain.mutate(item, {
-                      onSuccess: (url) => {
-                        if (isCurrentAccount(client, account)) void navigate(url);
-                      },
-                    })
-                  }
-                >
-                  {t("history:joinAgain")}
+              {/* The same kind of activity, in the user's browse region (ADR 0027). */}
+              {codes.has(item.category_id) && (
+                <Button asChild variant="outline">
+                  <Link
+                    to={`/explore?cat=${encodeURIComponent(codes.get(item.category_id) ?? "")}`}
+                  >
+                    {t("history:joinAgain")}
+                  </Link>
                 </Button>
-              )}
-              {joinAgain.isError && joinAgain.variables?.activity_id === item.activity_id && (
-                <p className="basis-full text-body text-danger" role="alert">
-                  {t("history:joinAgainFailed")}
-                </p>
               )}
             </li>
           )}
