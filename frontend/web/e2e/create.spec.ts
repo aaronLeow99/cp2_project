@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
-import { newPlace, openPart, pickDay, placeBox } from "./create-form";
+import { newPlace, openPart, pickDay, placeBox, savedPlaces, tagCatalogue } from "./create-form";
 
 /*
  * Create (T-W3.01) with a mocked backend (page.route): the form, the live preview, the review,
@@ -29,6 +29,8 @@ const categories = [
     sort_order: 0,
   },
 ];
+/** A day the form accepts: at most 180 days ahead. */
+const DAY = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 const profile: Profile = {
   id: "00000000-0000-4000-8000-000000000001",
   email: "ada@example.com",
@@ -47,7 +49,7 @@ const draft = {
   public_slug: "AbCdE12345",
   status: "draft",
   title: "Friday doubles",
-  starts_at: "2030-01-10T12:00:00Z",
+  starts_at: `${DAY}T12:00:00Z`,
 };
 
 type Calls = {
@@ -86,7 +88,7 @@ async function mockBackend(
   await page.route("**/api/v1/categories", (route) =>
     route.fulfill({ json: { items: categories } }),
   );
-  await page.route("**/api/v1/venues?*", (route) => route.fulfill({ json: [] }));
+  await tagCatalogue(page);
   await page.route("**/api/v1/venues", (route) => {
     const sent = route.request().postDataJSON() as { name: string; address: string };
     calls.venues.push(sent);
@@ -102,6 +104,7 @@ async function mockBackend(
       },
     });
   });
+  await savedPlaces(page, []);
   await page.route("**/api/v1/activities", (route) => {
     calls.creates.push(route.request().postDataJSON());
     calls.keys.push(route.request().headers()["idempotency-key"]);
@@ -127,7 +130,7 @@ async function mockBackend(
 async function fill(page: Page) {
   await page.getByLabel("Activity name").fill("Friday doubles");
   await page.getByLabel("Category").selectOption(BADMINTON);
-  await pickDay(page, "2030-01-10");
+  await pickDay(page, DAY);
   await page.getByLabel("Starts").fill("20:00");
   await page.getByLabel("Ends").fill("22:00");
   await newPlace(page, { name: "Court One", areaId: PJ, address: "1 Jalan SS2" });
@@ -167,8 +170,8 @@ test("one action creates the draft and publishes it, then opens the activity", a
   expect(calls.venues).toEqual([{ area_id: PJ, name: "Court One", address: "1 Jalan SS2" }]);
   expect(calls.creates).toHaveLength(1);
   expect(calls.creates[0]).toMatchObject({
-    starts_at: "2030-01-10T12:00:00.000Z",
-    ends_at: "2030-01-10T14:00:00.000Z",
+    starts_at: `${DAY}T12:00:00.000Z`,
+    ends_at: `${DAY}T14:00:00.000Z`,
     venue_id: "venue-new",
     visibility: "public",
     level: "intermediate",
@@ -375,6 +378,108 @@ for (const width of [375, 1440]) {
       await openPart(page, "Advanced settings");
       await check();
     });
+
+    test(`tags, a meeting point and a place in another area go along at ${width}px in ${scheme}`, async ({
+      page,
+    }) => {
+      const calls = await mockBackend(page);
+      const CHERAS = "00000000-0000-4000-8000-000000000022";
+      await page.route("**/api/v1/regions", (route) =>
+        route.fulfill({
+          json: { items: [...regions, { ...regions[1], id: CHERAS, code: "chr", name: "Cheras" }] },
+        }),
+      );
+      const searches: string[] = [];
+      await page.route(/\/api\/v1\/venues\?/, (route) => {
+        searches.push(new URL(route.request().url()).search);
+        return route.fulfill({
+          json: [{ id: "venue-far", area_id: CHERAS, name: "Arena Hall", address: "3 Jalan Raja" }],
+        });
+      });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      const shot = async (name: string) => {
+        const folder = process.env.FORM_API_SCREENSHOTS;
+        if (folder)
+          await page.screenshot({
+            path: join(folder, `${width}-${scheme}-${name}.png`),
+            animations: "disabled",
+          });
+      };
+      const check = async () => {
+        await waitForFiniteAnimations(page);
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+      };
+      await page.goto("/create");
+      await fill(page);
+
+      // The home area is Petaling Jaya, yet the search finds a place in Cheras.
+      await placeBox(page).fill("Arena");
+      await page.getByRole("option", { name: /Arena Hall.*Cheras/ }).click();
+      await expect(placeBox(page)).toHaveAccessibleDescription("3 Jalan Raja, Cheras");
+      expect(searches.at(-1)).toBe("?q=Arena");
+      expect(searches.filter((search) => search.includes("area_id"))).toEqual([]);
+      const meeting = page.getByLabel("Meeting point");
+      await meeting.fill("Main entrance, beside the lift");
+      await expect(meeting).toHaveAccessibleDescription(/Only you and confirmed members see it/);
+      await placeBox(page).evaluate((box) => box.scrollIntoView({ block: "start" }));
+      await page.evaluate(() => window.scrollBy(0, -120));
+      await shot("place");
+
+      const part = await openPart(page, "Add tags");
+      const sports = part.getByRole("group", { name: "Sports" });
+      await expect(sports.getByRole("checkbox")).toHaveCount(6);
+      await expect(part.getByRole("checkbox", { name: "Karaoke" })).toHaveCount(0);
+      for (const name of ["Badminton", "Futsal", "Tennis", "Volleyball"])
+        await sports.getByRole("checkbox", { name, exact: true }).check();
+      await part.getByRole("checkbox", { name: "Indoors" }).check();
+      await expect(part.getByText("5 of 5 chosen.")).toBeVisible();
+      await expect(part.getByRole("checkbox", { name: "Basketball" })).toBeDisabled();
+      await part.evaluate((box) => box.scrollIntoView({ block: "center" }));
+      await check();
+      await shot("tags");
+
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      const review = page.getByRole("dialog", { name: "Check before you publish" });
+      await expect(review.getByText("Main entrance, beside the lift")).toBeVisible();
+      await expect(
+        review.getByText("Badminton, Futsal, Tennis, Volleyball, Indoors"),
+      ).toBeVisible();
+      await check();
+      await shot("review");
+
+      // Too many in an hour: the reason, and nothing is lost.
+      await page.route("**/api/v1/activities", (route) =>
+        route.fulfill({ status: 429, json: { error: { code: "RATE_LIMITED", message: "x" } } }),
+      );
+      const publish = review.getByRole("button", { name: "Publish activity" });
+      await publish.click();
+      await expect(review.getByRole("alert").first()).toContainText(
+        "You created too many activities in the last hour.",
+      );
+      await check();
+      await shot("limit");
+      await page.unroute("**/api/v1/activities");
+      await page.route("**/api/v1/activities", (route) => {
+        calls.creates.push(route.request().postDataJSON());
+        return route.fulfill({ status: 201, json: draft });
+      });
+      await publish.click();
+      await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
+      expect(calls.venues).toEqual([]);
+      expect(calls.creates).toHaveLength(1);
+      expect(calls.creates[0]).toMatchObject({
+        venue_id: "venue-far",
+        meeting_point: "Main entrance, beside the lift",
+        tags: ["badminton", "futsal", "tennis", "volleyball", "indoors"],
+      });
+    });
   }
 }
 
@@ -431,11 +536,9 @@ test("a finger picks a saved place, and Today needs no calendar", async ({ brows
   });
   const page = await context.newPage();
   const calls = await mockBackend(page);
-  await page.route("**/api/v1/venues?*", (route) =>
-    route.fulfill({
-      json: [{ id: "venue-mine", area_id: PJ, name: "Court One", address: "1 Jalan SS2" }],
-    }),
-  );
+  await savedPlaces(page, [
+    { id: "venue-mine", area_id: PJ, name: "Court One", address: "1 Jalan SS2" },
+  ]);
   await page.goto("/create");
   await page.getByLabel("Activity name").fill("Friday doubles");
   await page.getByLabel("Category").selectOption(BADMINTON);
@@ -443,7 +546,7 @@ test("a finger picks a saved place, and Today needs no calendar", async ({ brows
   await expect(page.getByRole("radio", { name: "Today" })).toBeChecked();
   await expect(page.getByLabel("Date", { exact: true })).toHaveCount(0);
   // Another day, so that the start is always far enough away.
-  await pickDay(page, "2030-01-10");
+  await pickDay(page, DAY);
   await page.getByLabel("Starts").fill("20:00");
   await page.getByLabel("Ends").fill("22:00");
   await placeBox(page).tap();
@@ -485,7 +588,9 @@ for (const [locale, publish, place] of [
       .getByRole("option", { name: /Petaling Jaya/ })
       .first()
       .click();
+    await page.locator("#create-category_id").selectOption(BADMINTON);
     for (const part of await page.locator("details summary").all()) await part.click();
+    await expect(page.locator("details").getByRole("checkbox")).toHaveCount(8);
     await page.getByRole("button", { name: publish, exact: true }).click();
     await expect(page.getByRole("combobox", { name: place, exact: true })).toHaveAttribute(
       "aria-invalid",

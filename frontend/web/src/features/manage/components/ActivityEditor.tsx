@@ -1,10 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import {
+  activityFormSchema,
   activityTimes,
-  createSchema,
   feeMinorUnits,
-  type CreateValues,
+  type ActivityFormValues,
 } from "../../../lib/schemas";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -16,16 +16,16 @@ import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { toLocalInput } from "../../../lib/time";
 import { useCategories, type Activity } from "../../activities/api";
-import { useVenues } from "../../create/api";
 import { AddressConflict } from "../../create/components/AddressConflict";
 import { AdvancedSettings, IdeaAndPlace, SpotsAndFee } from "../../create/components/CreateFields";
 import { pickVenue } from "../../create/components/PlaceField";
+import { TagField } from "../../create/components/TagField";
 import { toInstant } from "../../create/publish";
 import { VisibilityField, VISIBILITIES } from "../../invites/VisibilityField";
 import { useRegions } from "../../onboarding/api";
 import { ManagementError, useManagement, type ActivityPatch } from "../api";
 
-function valuesFor(activity: Activity): CreateValues {
+function valuesFor(activity: Activity): ActivityFormValues {
   const start = toLocalInput(activity.starts_at);
   return {
     title: activity.title,
@@ -39,6 +39,8 @@ function valuesFor(activity: Activity): CreateValues {
     venue: activity.venue.name,
     address: activity.venue.address ?? "",
     venue_id: activity.venue.id,
+    meeting_point: activity.meeting_point ?? "",
+    tags: activity.tags ?? [],
     min_players: activity.min_players,
     max_players: activity.max_players,
     waitlist: activity.waitlist_capacity,
@@ -54,22 +56,22 @@ export function ActivityEditor({ account, activity }: { account: string; activit
   const { t } = useAppTranslation();
   const [base, setBase] = useState(activity);
   const defaults = valuesFor(base);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const operations = useManagement(account, activity);
-  const form = useForm<CreateValues>({
+  const form = useForm<ActivityFormValues>({
     defaultValues: defaults,
-    resolver: zodResolver(createSchema(() => new Date(), toInstant, defaults)),
+    resolver: zodResolver(activityFormSchema(() => new Date(), toInstant, defaults)),
   });
-  const [area, visibility, place, address] = useWatch({
+  const [area, visibility, place, address, categoryId] = useWatch({
     control: form.control,
-    name: ["area_id", "visibility", "venue", "address"],
+    name: ["area_id", "visibility", "venue", "address", "category_id"],
   });
   const saveButton = useRef<HTMLButtonElement>(null);
   const categories = useCategories();
   const regions = useRegions();
-  const venues = useVenues(account, area);
   const save = useMutation({
-    mutationFn: async (values: CreateValues) => {
+    mutationFn: async (values: ActivityFormValues) => {
       let venue_id = values.venue_id;
       if (!venue_id) {
         const venue = await operations.createVenue({
@@ -90,6 +92,11 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         waitlist_capacity: values.waitlist,
         level: values.level,
         fee_minor_units: feeMinorUnits(values),
+        // An empty text clears it. A free activity has no note: the server drops it with the price.
+        meeting_point: values.meeting_point.trim() || null,
+        payment_note: values.paid
+          ? values.payment_note.trim() || null
+          : (base.payment_note ?? null),
       };
       const patch: ActivityPatch = { version: base.version };
       if (values.visibility && values.visibility !== base.visibility)
@@ -104,12 +111,15 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         "waitlist_capacity",
         "fee_minor_units",
         "level",
+        "meeting_point",
+        "payment_note",
       ] as const) {
-        const before = key === "venue_id" ? base.venue.id : base[key];
+        const before = key === "venue_id" ? base.venue.id : (base[key] ?? null);
         if (body[key] !== before && !(key === "description" && !body.description && !before)) {
           Object.assign(patch, { [key]: body[key] });
         }
       }
+      if (values.tags.join() !== (base.tags ?? []).join()) patch.tags = values.tags;
       const startChanged = values.date !== defaults.date || values.start !== defaults.start;
       if (startChanged || values.end !== defaults.end) {
         const times = activityTimes(values, toInstant);
@@ -198,14 +208,21 @@ export function ActivityEditor({ account, activity }: { account: string; activit
       )}
       <IdeaAndPlace
         form={form}
+        account={account}
         categories={categories.data}
         regions={regions.data}
-        venues={venues.data ?? []}
         today={toLocalInput(new Date()).slice(0, 10)}
         locked={save.isPending}
         categoryLocked={activity.status === "published"}
       />
       <SpotsAndFee form={form} locked={save.isPending} editing />
+      <TagField
+        form={form}
+        category={categories.data.find(({ id }) => id === categoryId)}
+        locked={save.isPending}
+        open={tagsOpen}
+        onOpenChange={setTagsOpen}
+      />
       <AdvancedSettings
         form={form}
         locked={save.isPending}

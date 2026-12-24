@@ -104,6 +104,7 @@ export function useManagement(account: string, activity: Activity) {
       keys.hosted,
       ["activities"],
       ["recommendations"],
+      ["venues"],
     ];
     await Promise.all(
       queries.map((key) => client.invalidateQueries({ queryKey: privateKey(account, ...key) })),

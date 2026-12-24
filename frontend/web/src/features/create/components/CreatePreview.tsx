@@ -1,12 +1,11 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
-import { activityTimes, feeMinorUnits, type CreateValues } from "../../../lib/schemas";
+import { activityTimes, feeMinorUnits, type ActivityFormValues } from "../../../lib/schemas";
 import { ActivityCardFace } from "../../../components/common/ActivityCard";
 import { formatPrice } from "../../../lib/format";
 import { useAppTranslation } from "../../../lib/i18n";
 import { formatDay, formatTime, formatTimeRange } from "../../../lib/time";
-import { isCategoryCode, type Category } from "../../activities/api";
-import { toInstant } from "../publish";
-import { placeLine } from "../publish";
+import { isCategoryCode, useTagCatalogue, type Category } from "../../activities/api";
+import { placeLine, toInstant } from "../publish";
 
 function useCategoryName(category: Category | undefined): string {
   const { t } = useAppTranslation();
@@ -14,7 +13,7 @@ function useCategoryName(category: Category | undefined): string {
   return isCategoryCode(category.code) ? t(`categories:${category.code}`) : category.name;
 }
 
-function usePrice(values: CreateValues): string {
+function usePrice(values: ActivityFormValues): string {
   const { t } = useAppTranslation();
   const sen = feeMinorUnits(values);
   return (sen ? formatPrice(sen, "MYR") : null) ?? t("home:card.free");
@@ -30,7 +29,7 @@ export function CreatePreview({
   category,
   areaName,
 }: {
-  values: CreateValues;
+  values: ActivityFormValues;
   category: Category | undefined;
   areaName: string;
 }) {
@@ -62,7 +61,7 @@ export function CreateSummary({
   category,
   areaName,
 }: {
-  values: CreateValues;
+  values: ActivityFormValues;
   category: Category | undefined;
   areaName: string;
 }) {
@@ -72,8 +71,14 @@ export function CreateSummary({
   const price = usePrice(values);
   const categoryName = useCategoryName(category);
   const note = values.paid ? values.payment_note.trim() : "";
+  const meetingPoint = values.meeting_point.trim();
+  const catalogue = useTagCatalogue(values.tags.length > 0).data;
+  const tags = values.tags
+    .map((code) => catalogue?.find((tag) => tag.code === code)?.labels[locale] ?? code)
+    .join(", ");
   const rows: [string, string][] = [
     [t("activity:create.category"), categoryName],
+    ...(tags ? [[t("activity:create.summary.tags"), tags] as [string, string]] : []),
     [
       t("activity:create.summary.when"),
       times ? formatTimeRange(times.starts_at, times.ends_at, locale) : "",
@@ -82,6 +87,9 @@ export function CreateSummary({
       t("activity:create.summary.where"),
       placeLine(values.venue.trim(), values.address.trim(), areaName),
     ],
+    ...(meetingPoint
+      ? [[t("activity:create.meetingPoint"), meetingPoint] as [string, string]]
+      : []),
     [
       t("activity:create.summary.spots"),
       t("activity:create.summary.spotsValue", {

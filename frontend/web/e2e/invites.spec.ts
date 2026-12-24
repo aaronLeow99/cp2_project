@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
+import { savedPlaces } from "./create-form";
 
 test.use({ timezoneId: "UTC" });
 
@@ -153,7 +154,7 @@ async function stub(page: Page, fixedNow = true) {
       },
     }),
   );
-  await page.route("**/api/v1/venues?*", (route) => route.fulfill({ json: [] }));
+  await savedPlaces(page, []);
   await page.route("**/api/v1/activities/" + slug, (route) => {
     if (account === host)
       return route.fulfill({

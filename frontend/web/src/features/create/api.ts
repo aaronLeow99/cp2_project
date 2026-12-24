@@ -11,6 +11,7 @@ export type SavedVenue = Schemas["VenueCreated"];
 
 export const venueKeys = {
   area: (user: string, area: string) => privateKey(user, "venues", area),
+  search: (user: string, q: string) => privateKey(user, "venues", "search", q),
 };
 
 /**
@@ -46,8 +47,14 @@ function codeOf(error: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
-/** Sends one request and turns any failure into a CreateFailure. */
-async function send<T>(request: () => Promise<Answer<T>>): Promise<T> {
+/**
+ * Sends one request and turns any failure into a CreateFailure. `limited` is what to say when the
+ * account has created too many of these in an hour (429).
+ */
+async function send<T>(
+  request: () => Promise<Answer<T>>,
+  limited: TranslationKey = "activity:create.failed",
+): Promise<T> {
   let answer: Answer<T>;
   try {
     answer = await request();
@@ -58,7 +65,30 @@ async function send<T>(request: () => Promise<Answer<T>>): Promise<T> {
   if (data !== undefined) return data;
   if (response.status >= 500) throw new CreateFailure("activity:create.failed", undefined, true);
   const code = codeOf(error);
+  if (response.status === 429) throw new CreateFailure(limited, code);
   throw new CreateFailure((code && KEYS[code]) || "activity:create.failed", code);
+}
+
+/**
+ * The venues this person can use, in every area: all of them, or those with `q` in the name or the
+ * address. The last answer stays until the next one is there.
+ */
+export function useVenueSearch(user: string, q: string) {
+  return useQuery({
+    queryKey: venueKeys.search(user, q),
+    enabled: Boolean(user),
+    staleTime: 60_000,
+    placeholderData: (previous: Venue[] | undefined, before) =>
+      before?.queryKey[1] === user ? previous : undefined,
+    queryFn: async ({ signal }): Promise<Venue[]> => {
+      const { data } = await api.GET("/api/v1/venues", {
+        params: { query: { q: q || undefined } },
+        signal,
+      });
+      if (!data) throw new AppError("activity:create.venuesFailed");
+      return data;
+    },
+  });
 }
 
 /** Venue suggestions in an area, optionally restricted to the user's own venues. */
@@ -90,14 +120,16 @@ export function createVenue(
 ): Promise<SavedVenue> {
   return browserMutation((headers) => {
     if (canSend && !canSend()) throw new CreateFailure("activity:create.failed");
-    return send(() => api.POST("/api/v1/venues", { headers, body }));
+    return send(() => api.POST("/api/v1/venues", { headers, body }), "activity:create.placesLimit");
   });
 }
 
 export function createDraft(body: Schemas["ActivityCreate"], key: string): Promise<Activity> {
   return browserMutation((headers) =>
-    send(() =>
-      api.POST("/api/v1/activities", { headers: { ...headers, "Idempotency-Key": key }, body }),
+    send(
+      () =>
+        api.POST("/api/v1/activities", { headers: { ...headers, "Idempotency-Key": key }, body }),
+      "activity:create.activitiesLimit",
     ),
   );
 }

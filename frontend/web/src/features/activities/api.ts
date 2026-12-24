@@ -23,6 +23,23 @@ export function useCategories() {
   return useQuery({ queryKey: categoryKeys.all, queryFn: listCategories, staleTime: 3_600_000 });
 }
 
+/** A tag for an activity: the categories it goes with and its name in every language (ADR 0026). */
+export type Tag = Schemas["TagView"];
+
+/** The tag catalogue. Only the forms need it, so it is read once someone opens the tags. */
+export function useTagCatalogue(enabled: boolean) {
+  return useQuery({
+    queryKey: ["activity-tags"],
+    enabled,
+    staleTime: 3_600_000,
+    queryFn: async ({ signal }): Promise<Tag[]> => {
+      const { data } = await api.GET("/api/v1/activity-tags", { signal });
+      if (!data) throw new AppError("activity:create.tagsFailed");
+      return data;
+    },
+  });
+}
+
 /** Resolve a card's area ID using the public region catalogue (INV-20). */
 export function useActivityAreaNames() {
   const { data } = useRegions();

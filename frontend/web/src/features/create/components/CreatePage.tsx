@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createSchema, type CreateValues } from "../../../lib/schemas";
+import { activityFormSchema, type ActivityFormValues } from "../../../lib/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -17,7 +17,7 @@ import { useCategories } from "../../activities/api";
 import type { Profile } from "../../../lib/api";
 import { useRegions } from "../../onboarding/api";
 import { recommendKeys } from "../../recommend/api";
-import { CreateFailure, useVenues, type Venue } from "../api";
+import { CreateFailure, type Venue } from "../api";
 import { isCurrentAccount, privateKey } from "../../auth/session-cache";
 import {
   clearDraft,
@@ -35,6 +35,7 @@ import { AddressConflict } from "./AddressConflict";
 import { AdvancedSettings, IdeaAndPlace, SpotsAndFee } from "./CreateFields";
 import { CreatePreview, CreateSummary } from "./CreatePreview";
 import { pickVenue } from "./PlaceField";
+import { TagField } from "./TagField";
 
 /** A bottom sheet on phones that becomes a centred dialog from 768 px (as the area picker). */
 const PANEL =
@@ -64,20 +65,19 @@ export function CreatePage({
   const [draftId, setDraftId] = useState(() => stored?.draftId ?? crypto.randomUUID());
   const [review, setReview] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const [gearOpen, setGearOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [unresolved, setUnresolved] = useState(false);
   const [ownMinimum, setOwnMinimum] = useState(() => Boolean(stored?.ownMinimum));
 
-  const schema = useMemo(() => createSchema(() => new Date(), toInstant), []);
-  const form = useForm<CreateValues>({
+  const schema = useMemo(() => activityFormSchema(() => new Date(), toInstant), []);
+  const form = useForm<ActivityFormValues>({
     resolver: zodResolver(schema),
     defaultValues: stored?.values ?? EMPTY_VALUES,
   });
-  const values = useWatch({ control: form.control }) as CreateValues;
+  const values = useWatch({ control: form.control }) as ActivityFormValues;
   const locked = Boolean(stored?.server || stored?.request);
-  // The venues of the chosen area; before there is one, those of the home area.
-  const venues = useVenues(user, values.area_id || (profile.home_area_id ?? ""));
 
   const dirty = form.formState.isDirty;
   // Keep the form on the device as the host types (one draft per account).
@@ -259,13 +259,21 @@ export function CreatePage({
         >
           <IdeaAndPlace
             form={form}
+            account={user}
+            homeArea={profile.home_area_id}
             categories={categories.data ?? []}
             regions={regions.data ?? []}
-            venues={venues.data ?? []}
             today={today}
             locked={locked}
           />
           <SpotsAndFee form={form} locked={locked} minimumFollows={!ownMinimum} />
+          <TagField
+            form={form}
+            category={category}
+            locked={locked}
+            open={tagsOpen}
+            onOpenChange={setTagsOpen}
+          />
           <Disclosure
             title={
               values.gear_items?.length
