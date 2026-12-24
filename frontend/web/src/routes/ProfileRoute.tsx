@@ -25,7 +25,6 @@ import { profileKeys } from "../features/profile/keys";
 import { BRAND_NAME } from "../lib/brand";
 import { hanLang } from "../lib/han";
 import { useAppTranslation } from "../lib/i18n";
-import { reloadIfReachable } from "../lib/reload";
 import { formatDate } from "../lib/time";
 
 const loadProfileEditor = () => import("../features/profile/components/EditProfileDialog");
@@ -40,10 +39,13 @@ function ProfileLoading() {
   );
 }
 
-/** Beside the button that opens the editor, while its code and text download. */
+/**
+ * Beside the button that opens the editor, while its code and text download. The editor is a part
+ * of the page, so "Try again" asks for the code again and never loads the whole page.
+ */
 function EditorLoading() {
   return (
-    <Waiting onRetry={() => void reloadIfReachable()}>
+    <Waiting onRetry={() => void loadProfileEditor().catch(() => undefined)}>
       <Skeleton className="h-10 w-40 rounded-full" />
     </Waiting>
   );

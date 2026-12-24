@@ -3,7 +3,7 @@ import { createElement, useEffect, useState, type ComponentType } from "react";
 import { TranslationGate, TranslationLoading } from "../components/common/TranslationGate";
 import { Button } from "../components/ui/button";
 import { useAppTranslation } from "../lib/i18n";
-import { reloadIfReachable } from "../lib/reload";
+import { useReload } from "../lib/reload";
 
 type Download = () => Promise<ComponentType>;
 
@@ -38,7 +38,7 @@ export function page(required: readonly Namespace[], download: Download) {
   count += 1;
   // The key keeps the failure of one page from showing for the next page.
   return (
-    <TranslationGate key={count} required={required} preload={source.load}>
+    <TranslationGate key={count} required={required} preload={source.load} reloadsPage>
       <PageCode source={source} />
     </TranslationGate>
   );
@@ -58,10 +58,12 @@ export function lazyPage(download: Download) {
 /**
  * Shows the page once its code is here. A failed download offers Retry, which downloads the code
  * again. If that fails too, the whole page is loaded again, but only when the server answers;
- * without a connection the message stays (lib/reload.ts). Nothing happens without a press.
+ * without a connection the message stays (lib/reload.ts). Nothing happens without a press, and
+ * nothing happens any more once the person has gone to another page.
  */
 function PageCode({ source, failed = false }: { source: Code; failed?: boolean }) {
   const { t } = useAppTranslation();
+  const reload = useReload();
   const [state, setState] = useState<"loading" | "failed" | "retrying" | "ready">(
     failed ? "failed" : "loading",
   );
@@ -91,7 +93,7 @@ function PageCode({ source, failed = false }: { source: Code; failed?: boolean }
           setState("retrying");
           void source
             .load()
-            .then(() => true, reloadIfReachable)
+            .then(() => true, reload)
             .then((done) => {
               // While the whole page loads again, the button stays busy.
               if (!done) setState("failed");

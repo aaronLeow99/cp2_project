@@ -84,7 +84,7 @@ export const routes: RouteObject[] = [
                   {
                     path: "/",
                     element: (
-                      <TranslationGate required={["home", "explore", "categories"]}>
+                      <TranslationGate required={["home", "explore", "categories"]} reloadsPage>
                         <ForYouRoute />
                       </TranslationGate>
                     ),

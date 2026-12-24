@@ -10,6 +10,7 @@ import { useProductionCsp } from "./production-csp";
  */
 
 const FAILED = "This page could not be loaded.";
+const TEXT_FAILED = "The page language could not be loaded.";
 
 function chunk(source: string) {
   const manifest: Manifest = JSON.parse(
@@ -40,6 +41,22 @@ async function mockBackend(page: Page, signedIn: boolean) {
         : route.fulfill({ status: 401, json: { error: { code: "AUTH_REQUIRED", message: "x" } } });
     if (name === "users/me/settings")
       return route.fulfill({ json: { theme: "light", locale: "en" } });
+    if (name === "users/ada/stats")
+      return route.fulfill({ json: { heatmap: [], categories: [], show_up_rate: null } });
+    if (name === "users/ada")
+      return route.fulfill({
+        json: {
+          username: "ada",
+          display_name: "Ada",
+          bio: null,
+          avatar_url: null,
+          banner_url: null,
+          home_area_name: null,
+          member_since: "2026-02-15T00:00:00Z",
+          relation: "self",
+          profile_visibility: "everyone",
+        },
+      });
     return route.fulfill({ json: { items: [], next_cursor: null, unread_count: 0 } });
   });
   await useProductionCsp(page);
@@ -134,3 +151,84 @@ for (const { name, source, address, signedIn, title } of [
     });
   });
 }
+
+test("a press on Retry never reloads the page the person went to after it", async ({ page }) => {
+  await mockBackend(page, true);
+  await page.route(`**${chunk("src/routes/ExploreRoute.tsx")}`, (route) => route.abort());
+  const documents = countDocuments(page);
+  await page.goto("/explore");
+  await expect(page.getByText(FAILED)).toBeVisible();
+  // The answer whether the server can be reached takes until after the person has left.
+  let answer!: () => void;
+  const slow = new Promise<void>((resolve) => (answer = resolve));
+  let asked = 0;
+  await page.route("http://localhost:4175/explore", async (route) => {
+    asked += 1;
+    await slow;
+    await route.fallback().catch(() => undefined);
+  });
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect.poll(() => asked).toBe(1);
+  await page.getByRole("link", { name: "For You", exact: true }).first().click();
+  const heading = page.getByRole("heading", { name: "For You", level: 1 });
+  await expect(heading).toBeVisible();
+  answer();
+  await page.waitForTimeout(1000);
+  await expect(heading).toBeVisible();
+  expect(documents.count).toBe(1);
+});
+
+for (const { name, address, signedIn, text, title } of [
+  { name: "Home", address: "/", signedIn: true, text: "home", title: "For You" },
+  {
+    name: "the sign-in page",
+    address: "/login",
+    signedIn: false,
+    text: "categories",
+    title: "Sign in to GatherX",
+  },
+]) {
+  test(`the text of ${name}: Retry loads the whole page when the file keeps failing`, async ({
+    page,
+  }) => {
+    await mockBackend(page, signedIn);
+    const documents = countDocuments(page);
+    await page.route(`**${chunk(`../shared/i18n/en/${text}.json`)}`, (route) =>
+      documents.count > 1 ? route.fallback() : route.abort(),
+    );
+    await page.goto(address);
+    await expect(page.getByText(TEXT_FAILED)).toBeVisible();
+    expect(documents.count).toBe(1);
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
+    expect(documents.count).toBe(2);
+  });
+}
+
+test("the text of Edit profile: Retry stays on the page, however often it fails", async ({
+  page,
+}) => {
+  await mockBackend(page, true);
+  const documents = countDocuments(page);
+  let online = false;
+  let asked = 0;
+  await page.route(`**${chunk("../shared/i18n/en/settings.json")}`, (route) => {
+    asked += 1;
+    return online ? route.fallback() : route.abort();
+  });
+  await page.goto("/u/ada");
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await expect(page.getByText(TEXT_FAILED)).toBeVisible();
+  for (const times of [2, 3]) {
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect.poll(() => asked).toBe(times);
+    await expect(page.getByText(TEXT_FAILED)).toBeVisible();
+  }
+  await page.waitForTimeout(500);
+  expect(documents.count).toBe(1);
+  await expect(page.getByRole("heading", { name: "Ada", level: 1 })).toBeVisible();
+  online = true;
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("dialog", { name: "Edit profile" })).toBeVisible();
+  expect(documents.count).toBe(1);
+});

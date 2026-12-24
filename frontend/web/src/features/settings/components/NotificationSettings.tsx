@@ -4,12 +4,21 @@ import { TranslationGate } from "../../../components/common/TranslationGate";
 import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
-import { reloadIfReachable } from "../../../lib/reload";
+import { useReload } from "../../../lib/reload";
 import { ReminderChoices } from "../../rsvp/components/ReminderChoices";
 import { useSaveSettings } from "../api";
 import { SettingsSection, WithSettings } from "./SettingsSection";
 
 const reminderTranslations = ["notifications"] as const;
+
+function RemindersLoading() {
+  const reload = useReload();
+  return (
+    <Waiting onRetry={() => void reload()}>
+      <SkeletonRows />
+    </Waiting>
+  );
+}
 
 /**
  * The email switch covers booking confirmations and user-selected reminders (ADR 0022).
@@ -17,14 +26,7 @@ const reminderTranslations = ["notifications"] as const;
  */
 export function NotificationSettings() {
   return (
-    <TranslationGate
-      required={reminderTranslations}
-      fallback={
-        <Waiting onRetry={() => void reloadIfReachable()}>
-          <SkeletonRows />
-        </Waiting>
-      }
-    >
+    <TranslationGate required={reminderTranslations} fallback={<RemindersLoading />}>
       <NotificationSettingsContent />
     </TranslationGate>
   );

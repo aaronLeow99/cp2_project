@@ -108,7 +108,7 @@ const authLayoutTranslations = ["categories"] as const;
 
 export function AuthLayout() {
   return (
-    <TranslationGate required={authLayoutTranslations}>
+    <TranslationGate required={authLayoutTranslations} reloadsPage>
       <AuthLayoutContent />
     </TranslationGate>
   );
