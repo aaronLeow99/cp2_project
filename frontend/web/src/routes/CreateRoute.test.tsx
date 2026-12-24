@@ -508,6 +508,17 @@ describe("CreateRoute", () => {
     );
   });
 
+  it("says when the tags cannot be loaded, and loads them again on Retry", async () => {
+    backend();
+    server.use(http.get("*/api/v1/activity-tags", () => HttpResponse.error(), { once: true }));
+    renderPage();
+    const user = await fill();
+    await user.click(screen.getByText("Add tags", { selector: "summary" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the tags.");
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("checkbox", { name: "Badminton" })).toBeEnabled();
+  });
+
   it("says why when too many places were added in an hour, and keeps the form", async () => {
     const calls = backend();
     server.use(
