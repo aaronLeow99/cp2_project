@@ -13,6 +13,14 @@ export class NetworkError extends AppError {
   }
 }
 
+/** The session is gone: the signed-in gate sends the app to the sign-in screen. */
+export class SessionRequired extends AppError {
+  constructor() {
+    super("errors:session.required");
+    this.name = "SessionRequired";
+  }
+}
+
 /** Query retry rule: once after a network failure, never after an answer from the server. */
 export function shouldRetry(failureCount: number, error: unknown): boolean {
   return error instanceof NetworkError && failureCount < 1;

@@ -2,9 +2,10 @@
 import { fetchReadiness } from "@gatherx/api-client";
 import { useEffect, useState } from "react";
 
-import { apiUrl } from "../features/auth/session";
+import { apiUrl } from "../l4-features/auth/session";
 import { useAppTranslation } from "../lib/i18n";
-import { AppText, Button, Card, Notice, Screen } from "../ui";
+import { AppText, Button, Card } from "../l1-controls";
+import { Notice, Screen } from "../l2-compositions";
 
 export default function ReadinessScreen() {
   const { t } = useAppTranslation();
