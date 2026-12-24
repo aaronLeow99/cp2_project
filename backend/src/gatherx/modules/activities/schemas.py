@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
+    AfterValidator,
     AwareDatetime,
     BaseModel,
     ConfigDict,
@@ -22,6 +23,21 @@ Longitude = Annotated[float, Field(ge=-180, le=180)]
 Count = Annotated[int, Field(ge=0, le=2_147_483_647, strict=True)]
 Positive = Annotated[int, Field(ge=1, le=2_147_483_647, strict=True)]
 Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+MeetingPoint = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=200),
+    AfterValidator(lambda value: value or None),
+]
+TagCode = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{0,31}$")]
+
+
+def _unique_tags(tags: list[str]) -> list[str]:
+    if len(tags) != len(set(tags)):
+        raise ValueError("Activity tags must be unique")
+    return tags
+
+
+ActivityTags = Annotated[list[TagCode], Field(max_length=5), AfterValidator(_unique_tags)]
 
 
 # The host's level for an activity, and a participant's own level (ADR 0026 decision 4).
@@ -67,6 +83,45 @@ class VenueCreate(BaseModel):
 class VenueSuggestion(VenueCreate):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
+
+
+class VenueCreated(VenueSuggestion):
+    address_conflict: bool = False
+    existing_address: str | None = None
+
+
+class VenueAddressPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    address: NonBlank
+    confirm: dict[UUID, Positive] | None = Field(
+        default=None, description="Map the affected activity IDs from the preview to their versions"
+    )
+
+
+class VenueAffectedActivity(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    title: str
+    starts_at: AwareDatetime
+    version: Positive
+
+
+class VenueAddressResult(BaseModel):
+    venue: VenueSuggestion
+    requires_confirmation: bool
+    affected_activities: list[VenueAffectedActivity]
+
+
+class TagLabels(BaseModel):
+    en: str
+    zh_cn: str = Field(alias="zh-CN")
+    ms: str
+
+
+class TagView(BaseModel):
+    code: str
+    categories: list[str]
+    labels: TagLabels
 
 
 class VenueInput(BaseModel):
@@ -127,6 +182,8 @@ class ActivityCreate(ActivityFields):
     gear_items: list[GearItemInput] = Field(default_factory=list, max_length=MAX_GEAR)
     visibility: Visibility = "public"
     payment_note: str | None = None
+    meeting_point: MeetingPoint | None = None
+    tags: ActivityTags = Field(default_factory=list)
     venue_id: UUID | None = None
     venue: VenueInput | None = None
 
@@ -168,14 +225,18 @@ class ActivityPatch(VersionRequest):
     max_players: Positive | None = None
     waitlist_capacity: Count | None = None
     fee_minor_units: Count | None = None
+    payment_note: str | None = None
+    meeting_point: MeetingPoint | None = None
+    tags: ActivityTags | None = None
     currency: Currency | None = None
     level: ActivityLevel | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:
         fields = self.model_fields_set - {"version"}
-        if not fields or any(getattr(self, field) is None for field in fields):
-            raise ValueError("Supply at least one update with a non-null value")
+        non_nullable = fields - {"meeting_point", "payment_note"}
+        if not fields or any(getattr(self, field) is None for field in non_nullable):
+            raise ValueError("Supply at least one valid update")
         return self
 
 
@@ -263,6 +324,8 @@ class ActivityViewer(BaseModel):
 
 
 class ActivityView(ActivityFields):
+    meeting_point: str | None = None
+    tags: list[str] = Field(default_factory=list)
     visibility: Visibility
     payment_note: str | None
     id: UUID

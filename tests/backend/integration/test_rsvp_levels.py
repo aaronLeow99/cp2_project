@@ -75,7 +75,7 @@ class World:
     ) -> dict[str, Any]:
         """A published activity hosted by HOST, in its own time slot (INV-03)."""
         self.slots += 1
-        starts = datetime(2041, 3, 1, 2, tzinfo=UTC) + timedelta(hours=3 * self.slots)
+        starts = datetime.now(UTC).replace(microsecond=0) + timedelta(days=68, hours=3 * self.slots)
         created = self.client.post(
             f"{ROOT}/activities",
             headers=self.headers(HOST),
@@ -467,6 +467,7 @@ _READ = {
 # is checked like a read, as its caller. Writes that answer with no such data (an invite, the
 # reminders, attendance, a vote) are not listed: the route check shows that they carry none.
 _WRITTEN = {
+    ("PATCH", "/api/v1/venues/{venue_id}/address"),
     ("POST", "/api/v1/activities"),
     ("PATCH", "/api/v1/activities/{activity_id}"),
     ("POST", "/api/v1/activities/{activity_id}/publish"),
@@ -1053,8 +1054,15 @@ def test_inv29_levels_reach_only_the_member_and_the_host(
     assert said.status_code == 201, said.text
     extra = _writes(world, monkeypatch)
     world.detail(CAI, activity)  # her last level now comes from the change in `extra`
+    venue = world.detail(HOST, activity)["venue"]
+    address_preview = world.client.patch(
+        f"{ROOT}/venues/{venue['id']}/address",
+        headers=world.headers(HOST),
+        json={"address": "Address change review"},
+    )
+    assert address_preview.status_code == 200 and address_preview.json()["requires_confirmation"]
     # Recommendations: these two activities near home, in a pinned category, and no others.
-    area = world.detail(HOST, activity)["venue"]["area_id"]
+    area = venue["area_id"]
     with Session(get_engine()) as session, session.begin():
         session.execute(
             text("UPDATE users SET home_area_id = :area WHERE id = ANY(:users)"),

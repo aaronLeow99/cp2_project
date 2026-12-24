@@ -99,6 +99,12 @@ Every item below is **Approved, not built** until its PR merges.
   has too few games to move ratings.
 - A web admin area: the owner is the only operator and already has the server.
 
+### 2026-12-24 amendment to decision 3
+
+Activities may carry up to five distinct codes from a curated tag catalogue. Each tag applies to
+one or more of the existing categories. Tags are optional search labels and never create new
+categories or a hierarchy. They carry no skill level and do not collect sensitive traits.
+
 ## Consequences
 
 - Research: RQ1 runs on the twelve categories and RQ3 on three levels (plus All levels). Each gets a
