@@ -1,6 +1,7 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
@@ -33,6 +34,10 @@ from gatherx.modules.users.schemas import (
     SettingsPatch,
     Theme,
 )
+
+# D-39: one change every 30 days; the old name leads to the profile for 90 days.
+USERNAME_CHANGE_INTERVAL = timedelta(days=30)
+USERNAME_REDIRECT = timedelta(days=90)
 
 
 class InvalidInterests(ApiError):
@@ -79,6 +84,12 @@ class UsernameAlreadySet(ApiError):
     message = "The username is already set"
 
 
+class UsernameChangeTooSoon(ApiError):
+    status = 409
+    code = "USERNAME_CHANGE_TOO_SOON"
+    message = "A username can change once every 30 days"
+
+
 class InvalidBrowseRegion(ApiError):
     status = 422
     code = "VALIDATION_FAILED"
@@ -89,6 +100,12 @@ class InvalidHomeArea(ApiError):
     status = 422
     code = "VALIDATION_FAILED"
     message = "Choose an area from the region list"
+
+
+class InvalidProfileLocation(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Choose a location from the region list"
 
 
 class DeviceNotFound(ApiError):
@@ -186,13 +203,19 @@ def lock_research_consents(session: Session, user_ids: Sequence[UUID]) -> set[UU
 
 
 def read_credentials(
-    session: Session, email: str | None = None, *, username: str | None = None
+    session: Session,
+    email: str | None = None,
+    *,
+    username: str | None = None,
+    user_id: UUID | None = None,
 ) -> AccountCredentials | None:
-    """Look an account up by email, or by username for sign-in (T-W1.06)."""
+    """Look an account up by email, by username for sign-in (T-W1.06), or by id."""
     if email is not None:
         user = repository.get_user_by_email(session, email)
     elif username is not None:
         user = repository.get_user_by_username(session, username)
+    elif user_id is not None:
+        user = repository.get_user(session, user_id)
     else:
         return None
     if user is None:
@@ -261,8 +284,15 @@ def disable_account(session: Session, user_id: UUID, now: datetime) -> bool:
     user.account_status = "disabled"
     user.legacy_access_revoked = True
     user.updated_at = now
-    repository.revoke_all_devices(session, user_id, now)
+    repository.revoke_devices(session, user_id, now)
     return True
+
+
+def revoke_other_devices(
+    session: Session, user_id: UUID, now: datetime, *, keep: UUID | None
+) -> None:
+    """Stop push on every device of the account but `keep`, in the caller's transaction."""
+    repository.revoke_devices(session, user_id, now, keep=keep)
 
 
 def allows_session_issue(session: Session, user_id: UUID, password_hash: str) -> bool:
@@ -341,6 +371,7 @@ class ProfileSubject:
     display_name: str
     bio: str | None
     home_area_id: UUID | None
+    location_id: UUID | None
     created_at: datetime
     visibility: ProfileVisibility
     avatar_media_id: UUID | None
@@ -348,8 +379,14 @@ class ProfileSubject:
 
 
 def find_profile_subject(session: Session, username: str) -> ProfileSubject | None:
-    """An active account by its (lowercase) username; deactivated and unknown names give None."""
-    return _profile_subject(session, repository.get_user_by_username(session, username))
+    """An active account by its (lowercase) username, or by a name it gave up in the last 90 days
+    (D-39). Deactivated and unknown names give None."""
+    user = repository.get_user_by_username(session, username)
+    if user is None:
+        user = repository.get_user_by_former_username(
+            session, username, datetime.now(UTC) - USERNAME_REDIRECT
+        )
+    return _profile_subject(session, user)
 
 
 def find_profile_subject_by_id(session: Session, user_id: UUID) -> ProfileSubject | None:
@@ -365,6 +402,7 @@ def _profile_subject(session: Session, user: User | None) -> ProfileSubject | No
         display_name=user.display_name,
         bio=user.bio,
         home_area_id=user.home_area_id,
+        location_id=user.profile_location_id,
         created_at=user.created_at,
         visibility=profile_visibilities(session, {user.id})[user.id],
         avatar_media_id=user.avatar_media_id,
@@ -385,15 +423,25 @@ def set_profile_media(
     return old
 
 
+def _username_changeable_at(user: User, now: datetime) -> datetime | None:
+    """When the username may change again, or None when it may change now."""
+    if user.username_changed_at is None:
+        return None
+    changeable_at = user.username_changed_at + USERNAME_CHANGE_INTERVAL
+    return changeable_at if changeable_at > now else None
+
+
 def _profile(session: Session, user: User) -> Profile:
     return Profile(
         id=user.id,
         email=user.email,
         email_verified=user.email_verified_at is not None,
         username=user.username,
+        username_changeable_at=_username_changeable_at(user, datetime.now(UTC)),
         display_name=user.display_name,
         bio=user.bio,
         home_area_id=user.home_area_id,
+        profile_location_id=user.profile_location_id,
         interests=[
             Interest.model_validate(row) for row in repository.read_interests(session, user.id)
         ],
@@ -409,42 +457,79 @@ def get_profile(session: Session, user_id: UUID) -> Profile:
         return _profile(session, _active_user(session, user_id))
 
 
-def patch_profile(session: Session, user_id: UUID, patch: ProfilePatch) -> Profile:
-    fields = patch.model_fields_set
-    if patch.username in RESERVED_USERNAMES:
-        raise UsernameTaken
+@contextmanager
+def _username_conflicts() -> Iterator[None]:
+    """Two accounts asking for one name: the unique key decides."""
     try:
-        with session.begin():
-            user = _active_user(session, user_id, lock=True)
-            if patch.display_name is not None:
-                user.display_name = patch.display_name
-            if patch.username is not None and patch.username != user.username:
-                if user.username is not None:
-                    raise UsernameAlreadySet
-                if repository.username_in_history(session, patch.username):
-                    raise UsernameTaken
-                user.username = patch.username
-            if "bio" in fields:
-                user.bio = patch.bio or None
-            if "home_area_id" in fields:
-                if patch.home_area_id is not None and not regions.is_area(
-                    session, patch.home_area_id
-                ):
-                    raise InvalidHomeArea
-                user.home_area_id = patch.home_area_id
-            if "home_point" in fields:
-                repository.write_location(session, user_id, patch.home_point)
-            if fields:
-                user.updated_at = datetime.now(UTC)
-            session.flush()
-            return _profile(session, user)
+        yield
     except IntegrityError as exc:
-        # Two users onboarding with the same name: the unique key decides.
         if isinstance(exc.orig, UniqueViolation) and (
             exc.orig.diag.constraint_name == "users_username_key"
         ):
             raise UsernameTaken from exc
         raise
+
+
+def _claim_username(session: Session, user: User, name: str) -> None:
+    """Take a name that no other account has or ever had."""
+    repository.lock_usernames(session, {name, user.username or name})
+    if repository.former_username_owner(session, name) not in (None, user.id):
+        raise UsernameTaken
+    user.username = name
+
+
+def patch_profile(session: Session, user_id: UUID, patch: ProfilePatch) -> Profile:
+    fields = patch.model_fields_set
+    if patch.username in RESERVED_USERNAMES:
+        raise UsernameTaken
+    with _username_conflicts(), session.begin():
+        user = _active_user(session, user_id, lock=True)
+        if patch.display_name is not None:
+            user.display_name = patch.display_name
+        if patch.username is not None and patch.username != user.username:
+            if user.username is not None:
+                raise UsernameAlreadySet
+            _claim_username(session, user, patch.username)
+        if "bio" in fields:
+            user.bio = patch.bio or None
+        if "home_area_id" in fields:
+            if patch.home_area_id is not None and not regions.is_area(session, patch.home_area_id):
+                raise InvalidHomeArea
+            user.home_area_id = patch.home_area_id
+        if "profile_location_id" in fields:
+            location = patch.profile_location_id
+            if location is not None and regions.region_name(session, location) is None:
+                raise InvalidProfileLocation
+            user.profile_location_id = location
+        if "home_point" in fields:
+            repository.write_location(session, user_id, patch.home_point)
+        if fields:
+            user.updated_at = datetime.now(UTC)
+        session.flush()
+        return _profile(session, user)
+
+
+def change_username(session: Session, user_id: UUID, name: str) -> Profile:
+    """Move the account to a new username, once every 30 days (D-39).
+
+    The old name is never given to anyone else. Its owner may take it back at a later change.
+    """
+    with _username_conflicts(), session.begin():
+        user = _active_user(session, user_id, lock=True)
+        old, now = user.username, datetime.now(UTC)
+        if name != old:
+            # The first name, chosen at onboarding, is not a change.
+            if old is not None and _username_changeable_at(user, now) is not None:
+                raise UsernameChangeTooSoon
+            if name in RESERVED_USERNAMES:
+                raise UsernameTaken
+            _claim_username(session, user, name)
+            if old is not None:
+                repository.record_username_change(session, user.id, old, name, now)
+                user.username_changed_at = now
+            user.updated_at = now
+            session.flush()
+        return _profile(session, user)
 
 
 def reminder_defaults(session: Session, user_id: UUID) -> list[int]:

@@ -26,7 +26,7 @@ from gatherx.modules.checkin.models import AttendanceLabel
 from gatherx.modules.media.storage import LocalStorage
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
-from gatherx.modules.users.models import User, UserSettings
+from gatherx.modules.users.models import User, UsernameHistory, UserSettings
 from gatherx.modules.users.schemas import ProfileMediaKind
 from gatherx.worker.dispatch import drain_outbox
 
@@ -64,14 +64,16 @@ class World:
         visibility: str | None = None,
         status: str = "active",
         area: str | None = None,
+        location: str | None = None,
     ) -> tuple[UUID, str]:
         user_id = uuid4()
         username = f"u{user_id.hex[:12]}"
         with Session(get_engine()) as session, session.begin():
-            area_id = (
-                session.scalars(select(Region.id).where(Region.code == area)).one()
-                if area
+            area_id, location_id = (
+                session.scalars(select(Region.id).where(Region.code == code)).one()
+                if code
                 else None
+                for code in (area, location)
             )
             session.add(
                 User(
@@ -84,6 +86,7 @@ class World:
                     account_status=status,
                     email_verified_at=datetime.now(UTC),
                     home_area_id=area_id,
+                    profile_location_id=location_id,
                 )
             )
             session.flush()
@@ -91,6 +94,19 @@ class World:
                 session.add(UserSettings(user_id=user_id, profile_visibility=visibility))
         self.users.append(user_id)
         return user_id, username
+
+    def gave_up(self, user_id: UUID, *, days_ago: float) -> str:
+        """A username this account changed away from."""
+        old = f"o{uuid4().hex[:12]}"
+        with Session(get_engine()) as session, session.begin():
+            session.add(
+                UsernameHistory(
+                    old_username=old,
+                    user_id=user_id,
+                    changed_at=datetime.now(UTC) - timedelta(days=days_ago),
+                )
+            )
+        return old
 
     def activity(
         self,
@@ -284,17 +300,30 @@ def test_each_visibility_opens_for_the_viewers_it_allows(
         assert status == 404
         assert _without_request_id(body) == HIDDEN
 
+    # D-39: for 90 days a former username answers the same, with the current one in the header.
+    old = world.gave_up(owner, days_ago=89.99)
+    old_status, old_body = world.get(f"/users/{old.upper()}{endpoint}", viewer)
+    assert old_status == status
+    assert old_body == body if status == 200 else _without_request_id(old_body) == HIDDEN
+
 
 def test_a_hidden_unknown_and_deactivated_profile_answer_the_same(world: World) -> None:
     hidden, hidden_name = world.user(visibility="private")
-    _, gone_name = world.user(status="deactivated")
+    gone, gone_name = world.user(status="deactivated")
+    renamed, _ = world.user()
     stranger, _ = world.user()
-    answers = []
-    for name in (hidden_name, gone_name, "nobody_here"):
+    names = (
+        hidden_name,
+        gone_name,
+        "nobody_here",
+        world.gave_up(hidden, days_ago=1),
+        world.gave_up(gone, days_ago=1),
+        world.gave_up(renamed, days_ago=90),
+    )
+    for name in names:
         for path in ("", "/stats", "/history"):
             status, body = world.get(f"/users/{name}{path}", stranger)
-            answers.append((status, _without_request_id(body)))
-    assert answers == [(404, HIDDEN)] * 9
+            assert (status, _without_request_id(body)) == (404, HIDDEN), (name, path)
 
 
 def test_the_badge_list_is_gone(world: World) -> None:
@@ -331,9 +360,38 @@ def test_the_header_shows_public_fields_and_the_owner_alone_sees_the_setting(
             "banner_url",
             "member_since",
             "home_area_name",
+            "location_name",
             "relation",
             "profile_visibility",
         }
+
+
+def test_inv16_the_location_is_a_region_name_for_those_who_may_open_the_profile(
+    world: World,
+) -> None:
+    """ADR 0027: optional, separate from the home area, and never coordinates."""
+    area, area_name = world.user(area="my-kl-city-centre", location="my-sgr-petaling-jaya")
+    _, state_name = world.user(location="my-jhr")
+    _, unset_name = world.user(area="my-kl-city-centre")
+    _, hidden_name = world.user(visibility="private", location="my-jhr")
+
+    locations = {
+        name: world.get(f"/users/{name}")[1]["location_name"]
+        for name in (area_name, state_name, unset_name)
+    }
+    assert locations == {area_name: "Petaling Jaya", state_name: "Johor", unset_name: None}
+    status, body = world.get(f"/users/{hidden_name}")
+    assert (status, _without_request_id(body)) == (404, HIDDEN)
+
+    with Session(get_engine()) as session:
+        point = session.scalars(
+            select(Region.centroid).where(Region.code == "my-sgr-petaling-jaya")
+        ).one()
+    assert point is not None  # the region has coordinates; the profile must not carry them
+    for viewer in (area, None):
+        answer = str(world.get(f"/users/{area_name}", viewer)[1]).lower()
+        assert not any(word in answer for word in ("latitude", "longitude", "centroid", "point"))
+        assert point.lower() not in answer
 
 
 def test_members_means_sharing_an_activity_past_or_upcoming_and_a_waitlist_is_not_sharing(

@@ -18,6 +18,7 @@ from gatherx.modules.users.schemas import (
     ProfilePatch,
     Settings,
     SettingsPatch,
+    UsernameChange,
 )
 
 router = APIRouter(
@@ -55,6 +56,15 @@ def get_profile(response: Response, session: SessionDep, user_id: CurrentUserId)
 @router.patch("/users/me", responses={409: {"model": ErrorEnvelope}})
 def patch_profile(patch: ProfilePatch, session: SessionDep, user_id: CurrentUserId) -> Profile:
     return service.patch_profile(session, user_id, patch)
+
+
+@router.put("/users/me/username", responses={409: {"model": ErrorEnvelope}})
+def change_username(data: UsernameChange, session: SessionDep, user_id: CurrentUserId) -> Profile:
+    """Change the username, once every 30 days (`USERNAME_CHANGE_TOO_SOON`).
+
+    The old name leads to the profile for 90 days and is never given to anyone else.
+    """
+    return service.change_username(session, user_id, data.username)
 
 
 @router.get("/users/me/settings")

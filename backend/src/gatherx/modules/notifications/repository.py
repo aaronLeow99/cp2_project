@@ -17,7 +17,7 @@ def add(
     *,
     user_id: UUID,
     activity_id: UUID,
-    rsvp_id: UUID,
+    rsvp_id: UUID | None,
     kind: str,
     channel: str,
     key: str,

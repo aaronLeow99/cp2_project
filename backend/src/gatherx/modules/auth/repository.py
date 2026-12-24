@@ -117,12 +117,13 @@ def consume_email_token(
     )
 
 
-def revoke_user_sessions(session: Session, user_id: UUID, now: datetime) -> set[UUID]:
-    return set(
-        session.scalars(
-            update(RefreshToken)
-            .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
-            .values(revoked_at=now)
-            .returning(RefreshToken.family_id)
-        )
+def revoke_user_sessions(
+    session: Session, user_id: UUID, now: datetime, *, keep: UUID | None = None
+) -> set[UUID]:
+    """End the user's logins, except the family `keep`, and return the families that ended."""
+    query = update(RefreshToken).where(
+        RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None)
     )
+    if keep is not None:
+        query = query.where(RefreshToken.family_id != keep)
+    return set(session.scalars(query.values(revoked_at=now).returning(RefreshToken.family_id)))
