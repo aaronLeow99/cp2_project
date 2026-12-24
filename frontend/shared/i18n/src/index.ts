@@ -115,7 +115,10 @@ export const resources: Record<Locale, Resources> = {
 };
 
 /** Keys awaiting human review, as `namespace:dotted.key`, per locale. */
-export const review: Partial<Record<Locale, string[]>> = { ms: reviewList.ms };
+export const review: Partial<Record<Locale, string[]>> = {
+  ms: reviewList.ms,
+  "zh-CN": reviewList["zh-CN"],
+};
 
 type Tree = { [key: string]: string | Tree };
 

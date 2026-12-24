@@ -1012,7 +1012,9 @@ describe("ActivityRoute actions (T-W3.02)", () => {
       await user.click(await screen.findByRole("button", { name: "Join activity" }));
       const box = await dialog();
       expect(within(box).getByRole("heading", { name: "Your level" })).toBeInTheDocument();
-      expect(within(box).getByText("This activity: Intermediate")).toBeInTheDocument();
+      expect(within(box).getByText("This activity:")).toHaveTextContent(
+        "This activity: Intermediate",
+      );
       expect(within(box).getByRole("radio", { name: "Beginner" })).toBeChecked();
       // A different level is noted, never blocking.
       expect(

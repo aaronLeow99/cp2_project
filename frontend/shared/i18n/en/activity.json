@@ -108,7 +108,7 @@
     "joinTitle": "Your level",
     "changeTitle": "Change your level",
     "body": "Only you and the host see it.",
-    "activity": "This activity: {{level}}",
+    "activity": "This activity:",
     "mismatch": "The host set this activity to {{level}}. A different level is fine: you can still take part.",
     "choose": "Choose your level to continue.",
     "save": "Save level",

@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { LevelBadge } from "../../../components/common/LevelBadge";
 import { Button } from "../../../components/ui/button";
 import {
   Dialog,
@@ -20,8 +21,7 @@ import {
 export type LevelDialogMode = "join" | "waitlist" | "change";
 
 /**
- * LevelPicker (ui-spec 7.2, ADR 0026 decision 4), in the current look until U1: the participant's
- * own level, asked before joining or entering the waitlist where the category asks for one, and
+ * LevelPicker (ui-spec 7.2, ADR 0026 decision 4): the participant's own level, asked before joining or entering the waitlist where the category asks for one, and
  * changeable until the start. Pre-filled with their last level in the category. A level that
  * differs from the activity's shows a note and never blocks the confirm button. Only the
  * participant and the host see it.
@@ -123,8 +123,8 @@ function LevelForm({
         </DialogTitle>
         <DialogDescription>{t("activity:levelPicker.body")}</DialogDescription>
       </DialogHeader>
-      <p className="text-sm font-medium">
-        {t("activity:levelPicker.activity", { level: t(`common:levels.${activityLevel}`) })}
+      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+        {t("activity:levelPicker.activity")} <LevelBadge level={activityLevel} />
       </p>
       <fieldset className="min-w-0" aria-describedby={tried && !level ? `${id}-error` : undefined}>
         <legend className="mb-2 text-sm font-semibold">
@@ -144,7 +144,7 @@ function LevelForm({
                 onChange={() => setLevel(choice)}
                 className="size-4 shrink-0 accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               />
-              <span className="text-sm font-semibold">{t(`common:levels.${choice}`)}</span>
+              <LevelBadge level={choice} />
             </label>
           ))}
         </div>

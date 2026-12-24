@@ -174,7 +174,7 @@ function RadarDrawing({
       {shape && (
         <polygon
           points={polygon((index) => axes[index].count / max)}
-          className="fill-text/25 stroke-text stroke-2"
+          className="fill-violet/20 stroke-teal stroke-2"
         />
       )}
       {axes.map(({ id, icon, name, count }, index) => {
@@ -183,7 +183,7 @@ function RadarDrawing({
           const end = point(index, 1 + 28 / radius);
           return (
             <g key={id}>
-              {shape && <circle cx={dot.x} cy={dot.y} r="3" className="fill-text" />}
+              {shape && <circle cx={dot.x} cy={dot.y} r="3" className="fill-teal" />}
               {createElement(categoryIcon(icon), {
                 x: end.x - 14,
                 y: end.y - 14,
@@ -199,7 +199,7 @@ function RadarDrawing({
         const shift = end.sin > 0.2 ? 10 : end.sin < -0.2 ? -2 : 4;
         return (
           <g key={id}>
-            {shape && <circle cx={dot.x} cy={dot.y} r="3" className="fill-text" />}
+            {shape && <circle cx={dot.x} cy={dot.y} r="3" className="fill-teal" />}
             <text
               x={end.x}
               y={end.y + shift}

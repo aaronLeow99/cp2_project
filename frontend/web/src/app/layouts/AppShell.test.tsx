@@ -57,6 +57,7 @@ function renderShell(
             children: [
               { path: "/", element: <h1>Feed</h1> },
               { path: "/explore", element: <h1>Explore page</h1> },
+              { path: "/create", element: <h1>Create page</h1> },
               { path: "/settings/:section?", element: <h1>Settings page</h1> },
             ],
           },
@@ -157,6 +158,34 @@ describe("AppShell", () => {
     );
     expect(within(side).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/u/ada");
     expect(within(side).getByRole("link", { name: "History" })).toHaveAttribute("href", "/history");
+  });
+
+  it("offers Create activity under the sidebar, not among its destinations", async () => {
+    renderShell();
+    const { bar, side } = await navigations();
+    const create = screen.getByRole("link", { name: "Create activity" });
+    expect(create).toHaveAttribute("href", "/create");
+    expect(create).toHaveClass("xl:border", "xl:aurora-edge");
+    expect(side).not.toContainElement(create);
+    expect(bar).not.toContainElement(create);
+  });
+
+  it("moves the selection line to the open page and hides it on a page without an item", async () => {
+    renderShell();
+    const user = userEvent.setup();
+    const { side } = await navigations();
+    const line = side.querySelector<HTMLElement>("[data-selection-line]")!;
+    expect(line).not.toHaveClass("opacity-0");
+    expect(line.style.transform).toBe("translateY(0rem)");
+    await user.click(within(side).getByRole("link", { name: "Settings" }));
+    await screen.findByRole("heading", { name: "Settings page" });
+    // The eighth row.
+    expect(line.style.transform).toBe("translateY(22.75rem)");
+    await user.click(screen.getByRole("link", { name: "Create activity" }));
+    await screen.findByRole("heading", { name: "Create page" });
+    // It fades where it was instead of sliding to a wrong row.
+    expect(line).toHaveClass("opacity-0");
+    expect(line.style.transform).toBe("translateY(22.75rem)");
   });
 
   it("puts five items in the phone bar with Create in the middle", async () => {

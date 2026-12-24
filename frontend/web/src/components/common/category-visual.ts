@@ -1,47 +1,43 @@
 import {
-  Dices,
-  Dumbbell,
-  Gamepad2,
-  GraduationCap,
-  HandHeart,
-  Landmark,
-  Mountain,
-  Music,
-  Palette,
-  Shapes,
-  Trophy,
-  Users,
-  Utensils,
-  type LucideIcon,
-} from "lucide-react";
+  BuildingArchIcon,
+  DiceIcon,
+  DumbbellIcon,
+  GamepadIcon,
+  GraduationCapIcon,
+  HandHeartIcon,
+  MountainIcon,
+  MusicNotesIcon,
+  PaletteIcon,
+  ShapesIcon,
+  TrophyIcon,
+  UsersIcon,
+  UtensilsIcon,
+  type DuotoneIcon,
+} from "../icons/coolicons";
 
-/**
- * Category icons and the cover tint. `icon` comes from GET /categories (ui-spec 7.3 names the
- * coolicons set). Until those icons are added (U1), each key shows its nearest lucide icon.
- */
-
-const ICONS: Record<string, LucideIcon> = {
-  trophy: Trophy,
-  dice: Dices,
-  gamepad: Gamepad2,
-  mountain: Mountain,
-  dumbbell: Dumbbell,
-  "music-notes": Music,
-  palette: Palette,
-  utensils: Utensils,
-  "graduation-cap": GraduationCap,
-  users: Users,
-  "hand-heart": HandHeart,
-  "building-arch": Landmark,
+/** Category icons by the `icon` key of GET /categories (ui-spec 7.3). */
+const ICONS: Record<string, DuotoneIcon> = {
+  trophy: TrophyIcon,
+  dice: DiceIcon,
+  gamepad: GamepadIcon,
+  mountain: MountainIcon,
+  dumbbell: DumbbellIcon,
+  "music-notes": MusicNotesIcon,
+  palette: PaletteIcon,
+  utensils: UtensilsIcon,
+  "graduation-cap": GraduationCapIcon,
+  users: UsersIcon,
+  "hand-heart": HandHeartIcon,
+  "building-arch": BuildingArchIcon,
 };
 
-/** The lucide icon for a category's icon key; a neutral shape for unknown keys. */
-export function categoryIcon(key: string | undefined): LucideIcon {
-  return (key && ICONS[key]) || Shapes;
+/** The icon for a category's icon key; a neutral shape for unknown keys. */
+export function categoryIcon(key: string | undefined): DuotoneIcon {
+  return (key && ICONS[key]) || ShapesIcon;
 }
 
 /**
- * One neutral cover until the activity photo banner (ui-spec 7.2); the icon and name identify the
- * category. A whole class name, so Tailwind sees it.
+ * The neutral cover of the public share page, which has no activity id or level for the generated
+ * placeholder (ui-spec 7.2). A whole class name, so Tailwind sees it.
  */
 export const COVER_CLASSES = "bg-cover-slate text-cover-slate-fg";

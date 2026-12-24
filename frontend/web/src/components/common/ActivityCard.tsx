@@ -1,26 +1,112 @@
 import { isCategoryCode, matchLocale } from "@gatherx/i18n/metadata";
-import { createElement } from "react";
+import { createElement, useMemo } from "react";
 import { Link } from "react-router";
 import type { Schemas } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { formatPrice } from "../../lib/format";
 import { useAppTranslation } from "../../lib/i18n";
+import { lightCard } from "../../lib/pointer-light";
+import { starDust } from "../../lib/stars";
 import { formatDay, formatTime } from "../../lib/time";
 import { Skeleton } from "../ui/skeleton";
-import { COVER_CLASSES, categoryIcon } from "./category-visual";
+import { ActivityPlaceholder } from "./ActivityPlaceholder";
+import { categoryIcon } from "./category-visual";
+import { LEVELS } from "./level-visual";
+import { LevelBadge } from "./LevelBadge";
 
 type Activity = Schemas["ActivityView"];
 type Category = Schemas["CategoryView"];
 
+/** 220 px cards or wider; two columns on a phone (ui-spec 3.9). */
+export const CARD_GRID =
+  "grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] sm:gap-5";
+
 /**
- * ActivityCard (web_architecture section 10, layout sample For You). A 16:10 cover in the
- * category's tint with the category icon and name (D-14: the tint never identifies a category
- * alone), the price, seats and start time; title, day and area below. The whole card is one link to
- * /a/:slug; its accessible name is its visible text, in reading order (WCAG 2.5.3). `onOpen` runs
- * when the link is activated (For You records the click). `state` is the link's history state
- * (where the page was opened from, for join attribution). `tag` marks an activity the viewer hosts
- * or has joined (Explore). The activity's level is text in the info area until U1 brings the gold
- * LevelBadge (ui-spec 7.2).
+ * The card's look, shared by the real card and the Create preview (ui-spec 7.2): a 16:9 picture with
+ * a 2 px line in the level gold, then the info area with star dust in the same gold. The parts are
+ * blocks, not spans, so the link's name keeps a space between them.
+ */
+export function ActivityCardFace({
+  seed,
+  level,
+  icon,
+  category,
+  when,
+  title,
+  place,
+  seats,
+  tag,
+}: {
+  /** The activity id: its star cluster and dust are drawn from it. */
+  seed: string;
+  level: Activity["level"];
+  icon: string | undefined;
+  category: string;
+  when: string;
+  title: string;
+  /** Area and price. */
+  place: string;
+  seats: string;
+  tag?: string;
+}) {
+  const dust = useMemo(() => starDust(seed), [seed]);
+  return (
+    <div
+      className={cn(
+        "relative flex h-full flex-col overflow-hidden rounded-[calc(var(--radius-lg)-1px)] bg-surface text-left",
+        LEVELS[level].scope,
+      )}
+    >
+      <div className="relative aspect-video shrink-0 border-b-2 border-(--level)">
+        <ActivityPlaceholder seed={seed} icon={icon} />
+        {tag && (
+          <div className="absolute top-2 right-2 rounded-full border border-border bg-surface px-2.5 py-0.5 text-2xs font-semibold text-text">
+            {tag}
+          </div>
+        )}
+      </div>
+      <div className="relative flex flex-1 flex-col gap-2 p-3 sm:p-4">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          fill="none"
+          strokeLinecap="round"
+          className="pointer-events-none absolute inset-0 size-full overflow-visible stroke-(--level)"
+          strokeOpacity={0.06}
+        >
+          <path d={dust.fine} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+          <path d={dust.coarse} strokeWidth={3} vectorEffect="non-scaling-stroke" />
+        </svg>
+        <div className="relative flex items-center gap-2 text-2xs font-semibold text-text-muted">
+          {createElement(categoryIcon(icon), {
+            "aria-hidden": true,
+            className: "size-5 shrink-0",
+          })}
+          <div className="min-w-0 wrap-break-word">{category}</div>
+        </div>
+        <div className="relative flex flex-col gap-1">
+          <div className="text-xs text-text-muted tabular-nums">{when}</div>
+          <h3 className="line-clamp-2 text-base leading-snug font-semibold wrap-break-word text-text sm:text-lg">
+            {title}
+          </h3>
+          <div className="text-xs wrap-break-word text-text-muted tabular-nums">{place}</div>
+        </div>
+        <div className="relative mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-1">
+          <LevelBadge level={level} />
+          <div className="text-xs font-semibold text-text tabular-nums">{seats}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * ActivityCard (ui-spec 7.2). The whole card is one link to /a/:slug; its accessible name is its
+ * visible text, in reading order (WCAG 2.5.3). `onOpen` runs when the link is activated (For You
+ * records the click). `state` is the link's history state (where the page was opened from, for join
+ * attribution). `tag` marks an activity the viewer hosts or has joined (Explore). Never the address,
+ * a participant or an avatar (INV-20). Hover, focus and press light its edge (styles/aurora.css).
  */
 export function ActivityCard({
   activity,
@@ -47,60 +133,38 @@ export function ActivityCard({
       : category.name
     : "";
   const price = formatPrice(activity.fee_minor_units, activity.currency) ?? t("home:card.free");
-  const full = activity.confirmed_count >= activity.max_players;
-  const slots = full
-    ? `${t("home:card.full")} · ${t("home:card.waitlist", { count: activity.waitlist_count })}`
-    : t("home:card.joined", { confirmed: activity.confirmed_count, max: activity.max_players });
-  const time = formatTime(activity.starts_at, locale);
-  const day = formatDay(activity.starts_at, locale);
+  const seats =
+    activity.confirmed_count >= activity.max_players
+      ? `${t("home:card.full")} · ${t("home:card.waitlist", { count: activity.waitlist_count })}`
+      : t("home:card.joined", { confirmed: activity.confirmed_count, max: activity.max_players });
 
   return (
     <Link
       to={`/a/${activity.public_slug}`}
       state={state}
       onClick={onOpen}
+      onPointerEnter={lightCard}
       className={cn(
-        "group flex flex-col gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
+        "aurora-card block h-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
         className,
       )}
     >
-      <div
-        className={cn(
-          "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-border pb-8 transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100",
-          COVER_CLASSES,
-        )}
-      >
-        {/* pb-8 keeps the icon and name above the seat strip on 2-column phone cards. */}
-        {createElement(categoryIcon(category?.icon), { "aria-hidden": true, className: "size-7" })}
-        <div className="font-display text-sm font-semibold">{categoryName}</div>
-        {/* Blocks, not spans: the link's name keeps a space between each piece. */}
-        <div
-          className={cn(
-            "absolute top-2 left-2 rounded-xs px-2 py-0.5 text-2xs font-bold",
-            activity.fee_minor_units > 0 ? "bg-primary text-primary-fg" : "bg-surface text-text",
-          )}
-        >
-          {price}
-        </div>
-        {tag && (
-          <div className="absolute top-2 right-2 rounded-xs bg-text px-2 py-0.5 text-2xs font-bold text-surface">
-            {t(`home:card.${tag}`)}
-          </div>
-        )}
-        <div className="absolute inset-x-0 bottom-0 flex justify-between gap-2 bg-surface/85 px-2.5 py-1.5 text-2xs font-semibold text-text backdrop-blur-sm">
-          <div className={cn(full && "text-danger")}>{slots}</div>
-          <div>{time}</div>
-        </div>
-      </div>
-      <div className="flex flex-col gap-1">
-        <h3 className="line-clamp-2 text-base leading-snug font-semibold text-text">
-          {activity.title}
-        </h3>
-        <div className="text-sm text-text-muted">
-          <div>{day}</div>
-          {areaName && <div className="break-words">{areaName}</div>}
-          <div>{t(`common:levels.${activity.level}`)}</div>
-        </div>
+      <div className="aurora-lift">
+        <span aria-hidden="true" className="aurora-halo" />
+        <span aria-hidden="true" className="aurora-near">
+          <span data-light />
+        </span>
+        <ActivityCardFace
+          seed={activity.id}
+          level={activity.level}
+          icon={category?.icon}
+          category={categoryName}
+          when={`${formatDay(activity.starts_at, locale)} · ${formatTime(activity.starts_at, locale)}`}
+          title={activity.title}
+          place={[areaName, price].filter(Boolean).join(" · ")}
+          seats={seats}
+          tag={tag && t(`home:card.${tag}`)}
+        />
       </div>
     </Link>
   );
@@ -109,10 +173,15 @@ export function ActivityCard({
 /** Loading placeholder with the card's shape. */
 export function ActivityCardSkeleton() {
   return (
-    <div className="flex flex-col gap-2.5" aria-hidden="true">
-      <Skeleton className="aspect-[16/10] rounded-lg" />
-      <Skeleton className="h-4 w-4/5" />
-      <Skeleton className="h-3 w-2/5" />
+    <div className="overflow-hidden rounded-lg border border-border bg-surface" aria-hidden="true">
+      <Skeleton className="aspect-video rounded-none" />
+      <div className="flex flex-col gap-2 p-3 sm:p-4">
+        <Skeleton className="h-5 w-1/2" />
+        <Skeleton className="h-4 w-3/5" />
+        <Skeleton className="h-12" />
+        <Skeleton className="h-4 w-2/5" />
+        <Skeleton className="h-6 w-3/5 rounded-full" />
+      </div>
     </div>
   );
 }

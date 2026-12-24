@@ -1,8 +1,6 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
 import { activityTimes, feeMinorUnits, type CreateValues } from "../../../lib/schemas";
-import { createElement } from "react";
-import { COVER_CLASSES, categoryIcon } from "../../../components/common/category-visual";
-import { cn } from "../../../lib/cn";
+import { ActivityCardFace } from "../../../components/common/ActivityCard";
 import { formatPrice } from "../../../lib/format";
 import { useAppTranslation } from "../../../lib/i18n";
 import { formatDay, formatTime, formatTimeRange } from "../../../lib/time";
@@ -24,7 +22,8 @@ function usePrice(values: CreateValues): string {
 
 /**
  * The activity card as people will see it, updated as the host types (refined-mono Create).
- * Not a link: nothing exists yet. Seats show the host's own seat when they play.
+ * Not a link: nothing exists yet. Seats show the host's own seat when they play. The star cluster
+ * is a sample: the real one is drawn from the activity's id, which the server gives on publishing.
  */
 export function CreatePreview({
   values,
@@ -39,45 +38,20 @@ export function CreatePreview({
   const locale = matchLocale([i18n.language]);
   const price = usePrice(values);
   const categoryName = useCategoryName(category);
-  const times = activityTimes(values, toInstant);
+  const starts = activityTimes(values, toInstant)?.starts_at;
   const max = Number.isFinite(values.max_players) ? values.max_players : 0;
   return (
-    <div className="flex flex-col gap-2.5">
-      <div
-        className={cn(
-          "relative flex aspect-[16/10] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-border pb-8",
-          COVER_CLASSES,
-        )}
-      >
-        {createElement(categoryIcon(category?.icon), { "aria-hidden": true, className: "size-7" })}
-        <div className="font-display text-sm font-semibold">{categoryName}</div>
-        <div
-          className={cn(
-            "absolute top-2 left-2 rounded-xs px-2 py-0.5 text-2xs font-bold",
-            values.paid ? "bg-primary text-primary-fg" : "bg-surface text-text",
-          )}
-        >
-          {price}
-        </div>
-        <div className="absolute inset-x-0 bottom-0 flex justify-between gap-2 bg-surface/85 px-2.5 py-1.5 text-2xs font-semibold text-text backdrop-blur-sm">
-          <div>{t("home:card.joined", { confirmed: values.host_plays ? 1 : 0, max })}</div>
-          <div>{times ? formatTime(times.starts_at, locale) : ""}</div>
-        </div>
-      </div>
-      <div className="flex flex-col gap-1">
-        <h3 className="line-clamp-2 text-base leading-snug font-semibold break-words text-text">
-          {values.title.trim() || t("activity:create.title")}
-        </h3>
-        <div className="text-sm text-text-muted">
-          <div>
-            {[times ? formatDay(times.starts_at, locale) : "", areaName]
-              .filter(Boolean)
-              .join(" · ")}
-          </div>
-          {/* As on the card: the level as text until the U1 LevelBadge. */}
-          <div>{t(`common:levels.${values.level}`)}</div>
-        </div>
-      </div>
+    <div className="rounded-lg border border-border">
+      <ActivityCardFace
+        seed="preview"
+        level={values.level}
+        icon={category?.icon}
+        category={categoryName}
+        when={starts ? `${formatDay(starts, locale)} · ${formatTime(starts, locale)}` : ""}
+        title={values.title.trim() || t("activity:create.title")}
+        place={[areaName, price].filter(Boolean).join(" · ")}
+        seats={t("home:card.joined", { confirmed: values.host_plays ? 1 : 0, max })}
+      />
     </div>
   );
 }

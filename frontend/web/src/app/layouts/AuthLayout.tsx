@@ -1,9 +1,11 @@
+import { StarField } from "../../components/common/StarField";
 import { TranslationGate } from "../../components/common/TranslationGate";
 import { Download } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Outlet } from "react-router";
 import { BRAND_NAME } from "../../lib/brand";
 import { useAppTranslation } from "../../lib/i18n";
+import type { Sky } from "../../lib/star-field";
 import { isCategoryCode, useCategories, type Category } from "../../features/activities/api";
 
 /** The Android download page, served by Nginx (T-W8.06). */
@@ -17,6 +19,18 @@ function chipCategories(categories: Category[]): Category[] {
     .slice(0, MAX_CHIPS);
 }
 
+/** White stars in both themes, never the negative (ui-spec 3.10, D-43). */
+const SKY: Sky = {
+  seed: "sign-in",
+  slope: -0.36,
+  middle: 0.16,
+  half: 0.12,
+  spikes: [
+    [0.55, 0.17],
+    [0.28, 0.76],
+  ],
+};
+
 /** Left on wide screens, below the form on phones: logo, headline, pitch, categories, place. */
 function BrandPanel() {
   const { t } = useAppTranslation();
@@ -26,10 +40,13 @@ function BrandPanel() {
   return (
     <section
       aria-labelledby="brand-headline"
-      className="flex flex-col justify-between gap-12 border-brand-panel-edge bg-brand-panel px-6 py-12 text-brand-panel-fg md:px-16 lg:basis-130 lg:py-16 dark:border-b lg:dark:border-r lg:dark:border-b-0"
+      className="relative isolate flex flex-col justify-between gap-12 border-brand-panel-edge bg-brand-panel px-6 py-12 text-brand-panel-fg md:px-16 lg:basis-130 lg:py-16 dark:border-b lg:dark:border-r lg:dark:border-b-0"
     >
-      <p className="font-display text-2xl font-bold tracking-tight">{BRAND_NAME}</p>
-      <div className="flex max-w-140 flex-col gap-5">
+      <StarField sky={SKY} className="inset-0" />
+      <p className="sky-clear w-fit rounded-xs font-display text-2xl font-bold tracking-tight">
+        {BRAND_NAME}
+      </p>
+      <div className="sky-clear flex max-w-140 flex-col gap-5 rounded-xs">
         <h2
           id="brand-headline"
           className="font-display text-4xl leading-tight font-bold tracking-tight"
@@ -51,7 +68,9 @@ function BrandPanel() {
           </ul>
         )}
       </div>
-      <p className="text-xs text-brand-panel-muted">{t("auth:brand.location")}</p>
+      <p className="sky-clear w-fit rounded-xs text-xs text-brand-panel-muted">
+        {t("auth:brand.location")}
+      </p>
     </section>
   );
 }

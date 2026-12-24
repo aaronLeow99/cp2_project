@@ -18,8 +18,9 @@ const HEX_EXEMPT: Record<string, string> = {};
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 
-/** Status colours and teal: the only tokens allowed a hue (D-32, ui-spec 3.1). */
-const HUED = /^(success|warning|danger|danger-hover|teal)$/;
+/** Status colours, teal, violet and the level golds: the only tokens with a hue (ui-spec 3.1). */
+const HUED = /^(success|warning|danger|danger-hover|teal|violet|on-level|level-[a-z]+)$/;
+const GOLDS = ["level-all", "level-beginner", "level-intermediate", "level-advanced"];
 const SOLIDS = ["bg", "surface", "surface-muted"];
 /** Glass layers, and the state layers drawn on any surface: hover, pressed, selected (4.3). */
 const GLASSES = ["glass-bg", "glass-bg-strong", "glass-solid"];
@@ -47,9 +48,29 @@ function block(selector: RegExp, base: Record<string, string> = {}): Record<stri
   for (const { name, rgb, alpha } of translucent) {
     values[name] = over(rgb, alpha, values.bg);
   }
+  // The card's info area behind a speck of star dust: the level gold at 6% (ui-spec 3.1).
+  for (const gold of GOLDS.filter((name) => values[name])) {
+    const rgb = [1, 3, 5].map((i) => parseInt(values[gold].slice(i, i + 2), 16));
+    values[`surface+${gold}-dust`] = over(rgb, 0.06, values.surface);
+  }
+  // The aurora's lights, each a share of the theme's own teal or violet (ui-spec 3.7).
+  const lights = [
+    ...body.matchAll(
+      /--(aurora-[\w-]+):\s*color-mix\(in srgb, var\(--(\w+)\) (\d+)%, transparent\);/g,
+    ),
+  ].map(([, name, hue, share]) => ({
+    name,
+    rgb: [1, 3, 5].map((i) => parseInt(values[hue].slice(i, i + 2), 16)),
+    alpha: Number(share) / 100,
+  }));
+  // On the page, around a card or a button.
+  for (const { name, rgb, alpha } of lights) values[name] = over(rgb, alpha, values.bg);
   for (const fill of translucent.filter(({ name }) => FILLS.includes(name))) {
     for (const base of [...SOLIDS, ...GLASSES]) {
       values[`${base}+${fill.name}`] = over(fill.rgb, fill.alpha, values[base]);
+      for (const { name, rgb, alpha } of lights.filter((light) => light.name.includes("-side-"))) {
+        values[`${base}+${fill.name}+${name}`] = over(rgb, alpha, values[`${base}+${fill.name}`]);
+      }
     }
   }
   return values;
@@ -140,6 +161,36 @@ const PAIRS: [string, string, number][] = [
   ["brand-panel-edge", "brand-panel", 1.3],
   ["qr-fg", "qr-bg", 7],
   ["cover-slate-fg", "cover-slate-bg", 4.5],
+  // The level badge, and the category icon on the light of the placeholder (ui-spec 7.2).
+  ...GOLDS.map((gold): [string, string, number] => ["on-level", gold, 4.5]),
+  // Card text over its star dust.
+  ...GOLDS.flatMap((gold): [string, string, number][] => [
+    ["text", `surface+${gold}-dust`, 4.5],
+    ["text-muted", `surface+${gold}-dust`, 4.5],
+  ]),
+  // A hovered, pressed or selected sidebar item with its aurora: the label, the 4 px dot and both
+  // ends of the selection line.
+  ...GLASSES.flatMap((glass) =>
+    FILLS.flatMap((fill) =>
+      ["aurora-side-teal", "aurora-side-violet"].flatMap((light): [string, string, number][] => [
+        ["text", `${glass}+${fill}+${light}`, 4.5],
+        ["teal", `${glass}+${fill}+${light}`, 3],
+      ]),
+    ),
+  ),
+  ...GLASSES.flatMap((glass): [string, string, number][] => [
+    ["violet", `${glass}+glass-fill-selected`, 3],
+  ]),
+  // The edge that replaces a card's outline on focus and with reduced motion, at both ends, and the
+  // light around a hovered card at the pointer. Card text stays on its own surface.
+  ["teal", "bg", 3],
+  ["violet", "bg", 3],
+  ["aurora-near-teal", "bg", 2],
+  ["aurora-near-violet", "bg", 1.3],
+  // The placeholder's stars are drawn, not read, but must be there in both themes.
+  ["sky-star", "sky", 7],
+  // The radar's line and dots on the chart card.
+  ["teal", "surface", 3],
   // Heatmap steps with attendance, on the chart card (non-text, 3:1). The empty step is exempt.
   ...[1, 2, 3, 4].map((step): [string, string, number] => [`heat-${step}`, "surface", 3]),
 ];
@@ -182,16 +233,16 @@ const MAX_BLUE = 0.0055;
 
 describe("neutral palette (D-14, D-32)", () => {
   it.each(Object.entries(themes))(
-    "%s: only status colours and teal carry hue",
+    "%s: only status colours, teal, violet and the level golds carry hue",
     (_theme, values) => {
       const hued = Object.entries(values)
-        .filter(([name]) => !HUED.test(name))
+        .filter(([name]) => !HUED.test(name) && !/-dust$|aurora-/.test(name))
         .map(([name, hex]) => ({ name, hex, ...oklab(hex) }))
         .filter(({ a, b }) => Math.hypot(a, b) > MAX_CHROMA || b < -MAX_BLUE)
         .map(({ name, hex, a, b }) => `--${name}: ${hex} (a ${a.toFixed(4)}, b ${b.toFixed(4)})`);
       expect(
         hued,
-        "Colour token with a hue. Root cause: the palette is neutral (D-14, D-32); only success, warning, danger and teal carry hue, and nothing leans to blue. Fix: use a neutral from ui-spec 3.1 in src/styles/tokens.css; another accent needs the owner's approval and a change to this test.",
+        "Colour token with a hue. Root cause: the palette is neutral (D-14, D-32); only success, warning, danger, teal, violet and the level golds carry hue, and nothing leans to blue. Fix: use a neutral from ui-spec 3.1 in src/styles/tokens.css; another accent needs the owner's approval and a change to this test.",
       ).toEqual([]);
     },
   );
@@ -227,7 +278,7 @@ describe("radius classes", () => {
 describe("raw colours in CSS", () => {
   it("finds the CSS files", () => {
     expect(Object.keys(cssFiles)).toEqual(
-      expect.arrayContaining(["./tokens.css", "./globals.css"]),
+      expect.arrayContaining(["./tokens.css", "./globals.css", "./aurora.css"]),
     );
   });
 

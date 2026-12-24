@@ -20,7 +20,7 @@
     "action": "Cipta aktiviti"
   },
   "card": {
-    "free": "PERCUMA",
+    "free": "Percuma",
     "joined": "{{confirmed}}/{{max}} menyertai",
     "full": "Penuh",
     "waitlist": "Senarai menunggu {{count}}",

@@ -236,7 +236,7 @@ describe("ForYouRoute", () => {
     expect(Object.fromEntries(section?.searchParams ?? [])).toEqual({
       category_id: "cat-sports",
       area_id: PJ,
-      limit: "4",
+      limit: "6",
     });
   });
 

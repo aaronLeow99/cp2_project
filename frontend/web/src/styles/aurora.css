@@ -1,0 +1,276 @@
+/*
+ * The aurora: teal to violet light that means "you are touching this" (ui-spec 3.7, D-44). It
+ * answers hover, keyboard focus and a press on the activity cards, the sidebar, Create activity and
+ * the primary button; never on lists, forms, chat messages or danger buttons. Every light is drawn
+ * once and only its opacity and transform change, so nothing is blurred again while it moves.
+ */
+
+@layer components {
+  /* An activity card. The link holds still and its content lifts, so the pointer never falls off the
+     lower edge. The 1 px edge is the lift's own background, so the lights below shine through it. */
+  .aurora-lift {
+    position: relative;
+    isolation: isolate;
+    height: 100%;
+    padding: 1px;
+    border-radius: var(--radius-lg);
+    background: var(--border);
+    transition: transform 200ms var(--ease-enter);
+  }
+  .aurora-halo,
+  .aurora-near {
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    /* Not there at all on a resting card: an unseen light on every card slows the one that is lit.
+       `display` waits for the fade out; without that support the light just switches. */
+    display: none;
+    opacity: 0;
+    transition:
+      opacity 200ms var(--ease-enter),
+      display 200ms allow-discrete;
+  }
+  /* The still light: the edge and a soft glow around the whole card, for focus, a press and reduced
+     motion. Hover uses the moving light alone; showing both at once costs frames on a slow machine. */
+  .aurora-halo {
+    inset: 0;
+    border-radius: inherit;
+    background: var(--aurora);
+    box-shadow:
+      -4px -3px 18px 0 var(--aurora-teal),
+      4px 4px 20px 0 var(--aurora-violet);
+  }
+  /* The light that follows the pointer: seen only outside the card and through its edge, because the
+     card itself is solid. The mask fades it out before the next card. */
+  .aurora-near {
+    inset: -24px;
+    overflow: hidden;
+    mask-image:
+      linear-gradient(
+        to right,
+        transparent,
+        rgb(0 0 0 / 0.12) 5px,
+        rgb(0 0 0 / 0.42) 13px,
+        black 24px,
+        black calc(100% - 24px),
+        rgb(0 0 0 / 0.42) calc(100% - 13px),
+        rgb(0 0 0 / 0.12) calc(100% - 5px),
+        transparent
+      ),
+      linear-gradient(
+        to bottom,
+        transparent,
+        rgb(0 0 0 / 0.12) 5px,
+        rgb(0 0 0 / 0.42) 13px,
+        black 24px,
+        black calc(100% - 24px),
+        rgb(0 0 0 / 0.42) calc(100% - 13px),
+        rgb(0 0 0 / 0.12) calc(100% - 5px),
+        transparent
+      );
+    mask-composite: intersect;
+  }
+  .aurora-near > [data-light] {
+    position: absolute;
+    /* Centred on the card's own corner, 24 px inside: pointer-light.ts moves it from there. */
+    top: calc(24px - 280px);
+    left: calc(24px - 280px);
+    width: 560px;
+    height: 560px;
+    background: radial-gradient(
+      closest-side,
+      var(--aurora-near-teal) 10%,
+      var(--aurora-near-violet) 48%,
+      var(--aurora-violet) 78%,
+      transparent
+    );
+  }
+  /* With a mouse only. A finger leaves `:hover` behind, and the card would stay lit: a phone has no
+     hover at all, and on a laptop with a touch screen pointer-light.ts marks the touched card.
+     `:where` keeps the weight, so a press still wins. */
+  @media (hover: hover) {
+    .aurora-card:hover:where(:not([data-touched])) .aurora-lift {
+      transform: translateY(-4px);
+    }
+    .aurora-card:hover:where(:not([data-touched])) .aurora-near {
+      display: block;
+      opacity: 1;
+      @starting-style {
+        opacity: 0;
+      }
+    }
+    /* Its own layer while it moves; without one the browser rebuilds every layer on each frame. */
+    .aurora-card:hover [data-light] {
+      will-change: transform;
+    }
+  }
+  .aurora-card:focus-visible .aurora-halo,
+  .aurora-card:active .aurora-halo {
+    display: block;
+    opacity: 1;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  .aurora-card:active .aurora-lift {
+    transform: scale(0.975);
+    transition-duration: 100ms;
+  }
+  /* On at once when pressed: a quick tap is over before a fade in would show. It still fades out. */
+  .aurora-card:active .aurora-halo {
+    transition-duration: 0s;
+  }
+
+  /* The line beside the selected sidebar item; it slides when the page changes (ui-spec 8.1). */
+  .aurora-line {
+    position: absolute;
+    top: 12px;
+    left: 6px;
+    width: 3px;
+    height: 24px;
+    border-radius: 3px;
+    background: linear-gradient(in oklch to bottom, var(--teal), var(--violet));
+    pointer-events: none;
+    transition:
+      transform 250ms var(--ease-enter),
+      opacity 150ms var(--ease-enter);
+  }
+
+  /* Reduced motion: no lift and no moving light; a still edge fades in over 100 ms. In a layer an
+     `!important` wins over the page-wide rule in globals.css that stops every transition. */
+  @media (prefers-reduced-motion: reduce) {
+    .aurora-lift,
+    .aurora-card:hover .aurora-lift,
+    .aurora-card:active .aurora-lift {
+      transform: none;
+    }
+    .aurora-halo {
+      transition:
+        opacity 100ms linear,
+        display 100ms allow-discrete !important;
+    }
+    @media (hover: hover) {
+      .aurora-card:hover .aurora-near {
+        display: none;
+      }
+      .aurora-card:hover:where(:not([data-touched])) .aurora-halo {
+        display: block;
+        opacity: 1;
+        @starting-style {
+          opacity: 0;
+        }
+      }
+    }
+  }
+
+  /* High contrast mode takes away backgrounds and shadows, and with them the card's edge and the
+     line beside the selected item. A border and a system colour stay. */
+  @media (forced-colors: active) {
+    .aurora-lift {
+      padding: 0;
+      border: 1px solid;
+    }
+    .aurora-line {
+      background: CanvasText;
+    }
+  }
+}
+
+/* A sidebar item (needs `relative isolate`): a faint light from the left and a 4 px dot. */
+@utility aurora-side {
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 150ms var(--ease-enter);
+  }
+  &::before {
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(
+      78% 170% at 0% 50%,
+      var(--aurora-side-teal),
+      var(--aurora-side-violet) 48%,
+      transparent 82%
+    );
+  }
+  &::after {
+    top: calc(50% - 2px);
+    left: 6px;
+    width: 4px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--teal);
+  }
+  @media (hover: hover) {
+    &:hover::before,
+    &:hover:not([aria-current])::after {
+      opacity: 1;
+    }
+  }
+  &:focus-visible::before,
+  &:active::before {
+    opacity: 1;
+  }
+  &:active::before {
+    transition-duration: 0s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    &::after {
+      transition: opacity 100ms linear !important;
+    }
+  }
+}
+
+/* A button (needs `relative`): a thin ring just outside its edge and a little glow. */
+@utility aurora-edge {
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 200ms var(--ease-enter);
+  }
+  &::before {
+    inset: 0;
+    box-shadow:
+      -3px 0 14px 0 var(--aurora-teal),
+      3px 0 14px 0 var(--aurora-violet);
+  }
+  &::after {
+    inset: -3px;
+    padding: 1.5px;
+    background: var(--aurora);
+    mask:
+      linear-gradient(black, black) content-box,
+      linear-gradient(black, black);
+    mask-composite: exclude;
+  }
+  @media (hover: hover) {
+    &:hover:not(:disabled, [aria-disabled="true"])::before,
+    &:hover:not(:disabled, [aria-disabled="true"])::after {
+      opacity: 1;
+    }
+  }
+  /* The focus ring already draws the edge, so focus adds only the glow. */
+  &:focus-visible::before {
+    opacity: 1;
+  }
+  &:active:not(:disabled, [aria-disabled="true"])::before,
+  &:active:not(:disabled, [aria-disabled="true"])::after {
+    opacity: 1;
+    transition-duration: 0s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    &::after {
+      transition: opacity 100ms linear !important;
+    }
+  }
+}

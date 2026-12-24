@@ -20,7 +20,7 @@
     "action": "Create activity"
   },
   "card": {
-    "free": "FREE",
+    "free": "Free",
     "joined": "{{confirmed}}/{{max}} joined",
     "full": "Full",
     "waitlist": "Waitlist {{count}}",

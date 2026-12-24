@@ -5,12 +5,12 @@ import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 
 export const buttonVariants = cva(
-  "pressable inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0",
+  "pressable relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         primary:
-          "bg-primary text-primary-fg shadow-control hover:bg-primary-hover active:bg-primary-hover",
+          "aurora-edge bg-primary text-primary-fg shadow-control hover:bg-primary-hover active:bg-primary-hover",
         secondary: "bg-glass-fill text-text hover:bg-glass-fill-strong active:bg-glass-fill-strong",
         outline:
           "border border-input bg-surface text-text shadow-control hover:border-text hover:bg-surface-muted active:border-text active:bg-surface-muted",

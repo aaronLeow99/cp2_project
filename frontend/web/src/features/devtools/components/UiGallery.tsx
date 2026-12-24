@@ -6,6 +6,9 @@ import { Bell, Download, Layers, LogOut, MoreHorizontal, Play, Plus, Sparkles } 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ActivityCard } from "../../../components/common/ActivityCard";
+import { LEVELS } from "../../../components/common/level-visual";
+import { LevelBadge } from "../../../components/common/LevelBadge";
+import * as icons from "../../../components/icons/coolicons";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -79,6 +82,14 @@ const COLORS = [
   "danger",
   "danger-hover",
   "teal",
+  "violet",
+  "level-all",
+  "level-beginner",
+  "level-intermediate",
+  "level-advanced",
+  "on-level",
+  "sky",
+  "sky-star",
   "glass-bg",
   "glass-bg-strong",
   "glass-solid",
@@ -158,7 +169,7 @@ const CARD_SAMPLES = (
     waitlist_capacity: 4,
     fee_minor_units: fee,
     currency: "MYR",
-    level: index === 1 ? "intermediate" : "all_levels",
+    level: (["all_levels", "intermediate", "beginner", "advanced"] as const)[index % 4],
     status: "published",
     version: 1,
     cancelled_at: null,
@@ -178,13 +189,15 @@ const CARD_SAMPLES = (
   return { activity, category };
 });
 
+const LEVEL_NAMES = Object.keys(LEVELS) as (keyof typeof LEVELS)[];
+
 function CardSamples({ theme }: { theme: "light" | "dark" }) {
   return (
     <div
       className={`${theme} flex flex-col gap-4 rounded-md border border-border bg-bg p-4 text-text`}
     >
       <h3 className="font-display text-lg font-semibold">{theme}</h3>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
         {CARD_SAMPLES.map(({ activity, category }) => (
           <ActivityCard
             key={activity.id}
@@ -691,7 +704,7 @@ export function UiGallery() {
         <Section title="Badges, card, skeleton">
           <div className="flex flex-wrap gap-2">
             <Badge>Neutral</Badge>
-            <Badge variant="primary">FREE</Badge>
+            <Badge variant="primary">Free</Badge>
             <Badge variant="success">Confirmed</Badge>
             <Badge variant="warning">Waitlist</Badge>
             <Badge variant="danger">Cancelled</Badge>
@@ -721,10 +734,23 @@ export function UiGallery() {
           <Separator />
         </Section>
 
+        <Section title="Level badges and icons">
+          <div className="flex flex-wrap gap-2">
+            {LEVEL_NAMES.map((level) => (
+              <LevelBadge key={level} level={level} />
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3 [&_svg]:size-6">
+            {Object.entries(icons).map(([name, Icon]) => (
+              <Icon key={name} aria-hidden="true" />
+            ))}
+          </div>
+        </Section>
+
         <Section title="Activity card">
           <p className="text-sm text-text-muted">
-            Free and paid, open and full. Every cover has the same neutral tint: the icon and name
-            always name the category (D-14).
+            Free and paid, open and full, at every level. The gold is the activity's level and
+            nothing else; hover, focus and press light the edge teal to violet (ui-spec 7.2, 3.7).
           </p>
           <div className="grid gap-4 lg:grid-cols-2">
             <CardSamples theme="light" />

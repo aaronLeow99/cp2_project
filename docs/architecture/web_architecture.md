@@ -19,7 +19,7 @@ API names follow system_design §9.3 exactly; do not invent endpoints. Decision:
 | Routing | React Router data router, modal routes (background location) |
 | Components | shadcn/ui on Radix (Dialog, DropdownMenu, Popover, Sheet, Tooltip, Command, Tabs) |
 | Styling | Tailwind CSS v4 + CSS variable tokens |
-| Icons, toasts | lucide-react, sonner |
+| Icons, toasts | coolicons Duotone as local components (navigation, categories), lucide-react (small utility icons), sonner |
 | Server state | TanStack Query v5 |
 | UI state | React state and context (PR 3 removed the unused Zustand dependency) |
 | API client | openapi-typescript + openapi-fetch (generated) |
@@ -33,7 +33,7 @@ API names follow system_design §9.3 exactly; do not invent endpoints. Decision:
 | i18n | i18next + react-i18next, JSON in `frontend/shared/i18n` |
 | QR | qrcode.react |
 | Image crop | react-easy-crop (server re-encodes, INV-23) |
-| Fonts | @fontsource Inter, Space Grotesk (self-hosted); Chinese uses the system CJK font. ui-spec 3.3 uses Inter only; look PR 2 removes Space Grotesk (D-43) |
+| Fonts | @fontsource Inter, Space Grotesk (self-hosted); Chinese uses the system CJK font. ui-spec 3.3 uses Inter only; look PR 3 removes Space Grotesk (D-43) |
 | Realtime | native WebSocket wrapper `lib/ws.ts` |
 | Tests | Vitest, Testing Library, MSW, Playwright, axe-core |
 
@@ -56,9 +56,10 @@ frontend/web/
     │   └── <feature>/ api.ts  components/  hooks/   (*.test.tsx next to code)
     ├── components/
     │   ├── ui/                  shadcn primitives (styled by tokens)
-    │   └── common/              EmptyState, ErrorState, Skeletons, PriceBadge, UserChip, ShareDialog
+    │   ├── icons/               coolicons.tsx (coolicons Duotone, MIT notice beside it)
+    │   └── common/              ActivityCard, LevelBadge, StarField, EmptyState, ErrorState, Skeletons, PriceBadge, UserChip, ShareDialog
     ├── lib/                     api.ts (client, CSRF, refresh), ws.ts, time.ts, share.ts, errors.ts
-    └── styles/                  tokens.css, globals.css
+    └── styles/                  tokens.css, globals.css, aurora.css
 frontend/shared/
 ├── api-client/                  generated
 ├── i18n/                        en/ zh-CN/ ms/ *.json
@@ -168,7 +169,8 @@ roles (ADR 0026); PR 3 removed `RequireRole`.
   placeholder generated from the activity id) with a 2 px level-gold line, then the info area:
   category icon and name, start, name (2 lines), area and price (Free or RM 12), the level tag and
   the seats `6/8`. Whole card links to `/a/:slug`. Visual rules: ui-spec.md section 7.2 (D-32).
-  Today's code still draws the D-14 category tint cover until U3.
+  Built in look PR 2 with the placeholder; `ActivityCardFace` is the same card in the Create preview.
+  Hover, focus and press light: `styles/aurora.css` and `lib/pointer-light.ts` (ui-spec 3.7).
 - **ListGroup / ListRow** (`components/ui/list-group.tsx`, T-W1.09): as ui-spec.md section 6.2.
   Used for menus and settings lists.
 - **Create page** (`/create`, T-W3.01; was CreateActivityDialog): the form with a live card
