@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from sqlalchemy import Select, select, text
+from sqlalchemy import Select, func, select, text
 from sqlalchemy.orm import Session
 
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
@@ -29,6 +29,33 @@ def latest_labels(session: Session, ids: set[UUID]) -> dict[UUID, AttendanceLabe
         .order_by(AttendanceLabel.rsvp_id, AttendanceLabel.label_version.desc())
     )
     return {row.rsvp_id: row for row in rows}
+
+
+def confirmed_outcomes(
+    session: Session, bookings: Select[tuple[UUID, UUID]]
+) -> list[tuple[UUID, int, int]]:
+    booking = bookings.subquery()
+    booking_id, person = booking.c
+    latest = (
+        select(person.label("user_id"), AttendanceLabel.label, AttendanceLabel.source)
+        .join(booking, booking_id == AttendanceLabel.rsvp_id)
+        .distinct(AttendanceLabel.rsvp_id)
+        .order_by(AttendanceLabel.rsvp_id, AttendanceLabel.label_version.desc())
+        .subquery()
+    )
+    rows = session.execute(
+        select(
+            latest.c.user_id,
+            func.count().filter(latest.c.label == "attended"),
+            func.count().filter(latest.c.label == "no_show"),
+        )
+        .where(
+            latest.c.label.in_(("attended", "no_show")),
+            latest.c.source.in_(("checkin", "organiser")),
+        )
+        .group_by(latest.c.user_id)
+    )
+    return [(user_id, attended, no_shows) for user_id, attended, no_shows in rows]
 
 
 def verified_attended_bookings() -> Select[tuple[UUID]]:

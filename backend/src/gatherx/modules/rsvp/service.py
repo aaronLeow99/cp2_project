@@ -904,6 +904,22 @@ def has_confirmed_participant(session: Session, activity_id: UUID) -> bool:
     return repository.has_confirmed_participant(session, activity_id)
 
 
+def confirmed_people(session: Session, activity_id: UUID) -> tuple[list[UUID], bool]:
+    """The confirmed participants, and whether the host has a seat too."""
+    rows = repository.confirmed_people(session, activity_id)
+    return [user_id for user_id, host in rows if not host], any(host for _, host in rows)
+
+
+def finished_bookings(
+    people: Select[tuple[UUID]], *, since: datetime, until: datetime
+) -> Select[tuple[UUID, UUID]]:
+    """A subquery of (booking, person) for these people's activities that ended in the period.
+
+    Without host seats (INV-26) and without bookings the host removed.
+    """
+    return repository.finished_bookings(people, since, until)
+
+
 def venue_member_activities(user_id: UUID) -> Select[tuple[UUID]]:
     return repository.venue_member_activities(user_id)
 
