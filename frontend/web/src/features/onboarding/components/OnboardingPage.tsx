@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { MAX_INTERESTS, onboardingSchema, type OnboardingValues } from "../../../lib/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useController, useForm, useWatch } from "react-hook-form";
+import { useController, useForm } from "react-hook-form";
 import { Navigate, useSearchParams } from "react-router";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -13,42 +13,35 @@ import { sessionKeys, useSession } from "../../auth/api";
 import { FieldError } from "../../../components/ui/field-error";
 import { AUTH_TITLE } from "../../../components/ui/auth-typography";
 import { safeNext } from "../../auth/next";
-import { saveOnboarding, useRegions } from "../api";
+import { saveOnboarding } from "../api";
 
-/** Native select styled like the Input pill (ui-spec field). */
-const SELECT =
-  "h-12 w-full rounded-full border border-input bg-surface px-4 text-body text-text transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger md:h-11";
-
-const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
+const webOnboardingSchema = onboardingSchema.pick({ username: true, interests: true });
+type WebOnboardingValues = Pick<OnboardingValues, "username" | "interests">;
 
 /**
- * /onboarding (T-W1.06): username, home area (state, then area) and 1 to 5 activities (no
- * level: a participant gives one per activity on joining, PR 6). Saving sets the username, which ends onboarding; then on to ?next= or /.
+ * /onboarding (T-W1.06, ADR 0027): username and 1 to 5 activities (no region question and no
+ * level: a participant gives a level per activity on joining, PR 6). Saving sets the username,
+ * which ends onboarding; then on to ?next= or /.
  */
 export function OnboardingPage() {
   const { t } = useAppTranslation();
   const client = useQueryClient();
   const session = useSession();
   const [params] = useSearchParams();
-  const regions = useRegions();
   const categories = useCategories();
   const {
     register,
     handleSubmit,
     control,
-    setValue,
     setError,
     formState: { errors },
-  } = useForm<OnboardingValues>({
-    resolver: zodResolver(onboardingSchema),
-    defaultValues: { username: "", state_id: "", home_area_id: "", interests: [] },
+  } = useForm<WebOnboardingValues>({
+    resolver: zodResolver(webOnboardingSchema),
+    defaultValues: { username: "", interests: [] },
   });
   // Registered before the interests controller: an error focuses the first field in this order.
   const usernameField = register("username");
-  const stateField = register("state_id", { onChange: () => setValue("home_area_id", "") });
-  const areaField = register("home_area_id");
   const { field: interests } = useController({ control, name: "interests" });
-  const stateId = useWatch({ control, name: "state_id" });
   const save = useMutation({
     mutationFn: saveOnboarding,
     // The profile now has a username, so the redirect below takes over.
@@ -62,10 +55,6 @@ export function OnboardingPage() {
 
   if (session.data?.username) return <Navigate replace to={safeNext(params.get("next"))} />;
 
-  const states = (regions.data ?? []).filter((region) => region.level === "state").sort(byOrder);
-  const areas = (regions.data ?? [])
-    .filter((region) => region.level === "area" && region.parent_id === stateId)
-    .sort(byOrder);
   const chosen = interests.value;
   const full = chosen.length >= MAX_INTERESTS;
   const listError = errors.interests?.message ?? errors.interests?.root?.message;
@@ -85,8 +74,8 @@ export function OnboardingPage() {
       </h1>
       <p className="text-text-muted">{t("onboarding:intro")}</p>
       <form
-        onSubmit={handleSubmit(({ username, home_area_id, interests: picked }) =>
-          save.mutate({ username, home_area_id, interests: picked }),
+        onSubmit={handleSubmit(({ username, interests: picked }) =>
+          save.mutate({ username, interests: picked }),
         )}
         noValidate
         aria-labelledby="onboarding-title"
@@ -115,56 +104,6 @@ export function OnboardingPage() {
           </p>
           <FieldError id="onboarding-username-error" message={errors.username?.message} />
         </div>
-
-        <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 font-semibold">{t("onboarding:area.legend")}</legend>
-          {regions.isError ? (
-            <p role="alert" className="text-body text-danger">
-              {t(errorKey(regions.error, "errors:onboarding.regionsFailed"))}
-            </p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="onboarding-state">{t("onboarding:area.state")}</Label>
-                <select
-                  id="onboarding-state"
-                  className={SELECT}
-                  disabled={regions.isPending}
-                  aria-invalid={errors.state_id ? true : undefined}
-                  aria-describedby={errors.state_id ? "onboarding-state-error" : undefined}
-                  {...stateField}
-                >
-                  <option value="">{t("onboarding:area.choose")}</option>
-                  {states.map((state) => (
-                    <option key={state.id} value={state.id}>
-                      {state.name}
-                    </option>
-                  ))}
-                </select>
-                <FieldError id="onboarding-state-error" message={errors.state_id?.message} />
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="onboarding-area">{t("onboarding:area.area")}</Label>
-                <select
-                  id="onboarding-area"
-                  className={SELECT}
-                  disabled={!stateId}
-                  aria-invalid={errors.home_area_id ? true : undefined}
-                  aria-describedby={errors.home_area_id ? "onboarding-area-error" : undefined}
-                  {...areaField}
-                >
-                  <option value="">{t("onboarding:area.choose")}</option>
-                  {areas.map((area) => (
-                    <option key={area.id} value={area.id}>
-                      {area.name}
-                    </option>
-                  ))}
-                </select>
-                <FieldError id="onboarding-area-error" message={errors.home_area_id?.message} />
-              </div>
-            </div>
-          )}
-        </fieldset>
 
         <fieldset
           className="flex flex-col gap-3"

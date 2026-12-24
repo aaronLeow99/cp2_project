@@ -44,7 +44,8 @@
     "crop": "用方向键裁剪头像",
     "zoom": "缩放",
     "cropFailed": "无法裁剪这张图片。",
-    "discardImage": "取消选择"
+    "discardImage": "取消选择",
+    "preview": "预览"
   },
   "outcome": {
     "hosted": "已主办",

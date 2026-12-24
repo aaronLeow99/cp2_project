@@ -49,6 +49,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "../../components/ui/tooltip";
+import { BrowseRegionPicker } from "../../features/activities/components/BrowseRegionPicker";
 import { useCategorySelectionSync } from "../../features/activities/hooks/useCategorySelection";
 import { useSession, useSignOut } from "../../features/auth/api";
 import { VerifyEmailBanner } from "../../features/auth/components/VerifyEmailBanner";
@@ -558,11 +559,11 @@ function SignedInShell({ children }: { children?: ReactNode }) {
           {t("nav:skipToContent")}
         </a>
 
-        {/* Phone: top bar with the account drawer and the wordmark. */}
+        {/* Phone: top bar with the account drawer, the wordmark and the browse region. */}
         <GlassSurface asChild elevation="none">
           <header
             className={cn(
-              "fixed inset-x-0 top-0 z-40 grid grid-cols-3 items-center px-3 pt-[env(safe-area-inset-top)] md:hidden",
+              "fixed inset-x-0 top-0 z-40 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-3 pt-[env(safe-area-inset-top)] md:hidden",
               inRoom && "hidden",
             )}
           >
@@ -571,6 +572,9 @@ function SignedInShell({ children }: { children?: ReactNode }) {
             </div>
             <div className="flex justify-center">
               <Logo place="bar" />
+            </div>
+            <div className="flex min-w-0 justify-end">
+              <BrowseRegionPicker mode="sheet" />
             </div>
           </header>
         </GlassSurface>
@@ -627,6 +631,11 @@ function SignedInShell({ children }: { children?: ReactNode }) {
             <AccountMenu {...account} />
           </div>
         </GlassSurface>
+
+        {/* Desktop and tablet: browse region at the top right of the page (ADR 0027, ui-spec 8.1). */}
+        <header className="mx-auto hidden w-full max-w-300 items-center justify-end px-6 pt-4 md:flex">
+          <BrowseRegionPicker mode="popover" />
+        </header>
 
         <main
           id="main"
