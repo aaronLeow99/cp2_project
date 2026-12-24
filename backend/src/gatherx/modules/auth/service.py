@@ -24,9 +24,15 @@ from gatherx.core.security import (
 )
 from gatherx.integrations import realtime, smtp, task_queue
 from gatherx.modules.auth import repository
-from gatherx.modules.auth.exceptions import InvalidEmailToken, RateLimited
+from gatherx.modules.auth.exceptions import InvalidEmailToken, RateLimited, WrongPassword
 from gatherx.modules.auth.models import EmailToken, RefreshToken
-from gatherx.modules.auth.schemas import Credentials, PasswordReset, Registration, TokenPair
+from gatherx.modules.auth.schemas import (
+    Credentials,
+    PasswordChange,
+    PasswordReset,
+    Registration,
+    TokenPair,
+)
 from gatherx.modules.users import service as users
 from gatherx.outbox.repository import enqueue_email
 
@@ -60,13 +66,19 @@ def _dummy_password_hash() -> str:
     return _PASSWORDS.hash(token_urlsafe(32))
 
 
-# (attempts, window in seconds) per email address. Mail-sending actions are the strictest.
-_LIMITS = {"login": (10, 60), "register": (5, 60), "resend": (3, 900), "forgot": (3, 900)}
+LimitedAction = Literal["login", "register", "resend", "forgot", "change_password"]
+# (attempts, window in seconds) per email address or account. Mail-sending actions are the
+# strictest.
+_LIMITS: dict[LimitedAction, tuple[int, int]] = {
+    "login": (10, 60),
+    "register": (5, 60),
+    "resend": (3, 900),
+    "forgot": (3, 900),
+    "change_password": (5, 900),
+}
 
 
-def limit_attempt(
-    redis: Redis, action: Literal["login", "register", "resend", "forgot"], subject: str
-) -> None:
+def limit_attempt(redis: Redis, action: LimitedAction, subject: str) -> None:
     limit, window = _LIMITS[action]
     key = f"gatherx:auth:{action}:{_digest(subject)}"
     try:
@@ -146,10 +158,39 @@ def reset_password(session: Session, data: PasswordReset, request_id: str) -> No
     _signal_revoked(families, request_id)
 
 
-def revoke_all_sessions(session: Session, user_id: UUID, now: datetime) -> set[UUID]:
-    """Revoke credentials in the caller's account transaction."""
+def change_password(
+    session: Session, access: AccessSession, data: PasswordChange, request_id: str
+) -> None:
+    """Replace the password, keep this login and end every other one at once (INV-30)."""
+    if access.family_id is None:
+        # A token issued before logins were tracked cannot say which one to keep. Refreshing
+        # gives the client one that can.
+        raise InvalidCredentials
+    with session.begin():
+        account = users.read_credentials(session, user_id=access.user_id)
+    if account is None:
+        raise InvalidCredentials
+    if not _PASSWORDS.verify(data.current_password.get_secret_value(), account.password_hash):
+        raise WrongPassword
+    password_hash = _PASSWORDS.hash(data.new_password.get_secret_value())
+    now = datetime.now(UTC)
+    with session.begin():
+        # Locks the account. Another request may have changed the password since the check.
+        if not users.allows_session_issue(session, access.user_id, account.password_hash):
+            raise WrongPassword
+        users.set_password_hash(session, access.user_id, password_hash, now)
+        users.revoke_other_devices(session, access.user_id, now, keep=data.device_id)
+        repository.expire_email_tokens(session, access.user_id, "reset_password", now)
+        families = revoke_all_sessions(session, access.user_id, now, keep=access.family_id)
+    _signal_revoked(families, request_id)
+
+
+def revoke_all_sessions(
+    session: Session, user_id: UUID, now: datetime, *, keep: UUID | None = None
+) -> set[UUID]:
+    """Revoke credentials, except the login `keep`, in the caller's account transaction."""
     users.disable_legacy_access(session, user_id)
-    return repository.revoke_user_sessions(session, user_id, now)
+    return repository.revoke_user_sessions(session, user_id, now, keep=keep)
 
 
 def deactivate_account(session: Session, user_id: UUID, request_id: str) -> bool:

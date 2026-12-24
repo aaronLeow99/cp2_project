@@ -1,13 +1,17 @@
 import os
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from secrets import token_urlsafe
+from threading import Barrier
+from time import monotonic, sleep
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
@@ -21,8 +25,9 @@ from gatherx.core.web_session import ACCESS_COOKIE, CLIENT_HEADER, CSRF_COOKIE, 
 from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Category, Venue
 from gatherx.modules.auth import service as auth
+from gatherx.modules.auth.exceptions import WrongPassword
 from gatherx.modules.auth.models import EmailToken
-from gatherx.modules.auth.schemas import TokenPair
+from gatherx.modules.auth.schemas import PasswordChange, TokenPair
 from gatherx.modules.regions.models import Region
 from gatherx.modules.users import service as users
 
@@ -326,3 +331,190 @@ def test_inv30_both_live_sockets_close_and_pending_ticket_is_rejected(
             assert caught.value.code == 1008
     _rejected_socket(client, f"/ws/me?ticket={pending}")
     _rejected_socket(client, legacy, headers)
+
+
+def _error(response: Response) -> tuple[int, str]:
+    return response.status_code, response.json()["error"]["code"]
+
+
+def _change_password(
+    account: Account, new: str, *, current: str | None = None, **extra: str
+) -> Response:
+    current = current if current is not None else account.credentials["password"]
+    response: Response = account.client.post(
+        f"{AUTH}/change-password",
+        headers=_headers(account.pair),
+        json={"current_password": current, "new_password": new, **extra},
+    )
+    return response
+
+
+def _register_push(account: Account, pair: TokenPair) -> str:
+    response = account.client.post(
+        "/api/v1/devices",
+        headers=_headers(pair),
+        json={"expo_token": f"ExpoPushToken[{uuid4().hex}]"},
+    )
+    assert response.status_code == 200
+    return str(response.json()["id"])
+
+
+def test_inv30_password_change_keeps_this_login_and_ends_every_other_one(account: Account) -> None:
+    client, here, other = account.client, account.pair, account.login()
+    legacy = issue_access_token(account.user_id, account.secret, datetime.now(UTC))
+    pending = account.ticket(other)
+    this_device = _register_push(account, here)
+    _register_push(account, other)
+    new = token_urlsafe(24)
+
+    with (
+        client.websocket_connect(f"/ws/me?ticket={account.ticket(here)}") as kept_socket,
+        client.websocket_connect(f"/ws/me?ticket={account.ticket(other)}") as ended_socket,
+    ):
+        assert _change_password(account, new, device_id=this_device).status_code == 204
+        with pytest.raises(WebSocketDisconnect) as caught:
+            ended_socket.receive_json()
+        assert caught.value.code == 1008
+        kept_socket.send_text("ping")
+        assert kept_socket.receive_json() == {"type": "pong"}
+        # Close from this side and let the server finish: TestClient would otherwise cancel the
+        # socket's task on the way out (see test_rsvp_levels.py).
+        kept_socket.close()
+        deadline = monotonic() + 5
+        while app.state.websocket_hub.peers:
+            assert monotonic() < deadline, "the /ws/me socket must close"
+            sleep(0.02)
+
+    _rejected_socket(client, f"/ws/me?ticket={pending}")
+    for headers in (_headers(other), {"Authorization": f"Bearer {legacy}"}):
+        assert _error(client.get(ME, headers=headers)) == (401, "AUTH_REQUIRED")
+    ended = client.post(f"{AUTH}/refresh", json={"refresh_token": other.refresh_token})
+    assert _error(ended) == (401, "AUTH_REQUIRED")
+    with Session(get_engine()) as session:
+        registered = users.delivery_registrations(session, account.user_id)
+    assert [str(device) for device, _ in registered] == [this_device]
+
+    assert client.get(ME, headers=_headers(here)).status_code == 200
+    kept = client.post(f"{AUTH}/refresh", json={"refresh_token": here.refresh_token})
+    assert kept.status_code == 200
+    assert client.post(f"{AUTH}/login", json=account.credentials).status_code == 401
+    assert (
+        client.post(f"{AUTH}/login", json={**account.credentials, "password": new}).status_code
+        == 200
+    )
+
+
+def test_password_change_stops_push_everywhere_without_a_device_and_ends_a_reset_link(
+    account: Account,
+) -> None:
+    _register_push(account, account.pair)
+    with Session(get_engine()) as session, session.begin():
+        now = datetime.now(UTC)
+        auth.issue_email_token(
+            session, account.user_id, "reset_password", account.secret, now, "change-reset"
+        )
+        token_id = session.scalars(
+            select(EmailToken.id).where(
+                EmailToken.user_id == account.user_id, EmailToken.purpose == "reset_password"
+            )
+        ).one()
+
+    assert _change_password(account, token_urlsafe(24)).status_code == 204
+
+    with Session(get_engine()) as session:
+        assert users.delivery_registrations(session, account.user_id) == []
+    link = auth._email_link_token(account.secret, token_id, "reset_password")
+    late = account.client.post(
+        f"{AUTH}/reset-password", json={"token": link, "password": token_urlsafe(24)}
+    )
+    assert _error(late) == (422, "VALIDATION_FAILED")
+
+
+def test_a_wrong_current_password_changes_nothing_and_five_attempts_are_the_limit(
+    account: Account,
+) -> None:
+    other = account.login()
+    new = token_urlsafe(24)
+    # A request that is not valid never reaches the password check, so it is not an attempt.
+    assert _error(_change_password(account, "too short")) == (422, "VALIDATION_FAILED")
+    for _ in range(5):
+        assert _error(_change_password(account, new, current="not the password")) == (
+            422,
+            "WRONG_PASSWORD",
+        )
+    # Past the limit even the right password waits.
+    assert _error(_change_password(account, new)) == (429, "RATE_LIMITED")
+
+    for pair in (account.pair, other):
+        assert account.client.get(ME, headers=_headers(pair)).status_code == 200
+    assert account.client.post(f"{AUTH}/login", json=account.credentials).status_code == 200
+
+
+def test_password_change_in_the_browser_checks_csrf_and_keeps_its_cookies(
+    account: Account,
+) -> None:
+    client = account.client
+    browser = {CLIENT_HEADER: "web", "Origin": ORIGIN}
+    assert client.get(f"{AUTH}/csrf", headers=browser).status_code == 204
+    browser[CSRF_HEADER] = client.cookies[CSRF_COOKIE]
+    login = client.post(f"{AUTH}/login", headers=browser, json=account.credentials)
+    assert login.status_code == 204
+    body = {
+        "current_password": account.credentials["password"],
+        "new_password": token_urlsafe(24),
+    }
+
+    forged = client.post(f"{AUTH}/change-password", headers={"Origin": ORIGIN}, json=body)
+    assert _error(forged) == (403, "PERMISSION_DENIED")
+    browser[CSRF_HEADER] = client.cookies[CSRF_COOKIE]
+    changed = client.post(f"{AUTH}/change-password", headers=browser, json=body)
+    assert changed.status_code == 204
+    assert changed.headers["cache-control"] == "no-store"
+
+    assert client.get(ME).status_code == 200
+    assert client.post(f"{AUTH}/refresh", headers=browser).status_code == 204
+    # The other login, the App's, ended.
+    assert client.get(ME, headers=_headers(account.pair)).status_code == 401
+
+
+def test_a_token_without_its_login_cannot_change_the_password(account: Account) -> None:
+    """It cannot say which login to keep; a refresh gives the client a token that can."""
+    legacy = issue_access_token(account.user_id, account.secret, datetime.now(UTC))
+    response = account.client.post(
+        f"{AUTH}/change-password",
+        headers={"Authorization": f"Bearer {legacy}"},
+        json={
+            "current_password": account.credentials["password"],
+            "new_password": token_urlsafe(24),
+        },
+    )
+    assert _error(response) == (401, "AUTH_REQUIRED")
+    assert account.client.get(ME, headers=_headers(account.pair)).status_code == 200
+
+
+def test_inv30_two_logins_changing_the_password_at_once_leave_one(account: Account) -> None:
+    pairs = [account.pair, account.login()]
+    barrier = Barrier(len(pairs))
+
+    def change(pair: TokenPair) -> bool:
+        access = decode_access_session(pair.access_token, account.secret)
+        data = PasswordChange.model_validate(
+            {
+                "current_password": account.credentials["password"],
+                "new_password": token_urlsafe(24),
+            }
+        )
+        barrier.wait()
+        with Session(get_engine()) as session:
+            try:
+                auth.change_password(session, access, data, "inv30-race")
+            except WrongPassword:
+                return False
+        return True
+
+    with ThreadPoolExecutor(len(pairs)) as pool:
+        changed = list(pool.map(change, pairs))
+    assert sorted(changed) == [False, True]
+    for pair, won in zip(pairs, changed, strict=True):
+        status = account.client.get(ME, headers=_headers(pair)).status_code
+        assert status == (200 if won else 401)

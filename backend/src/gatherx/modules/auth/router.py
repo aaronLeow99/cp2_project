@@ -7,7 +7,12 @@ from sqlalchemy.orm import Session
 from gatherx.core.database import get_session
 from gatherx.core.errors import ApiError, ErrorEnvelope, error_response
 from gatherx.core.redis_client import get_redis
-from gatherx.core.security import InvalidCredentials, get_signing_key
+from gatherx.core.security import (
+    AccessSession,
+    InvalidCredentials,
+    get_signing_key,
+    require_access,
+)
 from gatherx.core.web_session import (
     CLIENT_HEADER,
     REFRESH_COOKIE,
@@ -24,6 +29,7 @@ from gatherx.modules.auth.schemas import (
     Credentials,
     EmailAddress,
     EmailLinkToken,
+    PasswordChange,
     PasswordReset,
     RefreshRequest,
     Registration,
@@ -182,6 +188,27 @@ def reset_password(
     if client == "web":
         clear_session(response)
     return response
+
+
+@router.post(
+    "/change-password",
+    status_code=204,
+    responses={code: {"model": ErrorEnvelope} for code in (401, 403, 429, 503)},
+)
+def change_password(
+    data: PasswordChange,
+    request: Request,
+    session: SessionDep,
+    redis: RedisDep,
+    access: Annotated[AccessSession, Depends(require_access)],
+) -> Response:
+    """Change the password with the current one (422 `WRONG_PASSWORD` when it is not correct).
+
+    This login stays. Every other one is signed out at once (INV-30).
+    """
+    service.limit_attempt(redis, "change_password", str(access.user_id))
+    service.change_password(session, access, data, request.state.request_id)
+    return _browser_response()
 
 
 @router.post(

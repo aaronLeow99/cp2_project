@@ -61,12 +61,13 @@ def issue_access_token(
     return jwt.encode(claims, secret, algorithm=_ALGORITHM)
 
 
-def require_user_id(
+def require_access(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     secret: Annotated[str, Depends(get_signing_key)],
     session: Annotated[Session, Depends(get_session)],
-) -> UUID:
+) -> AccessSession:
+    """The signed-in user and the login (refresh-token family) this request comes from."""
     token = (
         credentials.credentials if credentials is not None else request.cookies.get(ACCESS_COOKIE)
     )
@@ -74,7 +75,11 @@ def require_user_id(
         raise InvalidCredentials
     if credentials is None and request.method not in {"GET", "HEAD", "OPTIONS"}:
         require_csrf(request, secret)
-    return _authenticated_user(request, session, token, secret)
+    return _authenticated(request, session, token, secret)
+
+
+def require_user_id(access: Annotated[AccessSession, Depends(require_access)]) -> UUID:
+    return access.user_id
 
 
 def optional_user_id(
@@ -89,17 +94,17 @@ def optional_user_id(
     )
     if not token:
         return None
-    return _authenticated_user(request, session, token, secret)
+    return _authenticated(request, session, token, secret).user_id
 
 
-def _authenticated_user(request: Request, session: Session, token: str, secret: str) -> UUID:
+def _authenticated(request: Request, session: Session, token: str, secret: str) -> AccessSession:
     access = decode_access_session(token, secret)
     try:
         with session.begin():  # The endpoint service owns its separate transaction.
             request.app.state.validate_access_session(session, access)
     except SQLAlchemyError as exc:
         raise AuthUnavailable from exc
-    return access.user_id
+    return access
 
 
 def decode_access_session(token: str, secret: str) -> AccessSession:
