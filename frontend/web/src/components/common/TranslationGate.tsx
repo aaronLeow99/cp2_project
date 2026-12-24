@@ -41,7 +41,7 @@ export function TranslationGate({
 
   useEffect(() => trackTranslations(required), [required]);
   useEffect(() => {
-    // Let the route code start while its dictionaries load. React.lazy owns module errors.
+    // Let the page code start while its dictionaries load. The page itself shows a code error.
     void preload?.().catch(() => undefined);
   }, [preload]);
   useEffect(() => {
@@ -51,14 +51,17 @@ export function TranslationGate({
       () => {
         if (active) refresh((value) => value + 1);
       },
-      () => {
+      async () => {
+        // Retry failed too: this browser may never download the file again (lib/reload.ts). Only
+        // for a page, where nothing has been typed yet.
+        if (retry > 0 && preload && (await reloadIfReachable())) return;
         if (active) setFailure(attempt);
       },
     );
     return () => {
       active = false;
     };
-  }, [attempt, locale, ready, required]);
+  }, [attempt, locale, preload, ready, required, retry]);
 
   if (ready) return children;
   if (failure === attempt) {

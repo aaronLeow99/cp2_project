@@ -836,6 +836,7 @@
     "common:loadMore",
     "common:loadingMore",
     "common:checkingSession",
+    "common:pageFailed",
     "common:waiting.slow",
     "common:waiting.status",
     "common:waiting.tryAgain",
@@ -920,6 +921,7 @@
   ],
   "zh-CN": [
     "activity:levelPicker.activity",
+    "common:pageFailed",
     "common:waiting.slow",
     "common:waiting.status",
     "common:waiting.tryAgain",

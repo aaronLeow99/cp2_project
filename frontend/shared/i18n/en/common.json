@@ -1,6 +1,7 @@
 {
   "approximateArea": "Approximate area",
   "loading": "Loading GatherX…",
+  "pageFailed": "This page could not be loaded.",
   "home": "GatherX home",
   "retry": "Retry",
   "systemStatus": "System status",
