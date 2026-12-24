@@ -10,6 +10,7 @@
     "remove": "移除筛选：{{name}}"
   },
   "activity": {
-    "back": "返回"
+    "back": "返回",
+    "openChat": "打开聊天"
   }
 }

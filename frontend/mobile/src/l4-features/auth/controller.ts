@@ -93,24 +93,29 @@ export function createMobileSession(storage: SessionStorage, transport: SessionT
     });
   }
 
-  async function withAccessToken<T extends { response: Response }>(
-    send: (token: string) => Promise<T>,
+  /** Runs `send` with the saved tokens, and once more with new ones after a 401. */
+  async function withSession<T extends { response: Response }>(
+    send: (tokens: StoredSession) => Promise<T>,
   ): Promise<T> {
     const { saved, version } = await serialize(async () => ({
       saved: await storage.read(), version: sessionVersion,
     }));
     if (!saved) throw new SessionRequired();
-    let result = await send(saved.accessToken);
+    let result = await send(saved);
     if (sessionVersion !== version) throw new SessionRequired();
     if (result.response.status !== 401) return result;
 
     if (!await restore()) throw new SessionRequired();
     const current = await serialize(storage.read);
     if (!current || sessionVersion !== version) throw new SessionRequired();
-    if (current.accessToken !== saved.accessToken) result = await send(current.accessToken);
+    if (current.accessToken !== saved.accessToken) result = await send(current);
     if (sessionVersion !== version || result.response.status === 401) throw new SessionRequired();
     return result;
   }
 
-  return { restore, signIn, signOut, withAccessToken };
+  function withAccessToken<T extends { response: Response }>(send: (token: string) => Promise<T>): Promise<T> {
+    return withSession(({ accessToken }) => send(accessToken));
+  }
+
+  return { restore, signIn, signOut, withSession, withAccessToken };
 }

@@ -10,6 +10,7 @@
     "remove": "Remove filter: {{name}}"
   },
   "activity": {
-    "back": "Back"
+    "back": "Back",
+    "openChat": "Open chat"
   }
 }

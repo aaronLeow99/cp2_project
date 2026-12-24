@@ -59,6 +59,11 @@ export const mobileSession = {
     requireSecureApi();
     return session.withAccessToken(send);
   },
+  /** For the socket ticket only, which needs the refresh token too (docs/api/websocket.md). */
+  withSession<T extends { response: Response }>(send: (tokens: StoredSession) => Promise<T>) {
+    requireSecureApi();
+    return session.withSession(send);
+  },
   async register(data: Parameters<typeof transport.register>[0]) {
     requireSecureApi();
     await transport.register(data);

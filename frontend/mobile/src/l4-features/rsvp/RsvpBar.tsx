@@ -95,6 +95,16 @@ export function RsvpBar({ activity, now, attribution }: { activity: Activity; no
   const price = formatPrice(activity.fee_minor_units, activity.currency);
   const priceLine = price ? t("activity:bar.perPerson", { price }) : t("activity:bar.free");
 
+  const openChat = (variant: "primary" | "outline") => (
+    <Button
+      variant={variant}
+      accessibilityRole="link"
+      label={t("app:activity.openChat")}
+      onPress={() => router.push({ pathname: "/chat/[id]", params: { id: activity.id } })}
+    />
+  );
+  const inGroup = activity.status !== "draft" && (role.kind === "host" || role.kind === "member");
+
   let title: string;
   let lines: ReactNode[] = [];
   let actions: ReactNode = null;
@@ -102,15 +112,19 @@ export function RsvpBar({ activity, now, attribution }: { activity: Activity; no
   if (when === "cancelled") {
     title = t("activity:bar.cancelled");
     lines = [activity.cancellation_reason ?? t("activity:bar.cancelledLine")];
+    actions = inGroup && openChat("outline");
   } else if (when === "ended") {
     title = t("activity:bar.ended");
+    actions = inGroup && openChat("outline");
   } else if (role.kind === "host") {
     title = t("activity:bar.host");
+    actions = inGroup && openChat("primary");
   } else if (role.kind === "member") {
     title = t("activity:bar.member");
     lines = [levelLine];
     actions = (
       <>
+        {openChat("primary")}
         {changeButton}
         {can("leave") && (
           <Button variant="outline" label={t("activity:bar.leave")} pending={busy} onPress={() => setConfirm({ kind: "leave", open: true })} />
@@ -134,6 +148,7 @@ export function RsvpBar({ activity, now, attribution }: { activity: Activity; no
             }}
           />
         )}
+        {!ended && openChat("outline")}
         {!ended && can("decline_offer") && (
           <Button variant="outline" label={t("activity:bar.decline")} disabled={busy} onPress={() => setConfirm({ kind: "decline", open: true })} />
         )}

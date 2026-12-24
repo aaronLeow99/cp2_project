@@ -1,5 +1,5 @@
 // The activity screen (A1.03), after the web's /a/:slug and ui-spec 11: the cover, the details, the
-// viewer's reminders, and the action bar fixed at the bottom with one state at a time. The route
+// viewer's reminders and gear, and the action bar fixed at the bottom with one state at a time. The route
 // parameters say where the screen was opened from, for join attribution (ADR 0014).
 import { BlurTargetView } from "expo-blur";
 import { router, useLocalSearchParams } from "expo-router";
@@ -13,8 +13,10 @@ import { AppText, Button, IconButton, Skeleton } from "../../../l1-controls";
 import { ErrorState, GlassBar } from "../../../l2-compositions";
 import { ActivityCover } from "../../../l3-components/ActivityCover";
 import { ActivityDetails } from "../../../l4-features/activity/ActivityDetails";
+import { useActivityRealtime } from "../../../l4-features/activity/use-activity-realtime";
 import { VerifyEmailBanner } from "../../../l4-features/auth/VerifyEmailBanner";
 import { useActivity } from "../../../l4-features/discovery/mobile";
+import { GearList } from "../../../l4-features/gear/GearList";
 import { useCategories, useRegions } from "../../../l4-features/onboarding/mobile";
 import { attributionFrom } from "../../../l4-features/rsvp/attribution";
 import { Reminders } from "../../../l4-features/rsvp/Reminders";
@@ -133,6 +135,7 @@ function Loaded({ activity, from, refreshing, onRefresh }: { activity: Activity;
   const { colors, space } = useTheme();
   const insets = useSafeAreaInsets();
   const now = new Date(useNow());
+  useActivityRealtime(activity.id);
   const categories = useCategories();
   const regions = useRegions();
   const blurTarget = useRef<View>(null);
@@ -179,6 +182,9 @@ function Loaded({ activity, from, refreshing, onRefresh }: { activity: Activity;
               now={now}
             />
             {confirmed && viewer.rsvp && <Reminders activityId={activity.id} rsvpId={viewer.rsvp.id} />}
+            {(viewer.role.kind === "host" || viewer.role.kind === "member" || viewer.role.kind === "offered") && (
+              <GearList activity={activity} offerUntil={viewer.role.kind === "offered" ? viewer.role.until : null} />
+            )}
           </View>
         </ScrollView>
       </BlurTargetView>

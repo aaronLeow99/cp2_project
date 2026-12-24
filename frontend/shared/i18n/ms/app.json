@@ -10,6 +10,7 @@
     "remove": "Buang penapis: {{name}}"
   },
   "activity": {
-    "back": "Kembali"
+    "back": "Kembali",
+    "openChat": "Buka sembang"
   }
 }

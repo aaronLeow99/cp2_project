@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../../../l0-foundations";
 import { BellIcon, ChatIcon, CompassIcon, HouseIcon, PlusIcon } from "../../../../l0-foundations/coolicons";
 import { GlassBar } from "../../../../l2-compositions";
+import { useUnreadChats } from "../../../../l4-features/chat/use-chats";
 import { AppBar } from "../../../../l5-shell/AppBar";
 import { useAppTranslation } from "../../../../lib/i18n";
 
@@ -20,6 +21,7 @@ export default function TabLayout() {
   const { t } = useAppTranslation();
   const { colors, fonts } = useTheme();
   const insets = useSafeAreaInsets();
+  const unreadChats = useUnreadChats();
   // One blur target per page: the bar blurs the page that is showing.
   const [targets] = useState(() => new Map<string, RefObject<View | null>>());
   const target = (route: string) => {
@@ -75,7 +77,19 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <BellIcon color={color} />,
         }}
       />
-      <Tabs.Screen name="chat" options={{ title: t("nav:chat"), tabBarIcon: ({ color }) => <ChatIcon color={color} /> }} />
+      <Tabs.Screen
+        name="chat"
+        options={{
+          title: t("nav:chat"),
+          tabBarAccessibilityLabel: unreadChats ? `${t("nav:chat")}, ${t("chat:nav.newMessages")}` : undefined,
+          tabBarIcon: ({ color }) => (
+            <View>
+              <ChatIcon color={color} />
+              {unreadChats && <View style={{ position: "absolute", top: -1, right: -3, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.teal }} />}
+            </View>
+          ),
+        }}
+      />
     </Tabs>
   );
 }

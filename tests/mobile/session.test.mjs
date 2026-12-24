@@ -121,3 +121,13 @@ test("activity reads reject a reply received after logout", async () => {
   finish({ response: new Response() });
   await assert.rejects(fetching, { name: "SessionRequired", key: "errors:session.required" });
 });
+
+test("a socket ticket request gets both tokens, and the new pair after a 401", async () => {
+  const { session } = fixture();
+  const seen = [];
+  await session.withSession(async (tokens) => {
+    seen.push(tokens);
+    return { response: { status: tokens.accessToken === replacement.accessToken ? 201 : 401 } };
+  });
+  assert.deepEqual(seen, [expired, replacement]);
+});

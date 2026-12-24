@@ -1,10 +1,9 @@
-import { createApiClient, type components } from "@gatherx/api-client";
+import type { components } from "@gatherx/api-client";
 import { apiErrorCode, rsvpErrorKeys } from "@gatherx/i18n/api-errors";
 
 import { AppError, NetworkError, type TranslationKey } from "../../lib/errors";
 import type { RsvpLevel } from "../../lib/activity-facts";
-import { apiUrl, mobileSession } from "../auth/session";
-import { request } from "../auth/transport";
+import { api, authorized, type Auth, type Result } from "../auth/authorized";
 import type { JoinAttribution } from "./attribution";
 import { RsvpFailure } from "./failure";
 
@@ -12,15 +11,6 @@ type Schemas = components["schemas"];
 export type RsvpView = Schemas["RsvpView"];
 export type PersonalRsvp = Schemas["PersonalRsvp"];
 export type ReminderOffset = Schemas["ReminderSelection"]["offsets"][number];
-type Result<T> = { data?: T; error?: unknown; response: Response };
-type Auth = { headers: { Authorization: string }; credentials: "omit"; signal: AbortSignal };
-const api = createApiClient(apiUrl);
-
-function authorized<T>(operation: (auth: Auth) => Promise<Result<T>>, signal?: AbortSignal): Promise<Result<T>> {
-  return mobileSession.withAccessToken((token) =>
-    request((active) => operation({ headers: { Authorization: `Bearer ${token}` }, credentials: "omit", signal: active }), signal),
-  );
-}
 
 /** A change of the viewer's place; every failure is an `RsvpFailure`, except a lost session. */
 async function change<T>(operation: (auth: Auth) => Promise<Result<T>>, notFound?: TranslationKey): Promise<T> {
