@@ -16,7 +16,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import TSTZRANGE, Range
+from sqlalchemy.dialects.postgresql import ARRAY, TSTZRANGE, Range
 from sqlalchemy.orm import Mapped, mapped_column
 
 from gatherx.core.database import Base, GeographyPoint
@@ -46,7 +46,17 @@ class Category(Base):
 
 class Venue(Base):
     __tablename__ = "venues"
-    __table_args__ = (Index("ix_venues_location", "location", postgresql_using="gist"),)
+    __table_args__ = (
+        Index("ix_venues_location", "location", postgresql_using="gist"),
+        Index(
+            "uq_venues_creator_area_name",
+            "created_by",
+            "area_id",
+            text("lower(name)"),
+            unique=True,
+            postgresql_where=text("superseded_at IS NULL"),
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(Text)
@@ -57,6 +67,7 @@ class Venue(Base):
     )
     # Optional since 0010; until T-W3.01 every API-created venue still has a point.
     location: Mapped[str | None] = mapped_column(GeographyPoint())
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Activity(Base):
@@ -116,6 +127,8 @@ class Activity(Base):
     visibility: Mapped[str] = mapped_column(String(16), server_default="public")
     opened_to_public: Mapped[bool] = mapped_column(server_default="false")
     payment_note: Mapped[str | None] = mapped_column(Text)
+    meeting_point: Mapped[str | None] = mapped_column(Text)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(32)), server_default="{}")
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text)
     time_range: Mapped[Range[datetime]] = mapped_column(TSTZRANGE)

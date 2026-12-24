@@ -33,3 +33,14 @@ class ChronologicalRanker:
             score = -candidate.starts_at.timestamp()
             ranked.append(Ranked(candidate.activity_id, rank, score, score))
         return ranked
+
+
+class BrowseChronologicalRanker(ChronologicalRanker):
+    version = "chronological-browse-v1"
+    config: Mapping[str, Json] = {
+        **ChronologicalRanker.config,
+        "candidates": (
+            "published, not started, active interest category, saved browse region; "
+            "not hosted by the user, no confirmed, offered or waitlisted RSVP by the user"
+        ),
+    }

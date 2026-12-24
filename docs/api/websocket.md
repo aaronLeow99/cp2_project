@@ -38,13 +38,20 @@ The TypeScript envelope lives in `frontend/shared/schemas/src/events/activities.
 Chat, grouping and announcement event contracts follow with their producers.
 
 
-## Web multiplexing
+## Web and App multiplexing
 
 A signed-in browser posts to `/api/v1/ws-tickets` with its Web CSRF header and
 cookies. The response contains a single-use `ticket` with a 30-second lifetime.
 Connect to `/ws/me?ticket=...` from the configured Origin with the same browser
 session. Keep the ticket in memory until upgrade. Log the URI without arguments.
 The gateway rejects missing, expired, used or mismatched tickets before upgrade.
+
+The App posts to the same endpoint with `Authorization: Bearer <access token>`
+and a JSON body of `{"refresh_token":"<refresh token>"}`. Both tokens must
+belong to the same live login. Connect to `/ws/me?ticket=...` with the returned
+ticket. The ticket records the credential type at issuance. A browser ticket
+still requires the configured Origin and the same cookie session. An App ticket
+requires only the single-use ticket at upgrade. Both paths recheck the session.
 
 The socket multiplexes the host's activities and the user's confirmed or live
 offered seats. A text `ping` frame receives `{"type":"pong"}`. Each server event
@@ -63,12 +70,16 @@ The other Web payloads are:
 Chat creation records its event in the same transaction. The browser can
 receive an event only after commit. Effects such as venue updates are signals
 to refetch. Payloads omit precise addresses, coordinates and directions,
-cancellation reasons and message text. The new Web event types are not part of
-the native route. `notification.created` is queued in the same transaction as its in-app row
+cancellation reasons and message text. Chat and notification events use the
+multiplexed route on both clients. `notification.created` is queued in the same transaction as its in-app row
 and only when the row is new, so a repeated outbox event publishes nothing. Poll text, options and the viewer's own vote are read through REST.
 
-A logout closes sockets for the revoked refresh-token family with 1008. An
-open connection with a broker or database failure closes with 1013. A tab
+Logout closes sockets for the revoked refresh-token family with 1008. A
+password reset or account deactivation revokes all of the account's sessions.
+The next API request with an old access token returns 401. Sockets validate
+before event delivery and check for revocation during idle periods as a
+fallback when the broker signal is missed. An open connection with a broker or
+database failure closes with 1013. A tab
 uses a fresh ticket with exponential backoff and jitter on reconnect, without
 an outage banner. Refetch authoritative REST state after connecting and on
 browser focus. Use the message cursor to catch up when the chat UI subscribes

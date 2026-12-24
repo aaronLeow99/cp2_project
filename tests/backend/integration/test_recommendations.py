@@ -1,4 +1,4 @@
-"""For You chronological ranking and logging (T-W2.02, system_design §6.5 and §11, ADR 0014)."""
+"""For You weighted + MMR ranking and logging (T-W8.01, system_design §6.5 and §11, ADR 0014)."""
 
 import math
 import os
@@ -23,10 +23,11 @@ from sqlalchemy.orm import Session
 from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
-from gatherx.ml.recommend.chronological import ChronologicalRanker
-from gatherx.ml.recommend.ranker import FEATURE_SCHEMA, Candidate, Ranked, UserContext, config_hash
+from gatherx.ml.recommend.ranker import Candidate, Ranked, UserContext, config_hash
+from gatherx.ml.recommend.weighted import Signals, WeightedMmrRanker
 from gatherx.modules.activities.models import Activity, Venue
 from gatherx.modules.recommend import repository as recommend_repository
+from gatherx.modules.recommend import scoring
 from gatherx.modules.recommend import service as recommendations
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import Rsvp
@@ -142,8 +143,10 @@ class World:
                 ids.append(activity_id)
         return ids
 
-    def get(self, user_id: UUID) -> dict[str, Any]:
-        response = self.client.get(PATH, headers=self.headers(user_id))
+    def get(self, user_id: UUID, *, browse: bool = False) -> dict[str, Any]:
+        response = self.client.get(
+            PATH, headers=self.headers(user_id), params={"browse": "true"} if browse else {}
+        )
         assert response.status_code == 200, response.text
         body: dict[str, Any] = response.json()
         return body
@@ -235,7 +238,7 @@ def _ids(body: dict[str, Any]) -> list[UUID]:
     return [UUID(item["activity"]["id"]) for item in body["items"]]
 
 
-def test_v0_serves_the_soonest_in_pinned_categories_and_the_home_area(world: World) -> None:
+def test_weighted_recommendations_respect_pins_and_the_home_area(world: World) -> None:
     viewer = world.user(interests=("tabletop-games", "sports"), pins=("tabletop-games",))
     later, first, second = world.activities([soon(72), soon(24), soon(48)])
     world.activities([soon(1)], category="sports")  # not pinned
@@ -253,11 +256,69 @@ def test_v0_serves_the_soonest_in_pinned_categories_and_the_home_area(world: Wor
     request = _request(body["recommendation_id"])
     assert request["candidate_count"] == 3
     assert request["user_id"] == viewer
-    assert request["ranker_version"] == "chronological-v1"
-    assert request["config_hash"] == config_hash(ChronologicalRanker.config)
-    assert request["feature_schema"] == FEATURE_SCHEMA
+    assert request["ranker_version"] == "weighted-mmr-serving-v1"
+    assert request["config_hash"] == config_hash(scoring.ranker(False, {}).config)
+    assert request["feature_schema"] == "rq1-candidate-v4"
     assert request["experiment_assignment_id"] is None
     assert request["context"]["pins_source"] == "explicit"
+
+
+def test_browse_recommendations_use_interests_and_a_separate_snapshot(world: World) -> None:
+    viewer = world.user(interests=("sports",), pins=("tabletop-games",))
+    headers = world.headers(viewer)
+    (pinned,) = world.activities([soon(1)])
+    (local,) = world.activities([soon(3)], category="sports")
+    with Session(get_engine()) as session:
+        other = session.scalars(select(Region.id).where(Region.code == OTHER_AREA)).one()
+    (outside,) = world.activities([soon(2)], category="sports", area=other)
+
+    def browse() -> dict[str, Any]:
+        reply = world.client.get(PATH, headers=headers, params={"browse": "true"})
+        assert reply.status_code == 200, reply.text
+        body: dict[str, Any] = reply.json()
+        return body
+
+    legacy = world.get(viewer)
+    assert _ids(legacy) == [pinned]
+    nationwide = browse()
+    assert outside in _ids(nationwide) and local in _ids(nationwide)
+    assert _ids(nationwide).index(outside) < _ids(nationwide).index(local)
+    assert pinned not in _ids(nationwide)
+    assert nationwide["recommendation_id"] != legacy["recommendation_id"]
+    assert browse()["recommendation_id"] == nationwide["recommendation_id"]
+
+    updated = world.client.patch(
+        "/api/v1/users/me/settings", headers=headers, json={"browse_region_id": str(world.area_id)}
+    )
+    assert updated.status_code == 200, updated.text
+    selected = browse()
+    assert _ids(selected) == [local]
+    request = _request(selected["recommendation_id"])
+    assert request["ranker_version"] == "weighted-mmr-browse-v1"
+    assert request["feature_schema"] == "rq1-candidate-v5"
+    assert request["config_hash"] == config_hash(scoring.ranker(True, {}).config)
+    assert request["config_hash"] != _request(legacy["recommendation_id"])["config_hash"]
+    assert request["context"] == {
+        "browse_region_id": str(world.area_id),
+        "interests": [{"category_id": str(_category("sports"))}],
+        "excluded": {"hosted": 0, "joined": 0},
+    }
+    (candidate,) = _candidates(selected["recommendation_id"])
+    assert candidate["features"]["category_interest"] is True
+    assert "distance" not in candidate["features"]["signals"]
+    assert "pinned_position" not in candidate["features"]
+    assert "same_area" not in candidate["features"]
+    assert world.get(viewer)["recommendation_id"] == legacy["recommendation_id"]
+
+
+def test_mmr_promotes_variety_over_a_near_duplicate(world: World) -> None:
+    viewer = world.user(interests=("tabletop-games", "sports"), pins=("tabletop-games",))
+    first, duplicate = world.activities([soon(30), soon(31)])
+    (different,) = world.activities([soon(32)], category="sports")
+
+    body = world.get(viewer, browse=True)
+
+    assert _ids(body) == [first, different, duplicate]
 
 
 def test_equal_start_times_are_ordered_by_activity_id(world: World) -> None:
@@ -318,18 +379,20 @@ def test_serves_ten_and_stores_up_to_two_hundred_candidates(world: World) -> Non
     assert inserts.count("recommendation_candidates") == 1
     assert inserts.count("recommendation_impressions") == 1
 
-    assert _ids(body) == ids[:10]
     request = _request(body["recommendation_id"])
     assert request["candidate_count"] == 205
     candidates = _candidates(body["recommendation_id"])
-    assert [row["activity_id"] for row in candidates] == ids[:200]
+    ranked_ids = [row["activity_id"] for row in candidates]
+    assert set(ranked_ids) == set(ids[:200])
+    assert _ids(body) == ranked_ids[:10]
+    assert ranked_ids[:10] != ids[:10]
     assert [row["rank"] for row in candidates] == list(range(1, 201))
     impressions = _impressions(body["recommendation_id"])
     assert [row["id"] for row in impressions] == [
         UUID(item["impression_id"]) for item in body["items"]
     ]
     assert [(row["activity_id"], row["position"]) for row in impressions] == [
-        (activity, position) for position, activity in enumerate(ids[:10], start=1)
+        (activity, position) for position, activity in enumerate(ranked_ids[:10], start=1)
     ]
     assert all(row["served_at"] == request["generated_at"] for row in impressions)
     assert all(
@@ -358,7 +421,13 @@ def test_candidates_store_point_in_time_features_and_scores(world: World) -> Non
 
     request = _request(body["recommendation_id"])
     (row,) = _candidates(body["recommendation_id"])
-    assert row["score"] == -start.timestamp()
+    stored_signals = row["features"].pop("signals")
+    assert stored_signals["interest"] == 1.0
+    assert 0.0 < stored_signals["distance"] < 1.0
+    assert stored_signals["urgency"] == pytest.approx(
+        math.exp(-(start - request["generated_at"]).total_seconds() / (168 * 3_600))
+    )
+    assert "skill" not in stored_signals
     lead = int((start - request["generated_at"]).total_seconds())
     assert row["features"] == {
         "category_id": str(_category("tabletop-games")),
@@ -380,7 +449,8 @@ def test_candidates_store_point_in_time_features_and_scores(world: World) -> Non
         "same_area": True,
     }
     (impression,) = _impressions(body["recommendation_id"])
-    assert impression["relevance_score"] == impression["final_score"] == row["score"]
+    assert impression["final_score"] == row["score"]
+    assert impression["final_score"] == pytest.approx(0.7 * impression["relevance_score"])
 
 
 def _rsvp(activity: UUID, user: UUID, status: str, start: datetime) -> None:
@@ -397,11 +467,22 @@ def _rsvp(activity: UUID, user: UUID, status: str, start: datetime) -> None:
         )
 
 
-def test_hosted_and_joined_activities_are_not_candidates(world: World) -> None:
+@pytest.mark.parametrize("browse", [False, True])
+def test_ineligible_activities_are_not_candidates(world: World, browse: bool) -> None:
     viewer = world.user()
     starts = [soon(40 + 3 * index) for index in range(5)]
     (hosted,) = world.activities([soon(39)], organiser=viewer)
     confirmed, offered, waitlisted, cancelled, other = world.activities(starts)
+    world.activities([soon(40.5)])  # overlaps the viewer's confirmed seat
+    world.activities([soon(-3)])
+    world.activities([soon(50)], status="cancelled")
+    if browse:
+        selected = world.client.patch(
+            "/api/v1/users/me/settings",
+            headers=world.headers(viewer),
+            json={"browse_region_id": str(world.area_id)},
+        )
+        assert selected.status_code == 200, selected.text
     for activity, status, start in (
         (confirmed, "confirmed", starts[0]),
         (offered, "offered", starts[1]),
@@ -410,7 +491,7 @@ def test_hosted_and_joined_activities_are_not_candidates(world: World) -> None:
     ):
         _rsvp(activity, viewer, status, start)
 
-    body = world.get(viewer)
+    body = world.get(viewer, browse=browse)
 
     assert _ids(body) == [cancelled, other]
     request = _request(body["recommendation_id"])
@@ -421,6 +502,79 @@ def test_hosted_and_joined_activities_are_not_candidates(world: World) -> None:
         other,
     }
     assert hosted not in _ids(body)
+
+
+def test_a_full_activity_is_a_candidate_only_while_its_waitlist_has_room(world: World) -> None:
+    viewer, guest = world.user(), world.user()
+    full, waitlist = world.activities([soon(40), soon(50)])
+    with Session(get_engine()) as session, session.begin():
+        for activity, capacity in ((full, 0), (waitlist, 1)):
+            row = session.get_one(Activity, activity)
+            row.min_players, row.max_players, row.waitlist_capacity = 1, 1, capacity
+    _rsvp(full, guest, "confirmed", soon(40))
+    _rsvp(waitlist, guest, "confirmed", soon(50))
+
+    assert _ids(world.get(viewer)) == [waitlist]
+
+
+def test_bookings_shape_the_signals_and_the_level_is_stored_without_weight(world: World) -> None:
+    viewer, friend = world.user(), world.user()
+    booked, shared, plain = world.activities([soon(100), soon(30), soon(20)])
+    _rsvp(booked, viewer, "confirmed", soon(100))
+    _rsvp(booked, friend, "confirmed", soon(100))
+    _rsvp(shared, friend, "confirmed", soon(30))
+    with Session(get_engine()) as session, session.begin():
+        session.execute(
+            text(
+                "UPDATE rsvps SET level = 'beginner', level_at = now() "
+                "WHERE activity_id = :a AND user_id = :u"
+            ),
+            {"a": booked, "u": viewer},
+        )
+
+    body = world.get(viewer)
+
+    # One known participant outweighs ten hours of urgency.
+    assert _ids(body) == [shared, plain]
+    rows = {row["activity_id"]: row["features"] for row in _candidates(body["recommendation_id"])}
+    assert rows[shared]["signals"]["social"] == 0.25
+    assert rows[plain]["signals"]["social"] == 0.0
+    for features in rows.values():
+        assert features["last_level"] == "beginner"
+        assert "skill" not in features["signals"]
+
+
+def test_a_recommendation_read_never_waits_for_a_locked_activity(world: World) -> None:
+    viewer = world.user(research=False)
+    (activity,) = world.activities([soon(10)])
+    with Session(get_engine()) as session, session.begin():
+        session.get_one(Activity, activity, with_for_update=True)  # as a join does
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            assert _ids(pool.submit(world.get, viewer).result(timeout=10)) == [activity]
+
+
+def test_cancellation_during_ranking_never_records_an_impression(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    viewer = world.user()
+    cancelled, remaining = world.activities([soon(2), soon(4)])
+    rank = WeightedMmrRanker.rank
+
+    def cancel_before_serving(
+        self: WeightedMmrRanker, context: UserContext, candidates: list[Candidate]
+    ) -> list[Ranked]:
+        result = rank(self, context, candidates)
+        with Session(get_engine()) as session, session.begin():
+            session.get_one(Activity, cancelled).status = "cancelled"
+        return result
+
+    monkeypatch.setattr(WeightedMmrRanker, "rank", cancel_before_serving)
+    body = world.get(viewer)
+
+    assert _ids(body) == [remaining]
+    (impression,) = _impressions(body["recommendation_id"])
+    assert impression["activity_id"] == remaining
+    assert str(impression["id"]) == body["items"][0]["impression_id"]
 
 
 def test_cards_keep_the_limited_view(world: World) -> None:
@@ -836,9 +990,11 @@ def _replay(recommendation_id: str) -> list[Ranked]:
                 waitlisted=values["waitlisted"],
             )
         )
-    assert request["ranker_version"] == ChronologicalRanker.version
-    assert request["config_hash"] == config_hash(ChronologicalRanker.config)
-    return ChronologicalRanker().rank(context, candidates)
+    inputs = {row["activity_id"]: Signals(**row["features"]["signals"]) for row in rows}
+    ranker = scoring.ranker(False, inputs)
+    assert request["ranker_version"] == ranker.version
+    assert request["config_hash"] == config_hash(ranker.config)
+    return ranker.rank(context, candidates)
 
 
 def test_replay_from_the_snapshot_survives_pin_edits_and_reschedules(world: World) -> None:

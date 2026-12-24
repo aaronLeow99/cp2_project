@@ -3,13 +3,27 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
-import { StatusBar, View } from "react-native";
+import { Appearance, StatusBar, View } from "react-native";
 
-import { useAppTranslation } from "../lib/i18n";
+import { clearSignedInState } from "../l4-features/auth/clear-signed-in";
+import { onSessionLost } from "../l4-features/auth/session";
+import { watchConnection } from "../l4-features/connection/watch";
+import { applyLocale, deviceLanguages, useAppTranslation } from "../lib/i18n";
+import { chooseLocale } from "../lib/preferences";
+import { readPreferencesFile } from "../lib/preferences-file";
+import { usePreferences } from "../lib/preferences-store";
 import { createQueryClient, followAppState } from "../lib/query";
-import { useTheme } from "../theme";
-import { useAppFonts } from "../theme/fonts";
-import { headerOptions } from "../theme/navigation";
+import { useTheme } from "../l0-foundations";
+import { useAppFonts } from "../l0-foundations/fonts";
+import { Toaster } from "../l2-compositions";
+import { headerOptions } from "../l5-shell/navigation-theme";
+
+// The theme and language of the last session, before the first screen draws.
+const saved = readPreferencesFile();
+if (saved) {
+  usePreferences.getState().setSaved(saved);
+  void applyLocale(chooseLocale(saved.locale, deviceLanguages()));
+}
 
 export default function RootLayout() {
   const [client] = useState(createQueryClient);
@@ -18,6 +32,12 @@ export default function RootLayout() {
   const { t } = useAppTranslation();
 
   useEffect(() => followAppState(), []);
+  useEffect(() => watchConnection(client), [client]);
+  useEffect(() => onSessionLost(() => clearSignedInState(client, "login lost")), [client]);
+
+  // Android's own parts (navigation bar buttons, keyboard, text menus) follow the chosen theme too.
+  const preference = usePreferences((state) => state.theme);
+  useEffect(() => Appearance.setColorScheme(preference === "system" ? "unspecified" : preference), [preference]);
 
   if (!fontsReady) return <View style={{ flex: 1, backgroundColor: theme.colors.bg }} />;
   return (
@@ -29,6 +49,7 @@ export default function RootLayout() {
         <Stack.Screen name="(app)" />
         <Stack.Screen name="status" options={{ headerShown: true, title: t("common:systemStatus") }} />
       </Stack>
+      <Toaster closeLabel={t("common:close")} />
     </QueryClientProvider>
   );
 }
