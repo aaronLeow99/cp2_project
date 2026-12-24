@@ -32,8 +32,9 @@ for the named task. Use the archive on demand. Update status and the session log
 - ADR 0026 work is done: PR 2 to PR 6 are merged (#75 to #81), and the development database is at
   0037 (2026-12-24).
 - Order (D-40, owner 2026-12-24; replaces the D-31 and D-33 order), one PR at a time:
-  1. the look foundation (U0 done, U1 in progress: four PRs, PR 1 merged (#83), PR 2 in
-     review; D-43, D-44, [plan](docs/plans/u1.md));
+  1. the look foundation (U0 done, U1 in progress: PR 1 (#83) and PR 2 (#84) merged; now the star
+     drawings on demand, then Home on demand in a PR of its own, then PR 3 type; D-43, D-44,
+     [plan](docs/plans/u1.md));
   2. the components (U2);
   3. the activity card and panel, search, the context menu, Home, Explore and the browse region
      (D-39, [ADR 0027](docs/adr/0027-browse-region-and-for-you.md));
@@ -62,7 +63,7 @@ for the named task. Use the archive on demand. Update status and the session log
 - Putting the backend online for testers: D-04 decided (Azure for Students VM, student domain,
   Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; decisions in its
   section 11.
-- Last measured static entry: 216.94 kB gzip (look PR 2 local build, 2026-12-24).
+- Last measured static entry: 215.73 kB gzip (star drawings on demand, local build, 2026-12-24).
 
 ## Archive
 
@@ -118,7 +119,7 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-41 | Where a document said to confirm with the supervisor, the project lead decides. Only who decides changes: every privacy and ethics requirement stays (D-01 to D-03 stay as confirmed) | accepted 2026-12-24 (owner) |
 | D-42 | Teams (T-W8.04) use OpenSkill, with starting ratings from the three levels. After the host enters the match result, the OpenSkill ratings are updated. Only the decision is recorded: the ADR is written once the T-W8.04 plan exists, and until it is accepted ADR 0026 decision 6 (no match results, no online ratings, OpenSkill offline only) stands | accepted 2026-12-24 (owner); no ADR yet, not built |
 | D-43 | The new look, foundation ([plan](docs/plans/u1.md)): five PRs, one open at a time: colours, glass, shadows and radii; type; icons, gold level badge, level picker and radar colours; motion and waiting states; star field. The sign-in brand panel is dark with white stars in both themes and only Home uses the inverted field; the wordmark is Inter 600 and Space Grotesk goes; colour names in the code stay with a mapping table in ui-spec 3.1, radius names change; `.ics` stays as it is; the gap report and plan are one file that every look PR updates. The App's colours and radii follow with its checks and the Android export only, no emulator: an exception for the look PRs and nothing else | accepted 2026-12-24 (owner); PR 1 built; order, aurora and gold changed by D-44 |
-| D-44 | The look, second round (changes D-32 and D-43): the aurora, teal to violet, is the light on hover, keyboard focus and press ("you are touching this") on activity cards, the sidebar, Create activity and primary buttons, and is no longer in the star field; never on lists, forms, chat messages or danger buttons. Gold shows an activity's level only: the tag, the line under the picture, the star dust and the placeholder; hover no longer glows gold. Look order: PR 2 card, aurora, level, icons and star field; PR 3 type; PR 4 the other motion and the waiting states. English menus have a capital on the first word only; times stay selectable to the minute; on a phone Enter adds a line in chat and the button sends, changed in code with the Chat page | accepted 2026-12-24 (owner); PR 2 built, the chat change and PR 3 and PR 4 not built |
+| D-44 | The look, second round (changes D-32 and D-43): the aurora, teal to violet, is the light on hover, keyboard focus and press ("you are touching this") on activity cards, the sidebar, Create activity and primary buttons, and is no longer in the star field; never on lists, form fields, chat messages, the chat send button or danger buttons. Main buttons inside a form keep it, also on the sign-in pages (owner, same day). Gold shows an activity's level only: the tag, the line under the picture, the star dust and the placeholder; hover no longer glows gold. Look order: PR 2 card, aurora, level, icons and star field; PR 3 type; PR 4 the other motion and the waiting states. English menus have a capital on the first word only; times stay selectable to the minute; on a phone Enter adds a line in chat and the button sends, changed in code with the Chat page | accepted 2026-12-24 (owner); PR 2 built (#84), the chat change and PR 3 and PR 4 not built |
 
 Full wording: [decision records](docs/plan_history.md#decision-records-from-planmd); D-04, D-25 and
 D-29 as amended: [wording as of 2026-12-22](docs/plan_history.md#decision-records-wording-as-of-2026-12-22).
@@ -140,11 +141,7 @@ D-30's full wording is ADR 0026.
   `pnpm --filter web e2e`, and affected W3–W6 real-stack journeys.
   Since the guardrails PR, `pnpm check` also runs `ruff format --check`, the mobile tests and the
   protected-files check.
-  Follow-up: after the reset, dispatch full CI on `main` with `workflow_dispatch`, and remove this
-  entry after that run passes. That run must also verify the CI steps the guardrails PR added but
-  could not run in CI: the "Guard commits and files" step, the mobile tests running only when
-  `frontend/mobile` or `frontend/shared` changed, and `lint:shared`. Then the owner adds the
-  required status checks to the `main` ruleset ([guardrails N8](docs/plans/guardrails.md#n8-github-ruleset-owner)).
+  It ends with the Backlog item "Full CI on `main`".
 
 - When upgrading Sonner from 2.0.8, check whether it still injects styles at runtime, whether
   the patch is still needed, and whether it applies to the new version. Rerun the production
@@ -152,6 +149,11 @@ D-30's full wording is ADR 0026.
 - The invitation Playwright cases (`e2e/invites.spec.ts:235`, seen at 375 light, 768 dark and
   1440 light) can exhaust their 30-second timeout when run with high local concurrency. CI has
   not reproduced it. Investigate the root cause if it occurs in CI.
+- `e2e/activity-page.spec.ts` ("the activity page has no axe violations") loads the page 6 times and
+  scans it 8 times in one test: 16 to 29 of the 30 seconds allowed. On 2026-12-24 it ran out of time
+  in two full local runs with 8 workers. The code before and after the star drawings then took the same
+  total time side by side, with free memory down to 0.2 to 0.4 GB, so the likely cause is the computer,
+  not the change. `pnpm --filter web e2e --workers=5` passed (at most 23 seconds). Splitting it is open.
 - `e2e/chat.spec.ts:827` ("at the deadline the card reads the room again and closes") sets the poll
   deadline 2.5 s after building its data; under local load (8 workers plus a running emulator, 2026-12-21)
   the page rendered after the deadline, so `Closes ...` was never visible. It failed in 3 of 5 runs
@@ -249,13 +251,33 @@ ADR 0026        PR 2 docs done (#75) | guardrails done (#76, docs/plans/guardrai
 Discover        activity card and panel, search, context menu, Home, Explore, browse region todo (D-40 step 3; D-39, ADR 0027)
 Share and edit  sharing (copy link), Edit profile and Settings with Account and Delete account todo (D-40 step 4; D-39, ADR 0028)
 Photos          activity photo banner todo (D-40 step 6, with U3; read-only plan and new ADR first, D-33)
-UI              U0 done (docs/plans/u1.md) | U1 in progress (D-43, D-44: PR 1 colours and radii done (#83) | PR 2 card, aurora, levels, icons and star field in review | PR 3 type todo | PR 4 other motion and waiting todo) | U2 todo | U3 todo (D-40 step 6, after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
+UI              U0 done (docs/plans/u1.md) | U1 in progress (D-43, D-44: PR 1 colours and radii done (#83) | PR 2 card, aurora, levels, icons and star field done (#84) | star drawings on demand in review | Home on demand todo | PR 3 type todo | PR 4 other motion and waiting todo) | U2 todo | U3 todo (D-40 step 6, after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
 W8 research     T-W8.01 todo (after T-W8.04, RQ1 twelve-category experiment first) | T-W8.02 todo (the project lead's decision on attendance data and the data-use plan first, D-41) | T-W8.03 todo | T-W8.04 todo (RQ3 three-level experiment first; OpenSkill, D-42) | T-W8.05 server CLI todo (its immediate refusal with INV-30, D-40 step 4) | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
 A1 Android      A1.00 done (#67, #68; docs/plans/a1.md, D-28, D-29) | A1.01 done (#70, docs/plans/a1.01.md) | A1.02 done (#71, docs/plans/a1.02.md) | A1.03 in progress, paused; resumes after U3 (D-40 step 7; shell and most of A1.03a on `a1/a1.03-discover-activity`) | A1.04 to A1.08 continuously after A1.03, then T-W7.05 security part and the INV-30 recheck, then deploy, then the APK QR code (D-40)
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
 Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
+
+- Full CI on `main` (owner, 2026-12-24), from January 1, 2027, when the Actions minutes are back:
+  - Start the CI workflow on `main` once with `workflow_dispatch`. When it passes, delete the
+    temporary merge rule ("Temporary Actions quota exception" in Known issues).
+  - A manual run has no commit to compare with, so it skips the "Guard commits and files" step and
+    always runs the mobile tests. The first PR after the reset confirms that step, and that the mobile
+    tests run only when `frontend/mobile` or `frontend/shared` changed. Check `lint:shared` in both.
+  - Then the owner adds the required status checks to the `main` ruleset
+    ([guardrails N8](docs/plans/guardrails.md#n8-github-ruleset-owner)).
+
+- The light sweep when a card opens (ui-spec 3.7, checklist item 38; owner, 2026-12-24): its colour is
+  chosen with the activity panel (D-40 step 3). Not gold: gold shows an activity's level only (D-44).
+
+- Home on demand (approved by the owner, 2026-12-24; its own PR after the star drawings): Home leaves
+  the static entry. Its code starts early for a signed-in person who opens Home, and is there before
+  the sign-in page moves on to Home. No blank page, flicker or visible loading screen on Home or
+  between pages; Explore must not get slower, or the measured time is reported; a failed download
+  shows a retry, with tests. Report the entry size and the slow-network times of Home, Explore and
+  sign-in, before and after, medians of at least five. Record the approval and the reason in
+  [w5-exit.md](docs/plans/w5-exit.md).
 
 - T-W6.05 profile sharing: deferred by the owner. It is outside the research scope. Offline
   research takes priority.
@@ -385,7 +407,7 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-24 | UI decisions | Upgraded gatherx from 0036 to 0037 (backup, new image, API and Beat stopped, worker drained, migrated, worker and Beat then API started): activities 58, RSVPs 310 and users 52 unchanged; web check of one activity, join with a level and leave (it added one check account and one cancelled RSVP). Fix: a join from an invitation ends the preview as soon as it holds a place, so a later preview failure (503 or INVITE_REVOKED) and a slow list refresh still end on the real detail with the place shown. Docs: ADR 0027 browse region and For You (D-37), ADR 0028 account deletion and INV-30 (D-38), ui-spec 2.2 and LAYOUT (D-39), order D-40, the project lead decides (D-41), OpenSkill teams (D-42), three small problems in Known issues; system_design 3.23. Review fixes (2026-12-24): votes and places on deletion follow INV-27 and the start time, and an internal job finishes the cleanup; the browse region is matched by area with no distance; who has member access while an offer is open; INV-30 before the deletion and only rechecked before the deployment; OpenSkill ratings updated from host-entered results (D-42); a late join from one invitation no longer shows its message on another activity's page or clears that activity's invitation | owner review; then U0 (D-40 step 1)
 2026-12-24 | Look PR 1 | #82 merged. New look, first of five PRs (D-43, docs/plans/u1.md holds the gap report and the plan): the Observatory colours, glass, shadows and state layers, then the radii with the ui-spec names, in the web and in the App's tokens. Links, focus ring and unread dots teal; content cards solid; seven unused cover pairs removed; the chat frame and message field get the round corners they were meant to have. Contrast tests cover the state layers and the focus ring. ui-spec 2.3: name mapping, Inter wordmark, sign-in panel dark in both themes. Review fixes (owner, 2026-12-24): the brightest dark heatmap step is #F5F3EE; unread counts in the chat list are filled, muted ones outlined; chat notices keep 16 px side margins on a phone; the interaction checklist of the 2026-12-23 review is in u1.md and every UI PR updates it | merged (#83)
-2026-12-24 | Look PR 2 | #83 merged. What can be seen first (D-44): the activity card of ui-spec 7.2 on every page that has cards and in the Create preview, with a placeholder star cluster from the activity id; the gold LevelBadge on the card, the activity page and the level picker; teal and violet radar; coolicons Duotone as local components for the navigation and the 12 categories; the aurora on hover, focus and press; the sidebar states and Create activity as an outline button; the star field on Home and the sign-in panel. No API, database, feature or dependency change. ui-spec 2.4; checklist items 2, 4, 9, 19, 30, 50 and 55 updated; speed measured with the processor slowed six times (docs/plans/u1.md) | owner review; then look PR 3 (type)
+2026-12-24 | Look PR 2 | #83 merged. What can be seen first (D-44): the activity card of ui-spec 7.2 on every page that has cards and in the Create preview, with a placeholder star cluster from the activity id; the gold LevelBadge on the card, the activity page and the level picker; teal and violet radar; coolicons Duotone as local components for the navigation and the 12 categories; the aurora on hover, focus and press; the sidebar states and Create activity as an outline button; the star field on Home and the sign-in panel. No API, database, feature or dependency change. ui-spec 2.4; checklist items 2, 4, 9, 19, 30, 50 and 55 updated; speed measured with the processor slowed six times (docs/plans/u1.md) | merged (#84)
+2026-12-24 | Star drawings on demand | Of the 6.6 kB that look PR 2 added to the static entry, 3.6 kB are icons and 1.4 kB the star drawings of the cards (docs/plans/u1.md). The star drawings now load with the first cards only, so sign-in and Settings never fetch them: 216.94 to 215.73 kB. Late stars move nothing, and a card is complete without them. ui-spec 3.7 lists which main buttons have the aurora | owner review; then Home on demand, then look PR 3 (type)
 ```
