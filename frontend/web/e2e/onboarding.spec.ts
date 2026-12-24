@@ -130,6 +130,17 @@ test("onboarding works by keyboard", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
 });
 
+test("the main button of the first setup has the aurora", async ({ page }) => {
+  await mockBackend(page, { signedIn: true });
+  await page.goto("/onboarding");
+  const button = page.getByRole("button", { name: "Continue" });
+  const ring = () => button.evaluate((node) => getComputedStyle(node, "::after").opacity);
+  await expect(button).toBeEnabled();
+  expect(await ring()).toBe("0");
+  await button.hover();
+  await expect.poll(ring).toBe("1");
+});
+
 async function expectNoAxeViolations(page: Page, width: number) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   await page.evaluate(() =>
