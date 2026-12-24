@@ -1,6 +1,11 @@
 import { createElement, useId, useMemo, type CSSProperties } from "react";
-import { CLUSTER_HEIGHT, CLUSTER_WIDTH, starCluster } from "../../lib/stars";
+import { CLUSTER_HEIGHT, CLUSTER_WIDTH, starCluster, starDust } from "../../lib/stars";
 import { categoryIcon } from "./category-visual";
+
+/*
+ * The star drawings of the activity card. Only card-stars.ts loads this file, on demand: importing it
+ * directly would put it back into the first download of every page.
+ */
 
 /**
  * The photo's place while an activity has none (ui-spec 7.2): a star cluster drawn from the
@@ -61,5 +66,24 @@ export function ActivityPlaceholder({ seed, icon }: { seed: string; icon: string
         {createElement(categoryIcon(icon), { className: "size-7" })}
       </div>
     </div>
+  );
+}
+
+/** Star dust over the card's info area, in the level gold at 6% (ui-spec 3.1). */
+export function StarDust({ seed }: { seed: string }) {
+  const dust = useMemo(() => starDust(seed), [seed]);
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      fill="none"
+      strokeLinecap="round"
+      className="pointer-events-none absolute inset-0 size-full overflow-visible stroke-(--level)"
+      strokeOpacity={0.06}
+    >
+      <path d={dust.fine} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      <path d={dust.coarse} strokeWidth={3} vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }

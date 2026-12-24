@@ -1,4 +1,4 @@
-import { seeded } from "./stars";
+import { seeded } from "./seeded";
 
 /**
  * Draws the night sky of Home and the sign-in panel (ui-spec 3.10), once, on a transparent canvas:

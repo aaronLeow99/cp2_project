@@ -1,6 +1,6 @@
 # GatherX UI Specification
 
-Version 2.4, 2026-12-24: the aurora is the hover, focus and press light and no longer part of the sky, gold shows a level in four places only, the look is built in four PRs in a new order (D-44), and one capitalisation rule for English menus. Version 2.3, 2026-12-24: the look is built in five PRs (D-43, [plan](../plans/u1.md)), the code names of the tokens, the Inter wordmark and the dark sign-in panel in both themes. Version 2.2, 2026-12-24: the interaction decisions of D-39 (the activity panel, Home, Explore, the browse region, menus, sharing, Edit profile, Settings, waiting states), ADR 0027 and ADR 0028, all **Approved, not built** where tagged. Version 2.1, 2026-12-22: the "Observatory" look chosen in the owner's design rounds (D-32), on top of version 2.0 and its PR 2 corrections. Replaces every earlier version of `docs/design/ui-spec.md`.
+Version 2.5, 2026-12-24: 3.7 lists which main buttons have the aurora, sign-in and first setup included, and which buttons have none. Version 2.4, 2026-12-24: the aurora is the hover, focus and press light and no longer part of the sky, gold shows a level in four places only, the look is built in four PRs in a new order (D-44), and one capitalisation rule for English menus. Version 2.3, 2026-12-24: the look is built in five PRs (D-43, [plan](../plans/u1.md)), the code names of the tokens, the Inter wordmark and the dark sign-in panel in both themes. Version 2.2, 2026-12-24: the interaction decisions of D-39 (the activity panel, Home, Explore, the browse region, menus, sharing, Edit profile, Settings, waiting states), ADR 0027 and ADR 0028, all **Approved, not built** where tagged. Version 2.1, 2026-12-22: the "Observatory" look chosen in the owner's design rounds (D-32), on top of version 2.0 and its PR 2 corrections. Replaces every earlier version of `docs/design/ui-spec.md`.
 Applies to the React web app (`frontend/web`) and the Expo Android app (`frontend/mobile`).
 Chinese terms in brackets match the owner's own vocabulary.
 
@@ -369,9 +369,11 @@ The aurora (极光, owner, 2026-12-24, D-44) is a light from `teal` to `violet` 
 |---|---|---|---|
 | Activity card | A soft light around the edge, strongest at the mouse | The whole edge, still, with the focus ring kept | The whole edge |
 | Sidebar and rail items | A very faint light from the left | Same | Same |
-| Create activity in the sidebar, primary button | A thin ring just outside the edge and a small glow | The glow; the focus ring is the edge | Ring and glow |
+| Create activity in the sidebar, main buttons (list below) | A thin ring just outside the edge and a small glow | The glow; the focus ring is the edge | Ring and glow |
 
-- Never on lists, forms, chat messages, danger buttons or a disabled button, and never in the star field.
+- Main buttons with the aurora (owner, 2026-12-24): every filled primary button (5), on a page, in a dialog or in a form. That includes sign-in, sign-up, forgot and reset password, verify email and the first setup.
+- Buttons without it: the chat send button, danger, secondary, ghost and link buttons, outline buttons other than Create activity in the sidebar, any disabled button, and Retry on the plain `/status` service page.
+- Never on lists, form fields or chat messages, and never in the star field.
 - It stays outside a card: the picture and the text are never under it.
 - Each light is drawn once; only its `opacity` and `transform` change. It follows the mouse at most once per frame, without a React render, and not for touch or a pen.
 - A press lights at once, without a fade in, so a quick tap shows it too. Then it fades out. A card never stays lit after a touch, also on a laptop with a touch screen.
@@ -496,7 +498,7 @@ Build only what a screen needs. `Slider`, `Box`, `Stack` and `Inline` are not ne
 
 | Component | Specification |
 |---|---|
-| Button | Variants: primary (filled `primary`), secondary (`surface-soft`), outline (`border-control` outline), ghost, danger, link. Sizes: 40 px default, 48 px for the main action on phone. Pill shape. At most one filled primary button per page. The fill is never teal and never gold; the primary button has the aurora ring on hover (3.7). |
+| Button | Variants: primary (filled `primary`), secondary (`surface-soft`), outline (`border-control` outline), ghost, danger, link. Sizes: 40 px default, 48 px for the main action on phone. Pill shape. At most one filled primary button per page. The fill is never teal and never gold; the primary button has the aurora ring, also in forms and on the sign-in pages; the chat send button has none (3.7). |
 | IconButton | Same states as Button. Accessible name required. Tooltip on web. |
 | Link | Underlined in running text. Navigation uses a link, actions use a button. |
 | Input, TextArea | Visible label, not only a placeholder. Help text below, error replaces help text and is linked with `aria-describedby`. |
@@ -917,7 +919,7 @@ If focus, glass or motion is wrong here, fix the layer that owns it. Do not patc
 ## 12. Never
 
 - A brand accent colour, an accent picker or a blur slider
-- Gold outside the four uses in 3.1; teal or violet outside the uses in 3.1; the aurora on a list, a form, a chat message, a danger button or in the sky; green or red status on gold or on a photo
+- Gold outside the four uses in 3.1; teal or violet outside the uses in 3.1; the aurora on a list, a form field, a chat message, the chat send button, a danger button or in the sky; green or red status on gold or on a photo
 - Raised or circular Create button
 - Photos other than a host's activity photo: no stock, downloaded or decorative photos, no photo as sign-in art, no chat image upload
 - SF Pro, SF Symbols, or Apple's Figma files and design libraries

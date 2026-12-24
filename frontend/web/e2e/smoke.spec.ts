@@ -65,6 +65,35 @@ for (const width of [375, 768, 1440]) {
   }
 }
 
+for (const [path, name] of [
+  ["/login", "Sign in"],
+  ["/signup", "Create account"],
+  ["/forgot-password", "Send reset link"],
+  ["/reset-password#token=t", "Reset password"],
+  ["/verify-email#token=t", "Verify email"],
+]) {
+  test(`the main button of ${path.split("#")[0]} has the aurora, and its field has none`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const ring = (selector: ReturnType<typeof page.getByRole>) =>
+      selector.evaluate((node) => {
+        const { content, opacity } = getComputedStyle(node, "::after");
+        return content === "none" ? "none" : opacity;
+      });
+    const button = page.getByRole("button", { name, exact: true });
+    await expect(button).toBeEnabled();
+    expect(await ring(button)).toBe("0");
+    await button.hover();
+    await expect.poll(() => ring(button)).toBe("1");
+    const field = page.getByRole("textbox").first();
+    if (await field.count()) {
+      await field.hover();
+      expect(await ring(field)).toBe("none");
+    }
+  });
+}
+
 test("signed-out visitors to / land on /login?next=/", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login\?next=%2F$/);

@@ -1,15 +1,14 @@
 import { isCategoryCode, matchLocale } from "@gatherx/i18n/metadata";
-import { createElement, useMemo } from "react";
+import { createElement } from "react";
 import { Link } from "react-router";
 import type { Schemas } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { formatPrice } from "../../lib/format";
 import { useAppTranslation } from "../../lib/i18n";
 import { lightCard } from "../../lib/pointer-light";
-import { starDust } from "../../lib/stars";
 import { formatDay, formatTime } from "../../lib/time";
 import { Skeleton } from "../ui/skeleton";
-import { ActivityPlaceholder } from "./ActivityPlaceholder";
+import { useCardStars } from "./card-stars";
 import { categoryIcon } from "./category-visual";
 import { LEVELS } from "./level-visual";
 import { LevelBadge } from "./LevelBadge";
@@ -49,7 +48,7 @@ export function ActivityCardFace({
   seats: string;
   tag?: string;
 }) {
-  const dust = useMemo(() => starDust(seed), [seed]);
+  const stars = useCardStars();
   return (
     <div
       className={cn(
@@ -57,8 +56,8 @@ export function ActivityCardFace({
         LEVELS[level].scope,
       )}
     >
-      <div className="relative aspect-video shrink-0 border-b-2 border-(--level)">
-        <ActivityPlaceholder seed={seed} icon={icon} />
+      <div className="relative aspect-video shrink-0 border-b-2 border-(--level) bg-sky">
+        {stars && <stars.ActivityPlaceholder seed={seed} icon={icon} />}
         {tag && (
           <div className="absolute top-2 right-2 rounded-full border border-border bg-surface px-2.5 py-0.5 text-2xs font-semibold text-text">
             {tag}
@@ -66,18 +65,7 @@ export function ActivityCardFace({
         )}
       </div>
       <div className="relative flex flex-1 flex-col gap-2 p-3 sm:p-4">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          fill="none"
-          strokeLinecap="round"
-          className="pointer-events-none absolute inset-0 size-full overflow-visible stroke-(--level)"
-          strokeOpacity={0.06}
-        >
-          <path d={dust.fine} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-          <path d={dust.coarse} strokeWidth={3} vectorEffect="non-scaling-stroke" />
-        </svg>
+        {stars && <stars.StarDust seed={seed} />}
         <div className="relative flex items-center gap-2 text-2xs font-semibold text-text-muted">
           {createElement(categoryIcon(icon), {
             "aria-hidden": true,
@@ -170,8 +158,9 @@ export function ActivityCard({
   );
 }
 
-/** Loading placeholder with the card's shape. */
+/** Loading placeholder with the card's shape. The star drawings load meanwhile. */
 export function ActivityCardSkeleton() {
+  useCardStars();
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface" aria-hidden="true">
       <Skeleton className="aspect-video rounded-none" />

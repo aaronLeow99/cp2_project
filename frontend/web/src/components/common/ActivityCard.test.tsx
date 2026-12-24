@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -95,22 +95,24 @@ describe("ActivityCard", () => {
     expect(link.querySelector('[class*="--level:var(--level-advanced)"]')).not.toBeNull();
   });
 
-  it("draws the same placeholder for the same activity and another one for another", () => {
-    const drawing = (id: string) => {
+  it("draws the same placeholder for the same activity and another one for another", async () => {
+    const drawing = async (id: string) => {
       const view = render(
         <MemoryRouter>
           <ActivityCard activity={activity({ id })} category={category} />
         </MemoryRouter>,
       );
-      const stars = [...view.container.querySelectorAll("[data-placeholder] path")].map((path) =>
-        path.getAttribute("d"),
-      );
+      // The drawings are loaded on demand (card-stars.ts).
+      const paths = () => [...view.container.querySelectorAll("[data-placeholder] path")];
+      await waitFor(() => expect(paths()).not.toHaveLength(0));
+      const stars = paths().map((path) => path.getAttribute("d"));
       view.unmount();
       return stars.join();
     };
-    expect(drawing("fixture-100")).toMatch(/^M/);
-    expect(drawing("fixture-100")).toBe(drawing("fixture-100"));
-    expect(drawing("fixture-100")).not.toBe(drawing("fixture-101"));
+    const first = await drawing("fixture-100");
+    expect(first).toMatch(/^M/);
+    expect(await drawing("fixture-100")).toBe(first);
+    expect(await drawing("fixture-101")).not.toBe(first);
   });
 
   it("marks an activity the viewer hosts on the picture", () => {
