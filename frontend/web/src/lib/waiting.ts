@@ -1,3 +1,8 @@
+import { createContext } from "react";
+
+/** What "Try again" does in an area that waits for data: the app starts the reads that hang anew. */
+export const RetryWaiting = createContext<() => void>(() => {});
+
 /** Show nothing for a wait shorter than this (ui-spec 3.8, `spinner.delay`). */
 export const WAIT_DELAY = 300;
 /** After this a waiting area says so and offers "Try again" (`wait.slow`). */

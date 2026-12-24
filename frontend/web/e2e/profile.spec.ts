@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 test.use({ timezoneId: "UTC" });
 
@@ -360,6 +361,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
         await page.setViewportSize({ width: 375, height: 1020 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
       }
+      await waitForFiniteAnimations(page);
       const ownerAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(ownerAxe.violations).toEqual([]);
       if (width === 390) {
@@ -440,6 +442,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
       expect(backend.writtenSettings).toEqual([{ profile_visibility: "members" }]);
       await expect(page.getByRole("radio", { name: copy.private })).not.toBeChecked();
       await take("visibility");
+      await waitForFiniteAnimations(page);
       const optionsAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(optionsAxe.violations).toEqual([]);
 
@@ -470,6 +473,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
         const radar = await page.locator("main dl").ariaSnapshot();
         expect(radar).toContain(copy.sports);
         expect(radar).toMatch(/definition.*2/);
+        await waitForFiniteAnimations(page);
         const chartAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
         expect(chartAxe.violations).toEqual([]);
       }

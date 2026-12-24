@@ -27,7 +27,7 @@ function ReminderEditor({ activityId, rsvpId }: { activityId: string; rsvpId: st
   const { query, save } = useRsvpReminders(activityId, rsvpId);
   if (query.isPending)
     return (
-      <Waiting onRetry={() => void query.refetch()}>
+      <Waiting>
         <Skeleton className="h-20" />
       </Waiting>
     );

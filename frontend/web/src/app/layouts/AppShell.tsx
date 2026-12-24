@@ -479,7 +479,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
       </div>
     ) : (
       <div aria-busy="true" className="min-h-dvh bg-bg">
-        <PageWaiting onRetry={display.retry} />
+        <PageWaiting />
       </div>
     );
   }

@@ -137,7 +137,7 @@ export function InviteManager({
         </form>
       )}
       {invitations.isPending && (
-        <Waiting onRetry={() => void invitations.refetch()}>
+        <Waiting>
           <SkeletonRows count={2} />
         </Waiting>
       )}

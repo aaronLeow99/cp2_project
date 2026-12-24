@@ -119,7 +119,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
 
   if (activity.isPending) {
     return (
-      <Waiting onRetry={() => void activity.refetch()}>
+      <Waiting>
         <ActivityDetailsSkeleton />
       </Waiting>
     );

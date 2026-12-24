@@ -25,7 +25,7 @@ function SessionState() {
       </div>
     );
   }
-  return <PageWaiting onRetry={() => void session.refetch()} />;
+  return <PageWaiting />;
 }
 
 /** Renders its children (or the child routes) only when signed in; else goes to /login?next=. */

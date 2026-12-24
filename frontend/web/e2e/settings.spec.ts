@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 /*
  * Settings (T-W1.07) with a mocked backend (page.route): theme and language saved to
@@ -183,6 +184,7 @@ for (const variant of [
     await expect
       .poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth))
       .toBe(30);
+    await waitForFiniteAnimations(page);
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(results.violations).toEqual([]);
     await expectNoCspViolations(page);
@@ -453,6 +455,7 @@ for (const width of [375, 390, 768, 1440]) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
       const check = async () => {
+        await waitForFiniteAnimations(page);
         const results = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .analyze();

@@ -101,7 +101,7 @@ export function NotificationsRoute() {
 
         <TabsContent value={tab} className="flex flex-col gap-2">
           {list.isPending && (
-            <Waiting onRetry={() => void list.refetch()}>
+            <Waiting>
               <SkeletonRows className="h-16 rounded-xl" />
             </Waiting>
           )}

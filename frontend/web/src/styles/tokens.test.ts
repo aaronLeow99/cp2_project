@@ -328,6 +328,14 @@ describe("type roles (ui-spec 3.3)", () => {
     expect([px(wide, role) ?? small[0], px(wide, line) ?? small[1]]).toEqual(large);
   });
 
+  // Each role says so itself: small text inside a large number would inherit its tight spacing.
+  it.each(Object.keys(TYPE))("%s sets its own letter spacing", (role) => {
+    const spacing = cssFiles["./globals.css"].match(
+      new RegExp(`--text-${role}--letter-spacing: ([^;]+);`),
+    )?.[1];
+    expect(spacing).toBe(["display", "h1", "h2"].includes(role) ? "var(--type-tracking)" : "0em");
+  });
+
   it("is the only scale: no other size, weight or typeface class is used", () => {
     const roles = Object.keys(TYPE);
     const offenders = Object.entries(sources)

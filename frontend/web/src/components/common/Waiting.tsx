@@ -1,15 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { useAppTranslation } from "../../lib/i18n";
-import { endWait, startWait, WAIT_DELAY, WAIT_SLOW } from "../../lib/waiting";
+import { endWait, RetryWaiting, startWait, WAIT_DELAY, WAIT_SLOW } from "../../lib/waiting";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 
 /**
  * An area that waits for its content (ui-spec 3.7, 9.3). `children` is the skeleton, in the shape
  * of the content. Nothing shows for 300 ms; then the skeleton, with one faint light crossing it;
- * after 10 s one sentence and "Try again", which calls `onRetry`. "Loading" is only for a screen
- * reader. The skeleton takes its place from the start and leaves as soon as the content is there.
+ * after 10 s one sentence and "Try again", which reads the missing data anew (`onRetry` when the
+ * area waits for something else). "Loading" is only for a screen reader. The skeleton takes its place from the start and leaves as soon as the content is there.
  */
 export function Waiting({
   children,
@@ -17,10 +17,11 @@ export function Waiting({
   className,
 }: {
   children: ReactNode;
-  onRetry: () => void;
+  onRetry?: () => void;
   className?: string;
 }) {
   const { t } = useAppTranslation();
+  const retryData = use(RetryWaiting);
   const shape = useRef<HTMLDivElement>(null);
   const [slow, setSlow] = useState(false);
   const [round, setRound] = useState(0);
@@ -49,7 +50,7 @@ export function Waiting({
             onClick={() => {
               setSlow(false);
               setRound((value) => value + 1);
-              onRetry();
+              (onRetry ?? retryData)();
             }}
           >
             {t("common:waiting.tryAgain")}
@@ -75,7 +76,7 @@ export function SkeletonRows({ count = 3, className }: { count?: number; classNa
 }
 
 /** The shape of a page nothing is known about yet: a title, a line and a few blocks. */
-export function PageWaiting({ onRetry }: { onRetry: () => void }) {
+export function PageWaiting({ onRetry }: { onRetry?: () => void }) {
   return (
     // Inside a layout the page's own margin is already there.
     <Waiting onRetry={onRetry} className="mx-auto w-full max-w-300 p-6 [main_&]:p-0">

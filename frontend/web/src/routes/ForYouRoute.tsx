@@ -122,9 +122,9 @@ function Section({
   );
 }
 
-function CardSkeletons({ count, onRetry }: { count: number; onRetry: () => void }) {
+function CardSkeletons({ count }: { count: number }) {
   return (
-    <Waiting onRetry={onRetry}>
+    <Waiting>
       <div className={GRID}>
         {Array.from({ length: count }, (_, index) => (
           <ActivityCardSkeleton key={index} />
@@ -233,8 +233,7 @@ function PickedCards({
   const { byId } = useCategoryLookup();
   const areas = useActivityAreaNames();
   let body: ReactNode;
-  if (picks.isPending)
-    body = <CardSkeletons count={SECTION_SIZE} onRetry={() => void picks.refetch()} />;
+  if (picks.isPending) body = <CardSkeletons count={SECTION_SIZE} />;
   else if (picks.isError)
     body = (
       <Failed
@@ -275,8 +274,7 @@ function CategorySection({ category, areaId }: { category: Category; areaId: str
   const { name } = useCategoryLookup();
   const list = useActivities({ category_id: category.id, area_id: areaId }, SECTION_SIZE);
   let body: ReactNode;
-  if (list.isPending)
-    body = <CardSkeletons count={SECTION_SIZE} onRetry={() => void list.refetch()} />;
+  if (list.isPending) body = <CardSkeletons count={SECTION_SIZE} />;
   else if (list.isError)
     body = <Failed message={t("errors:home.listFailed")} onRetry={() => void list.refetch()} />;
   else if (list.data.items.length === 0)
@@ -309,8 +307,7 @@ function PinnedSections({ areaId }: { areaId: string | undefined }) {
   const { t } = useAppTranslation();
   const prefs = useCategoryPrefs();
   const { byId } = useCategoryLookup();
-  if (prefs.isPending)
-    return <CardSkeletons count={SECTION_SIZE} onRetry={() => void prefs.refetch()} />;
+  if (prefs.isPending) return <CardSkeletons count={SECTION_SIZE} />;
   if (prefs.isError)
     return <Failed message={t("errors:home.listFailed")} onRetry={() => void prefs.refetch()} />;
   return prefs.data.category_ids.flatMap((id) => {
@@ -330,7 +327,7 @@ function Feed({ tab, areaId, area }: { tab: FeedTab; areaId: string | undefined;
   }
   if (tab === "free") filters.price = "free";
   const feed = useActivityFeed(filters, FEED_PAGE);
-  if (feed.isPending) return <CardSkeletons count={8} onRetry={() => void feed.refetch()} />;
+  if (feed.isPending) return <CardSkeletons count={8} />;
   if (feed.isError)
     return <Failed message={t("errors:home.listFailed")} onRetry={() => void feed.refetch()} />;
   const activities = feed.data.pages.flatMap((page) => page.items);
@@ -405,7 +402,7 @@ function NextGames() {
   let body: ReactNode;
   if (next.isPending)
     body = (
-      <Waiting onRetry={() => void next.refetch()}>
+      <Waiting>
         <SkeletonRows count={2} className="h-12" />
       </Waiting>
     );

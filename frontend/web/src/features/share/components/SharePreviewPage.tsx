@@ -84,7 +84,7 @@ export function SharePreviewPage({ slug }: { slug: string }) {
       <main aria-label={t("activity:share.preview")}>
         {(!data || data.unlisted) && <meta name="robots" content="noindex" />}
         {capturing || preview.isPending || session.isPending ? (
-          <Waiting onRetry={() => void (session.isPending ? session : preview).refetch()}>
+          <Waiting>
             <Skeleton className="h-96 rounded-xl" />
           </Waiting>
         ) : preview.isError ? (

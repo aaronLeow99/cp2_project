@@ -207,7 +207,7 @@ export function Roster({
   const asksLevel = activity.asks_level;
   if (roster.isPending)
     return (
-      <Waiting onRetry={() => void roster.refetch()}>
+      <Waiting>
         <SkeletonRows />
       </Waiting>
     );

@@ -138,7 +138,7 @@ export function ProfileImages() {
     <div className="flex flex-col gap-4 rounded-md border border-border p-4">
       <h3 className="text-label font-semibold">{t("settings:images.title")}</h3>
       {images.isPending && (
-        <Waiting onRetry={() => void images.refetch()}>
+        <Waiting>
           <Skeleton className="h-24" />
         </Waiting>
       )}

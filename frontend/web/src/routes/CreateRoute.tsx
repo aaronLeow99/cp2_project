@@ -149,12 +149,7 @@ function HostAgain({ profile, source }: { profile: Profile; source: string }) {
     (allowed && !existing && !failed)
   ) {
     return (
-      <Waiting
-        onRetry={() => {
-          if (template.isPending || template.isFetching) void template.refetch();
-          if (categories.isPending) void categories.refetch();
-        }}
-      >
+      <Waiting>
         <SkeletonRows count={4} className="h-24 rounded-lg" />
       </Waiting>
     );

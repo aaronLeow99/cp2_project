@@ -38,7 +38,7 @@ export function WithSettings({ children }: { children: (settings: Settings) => R
   const settings = useSettings();
   if (settings.isPending) {
     return (
-      <Waiting onRetry={() => void settings.refetch()}>
+      <Waiting>
         <div className="grid gap-3 sm:grid-cols-3">
           <Skeleton className="h-28 rounded-md" />
           <Skeleton className="h-28 rounded-md" />

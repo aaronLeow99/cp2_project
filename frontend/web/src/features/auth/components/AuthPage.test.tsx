@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { categoryKeys } from "../../activities/api";
 import { AuthPage } from "./AuthPage";
 import { initI18n } from "../../../lib/i18n";
@@ -97,6 +97,8 @@ async function signIn(path = "/login") {
 }
 
 describe("AuthPage", () => {
+  // The first test must not also pay for compiling the page that is loaded on demand.
+  beforeAll(() => import("../../../app/layouts/AuthLayout"));
   beforeEach(() => {
     document.cookie = `__Host-gatherx-csrf=${CSRF}; Path=/; Secure`;
   });

@@ -230,6 +230,7 @@ for (const scheme of ["light", "dark"] as const) {
     await expect.poll(async () => place((await aurora(card)).light)).toEqual([x + 100, y + 80]);
 
     // The text of the hovered card is still readable (axe measures the contrast).
+    await waitForFiniteAnimations(page);
     const result = await new AxeBuilder({ page })
       .include('[href="/a/game-1"]')
       .withRules(["color-contrast"])
@@ -470,10 +471,13 @@ test.describe("the star drawings of the cards", () => {
             }),
           ),
         );
+      // The cards rise when the page opens; that is not the movement this test is about.
+      await waitForFiniteAnimations(page);
       const before = await layout();
       await expect(cards.locator("[data-placeholder]")).toHaveCount(0);
       release();
       await expect(cards.locator("[data-placeholder]")).toHaveCount(4);
+      await waitForFiniteAnimations(page);
       expect(await layout()).toEqual(before);
     });
   }
@@ -562,6 +566,7 @@ for (const width of [375, 390, 768, 1440]) {
         "/explore?cat=sports",
       );
       await expect(sports.getByRole("link").filter({ hasNotText: "See all" })).toHaveCount(1);
+      await waitForFiniteAnimations(page);
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
@@ -618,6 +623,7 @@ for (const width of [375, 1440]) {
       } else {
         await expect(createPrompt).toBeHidden();
       }
+      await waitForFiniteAnimations(page);
       const result = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();

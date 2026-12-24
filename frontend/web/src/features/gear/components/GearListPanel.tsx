@@ -156,7 +156,7 @@ export function GearListPanel({
       {isError ? (
         <p role="alert">{t("activity:gear.failure")}</p>
       ) : !data ? (
-        <Waiting onRetry={() => void refetch()}>
+        <Waiting>
           <SkeletonRows />
         </Waiting>
       ) : data.items.length === 0 ? (

@@ -248,7 +248,7 @@ function Radar({ counts }: { counts: ProfileStats["categories"] }) {
           </Button>
         </div>
       ) : categories.isPending ? (
-        <Waiting className="mt-4" onRetry={() => void categories.refetch()}>
+        <Waiting className="mt-4">
           <Skeleton className="h-64 rounded-md" />
         </Waiting>
       ) : (
@@ -289,9 +289,9 @@ function Radar({ counts }: { counts: ProfileStats["categories"] }) {
 }
 
 /** The charts' place while the stats load: two cards of about their final size. */
-export function ProfileChartsLoading({ onRetry }: { onRetry: () => void }) {
+export function ProfileChartsLoading() {
   return (
-    <Waiting onRetry={onRetry}>
+    <Waiting>
       <div className="grid gap-4 lg:grid-cols-2">
         <Skeleton className="h-72 rounded-lg" />
         <Skeleton className="h-72 rounded-lg" />

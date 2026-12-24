@@ -142,7 +142,7 @@ export function ChatList({ activeSlug }: { activeSlug: string | undefined }) {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
         {chats.isPending && (
-          <Waiting className="p-2" onRetry={() => void chats.refetch()}>
+          <Waiting className="p-2">
             <SkeletonRows className="rounded-xl" />
           </Waiting>
         )}

@@ -40,7 +40,7 @@ export function ActivityResults({
   const feed = useActivityFeed(filters, PAGE, enabled);
   if (feed.isPending)
     return (
-      <Waiting onRetry={() => void feed.refetch()}>
+      <Waiting>
         <div className={CARD_GRID}>
           {Array.from({ length: 8 }, (_, index) => (
             <ActivityCardSkeleton key={index} />

@@ -383,7 +383,7 @@ export function RsvpPanel({
       >
         <div className="flex min-w-0 flex-auto flex-col gap-0.5">
           <p className="font-semibold break-words text-text">{title}</p>
-          {line && <div className="text-body break-words text-text-muted">{line}</div>}
+          {line && <div className="text-meta break-words text-text-muted">{line}</div>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
         {ring && (

@@ -243,7 +243,7 @@ export function ChatRoom({ slug }: { slug: string }) {
         <div className="relative min-h-0 flex-1">
           <div className="h-full" role="log" aria-label={t("chat:room.conversation")}>
             {room.history.isPending && (
-              <Waiting className="p-4" onRetry={() => void room.history.refetch()}>
+              <Waiting className="p-4">
                 <div className="flex flex-col gap-3">
                   <Skeleton className="h-10 w-2/3 rounded-xl" />
                   <Skeleton className="ml-auto h-10 w-1/2 rounded-xl" />

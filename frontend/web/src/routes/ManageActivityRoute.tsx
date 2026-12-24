@@ -20,7 +20,7 @@ export function ManageActivityRoute() {
   const activity = useActivity(slug);
   if (activity.isPending)
     return (
-      <Waiting onRetry={() => void activity.refetch()}>
+      <Waiting>
         <SkeletonRows className="h-24 rounded-lg" />
       </Waiting>
     );

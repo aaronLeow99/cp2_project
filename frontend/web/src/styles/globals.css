@@ -94,18 +94,24 @@
   --text-h2--letter-spacing: var(--type-tracking);
   --text-h3: var(--type-h3);
   --text-h3--line-height: var(--type-h3-line);
+  --text-h3--letter-spacing: 0em;
   --text-h3--font-weight: 600;
   --text-body: var(--type-body);
   --text-body--line-height: var(--type-body-line);
+  --text-body--letter-spacing: 0em;
   --text-label: var(--type-label);
   --text-label--line-height: var(--type-label-line);
+  --text-label--letter-spacing: 0em;
   --text-label--font-weight: 500;
   --text-meta: var(--type-meta);
   --text-meta--line-height: var(--type-meta-line);
+  --text-meta--letter-spacing: 0em;
   --text-small: var(--type-small);
   --text-small--line-height: var(--type-small-line);
+  --text-small--letter-spacing: 0em;
   --text-count: var(--type-count);
   --text-count--line-height: var(--type-count-line);
+  --text-count--letter-spacing: 0em;
   --text-count--font-weight: 600;
 
   --ease-*: initial;

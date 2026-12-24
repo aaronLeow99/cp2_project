@@ -32,9 +32,9 @@ const loadProfileEditor = () => import("../features/profile/components/EditProfi
 const EditProfileDialog = lazy(loadProfileEditor);
 const editorTranslations = ["settings"] as const;
 
-function ProfileLoading({ onRetry }: { onRetry: () => void }) {
+function ProfileLoading() {
   return (
-    <Waiting onRetry={onRetry}>
+    <Waiting>
       <SkeletonRows className="h-24 rounded-lg" />
     </Waiting>
   );
@@ -210,8 +210,7 @@ function ProfileContent({ username }: { username: string }) {
   let content: ReactNode;
   if (denied) content = <ProfileNotFound />;
   else if (profile.isError) content = <ProfileError retry={() => void profile.refetch()} />;
-  else if (!view || (!authorized && !edit))
-    content = <ProfileLoading onRetry={() => void profile.refetch()} />;
+  else if (!view || (!authorized && !edit)) content = <ProfileLoading />;
   else {
     const panel = tab === "groups" ? groups : history;
     content = (
@@ -228,7 +227,7 @@ function ProfileContent({ username }: { username: string }) {
         ) : stats.data ? (
           <ProfileCharts stats={stats.data} locale={locale} own={Boolean(owner)} />
         ) : (
-          <ProfileChartsLoading onRetry={() => void stats.refetch()} />
+          <ProfileChartsLoading />
         )}
         <Tabs value={tab} onValueChange={(value) => changeParam("tab", value)} className="min-w-0">
           <TabsList
@@ -248,7 +247,7 @@ function ProfileContent({ username }: { username: string }) {
             {panel.isError ? (
               <ProfileError retry={() => void panel.refetch()} />
             ) : panel.isPending ? (
-              <ProfileLoading onRetry={() => void panel.refetch()} />
+              <ProfileLoading />
             ) : tab === "groups" ? (
               <ProfileGroups items={groups.data ?? []} locale={locale} />
             ) : (

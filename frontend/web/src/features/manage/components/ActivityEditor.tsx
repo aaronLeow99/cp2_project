@@ -137,12 +137,7 @@ export function ActivityEditor({ account, activity }: { account: string; activit
   const dirty = Object.keys(form.formState.dirtyFields).length > 0 || form.formState.isDirty;
   if (categories.isPending || regions.isPending)
     return (
-      <Waiting
-        onRetry={() => {
-          if (categories.isPending) void categories.refetch();
-          if (regions.isPending) void regions.refetch();
-        }}
-      >
+      <Waiting>
         <SkeletonRows count={4} className="h-12 rounded-full" />
       </Waiting>
     );

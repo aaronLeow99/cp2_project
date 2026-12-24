@@ -751,13 +751,13 @@ export function UiGallery() {
             Try again (ui-spec 9.3). With reduced motion it is a still grey.
           </p>
           <div className="grid gap-6 lg:grid-cols-2">
-            <Waiting onRetry={() => undefined}>
+            <Waiting>
               <div className="grid grid-cols-2 gap-4">
                 <ActivityCardSkeleton />
                 <ActivityCardSkeleton />
               </div>
             </Waiting>
-            <Waiting onRetry={() => undefined}>
+            <Waiting>
               <SkeletonRows />
             </Waiting>
           </div>

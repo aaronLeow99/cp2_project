@@ -41,7 +41,7 @@ export function Attendance({ activity, account }: { activity: Activity; account:
 
   if (attendance.isPending)
     return (
-      <Waiting onRetry={() => void attendance.refetch()}>
+      <Waiting>
         <SkeletonRows />
       </Waiting>
     );

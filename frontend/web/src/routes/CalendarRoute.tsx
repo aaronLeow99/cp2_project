@@ -122,7 +122,7 @@ function PersonalCalendar({ account }: { account: string }) {
         <aside className="grid gap-4 rounded-xl border border-border bg-surface p-4">
           <h2 className="text-h2">{t("calendar:agenda")}</h2>
           {query.isPending && (
-            <Waiting onRetry={() => void query.refetch()}>
+            <Waiting>
               <SkeletonRows />
             </Waiting>
           )}

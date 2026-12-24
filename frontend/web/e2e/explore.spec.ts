@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { join } from "node:path";
 import { expect, test, type Page, type Request } from "@playwright/test";
 import type { Profile } from "../src/lib/api";
+import { waitForFiniteAnimations } from "./animations";
 
 /*
  * Explore (T-W2.04) with a mocked backend (page.route). The browser runs in New York and the
@@ -396,6 +397,7 @@ for (const width of [375, 768, 1440]) {
       );
       await expect(addFitness).toBeVisible();
       await screenshot("error");
+      await waitForFiniteAnimations(page);
       const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
       expect(violations).toEqual([]);
     });
@@ -490,6 +492,7 @@ for (const width of [375, 390, 768, 1440]) {
       );
       await expect(page.getByRole("tab", { name: "Video Games" })).toBeVisible();
       const check = async () => {
+        await waitForFiniteAnimations(page);
         const results = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .analyze();
@@ -578,6 +581,7 @@ for (const width of [375, 390, 768, 1440]) {
       await page.goto(`/search?q=doubles&area=${PJ}`);
       await expect(page.getByRole("link", { name: /Doubles night/ })).toBeVisible();
       const check = async () => {
+        await waitForFiniteAnimations(page);
         const results = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
           .analyze();

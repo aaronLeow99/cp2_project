@@ -62,7 +62,7 @@ export function HistoryPageState({
   const { t } = useAppTranslation();
   if (pending)
     return (
-      <Waiting onRetry={retry}>
+      <Waiting>
         <SkeletonRows className="h-16" />
       </Waiting>
     );

@@ -143,6 +143,7 @@
     .aurora-card:hover .aurora-lift,
     .aurora-card:active .aurora-lift {
       transform: none;
+      transition: none;
     }
     .aurora-halo {
       transition:
