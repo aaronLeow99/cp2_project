@@ -381,6 +381,8 @@ describe("motion (ui-spec 3.7)", () => {
       card: timing("card"),
       heatmap: timing("heatmap"),
       join: timing("join"),
+      panel: timing("panel"),
+      sweep: timing("sweep"),
     }).toEqual({
       state: "150",
       press: "100",
@@ -393,6 +395,8 @@ describe("motion (ui-spec 3.7)", () => {
       card: "320",
       heatmap: "400",
       join: "700",
+      panel: "400",
+      sweep: "600",
     });
   });
 

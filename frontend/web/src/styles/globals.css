@@ -242,6 +242,21 @@
 }
 
 /* Denser glass (M4) for menus, popovers, dialogs, sheets, tooltips and toasts. */
+/* A control on a photo (M2p): clearer than the bars, so the photo stays visible around the icon. */
+@utility glass-photo {
+  background-color: var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: var(--glass-photo);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
 @utility glass-strong {
   background-color: var(--glass-solid);
   border: 1px solid var(--glass-edge);
@@ -258,6 +273,11 @@
 }
 
 @layer base {
+  /* The page behind the activity panel does not scroll and keeps its width without the scrollbar. */
+  html:has([data-panel][data-state="open"]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
   html {
     font-family: var(--font-sans);
     background: var(--bg);

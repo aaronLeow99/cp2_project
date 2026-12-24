@@ -437,7 +437,7 @@ test("W2 exit: Sports in Petaling Jaya this weekend, open one, reload keeps the 
   test.skip(!(await card.isVisible()), "No demo badminton in Petaling Jaya this weekend");
   await card.click();
   await expect(page).toHaveURL(/\/a\//);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(filtered);
   await page.reload();

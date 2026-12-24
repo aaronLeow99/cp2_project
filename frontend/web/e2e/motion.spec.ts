@@ -341,6 +341,8 @@ test("on a phone the activity bar stays in its place while its page fades in", a
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   await picked(page).getByRole("link").first().click();
+  await page.getByRole("dialog").getByRole("link", { name: "View details" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const bar = page.getByRole("region", { name: "Your place" });
   await expect(bar).toBeVisible();
   const enter = page.locator(".page-enter");

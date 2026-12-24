@@ -917,7 +917,15 @@
     "activity:rsvp.confirm.keep",
     "activity:rsvp.mine",
     "activity:rsvp.mineLoading",
-    "activity:rsvp.mineEmpty"
+    "activity:rsvp.mineEmpty",
+    "home:card.copyFailed",
+    "home:card.copyLink",
+    "home:card.details",
+    "home:card.linkCopied",
+    "home:card.manage",
+    "home:card.newTab",
+    "home:card.open",
+    "home:card.panel"
   ],
   "zh-CN": [
     "activity:levelPicker.activity",
@@ -925,6 +933,14 @@
     "common:waiting.slow",
     "common:waiting.status",
     "common:waiting.tryAgain",
+    "home:card.copyFailed",
+    "home:card.copyLink",
+    "home:card.details",
+    "home:card.linkCopied",
+    "home:card.manage",
+    "home:card.newTab",
+    "home:card.open",
+    "home:card.panel",
     "nav:createActivity"
   ],
   "ms_email": [

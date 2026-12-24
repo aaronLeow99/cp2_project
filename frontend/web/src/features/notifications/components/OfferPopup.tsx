@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, matchPath, useLocation } from "react-router";
 import { TranslationGate } from "../../../components/common/TranslationGate";
+import { openPanel } from "../../../components/common/panel-link";
 import { Button } from "../../../components/ui/button";
 import {
   Dialog,
@@ -94,9 +95,11 @@ export function OfferPopup() {
   // Wait for the slug lookup before deciding which offers belong on this page. The detail
   // shares this query, so the popup cannot flash over the RSVP bar during the initial load.
   const resolving = Boolean(activityReference) && activity.isPending;
-  const offers = resolving
-    ? []
-    : liveOffers.filter((rsvp) => rsvp.activity_id !== currentActivityId);
+  // One dialog at a time: the offer waits until the activity panel is closed.
+  const offers =
+    resolving || openPanel(location)
+      ? []
+      : liveOffers.filter((rsvp) => rsvp.activity_id !== currentActivityId);
 
   function close() {
     const next = new Set(closed);

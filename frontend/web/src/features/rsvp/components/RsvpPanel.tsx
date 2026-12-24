@@ -22,7 +22,7 @@ import type { Viewer } from "../../activities/hooks/useViewerRole";
 import type { JoinAttribution, RsvpView } from "../api";
 import { useRsvpAction, type RsvpAction } from "../hooks/useRsvpAction";
 import { ConfirmDialog, type Confirm } from "./ConfirmDialog";
-import { LevelDialog, type LevelDialogMode } from "./LevelDialog";
+import { LevelDialog, LevelStep, type LevelDialogMode } from "./LevelDialog";
 
 type Activity = Schemas["ActivityView"];
 
@@ -40,6 +40,10 @@ type Activity = Schemas["ActivityView"];
  * participant's own level (LevelDialog), and a member or someone waiting sees it with a way to
  * change it until the start. The level never blocks anything (ADR 0026 decision 4).
  *
+ * `place="panel"` is the foot of the activity panel (ui-spec 7.2): the same state with its one main
+ * action. Leaving, declining and changing the level are on the full page. Choosing a level takes the
+ * place of the panel's content (`onStep`), never a second dialog.
+ *
  * When the server confirms a place, one ring closes on the button that was pressed (ui-spec 3.7).
  */
 export function RsvpPanel({
@@ -51,6 +55,8 @@ export function RsvpPanel({
   onInviteJoined,
   offerCardShown = false,
   asksLevel = false,
+  place = "page",
+  onStep,
 }: {
   activity: Activity;
   viewer: Viewer;
@@ -63,6 +69,9 @@ export function RsvpPanel({
   offerCardShown?: boolean;
   /** The category asks a participant for their own level (the activity's `asks_level`). */
   asksLevel?: boolean;
+  place?: "page" | "panel";
+  /** In the panel: whether the level is being chosen, so the rest makes way. */
+  onStep?: (open: boolean) => void;
 }) {
   const { t, i18n } = useAppTranslation();
   const locale = matchLocale([i18n.language]);
@@ -102,9 +111,24 @@ export function RsvpPanel({
   const [joining, setJoining] = useState(false);
   /** Where the pressed button was, for the ring: the bar has changed by the time a join is done. */
   const [ring, setRing] = useState<CSSProperties | null>(null);
+  const barRef = useRef<HTMLElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const [levelMode, setLevelMode] = useState<LevelDialogMode | null>(null);
   const levelRef = useRef<HTMLButtonElement>(null);
+  const onPage = place === "page";
+  /** In the panel the button is not there while the level is chosen: it takes the focus back after. */
+  const stepClosed = useRef(false);
+  const step = (mode: LevelDialogMode | null) => {
+    setLevelMode(mode);
+    if (onPage) return;
+    stepClosed.current = mode === null;
+    onStep?.(mode !== null);
+  };
+  useEffect(() => {
+    if (levelMode !== null || !stepClosed.current) return;
+    stepClosed.current = false;
+    (levelRef.current ?? barRef.current)?.focus();
+  }, [levelMode]);
 
   const can = (action: Schemas["ViewerAction"]) => viewer.actions.includes(action);
   const busy = mutation.isPending;
@@ -123,7 +147,9 @@ export function RsvpPanel({
     if (mutation.isPending) return;
     setJoining(action !== "leave");
     setRing(null);
-    const spot = joinSpot(barRef.current);
+    let spot = joinSpot(barRef.current);
+    // In the panel the bar comes back on the next frame, after the level was chosen.
+    if (!spot) requestAnimationFrame(() => (spot = joinSpot(barRef.current)));
     const reply = action === "join" && inviteToken ? { done, told: false } : null;
     inviteReply.current = reply;
     mutation.mutate(action === "join" ? { action, level } : action, {
@@ -151,12 +177,12 @@ export function RsvpPanel({
         })
       : null;
   const changeLevel = levelLine !== null && when === "upcoming" && activity.status === "published";
-  const changeButton = changeLevel && (
+  const changeButton = onPage && changeLevel && (
     <Button
       ref={levelRef}
       variant="outline"
       aria-disabled={busy || levelChange.isPending || undefined}
-      onClick={() => !busy && setLevelMode("change")}
+      onClick={() => !busy && step("change")}
     >
       {t("activity:bar.changeLevel")}
     </Button>
@@ -164,7 +190,7 @@ export function RsvpPanel({
   /** Join or the waitlist: ask the level first where the category asks for one. */
   function startJoin(mode: "join" | "waitlist", done: (rsvp: RsvpView) => TranslationKey) {
     if (busy) return;
-    if (asksLevel) setLevelMode(mode);
+    if (asksLevel) step(mode);
     else run("join", done);
   }
   // What a join holds now: a retried join may find the viewer queued or already offered a spot.
@@ -175,8 +201,7 @@ export function RsvpPanel({
         ? "activity:bar.done.offered"
         : "activity:bar.done.joined";
   // The host's state stays in the page. Match the phone spacer to the bar as its text wraps.
-  const floating = role.kind !== "host";
-  const barRef = useRef<HTMLElement>(null);
+  const floating = onPage && role.kind !== "host";
   const spacerRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!floating || !barRef.current || !spacerRef.current) return;
@@ -217,7 +242,7 @@ export function RsvpPanel({
     actions = (
       <>
         {changeButton}
-        {can("leave") && (
+        {onPage && can("leave") && (
           <Button
             ref={confirmRef}
             variant="outline"
@@ -255,7 +280,7 @@ export function RsvpPanel({
     if (open)
       actions = (
         <>
-          {can("decline_offer") && (
+          {onPage && can("decline_offer") && (
             <Button
               ref={confirmRef}
               variant="outline"
@@ -285,7 +310,7 @@ export function RsvpPanel({
     actions = (
       <>
         {changeButton}
-        {can("leave") && (
+        {onPage && can("leave") && (
           <Button
             variant="outline"
             aria-busy={busy}
@@ -367,18 +392,50 @@ export function RsvpPanel({
     );
   }
 
+  /** The level was chosen: join with it, or save it. */
+  function chooseLevel(level: RsvpLevel) {
+    if (levelMode === "change") {
+      levelChange.mutate(level, {
+        onSuccess: () => {
+          step(null);
+          notify("success", t("activity:levelPicker.saved"));
+        },
+        onError: (cause) => notify("error", t(errorKey(cause, "activity:levelPicker.failed"))),
+      });
+      return;
+    }
+    step(null);
+    run("join", joined, level);
+  }
+
+  if (!onPage && levelMode)
+    return (
+      <LevelStep
+        mode={levelMode}
+        activityLevel={activity.level}
+        initial={viewer.lastLevel}
+        busy={busy}
+        onCancel={() => step(null)}
+        onConfirm={chooseLevel}
+      />
+    );
+
   return (
     <>
       <section
         ref={barRef}
+        tabIndex={onPage ? undefined : -1}
         data-fixed-bar={floating || undefined}
         aria-label={t("activity:bar.label")}
         className={cn(
-          "relative flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg px-5 py-4",
-          floating
-            ? // Phone: a glass bar above the navigation bar. From 768 px: a solid bar in the page.
-              "max-md:glass max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.5rem)] max-md:z-30 max-md:gap-x-2 max-md:px-3.5 max-md:py-3 max-md:shadow-float md:border md:border-border md:bg-surface-muted"
-            : "border border-border bg-surface-muted",
+          "relative flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 py-4",
+          onPage ? "rounded-lg" : "shrink-0 border-t border-border focus:outline-none",
+          !onPage
+            ? undefined
+            : floating
+              ? // Phone: a glass bar above the navigation bar. From 768 px: a solid bar in the page.
+                "max-md:glass max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.5rem)] max-md:z-30 max-md:gap-x-2 max-md:px-3.5 max-md:py-3 max-md:shadow-float md:border md:border-border md:bg-surface-muted"
+              : "border border-border bg-surface-muted",
         )}
       >
         <div className="flex min-w-0 flex-auto flex-col gap-0.5">
@@ -415,22 +472,8 @@ export function RsvpPanel({
         activityLevel={activity.level}
         initial={levelMode === "change" ? (mine ?? viewer.lastLevel) : viewer.lastLevel}
         busy={busy || levelChange.isPending}
-        onCancel={() => setLevelMode(null)}
-        onConfirm={(level) => {
-          if (levelMode === "change") {
-            levelChange.mutate(level, {
-              onSuccess: () => {
-                setLevelMode(null);
-                notify("success", t("activity:levelPicker.saved"));
-              },
-              onError: (cause) =>
-                notify("error", t(errorKey(cause, "activity:levelPicker.failed"))),
-            });
-            return;
-          }
-          setLevelMode(null);
-          run("join", joined, level);
-        }}
+        onCancel={() => step(null)}
+        onConfirm={chooseLevel}
         returnFocus={() => levelRef.current?.focus()}
       />
     </>

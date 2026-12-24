@@ -1,8 +1,9 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
 import { MapPin } from "lucide-react";
 import { Component, useId, useState, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
+import { openPanel } from "../components/common/panel-link";
 import { StarField } from "../components/common/StarField";
 import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
@@ -229,7 +230,7 @@ function PickedCards({
   picks: ReturnType<typeof useRecommendations>;
 }) {
   const { t } = useAppTranslation();
-  const impressions = useImpressions();
+  const impressions = useImpressions(openPanel(useLocation()) !== null);
   const { byId } = useCategoryLookup();
   const areas = useActivityAreaNames();
   let body: ReactNode;

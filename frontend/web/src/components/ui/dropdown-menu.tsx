@@ -1,6 +1,7 @@
 import * as MenuPrimitive from "@radix-ui/react-dropdown-menu";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
+import { MENU_ITEM, MENU_PANEL } from "./menu-styles";
 
 /**
  * Non-modal by default: a modal menu hides the rest of the page with aria-hidden while its
@@ -26,7 +27,8 @@ export function DropdownMenuContent({
       <MenuPrimitive.Content
         sideOffset={sideOffset}
         className={cn(
-          "glass-strong z-50 min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg p-2 text-text shadow-overlay data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in",
+          MENU_PANEL,
+          "origin-(--radix-dropdown-menu-content-transform-origin)",
           className,
         )}
         {...props}
@@ -42,11 +44,7 @@ export function DropdownMenuItem({
 }: ComponentProps<typeof MenuPrimitive.Item> & { destructive?: boolean }) {
   return (
     <MenuPrimitive.Item
-      className={cn(
-        "flex min-h-11 cursor-default items-center gap-3 rounded-sm px-3 text-body transition-colors outline-none select-none active:bg-glass-fill-strong data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-glass-fill [&_svg]:size-4",
-        destructive && "text-danger",
-        className,
-      )}
+      className={cn(MENU_ITEM, destructive && "text-danger", className)}
       {...props}
     />
   );

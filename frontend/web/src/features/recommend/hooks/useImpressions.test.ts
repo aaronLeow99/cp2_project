@@ -34,8 +34,10 @@ function setVisibility(state: DocumentVisibilityState) {
   });
 }
 
-function mount(send: ReturnType<typeof recorder>["send"]) {
-  const hook = renderHook(() => useImpressions(send));
+function mount(send: ReturnType<typeof recorder>["send"], covered = false) {
+  const hook = renderHook((over: boolean) => useImpressions(over, send), {
+    initialProps: covered,
+  });
   const card = (id: string) => {
     const element = document.createElement("div");
     act(() => hook.result.current.track(id)(element));
@@ -60,6 +62,21 @@ describe("useImpressions", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it("counts no view while the activity panel covers the cards, and starts anew after it", async () => {
+    const { sent, send } = recorder();
+    const { card, rerender } = mount(send);
+    const element = card(impression());
+    show(element, 1);
+    await wait(VIEW_MS - 100);
+    rerender(true);
+    await wait(VIEW_MS + FLUSH_MS);
+    expect(views(sent)).toEqual([]);
+    rerender(false);
+    show(element, 1);
+    await wait(VIEW_MS + FLUSH_MS);
+    expect(views(sent)).toHaveLength(1);
   });
 
   it("counts a view after 1 s at least half visible and sends it on the 5 s flush", async () => {

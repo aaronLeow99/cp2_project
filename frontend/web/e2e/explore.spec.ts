@@ -244,7 +244,7 @@ test(
     );
 
     await page.getByRole("link", { name: /Doubles night/ }).click();
-    await expect(page.getByRole("heading", { level: 1, name: /Doubles night/ })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /Doubles night/ })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(filtered);
     await expect(page.getByRole("tab", { name: "Sports" })).toHaveAttribute(

@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { RequireAuth, RequireOnboarded } from "../app/guards";
 import { AppShell } from "../app/layouts/AppShell";
@@ -9,6 +9,7 @@ import {
   ActivityDetails,
   ActivityDetailsSkeleton,
 } from "../features/activities/components/ActivityDetails";
+import { useActivityBoundaries } from "../features/activities/hooks/useActivityBoundaries";
 import { useActivityRealtime } from "../features/activities/hooks/useActivityRealtime";
 import { useViewerRole } from "../features/activities/hooks/useViewerRole";
 import { useSession } from "../features/auth/api";
@@ -24,6 +25,7 @@ import { OfferLinkNotice } from "../features/rsvp/components/OfferLinkNotice";
 import { RsvpPanel } from "../features/rsvp/components/RsvpPanel";
 import { ShareDialog } from "../features/share/components/ShareDialog";
 import { SharePreviewPage } from "../features/share/components/SharePreviewPage";
+import { canShare } from "../lib/activity-links";
 import { useAppTranslation } from "../lib/i18n";
 
 /**
@@ -62,29 +64,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
   const categories = useCategories();
   const regions = useRegions();
   const viewer = useViewerRole(activity.data ?? undefined);
-  const startsAt = activity.data?.starts_at;
-  const endsAt = activity.data?.ends_at;
-  const [, refreshPhase] = useReducer((tick: number) => tick + 1, 0);
-  useEffect(() => {
-    if (!startsAt || !endsAt) return;
-    const boundaries = [Date.parse(startsAt), Date.parse(endsAt)];
-    let timer: number | undefined;
-    function scheduleBoundary() {
-      const now = Date.now();
-      const next = boundaries.find((value) => value > now);
-      if (next === undefined) return;
-      // A distant activity may be beyond the browser's maximum timer delay.
-      timer = window.setTimeout(
-        () => {
-          refreshPhase();
-          scheduleBoundary();
-        },
-        Math.min(next - now, 2_147_483_647),
-      );
-    }
-    scheduleBoundary();
-    return () => window.clearTimeout(timer);
-  }, [startsAt, endsAt]);
+  useActivityBoundaries(activity.data?.starts_at, activity.data?.ends_at);
   useActivityRealtime(
     account,
     slug,
@@ -171,11 +151,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
         now={now}
         joined={viewer?.role.kind === "host" || viewer?.role.kind === "member"}
         titleAction={
-          data.status === "published" &&
-          data.visibility !== "invite_only" &&
-          now.getTime() < Date.parse(data.ends_at) && (
-            <ShareDialog slug={data.public_slug} title={data.title} />
-          )
+          canShare(data, now) && <ShareDialog slug={data.public_slug} title={data.title} />
         }
         memberContent={
           account &&

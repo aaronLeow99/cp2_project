@@ -1,6 +1,7 @@
 import { namespaces } from "@gatherx/i18n/metadata";
 import { createBrowserRouter, matchRoutes, Navigate, type RouteObject } from "react-router";
 import { ForYouRoute } from "../routes/ForYouRoute";
+import { forgetPanelOnLoad } from "../components/common/panel-link";
 import { RequireAuth, RequireOnboarded } from "./guards";
 import { AppShell } from "./layouts/AppShell";
 import { lazyPage, page } from "./pages";
@@ -181,6 +182,7 @@ export const routes: RouteObject[] = [
 ];
 
 export function createAppRouter() {
+  forgetPanelOnLoad(window.history);
   return createBrowserRouter(routes);
 }
 

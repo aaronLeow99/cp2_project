@@ -1,5 +1,5 @@
 import { CalendarCheck, LogOut } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Link,
@@ -10,6 +10,7 @@ import {
   useMatch,
   useMatches,
   useNavigate,
+  useNavigationType,
 } from "react-router";
 import {
   BellIcon,
@@ -56,6 +57,7 @@ import { BRAND_NAME } from "../../lib/brand";
 import { cn } from "../../lib/cn";
 import { errorKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
+import { ActivityPanelHost } from "./ActivityPanelHost";
 
 /**
  * Signed-in layout (web_architecture section 8, layout sample "Sidebar"). Floating glass
@@ -486,18 +488,26 @@ export function AppShell({ children }: { children?: ReactNode }) {
   return <SignedInShell>{children}</SignedInShell>;
 }
 
-/**
- * A page fades in and rises 5 px after a navigation (ui-spec 3.7), not on the first screen. The key
- * is the route, so another chat or settings section keeps its page.
- */
+/** The key is the route, so another chat or settings section keeps its page. */
 function PageEnter({ children }: { children: ReactNode }) {
   const route = useMatches().at(-1)?.id;
-  const first = useLocation().key === "default";
-  return (
-    <div key={route} className={first ? undefined : "page-enter"}>
-      {children}
-    </div>
-  );
+  return <EnteredPage key={route}>{children}</EnteredPage>;
+}
+
+/**
+ * A page fades in and rises 5 px after a navigation (ui-spec 3.7), not on the first screen. It then
+ * starts at its top; going back, the browser restores the place itself.
+ */
+function EnteredPage({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const returning = useNavigationType() === "POP";
+  // As it was opened: a filter or the activity panel changes the address, not the page.
+  const [first] = useState(location.key === "default");
+  const [atTop] = useState(!first && !returning);
+  useLayoutEffect(() => {
+    if (atTop) document.documentElement.scrollTop = 0;
+  }, [atTop]);
+  return <div className={first ? undefined : "page-enter"}>{children}</div>;
 }
 
 function SignedInShell({ children }: { children?: ReactNode }) {
@@ -620,7 +630,9 @@ function SignedInShell({ children }: { children?: ReactNode }) {
             </p>
           )}
           {session.data?.email_verified === false && <VerifyEmailBanner email={email} />}
-          <PageEnter>{children ?? <Outlet />}</PageEnter>
+          <ActivityPanelHost>
+            <PageEnter>{children ?? <Outlet />}</PageEnter>
+          </ActivityPanelHost>
         </main>
         {afterFirstScreen && (
           <Suspense fallback={null}>

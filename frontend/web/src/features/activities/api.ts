@@ -1,6 +1,6 @@
 export { isCategoryCode, type CategoryCode } from "@gatherx/i18n/metadata";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo, useState } from "react";
 import { api, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
 import { useSession } from "../auth/api";
@@ -75,12 +75,50 @@ export async function getActivity(
 export function useActivity(reference: string, enabled = true) {
   const account = useSession().data?.id;
   return useQuery({
-    queryKey: privateKey(account, ...activityKeys.detail(reference)),
-    queryFn: () => getActivity(reference),
+    ...detailQuery(account, reference),
     enabled: enabled && Boolean(account),
-    staleTime: 30_000,
     refetchOnWindowFocus: "always",
   });
+}
+
+const detailQuery = (account: string | undefined, reference: string) => ({
+  queryKey: privateKey(account, ...activityKeys.detail(reference)),
+  queryFn: () => getActivity(reference),
+  staleTime: 30_000,
+});
+
+/** Reads an activity on a press, before its panel opens (ui-spec 9.3). */
+export function useReadActivity(): (reference: string) => void {
+  const client = useQueryClient();
+  const account = useSession().data?.id;
+  return useCallback(
+    (reference) => {
+      if (account) void client.prefetchQuery(detailQuery(account, reference));
+    },
+    [account, client],
+  );
+}
+
+/** What the lists on screen already know about an activity, taken once when its panel opens. */
+export function useListedActivity(slug: string): Activity | undefined {
+  const client = useQueryClient();
+  const account = useSession().data?.id;
+  const [listed] = useState(() =>
+    [["activities"], ["recommendations"]]
+      .flatMap((key) => client.getQueriesData({ queryKey: privateKey(account, ...key) }))
+      .flatMap(([, data]) => activitiesIn(data))
+      .find((activity) => activity.public_slug === slug),
+  );
+  return listed;
+}
+
+/** The activities of one cached list. The calendar's events, under the same key, have none. */
+function activitiesIn(data: unknown): Activity[] {
+  type Listed = { items?: (Activity | { activity: Activity })[] } | undefined;
+  const pages = (data as { pages?: Listed[] } | undefined)?.pages ?? [data as Listed];
+  return pages.flatMap((page) =>
+    (page?.items ?? []).map((item) => ("activity" in item ? item.activity : item)),
+  );
 }
 
 /** One page of published, not yet started activities, soonest first. */

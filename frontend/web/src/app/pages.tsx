@@ -1,5 +1,5 @@
 import type { Namespace } from "@gatherx/i18n/metadata";
-import { createElement, useEffect, useState, type ComponentType } from "react";
+import { createElement, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { TranslationGate, TranslationLoading } from "../components/common/TranslationGate";
 import { Button } from "../components/ui/button";
 import { useAppTranslation } from "../lib/i18n";
@@ -33,13 +33,17 @@ function code(download: Download): Code {
 let count = 0;
 
 /** The element of a route whose code and text load on demand. */
-export function page(required: readonly Namespace[], download: Download) {
+export function page(
+  required: readonly Namespace[],
+  download: Download,
+  waiting: ReactNode = <TranslationLoading />,
+) {
   const source = code(download);
   count += 1;
   // The key keeps the failure of one page from showing for the next page.
   return (
-    <TranslationGate key={count} required={required} preload={source.load}>
-      <PageCode source={source} />
+    <TranslationGate key={count} required={required} preload={source.load} fallback={waiting}>
+      <PageCode source={source} waiting={waiting} />
     </TranslationGate>
   );
 }
@@ -49,7 +53,7 @@ export function lazyPage(download: Download) {
   const source = code(download);
   return async () => ({
     Component: await source.load().catch(() => {
-      const Failed = () => <PageCode source={source} failed />;
+      const Failed = () => <PageCode source={source} waiting={null} failed />;
       return Failed;
     }),
   });
@@ -60,7 +64,15 @@ export function lazyPage(download: Download) {
  * again. If that fails too, the whole page is loaded again, but only when the server answers;
  * without a connection the message stays (lib/reload.ts). Nothing happens without a press.
  */
-function PageCode({ source, failed = false }: { source: Code; failed?: boolean }) {
+function PageCode({
+  source,
+  waiting,
+  failed = false,
+}: {
+  source: Code;
+  waiting: ReactNode;
+  failed?: boolean;
+}) {
   const { t } = useAppTranslation();
   const [state, setState] = useState<"loading" | "failed" | "retrying" | "ready">(
     failed ? "failed" : "loading",
@@ -80,7 +92,7 @@ function PageCode({ source, failed = false }: { source: Code; failed?: boolean }
   }, [source, ready, failed]);
 
   if (Component) return createElement(Component);
-  if (state === "loading") return <TranslationLoading />;
+  if (state === "loading") return waiting;
   return (
     <div className="flex flex-col items-start gap-3 p-6 [main_&]:p-0">
       <p role="alert">{t("common:pageFailed")}</p>

@@ -25,7 +25,15 @@
     "full": "已满",
     "waitlist": "候补 {{count}}",
     "hosting": "我主办",
-    "member": "已加入"
+    "member": "已加入",
+    "open": "打开",
+    "details": "查看详情",
+    "copyLink": "复制链接",
+    "linkCopied": "链接已复制",
+    "copyFailed": "无法复制链接。",
+    "newTab": "在新标签页中打开",
+    "manage": "管理",
+    "panel": "活动"
   },
   "regionLabel": "你的地区",
   "sections": {

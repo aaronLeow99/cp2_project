@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
+import { shownPath } from "../components/common/panel-link";
 import { PageWaiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
 import { useSession } from "../features/auth/api";
@@ -35,7 +36,7 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   const capturing = useCaptureInvite();
   if (capturing || session.isPending || session.isError) return <SessionState />;
   if (!session.data) {
-    return <Navigate replace to={loginPath(location.pathname + location.search)} />;
+    return <Navigate replace to={loginPath(shownPath(location))} />;
   }
   return children ?? <Outlet />;
 }
@@ -49,7 +50,7 @@ export function RequireOnboarded({ children }: { children?: ReactNode }) {
   const location = useLocation();
   if (session.isPending || session.isError) return <SessionState />;
   if (session.data && session.data.username === null) {
-    const next = encodeURIComponent(location.pathname + location.search);
+    const next = encodeURIComponent(shownPath(location));
     return <Navigate replace to={`/onboarding?next=${next}`} />;
   }
   return children ?? <Outlet />;

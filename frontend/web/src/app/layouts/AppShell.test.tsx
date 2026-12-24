@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import i18next from "i18next";
 import { DISPLAY_KEY } from "../../lib/display";
 import { initI18n } from "../../lib/i18n";
@@ -71,6 +71,15 @@ function renderShell(
 }
 
 describe("AppShell", () => {
+  // Compiled before the tests, whose time limits are for what the shell does.
+  beforeAll(async () => {
+    await Promise.all([
+      import("../../features/chat/unread"),
+      import("../../features/notifications/watch"),
+      import("../../features/notifications/components/OfferPopup"),
+    ]);
+  }, 30_000);
+
   beforeEach(() => {
     document.cookie = `__Host-gatherx-csrf=${CSRF}; Path=/; Secure`;
   });
