@@ -65,7 +65,7 @@ def _enqueue_for_user(
     session: Session,
     user_id: UUID,
     activity_id: UUID,
-    rsvp_id: UUID,
+    rsvp_id: UUID | None,
     event_id: UUID,
     kind: str,
     request_id: str,
@@ -141,6 +141,29 @@ def enqueue_reminder(
                 schedule_version=schedule_version,
                 offset_minutes=offset_minutes,
             )
+
+
+def enqueue_host_reminder(
+    job_id: UUID,
+    host_id: UUID,
+    activity_id: UUID,
+    kind: str,
+    request_id: str,
+    *,
+    schedule_version: int,
+) -> None:
+    """Remind the host to confirm who came (`verify_reminder`, `verify_last_call`)."""
+    with Session(get_engine()) as session, session.begin():
+        _enqueue_for_user(
+            session,
+            host_id,
+            activity_id,
+            None,  # about the activity, not about one booking
+            job_id,
+            kind,
+            request_id,
+            schedule_version=schedule_version,
+        )
 
 
 def _current(session: Session, row: Notification) -> bool:
