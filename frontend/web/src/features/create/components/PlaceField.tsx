@@ -39,6 +39,15 @@ export function placeSuggestions(
   return found;
 }
 
+/** Puts a saved venue in the form: its own name, area and address. */
+export function pickVenue(form: UseFormReturn<CreateValues>, venue: Venue) {
+  const options = { shouldDirty: true, shouldValidate: form.formState.isSubmitted } as const;
+  form.setValue("venue", venue.name, options);
+  form.setValue("venue_id", venue.id, options);
+  form.setValue("area_id", venue.area_id, options);
+  form.setValue("address", venue.address, options);
+}
+
 /**
  * One search box for the place (T-W3.01, D-40). It finds the venues this person can already use
  * and the areas; anything else typed is the name of a new place. `children` are the area and the
@@ -64,8 +73,14 @@ export function PlaceField({
   const list = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  /** An address that came with a saved venue: it leaves again with that venue. */
-  const [filled, setFilled] = useState("");
+  /**
+   * The address that came with a saved venue: it leaves again with that venue. It follows the form,
+   * so a venue from a draft, an activity or a reset counts as much as one picked here.
+   */
+  const filled = useRef("");
+  useEffect(() => {
+    if (venueId) filled.current = address;
+  }, [venueId, address]);
   const suggestions = placeSuggestions(name, venues, regions);
   const shown = open && suggestions.length > 0;
   const popup = useRef<HTMLDivElement>(null);
@@ -78,13 +93,6 @@ export function PlaceField({
   const areaName = regions.find((region) => region.id === areaId)?.name;
   const dirty = { shouldDirty: true, shouldValidate: form.formState.isSubmitted } as const;
 
-  function pickVenue(venue: Venue) {
-    setFilled(venue.address);
-    setValue("venue", venue.name, dirty);
-    setValue("venue_id", venue.id, dirty);
-    setValue("area_id", venue.area_id, dirty);
-    setValue("address", venue.address, dirty);
-  }
   function typed(text: string) {
     setActive(-1);
     setOpen(true);
@@ -93,16 +101,15 @@ export function PlaceField({
       setValue("venue_id", match.id, dirty);
       setValue("area_id", match.area_id, dirty);
       setValue("address", match.address, dirty);
-      setFilled(match.address);
       return;
     }
     setValue("venue_id", "", dirty);
-    if (filled && getValues("address") === filled) setValue("address", "", dirty);
-    setFilled("");
+    if (filled.current && getValues("address") === filled.current) setValue("address", "", dirty);
+    filled.current = "";
   }
   function choose(item: Suggestion) {
     setActive(-1);
-    if (item.kind === "venue") pickVenue(item.venue);
+    if (item.kind === "venue") pickVenue(form, item.venue);
     if (item.kind === "new") typed(item.name);
     if (item.kind === "area") {
       // The box is free again for a venue; the list now holds the venues of this area.
@@ -140,7 +147,7 @@ export function PlaceField({
     }
   }
 
-  const field = register("venue", { onChange: (event) => typed(event.target.value) });
+  const field = register("venue");
   const saved = Boolean(venueId);
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -160,6 +167,10 @@ export function PlaceField({
             required
             placeholder={t("activity:create.placeSearch")}
             {...field}
+            onChange={(event) => {
+              void field.onChange(event);
+              typed(event.target.value);
+            }}
             onFocus={() => setOpen(true)}
             onClick={() => setOpen(true)}
             onKeyDown={onKeyDown}

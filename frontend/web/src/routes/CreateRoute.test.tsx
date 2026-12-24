@@ -58,19 +58,30 @@ const created = { id: "act-1", version: 1, public_slug: "AbCdE12345", status: "d
 
 type Calls = { venues: unknown[]; creates: unknown[]; publishes: unknown[] };
 
-function backend({ venues = [] as unknown[], publish = "ok" as "ok" | "overlap" } = {}): Calls {
+const SAVED = { id: "venue-mine", area_id: "area-pj", name: "Court One", address: "1 Jalan SS2" };
+
+function backend({
+  venues = [] as unknown[],
+  publish = "ok" as "ok" | "overlap",
+  /** The address "Court One" is already saved with. */
+  savedAddress = "",
+} = {}): Calls {
   const calls: Calls = { venues: [], creates: [], publishes: [] };
   server.use(
     http.get("*/api/v1/categories", () => HttpResponse.json({ items: categories })),
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
     http.get("*/api/v1/venues", () => HttpResponse.json(venues)),
     http.post("*/api/v1/venues", async ({ request }) => {
-      calls.venues.push(await request.json());
+      const sent = (await request.json()) as { name: string; address: string };
+      calls.venues.push(sent);
+      const conflict = Boolean(savedAddress) && sent.name === "Court One";
       return HttpResponse.json({
-        id: "venue-new",
+        id: conflict ? "venue-mine" : "venue-new",
         area_id: "area-pj",
-        name: "Court",
-        address: "x",
+        name: sent.name,
+        address: conflict ? savedAddress : sent.address,
+        address_conflict: conflict,
+        existing_address: conflict ? savedAddress : null,
       });
     }),
     http.post("*/api/v1/activities", async ({ request }) => {
@@ -245,7 +256,137 @@ describe("CreateRoute", () => {
       expect(localStorage.getItem("gatherx.create.fixture-host")).toContain("Saved title!"),
     );
     await user.click(screen.getByRole("button", { name: "Start a new draft" }));
-    expect(title).toHaveValue("");
+    expect(screen.getByLabelText("Activity name")).toHaveValue("");
+  });
+
+  it("drops the address of a saved venue from a reloaded draft when its name changes", async () => {
+    backend();
+    const { id: venue_id, area_id, name: venue, address } = SAVED;
+    writeDraft("fixture-host", {
+      values: { ...EMPTY_VALUES, venue, venue_id, area_id, address },
+    });
+    renderPage();
+    const user = userEvent.setup();
+    const place = await screen.findByRole("combobox", { name: "Place" });
+    await waitFor(() => expect(place).toHaveAccessibleDescription("1 Jalan SS2, Petaling Jaya"));
+    await user.type(place, " B");
+    expect(screen.getByLabelText("Address")).toHaveValue("");
+    // An address the host typed belongs to the new place, so it stays with a better name.
+    await user.type(screen.getByLabelText("Address"), "1 Jalan SS2");
+    await user.type(place, "2");
+    expect(screen.getByLabelText("Address")).toHaveValue("1 Jalan SS2");
+  });
+
+  it("stops at a saved name with another address, and publishes there only when told", async () => {
+    const calls = backend({ savedAddress: "9 Jalan Lama" });
+    renderPage();
+    const user = await fill();
+    await newPlace(user);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    const review = await screen.findByRole("dialog", { name: "Check before you publish" });
+    await user.click(within(review).getByRole("button", { name: "Publish activity" }));
+
+    const question = await within(review).findByRole("alert");
+    expect(question).toHaveTextContent("You already saved “Court One” in this area");
+    expect(question).toHaveTextContent("9 Jalan Lama");
+    expect(within(review).queryByRole("button", { name: "Publish activity" })).toBeNull();
+    expect(calls.creates).toEqual([]);
+
+    await user.click(within(review).getByRole("button", { name: "Use saved address" }));
+    expect(within(review).getByText("Court One, 9 Jalan Lama, Petaling Jaya")).toBeVisible();
+    expect(calls.creates).toEqual([]);
+    const publish = within(review).getByRole("button", { name: "Publish activity" });
+    expect(publish).toHaveFocus();
+    await user.click(publish);
+    await waitFor(() => expect(calls.publishes).toHaveLength(1));
+    expect(calls.creates[0]).toMatchObject({ venue_id: "venue-mine" });
+    expect(calls.venues).toHaveLength(1);
+  });
+
+  it("goes back to the place for another name, and keeps the address the host typed", async () => {
+    const calls = backend({ savedAddress: "9 Jalan Lama" });
+    renderPage();
+    const user = await fill();
+    await newPlace(user);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(await screen.findByRole("button", { name: "Publish activity" }));
+    await user.click(await screen.findByRole("button", { name: "Change place name" }));
+
+    const place = screen.getByRole("combobox", { name: "Place" });
+    await waitFor(() => expect(place).toHaveFocus());
+    expect(place).toHaveAccessibleDescription(/You already have a place with this name/);
+    expect(screen.getByLabelText("Address")).toHaveValue("1 Jalan SS2");
+    await user.type(place, " Annex");
+    expect(place).not.toHaveAccessibleDescription(/You already have a place with this name/);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(await screen.findByRole("button", { name: "Publish activity" }));
+    await waitFor(() => expect(calls.publishes).toHaveLength(1));
+    expect(calls.venues.at(-1)).toEqual({
+      area_id: "area-pj",
+      name: "Court One Annex",
+      address: "1 Jalan SS2",
+    });
+    expect(calls.creates[0]).toMatchObject({ venue_id: "venue-new" });
+  });
+
+  it("keeps a minimum the host typed, also the usual one and also after a reload", async () => {
+    const calls = backend();
+    const first = renderPage();
+    const user = await fill();
+    await newPlace(user);
+    const spots = (value: string) =>
+      fireEvent.change(screen.getByLabelText("Total spots"), { target: { value } });
+    const minimum = () => screen.getByLabelText("Minimum to go ahead");
+    spots("4");
+    expect(minimum()).toHaveValue(4);
+    // 8 is also what the form would choose: typing it still makes it the host's own.
+    spots("20");
+    expect(minimum()).toHaveValue(8);
+    fireEvent.change(minimum(), { target: { value: "" } });
+    fireEvent.change(minimum(), { target: { value: "8" } });
+    spots("6");
+    expect(minimum()).toHaveValue(8);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(minimum()).toHaveFocus());
+    expect(minimum()).toHaveAttribute("aria-invalid", "true");
+    spots("20");
+    await waitFor(() =>
+      expect(localStorage.getItem("gatherx.create.fixture-host")).toContain('"max_players":20'),
+    );
+
+    first.unmount();
+    renderPage();
+    await screen.findByLabelText("Total spots");
+    spots("6");
+    expect(minimum()).toHaveValue(8);
+    expect(calls.creates).toEqual([]);
+  });
+
+  it("starts the day, the place and the minimum again with a new draft", async () => {
+    backend({ venues: [SAVED] });
+    renderPage();
+    const user = await fill();
+    const today = toLocalInput(new Date()).slice(0, 10);
+    // Pick date stays open for today; only a new draft closes it.
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: today } });
+    await user.type(screen.getByRole("combobox", { name: "Place" }), "ss2");
+    await user.click(await screen.findByRole("option", { name: /Court One/ }));
+    fireEvent.change(screen.getByLabelText("Minimum to go ahead"), { target: { value: "3" } });
+    await user.click(screen.getByRole("button", { name: "Start a new draft" }));
+
+    for (const name of ["Today", "Tomorrow", "Pick date"])
+      expect(screen.getByRole("radio", { name })).not.toBeChecked();
+    expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
+    const place = screen.getByRole("combobox", { name: "Place" });
+    expect(place).toHaveValue("");
+    // The address of the old draft's venue means nothing here: typed again, it is the host's own.
+    await user.type(place, "Hall");
+    await user.type(screen.getByLabelText("Address"), "1 Jalan SS2");
+    await user.type(place, " B");
+    expect(screen.getByLabelText("Address")).toHaveValue("1 Jalan SS2");
+    fireEvent.change(screen.getByLabelText("Total spots"), { target: { value: "5" } });
+    expect(screen.getByLabelText("Minimum to go ahead")).toHaveValue(5);
   });
 
   it("finds a place with the keyboard, and an area offers its own venues", async () => {

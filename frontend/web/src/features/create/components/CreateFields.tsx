@@ -13,7 +13,7 @@ import { isCategoryCode, type Category } from "../../activities/api";
 import { ACTIVITY_LEVELS } from "../../activities/activity-facts";
 import type { Region } from "../../onboarding/api";
 import type { Venue } from "../api";
-import { EMPTY_VALUES } from "../draft";
+import { EMPTY_VALUES, usualMinimum } from "../draft";
 import { PlaceField } from "./PlaceField";
 
 /** Native select styled like the Input pill (ui-spec field), as on /onboarding. */
@@ -332,25 +332,26 @@ function SwitchRow({
 }
 
 const WAITLIST = EMPTY_VALUES.waitlist;
-/** The minimum a form starts with: 8 players, or all of a smaller group. */
-const usualMinimum = (spots: number) =>
-  Math.min(EMPTY_VALUES.min_players, Number.isFinite(spots) ? Math.max(1, spots) : Infinity);
 
-/** Section 03: spots, the host's own seat, the waitlist and the price. */
+/**
+ * Section 03: spots, the host's own seat, the waitlist and the price. With `minimumFollows` the
+ * folded minimum follows a smaller group; a minimum the host typed stays.
+ */
 export function SpotsAndFee({
   form,
   locked,
   editing = false,
+  minimumFollows = false,
 }: {
   form: Form;
   locked: boolean;
   editing?: boolean;
+  minimumFollows?: boolean;
 }) {
   const { t } = useAppTranslation();
   const { register, control, setValue, getValues } = form;
   const [paid, waitlist] = useWatch({ control, name: ["paid", "waitlist"] });
   const plays = useController({ control, name: "host_plays" });
-  const spotsBefore = useRef(getValues("max_players"));
   const placesBefore = useRef(WAITLIST);
   return (
     <Section number="03" title={t("activity:create.sections.spots")}>
@@ -371,12 +372,11 @@ export function SpotsAndFee({
               className="sm:max-w-60"
               {...register("max_players", {
                 valueAsNumber: true,
-                // The folded minimum follows a smaller group, unless the host set it.
                 onChange: () => {
-                  const spots = getValues("max_players");
-                  if (!editing && getValues("min_players") === usualMinimum(spotsBefore.current))
-                    setValue("min_players", usualMinimum(spots), { shouldDirty: true });
-                  spotsBefore.current = spots;
+                  if (minimumFollows)
+                    setValue("min_players", usualMinimum(getValues("max_players")), {
+                      shouldDirty: true,
+                    });
                 },
               })}
             />
@@ -457,11 +457,13 @@ export function AdvancedSettings({
   locked,
   open,
   onOpenChange,
+  onMinimumTyped,
 }: {
   form: Form;
   locked: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onMinimumTyped?: () => void;
 }) {
   const { t } = useAppTranslation();
   const { register } = form;
@@ -480,7 +482,7 @@ export function AdvancedSettings({
               type="number"
               inputMode="numeric"
               min={1}
-              {...register("min_players", { valueAsNumber: true })}
+              {...register("min_players", { valueAsNumber: true, onChange: onMinimumTyped })}
             />
           )}
         </Field>

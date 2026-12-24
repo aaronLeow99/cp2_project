@@ -8,6 +8,7 @@ import {
   publishDraft,
   readActivity,
   type Activity,
+  type SavedVenue,
 } from "./api";
 import type { LocalDraft } from "./draft";
 
@@ -17,7 +18,9 @@ export const toInstant = (date: string, time: string) => fromLocalInput(`${date}
 export type PublishOutcome =
   | { kind: "published"; activity: Activity }
   /** An earlier create got no clear answer: these drafts may be it. Nothing was sent. */
-  | { kind: "unresolved" };
+  | { kind: "unresolved" }
+  /** The place's name is already saved with another address. Nothing was created. */
+  | { kind: "address_conflict"; venue: SavedVenue };
 
 /** The POST /activities body for valid form values. */
 export function activityBody(values: CreateValues, venueId: string): Schemas["ActivityCreate"] {
@@ -56,15 +59,16 @@ export async function createAndPublish(
   if (!server) {
     if (draft.pending && !request) return { kind: "unresolved" };
     if (!request) {
-      const venueId =
-        values.venue_id ||
-        (
-          await createVenue({
-            area_id: values.area_id,
-            name: values.venue.trim(),
-            address: values.address.trim(),
-          })
-        ).id;
+      let venueId = values.venue_id;
+      if (!venueId) {
+        const venue = await createVenue({
+          area_id: values.area_id,
+          name: values.venue.trim(),
+          address: values.address.trim(),
+        });
+        if (venue.address_conflict) return { kind: "address_conflict", venue };
+        venueId = venue.id;
+      }
       request = { key: crypto.randomUUID(), body: activityBody(values, venueId) };
     }
     save({ values, request, pending: true });

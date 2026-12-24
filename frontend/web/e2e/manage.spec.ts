@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
-import { newPlace } from "./create-form";
+import { newPlace, placeBox } from "./create-form";
 
 test.use({ timezoneId: "UTC" });
 
@@ -338,6 +338,41 @@ test("the host changes the activity level, and only the change is sent", async (
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Activity updated.")).toBeVisible();
   expect(calls.patches).toEqual([{ version: 3, level: "advanced" }]);
+});
+
+test("a new name for the saved venue starts without its address, and a known name asks", async ({
+  page,
+}) => {
+  const calls = await stub(page, false);
+  await page.route("**/api/v1/venues", (route) =>
+    route.fulfill({
+      json: {
+        ...route.request().postDataJSON(),
+        id: "00000000-0000-4000-8000-000000000118",
+        address: "4 Jalan Lama",
+        address_conflict: true,
+        existing_address: "4 Jalan Lama",
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(PATH);
+  await expect(placeBox(page)).toHaveAccessibleDescription(/18 Jalan Sukan/);
+  await placeBox(page).fill("Old hall");
+  await placeBox(page).press("Enter");
+  const address = page.getByLabel("Address", { exact: true });
+  await expect(address).toHaveValue("");
+  await address.fill("19 Jalan Sukan");
+  const save = page.getByRole("button", { name: "Save changes" });
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("4 Jalan Lama");
+  expect(calls.patches).toEqual([]);
+  await page.getByRole("button", { name: "Use saved address" }).click();
+  await expect(placeBox(page)).toHaveAccessibleDescription(/4 Jalan Lama/);
+  await expect(save).toBeFocused();
+  await save.click();
+  await expect(page.getByText("Activity updated.")).toBeVisible();
+  expect(calls.patches).toEqual([{ version: 3, venue_id: "00000000-0000-4000-8000-000000000118" }]);
 });
 
 test("venue edits create an authorised venue before patching the activity", async ({ page }) => {
