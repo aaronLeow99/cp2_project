@@ -32,6 +32,7 @@ export function PickerField({ label, text, placeholder, open, onPress, disabled 
         style={{
           minHeight: 48,
           justifyContent: "center",
+          paddingVertical: space.sm,
           paddingHorizontal: space.lg,
           borderRadius: 24,
           borderWidth: 1,

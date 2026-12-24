@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { redirectSystemPath } from "../../frontend/mobile/src/app/+native-intent.ts";
-import { clearInvite, currentInvite, rememberRedeemed, stashInvite, waitingInvite } from "../../frontend/mobile/src/l4-features/invites/pending.ts";
+import { clearInvite, currentInvite, rememberRedeemed, screenKey, stashInvite, waitingInvite } from "../../frontend/mobile/src/l4-features/invites/pending.ts";
 import { joinFromInvite } from "../../frontend/mobile/src/l4-features/rsvp/attempts.ts";
 import { RsvpFailure } from "../../frontend/mobile/src/l4-features/rsvp/failure.ts";
 import { activityLink, canShare, inviteLink, parseActivityLink } from "../../frontend/mobile/src/l4-features/share/links.ts";
@@ -53,6 +53,18 @@ test("an invitation waits for sign-in, then belongs to whoever redeemed it", () 
   assert.equal(currentInvite(slug, "me").token, "t1");
   assert.equal(currentInvite(slug, "someone-else"), undefined);
   assert.equal(currentInvite(slug, "me"), undefined);
+});
+
+test("the activity screen starts again for another activity or account, and only then", () => {
+  const key = screenKey(slug, "mei");
+  assert.equal(screenKey(slug, "mei"), key);
+  assert.notEqual(screenKey("Zz9yX8wV7u", "mei"), key);
+  assert.notEqual(screenKey(slug, "alex"), key);
+  assert.notEqual(screenKey(slug, undefined), key);
+  // Started again for another account, it does not get the first one's invitation.
+  stashInvite(slug, "token");
+  rememberRedeemed(currentInvite(slug, "mei"), "mei");
+  assert.equal(currentInvite(slug, "alex"), undefined);
 });
 
 test("an invitation ends after an hour, and ending an old one keeps a newer one", (context) => {

@@ -8,4 +8,7 @@ shellEmulator: true
 allowBuilds:
   esbuild@0.28.2: true
 patchedDependencies:
+  # Only the Android start crash fix of software-mansion/react-native-screens#4413 (MIT), first released
+  # in 4.28.0. Delete this line and the patch file when the app moves to 4.28.0 or later.
+  react-native-screens@4.26.2: patches/react-native-screens@4.26.2.patch
   sonner@2.0.8: patches/sonner@2.0.8.patch
