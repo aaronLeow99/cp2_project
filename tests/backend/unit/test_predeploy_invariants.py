@@ -236,3 +236,20 @@ def test_tw705_access_log_filter_redacts_ws_ticket_and_is_installed() -> None:
     for logger_name in ("uvicorn.access", "uvicorn.error"):
         filters = logging.getLogger(logger_name).filters
         assert any(isinstance(f, OmitAccessQuery) for f in filters), logger_name
+
+
+def test_tw705_production_proxy_and_uvicorn_log_settings() -> None:
+    """T-W7.05: production Uvicorn disables access log and Nginx omits IPs and query strings."""
+    repo_root = _BACKEND_SRC.parent.parent.parent
+    compose = (repo_root / "compose.prod.yaml").read_text(encoding="utf-8")
+    assert "--no-access-log" in compose
+
+    nginx = (repo_root / "infra" / "nginx" / "gatherx.conf").read_text(encoding="utf-8")
+    log_lines = [
+        line.strip() for line in nginx.splitlines() if line.strip().startswith("log_format")
+    ]
+    assert len(log_lines) == 1
+    assert "$remote_addr" not in log_lines[0]
+    assert "$args" not in log_lines[0]
+    assert "$request_uri" not in log_lines[0]
+    assert "$uri" in log_lines[0]

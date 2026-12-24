@@ -6,27 +6,28 @@ Scope: Pre-deploy security verification defined in `docs/plans/deploy-azure.md` 
 Rule: Only controls directly inspected in code, tests, or the local deployment rehearsal are marked
 **verified** or **finding**. Every uninspected control is explicitly marked **not verified**.
 
-## Summary of Open Findings
+## Summary of Open Findings and Decisions
 
-| Severity | Finding | Scope & Reachability | Status |
+| Severity | Finding | Call Path & Reachability | Status / Disposition |
 |---|---|---|---|
-| High (3) + Moderate (10) | `pnpm audit`: `decode-uri-component <= 0.5.0` (`GHSA-qr28-fpjm-wq7f`, patched `>= 0.5.1`) and `domutils <= 4.0.2` (`GHSA-42h4-gpjh-8xhf`, `GHSA-67qx-9g9r-35qr`, patched `>= 4.1.0`), plus 10 moderate advisories (`decode-uri-component`, `minimatch`, `css-what`, `domutils`). | **Mobile workspace (`frontend/mobile`) only** (`expo-router`, `react-native-svg`, `lucide-react-native`). **`frontend/web` and `frontend/shared` have 0 findings.** | Open — awaits owner approval before modifying mobile dependencies (`PLAN.md` D-13). |
-| Low / Unreachable (1) | `uvx --from pip-audit==2.10.1 pip-audit`: `pillow 13.0.0` (`CVE-2026-137940` / `GHSA-rr9w-vmjp-9cg9`, `ImageMath` `INT32_MIN / -1` or `% -1` SIGFPE on mode-`I` TIFF). No upstream fix version published yet (`fix_versions: []`). | **Not reachable in GatherX:** `backend/src/gatherx/modules/media/images.py` restricts `Image.open(..., formats=("JPEG", "PNG", "WEBP"))` (TIFF rejected) and the codebase never imports or calls `PIL.ImageMath`. | Accepted pending upstream Pillow release. |
-| Low / Boundary | Uvicorn access log (`OmitAccessQuery`) strips query strings (`?ticket=`, coordinates, search terms), while Nginx `access_log` omits both query strings and client IPs. Uvicorn still logs the proxied client IP and concrete request path (not route templates) to container stdout (Docker `json-file`, `max-size: 10m`, `max-file: 3`). | No tokens or secrets exist in URL paths (verification/reset/invite tokens are in POST JSON bodies; `?ticket=` is stripped). Test VM logs are ephemeral and deleted with resource group `rg-gatherx-prod` at test end. | Documented — owner to confirm whether to keep as-is or pass `--no-access-log` to Uvicorn. |
+| High (3) + Moderate (10) | `pnpm audit`: `decode-uri-component@0.2.2` (`GHSA-qr28-fpjm-wq7f`, patched `>= 0.5.1`) and `domutils@3.2.2` (`GHSA-42h4-gpjh-8xhf`, `GHSA-67qx-9g9r-35qr`, patched `>= 4.1.0`), plus 10 moderate advisories (`decode-uri-component`, `minimatch`, `css-what`, `domutils`). | **Mobile workspace (`frontend/mobile`) only (`frontend/web` and `frontend/shared` have 0 findings).**<br>- `decode-uri-component@0.2.2`: `frontend/mobile -> expo-router@57.0.32 -> query-string@7.1.3 -> decode-uri-component@0.2.2` (also via `@expo/cli` / `@expo/router-server` in build tools). Runtime `expo-router` parses incoming URLs/deep links and search params (`useLocalSearchParams`, `router`). **Potentially reachable** client-side via a crafted deep link with long percent-encoded runs (client CPU DoS only; no server/Web impact).<br>- `domutils@3.2.2`: `frontend/mobile -> react-native-svg@15.15.4` (direct and via `lucide-react-native@1.89.0`) `-> css-select@5.2.2 -> domutils@3.2.2`. App only renders bundled static `lucide-react-native` icon components; `SvgCss`/`SvgXml` (`removeSubsets()`) and `getFeed()` are not used anywhere in `frontend/mobile/src`. **Not reachable** in current App code. | **Release APK blocker** (no `pnpm.overrides` added now; `PLAN.md` D-13). Before packaging the release APK: first check whether Expo or upstream packages offer compatible patched updates; only try `pnpm.overrides` if none exist, and if tried, actually build and run the App to verify. |
+| Low / Unreachable (1) | `uvx --from pip-audit==2.10.1 pip-audit`: `pillow 13.0.0` (`CVE-2026-137940` / `GHSA-rr9w-vmjp-9cg9`, `ImageMath` `INT32_MIN / -1` or `% -1` SIGFPE on mode-`I` TIFF). No upstream fix version published yet (`fix_versions: []`). | **Not reachable in GatherX:** `backend/src/gatherx/modules/media/images.py` restricts `Image.open(..., formats=("JPEG", "PNG", "WEBP"))` (TIFF rejected) and the codebase never imports or calls `PIL.ImageMath`. | **Accepted by owner** pending upstream release; **re-check before deployment** whether a patched Pillow version is available. |
+| Resolved | Uvicorn default access log printed proxied client IP and concrete paths to stdout. | Added `--no-access-log` to `api` in `compose.prod.yaml`. Verified live with `uvicorn gatherx.main:app --no-access-log` that `uvicorn.error` and structlog (`request_completed`, `request_failed`) still log normally with no client IP, path, or query string, while Nginx `access_log` records `$request_method $uri $status $request_time` only. | **Closed** (owner approved). |
 
 ## Verification Matrix (ASVS 4.0.3 L1)
 
 ### V1 Architecture, Design and Threat Modeling
-- **V1.4 Access control architecture — verified:** All 84 FastAPI routes were inventoried from
-  `gatherx.main.app`:
-  - 61 private routes depend on `require_user_id` (`backend/src/gatherx/core/security.py`).
+- **V1.4 Access control architecture — verified:** All 86 FastAPI routes (after PR #92 merged) were
+  inventoried from `gatherx.main.app`:
+  - 62 private routes depend on `require_user_id` (`backend/src/gatherx/core/security.py`).
   - 4 optional-auth routes (`GET /api/v1/users/{username}`, `/history`, `/stats`,
     `GET /media/{kind}/{file_id}.webp`) depend on `optional_user_id`, which rejects revoked or
     invalid credentials with `401` rather than falling back to anonymous access.
-  - 17 public/custom routes: 9 auth lifecycle routes, 2 read-only reference catalogs
-    (`/api/v1/categories`, `/api/v1/regions`), 3 public share routes (`/share/activity/{slug}`,
-    `/api/v1/share/activity/{slug}`, `/click`), `POST /api/v1/ws-tickets` (custom cookie+CSRF or
-    Bearer+refresh verification), and 2 health endpoints (`/health/live`, `/health/ready`).
+  - 18 public/custom routes: 9 auth lifecycle routes, 3 read-only reference catalogs
+    (`/api/v1/categories`, `/api/v1/regions`, `/api/v1/activity-tags`), 3 public share routes
+    (`/share/activity/{slug}`, `/api/v1/share/activity/{slug}`, `/click`), `POST /api/v1/ws-tickets`
+    (custom cookie+CSRF or Bearer+refresh verification), and 2 health endpoints (`/health/live`,
+    `/health/ready`).
   - 2 WebSocket routes (`/ws/me`, legacy `/ws/activities/{activity_id}`) enforce live-session and
     membership checks.
 - **V1.2, V1.5–V1.14 (other architecture items) — not verified.**
@@ -48,7 +49,7 @@ Rule: Only controls directly inspected in code, tests, or the local deployment r
     (`backend/src/gatherx/core/web_session.py`).
   - Refresh tokens rotate per family; reuse revokes the entire family and disconnects open sockets
     (`test_inv30_refresh_token_reuse_revokes_access_token_and_closes_socket`).
-  - Every HTTP route accepting an access token (66 routes) rejects revoked credentials immediately
+  - Every HTTP route accepting an access token (67 routes) rejects revoked credentials immediately
     with `401 AUTH_REQUIRED` (`test_inv30_every_authenticated_route_rejects_revoked_token`).
   - `/ws/me` disconnects on logout/reset/deactivation via Redis control signal and falls back to
     a 5-second idle DB recheck when the Redis signal is missed
@@ -84,11 +85,16 @@ Rule: Only controls directly inspected in code, tests, or the local deployment r
   - All 12 `logger.*` calls in `backend/src/gatherx/` emit structured fields (`request_id`,
     `method`, `status_code`, `exception_type`, `operation`, `event_type`, `event_id`) with no
     tokens, passwords, emails, or locations.
-  - `OmitAccessQuery` strips query parameters (`?ticket=`, `?latitude=`, `?q=`) from Uvicorn HTTP
-    and WebSocket access logs (`test_access_logging.py`, `test_tw705_access_log_filter_redacts_ws_ticket_and_is_installed`).
+  - `compose.prod.yaml` passes `--no-access-log` to Uvicorn so client IPs and concrete paths are
+    not emitted by Uvicorn access logging, while `uvicorn.error` and structlog JSON
+    (`request_completed`, `request_failed`) continue logging normally.
+  - `OmitAccessQuery` remains installed on `uvicorn.access` and `uvicorn.error` to strip query
+    parameters (`?ticket=`, `?latitude=`, `?q=`) in development and WebSocket lifecycle logs
+    (`test_access_logging.py`, `test_tw705_access_log_filter_redacts_ws_ticket_and_is_installed`).
   - Nginx `log_format gatherx` logs `$request_method $uri $status $request_time` (no `$args` or
-    client IP; verified in PR #96 rehearsal).
-  - See Open Findings above regarding Uvicorn stdout client IP and retention (logs deleted with VM).
+    client IP; verified in PR #96 rehearsal and guarded by
+    `test_tw705_production_proxy_and_uvicorn_log_settings`). All container logs rotate at `10m` x
+    `3` and are deleted with resource group `rg-gatherx-prod` when the test ends.
 - **V7.4 Error handling — verified (code inspection):** `main.py` catches unhandled exceptions and
   returns a generic `500 INTERNAL_ERROR` envelope with `request_id` and no stack trace.
 - **V7.2–V7.3 (centralized log integrity / SIEM) — not verified** (single-VM short-term test).
