@@ -125,7 +125,8 @@ def _implemented(queue: Queue, kind: str | None) -> str:
     if queue == Queue.OUTBOX:
         return "event_type NOT IN ('notification.send', 'notification.deliver', 'email.send')"
     return (
-        "kind IN ('offer_expiry', 't24_standard', 't2_standard', 'user_reminder', 'label_finalise')"
+        "kind IN ('offer_expiry', 't24_standard', 't2_standard', 'user_reminder',"
+        " 'verify_reminder', 'verify_last_call', 'label_finalise')"
     )
 
 

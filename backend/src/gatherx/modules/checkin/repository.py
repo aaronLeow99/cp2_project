@@ -1,10 +1,13 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import Select, select, text
 from sqlalchemy.orm import Session
 
 from gatherx.modules.checkin.models import AttendanceEvent, AttendanceLabel
+
+TaskKind = Literal["verify_reminder", "verify_last_call", "label_finalise"]
 
 
 def has_evidence(session: Session, booking_ids: Select[tuple[UUID]]) -> bool:
@@ -41,30 +44,32 @@ def verified_attended_bookings() -> Select[tuple[UUID]]:
     )
 
 
-def cancel_finalisation(session: Session, activity_id: UUID) -> None:
+def cancel_tasks(session: Session, activity_id: UUID) -> None:
     session.execute(
         text("""
         UPDATE scheduled_tasks SET status = 'cancelled', locked_until = NULL
-        WHERE activity_id = :activity AND kind = 'label_finalise'
+        WHERE activity_id = :activity
+            AND kind IN ('verify_reminder', 'verify_last_call', 'label_finalise')
             AND status IN ('pending', 'processing', 'retry_pending')
         """),
         {"activity": activity_id},
     )
 
 
-def schedule_finalisation(
-    session: Session, activity_id: UUID, schedule_version: int, due_at: datetime
+def schedule_task(
+    session: Session, activity_id: UUID, kind: TaskKind, schedule_version: int, due_at: datetime
 ) -> None:
     session.execute(
         text("""
         INSERT INTO scheduled_tasks (id, kind, activity_id, due_at, idempotency_key)
-        VALUES (:id, 'label_finalise', :activity, :due, :key)
+        VALUES (:id, :kind, :activity, :due, :key)
         ON CONFLICT (idempotency_key) DO NOTHING
         """),
         {
             "id": uuid4(),
+            "kind": kind,
             "activity": activity_id,
             "due": due_at,
-            "key": f"{activity_id}:label_finalise:v{schedule_version}",
+            "key": f"{activity_id}:{kind}:v{schedule_version}",
         },
     )

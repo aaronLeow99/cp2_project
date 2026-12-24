@@ -62,20 +62,40 @@ def _scheduled_rsvp_job(claim: Claim) -> None:
         rsvp_service.expire(session, activity_id, rsvp_id, int(version), claim.correlation_id)
 
 
-def _scheduled_job(claim: Claim) -> None:
-    if claim.kind == "label_finalise":
-        activity_id = UUID(str(claim.payload["activity_id"]))
-        key_activity, kind, version = claim.key.split(":")
-        if UUID(key_activity) != activity_id or kind != claim.kind or not version.startswith("v"):
-            raise ValueError("Unexpected attendance task key")
+def _scheduled_attendance_job(claim: Claim) -> None:
+    activity_id = UUID(str(claim.payload["activity_id"]))
+    key_activity, kind, version = claim.key.split(":")
+    if UUID(key_activity) != activity_id or kind != claim.kind or not version.startswith("v"):
+        raise ValueError("Unexpected attendance task key")
+    schedule_version = int(version[1:])
+    if kind == "label_finalise":
         with Session(get_engine()) as session:
             attendance_service.finalise(
                 session,
                 activity_id,
                 claim.occurred_at,
                 claim.correlation_id,
-                schedule_version=int(version[1:]),
+                schedule_version=schedule_version,
             )
+        return
+    with Session(get_engine()) as session:
+        host = attendance_service.host_to_remind(
+            session, activity_id, schedule_version=schedule_version
+        )
+    if host is not None:
+        notifications_service.enqueue_host_reminder(
+            claim.id,
+            host,
+            activity_id,
+            kind,
+            claim.correlation_id,
+            schedule_version=schedule_version,
+        )
+
+
+def _scheduled_job(claim: Claim) -> None:
+    if claim.kind in ("verify_reminder", "verify_last_call", "label_finalise"):
+        _scheduled_attendance_job(claim)
     else:
         _scheduled_rsvp_job(claim)
 
