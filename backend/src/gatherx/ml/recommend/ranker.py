@@ -7,7 +7,7 @@ Pure and deterministic: no database, clock or randomness. The caller reads every
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
@@ -28,7 +28,7 @@ class UserContext:
     home_area_id: UUID | None
     pins: tuple[UUID, ...]  # ordered, at most 3
     last_levels: Mapping[UUID, str]  # category -> the user's last given RSVP level
-    interests: tuple[UUID, ...] = ()
+    interests: tuple[UUID, ...] = field(default=(), kw_only=True)
 
 
 @dataclass(frozen=True)
