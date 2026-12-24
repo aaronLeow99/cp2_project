@@ -344,6 +344,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activities/{activity_id}/risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Activity Risk
+         * @description Whether too few people may come on the day. Only the host can ask; anyone else gets 404.
+         *
+         *     The answer is about the whole activity. It is null outside the 24 hours before the start, with
+         *     fewer than five participants besides the host, and while there are too few attendance records.
+         */
+        get: operations["get_activity_risk_api_v1_activities__activity_id__risk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/activities/{activity_id}/rsvps": {
         parameters: {
             query?: never;
@@ -1397,6 +1420,14 @@ export interface components {
             visibility?: ("public" | "unlisted" | "invite_only") | null;
             /** Waitlist Capacity */
             waitlist_capacity?: number | null;
+        };
+        /**
+         * ActivityRisk
+         * @description The whole activity only: never a person, a percentage or a reason (INV-13).
+         */
+        ActivityRisk: {
+            /** Warning */
+            warning: "may_fall_short" | null;
         };
         /**
          * ActivitySort
@@ -5182,6 +5213,64 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_activity_risk_api_v1_activities__activity_id__risk_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityRisk"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

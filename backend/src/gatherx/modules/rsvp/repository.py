@@ -197,6 +197,28 @@ def has_confirmed_participant(session: Session, activity_id: UUID) -> bool:
     return bool(session.scalar(select(confirmed.exists())))
 
 
+def confirmed_people(session: Session, activity_id: UUID) -> list[tuple[UUID, bool]]:
+    rows = session.execute(
+        select(Rsvp.user_id, Rsvp.is_organiser).where(
+            Rsvp.activity_id == activity_id, Rsvp.status == RsvpStatus.CONFIRMED
+        )
+    )
+    return [(user_id, is_organiser) for user_id, is_organiser in rows]
+
+
+def finished_bookings(
+    people: Select[tuple[UUID]], since: datetime, until: datetime
+) -> Select[tuple[UUID, UUID]]:
+    ended_at = func.upper(Rsvp.time_range)
+    return select(Rsvp.id, Rsvp.user_id).where(
+        Rsvp.user_id.in_(people),
+        Rsvp.is_organiser.is_(False),
+        Rsvp.cancellation_reason.is_distinct_from("removed_by_host"),
+        ended_at > since,
+        ended_at <= until,
+    )
+
+
 def venue_member_activities(user_id: UUID) -> Select[tuple[UUID]]:
     """Access ends at the offer deadline, independently of the expiry worker."""
     return select(Rsvp.activity_id).where(
