@@ -1476,27 +1476,30 @@ def opened_for_recommendations(
     return repository.opened_for_recommendations(session, user_id, pins, areas, now)
 
 
-def recommendation_candidates(
-    session: Session, category_ids: Sequence[UUID], area_ids: Sequence[UUID] | None, after: datetime
-) -> list[CandidateActivity]:
-    """Published activities starting after `after`, in these categories and areas (T-W2.02).
+RecommendationScope = repository.RecommendationScope
+eligible_recommendation_ids = repository.eligible_recommendation_ids
+recommendation_excluded_counts = repository.recommendation_excluded_counts
 
-    Runs in the caller's transaction. Ordered by start time, then id.
-    """
-    if not category_ids or (area_ids is not None and not area_ids):
-        return []
-    return [
+
+def recommendation_candidates(
+    session: Session, scope: RecommendationScope, now: datetime, limit: int, origin: str | None
+) -> tuple[list[CandidateActivity], int]:
+    """A bounded recommendation shortlist and the total eligible before its cap."""
+    if not scope.categories or (scope.areas is not None and not scope.areas):
+        return [], 0
+    rows = repository.recommendation_candidates(session, scope, now, limit, origin)
+    candidates = [
         CandidateActivity(
             id=activity.id,
             organiser_id=activity.organiser_id,
             venue_id=venue.id,
             area_id=venue.area_id,
+            distance_km=distance,
             **_fields(activity).model_dump(exclude={"title", "description"}),
         )
-        for activity, venue, *_ in repository.recommendation_candidates(
-            session, category_ids, area_ids, after
-        )
+        for activity, venue, _, distance in rows
     ]
+    return candidates, rows[0][2] if rows else 0
 
 
 def activity_views(

@@ -8,26 +8,19 @@ from uuid import UUID, uuid4
 from sqlalchemy.orm import Session
 
 from gatherx.core.errors import ApiError
-from gatherx.ml.recommend.chronological import (
-    CANDIDATE_CAP,
-    BrowseChronologicalRanker,
-    ChronologicalRanker,
-    K,
-)
+from gatherx.ml.recommend.chronological import CANDIDATE_CAP, K
 from gatherx.ml.recommend.ranker import (
-    BROWSE_FEATURE_SCHEMA,
-    FEATURE_SCHEMA,
     Candidate,
-    Ranker,
     UserContext,
     browse_features,
     config_hash,
     features,
 )
+from gatherx.ml.recommend.weighted import Signals
 from gatherx.modules.activities import service as activities
-from gatherx.modules.activities.schemas import ActivityStatus, ActivityView
+from gatherx.modules.activities.schemas import ActivityView, CandidateActivity
 from gatherx.modules.activities.service import ActivityRsvpHooks
-from gatherx.modules.recommend import repository
+from gatherx.modules.recommend import repository, scoring
 from gatherx.modules.recommend.schemas import (
     RecommendationEvents,
     RecommendationEventType,
@@ -39,8 +32,6 @@ from gatherx.modules.rsvp import service as rsvp
 from gatherx.modules.users import service as users
 from gatherx.modules.users.schemas import RankingProfile
 
-RANKER: Ranker = ChronologicalRanker()
-BROWSE_RANKER: Ranker = BrowseChronologicalRanker()
 # Client clocks drift: accept this much before served_at or after now, then clamp.
 CLOCK_SKEW = timedelta(minutes=5)
 REUSE_WINDOW = timedelta(minutes=10)
@@ -82,8 +73,7 @@ def _reuse(
     user_id: UUID,
     params_hash: str,
     now: datetime,
-    categories: list[UUID],
-    areas: Sequence[UUID] | None,
+    scope: activities.RecommendationScope,
     rsvp_hooks: ActivityRsvpHooks,
 ) -> RecommendationList | None:
     previous = repository.recent_request(session, user_id, params_hash, now - REUSE_WINDOW)
@@ -95,20 +85,42 @@ def _reuse(
         # Deleting an activity cascades to its impressions.
         return None
     ids = [activity_id for _, activity_id in rows]
+    if activities.eligible_recommendation_ids(session, scope, now, ids) != set(ids):
+        return None
     views = activities.activity_views(session, user_id, ids, rsvp_hooks)
-    if len(views) != len(ids) or any(
-        view.status != ActivityStatus.PUBLISHED
-        or view.visibility != "public"
-        or view.starts_at <= now
-        or view.organiser_id == user_id
-        or view.category_id not in categories
-        or (areas is not None and view.venue.area_id not in areas)
-        for view in views
-    ):
-        return None
-    if rsvp.joined_in(session, user_id, ids):
-        return None
     return _response(recommendation_id, views, [impression_id for impression_id, _ in rows])
+
+
+def _ranking_signals(
+    session: Session,
+    user_id: UUID,
+    context: UserContext,
+    candidates: Sequence[Candidate],
+    found: Sequence[CandidateActivity],
+    *,
+    browse: bool,
+) -> dict[UUID, Signals]:
+    if not candidates:
+        return {}
+    past = rsvp.recommendation_history(session, user_id, scoring.HISTORY_LIMIT)
+    past_ids = [activity_id for activity_id, _ in past]
+    categories = activities.activity_categories(session, past_ids)
+    history = [(categories[activity_id], start) for activity_id, start in past]
+    peers = rsvp.recommendation_peer_counts(
+        session, past_ids, [candidate.activity_id for candidate in candidates]
+    )
+    distances = {row.id: row.distance_km for row in found if row.distance_km is not None}
+    return scoring.candidate_signals(context, candidates, history, distances, peers, browse=browse)
+
+
+def _home_origin(session: Session, home_area_id: UUID | None) -> str | None:
+    if home_area_id is None:
+        return None
+    centroid = regions.area_centroids(session, {home_area_id}).get(home_area_id)
+    if centroid is None:
+        return None
+    latitude, longitude = centroid
+    return f"SRID=4326;POINT({longitude} {latitude})"
 
 
 def recommend(
@@ -127,8 +139,9 @@ def recommend(
             repository.lock_requests(session, user_id)
         now = datetime.now(UTC)
         profile = users.ranking_profile(session, user_id)
-        ranker = BROWSE_RANKER if browse else RANKER
-        feature_schema = BROWSE_FEATURE_SCHEMA if browse else FEATURE_SCHEMA
+        inputs: dict[UUID, Signals] = {}
+        ranker = scoring.ranker(browse, inputs)
+        feature_schema = scoring.BROWSE_FEATURE_SCHEMA if browse else scoring.FEATURE_SCHEMA
         if browse:
             region_id = users.browse_region_id(session, user_id)
             areas = regions.browse_area_ids(session, region_id)
@@ -147,6 +160,14 @@ def recommend(
                 else []
             )
             snapshot_context = _context(profile, categories, pins_source)
+        scope = activities.RecommendationScope(
+            viewer_id=user_id,
+            categories=categories,
+            areas=areas,
+            joined=rsvp.joined_activities(user_id),
+            busy=rsvp.conflict_times(user_id, now),
+            counts=rsvp.recommendation_counts(),
+        )
         ranker_config_hash = config_hash(ranker.config)
         opened = (
             activities.opened_for_recommendations(session, user_id, categories, areas, now)
@@ -164,14 +185,13 @@ def recommend(
             reuse_context["opened_to_public"] = [str(activity_id) for activity_id in opened]
         params_hash = config_hash(reuse_context)
         if has_consent:
-            reused = _reuse(session, user_id, params_hash, now, categories, areas, rsvp_hooks)
+            reused = _reuse(session, user_id, params_hash, now, scope, rsvp_hooks)
             if reused is not None:
                 return reused
-        eligible = activities.recommendation_candidates(session, categories, areas, now)
-        # §11.1: never recommend what the user hosts or has already joined (chronological-v1).
-        hosted = {activity.id for activity in eligible if activity.organiser_id == user_id}
-        joined = rsvp.joined_in(session, user_id, [activity.id for activity in eligible]) - hosted
-        found = [activity for activity in eligible if activity.id not in hosted | joined]
+        origin = None if browse else _home_origin(session, profile.home_area_id)
+        found, eligible_count = activities.recommendation_candidates(
+            session, scope, now, CANDIDATE_CAP, origin
+        )
         seats = rsvp.seat_counts(session, [activity.id for activity in found])
         context = UserContext(
             generated_at=now,
@@ -198,15 +218,20 @@ def recommend(
             )
             for activity in found
         ]
+        inputs.update(_ranking_signals(session, user_id, context, candidates, found, browse=browse))
         ranked = ranker.rank(context, candidates)
-        kept, served = ranked[:CANDIDATE_CAP], ranked[:K]
+        # An activity can be cancelled, filled or joined while the list is ranked.
+        fresh = activities.eligible_recommendation_ids(
+            session, scope, datetime.now(UTC), [row.activity_id for row in ranked]
+        )
+        served = [row for row in ranked if row.activity_id in fresh][:K]
         views = activities.activity_views(
             session, user_id, [row.activity_id for row in served], rsvp_hooks
         )
         if not has_consent:
             # Keep the response identifier in the existing shape without storing it.
             return _response(uuid4(), views, [None] * len(views))
-        by_id = {candidate.activity_id: candidate for candidate in candidates}
+        hosted, joined = activities.recommendation_excluded_counts(session, scope, now)
         recommendation_id = repository.add_request(
             session,
             request_id=request_id,
@@ -215,10 +240,10 @@ def recommend(
             config_hash=ranker_config_hash,
             params_hash=params_hash,
             feature_schema=feature_schema,
-            candidate_count=len(ranked),
+            candidate_count=eligible_count,
             context={
                 **snapshot_context,
-                "excluded": {"hosted": len(hosted), "joined": len(joined)},
+                "excluded": {"hosted": hosted, "joined": joined},
             },
             generated_at=now,
         )
@@ -226,8 +251,14 @@ def recommend(
         repository.add_candidates(
             session,
             recommendation_id,
-            kept,
-            {row.activity_id: snapshot_features(context, by_id[row.activity_id]) for row in kept},
+            ranked,
+            {
+                item.activity_id: {
+                    **snapshot_features(context, item),
+                    "signals": inputs[item.activity_id].present(),
+                }
+                for item in candidates
+            },
         )
         impressions = repository.add_impressions(session, recommendation_id, served, now)
         return _response(recommendation_id, views, impressions)

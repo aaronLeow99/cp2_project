@@ -1,0 +1,138 @@
+{
+  "bootstrap_draws": 2000,
+  "bootstrap_seed": 20260621,
+  "candidate_cap": 200,
+  "categories": [
+    "sports",
+    "tabletop-games",
+    "video-games",
+    "outdoor-adventure",
+    "fitness-wellness",
+    "music-performance",
+    "arts-crafts",
+    "food-drink",
+    "learning-workshops",
+    "social-meetups",
+    "volunteering",
+    "culture-trips"
+  ],
+  "cutoff_k": 10,
+  "feature_schema": "rq1-candidate-v2",
+  "fixed_normalization_rules": {
+    "distance_scale_km": 12.0,
+    "social_saturation": 4,
+    "urgency_hours": 168.0
+  },
+  "fixed_rules_source_sha256": "785d7ad2812494694284d28cfbe7fdb99473ab8e7da66361a8eab528896b61b5",
+  "label_window_hours": 24.0,
+  "limits": [
+    "Synthetic choices with latent preferences are not observed product outcomes.",
+    "The v2 eligibility replay retains the v1 radius, overlap, and availability filters.",
+    "RSVP level reports are noisy independent draws at the event time.",
+    "The rankers differ only in level fit; scale rules are frozen from the v1 validation."
+  ],
+  "mmr_lambda": 0.7,
+  "paired_95pct_interval_resampling_users_within_seed": [
+    -0.02042460857693488,
+    0.0004981884242750134
+  ],
+  "per_seed": [
+    {
+      "all_requests": 24023,
+      "candidate_categories": 12,
+      "held_out_empty_inventory": 1,
+      "held_out_evaluable_requests": 515,
+      "held_out_evaluable_with_level_input": 465,
+      "held_out_matured_requests": 5169,
+      "held_out_positives_outside_candidates": 50,
+      "means": {
+        "with_level_ndcg10": 0.4254975423956617,
+        "with_level_recall10": 0.7291262135922331,
+        "without_level_ndcg10": 0.4397684983053417,
+        "without_level_recall10": 0.7427184466019418
+      },
+      "seed": 80101,
+      "snapshots_sha256": "42ee4fd7eab072ad02e569da4d2833bf5666d90b254a8eea67929c81bd630e82"
+    },
+    {
+      "all_requests": 22721,
+      "candidate_categories": 12,
+      "held_out_empty_inventory": 0,
+      "held_out_evaluable_requests": 439,
+      "held_out_evaluable_with_level_input": 409,
+      "held_out_matured_requests": 4836,
+      "held_out_positives_outside_candidates": 48,
+      "means": {
+        "with_level_ndcg10": 0.5049727215525259,
+        "with_level_recall10": 0.7961275626423691,
+        "without_level_ndcg10": 0.5151445415985095,
+        "without_level_recall10": 0.8006833712984055
+      },
+      "seed": 80102,
+      "snapshots_sha256": "010115720a5f9c9e078059b0118cc52d4370cb9e24f5c0d656a3e29fd5d58df8"
+    },
+    {
+      "all_requests": 22978,
+      "candidate_categories": 12,
+      "held_out_empty_inventory": 0,
+      "held_out_evaluable_requests": 490,
+      "held_out_evaluable_with_level_input": 444,
+      "held_out_matured_requests": 5062,
+      "held_out_positives_outside_candidates": 52,
+      "means": {
+        "with_level_ndcg10": 0.3962878050050167,
+        "with_level_recall10": 0.6785714285714286,
+        "without_level_ndcg10": 0.4015506358887953,
+        "without_level_recall10": 0.6755102040816326
+      },
+      "seed": 80103,
+      "snapshots_sha256": "6adff2981a286fec39f40627bf3a8b22e476018e637be06d417856b3e54a8b0f"
+    }
+  ],
+  "pooled_held_out_means": {
+    "with_level_ndcg10": 0.439747426279628,
+    "with_level_recall10": 0.7323407202216067,
+    "without_level_ndcg10": 0.4497154030294365,
+    "without_level_recall10": 0.7375346260387812
+  },
+  "python": "3.14.6",
+  "rsvp_reporting_noise_sd": 0.9,
+  "script_sha256": "3f79f4ff6fa0e566474ba6cb65294ae6c7883b6e4f8a7e284ec41a2b77b9b62e",
+  "seeds": [
+    80101,
+    80102,
+    80103
+  ],
+  "simulator": {
+    "activities": 600,
+    "activity_cancel_rate": 0.04,
+    "areas": 12,
+    "capacity_raise_rate": 0.08,
+    "cold_start_share": 0.2,
+    "friends_per_user": 4,
+    "move_rate": 0.05,
+    "outside_utility": 5.0,
+    "pin_change_rate": 0.15,
+    "skill_missing_rate": 0.15,
+    "unknown_outcome_rate": 0.12,
+    "users": 600,
+    "venues": 36,
+    "visit_rate_per_day": 0.35,
+    "withdrawal_rate": 0.06
+  },
+  "source_commit": "08adfaa40d4a6aae188479c91b3f83ddf49ce610",
+  "test_days_myt": [
+    96,
+    119
+  ],
+  "version": "replay-v2",
+  "weights": {
+    "distance": 0.2,
+    "interest": 0.3,
+    "skill": 0.2,
+    "social": 0.1,
+    "time": 0.15,
+    "urgency": 0.05
+  },
+  "with_level_minus_without_level_ndcg10": -0.009967976749808538
+}
