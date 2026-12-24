@@ -837,6 +837,7 @@
     "history:earlier",
     "history:noParticipation",
     "history:loadFailed",
+    "history:joinAgainFailed",
     "activity:create.templateUnavailable",
     "activity:create.templateLocked",
     "activity:create.templateConflict",
