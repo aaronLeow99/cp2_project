@@ -30,7 +30,7 @@ export class CreateFailure extends AppError {
 const KEYS: Record<string, TranslationKey> = {
   EMAIL_NOT_VERIFIED: "activity:create.verify",
   ACTIVITY_NOT_FOUND: "activity:create.venueError",
-  RSVP_TIME_CONFLICT: "activity:create.overlap",
+  RSVP_TIME_CONFLICT: "activity:create.overlapJoining",
 };
 
 type Answer<T> = { data?: T; error?: unknown; response: Response };

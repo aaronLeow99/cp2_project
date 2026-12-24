@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
+import { openPart } from "./create-form";
 
 const activityId = "00000000-0000-4000-8000-000000000711";
 const hostId = "00000000-0000-4000-8000-000000000712";
@@ -202,17 +203,18 @@ for (const width of [375, 768, 1440]) {
       };
 
       await page.goto("/create");
-      await gear.getByLabel("Item name").fill("Indoor shoes");
-      await gear.getByRole("button", { name: "Add item" }).click();
-      await gear.getByLabel("Item name").fill("Spare net");
-      await gear.getByLabel("Item type").selectOption("shared");
-      await gear.getByRole("button", { name: "Add item" }).click();
-      await expect(row("Spare net")).toBeVisible();
-      await gear.scrollIntoViewIfNeeded();
+      const draft = await openPart(page, "Add what to bring");
+      await draft.getByLabel("Item name").fill("Indoor shoes");
+      await draft.getByRole("button", { name: "Add item" }).click();
+      await draft.getByLabel("Item name").fill("Spare net");
+      await draft.getByLabel("Item type").selectOption("shared");
+      await draft.getByRole("button", { name: "Add item" }).click();
+      await expect(draft.getByRole("listitem").filter({ hasText: "Spare net" })).toBeVisible();
+      await draft.scrollIntoViewIfNeeded();
       await shot("01-create");
-      await gear.getByLabel("Item name").fill("spare NET");
-      await gear.getByRole("button", { name: "Add item" }).click();
-      await expect(gear.getByRole("alert")).toContainText("unique name");
+      await draft.getByLabel("Item name").fill("spare NET");
+      await draft.getByRole("button", { name: "Add item" }).click();
+      await expect(draft.getByRole("alert")).toContainText("unique name");
 
       world.viewer = "member";
       await page.goto(path);

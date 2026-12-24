@@ -2,10 +2,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { createSchema, type CreateValues } from "../../../lib/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { Button } from "../../../components/ui/button";
+import { Disclosure } from "../../../components/ui/disclosure";
 import { Sheet, SheetContent, SheetTitle } from "../../../components/ui/sheet";
+import { notify } from "../../../components/ui/toast";
 import { errorKey } from "../../../lib/errors";
 import { CreateGear } from "../../gear/components/GearInputs";
 import { useAppTranslation } from "../../../lib/i18n";
@@ -28,7 +31,7 @@ import {
 } from "../draft";
 import { createAndPublish, toInstant } from "../publish";
 import { VisibilityField } from "../../invites/VisibilityField";
-import { IdeaAndPlace, SpotsAndFee } from "./CreateFields";
+import { AdvancedSettings, IdeaAndPlace, SpotsAndFee } from "./CreateFields";
 import { CreatePreview, CreateSummary } from "./CreatePreview";
 
 /** A bottom sheet on phones that becomes a centred dialog from 768 px (as the area picker). */
@@ -36,9 +39,10 @@ const PANEL =
   "overflow-y-auto md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[85dvh] md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:pb-6 md:data-[state=closed]:animate-zoom-out md:data-[state=open]:animate-zoom-in";
 
 /**
- * /create (T-W3.01): the refined-mono Create layout. Three numbered sections, a live preview
- * beside them from 1024 px (a Preview sheet below that), and a review before publishing. The
- * form is kept on the device as the host types; one action creates the draft and publishes it.
+ * /create (T-W3.01): one page with three numbered sections, then the optional parts folded away,
+ * and the visibility next to Save draft, Preview and Publish. A live preview stays beside the form
+ * from 1024 px (a sheet below that), and Publish first shows everything once more. The form is
+ * kept on the device as the host types; one action creates the draft and publishes it.
  */
 export function CreatePage({
   profile,
@@ -58,6 +62,8 @@ export function CreatePage({
   const [draftId, setDraftId] = useState(() => stored?.draftId ?? crypto.randomUUID());
   const [review, setReview] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [gearOpen, setGearOpen] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const [unresolved, setUnresolved] = useState(false);
 
   const schema = useMemo(() => createSchema(() => new Date(), toInstant), []);
@@ -67,7 +73,8 @@ export function CreatePage({
   });
   const values = useWatch({ control: form.control }) as CreateValues;
   const locked = Boolean(stored?.server || stored?.request);
-  const venues = useVenues(user, values.area_id);
+  // The venues of the chosen area; before there is one, those of the home area.
+  const venues = useVenues(user, values.area_id || (profile.home_area_id ?? ""));
 
   const dirty = form.formState.isDirty;
   // Keep the form on the device as the host types (one draft per account).
@@ -149,6 +156,15 @@ export function CreatePage({
       ? t(errorKey(publish.error, "activity:create.failed"))
       : null;
 
+  /** The form is saved as the host types; the button saves it now and says so. */
+  function saveDraft() {
+    const draft: LocalDraft = { draftId, values: form.getValues() };
+    if (writeDraft(user, draft)) {
+      setStored(draft);
+      notify("success", t("activity:create.draftSaved"));
+    } else notify("error", t("activity:create.draftNotSaved"));
+  }
+
   function startOver() {
     clearDraft(user);
     setDraftId(crypto.randomUUID());
@@ -176,7 +192,7 @@ export function CreatePage({
   const shown = { values, category, areaName };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-272.5 flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 id="create-page-title" className="text-h1">
@@ -212,7 +228,10 @@ export function CreatePage({
               event.preventDefault();
               openReview();
             } else {
-              void form.handleSubmit(openReview)(event);
+              void form.handleSubmit(openReview, (errors) => {
+                // A field in a folded part cannot take the focus.
+                if (errors.min_players || errors.waitlist) flushSync(() => setAdvanced(true));
+              })(event);
             }
           }}
         >
@@ -224,11 +243,27 @@ export function CreatePage({
             today={today}
             locked={locked}
           />
-          <SpotsAndFee form={form} locked={locked} />
-          <CreateGear
-            items={values.gear_items ?? []}
-            disabled={locked}
-            onChange={(items) => form.setValue("gear_items", items, { shouldDirty: true })}
+          <SpotsAndFee key={draftId} form={form} locked={locked} />
+          <Disclosure
+            title={
+              values.gear_items?.length
+                ? `${t("activity:create.addGear")} (${values.gear_items.length})`
+                : t("activity:create.addGear")
+            }
+            open={gearOpen}
+            onOpenChange={setGearOpen}
+          >
+            <CreateGear
+              items={values.gear_items ?? []}
+              disabled={locked}
+              onChange={(items) => form.setValue("gear_items", items, { shouldDirty: true })}
+            />
+          </Disclosure>
+          <AdvancedSettings
+            form={form}
+            locked={locked}
+            open={advanced}
+            onOpenChange={setAdvanced}
           />
           <VisibilityField
             value={values.visibility ?? "public"}
@@ -245,6 +280,11 @@ export function CreatePage({
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-3">
+            {!locked && !stored?.pending && (
+              <Button type="button" variant="outline" onClick={saveDraft}>
+                {t("activity:create.saveDraft")}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -260,7 +300,7 @@ export function CreatePage({
               disabled={!verified}
               aria-describedby={verified ? undefined : "create-verify-note"}
             >
-              {t("activity:create.review")}
+              {t("activity:create.publishNext")}
             </Button>
           </div>
           {!verified && (

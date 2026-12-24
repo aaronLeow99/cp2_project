@@ -9,6 +9,7 @@ import {
   type Page,
   type Route,
 } from "@playwright/test";
+import { pickDay, placeBox } from "./create-form";
 
 /*
  * Review screenshots of For You with the local demo data (T-W2.03). Not run in CI. Needs the
@@ -344,7 +345,7 @@ for (const scheme of SCHEMES) {
         ).toBeVisible();
         await expect(page.getByLabel("Category").locator("option")).not.toHaveCount(1);
         if (view === "errors") {
-          await page.getByRole("button", { name: "Review activity" }).click();
+          await page.getByRole("button", { name: "Publish", exact: true }).click();
           await expect(page.getByLabel("Activity name")).toHaveAttribute("aria-invalid", "true");
         } else {
           await page.getByLabel("Activity name").fill("Friday night doubles");
@@ -355,11 +356,12 @@ for (const scheme of SCHEMES) {
               "Friendly doubles, rotating every game. Bring your own racket; shuttles provided.",
             );
           const date = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-          await page.getByLabel("Date").fill(date);
+          await pickDay(page, date);
           await page.getByLabel("Starts").fill("20:00");
           await page.getByLabel("Ends").fill("22:00");
-          await page.getByLabel("Area").selectOption({ label: "Petaling Jaya" });
-          await page.getByLabel("Venue name").fill("Court One Sports Hall");
+          await placeBox(page).fill("Court One Sports Hall");
+          await placeBox(page).press("Enter");
+          await page.getByLabel("Area", { exact: true }).selectOption({ label: "Petaling Jaya" });
           await page.getByLabel("Address").fill("12 Jalan SS2/24, Petaling Jaya");
           await page.getByLabel("Paid").check();
           await page.getByLabel("Fee per person (RM)").fill("12.50");
@@ -370,7 +372,7 @@ for (const scheme of SCHEMES) {
           await expect(page.getByRole("dialog", { name: "How people will see it" })).toBeVisible();
         }
         if (view === "review") {
-          await page.getByRole("button", { name: "Review activity" }).click();
+          await page.getByRole("button", { name: "Publish", exact: true }).click();
           await expect(
             page.getByRole("dialog", { name: "Check before you publish" }),
           ).toBeVisible();

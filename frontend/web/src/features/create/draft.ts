@@ -112,11 +112,14 @@ export function withDraftLock<T>(user: string, submit: () => Promise<T>): Promis
   return navigator.locks ? navigator.locks.request(key(user), submit) : submit();
 }
 
-export function writeDraft(user: string, draft: LocalDraft): void {
+/** Saves the draft on the device; false when the storage is full or blocked. */
+export function writeDraft(user: string, draft: LocalDraft): boolean {
   try {
     localStorage.setItem(key(user), JSON.stringify(draft));
+    return true;
   } catch {
-    // Storage full or blocked: the form still works, only without a saved copy.
+    // The form still works, only without a saved copy.
+    return false;
   }
 }
 

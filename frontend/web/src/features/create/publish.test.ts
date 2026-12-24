@@ -264,7 +264,10 @@ describe("createAndPublish", () => {
     const failed = await createAndPublish({ values: VALID, server }, recorder().save).catch(
       (e: unknown) => e,
     );
-    expect(failed).toMatchObject({ code: "RSVP_TIME_CONFLICT", key: "activity:create.overlap" });
+    expect(failed).toMatchObject({
+      code: "RSVP_TIME_CONFLICT",
+      key: "activity:create.overlapJoining",
+    });
     expect(calls.reads).toBe(0);
   });
 });

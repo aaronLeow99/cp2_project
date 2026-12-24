@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectNoCspViolations, useProductionCsp } from "./production-csp";
 import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
+import { placeBox } from "./create-form";
 
 const AREA = "00000000-0000-4000-8000-000000000020";
 const HOME = "00000000-0000-4000-8000-000000000021";
@@ -144,8 +145,8 @@ const copy = {
     join: "再次参加",
     host: "再次主办",
     title: "活动名称",
-    date: "日期",
-    venue: "场地名称",
+    today: "今天",
+    venue: "地点",
   },
   ms: {
     history: "Sejarah",
@@ -156,8 +157,8 @@ const copy = {
     join: "Sertai lagi",
     host: "Anjur lagi",
     title: "Nama aktiviti",
-    date: "Tarikh",
-    venue: "Nama tempat",
+    today: "Hari ini",
+    venue: "Tempat",
   },
 } as const;
 
@@ -222,8 +223,10 @@ for (const locale of ["zh-CN", "ms"] as const) {
       await page.getByRole("link", { name: words.host }).click();
       await expect(page).toHaveURL("/create");
       await expect(page.getByLabel(words.title)).toHaveValue(old.title);
-      await expect(page.getByLabel(words.date, { exact: true })).toHaveValue("");
-      await expect(page.getByLabel(words.venue, { exact: true })).toHaveValue("");
+      // No day is chosen and no place is filled in.
+      await expect(page.getByRole("radio", { name: words.today })).toBeVisible();
+      await expect(page.locator("input[name=create-day]:checked")).toHaveCount(0);
+      await expect(page.getByRole("combobox", { name: words.venue, exact: true })).toHaveValue("");
       const draft = await page.evaluate(
         (key) => JSON.parse(localStorage.getItem(key) ?? "{}"),
         draftKey,
@@ -248,11 +251,12 @@ for (const ownership of ["owned", "missing", "foreign"] as const) {
     const backend = await stub(page, "en", "light", ownership);
     await page.goto(`/create?from=${old.public_slug}`);
     await expect(page).toHaveURL("/create");
-    const venue = page.getByLabel("Venue name", { exact: true });
-    const address = page.getByRole("textbox", { name: "Address", exact: true });
+    const venue = placeBox(page);
     const expected = ownership === "owned" ? old.venue : undefined;
     await expect(venue).toHaveValue(expected?.name ?? "");
-    await expect(address).toHaveValue(expected?.address ?? "");
+    // A saved place needs no address field; its address is under the box.
+    await expect(page.getByLabel("Address", { exact: true })).toHaveCount(0);
+    if (expected) await expect(venue).toHaveAccessibleDescription(new RegExp(expected.address));
     expect(backend.venueLookups[0]?.searchParams.get("owned_only")).toBe("true");
     expect(backend.venueLookups[0]?.searchParams.get("area_id")).toBe(AREA);
     const savedValues = () =>
@@ -265,11 +269,9 @@ for (const ownership of ["owned", "missing", "foreign"] as const) {
       payment_note: "",
     });
     if (expected) {
-      await expect(
-        page.locator(`#create-venues option[value="${backend.replacement.name}"]`),
-      ).toBeAttached();
-      await venue.fill(backend.replacement.name);
-      await expect(address).toHaveValue(backend.replacement.address);
+      await venue.fill(backend.replacement.name.slice(0, 4));
+      await page.getByRole("option", { name: new RegExp(backend.replacement.name) }).click();
+      await expect(venue).toHaveAccessibleDescription(new RegExp(backend.replacement.address));
       await expect.poll(savedValues).toMatchObject({ venue_id: backend.replacement.id });
     }
     expect(backend.operations).toEqual([]);

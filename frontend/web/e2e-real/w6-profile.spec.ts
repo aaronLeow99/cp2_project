@@ -20,6 +20,7 @@ import {
   type Seed,
   type Venue,
 } from "./w6-fixtures";
+import { placeBox } from "../e2e/create-form";
 
 type Role = "host" | "a" | "b";
 type Cast = {
@@ -420,10 +421,9 @@ test("hosting order and repeat actions use the source category, area and owned v
     const row = hosting.getByRole("listitem").filter({ hasText: source.title });
     await row.getByRole("link", { name: "Host again" }).click();
     await expect(host).toHaveURL("/create");
-    const name = host.getByLabel("Venue name", { exact: true });
-    const address = host.getByLabel("Address", { exact: true });
+    const name = placeBox(host);
     await expect(name).toHaveValue(expected?.name ?? "");
-    await expect(address).toHaveValue(expected?.address ?? "");
+    if (expected) await expect(name).toHaveAccessibleDescription(new RegExp(expected.address));
     expect(await values()).toMatchObject({
       area_id: expected?.area_id ?? "",
       venue_id: expected?.id ?? "",
@@ -435,11 +435,9 @@ test("hosting order and repeat actions use the source category, area and owned v
       payment_note: "",
     });
     if (expected) {
-      await expect(
-        host.locator(`#create-venues option[value="${replacement.name}"]`),
-      ).toBeAttached();
-      await name.fill(replacement.name);
-      await expect(address).toHaveValue(replacement.address);
+      await name.fill(replacement.name.slice(0, -1));
+      await host.getByRole("option", { name: new RegExp(replacement.name) }).click();
+      await expect(name).toHaveAccessibleDescription(new RegExp(replacement.address));
       await expect.poll(values).toMatchObject({ venue_id: replacement.id });
       await host.evaluate((key) => localStorage.removeItem(key), draftKey);
       await host.goto("/history?filter=hosting");

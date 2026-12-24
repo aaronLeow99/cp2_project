@@ -2,7 +2,7 @@ import { Mail } from "lucide-react";
 import { useId } from "react";
 import { TranslationGate } from "../../../components/common/TranslationGate";
 import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
-import { cn } from "../../../lib/cn";
+import { Switch } from "../../../components/ui/switch";
 import { useAppTranslation } from "../../../lib/i18n";
 import { reloadIfReachable } from "../../../lib/reload";
 import { ReminderChoices } from "../../rsvp/components/ReminderChoices";
@@ -56,29 +56,13 @@ function NotificationSettingsContent() {
                     {t("settings:notifications.emailHint")}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={on}
+                <Switch
+                  checked={on}
                   aria-labelledby={labelId}
                   aria-describedby={save.isError ? `${hintId} ${errorId}` : hintId}
                   aria-disabled={save.isPending || undefined}
-                  onClick={() => {
-                    if (!save.isPending) save.save({ email_notifications: !on });
-                  }}
-                  className={cn(
-                    "pressable relative inline-flex h-11 w-14 shrink-0 items-center rounded-full border border-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-progress",
-                    on ? "bg-text" : "bg-surface-muted",
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "block size-6 rounded-full bg-surface shadow-control transition-transform motion-reduce:transition-none",
-                      on ? "translate-x-[1.75rem]" : "translate-x-1",
-                    )}
-                  />
-                </button>
+                  onCheckedChange={(checked) => save.save({ email_notifications: checked })}
+                />
               </div>
               <ReminderChoices
                 title={t("notifications:reminders.defaultTitle")}

@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
+import { newPlace, pickDay, openPart } from "../e2e/create-form";
 
 /** The Sports category asks a level (PR 6): choose one in the dialog and confirm. */
 async function chooseLevel(page: Page, confirm: string, level = "Beginner") {
@@ -144,17 +145,20 @@ test("chat and polls: talk, notices, vote, leave, offer, offline and cancel", as
         await host.getByLabel("Activity name").fill(title);
         await host.getByLabel("Category").selectOption(categoryId);
         const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
-        await host.getByLabel("Date", { exact: true }).fill(day);
+        await pickDay(host, day);
         await host.getByLabel("Starts").fill("20:00");
         await host.getByLabel("Ends").fill("22:00");
-        await host.getByLabel("Area", { exact: true }).selectOption(areaId);
-        await host.getByLabel("Venue name").fill("W4 Fixture Court " + run);
-        await host.getByLabel("Address", { exact: true }).fill("18 Jalan W4 Fixture");
+        await newPlace(host, {
+          name: "W4 Fixture Court " + run,
+          areaId: areaId,
+          address: "18 Jalan W4 Fixture",
+        });
         await host.getByLabel("Total spots").fill("2");
+        await openPart(host, "Advanced settings");
         await host.getByLabel("Minimum to go ahead").fill("2");
         await host.getByLabel("Waitlist places").fill("2");
-        await expect(host.getByRole("checkbox", { name: /I will play/ })).toBeChecked();
-        await host.getByRole("button", { name: "Review activity" }).click();
+        await expect(host.getByRole("switch", { name: "I'm joining" })).toBeChecked();
+        await host.getByRole("button", { name: "Publish", exact: true }).click();
         await host.getByRole("dialog").getByRole("button", { name: "Publish activity" }).click();
         await expect(host).toHaveURL(/\/a\/[A-Za-z0-9]{10}$/);
         return new URL(host.url()).pathname;

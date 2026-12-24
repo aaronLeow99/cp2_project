@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
+import { newPlace, pickDay, openPart } from "../e2e/create-form";
 
 /** The Sports category asks a level (PR 6): choose one in the dialog and confirm. */
 async function chooseLevel(page: Page, confirm: string, level = "Beginner") {
@@ -221,16 +222,15 @@ async function publish(
   await host.goto("/create");
   await host.getByLabel("Activity name").fill(o.title);
   await host.getByLabel("Category").selectOption(o.categoryId);
-  await host.getByLabel("Date", { exact: true }).fill(o.day);
+  await pickDay(host, o.day);
   await host.getByLabel("Starts").fill("10:00");
   await host.getByLabel("Ends").fill("12:00");
-  await host.getByLabel("Area", { exact: true }).selectOption(o.areaId);
-  await host.getByLabel("Venue name").fill(o.venue.name);
-  await host.getByLabel("Address", { exact: true }).fill(o.venue.address);
+  await newPlace(host, { name: o.venue.name, areaId: o.areaId, address: o.venue.address });
   await host.getByLabel("Total spots").fill(String(o.spots));
+  await openPart(host, "Advanced settings");
   await host.getByLabel("Minimum to go ahead").fill("2");
   await host.getByLabel("Waitlist places").fill(String(o.waitlist));
-  await host.getByRole("button", { name: "Review activity" }).click();
+  await host.getByRole("button", { name: "Publish", exact: true }).click();
   await host.getByRole("dialog").getByRole("button", { name: "Publish activity" }).click();
   await expect(host).toHaveURL(/\/a\/[A-Za-z0-9]{10}$/);
   return new URL(host.url()).pathname;
@@ -357,16 +357,19 @@ test("notifications: an offer arrives, the bell and the pop-up show it, accept f
         await host.getByLabel("Activity name").fill(title);
         await host.getByLabel("Category").selectOption(categoryId);
         const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
-        await host.getByLabel("Date", { exact: true }).fill(day);
+        await pickDay(host, day);
         await host.getByLabel("Starts").fill("20:00");
         await host.getByLabel("Ends").fill("22:00");
-        await host.getByLabel("Area", { exact: true }).selectOption(areaId);
-        await host.getByLabel("Venue name").fill("W5 Fixture Court " + run);
-        await host.getByLabel("Address", { exact: true }).fill("18 Jalan W5 Fixture");
+        await newPlace(host, {
+          name: "W5 Fixture Court " + run,
+          areaId: areaId,
+          address: "18 Jalan W5 Fixture",
+        });
         await host.getByLabel("Total spots").fill("2");
+        await openPart(host, "Advanced settings");
         await host.getByLabel("Minimum to go ahead").fill("2");
         await host.getByLabel("Waitlist places").fill("2");
-        await host.getByRole("button", { name: "Review activity" }).click();
+        await host.getByRole("button", { name: "Publish", exact: true }).click();
         await host.getByRole("dialog").getByRole("button", { name: "Publish activity" }).click();
         await expect(host).toHaveURL(/\/a\/[A-Za-z0-9]{10}$/);
         return new URL(host.url()).pathname;
@@ -594,7 +597,7 @@ test("exit 1-2: confirmation emails with a calendar file, then a moved event rep
 
     await test.step("5 Host moves the event three days later", async () => {
       await host.goto(path + "/manage");
-      await host.getByLabel("Date", { exact: true }).fill(moved.day);
+      await pickDay(host, moved.day);
       await host.getByRole("button", { name: "Save changes" }).click();
       await expect(host.getByText("Activity updated.")).toBeVisible();
       await drain();
@@ -886,13 +889,12 @@ test("exit 3: with optional emails off, only the optional ones stop", async ({
 
     await test.step("3 Host changes the time, then the place: both emails still arrive", async () => {
       await host.goto(paths.changed + "/manage");
-      await host.getByLabel("Date", { exact: true }).fill(moved.day);
+      await pickDay(host, moved.day);
       await host.getByRole("button", { name: "Save changes" }).click();
       await expect(host.getByText("Activity updated.")).toBeVisible();
       await drain();
       await sendEmails();
-      await host.getByLabel("Venue name").fill("W5 Exit Hall " + run);
-      await host.getByLabel("Address", { exact: true }).fill("66 Lorong Rahsia " + run);
+      await newPlace(host, { name: "W5 Exit Hall " + run, address: "66 Lorong Rahsia " + run });
       await host.getByRole("button", { name: "Save changes" }).click();
       await expect(host.getByText("Activity updated.")).toBeVisible();
       await drain();
@@ -1164,8 +1166,7 @@ test("exit 5: the bell and the open list follow the real socket, and a dropped c
 
     await test.step("3 A place change arrives the same way", async () => {
       await host.goto(path + "/manage");
-      await host.getByLabel("Venue name").fill("W5 Exit Hall " + c.run);
-      await host.getByLabel("Address", { exact: true }).fill("22 Lorong Rahsia " + c.run);
+      await newPlace(host, { name: "W5 Exit Hall " + c.run, address: "22 Lorong Rahsia " + c.run });
       await host.getByRole("button", { name: "Save changes" }).click();
       await expect(host.getByText("Activity updated.")).toBeVisible();
       await drain();
@@ -1177,7 +1178,7 @@ test("exit 5: the bell and the open list follow the real socket, and a dropped c
     await test.step("4 B loses the connection while a schedule change is made: nothing arrives", async () => {
       await c.contexts[2].setOffline(true);
       await host.goto(path + "/manage");
-      await host.getByLabel("Date", { exact: true }).fill(later.day);
+      await pickDay(host, later.day);
       await host.getByRole("button", { name: "Save changes" }).click();
       await expect(host.getByText("Activity updated.")).toBeVisible();
       await drain();
