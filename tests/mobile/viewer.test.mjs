@@ -16,7 +16,7 @@ const rsvp = (status, offer_expires_at = null) => ({
 test("the server's role, actions and reason pass through", () => {
   assert.deepEqual(
     viewerOf({ viewer: { role: "host", actions: ["manage"], join_blocked: null, rsvp: rsvp("confirmed") } }),
-    { role: { kind: "host" }, actions: ["manage"], joinBlocked: null, rsvp: rsvp("confirmed") },
+    { role: { kind: "host" }, actions: ["manage"], joinBlocked: null, rsvp: rsvp("confirmed"), lastLevel: null },
   );
   const visitor = viewerOf({ viewer: { role: "visitor", actions: [], join_blocked: "level", rsvp: null } });
   assert.deepEqual(visitor.role, { kind: "visitor" });
@@ -42,5 +42,13 @@ test("without a viewer (no session) is a visitor who may do nothing", () => {
     actions: [],
     joinBlocked: null,
     rsvp: null,
+    lastLevel: null,
   });
+});
+
+test("the last level in the category pre-fills the level sheet", () => {
+  const viewer = viewerOf({
+    viewer: { role: "visitor", actions: ["join"], join_blocked: null, rsvp: null, last_level: "intermediate" },
+  });
+  assert.equal(viewer.lastLevel, "intermediate");
 });

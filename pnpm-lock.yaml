@@ -193,9 +193,6 @@ importers:
       '@expo-google-fonts/inter':
         specifier: 0.4.3
         version: 0.4.3
-      '@expo-google-fonts/space-grotesk':
-        specifier: 0.4.1
-        version: 0.4.1
       '@gatherx/api-client':
         specifier: workspace:*
         version: link:../shared/api-client
@@ -1117,9 +1114,6 @@ packages:
 
   '@expo-google-fonts/material-symbols@0.4.55':
     resolution: {integrity: sha512-te2TnSN8/oTnFgUSKOd2uIt2cMeYrJ/Cno2LOovut63FrIyuTankP7EMdFIE5ZFFmqx6yF5zJr9p7NnB9KMFTQ==}
-
-  '@expo-google-fonts/space-grotesk@0.4.1':
-    resolution: {integrity: sha512-ZVQYw4Ok/pgcSJiufP8oRZE3AVxS9xtmKEUfsurbHkHNdMc/GA1gDXP9G4Cr7KL4KqSc0haexR2TuMigotCn4Q==}
 
   '@expo/cli@57.0.35':
     resolution: {integrity: sha512-Vn2HjwHPMq0JSqaRm/67GbPpYzecfTZ/dz/O3ghpmPodpgqmCed7ubq8LWmtKEzVObKqeqOm5e+RbVpBste36w==}
@@ -5486,11 +5480,6 @@ packages:
       '@types/react':
         optional: true
 
-  use-sync-external-store@1.7.0:
-    resolution: {integrity: sha512-6L+EeigHMQhdaIPNIFUKwfWJSwWFQ8gJbJ2DLOs5sDIegTwR9fRxvnM3uciHKjIZhFz+KAv2emhWMRvDmMcY8A==}
-    peerDependencies:
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-
   utils-merge@1.0.1:
     resolution: {integrity: sha512-pMZTvIkT1d+TFGvDOqodOclx0QWkkgi6Tdoa8gC8ffGAAqz9pzPTZWAybbsHHoED/ztMtkv/VoYTYyShUn81hA==}
     engines: {node: '>= 0.4.0'}
@@ -6407,8 +6396,6 @@ snapshots:
   '@expo-google-fonts/inter@0.4.3': {}
 
   '@expo-google-fonts/material-symbols@0.4.55': {}
-
-  '@expo-google-fonts/space-grotesk@0.4.1': {}
 
   '@expo/cli@57.0.35(@expo/dom-webview@57.0.1)(@expo/metro-runtime@57.0.19)(expo-constants@57.0.25)(expo-font@57.0.4)(expo-router@57.0.32)(expo@57.0.34)(react-dom@19.2.9(react@19.2.9))(react-native@0.86.3(@babel/core@7.29.17(supports-color@10.2.2))(@react-native/metro-config@0.86.3(@babel/core@7.29.17(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.2.18)(react@19.2.9)(supports-color@10.2.2))(react@19.2.9)(supports-color@10.2.2)(typescript@6.0.3)':
     dependencies:
@@ -11395,10 +11382,6 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.2.18
 
-  use-sync-external-store@1.7.0(react@19.2.9):
-    dependencies:
-      react: 19.2.9
-
   utils-merge@1.0.1: {}
 
   validate-npm-package-name@5.0.1: {}
@@ -11609,9 +11592,3 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.2.18
       react: 19.2.9
-
-  zustand@5.1.0(@types/react@19.2.18)(react@19.2.9)(use-sync-external-store@1.7.0(react@19.2.9)):
-    optionalDependencies:
-      '@types/react': 19.2.18
-      react: 19.2.9
-      use-sync-external-store: 1.7.0(react@19.2.9)

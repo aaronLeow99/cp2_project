@@ -1,11 +1,12 @@
 // The day and price filters of the browse lists (Explore, Search), after the web's BrowseFilters:
 // a Filters button that opens a sheet on a phone. The choices are applied with Apply.
-import { useState } from "react";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
+import { createElement, useState } from "react";
 import { View } from "react-native";
 
 import { useAppTranslation } from "../../lib/i18n";
 import { useTheme } from "../../l0-foundations";
-import { AppText, Button, Row } from "../../l1-controls";
+import { AppText, Button, IconButton, Row } from "../../l1-controls";
 import { Chip, Sheet } from "../../l2-compositions";
 import { PRICES, WHEN_PRESETS, type Price, type When } from "./explore-filters";
 
@@ -17,7 +18,7 @@ type Props = {
 
 export function FiltersButton({ when, price, onApply }: Props) {
   const { t } = useAppTranslation();
-  const { space } = useTheme();
+  const { colors, fonts, space } = useTheme();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ when, price });
   const selected = (when !== "any" ? 1 : 0) + (price !== null ? 1 : 0);
@@ -28,8 +29,36 @@ export function FiltersButton({ when, price, onApply }: Props) {
   };
   return (
     <>
-      <Button label={label} selected={selected > 0} onPress={show} accessibilityLabel={label} />
-      <Sheet visible={open} title={t("explore:filters.title")} onClose={() => setOpen(false)} closeLabel={t("common:close")}>
+      <View>
+        <IconButton accessibilityLabel={label} onPress={show} backgroundColor={colors.surfaceMuted}>
+          {createElement(SlidersHorizontal, { size: 20, strokeWidth: 1.75, color: colors.text })}
+        </IconButton>
+        {selected > 0 && (
+          <View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={{ position: "absolute", top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary }}
+          >
+            <AppText maxFontSizeMultiplier={1.2} style={{ color: colors.primaryFg, fontFamily: fonts.semibold, fontSize: 11, lineHeight: 16 }}>{selected}</AppText>
+          </View>
+        )}
+      </View>
+      <Sheet
+        visible={open}
+        title={t("explore:filters.title")}
+        onClose={() => setOpen(false)}
+        closeLabel={t("common:close")}
+        footer={
+          <Button
+            variant="primary"
+            label={t("explore:filters.apply")}
+            onPress={() => {
+              onApply(draft);
+              setOpen(false);
+            }}
+          />
+        }
+      >
         <View style={{ gap: space.sm }}>
           <AppText variant="label">{t("explore:when.label")}</AppText>
           <Row accessibilityRole="radiogroup">
@@ -44,15 +73,7 @@ export function FiltersButton({ when, price, onApply }: Props) {
               <Chip key={value} label={t(`explore:price.${value}`)} selected={draft.price === value} onPress={() => setDraft({ ...draft, price: value })} />
             ))}
           </Row>
-          <Button
-            variant="primary"
-            label={t("explore:filters.apply")}
-            onPress={() => {
-              onApply(draft);
-              setOpen(false);
-            }}
-          />
-          <Button label={t("explore:filters.clear")} onPress={() => setDraft({ when: "any", price: null })} />
+          <Button variant="link" label={t("explore:filters.clear")} onPress={() => setDraft({ when: "any", price: null })} />
         </View>
       </Sheet>
     </>

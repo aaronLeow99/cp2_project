@@ -1,0 +1,15 @@
+{
+  "tabs": {
+    "home": "Utama",
+    "notifications": "Makluman"
+  },
+  "search": {
+    "clear": "Kosongkan carian"
+  },
+  "filters": {
+    "remove": "Buang penapis: {{name}}"
+  },
+  "activity": {
+    "back": "Kembali"
+  }
+}

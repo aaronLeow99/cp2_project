@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Pressable, View } from "react-native";
 
 import { useTheme } from "../l0-foundations";
 import { AppText } from "../l1-controls/AppText";
-import { Button } from "../l1-controls/Button";
+import { Sheet } from "./Sheet";
 
 export type SelectOption = { value: string; label: string };
 
@@ -43,64 +42,44 @@ export function Select({ label, value, options, onChange, placeholder, closeLabe
         style={{
           minHeight: 48,
           justifyContent: "center",
-          paddingHorizontal: space.md,
-          borderRadius: radius.sm,
+          paddingHorizontal: space.lg,
+          borderRadius: 24,
           borderWidth: 1,
           borderColor: error ? colors.danger : colors.input,
           backgroundColor: colors.surface,
-          opacity: disabled ? 0.6 : 1,
+          opacity: disabled ? 0.38 : 1,
         }}
       >
-        <AppText style={{ color: chosen ? colors.text : colors.textMuted, fontFamily: fonts.regular, fontSize: 16 }}>
-          {chosen?.label ?? placeholder}
-        </AppText>
+        <AppText style={{ color: chosen ? colors.text : colors.textMuted }}>{chosen?.label ?? placeholder}</AppText>
       </Pressable>
       {error !== undefined && error !== "" && <AppText variant="error">{error}</AppText>}
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)" }}>
-          <SafeAreaView
-            edges={["bottom", "left", "right"]}
-            style={{
-              maxHeight: "75%",
-              backgroundColor: colors.bg,
-              borderTopLeftRadius: radius.xl,
-              borderTopRightRadius: radius.xl,
-              borderWidth: 1,
-              borderColor: colors.border,
-            }}
-          >
-            <View style={{ padding: space.lg, gap: space.sm, flexShrink: 1 }}>
-              <AppText variant="heading">{label}</AppText>
-              <ScrollView accessibilityRole="radiogroup" style={{ flexGrow: 0, flexShrink: 1 }}>
-                {options.map((option) => {
-                  const selected = option.value === value;
-                  return (
-                    <Pressable
-                      key={option.value}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: selected }}
-                      onPress={() => {
-                        onChange(option.value);
-                        setOpen(false);
-                      }}
-                      style={({ pressed }) => ({
-                        minHeight: 48,
-                        justifyContent: "center",
-                        paddingHorizontal: space.md,
-                        borderRadius: radius.sm,
-                        backgroundColor: selected ? colors.primarySoft : pressed ? colors.surfaceMuted : "transparent",
-                      })}
-                    >
-                      <AppText style={selected ? { fontFamily: fonts.semibold } : undefined}>{option.label}</AppText>
-                    </Pressable>
-                  );
+      <Sheet visible={open} title={label} onClose={() => setOpen(false)} closeLabel={closeLabel}>
+        <View accessibilityRole="radiogroup">
+          {options.map((option) => {
+            const selected = option.value === value;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                onPress={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+                style={({ pressed }) => ({
+                  minHeight: 48,
+                  justifyContent: "center",
+                  paddingHorizontal: space.md,
+                  borderRadius: radius.sm,
+                  backgroundColor: selected ? colors.primarySoft : pressed ? colors.surfaceMuted : "transparent",
                 })}
-              </ScrollView>
-              <Button label={closeLabel} onPress={() => setOpen(false)} />
-            </View>
-          </SafeAreaView>
+              >
+                <AppText style={selected ? { fontFamily: fonts.semibold } : undefined}>{option.label}</AppText>
+              </Pressable>
+            );
+          })}
         </View>
-      </Modal>
+      </Sheet>
     </View>
   );
 }

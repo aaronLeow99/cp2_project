@@ -1,98 +1,198 @@
-// Activity detail (A1.01 moves it onto the kit and i18n; A1.03 rebuilds it).
-import { useQuery } from "@tanstack/react-query";
+// The activity screen (A1.03), after the web's /a/:slug and ui-spec 11: the cover, the details, the
+// viewer's reminders, and the action bar fixed at the bottom with one state at a time. The route
+// parameters say where the screen was opened from, for join attribution (ADR 0014).
+import { BlurTargetView } from "expo-blur";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { Linking } from "react-native";
-import { formatPrice } from "@gatherx/i18n/format";
-import { formatDateTime } from "@gatherx/i18n/time";
+import ArrowLeft from "lucide-react-native/icons/arrow-left";
+import { createElement, useRef, useState, type ReactNode } from "react";
+import { RefreshControl, ScrollView, StatusBar, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { venueDirections } from "../../../l4-features/discovery/filters";
-import { discoveryApi } from "../../../l4-features/discovery/mobile";
-import { ActivityRsvp } from "../../../l4-features/rsvp/Controls";
+import { onPhoto, useTheme } from "../../../l0-foundations";
+import { AppText, Button, IconButton, Skeleton } from "../../../l1-controls";
+import { ErrorState, GlassBar } from "../../../l2-compositions";
+import { ActivityCover } from "../../../l3-components/ActivityCover";
+import { ActivityDetails } from "../../../l4-features/activity/ActivityDetails";
+import { VerifyEmailBanner } from "../../../l4-features/auth/VerifyEmailBanner";
+import { useActivity } from "../../../l4-features/discovery/mobile";
+import { useCategories, useRegions } from "../../../l4-features/onboarding/mobile";
+import { attributionFrom } from "../../../l4-features/rsvp/attribution";
+import { Reminders } from "../../../l4-features/rsvp/Reminders";
+import { RsvpBar } from "../../../l4-features/rsvp/RsvpBar";
+import { phase } from "../../../lib/activity-facts";
 import { errorKey } from "../../../lib/errors";
-import { useAppTranslation, useLocale } from "../../../lib/i18n";
-import { AppText, Button, Card, Loading, Row } from "../../../l1-controls";
-import { Notice, Screen } from "../../../l2-compositions";
+import { useAppTranslation } from "../../../lib/i18n";
+import type { Activity } from "../../../lib/models";
+import { useNow } from "../../../lib/use-now";
+import { viewerOf } from "../../../lib/viewer";
 
-export default function ActivityDetail() {
+const HEADER = 56;
+
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace("/home");
+}
+
+/** The bar over the cover; it turns solid, with the title, once the cover has scrolled away. */
+function TopBar({ solid, title }: { solid: boolean; title: string }) {
   const { t } = useAppTranslation();
-  const locale = useLocale();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const [mapFailed, setMapFailed] = useState(false);
-  const result = useQuery({
-    queryKey: ["activity", id],
-    queryFn: ({ signal }) => discoveryApi.detail(id, signal),
-  });
-  const activity = result.data;
+  const { colors, scheme, space } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <>
+      <StatusBar barStyle={!solid || scheme === "dark" ? "light-content" : "dark-content"} />
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          paddingTop: insets.top,
+          minHeight: insets.top + HEADER,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: space.sm,
+          paddingHorizontal: space.xs,
+          backgroundColor: solid ? colors.surface : "transparent",
+          borderBottomWidth: solid ? 1 : 0,
+          borderBottomColor: colors.border,
+        }}
+      >
+        <IconButton accessibilityLabel={t("app:activity.back")} onPress={goBack}>
+          {createElement(ArrowLeft, { size: 24, strokeWidth: 1.75, color: solid ? colors.text : onPhoto.text })}
+        </IconButton>
+        {solid && <AppText variant="card" numberOfLines={1} style={{ flex: 1 }}>{title}</AppText>}
+      </View>
+    </>
+  );
+}
 
-  async function openDirections(url: string) {
-    setMapFailed(false);
-    try {
-      await Linking.openURL(url);
-    } catch {
-      setMapFailed(true);
-    }
-  }
+/** A screen without an activity: loading, failed or not available. */
+function Plain({ children }: { children: ReactNode }) {
+  const { t } = useAppTranslation();
+  const { colors, space } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, paddingTop: insets.top + HEADER + space.lg, paddingHorizontal: space.lg, gap: space.lg }}>{children}</View>
+      <TopBar solid title={t("nav:activity")} />
+    </View>
+  );
+}
 
-  if (result.isPending) return <Loading fill label={t("activity:loading")} />;
-  if (result.isError) {
+export default function ActivityScreen() {
+  const params = useLocalSearchParams<{ id: string; source?: string; impressionId?: string }>();
+  const { t } = useAppTranslation();
+  const { radius, space } = useTheme();
+  const result = useActivity(params.id);
+
+  if (result.isPending)
     return (
-      <Screen>
-        <Notice tone="error" message={t(errorKey(result.error, "errors:activity.loadFailed"))} />
-        <Button label={t("common:retry")} disabled={result.isFetching} onPress={() => void result.refetch()} />
-      </Screen>
+      <Plain>
+        <Skeleton style={{ height: 220, borderRadius: radius.lg }} />
+        <View style={{ flexDirection: "row", gap: space.sm }}>
+          {[0, 1, 2].map((key) => (
+            <Skeleton key={key} style={{ flex: 1, height: 80, borderRadius: radius.lg }} />
+          ))}
+        </View>
+        <Skeleton style={{ height: 200, borderRadius: radius.lg }} />
+      </Plain>
     );
-  }
-  if (!activity) {
+  if (result.isError && !result.data)
     return (
-      <Screen>
+      <Plain>
+        <ErrorState
+          message={t(errorKey(result.error, "errors:activity.loadFailed"))}
+          retryLabel={t("common:retry")}
+          busy={result.isFetching}
+          onRetry={() => void result.refetch()}
+        />
+      </Plain>
+    );
+  if (!result.data)
+    return (
+      <Plain>
         <AppText variant="title">{t("activity:notFound.title")}</AppText>
         <AppText variant="muted">{t("activity:notFound.body")}</AppText>
-        <Button label={t("activity:bar.explore")} accessibilityRole="link" onPress={() => router.dismissTo("/explore")} />
-      </Screen>
+        <Button variant="outline" accessibilityRole="link" label={t("activity:bar.explore")} onPress={() => router.dismissTo("/explore")} />
+      </Plain>
     );
-  }
-  const fee = formatPrice(activity.fee_minor_units, activity.currency);
   return (
-    <Screen>
-      <AppText variant="display">{activity.title}</AppText>
-      {activity.description !== "" && <AppText>{activity.description}</AppText>}
-      <Card>
-        <AppText variant="label">{t("activity:facts.starts")}</AppText>
-        <AppText variant="muted">{formatDateTime(activity.starts_at, locale)}</AppText>
-        <AppText variant="label">{t("activity:facts.ends")}</AppText>
-        <AppText variant="muted">{formatDateTime(activity.ends_at, locale)}</AppText>
-        <AppText variant="muted">{t("activity:facts.playerLimit", { count: activity.max_players })}</AppText>
-        <AppText variant="muted">{fee ?? t("activity:side.free")}</AppText>
-      </Card>
-      <Card>
-        <AppText variant="heading">{activity.venue.name}</AppText>
-        {activity.venue.address ? (
-          <>
-            <AppText variant="muted">{activity.venue.address}</AppText>
-            <Row>
-              {venueDirections(activity.venue).map(({ label, url }) => (
-                <Button key={label} label={label} accessibilityRole="link" onPress={() => void openDirections(url)} />
-              ))}
-            </Row>
-          </>
-        ) : (
-          // Non-members get the area's centre and no address (INV-20), so no directions either.
-          <>
-            {activity.venue.location_precision === "area" && (
-              <AppText variant="muted">{t("activity:facts.approximate")}</AppText>
-            )}
-            <AppText variant="muted">{t("activity:facts.addressHidden")}</AppText>
-          </>
-        )}
-        {mapFailed && <Notice tone="error" message={t("activity:facts.mapsFailed")} />}
-      </Card>
-      <ActivityRsvp
-        activityId={activity.id}
-        version={activity.version}
-        startsAt={activity.starts_at}
-        asksLevel={activity.asks_level}
-      />
-    </Screen>
+    <Loaded
+      key={result.data.id}
+      activity={result.data}
+      from={params}
+      refreshing={result.isRefetching}
+      onRefresh={() => void result.refetch()}
+    />
+  );
+}
+
+function Loaded({ activity, from, refreshing, onRefresh }: { activity: Activity; from: unknown; refreshing: boolean; onRefresh: () => void }) {
+  const { colors, space } = useTheme();
+  const insets = useSafeAreaInsets();
+  const now = new Date(useNow());
+  const categories = useCategories();
+  const regions = useRegions();
+  const blurTarget = useRef<View>(null);
+  const [coverHeight, setCoverHeight] = useState(320);
+  const [solid, setSolid] = useState(false);
+  const [barHeight, setBarHeight] = useState(120);
+  // A pull shows the spinner; a refetch by itself does not.
+  const [pulled, setPulled] = useState(false);
+  if (pulled && !refreshing) setPulled(false);
+
+  const category = categories.data?.find((item) => item.id === activity.category_id);
+  const area = regions.data?.find((region) => region.id === activity.venue.area_id);
+  const state = regions.data?.find((region) => region.id === area?.parent_id);
+  const viewer = viewerOf(activity);
+  const confirmed = viewer.rsvp?.status === "confirmed" && activity.status === "published" && phase(activity, now) === "upcoming";
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <BlurTargetView ref={blurTarget} style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: barHeight + space.xl }}
+          scrollEventThrottle={32}
+          onScroll={({ nativeEvent }) => setSolid(nativeEvent.contentOffset.y > coverHeight - insets.top - HEADER)}
+          refreshControl={
+            <RefreshControl
+              refreshing={pulled}
+              progressViewOffset={insets.top + HEADER}
+              onRefresh={() => {
+                setPulled(true);
+                onRefresh();
+              }}
+            />
+          }
+        >
+          <View onLayout={({ nativeEvent }) => setCoverHeight(nativeEvent.layout.height)}>
+            <ActivityCover activity={activity} icon={category?.icon} topInset={insets.top} />
+          </View>
+          <View style={{ padding: space.lg, gap: space.xl }}>
+            {viewer.joinBlocked === "email_not_verified" && <VerifyEmailBanner />}
+            <ActivityDetails
+              activity={activity}
+              category={category}
+              area={area ? (state ? `${state.name} · ${area.name}` : area.name) : null}
+              now={now}
+            />
+            {confirmed && viewer.rsvp && <Reminders activityId={activity.id} rsvpId={viewer.rsvp.id} />}
+          </View>
+        </ScrollView>
+      </BlurTargetView>
+      <TopBar solid={solid} title={activity.title} />
+      <View
+        onLayout={({ nativeEvent }) => setBarHeight(nativeEvent.layout.height)}
+        style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
+      >
+        <GlassBar target={blurTarget}>
+          <View style={{ paddingBottom: insets.bottom }}>
+            <RsvpBar activity={activity} now={now} attribution={attributionFrom(from)} />
+          </View>
+        </GlassBar>
+      </View>
+    </View>
   );
 }

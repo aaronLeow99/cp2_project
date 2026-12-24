@@ -1,0 +1,15 @@
+{
+  "tabs": {
+    "home": "Home",
+    "notifications": "Alerts"
+  },
+  "search": {
+    "clear": "Clear search"
+  },
+  "filters": {
+    "remove": "Remove filter: {{name}}"
+  },
+  "activity": {
+    "back": "Back"
+  }
+}

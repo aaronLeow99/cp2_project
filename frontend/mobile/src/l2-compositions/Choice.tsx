@@ -23,7 +23,7 @@ export function CheckRow({ label, accessibilityLabel, checked, onPress, disabled
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.md, opacity: disabled ? 0.5 : 1 }}
+      style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.md, opacity: disabled ? 0.38 : 1 }}
     >
       <View
         style={{

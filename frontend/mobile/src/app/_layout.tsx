@@ -9,6 +9,7 @@ import { useAppTranslation } from "../lib/i18n";
 import { createQueryClient, followAppState } from "../lib/query";
 import { useTheme } from "../l0-foundations";
 import { useAppFonts } from "../l0-foundations/fonts";
+import { Toaster } from "../l2-compositions";
 import { headerOptions } from "../l5-shell/navigation-theme";
 
 export default function RootLayout() {
@@ -29,6 +30,7 @@ export default function RootLayout() {
         <Stack.Screen name="(app)" />
         <Stack.Screen name="status" options={{ headerShown: true, title: t("common:systemStatus") }} />
       </Stack>
+      <Toaster closeLabel={t("common:close")} />
     </QueryClientProvider>
   );
 }

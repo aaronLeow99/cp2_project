@@ -1,58 +1,81 @@
 // The five main tabs, in the owner's order (2026-12-22): Home, Explore, Create, Notifications and
-// Chat. Create is an ordinary tab, not the round middle button (D-14). Icons are Lucide, as in the
-// web's navigation; each is imported on its own so Metro does not bundle all 5,000. The bar sits
-// above the system gesture area (the tab navigator adds the bottom safe-area inset).
+// Chat. A 64 dp glass bar over the page (ui-spec 8.1): each page is one blur target, and leaves room
+// for the bar at its end (`useBottomTabBarHeight`). The bar hides while the keyboard is open.
+// Notifications is labelled "Alerts" so it fits; its accessible name stays "Notifications".
+import { BlurTargetView } from "expo-blur";
 import { Tabs } from "expo-router/js-tabs";
-import { Text } from "react-native";
-import Bell from "lucide-react-native/icons/bell";
-import CirclePlus from "lucide-react-native/icons/circle-plus";
-import Compass from "lucide-react-native/icons/compass";
-import House from "lucide-react-native/icons/house";
-import MessageCircle from "lucide-react-native/icons/message-circle";
+import { createRef, useState, type RefObject } from "react";
+import { Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useAppTranslation } from "../../../../lib/i18n";
 import { useTheme } from "../../../../l0-foundations";
+import { BellIcon, ChatIcon, CompassIcon, HouseIcon, PlusIcon } from "../../../../l0-foundations/coolicons";
+import { GlassBar } from "../../../../l2-compositions";
 import { AppBar } from "../../../../l5-shell/AppBar";
+import { useAppTranslation } from "../../../../lib/i18n";
+
+const BAR = 64;
 
 export default function TabLayout() {
   const { t } = useAppTranslation();
   const { colors, fonts } = useTheme();
+  const insets = useSafeAreaInsets();
+  // One blur target per page: the bar blurs the page that is showing.
+  const [targets] = useState(() => new Map<string, RefObject<View | null>>());
+  const target = (route: string) => {
+    const known = targets.get(route) ?? createRef<View>();
+    targets.set(route, known);
+    return known;
+  };
   return (
     <Tabs
-      screenOptions={{
-        header: () => <AppBar />,
+      screenLayout={({ route, children }) => (
+        <BlurTargetView ref={target(route.name)} style={{ flex: 1, backgroundColor: colors.bg }}>
+          {children}
+        </BlurTargetView>
+      )}
+      screenOptions={({ route }) => ({
+        header: () => <AppBar showArea={route.name === "home"} />,
         sceneStyle: { backgroundColor: colors.bg },
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarHideOnKeyboard: true,
+        tabBarStyle: {
+          position: "absolute",
+          height: BAR + insets.bottom,
+          borderTopWidth: 0,
+          elevation: 0,
+          backgroundColor: "transparent",
+        },
+        tabBarBackground: () => <GlassBar target={target(route.name)} style={{ flex: 1 }} />,
         tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textMuted,
-        // One line that shrinks instead of cutting a long name such as "Pemberitahuan".
+        tabBarItemStyle: { height: BAR, paddingVertical: 6 },
+        tabBarIconStyle: { marginBottom: 4 },
+        // One line that shrinks instead of cutting a long name.
         tabBarLabel: ({ children, color }) => (
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color, fontFamily: fonts.semibold, fontSize: 11, maxWidth: "100%" }}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            maxFontSizeMultiplier={1.3}
+            style={{ color, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, maxWidth: "100%" }}
+          >
             {children}
           </Text>
         ),
-      }}
+      })}
     >
-      <Tabs.Screen
-        name="home"
-        options={{ title: t("nav:home"), tabBarIcon: ({ color, size }) => <House color={color} size={size} /> }}
-      />
-      <Tabs.Screen
-        name="explore"
-        options={{ title: t("nav:explore"), tabBarIcon: ({ color, size }) => <Compass color={color} size={size} /> }}
-      />
-      <Tabs.Screen
-        name="create"
-        options={{ title: t("nav:create"), tabBarIcon: ({ color, size }) => <CirclePlus color={color} size={size} /> }}
-      />
+      <Tabs.Screen name="home" options={{ title: t("app:tabs.home"), tabBarIcon: ({ color }) => <HouseIcon color={color} /> }} />
+      <Tabs.Screen name="explore" options={{ title: t("nav:explore"), tabBarIcon: ({ color }) => <CompassIcon color={color} /> }} />
+      <Tabs.Screen name="create" options={{ title: t("nav:create"), tabBarIcon: ({ color }) => <PlusIcon color={color} /> }} />
       <Tabs.Screen
         name="notifications"
-        options={{ title: t("nav:notifications"), tabBarIcon: ({ color, size }) => <Bell color={color} size={size} /> }}
+        options={{
+          title: t("app:tabs.notifications"),
+          tabBarAccessibilityLabel: t("nav:notifications"),
+          tabBarIcon: ({ color }) => <BellIcon color={color} />,
+        }}
       />
-      <Tabs.Screen
-        name="chat"
-        options={{ title: t("nav:chat"), tabBarIcon: ({ color, size }) => <MessageCircle color={color} size={size} /> }}
-      />
+      <Tabs.Screen name="chat" options={{ title: t("nav:chat"), tabBarIcon: ({ color }) => <ChatIcon color={color} /> }} />
     </Tabs>
   );
 }

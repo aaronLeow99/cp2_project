@@ -3,9 +3,9 @@ import { useColorScheme } from "react-native";
 
 import { resolveScheme } from "../lib/preferences";
 import { usePreferences } from "../lib/preferences-store";
-import { fonts, palettes, radius, space } from "./tokens";
+import { easing, fonts, gestureSpring, motion, onPhoto, palettes, radius, space } from "./tokens";
 
-export { fonts, palettes, radius, space };
+export { easing, fonts, gestureSpring, motion, onPhoto, palettes, radius, space };
 export type { Palette } from "./tokens";
 
 export function useTheme() {

@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useMemo } from "react";
 
 import { meKey } from "../../lib/query";
+import { viewerOf } from "../../lib/viewer";
 import { useMe } from "../auth/use-me";
 import { apiUrl, mobileSession } from "../auth/session";
 import { useRegions } from "../onboarding/mobile";
@@ -15,8 +16,25 @@ export const discoveryApi = createDiscoveryApi(apiUrl, mobileSession.withAccessT
 export const activityKeys = {
   categoryPrefs: ["category-prefs"] as const,
   recommendations: ["recommendations"] as const,
+  detail: (id: string) => ["activity", id] as const,
   list: (filters: ActivityFilters, limit: number) => ["activities", filters, limit] as const,
 };
+
+/** A place that others can change: the seats move while the viewer waits or holds an offer. */
+const WAITING_MS = 15_000;
+
+/** One activity for its screen, read again when the app returns and while the viewer waits. */
+export function useActivity(id: string) {
+  return useQuery({
+    queryKey: activityKeys.detail(id),
+    queryFn: ({ signal }) => discoveryApi.detail(id, signal),
+    refetchOnWindowFocus: "always",
+    refetchInterval: ({ state }) => {
+      const kind = state.data ? viewerOf(state.data).role.kind : "visitor";
+      return kind === "waitlisted" || kind === "offered" ? WAITING_MS : false;
+    },
+  });
+}
 
 /** The first `limit` activities matching the filters (For You category sections). */
 export function useActivities(filters: ActivityFilters, limit: number, enabled = true) {
@@ -27,7 +45,7 @@ export function useActivities(filters: ActivityFilters, limit: number, enabled =
   });
 }
 
-/** A paged feed with "Load more" (Explore, Search, For You list tabs). */
+/** A paged feed with "Load more" (Explore, Search, For You). */
 export function useActivityFeed(filters: ActivityFilters, limit: number, enabled = true) {
   return useInfiniteQuery({
     queryKey: activityKeys.list(filters, limit),

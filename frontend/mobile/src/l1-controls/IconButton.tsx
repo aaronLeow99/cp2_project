@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable } from "react-native";
 
-import { useTheme } from "../l0-foundations";
+import { PressableScale } from "./PressableScale";
 
 type Props = {
   /** What the button does; an icon has no text of its own, so this is required. */
@@ -9,29 +8,24 @@ type Props = {
   onPress: () => void;
   children: ReactNode;
   disabled?: boolean;
+  /** The fill of the round target, such as the shade behind a control on a photo. */
+  backgroundColor?: string;
 };
 
 /** A round 48 dp touch target around an icon or avatar. */
-export function IconButton({ accessibilityLabel, onPress, children, disabled = false }: Props) {
-  const { colors } = useTheme();
+export function IconButton({ accessibilityLabel, onPress, children, disabled = false, backgroundColor }: Props) {
   return (
-    <Pressable
+    <PressableScale
+      radius={24}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => ({
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: pressed ? colors.primarySoft : "transparent",
-        opacity: disabled ? 0.55 : 1,
-      })}
+      containerStyle={{ opacity: disabled ? 0.38 : 1 }}
+      style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", backgroundColor }}
     >
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }

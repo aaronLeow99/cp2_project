@@ -1,22 +1,30 @@
-// ActivityCard (web_architecture section 10, layout sample For You), after the web's
-// components/common/ActivityCard.tsx: a cover in the category's tint with the category icon and
-// name (the tint never identifies a category alone), the price, seats and start time; title, day
-// and area below. The whole card is one touch target; its accessible name is its visible text, in
-// reading order.
-import { isCategoryCode } from "@gatherx/i18n/metadata";
+// ActivityCard (ui-spec 7.2), after the web's components/common/ActivityCard.tsx: a 16:9 picture with
+// a 2 dp line in the level gold, then the info area with star dust in the same gold. The whole card
+// is one link; its accessible name is its visible text, in reading order. Never the address, a
+// participant or an avatar (INV-20).
 import { formatPrice } from "@gatherx/i18n/format";
+import { isCategoryCode } from "@gatherx/i18n/metadata";
 import { formatDay, formatTime } from "@gatherx/i18n/time";
 import { createElement } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { useAppTranslation, useLocale } from "../lib/i18n";
-import { AppText } from "../l1-controls";
 import { useTheme } from "../l0-foundations";
-import type { Activity } from "../lib/models";
 import { categoryIcon } from "../l0-foundations/category-visual";
+import { LEVELS } from "../l0-foundations/level-visual";
+import { AppText, PressableScale, Skeleton } from "../l1-controls";
+import { useAppTranslation, useLocale } from "../lib/i18n";
+import type { Activity } from "../lib/models";
 import { viewerOf } from "../lib/viewer";
+import { ActivityPlaceholder, StarDust } from "./ActivityStars";
+import { LevelBadge } from "./LevelBadge";
 
 export type CardCategory = { code: string; name: string; icon?: string };
+
+/** A category's name in the UI language; the seeded name for a code this build does not know. */
+export function useCategoryName(): (category: Pick<CardCategory, "code" | "name"> | undefined) => string {
+  const { t } = useAppTranslation();
+  return (category) => (category ? (isCategoryCode(category.code) ? t(`categories:${category.code}`) : category.name) : "");
+}
 
 type Props = {
   activity: Activity;
@@ -30,72 +38,76 @@ export function ActivityCard({ activity, category, areaName, onOpen }: Props) {
   const { t } = useAppTranslation();
   const locale = useLocale();
   const { colors, fonts, radius, space } = useTheme();
-  const cover = { bg: colors.surfaceMuted, fg: colors.text };
-  const categoryName = category ? (isCategoryCode(category.code) ? t(`categories:${category.code}`) : category.name) : "";
+  const categoryName = useCategoryName()(category);
   const price = formatPrice(activity.fee_minor_units, activity.currency) ?? t("home:card.free");
-  const full = activity.confirmed_count >= activity.max_players;
-  const slots = full
-    ? `${t("home:card.full")} · ${t("home:card.waitlist", { count: activity.waitlist_count })}`
-    : t("home:card.joined", { confirmed: activity.confirmed_count, max: activity.max_players });
+  const seats =
+    activity.confirmed_count >= activity.max_players
+      ? `${t("home:card.full")} · ${t("home:card.waitlist", { count: activity.waitlist_count })}`
+      : t("home:card.joined", { confirmed: activity.confirmed_count, max: activity.max_players });
   const role = viewerOf(activity).role.kind;
   const tag = role === "host" ? t("home:card.hosting") : role === "member" ? t("home:card.member") : null;
-  const paid = activity.fee_minor_units > 0;
-  const pill = { borderRadius: radius.sm / 2, paddingHorizontal: space.sm, paddingVertical: 2 } as const;
 
   return (
-    <Pressable
+    <PressableScale
+      aurora
+      radius={radius.lg}
       accessibilityRole="link"
       onPress={onOpen}
-      style={({ pressed }) => ({ gap: space.sm, opacity: pressed ? 0.85 : 1 })}
+      containerStyle={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}
     >
-      <View
-        style={{
-          height: 132,
-          borderRadius: radius.lg,
-          backgroundColor: cover.bg,
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 6,
-          paddingBottom: 28,
-          overflow: "hidden",
-        }}
-      >
-        {createElement(categoryIcon(category?.icon), { size: 28, color: cover.fg })}
-        <AppText style={{ color: cover.fg, fontFamily: fonts.display, fontSize: 14 }}>{categoryName}</AppText>
-        <View style={{ position: "absolute", top: space.sm, left: space.sm, ...pill, backgroundColor: paid ? colors.primary : colors.surface }}>
-          <AppText style={{ color: paid ? colors.primaryFg : colors.text, fontFamily: fonts.bold, fontSize: 11 }}>{price}</AppText>
-        </View>
+      <View style={{ borderBottomWidth: 2, borderBottomColor: colors[LEVELS[activity.level].gold] }}>
+        <ActivityPlaceholder seed={activity.id} level={activity.level} icon={category?.icon} />
         {tag && (
-          <View style={{ position: "absolute", top: space.sm, right: space.sm, ...pill, backgroundColor: colors.text }}>
-            <AppText style={{ color: colors.bg, fontFamily: fonts.bold, fontSize: 11 }}>{tag}</AppText>
+          <View
+            style={{
+              position: "absolute",
+              top: space.sm,
+              right: space.sm,
+              paddingHorizontal: 10,
+              paddingVertical: 2,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+            }}
+          >
+            <AppText variant="small" style={{ color: colors.text, fontFamily: fonts.semibold }}>{tag}</AppText>
           </View>
         )}
-        <View
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            flexDirection: "row",
-            justifyContent: "space-between",
-            gap: space.sm,
-            paddingHorizontal: space.md,
-            paddingVertical: 6,
-            backgroundColor: colors.surface,
-            opacity: 0.92,
-          }}
-        >
-          <AppText style={{ color: full ? colors.danger : colors.text, fontFamily: fonts.semibold, fontSize: 11, flexShrink: 1 }}>{slots}</AppText>
-          <AppText style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 11 }}>{formatTime(activity.starts_at, locale)}</AppText>
+      </View>
+      <View style={{ flex: 1, gap: space.sm, padding: space.md }}>
+        <StarDust seed={activity.id} level={activity.level} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          {createElement(categoryIcon(category?.icon), { size: 20, color: colors.textMuted })}
+          <AppText variant="small" style={{ flex: 1, fontFamily: fonts.semibold }}>{categoryName}</AppText>
+        </View>
+        <View style={{ gap: space.xs }}>
+          <AppText variant="muted">{`${formatDay(activity.starts_at, locale)} · ${formatTime(activity.starts_at, locale)}`}</AppText>
+          <AppText variant="card" accessibilityRole={undefined} numberOfLines={2}>{activity.title}</AppText>
+          <AppText variant="muted">{[areaName, price].filter(Boolean).join(" · ")}</AppText>
+        </View>
+        <View style={{ marginTop: "auto", paddingTop: space.xs, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: space.sm }}>
+          <LevelBadge level={activity.level} />
+          <AppText variant="small" style={{ color: colors.text, fontFamily: fonts.semibold }}>{seats}</AppText>
         </View>
       </View>
-      <View style={{ gap: 2 }}>
-        <AppText numberOfLines={2} style={{ fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22 }}>
-          {activity.title}
-        </AppText>
-        <AppText variant="muted">{formatDay(activity.starts_at, locale)}</AppText>
-        {areaName ? <AppText variant="muted">{areaName}</AppText> : null}
+    </PressableScale>
+  );
+}
+
+/** Loading placeholder with the card's shape. */
+export function ActivityCardSkeleton() {
+  const { colors, radius, space } = useTheme();
+  return (
+    <View style={{ flex: 1, overflow: "hidden", borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+      <Skeleton style={{ aspectRatio: 16 / 9, borderRadius: 0 }} />
+      <View style={{ padding: space.md, gap: space.sm }}>
+        <Skeleton style={{ height: 20, width: "50%" }} />
+        <Skeleton style={{ height: 18, width: "70%" }} />
+        <Skeleton style={{ height: 44 }} />
+        <Skeleton style={{ height: 24, width: "60%", borderRadius: 12 }} />
       </View>
-    </Pressable>
+    </View>
   );
 }

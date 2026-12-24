@@ -63,6 +63,7 @@ export function createDiscoveryApi(baseUrl: string, authorize: Authorize) {
       if (response.status !== 204) throw new Error(`events not accepted: ${response.status}`);
       return "accepted";
     },
+    /** One activity as the server shows it to this viewer; null when it is not available to them. */
     async detail(id: string, signal?: AbortSignal): Promise<Activity | null> {
       const { data, response } = await authorize((token) => request((activeSignal) => api.GET("/api/v1/activities/{activity_id}", {
         params: { path: { activity_id: id } },
@@ -71,7 +72,7 @@ export function createDiscoveryApi(baseUrl: string, authorize: Authorize) {
       if ([404, 422].includes(response.status)) return null;
       if (response.status === 403) throw new AppError("errors:home.browseDenied");
       if (!data) throw new AppError("errors:activity.loadFailed");
-      return data.status === "published" ? data : null;
+      return data;
     },
   };
 }

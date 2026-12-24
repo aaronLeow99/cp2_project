@@ -1,7 +1,6 @@
 // "Pinned activity types" (A1.03a), after the web's PinsDialog: reorder the 1 to 3 pinned types,
 // add or remove an interest, pin or unpin (no level since ADR 0026). The pins show on
 // Explore's tabs and in For You. A fresh draft on each open, so a cancelled edit never comes back.
-import { isCategoryCode } from "@gatherx/i18n/metadata";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import Plus from "lucide-react-native/icons/plus";
@@ -11,8 +10,9 @@ import { Pressable, View } from "react-native";
 import { useAppTranslation } from "../../lib/i18n";
 import { categorySelectionSchema } from "../../lib/schemas";
 import { useTheme } from "../../l0-foundations";
-import { AppText, Button } from "../../l1-controls";
+import { AppText, Button, IconButton } from "../../l1-controls";
 import { CheckRow, Notice, Sheet } from "../../l2-compositions";
+import { useCategoryName } from "../../l3-components/ActivityCard";
 import { useMe } from "../auth/use-me";
 import { useCategories } from "../onboarding/mobile";
 import { categoryIcon } from "../../l0-foundations/category-visual";
@@ -21,54 +21,48 @@ import { addInterest, movePin, removeInterest, rowRules, togglePin, validPins, t
 
 type Category = { id: string; code: string; name: string; icon?: string };
 
-/** The editor's state: `show` opens it once the categories, pins and profile load; `sheet` is the dialog. */
-export function usePinsEditor(onSaved: (unpinned: string[]) => void) {
+/** A "+" button that opens the editor once the categories, pins and profile have loaded. */
+export function PinsEditorButton({ onSaved }: { onSaved: (unpinned: string[]) => void }) {
+  const { t } = useAppTranslation();
+  const { colors } = useTheme();
   const categories = useCategories();
   const prefs = useCategoryPrefs();
   const me = useMe();
-  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState({ open: false, opened: 0 });
   const ready = categories.isSuccess && prefs.isSuccess && me.data != null;
-  const sheet =
-    open && ready && me.data ? (
-      <PinsSheet
-        categories={categories.data}
-        pinned={prefs.data.category_ids}
-        interests={me.data.interests}
-        onClose={() => setOpen(false)}
-        onSaved={onSaved}
-      />
-    ) : null;
-  return { ready, show: () => setOpen(true), sheet };
-}
-
-/** A "+" button that opens the editor. */
-export function PinsEditorButton({ onSaved }: { onSaved: (unpinned: string[]) => void }) {
-  const { t } = useAppTranslation();
-  const { colors, radius } = useTheme();
-  const editor = usePinsEditor(onSaved);
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
+      <IconButton
         accessibilityLabel={t("explore:pins.edit")}
-        disabled={!editor.ready}
-        onPress={editor.show}
-        style={{ width: 48, height: 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center", opacity: editor.ready ? 1 : 0.5 }}
+        disabled={!ready}
+        onPress={() => setSheet(({ opened }) => ({ open: true, opened: opened + 1 }))}
       >
-        {createElement(Plus, { size: 24, color: colors.text })}
-      </Pressable>
-      {editor.sheet}
+        {createElement(Plus, { size: 20, strokeWidth: 1.75, color: colors.text })}
+      </IconButton>
+      {ready && me.data && sheet.opened > 0 && (
+        <PinsSheet
+          key={sheet.opened}
+          visible={sheet.open}
+          categories={categories.data}
+          pinned={prefs.data.category_ids}
+          interests={me.data.interests}
+          onClose={() => setSheet((state) => ({ ...state, open: false }))}
+          onSaved={onSaved}
+        />
+      )}
     </>
   );
 }
 
 function PinsSheet({
+  visible,
   categories,
   pinned,
   interests,
   onClose,
   onSaved,
 }: {
+  visible: boolean;
   categories: Category[];
   pinned: string[];
   interests: Interest[];
@@ -84,7 +78,7 @@ function PinsSheet({
   const [selected, setSelected] = useState<Interest[]>(() => interests.filter(({ category_id }) => byId.has(category_id)));
   const [ids, setIds] = useState<string[]>(() => pinned.filter((id) => byId.has(id)));
   const [announcement, setAnnouncement] = useState("");
-  const name = (category: Category) => (isCategoryCode(category.code) ? t(`categories:${category.code}`) : category.name);
+  const name = useCategoryName();
   const valid = validPins(ids, selected);
   const full = ids.length >= 3;
   const saving = save.isPending;
@@ -115,7 +109,7 @@ function PinsSheet({
 
   return (
     <Sheet
-      visible
+      visible={visible}
       title={t("explore:pins.title")}
       closeLabel={t("explore:pins.cancel")}
       onClose={() => {
@@ -127,8 +121,9 @@ function PinsSheet({
           {save.isError && <Notice tone="error" message={t("errors:explore.pinsFailed")} />}
           <Button
             variant="primary"
-            label={t(saving ? "explore:pins.saving" : "explore:pins.save")}
-            disabled={valid.length === 0 || saving}
+            label={t("explore:pins.save")}
+            disabled={valid.length === 0}
+            pending={saving}
             onPress={submit}
           />
         </View>

@@ -1,18 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { venueDirections } from "../../frontend/mobile/src/l4-features/discovery/filters.ts";
 import { formatPrice } from "../../frontend/shared/i18n/src/format.ts";
-
-test("map links send the venue destination alone to each provider", () => {
-  const [google, waze] = venueDirections({ latitude: -3.25, longitude: 101.68 }).map(({ url }) => new URL(url));
-  assert.equal(google.origin + google.pathname, "https://www.google.com/maps/dir/");
-  assert.deepEqual(Object.fromEntries(google.searchParams), {
-    api: "1", destination: "-3.25,101.68", dir_action: "navigate",
-  });
-  assert.equal(waze.origin + waze.pathname, "https://waze.com/ul");
-  assert.deepEqual(Object.fromEntries(waze.searchParams), { ll: "-3.25,101.68", navigate: "yes" });
-});
 
 test("activity fee shows as the web does and leaves zero to the free label", () => {
   // The same table as frontend/web/src/lib/format.test.ts: the app shares that file.
@@ -27,10 +16,10 @@ test("activity fee shows as the web does and leaves zero to the free label", () 
   }
 });
 
-test("the activity screen asks the level as the detail says, without the categories list", async () => {
+test("the join bar asks the level as the detail says, without the categories list", async () => {
   const { readFileSync } = await import("node:fs");
-  const source = readFileSync(new URL("../../frontend/mobile/src/app/(app)/activities/[id].tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../../frontend/mobile/src/l4-features/rsvp/RsvpBar.tsx", import.meta.url), "utf8");
   // A failed or pending categories request must not read as "asks no level" (#81 review).
-  assert.match(source, /asksLevel=\{activity\.asks_level\}/);
+  assert.match(source, /if \(activity\.asks_level\) openPicker\(mode\)/);
   assert.doesNotMatch(source, /useCategories/);
 });

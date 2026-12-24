@@ -1,0 +1,60 @@
+import Search from "lucide-react-native/icons/search";
+import X from "lucide-react-native/icons/x";
+import { createElement } from "react";
+import { TextInput, View } from "react-native";
+
+import { useTheme } from "../l0-foundations";
+import { IconButton } from "../l1-controls";
+
+type Props = {
+  label: string;
+  placeholder: string;
+  clearLabel: string;
+  value: string;
+  onChange: (text: string) => void;
+  /** Runs on the keyboard's search key, never while a word is being composed. */
+  onSubmit: () => void;
+  onClear: () => void;
+  maxLength?: number;
+};
+
+/** A single-line search pill: icon, input and a clear button (ui-spec 6.2). */
+export function SearchField({ label, placeholder, clearLabel, value, onChange, onSubmit, onClear, maxLength }: Props) {
+  const { colors, fonts, space } = useTheme();
+  return (
+    <View
+      style={{
+        flex: 1,
+        height: 48,
+        flexDirection: "row",
+        alignItems: "center",
+        paddingLeft: space.lg,
+        borderRadius: 24,
+        borderWidth: 1,
+        borderColor: colors.input,
+        backgroundColor: colors.surface,
+      }}
+    >
+      {createElement(Search, { size: 20, strokeWidth: 1.75, color: colors.textMuted })}
+      <TextInput
+        accessibilityLabel={label}
+        accessibilityRole="search"
+        placeholder={placeholder}
+        placeholderTextColor={colors.textMuted}
+        value={value}
+        onChangeText={onChange}
+        onSubmitEditing={onSubmit}
+        returnKeyType="search"
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={maxLength}
+        style={{ flex: 1, height: 48, paddingHorizontal: space.sm, color: colors.text, fontFamily: fonts.regular, fontSize: 16 }}
+      />
+      {value !== "" && (
+        <IconButton accessibilityLabel={clearLabel} onPress={onClear}>
+          {createElement(X, { size: 20, strokeWidth: 1.75, color: colors.text })}
+        </IconButton>
+      )}
+    </View>
+  );
+}

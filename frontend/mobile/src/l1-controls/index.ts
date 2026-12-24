@@ -6,4 +6,6 @@ export { Button, type ButtonVariant } from "./Button";
 export { Card } from "./Card";
 export { IconButton } from "./IconButton";
 export { Loading } from "./Loading";
+export { PressableScale } from "./PressableScale";
 export { Row } from "./Row";
+export { Skeleton } from "./Skeleton";

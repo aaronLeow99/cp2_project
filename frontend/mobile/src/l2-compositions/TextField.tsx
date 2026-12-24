@@ -23,15 +23,15 @@ export function TextField({ label, hint, error, editable = true, ...props }: Pro
         {...props}
         style={{
           minHeight: 48,
-          paddingHorizontal: space.md,
-          borderRadius: radius.sm,
+          paddingHorizontal: space.lg,
+          borderRadius: props.multiline ? radius.md : 24,
           borderWidth: 1,
           borderColor: error ? colors.danger : colors.input,
           backgroundColor: colors.surface,
           color: colors.text,
           fontFamily: fonts.regular,
           fontSize: 16,
-          opacity: editable ? 1 : 0.6,
+          opacity: editable ? 1 : 0.38,
         }}
       />
       {hint !== undefined && <AppText variant="muted">{hint}</AppText>}

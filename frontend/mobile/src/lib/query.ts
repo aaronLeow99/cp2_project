@@ -7,18 +7,20 @@ import { SessionRequired, shouldRetry } from "./errors";
 import { applyLocale, deviceLanguages } from "./i18n";
 import { chooseLocale } from "./preferences";
 import { usePreferences } from "./preferences-store";
+import { useToasts } from "./toast-store";
 
 export const meKey = ["me"] as const;
 export const settingsKey = ["settings"] as const;
 
 /**
- * Forget everything of the signed-in user: cached data, saved language and theme. The gate then
+ * Forget everything of the signed-in user: cached data, messages, saved language and theme. The gate then
  * sends the app to the sign-in screen, in the device's language.
  */
 export function clearSignedInState(client: QueryClient): void {
   client.removeQueries({ predicate: (query) => query.queryKey[0] !== meKey[0] });
   client.setQueryData(meKey, null);
   usePreferences.getState().reset();
+  useToasts.getState().clear();
   void applyLocale(chooseLocale(null, deviceLanguages()));
 }
 

@@ -913,10 +913,20 @@
     "activity:rsvp.confirm.keep",
     "activity:rsvp.mine",
     "activity:rsvp.mineLoading",
-    "activity:rsvp.mineEmpty"
+    "activity:rsvp.mineEmpty",
+    "app:activity.back",
+    "app:filters.remove",
+    "app:search.clear",
+    "app:tabs.home",
+    "app:tabs.notifications"
   ],
   "zh-CN": [
     "activity:levelPicker.activity",
+    "app:activity.back",
+    "app:filters.remove",
+    "app:search.clear",
+    "app:tabs.home",
+    "app:tabs.notifications",
     "nav:createActivity"
   ],
   "ms_email": [

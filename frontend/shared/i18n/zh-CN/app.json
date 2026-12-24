@@ -1,0 +1,15 @@
+{
+  "tabs": {
+    "home": "首页",
+    "notifications": "提醒"
+  },
+  "search": {
+    "clear": "清除搜索"
+  },
+  "filters": {
+    "remove": "移除筛选：{{name}}"
+  },
+  "activity": {
+    "back": "返回"
+  }
+}
