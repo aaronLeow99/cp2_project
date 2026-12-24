@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from gatherx.core.errors import ApiError
 from gatherx.core.security import InvalidCredentials
 from gatherx.modules.regions import service as regions
+from gatherx.modules.regions.exceptions import RegionNotFound
 from gatherx.modules.users import repository
 from gatherx.modules.users.models import User
 from gatherx.modules.users.reserved import RESERVED_USERNAMES
@@ -76,6 +77,12 @@ class UsernameAlreadySet(ApiError):
     status = 422
     code = "VALIDATION_FAILED"
     message = "The username is already set"
+
+
+class InvalidBrowseRegion(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Choose a valid browse region"
 
 
 class InvalidHomeArea(ApiError):
@@ -446,6 +453,12 @@ def reminder_defaults(session: Session, user_id: UUID) -> list[int]:
     return sorted(set(row.extra_reminder_offsets)) if row else []
 
 
+def browse_region_id(session: Session, user_id: UUID) -> UUID | None:
+    """Read the viewer's browse preference inside the caller's transaction."""
+    settings = repository.read_settings(session, user_id)
+    return settings.browse_region_id if settings is not None else None
+
+
 def get_settings(session: Session, user_id: UUID) -> Settings:
     with session.begin():
         _active_user(session, user_id)
@@ -458,6 +471,12 @@ def get_settings(session: Session, user_id: UUID) -> Settings:
 def patch_settings(session: Session, user_id: UUID, patch: SettingsPatch) -> Settings:
     with session.begin():
         _active_user(session, user_id, lock=True)
+        if "browse_region_id" in patch.model_fields_set:
+            try:
+                region_id = regions.normalize_browse_region(session, patch.browse_region_id)
+            except RegionNotFound as exc:
+                raise InvalidBrowseRegion from exc
+            patch = patch.model_copy(update={"browse_region_id": region_id})
         row = repository.write_settings(session, user_id, patch)
         return Settings.model_validate(row, from_attributes=True)
 

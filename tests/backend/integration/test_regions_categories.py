@@ -62,7 +62,7 @@ def test_regions_are_public_seeded_and_hide_centroids() -> None:
     levels = [item["level"] for item in items]
     assert (levels.count("country"), levels.count("state"), levels.count("area")) == (
         1,
-        2,
+        16,
         36,
     )
     assert len({item["code"] for item in items}) == len(items)
@@ -72,7 +72,10 @@ def test_regions_are_public_seeded_and_hide_centroids() -> None:
             assert by_id[item["parent_id"]]["level"] == "state"
             assert item["code"].startswith(by_id[item["parent_id"]]["code"] + "-")
     codes = {item["code"] for item in items}
-    assert {"my-kl-bangsar", "my-sgr-petaling-jaya"} <= codes
+    assert {"my-kl-bangsar", "my-sgr-petaling-jaya", "my-sbh", "my-pjy", "my-lbn"} <= codes
+    assert all(
+        by_id[item["parent_id"]]["code"] == "my" for item in items if item["level"] == "state"
+    )
 
 
 def test_categories_are_the_twelve_broad_ones_public_and_ordered() -> None:

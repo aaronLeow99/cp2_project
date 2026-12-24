@@ -22,6 +22,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activities/home-sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home Category Sections
+         * @description Upcoming public activities grouped by category in the viewer's saved region.
+         */
+        get: operations["home_category_sections_api_v1_activities_home_sections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/activities/{activity_id}": {
         parameters: {
             query?: never;
@@ -714,7 +734,7 @@ export interface paths {
         };
         /**
          * Recommendations
-         * @description For You: at most 10 cards. Every call is recorded as a recommendation request (ADR 0014).
+         * @description For You: at most 10 cards. Browse mode uses interests and the saved browse region.
          */
         get: operations["recommendations_api_v1_recommendations_get"];
         put?: never;
@@ -1291,6 +1311,8 @@ export interface components {
             items: components["schemas"]["ActivityView"][];
             /** Next Cursor */
             next_cursor: string | null;
+            /** Total Count */
+            total_count?: number | null;
         };
         /** ActivityPatch */
         ActivityPatch: {
@@ -1329,6 +1351,11 @@ export interface components {
             /** Waitlist Capacity */
             waitlist_capacity?: number | null;
         };
+        /**
+         * ActivitySort
+         * @enum {string}
+         */
+        ActivitySort: "soonest" | "fee_asc" | "fee_desc" | "seats_desc";
         /**
          * ActivityStatus
          * @enum {string}
@@ -1838,6 +1865,21 @@ export interface components {
             items: components["schemas"]["HistoryItem"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** HomeCategorySection */
+        HomeCategorySection: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Items */
+            items: components["schemas"]["ActivityView"][];
+        };
+        /** HomeCategorySections */
+        HomeCategorySections: {
+            /** Sections */
+            sections: components["schemas"]["HomeCategorySection"][];
         };
         /** HomePoint */
         HomePoint: {
@@ -2511,6 +2553,11 @@ export interface components {
         /** Settings */
         Settings: {
             /**
+             * Browse Region Id
+             * @description Private browse region for Home and Explore. Null means Malaysia.
+             */
+            browse_region_id?: string | null;
+            /**
              * Email Notifications
              * @default true
              */
@@ -2527,6 +2574,8 @@ export interface components {
          * @description Only the fields sent change. A first write stores `en` unless it sends a locale.
          */
         SettingsPatch: {
+            /** Browse Region Id */
+            browse_region_id?: string | null;
             /** Email Notifications */
             email_notifications?: boolean | null;
             /** Extra Reminder Offsets */
@@ -2610,6 +2659,11 @@ export interface components {
          * @enum {string}
          */
         Theme: "system" | "light" | "dark";
+        /**
+         * TimeOfDay
+         * @enum {string}
+         */
+        TimeOfDay: "morning" | "afternoon" | "evening";
         /** TokenPair */
         TokenPair: {
             /** Access Token */
@@ -2869,6 +2923,15 @@ export interface operations {
                 category_id?: string | null;
                 area_id?: string | null;
                 price?: components["schemas"]["PriceFilter"] | null;
+                /** @description Use the viewer's saved browse region. */
+                browse?: boolean;
+                level?: ("all_levels" | "beginner" | "intermediate" | "advanced") | null;
+                weekend?: boolean;
+                time_of_day?: components["schemas"]["TimeOfDay"] | null;
+                min_fee_minor_units?: number | null;
+                max_fee_minor_units?: number | null;
+                min_seats_left?: number | null;
+                sort?: components["schemas"]["ActivitySort"];
                 q?: string | null;
                 from_at?: string | null;
                 until_at?: string | null;
@@ -2994,6 +3057,64 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    home_category_sections_api_v1_activities_home_sections_get: {
+        parameters: {
+            query?: {
+                per_category?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeCategorySections"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6248,7 +6369,9 @@ export interface operations {
     };
     recommendations_api_v1_recommendations_get: {
         parameters: {
-            query?: never;
+            query?: {
+                browse?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
