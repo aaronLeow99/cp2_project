@@ -11,16 +11,14 @@ import { Realtime, type RealtimeListener, type Socket } from "./socket";
 
 async function ticket(): Promise<string | null> {
   const { data } = await mobileSession.withSession(({ accessToken, refreshToken }) =>
-    request((signal) => {
-      // The body is not in the generated types until the backend's ticket change is merged.
-      const options = {
+    request((signal) =>
+      api.POST("/api/v1/ws-tickets", {
         headers: { Authorization: `Bearer ${accessToken}` },
-        credentials: "omit" as const,
+        credentials: "omit",
         signal,
         body: { refresh_token: refreshToken },
-      };
-      return api.POST("/api/v1/ws-tickets", options as Omit<typeof options, "body">);
-    }),
+      }),
+    ),
   );
   return data?.ticket ?? null;
 }
