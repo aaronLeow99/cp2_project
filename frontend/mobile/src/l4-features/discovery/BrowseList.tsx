@@ -5,7 +5,7 @@ import { FlatList, View } from "react-native";
 
 import { useTheme } from "../../l0-foundations";
 import { AppText, Button } from "../../l1-controls";
-import { EmptyState, ErrorState, Notice, PullToRefresh } from "../../l2-compositions";
+import { ErrorState, Notice, PullToRefresh } from "../../l2-compositions";
 import { ActivityCard, type CardCategory } from "../../l3-components/ActivityCard";
 import { useAppTranslation } from "../../lib/i18n";
 import type { OpenedFrom } from "../rsvp/attribution";
@@ -20,17 +20,15 @@ type Props = {
   filters: ActivityFilters;
   enabled: boolean;
   categories: ReadonlyMap<string, CardCategory>;
-  canClear: boolean;
-  onClear: () => void;
-  /** The empty-state text; Explore's by default. */
-  empty?: string;
+  /** Shown when nothing matches. */
+  empty: ReactNode;
   header: ReactNode;
   /** Where a card says it was opened from. */
   from: OpenedFrom;
   bottomInset: number;
 };
 
-export function BrowseList({ filters, enabled, categories, canClear, onClear, empty, header, from, bottomInset }: Props) {
+export function BrowseList({ filters, enabled, categories, empty, header, from, bottomInset }: Props) {
   const { t } = useAppTranslation();
   const { colors, space } = useTheme();
   const { columns, gap, cardWidth } = useCardGrid();
@@ -45,12 +43,7 @@ export function BrowseList({ filters, enabled, categories, canClear, onClear, em
   if (feed.isPending && enabled) body = <CardGridSkeleton />;
   else if (enabled && feed.isError && !feed.data)
     body = <ErrorState message={t("errors:home.listFailed")} retryLabel={t("common:retry")} busy={feed.isFetching} onRetry={() => void feed.refetch()} />;
-  else if (enabled && feed.isSuccess && count === 0)
-    body = (
-      <EmptyState message={empty ?? t("explore:empty")}>
-        {canClear && <Button variant="outline" label={t("explore:clear")} onPress={onClear} />}
-      </EmptyState>
-    );
+  else if (enabled && feed.isSuccess && count === 0) body = empty;
 
   return (
     <FlatList

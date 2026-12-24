@@ -8,20 +8,20 @@ import { currentInvite, rememberRedeemed, stashInvite, waitingInvite } from "../
 import { useDrafts } from "../../frontend/mobile/src/lib/drafts-store.ts";
 
 const filters = () => {
-  const { cat, area, when, price } = useExploreFilters.getState();
-  return { cat, area, when, price };
+  const { cat, when, price } = useExploreFilters.getState();
+  return { cat, when, price };
 };
 
 beforeEach(() => {
   forgetChoices("signed out");
-  useExploreFilters.setState({ cat: "sports", area: "area-1", when: "today", price: "free" });
+  useExploreFilters.setState({ cat: "sports", when: "today", price: "free" });
   useDrafts.getState().set("room", "Hello");
 });
 
 for (const reason of ["signed out", "login lost"])
   test(`the next user gets no filters or unsent text (${reason})`, () => {
     forgetChoices(reason);
-    assert.deepEqual(filters(), { cat: null, area: null, when: "any", price: null });
+    assert.deepEqual(filters(), { cat: null, when: "any", price: null });
     assert.deepEqual(useDrafts.getState().byRoom, {});
   });
 

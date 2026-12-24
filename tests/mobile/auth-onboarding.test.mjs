@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { createAuthApi } from "../../frontend/mobile/src/l4-features/auth/api.ts";
 import { createOnboardingApi } from "../../frontend/mobile/src/l4-features/onboarding/api.ts";
+import { setupSchema } from "../../frontend/mobile/src/l4-features/onboarding/schema.ts";
 import { breakable } from "../../frontend/mobile/src/lib/breakable.ts";
 import { signInBody, signInSchema } from "../../frontend/mobile/src/lib/schemas.ts";
 
@@ -17,6 +18,7 @@ async function withFetch(replies, work) {
     seen.push({
       method: request.method,
       path: new URL(request.url).pathname,
+      query: Object.fromEntries(new URL(request.url).searchParams),
       authorization: request.headers.get("authorization"),
       body: request.method === "GET" ? null : await request.clone().text(),
     });
@@ -66,7 +68,6 @@ test("email requests map the status to the web's error keys", async () => {
 
 const input = {
   username: "aina",
-  home_area_id: "area-1",
   interests: [{ category_id: "futsal" }],
 };
 
@@ -78,10 +79,18 @@ test("onboarding saves the interests first and the username last, with the Beare
       seen.map(({ method, path, authorization, body }) => [method, path, authorization, JSON.parse(body)]),
       [
         ["PUT", "/api/v1/users/me/interests", "Bearer access-token", input.interests],
-        ["PATCH", "/api/v1/users/me", "Bearer access-token", { username: "aina", home_area_id: "area-1" }],
+        ["PATCH", "/api/v1/users/me", "Bearer access-token", { username: "aina" }],
       ],
     );
   });
+});
+
+test("first setup asks a username and 1 to 5 interests, and no region", () => {
+  const interests = (count) => Array.from({ length: count }, (_, index) => ({ category_id: `c${index}` }));
+  assert.deepEqual(setupSchema.parse(input), input);
+  for (const count of [1, 5]) assert.equal(setupSchema.safeParse({ username: "aina", interests: interests(count) }).success, true, String(count));
+  for (const count of [0, 6]) assert.equal(setupSchema.safeParse({ username: "aina", interests: interests(count) }).success, false, String(count));
+  assert.equal(setupSchema.safeParse({ username: "", interests: interests(1) }).success, false);
 });
 
 test("a failed interests save stops before the username, and a taken name is reported", async () => {
@@ -111,6 +120,15 @@ test("regions and categories need no token and fail with their own keys", async 
     const api = createOnboardingApi("http://api.test", authorize);
     await assert.rejects(api.regions(), { key: "errors:onboarding.regionsFailed" });
     await assert.rejects(api.categories(), { key: "errors:categories.loadFailed" });
+  });
+});
+
+test("the browse region asks for the states without areas too", async () => {
+  await withFetch([[200, { items: [] }], [200, { items: [] }]], async (seen) => {
+    const api = createOnboardingApi("http://api.test", authorize);
+    await api.regions();
+    await api.regions(undefined, true);
+    assert.deepEqual(seen.map(({ path, query }) => [path, query]), [["/api/v1/regions", {}], ["/api/v1/regions", { include_empty: "true" }]]);
   });
 });
 

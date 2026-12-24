@@ -8,6 +8,7 @@ import type { Activity } from "../../lib/models";
 
 export type { Activity };
 export type ActivityPage = components["schemas"]["ActivityPage"];
+export type HomeSection = components["schemas"]["HomeCategorySection"];
 export type Recommendations = components["schemas"]["RecommendationList"];
 export type CategoryPrefs = components["schemas"]["EffectiveCategoryPrefs"];
 export type CategorySelection = components["schemas"]["CategorySelection"];
@@ -28,6 +29,16 @@ export function createDiscoveryApi(baseUrl: string, authorize: Authorize) {
       if (!data) throw new AppError("errors:home.listFailed");
       return data;
     },
+    /** Home's category sections in the saved browse region; a category with no activity has none (ADR 0027). */
+    async homeSections(perCategory: number, signal?: AbortSignal): Promise<HomeSection[]> {
+      const { data, response } = await authorize((token) => request((active) => api.GET("/api/v1/activities/home-sections", {
+        params: { query: { per_category: perCategory } },
+        headers: headers(token), credentials: "omit", signal: active,
+      }), signal));
+      if (response.status === 403) throw new AppError("errors:home.browseDenied");
+      if (!data) throw new AppError("errors:home.listFailed");
+      return data.sections;
+    },
     /** The 1 to 3 categories pinned for the user: saved ones, or the default from interests (D-19). */
     async categoryPrefs(signal?: AbortSignal): Promise<CategoryPrefs> {
       const { data } = await authorize((token) => request((active) => api.GET("/api/v1/users/me/category-prefs", {
@@ -43,9 +54,10 @@ export function createDiscoveryApi(baseUrl: string, authorize: Authorize) {
       if (!data) throw new AppError("errors:explore.pinsFailed");
       return data;
     },
-    /** "Picked for you"; cards may carry an impression id (ADR 0015). */
+    /** "For You": from the interests, in the saved browse region (ADR 0027); cards may carry an impression id (ADR 0015). */
     async recommendations(signal?: AbortSignal): Promise<Recommendations> {
       const { data } = await authorize((token) => request((active) => api.GET("/api/v1/recommendations", {
+        params: { query: { browse: true } },
         headers: headers(token), credentials: "omit", signal: active,
       }), signal));
       if (!data) throw new AppError("errors:home.recommendationsFailed");

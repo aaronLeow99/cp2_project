@@ -4,7 +4,6 @@ import { SessionRequired } from "../../lib/errors";
 import type { Activity } from "../../lib/models";
 import { meKey } from "../../lib/query";
 import { viewerOf } from "../../lib/viewer";
-import { activityKeys } from "../discovery/mobile";
 import type { Profile } from "../onboarding/api";
 import { activitiesById, allBookings, hostedActivities } from "../personal/api";
 import { mayReach } from "../personal/reach";
@@ -100,10 +99,11 @@ export function useSaveHomeArea() {
   const still = useStillSignedIn();
   return useMutation({
     mutationFn: saveHomeArea,
+    // Only the profile shows the home area: Home and Explore follow the browse region (ADR 0027).
     onSuccess: async (saved) => {
       if (!still(saved.id)) return;
       client.setQueryData(meKey, saved);
-      await Promise.all([client.invalidateQueries({ queryKey: activityKeys.recommendations }), client.invalidateQueries({ queryKey: profileKey })]);
+      await client.invalidateQueries({ queryKey: profileKey });
     },
   });
 }

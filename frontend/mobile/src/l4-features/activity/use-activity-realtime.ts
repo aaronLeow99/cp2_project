@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 
-import { activityKeys } from "../discovery/mobile";
+import { activityKeys } from "../discovery/keys";
 import { useRealtime } from "../realtime/mobile";
 
 /**

@@ -1,87 +1,40 @@
-// The pieces of Home (A1.03), after the web's ForYouRoute: a titled section, the category sections
-// with "See all", and "Your next games". A category section is one row you swipe sideways, so the
+// The pieces of Home, after the web's ForYouRoute: the category sections of the browse region, each with
+// "See all", and "Your next games". A category section is one row you swipe sideways, so the
 // sections stay short on a phone.
 import { formatBadge, formatTime } from "@gatherx/i18n/time";
 import { router } from "expo-router";
-import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 
 import { useAppTranslation, useLocale } from "../../lib/i18n";
 import { useTheme } from "../../l0-foundations";
-import { AppText, Button, PressableScale, Skeleton } from "../../l1-controls";
-import { EmptyState, ErrorState } from "../../l2-compositions";
+import { AppText, Button, PressableScale } from "../../l1-controls";
+import { ErrorState } from "../../l2-compositions";
 import { useCategories } from "../onboarding/mobile";
 import type { PersonalRsvp } from "../rsvp/api";
 import { openedFrom } from "../rsvp/attribution";
 import { ActivityCard, ActivityCardSkeleton, useCategoryName } from "../../l3-components/ActivityCard";
+import type { Activity } from "./api";
 import { useExploreFilters } from "./browse-store";
-import { useActivities, useActivityAreaNames, useCategoryPrefs, useUpcomingRsvps } from "./mobile";
+import { useActivityAreaNames, useHomeSections, useUpcomingRsvps } from "./mobile";
 import { openActivity } from "./open-activity";
 
 /** The web's section size. */
-const SECTION_SIZE = 6;
+export const SECTION_SIZE = 6;
 const CARD_WIDTH = 220;
 const NEXT_GAMES = 3;
 
-export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+type Category = { id: string; code: string; name: string };
+
+/** One category's next activities, as a row to swipe, and "See all", which opens it in Explore. */
+function CategorySection({ category, items }: { category: Category; items: Activity[] }) {
+  const { t } = useAppTranslation();
   const { space } = useTheme();
+  const areas = useActivityAreaNames();
+  const title = useCategoryName()(category);
   return (
     <View style={{ gap: space.md }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md }}>
         <AppText variant="heading" style={{ flexShrink: 1 }}>{title}</AppText>
-        {action}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-function useCategoryLookup() {
-  const categories = useCategories();
-  const byId = new Map((categories.data ?? []).map((category) => [category.id, category]));
-  return { byId, name: useCategoryName() };
-}
-
-function CategorySection({ category, areaId }: { category: { id: string; code: string; name: string }; areaId: string | undefined }) {
-  const { t } = useAppTranslation();
-  const { space } = useTheme();
-  const { byId, name } = useCategoryLookup();
-  const areas = useActivityAreaNames();
-  const list = useActivities({ category_id: category.id, area_id: areaId }, SECTION_SIZE);
-  const title = name(category);
-  let body: ReactNode;
-  if (list.isPending)
-    body = (
-      <View style={{ flexDirection: "row", gap: space.md }}>
-        {[0, 1].map((key) => (
-          <View key={key} style={{ width: CARD_WIDTH }}>
-            <ActivityCardSkeleton />
-          </View>
-        ))}
-      </View>
-    );
-  else if (list.isError)
-    body = <ErrorState message={t("errors:home.listFailed")} retryLabel={t("common:retry")} busy={list.isFetching} onRetry={() => void list.refetch()} />;
-  else if (list.data.items.length === 0) body = <EmptyState message={t("home:sectionEmpty")} />;
-  else
-    body = (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.md, paddingHorizontal: space.lg, paddingVertical: 2 }}>
-        {list.data.items.map((activity) => (
-          <View key={activity.id} style={{ width: CARD_WIDTH }}>
-            <ActivityCard
-              activity={activity}
-              category={byId.get(activity.category_id)}
-              areaName={areas.get(activity.venue.area_id)}
-              onOpen={() => openActivity(activity.id, openedFrom("for_you"))}
-            />
-          </View>
-        ))}
-      </ScrollView>
-    );
-  return (
-    <Section
-      title={title}
-      action={
         <Button
           variant="link"
           accessibilityRole="link"
@@ -92,26 +45,55 @@ function CategorySection({ category, areaId }: { category: { id: string; code: s
             router.navigate("/explore");
           }}
         />
-      }
-    >
-      {body}
-    </Section>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.md, paddingHorizontal: space.lg, paddingVertical: 2 }}>
+        {items.map((activity) => (
+          <View key={activity.id} style={{ width: CARD_WIDTH }}>
+            <ActivityCard
+              activity={activity}
+              category={category}
+              areaName={areas.get(activity.venue.area_id)}
+              onOpen={() => openActivity(activity.id, openedFrom("for_you"))}
+            />
+          </View>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
-/** One section per pinned category (the saved pins, or the default from interests). */
-export function PinnedSections({ areaId }: { areaId: string | undefined }) {
+/** One section per category that has an upcoming activity in the browse region, in the server's order. */
+export function CategorySections() {
   const { t } = useAppTranslation();
-  const prefs = useCategoryPrefs();
-  const { byId } = useCategoryLookup();
-  if (prefs.isPending) return <Skeleton style={{ height: 240 }} />;
-  if (prefs.isError)
-    return <ErrorState message={t("errors:home.listFailed")} retryLabel={t("common:retry")} busy={prefs.isFetching} onRetry={() => void prefs.refetch()} />;
+  const { space } = useTheme();
+  const sections = useHomeSections(SECTION_SIZE);
+  const categories = useCategories();
+  const failed = [sections, categories].filter(({ isError, data }) => isError && !data);
+  if (failed.length > 0)
+    return (
+      <ErrorState
+        message={t("errors:home.listFailed")}
+        retryLabel={t("common:retry")}
+        busy={failed.some(({ isFetching }) => isFetching)}
+        onRetry={() => failed.forEach((query) => void query.refetch())}
+      />
+    );
+  if (!sections.data || !categories.data)
+    return (
+      <View style={{ flexDirection: "row", gap: space.md }}>
+        {[0, 1].map((key) => (
+          <View key={key} style={{ width: CARD_WIDTH }}>
+            <ActivityCardSkeleton />
+          </View>
+        ))}
+      </View>
+    );
+  const byId = new Map(categories.data.map((category) => [category.id, category]));
   return (
     <>
-      {prefs.data.category_ids.flatMap((id) => {
+      {sections.data.flatMap(({ category_id: id, items }) => {
         const category = byId.get(id);
-        return category ? [<CategorySection key={id} category={category} areaId={areaId} />] : [];
+        return category && items.length > 0 ? [<CategorySection key={id} category={category} items={items} />] : [];
       })}
     </>
   );
