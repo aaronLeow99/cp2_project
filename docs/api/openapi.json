@@ -418,6 +418,28 @@
         "title": "ActivityPatch",
         "type": "object"
       },
+      "ActivityRisk": {
+        "description": "The whole activity only: never a person, a percentage or a reason (INV-13).",
+        "properties": {
+          "warning": {
+            "anyOf": [
+              {
+                "const": "may_fall_short",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "warning"
+        ],
+        "title": "ActivityRisk",
+        "type": "object"
+      },
       "ActivitySort": {
         "enum": [
           "soonest",
@@ -7840,6 +7862,85 @@
         "summary": "Publish Activity",
         "tags": [
           "activities"
+        ]
+      }
+    },
+    "/api/v1/activities/{activity_id}/risk": {
+      "get": {
+        "description": "Whether too few people may come on the day. Only the host can ask; anyone else gets 404.\n\nThe answer is about the whole activity. It is null outside the 24 hours before the start, with\nfewer than five participants besides the host, and while there are too few attendance records.",
+        "operationId": "get_activity_risk_api_v1_activities__activity_id__risk_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "activity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Activity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityRisk"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Activity Risk",
+        "tags": [
+          "risk"
         ]
       }
     },
