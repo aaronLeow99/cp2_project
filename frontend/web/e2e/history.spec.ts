@@ -273,6 +273,11 @@ for (const ownership of ["owned", "missing", "foreign"] as const) {
       await page.getByRole("option", { name: new RegExp(backend.replacement.name) }).click();
       await expect(venue).toHaveAccessibleDescription(new RegExp(backend.replacement.address));
       await expect.poll(savedValues).toMatchObject({ venue_id: backend.replacement.id });
+      // After a reload another name is still another place: the saved address goes with the old one.
+      await page.reload();
+      await expect(venue).toHaveAccessibleDescription(new RegExp(backend.replacement.address));
+      await venue.fill("Another hall");
+      await expect(page.getByLabel("Address", { exact: true })).toHaveValue("");
     }
     expect(backend.operations).toEqual([]);
     await expectNoCspViolations(page);

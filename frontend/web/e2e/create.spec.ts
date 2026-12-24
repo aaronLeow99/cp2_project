@@ -63,7 +63,14 @@ async function mockBackend(
     verified = true,
     create = "ok",
     locale = "en",
-  }: { verified?: boolean; create?: "ok" | "lost"; locale?: "en" | "zh-CN" | "ms" } = {},
+    savedAddress = "",
+  }: {
+    verified?: boolean;
+    create?: "ok" | "lost";
+    locale?: "en" | "zh-CN" | "ms";
+    /** The address "Court One" is already saved with. */
+    savedAddress?: string;
+  } = {},
 ) {
   const calls: Calls = { venues: [], creates: [], keys: [], publishes: [] };
   await page.route("**/api/v1/**", (route) =>
@@ -81,9 +88,18 @@ async function mockBackend(
   );
   await page.route("**/api/v1/venues?*", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/v1/venues", (route) => {
-    calls.venues.push(route.request().postDataJSON());
+    const sent = route.request().postDataJSON() as { name: string; address: string };
+    calls.venues.push(sent);
+    const conflict = Boolean(savedAddress) && sent.name === "Court One";
     return route.fulfill({
-      json: { id: "venue-new", area_id: PJ, name: "Court One", address: "1 Jalan SS2" },
+      json: {
+        id: conflict ? "venue-saved" : "venue-new",
+        area_id: PJ,
+        name: sent.name,
+        address: conflict ? savedAddress : sent.address,
+        address_conflict: conflict,
+        existing_address: conflict ? savedAddress : null,
+      },
     });
   });
   await page.route("**/api/v1/activities", (route) => {
@@ -280,6 +296,54 @@ test("the form works with the keyboard alone", async ({ page }) => {
 
 for (const width of [375, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
+    test(`a saved name with another address asks first at ${width}px in ${scheme}`, async ({
+      page,
+    }) => {
+      const calls = await mockBackend(page, { savedAddress: "9 Jalan Lama, Section 17" });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto("/create");
+      await fill(page);
+      const publish = page.getByRole("button", { name: "Publish activity" });
+      const review = page.getByRole("dialog", { name: "Check before you publish" });
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await publish.click();
+
+      await expect(review.getByRole("alert")).toContainText("9 Jalan Lama, Section 17");
+      const use = review.getByRole("button", { name: "Use saved address" });
+      const rename = review.getByRole("button", { name: "Change place name" });
+      await expect(use).toBeInViewport({ ratio: 1 });
+      await expect(rename).toBeInViewport({ ratio: 1 });
+      await waitForFiniteAnimations(page);
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+      const shots = process.env.CONFLICT_SCREENSHOTS;
+      if (shots) await page.screenshot({ path: join(shots, `conflict-${width}-${scheme}.png`) });
+      expect(calls.creates).toEqual([]);
+
+      if (scheme === "light") {
+        await use.click();
+        await expect(review.getByText("Court One, 9 Jalan Lama, Section 17")).toBeVisible();
+        await expect(publish).toBeFocused();
+      } else {
+        await rename.click();
+        await expect(placeBox(page)).toBeFocused();
+        await expect(placeBox(page)).toHaveAccessibleDescription(/You already have a place/);
+        await placeBox(page).fill("Court One Annex");
+        await placeBox(page).press("Enter");
+        await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Jalan SS2");
+        await page.getByRole("button", { name: "Publish", exact: true }).click();
+      }
+      await publish.click();
+      await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
+      expect(calls.creates).toHaveLength(1);
+      expect(calls.creates[0]).toMatchObject({
+        venue_id: scheme === "light" ? "venue-saved" : "venue-new",
+      });
+    });
+
     test(`the open place list and folded parts have no axe violations at ${width}px in ${scheme}`, async ({
       page,
     }) => {
