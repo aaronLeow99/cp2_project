@@ -45,7 +45,7 @@ ASKS_LEVEL = {
     "volunteering": False,
     "culture-trips": False,
 }
-START = datetime(2041, 3, 1, 10, tzinfo=UTC)
+START = datetime.now(UTC) + timedelta(days=38)
 
 
 def _area(session: Session, code: str) -> UUID:

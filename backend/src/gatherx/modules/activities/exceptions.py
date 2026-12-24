@@ -63,6 +63,12 @@ class CapacityBelowWaitlist(InvalidActivityTransition):
     message = "Waitlist capacity cannot be smaller than the current waitlist"
 
 
+class VenueSuperseded(ApiError):
+    status = 409
+    code = "VENUE_SUPERSEDED"
+    message = "This venue has been replaced. Reload your venues."
+
+
 class VisibilityCannotNarrow(ApiError):
     status = 409
     code = "ACTIVITY_VISIBILITY_CANNOT_NARROW"

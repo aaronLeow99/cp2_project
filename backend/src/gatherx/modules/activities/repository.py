@@ -4,11 +4,12 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, Float, Select, case, func, literal, select, tuple_
+from sqlalchemy import BigInteger, DateTime, Float, Select, case, func, literal, or_, select, tuple_
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from gatherx.modules.activities import tags
 from gatherx.modules.activities.models import (
     Activity,
     ActivityInvite,
@@ -38,6 +39,19 @@ type ActivityCursor = tuple[datetime, UUID]
 _VENUE_NAME_INDEX = "uq_venues_creator_area_name"
 
 
+def find_active_venue(session: Session, creator: UUID, area_id: UUID, name: str) -> Venue | None:
+    return session.scalar(
+        select(Venue)
+        .where(
+            Venue.created_by == creator,
+            Venue.area_id == area_id,
+            func.lower(Venue.name) == func.lower(name),
+            Venue.superseded_at.is_(None),
+        )
+        .with_for_update(read=True)
+    )
+
+
 def add_venue(
     session: Session, creator: UUID, area_id: UUID, name: str, address: str, point: str | None
 ) -> UUID:
@@ -52,13 +66,10 @@ def add_venue(
     except IntegrityError as error:
         if _VENUE_NAME_INDEX not in str(error.orig):
             raise
-        return session.scalars(
-            select(Venue.id).where(
-                Venue.created_by == creator,
-                Venue.area_id == area_id,
-                func.lower(Venue.name) == func.lower(name),
-            )
-        ).one()
+        active = find_active_venue(session, creator, area_id, name)
+        if active is None:
+            raise
+        return active.id
     return venue.id
 
 
@@ -66,7 +77,51 @@ def readable_venues(user_id: UUID, member_activities: Select[tuple[UUID]]) -> Se
     used = select(Activity.venue_id).where(
         (Activity.organiser_id == user_id) | Activity.id.in_(member_activities)
     )
-    return select(Venue).where((Venue.created_by == user_id) | Venue.id.in_(used))
+    return select(Venue).where(
+        Venue.superseded_at.is_(None),
+        (Venue.created_by == user_id) | Venue.id.in_(used),
+    )
+
+
+def lock_venue_owner(session: Session, venue_id: UUID, creator: UUID) -> Venue | None:
+    return session.scalar(
+        select(Venue).where(Venue.id == venue_id, Venue.created_by == creator).with_for_update()
+    )
+
+
+def lock_venue_moves(
+    session: Session, venue_id: UUID, creator: UUID, now: datetime
+) -> list[Activity]:
+    return list(
+        session.scalars(
+            select(Activity)
+            .where(
+                Activity.venue_id == venue_id,
+                Activity.organiser_id == creator,
+                Activity.status.in_(("draft", "published")),
+                func.lower(Activity.time_range) > now,
+            )
+            .order_by(Activity.id)
+            .with_for_update()
+        )
+    )
+
+
+def search_venues(
+    session: Session, visible: Select[tuple[Venue]], area_id: UUID | None, query: str | None
+) -> list[Venue]:
+    if area_id is not None:
+        visible = visible.where(Venue.area_id == area_id)
+    if query:
+        pattern = f"%{_escape_like(query)}%"
+        visible = visible.where(
+            Venue.name.ilike(pattern, escape="\\") | Venue.address.ilike(pattern, escape="\\")
+        )
+    return list(session.scalars(visible.order_by(Venue.name, Venue.id)))
+
+
+def category_code(session: Session, category_id: UUID) -> str | None:
+    return session.scalar(select(Category.code).where(Category.id == category_id))
 
 
 def list_categories(session: Session) -> list[Category]:
@@ -339,7 +394,9 @@ def search_activities(
     elif filters.price == PriceFilter.PAID:
         query = query.where(Activity.fee_minor_units > 0)
     if filters.q is not None:
-        query = query.where(Activity.title.ilike(f"%{_escape_like(filters.q)}%", escape="\\"))
+        title = Activity.title.ilike(f"%{_escape_like(filters.q)}%", escape="\\")
+        codes = tags.matching_codes(filters.q)
+        query = query.where(or_(title, Activity.tags.overlap(codes)) if codes else title)
     if filters.from_at is not None or filters.until_at is not None:
         query = query.where(Activity.time_range.overlaps(Range(filters.from_at, filters.until_at)))
     if after is not None:
