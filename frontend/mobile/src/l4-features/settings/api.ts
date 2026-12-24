@@ -1,28 +1,16 @@
-// The display part of GET /api/v1/users/me/settings: saved UI language and theme (A1.01).
-import { createApiClient } from "@gatherx/api-client";
-import type { Locale } from "@gatherx/i18n/metadata";
-
+// The user's settings: language and theme (A1.01), optional emails and default reminders (A1.06).
 import { AppError } from "../../lib/errors";
-import { themePreference, type ThemePreference } from "../../lib/preferences";
-import { apiUrl, mobileSession } from "../auth/session";
-import { request } from "../auth/transport";
+import { api, authorized } from "../auth/authorized";
+import type { Settings, SettingsPatch } from "./patch";
 
-const api = createApiClient(apiUrl);
-
-export type DisplaySettings = { locale: Locale | null; theme: ThemePreference };
-
-export async function fetchDisplaySettings(signal?: AbortSignal): Promise<DisplaySettings> {
-  const { data } = await mobileSession.withAccessToken((token) =>
-    request(
-      (active) =>
-        api.GET("/api/v1/users/me/settings", {
-          headers: { Authorization: `Bearer ${token}` },
-          credentials: "omit",
-          signal: active,
-        }),
-      signal,
-    ),
-  );
+export async function fetchSettings(signal?: AbortSignal): Promise<Settings> {
+  const { data } = await authorized((auth) => api.GET("/api/v1/users/me/settings", auth), signal);
   if (!data) throw new AppError("errors:settings.loadFailed");
-  return { locale: data.locale ?? null, theme: themePreference(data.theme) };
+  return data;
+}
+
+export async function saveSettings(patch: SettingsPatch): Promise<Settings> {
+  const { data } = await authorized((auth) => api.PATCH("/api/v1/users/me/settings", { body: patch, ...auth }));
+  if (!data) throw new AppError("errors:settings.saveFailed");
+  return data;
 }

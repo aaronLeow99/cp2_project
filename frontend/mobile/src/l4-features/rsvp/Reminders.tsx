@@ -8,12 +8,11 @@ import { Pressable, View } from "react-native";
 
 import { useTheme } from "../../l0-foundations";
 import { AppText, Skeleton } from "../../l1-controls";
-import { CheckRow, ErrorState, Notice } from "../../l2-compositions";
+import { ErrorState, Notice } from "../../l2-compositions";
 import { AppError } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
 import { readOwnRsvp, saveReminders, type ReminderOffset } from "./api";
-
-const OFFSETS: readonly ReminderOffset[] = [30, 60, 180];
+import { ReminderChoices } from "./ReminderChoices";
 
 export function Reminders({ activityId, rsvpId }: { activityId: string; rsvpId: string }) {
   const { t } = useAppTranslation();
@@ -59,19 +58,10 @@ function Editor({ activityId, rsvpId }: { activityId: string; rsvpId: string }) 
         <ErrorState message={t("notifications:reminders.loadFailed")} retryLabel={t("common:retry")} busy={query.isFetching} onRetry={() => void query.refetch()} />
       </View>
     );
-  const selected = query.data;
   return (
     <View style={{ paddingBottom: space.md }}>
       <AppText variant="muted">{t("notifications:reminders.activityHint")}</AppText>
-      {OFFSETS.map((offset) => (
-        <CheckRow
-          key={offset}
-          label={t("notifications:reminders.offset", { minutes: offset })}
-          checked={selected.includes(offset)}
-          disabled={save.isPending}
-          onPress={() => save.mutate(OFFSETS.filter((value) => (value === offset ? !selected.includes(value) : selected.includes(value))))}
-        />
-      ))}
+      <ReminderChoices selected={query.data} disabled={save.isPending} onChange={(offsets) => save.mutate(offsets)} />
       <Notice tone="error" message={save.isError ? t("notifications:reminders.saveFailed") : ""} />
     </View>
   );

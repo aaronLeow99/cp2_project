@@ -23,7 +23,7 @@ export type InviteJoin = { token: string; onPlace: (joined: RsvpView | null, ref
  * Join, accept and leave for one activity screen, after the web's useRsvpAction. The screen shows the
  * server's answer after a refetch; `attempts.ts` holds the idempotency rules.
  */
-export function useRsvpAction(activity: Pick<Activity, "id" | "version">, rsvp: ViewerRsvp | null, attribution: JoinAttribution, invite?: InviteJoin) {
+export function useRsvpAction(activity: Pick<Activity, "id" | "version">, rsvp: Pick<ViewerRsvp, "id" | "version"> | null, attribution: JoinAttribution, invite?: InviteJoin) {
   const client = useQueryClient();
   const [attempts] = useState(() => new RsvpAttempts<RsvpView>(newId, () => readOwnRsvp(activity.id)));
 

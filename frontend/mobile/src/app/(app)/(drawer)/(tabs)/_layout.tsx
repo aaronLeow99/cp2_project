@@ -4,7 +4,7 @@
 // Notifications is labelled "Alerts" so it fits; its accessible name stays "Notifications".
 import { BlurTargetView } from "expo-blur";
 import { Tabs } from "expo-router/js-tabs";
-import { createRef, useState, type RefObject } from "react";
+import { createRef, useState, type ReactNode, type RefObject } from "react";
 import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -12,16 +12,29 @@ import { useTheme } from "../../../../l0-foundations";
 import { BellIcon, ChatIcon, CompassIcon, HouseIcon, PlusIcon } from "../../../../l0-foundations/coolicons";
 import { GlassBar } from "../../../../l2-compositions";
 import { useUnreadChats } from "../../../../l4-features/chat/use-chats";
+import { useUnreadNotifications } from "../../../../l4-features/notifications/use-notifications";
 import { AppBar } from "../../../../l5-shell/AppBar";
 import { useAppTranslation } from "../../../../lib/i18n";
 
 const BAR = 64;
+
+/** A tab's icon with a teal dot when something in it is unread; the tab's name says it in words. */
+function WithDot({ on, children }: { on: boolean; children: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View>
+      {children}
+      {on && <View style={{ position: "absolute", top: -1, right: -3, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.teal }} />}
+    </View>
+  );
+}
 
 export default function TabLayout() {
   const { t } = useAppTranslation();
   const { colors, fonts } = useTheme();
   const insets = useSafeAreaInsets();
   const unreadChats = useUnreadChats();
+  const unread = useUnreadNotifications();
   // One blur target per page: the bar blurs the page that is showing.
   const [targets] = useState(() => new Map<string, RefObject<View | null>>());
   const target = (route: string) => {
@@ -77,8 +90,12 @@ export default function TabLayout() {
         name="notifications"
         options={{
           title: t("app:tabs.notifications"),
-          tabBarAccessibilityLabel: t("nav:notifications"),
-          tabBarIcon: ({ color }) => <BellIcon color={color} />,
+          tabBarAccessibilityLabel: unread > 0 ? `${t("nav:notifications")}, ${t("notifications:bell", { count: unread })}` : t("nav:notifications"),
+          tabBarIcon: ({ color }) => (
+            <WithDot on={unread > 0}>
+              <BellIcon color={color} />
+            </WithDot>
+          ),
         }}
       />
       <Tabs.Screen
@@ -87,10 +104,9 @@ export default function TabLayout() {
           title: t("nav:chat"),
           tabBarAccessibilityLabel: unreadChats ? `${t("nav:chat")}, ${t("chat:nav.newMessages")}` : undefined,
           tabBarIcon: ({ color }) => (
-            <View>
+            <WithDot on={unreadChats}>
               <ChatIcon color={color} />
-              {unreadChats && <View style={{ position: "absolute", top: -1, right: -3, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.teal }} />}
-            </View>
+            </WithDot>
           ),
         }}
       />
