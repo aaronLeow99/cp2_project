@@ -664,6 +664,7 @@ def test_the_email_setting_is_served_and_changed_through_the_settings_api(setup:
         "email_notifications": False,
         "extra_reminder_offsets": [],
         "profile_visibility": "everyone",
+        "browse_region_id": None,
     }
     other = setup.client.get(url, headers=setup.headers(setup.host)).json()
     assert other["email_notifications"] is True

@@ -69,6 +69,9 @@ class Settings(BaseModel):
     email_notifications: bool = True
     extra_reminder_offsets: list[ReminderOffset] = Field(default_factory=list)
     profile_visibility: ProfileVisibility = ProfileVisibility.EVERYONE
+    browse_region_id: UUID | None = Field(
+        default=None, description="Private browse region for Home and Explore. Null means Malaysia."
+    )
 
 
 class SettingsPatch(BaseModel):
@@ -80,6 +83,7 @@ class SettingsPatch(BaseModel):
     email_notifications: bool | None = None
     extra_reminder_offsets: ReminderOffsets | None = None
     profile_visibility: ProfileVisibility | None = None
+    browse_region_id: UUID | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:

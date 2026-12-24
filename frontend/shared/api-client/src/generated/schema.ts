@@ -22,6 +22,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activities/home-sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home Category Sections
+         * @description Upcoming public activities grouped by category in the viewer's saved region.
+         */
+        get: operations["home_category_sections_api_v1_activities_home_sections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/activities/{activity_id}": {
         parameters: {
             query?: never;
@@ -359,6 +379,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tags */
+        get: operations["list_tags_api_v1_activity_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -495,7 +532,7 @@ export interface paths {
         put?: never;
         /**
          * Reset Password
-         * @description Use a reset link once; every refresh session of the account is revoked.
+         * @description Use a reset link once. Every session of the account is revoked.
          *
          *     422 when the link is invalid, expired or already used.
          */
@@ -697,7 +734,7 @@ export interface paths {
         };
         /**
          * Recommendations
-         * @description For You: at most 10 cards. Every call is recorded as a recommendation request (ADR 0014).
+         * @description For You: at most 10 cards. Browse mode uses interests and the saved browse region.
          */
         get: operations["recommendations_api_v1_recommendations_get"];
         put?: never;
@@ -1092,6 +1129,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/venues/{venue_id}/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Replace Venue Address */
+        patch: operations["replace_venue_address_api_v1_venues__venue_id__address_patch"];
+        trace?: never;
+    };
     "/api/v1/ws-tickets": {
         parameters: {
             query?: never;
@@ -1221,6 +1275,8 @@ export interface components {
             level: "all_levels" | "beginner" | "intermediate" | "advanced";
             /** Max Players */
             max_players: number;
+            /** Meeting Point */
+            meeting_point?: string | null;
             /** Min Players */
             min_players: number;
             /** Payment Note */
@@ -1230,6 +1286,8 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+            /** Tags */
+            tags?: string[];
             /** Title */
             title: string;
             venue?: components["schemas"]["VenueInput"] | null;
@@ -1253,6 +1311,8 @@ export interface components {
             items: components["schemas"]["ActivityView"][];
             /** Next Cursor */
             next_cursor: string | null;
+            /** Total Count */
+            total_count?: number | null;
         };
         /** ActivityPatch */
         ActivityPatch: {
@@ -1270,10 +1330,16 @@ export interface components {
             level?: ("all_levels" | "beginner" | "intermediate" | "advanced") | null;
             /** Max Players */
             max_players?: number | null;
+            /** Meeting Point */
+            meeting_point?: string | null;
             /** Min Players */
             min_players?: number | null;
+            /** Payment Note */
+            payment_note?: string | null;
             /** Starts At */
             starts_at?: string | null;
+            /** Tags */
+            tags?: string[] | null;
             /** Title */
             title?: string | null;
             /** Venue Id */
@@ -1285,6 +1351,11 @@ export interface components {
             /** Waitlist Capacity */
             waitlist_capacity?: number | null;
         };
+        /**
+         * ActivitySort
+         * @enum {string}
+         */
+        ActivitySort: "soonest" | "fee_asc" | "fee_desc" | "seats_desc";
         /**
          * ActivityStatus
          * @enum {string}
@@ -1341,6 +1412,8 @@ export interface components {
             level: "all_levels" | "beginner" | "intermediate" | "advanced";
             /** Max Players */
             max_players: number;
+            /** Meeting Point */
+            meeting_point?: string | null;
             /** Min Players */
             min_players: number;
             /**
@@ -1365,6 +1438,8 @@ export interface components {
              */
             starts_at: string;
             status: components["schemas"]["ActivityStatus"];
+            /** Tags */
+            tags?: string[];
             /** Title */
             title: string;
             venue: components["schemas"]["VenueView"];
@@ -1790,6 +1865,21 @@ export interface components {
             items: components["schemas"]["HistoryItem"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** HomeCategorySection */
+        HomeCategorySection: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Items */
+            items: components["schemas"]["ActivityView"][];
+        };
+        /** HomeCategorySections */
+        HomeCategorySections: {
+            /** Sections */
+            sections: components["schemas"]["HomeCategorySection"][];
         };
         /** HomePoint */
         HomePoint: {
@@ -2463,6 +2553,11 @@ export interface components {
         /** Settings */
         Settings: {
             /**
+             * Browse Region Id
+             * @description Private browse region for Home and Explore. Null means Malaysia.
+             */
+            browse_region_id?: string | null;
+            /**
              * Email Notifications
              * @default true
              */
@@ -2479,6 +2574,8 @@ export interface components {
          * @description Only the fields sent change. A first write stores `en` unless it sends a locale.
          */
         SettingsPatch: {
+            /** Browse Region Id */
+            browse_region_id?: string | null;
             /** Email Notifications */
             email_notifications?: boolean | null;
             /** Extra Reminder Offsets */
@@ -2540,11 +2637,33 @@ export interface components {
             /** Rate */
             rate: number;
         };
+        /** TagLabels */
+        TagLabels: {
+            /** En */
+            en: string;
+            /** Ms */
+            ms: string;
+            /** Zh-Cn */
+            "zh-CN": string;
+        };
+        /** TagView */
+        TagView: {
+            /** Categories */
+            categories: string[];
+            /** Code */
+            code: string;
+            labels: components["schemas"]["TagLabels"];
+        };
         /**
          * Theme
          * @enum {string}
          */
         Theme: "system" | "light" | "dark";
+        /**
+         * TimeOfDay
+         * @enum {string}
+         */
+        TimeOfDay: "morning" | "afternoon" | "evening";
         /** TokenPair */
         TokenPair: {
             /** Access Token */
@@ -2582,6 +2701,43 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VenueAddressPatch */
+        VenueAddressPatch: {
+            /** Address */
+            address: string;
+            /**
+             * Confirm
+             * @description Map the affected activity IDs from the preview to their versions
+             */
+            confirm?: {
+                [key: string]: number;
+            } | null;
+        };
+        /** VenueAddressResult */
+        VenueAddressResult: {
+            /** Affected Activities */
+            affected_activities: components["schemas"]["VenueAffectedActivity"][];
+            /** Requires Confirmation */
+            requires_confirmation: boolean;
+            venue: components["schemas"]["VenueSuggestion"];
+        };
+        /** VenueAffectedActivity */
+        VenueAffectedActivity: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+        };
         /** VenueCreate */
         VenueCreate: {
             /** Address */
@@ -2591,6 +2747,30 @@ export interface components {
              * Format: uuid
              */
             area_id: string;
+            /** Name */
+            name: string;
+        };
+        /** VenueCreated */
+        VenueCreated: {
+            /** Address */
+            address: string;
+            /**
+             * Address Conflict
+             * @default false
+             */
+            address_conflict: boolean;
+            /**
+             * Area Id
+             * Format: uuid
+             */
+            area_id: string;
+            /** Existing Address */
+            existing_address?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Name */
             name: string;
         };
@@ -2743,6 +2923,15 @@ export interface operations {
                 category_id?: string | null;
                 area_id?: string | null;
                 price?: components["schemas"]["PriceFilter"] | null;
+                /** @description Use the viewer's saved browse region. */
+                browse?: boolean;
+                level?: ("all_levels" | "beginner" | "intermediate" | "advanced") | null;
+                weekend?: boolean;
+                time_of_day?: components["schemas"]["TimeOfDay"] | null;
+                min_fee_minor_units?: number | null;
+                max_fee_minor_units?: number | null;
+                min_seats_left?: number | null;
+                sort?: components["schemas"]["ActivitySort"];
                 q?: string | null;
                 from_at?: string | null;
                 until_at?: string | null;
@@ -2850,6 +3039,73 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    home_category_sections_api_v1_activities_home_sections_get: {
+        parameters: {
+            query?: {
+                per_category?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeCategorySections"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5111,6 +5367,26 @@ export interface operations {
             };
         };
     };
+    list_tags_api_v1_activity_tags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagView"][];
+                };
+            };
+        };
+    };
     bootstrap_csrf_api_v1_auth_csrf_get: {
         parameters: {
             query?: never;
@@ -6093,7 +6369,9 @@ export interface operations {
     };
     recommendations_api_v1_recommendations_get: {
         parameters: {
-            query?: never;
+            query?: {
+                browse?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6207,7 +6485,10 @@ export interface operations {
     };
     list_regions_api_v1_regions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include states and federal territories with no seeded areas. */
+                include_empty?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6221,6 +6502,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegionList"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
         };
@@ -7661,8 +7951,9 @@ export interface operations {
     };
     list_venues_api_v1_venues_get: {
         parameters: {
-            query: {
-                area_id: string;
+            query?: {
+                area_id?: string | null;
+                q?: string | null;
                 /** @description Only venues created by the caller */
                 owned_only?: boolean;
             };
@@ -7722,7 +8013,9 @@ export interface operations {
     create_venue_api_v1_venues_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -7738,7 +8031,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VenueSuggestion"];
+                    "application/json": components["schemas"]["VenueCreated"];
                 };
             };
             /** @description Unauthorized */
@@ -7768,6 +8061,104 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    replace_venue_address_api_v1_venues__venue_id__address_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueAddressPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueAddressResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
             /** @description Service Unavailable */
             503: {
                 headers: {
@@ -7786,7 +8177,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -7808,6 +8203,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

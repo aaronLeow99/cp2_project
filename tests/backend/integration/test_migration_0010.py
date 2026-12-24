@@ -75,4 +75,6 @@ def test_0010_backfills_areas_renames_duplicates_and_round_trips(
 
     command.upgrade(config, "head")
     conn.commit()
-    assert conn.execute(text("SELECT count(*) FROM regions")).scalar_one() == 39
+    assert (
+        conn.execute(text("SELECT count(*) FROM regions WHERE level = 'area'")).scalar_one() == 36
+    )

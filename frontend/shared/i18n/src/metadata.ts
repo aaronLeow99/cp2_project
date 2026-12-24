@@ -28,6 +28,7 @@ export const namespaces = [
   "notifications",
   "calendar",
   "profile",
+  "app",
 ] as const;
 
 export type Namespace = (typeof namespaces)[number];

@@ -1,5 +1,6 @@
 // The saved UI language and theme for this session (A1.01). Filled from
-// GET /api/v1/users/me/settings after sign-in, cleared on sign-out.
+// GET /api/v1/users/me/settings after sign-in, cleared on sign-out. The phone keeps a copy for the
+// next start (lib/preferences-file.ts).
 import type { Locale } from "@gatherx/i18n/metadata";
 import { create } from "zustand";
 

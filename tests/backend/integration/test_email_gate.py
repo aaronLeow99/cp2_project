@@ -33,7 +33,7 @@ ORIGIN = "https://gatherx.test"
 ACTIVITIES = "/api/v1/activities"
 PROFILE = "/api/v1/users/me"
 SPORTS = "6a1f6a4b-f2aa-4712-8d23-d405e03c7266"
-START = datetime(2042, 5, 3, 10, tzinfo=UTC)
+START = datetime.now(UTC) + timedelta(days=48)
 
 
 @dataclass(frozen=True)

@@ -1,14 +1,29 @@
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from hashlib import sha256
+from typing import cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, Float, Select, case, func, literal, select, tuple_
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    Float,
+    Integer,
+    Select,
+    case,
+    func,
+    literal,
+    or_,
+    select,
+    tuple_,
+)
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import ColumnElement
 
+from gatherx.modules.activities import tags
 from gatherx.modules.activities.models import (
     Activity,
     ActivityInvite,
@@ -16,7 +31,7 @@ from gatherx.modules.activities.models import (
     Category,
     Venue,
 )
-from gatherx.modules.activities.schemas import ActivitySearch, PriceFilter
+from gatherx.modules.activities.schemas import ActivitySearch, ActivitySort, PriceFilter, TimeOfDay
 
 type ActivityRecord = tuple[
     Activity, Venue, float | None, float | None, str | None, str | None, bool, bool, bool
@@ -33,9 +48,52 @@ class ActivityAccess:
     removed_rsvps: Select[tuple[UUID]] | None = None
 
 
-type ActivityCursor = tuple[datetime, UUID]
+@dataclass(frozen=True)
+class RecommendationScope:
+    """The §11.1 eligibility inputs; the selects come from `rsvp`, which owns its tables."""
+
+    viewer_id: UUID
+    categories: Sequence[UUID]
+    areas: Sequence[UUID] | None
+    joined: Select[tuple[UUID]]
+    busy: Select[tuple[Range[datetime]]]
+    counts: Select[tuple[UUID, int, int]]
+
+
+@dataclass(frozen=True)
+class ActivityCursor:
+    starts_at: datetime
+    activity_id: UUID
+    score: int | None = None
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    records: list[ActivityRecord]
+    next_score: int | None
+    total_count: int | None
+
+
+_TIME_OF_DAY = {
+    TimeOfDay.MORNING: (0, 12),
+    TimeOfDay.AFTERNOON: (12, 18),
+    TimeOfDay.EVENING: (18, 24),
+}
 
 _VENUE_NAME_INDEX = "uq_venues_creator_area_name"
+
+
+def find_active_venue(session: Session, creator: UUID, area_id: UUID, name: str) -> Venue | None:
+    return session.scalar(
+        select(Venue)
+        .where(
+            Venue.created_by == creator,
+            Venue.area_id == area_id,
+            func.lower(Venue.name) == func.lower(name),
+            Venue.superseded_at.is_(None),
+        )
+        .with_for_update(read=True)
+    )
 
 
 def add_venue(
@@ -52,13 +110,10 @@ def add_venue(
     except IntegrityError as error:
         if _VENUE_NAME_INDEX not in str(error.orig):
             raise
-        return session.scalars(
-            select(Venue.id).where(
-                Venue.created_by == creator,
-                Venue.area_id == area_id,
-                func.lower(Venue.name) == func.lower(name),
-            )
-        ).one()
+        active = find_active_venue(session, creator, area_id, name)
+        if active is None:
+            raise
+        return active.id
     return venue.id
 
 
@@ -66,7 +121,51 @@ def readable_venues(user_id: UUID, member_activities: Select[tuple[UUID]]) -> Se
     used = select(Activity.venue_id).where(
         (Activity.organiser_id == user_id) | Activity.id.in_(member_activities)
     )
-    return select(Venue).where((Venue.created_by == user_id) | Venue.id.in_(used))
+    return select(Venue).where(
+        Venue.superseded_at.is_(None),
+        (Venue.created_by == user_id) | Venue.id.in_(used),
+    )
+
+
+def lock_venue_owner(session: Session, venue_id: UUID, creator: UUID) -> Venue | None:
+    return session.scalar(
+        select(Venue).where(Venue.id == venue_id, Venue.created_by == creator).with_for_update()
+    )
+
+
+def lock_venue_moves(
+    session: Session, venue_id: UUID, creator: UUID, now: datetime
+) -> list[Activity]:
+    return list(
+        session.scalars(
+            select(Activity)
+            .where(
+                Activity.venue_id == venue_id,
+                Activity.organiser_id == creator,
+                Activity.status.in_(("draft", "published")),
+                func.lower(Activity.time_range) > now,
+            )
+            .order_by(Activity.id)
+            .with_for_update()
+        )
+    )
+
+
+def search_venues(
+    session: Session, visible: Select[tuple[Venue]], area_id: UUID | None, query: str | None
+) -> list[Venue]:
+    if area_id is not None:
+        visible = visible.where(Venue.area_id == area_id)
+    if query:
+        pattern = f"%{_escape_like(query)}%"
+        visible = visible.where(
+            Venue.name.ilike(pattern, escape="\\") | Venue.address.ilike(pattern, escape="\\")
+        )
+    return list(session.scalars(visible.order_by(Venue.name, Venue.id)))
+
+
+def category_code(session: Session, category_id: UUID) -> str | None:
+    return session.scalar(select(Category.code).where(Category.id == category_id))
 
 
 def list_categories(session: Session) -> list[Category]:
@@ -250,40 +349,118 @@ def read_activities(
 
 
 def opened_for_recommendations(
-    session: Session, user_id: UUID, pins: Sequence[UUID], areas: Sequence[UUID], now: datetime
+    session: Session,
+    user_id: UUID,
+    categories: Sequence[UUID],
+    areas: Sequence[UUID] | None,
+    now: datetime,
 ) -> list[UUID]:
     """Only activities made public after initial publication affect snapshot reuse."""
-    return list(
-        session.scalars(
-            select(Activity.id)
-            .join(Venue, Activity.venue_id == Venue.id)
-            .where(
-                Activity.opened_to_public,
-                Activity.status == "published",
-                Activity.visibility == "public",
-                func.lower(Activity.time_range) > now,
-                Activity.organiser_id != user_id,
-                Activity.category_id.in_(pins),
-                Venue.area_id.in_(areas),
-            )
-            .order_by(Activity.id)
+    query = (
+        select(Activity.id)
+        .join(Venue, Activity.venue_id == Venue.id)
+        .where(
+            Activity.opened_to_public,
+            Activity.status == "published",
+            Activity.visibility == "public",
+            func.lower(Activity.time_range) > now,
+            Activity.organiser_id != user_id,
+            Activity.category_id.in_(categories),
+        )
+    )
+    if areas is not None:
+        query = query.where(Venue.area_id.in_(areas))
+    return list(session.scalars(query.order_by(Activity.id)))
+
+
+def _recommendation_inventory(
+    scope: RecommendationScope, now: datetime
+) -> Select[tuple[Activity, Venue]]:
+    query = (
+        select(Activity, Venue)
+        .join(Venue, Activity.venue_id == Venue.id)
+        .where(
+            Activity.status == "published",
+            Activity.visibility == "public",
+            func.lower(Activity.time_range) > now,
+            Activity.category_id.in_(scope.categories),
+        )
+    )
+    if scope.areas is not None:
+        query = query.where(Venue.area_id.in_(scope.areas))
+    return query
+
+
+def _eligible_recommendations(
+    scope: RecommendationScope, now: datetime
+) -> Select[tuple[Activity, Venue]]:
+    busy = scope.busy.subquery()
+    overlap = select(1).where(Activity.time_range.overlaps(busy.c.time_range)).exists()
+    seats = scope.counts.subquery()
+    return (
+        _recommendation_inventory(scope, now)
+        .outerjoin(seats, seats.c.activity_id == Activity.id)
+        .where(
+            Activity.organiser_id != scope.viewer_id,
+            Activity.id.not_in(scope.joined),
+            ~overlap,
+            or_(
+                func.coalesce(seats.c.occupied, 0) < Activity.max_players,
+                func.coalesce(seats.c.waiting, 0) < Activity.waitlist_capacity,
+            ),
         )
     )
 
 
+def recommendation_excluded_counts(
+    session: Session, scope: RecommendationScope, now: datetime
+) -> tuple[int, int]:
+    host = Activity.organiser_id == scope.viewer_id
+    row = session.execute(
+        _recommendation_inventory(scope, now).with_only_columns(
+            func.count().filter(host),
+            func.count().filter(~host, Activity.id.in_(scope.joined)),
+            maintain_column_froms=True,
+        )
+    ).one()
+    return int(row[0]), int(row[1])
+
+
 def recommendation_candidates(
-    session: Session, category_ids: Sequence[UUID], area_ids: Sequence[UUID], after: datetime
-) -> list[ActivityRecord]:
-    """Published activities starting after `after` in these categories and areas."""
-    start = func.lower(Activity.time_range)
-    query = _activity_view().where(
-        Activity.status == "published",
-        Activity.visibility == "public",
-        start > after,
-        Activity.category_id.in_(category_ids),
-        Venue.area_id.in_(area_ids),
+    session: Session, scope: RecommendationScope, now: datetime, limit: int, origin: str | None
+) -> list[tuple[Activity, Venue, int, float | None]]:
+    """The soonest `limit` eligible activities, as in the RQ1 replay, each with the total eligible
+    before the cap and the distance from `origin` in km. A venue without a point counts as its
+    area's centre, which is the origin: Home candidates are in the home area."""
+    distance = (
+        func.coalesce(func.ST_Distance(Venue.location, func.ST_GeogFromText(origin)), 0.0) / 1_000
+        if origin is not None
+        else literal(None).cast(Float())  # an untyped NULL comes back as text
     )
-    return list(session.execute(query.order_by(start, Activity.id)).tuples())
+    query = (
+        _eligible_recommendations(scope, now)
+        .add_columns(func.count().over(), distance)
+        .order_by(func.lower(Activity.time_range), Activity.id)
+        .limit(limit)
+    )
+    return [
+        (activity, venue, int(count), float(km) if km is not None else None)
+        for activity, venue, count, km in session.execute(query).tuples()
+    ]
+
+
+def eligible_recommendation_ids(
+    session: Session, scope: RecommendationScope, now: datetime, ids: Sequence[UUID]
+) -> set[UUID]:
+    """Those of `ids` still eligible now. No row lock: a page view must never block a join."""
+    if not ids:
+        return set()
+    query = (
+        _eligible_recommendations(scope, now)
+        .with_only_columns(Activity.id, maintain_column_froms=True)
+        .where(Activity.id.in_(ids))
+    )
+    return set(session.scalars(query))
 
 
 def lock_active_categories(session: Session, category_ids: Sequence[UUID]) -> int:
@@ -318,15 +495,18 @@ def search_activities(
     filters: ActivitySearch,
     access: ActivityAccess,
     after: ActivityCursor | None,
-    area_ids: list[UUID] | None = None,
-) -> list[ActivityRecord]:
-    start = func.lower(Activity.time_range)
+    area_ids: list[UUID] | None,
+    now: datetime,
+    weekend: tuple[datetime, datetime] | None,
+    seat_counts: Select[tuple[UUID, int]] | None,
+) -> SearchResult:
+    start = func.lower(Activity.time_range, type_=DateTime(timezone=True))
     query = _activity_view(access)
     if not filters.mine:
         query = query.where(
             Activity.status == "published",
             Activity.visibility == "public",
-            start > datetime.now(UTC),
+            start > now,
         )
     else:
         query = query.where(Activity.organiser_id == access.viewer_id)
@@ -334,22 +514,107 @@ def search_activities(
         query = query.where(Activity.category_id == filters.category_id)
     if area_ids is not None:
         query = query.where(Venue.area_id.in_(area_ids))
+    if filters.level is not None:
+        query = query.where(Activity.level == filters.level)
     if filters.price == PriceFilter.FREE:
         query = query.where(Activity.fee_minor_units == 0)
     elif filters.price == PriceFilter.PAID:
         query = query.where(Activity.fee_minor_units > 0)
+    if filters.min_fee_minor_units is not None:
+        query = query.where(Activity.fee_minor_units >= filters.min_fee_minor_units)
+    if filters.max_fee_minor_units is not None:
+        query = query.where(Activity.fee_minor_units <= filters.max_fee_minor_units)
     if filters.q is not None:
-        query = query.where(Activity.title.ilike(f"%{_escape_like(filters.q)}%", escape="\\"))
+        title = Activity.title.ilike(f"%{_escape_like(filters.q)}%", escape="\\")
+        codes = tags.matching_codes(filters.q)
+        query = query.where(or_(title, Activity.tags.overlap(codes)) if codes else title)
     if filters.from_at is not None or filters.until_at is not None:
         query = query.where(Activity.time_range.overlaps(Range(filters.from_at, filters.until_at)))
-    if after is not None:
-        query = query.where(
-            tuple_(start, Activity.id)
-            > tuple_(literal(after[0], DateTime(timezone=True)), literal(after[1]))
-        )
-    return list(
-        session.execute(query.order_by(start, Activity.id).limit(filters.limit + 1)).tuples()
+    if weekend is not None:
+        query = query.where(start >= weekend[0], start < weekend[1])
+    if filters.time_of_day is not None:
+        first, last = _TIME_OF_DAY[filters.time_of_day]
+        hour = func.extract("hour", func.timezone("Asia/Kuala_Lumpur", start))
+        query = query.where(hour >= first, hour < last)
+
+    score: ColumnElement[int] | None = None
+    if filters.sort == ActivitySort.FEE_ASC:
+        score = func.coalesce(Activity.fee_minor_units, 0, type_=Integer())
+    elif filters.sort == ActivitySort.FEE_DESC:
+        score = literal(0) - Activity.fee_minor_units
+    if seat_counts is not None:
+        occupied = seat_counts.subquery()
+        query = query.outerjoin(occupied, Activity.id == occupied.c.activity_id)
+        available = Activity.max_players - func.coalesce(occupied.c.occupied, 0)
+        if filters.min_seats_left is not None:
+            query = query.where(available >= filters.min_seats_left)
+        if filters.sort == ActivitySort.SEATS_DESC:
+            score = -func.greatest(available, 0, type_=Integer())
+
+    total_count = (
+        session.scalar(query.with_only_columns(func.count(), maintain_column_froms=True))
+        if filters.browse
+        else None
     )
+    ordered_by = (start, Activity.id)
+    if after is not None:
+        marker = (literal(after.starts_at, DateTime(timezone=True)), literal(after.activity_id))
+        if score is not None and after.score is not None:
+            query = query.where(tuple_(score, *ordered_by) > tuple_(literal(after.score), *marker))
+        else:
+            query = query.where(tuple_(*ordered_by) > tuple_(*marker))
+    if score is None:
+        rows = session.execute(query.order_by(*ordered_by).limit(filters.limit + 1)).tuples()
+        return SearchResult(list(rows), None, total_count)
+    scored = (
+        session.execute(
+            query.add_columns(score.label("sort_score"))
+            .order_by(score, *ordered_by)
+            .limit(filters.limit + 1)
+        )
+        .tuples()
+        .all()
+    )
+    next_score = int(scored[filters.limit - 1][-1]) if len(scored) > filters.limit else None
+    return SearchResult([cast(ActivityRecord, row[:-1]) for row in scored], next_score, total_count)
+
+
+def home_category_records(
+    session: Session,
+    access: ActivityAccess,
+    area_ids: list[UUID] | None,
+    now: datetime,
+    per_category: int,
+) -> list[ActivityRecord]:
+    start = func.lower(Activity.time_range)
+    eligible = (
+        select(
+            Activity.id,
+            Category.sort_order,
+            Category.code,
+            func.row_number()
+            .over(partition_by=Activity.category_id, order_by=(start, Activity.id))
+            .label("position"),
+        )
+        .join(Category, Activity.category_id == Category.id)
+        .join(Venue, Activity.venue_id == Venue.id)
+        .where(
+            Category.is_active,
+            Activity.status == "published",
+            Activity.visibility == "public",
+            start > now,
+        )
+    )
+    if area_ids is not None:
+        eligible = eligible.where(Venue.area_id.in_(area_ids))
+    lead = eligible.subquery()
+    query = (
+        _activity_view(access)
+        .join(lead, Activity.id == lead.c.id)
+        .where(lead.c.position <= per_category)
+        .order_by(lead.c.sort_order, lead.c.code, lead.c.position)
+    )
+    return list(session.execute(query).tuples())
 
 
 def public_share_fields(

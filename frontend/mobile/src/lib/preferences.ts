@@ -22,3 +22,18 @@ export function resolveScheme(preference: ThemePreference, system: string | null
 export function themePreference(value: unknown): ThemePreference {
   return value === "light" || value === "dark" ? value : "system";
 }
+
+export type SavedPreferences = { locale: Locale | null; theme: ThemePreference };
+
+/** The preferences saved on the phone, or null when the text is not ours; unknown values are ignored. */
+export function parsePreferences(text: string): SavedPreferences | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof data !== "object" || data === null) return null;
+  const { locale, theme } = data as Record<string, unknown>;
+  return { locale: supportedLocales.find((known) => known === locale) ?? null, theme: themePreference(theme) };
+}
