@@ -32,6 +32,12 @@ export type Palette = {
   /** The generated star placeholder. */
   sky: string;
   skyStar: string;
+  /** Attended activities a day on the profile: 0, 1, 2, 3 and 4 or more. */
+  heat0: string;
+  heat1: string;
+  heat2: string;
+  heat3: string;
+  heat4: string;
   /** Behind sheets. */
   scrim: string;
   /** Tints of the glass bars (M2, M3) and of floating layers (M4). */
@@ -68,6 +74,11 @@ export const cssNames: Record<keyof Palette, string> = {
   onLevel: "--on-level",
   sky: "--sky",
   skyStar: "--sky-star",
+  heat0: "--heat-0",
+  heat1: "--heat-1",
+  heat2: "--heat-2",
+  heat3: "--heat-3",
+  heat4: "--heat-4",
   scrim: "--overlay",
   glass: "--glass-bg",
   glassStrong: "--glass-bg-strong",
@@ -101,6 +112,11 @@ export const palettes: Record<ColorScheme, Palette> = {
     onLevel: "#171100",
     sky: "#f1f1ee",
     skyStar: "#3a3936",
+    heat0: "#d6d6d6",
+    heat1: "#949494",
+    heat2: "#6b6b6b",
+    heat3: "#404040",
+    heat4: "#0b0b0c",
     scrim: "rgb(0 0 0 / 0.4)",
     glass: "rgb(255 255 255 / 0.72)",
     glassStrong: "rgb(255 255 255 / 0.92)",
@@ -132,6 +148,11 @@ export const palettes: Record<ColorScheme, Palette> = {
     onLevel: "#171100",
     sky: "#050505",
     skyStar: "#f4f3ee",
+    heat0: "#363636",
+    heat1: "#6e6e6e",
+    heat2: "#999999",
+    heat3: "#c8c8c8",
+    heat4: "#f5f3ee",
     scrim: "rgb(0 0 0 / 0.6)",
     glass: "rgb(13 13 14 / 0.72)",
     glassStrong: "rgb(13 13 14 / 0.92)",

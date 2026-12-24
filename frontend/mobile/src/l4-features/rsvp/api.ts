@@ -30,8 +30,8 @@ async function change<T>(operation: (auth: Auth) => Promise<Result<T>>, notFound
 }
 
 /** The user's RSVPs, newest first, one page at a time. */
-export async function listRsvps(cursor?: string, signal?: AbortSignal): Promise<Schemas["PersonalRsvpPage"]> {
-  const { data } = await authorized((auth) => api.GET("/api/v1/users/me/rsvps", { params: { query: { cursor } }, ...auth }), signal);
+export async function listRsvps(cursor?: string, signal?: AbortSignal, limit?: number): Promise<Schemas["PersonalRsvpPage"]> {
+  const { data } = await authorized((auth) => api.GET("/api/v1/users/me/rsvps", { params: { query: { cursor, limit } }, ...auth }), signal);
   if (!data) throw new AppError("errors:rsvp.failed");
   return data;
 }

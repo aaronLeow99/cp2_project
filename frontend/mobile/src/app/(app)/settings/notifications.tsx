@@ -5,12 +5,12 @@ import Mail from "lucide-react-native/icons/mail";
 import { View } from "react-native";
 
 import { useTheme } from "../../../l0-foundations";
-import { AppText, Button, Card, Skeleton } from "../../../l1-controls";
-import { ErrorState, Notice, Screen, SwitchRow } from "../../../l2-compositions";
+import { AppText, Button, Card } from "../../../l1-controls";
+import { Notice, SwitchRow } from "../../../l2-compositions";
 import { useMe } from "../../../l4-features/auth/use-me";
 import { disablePush, enablePush, pushIsEnabled } from "../../../l4-features/notifications/registration";
 import { ReminderChoices } from "../../../l4-features/rsvp/ReminderChoices";
-import { useSaveSettings, useSettings } from "../../../l4-features/settings/use-settings";
+import { SettingsPage } from "../../../l4-features/settings/SettingsPage";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 
@@ -47,23 +47,24 @@ function PushButton() {
 
 export default function NotificationSettingsScreen() {
   const { t } = useAppTranslation();
-  const { radius, space } = useTheme();
-  const settings = useSettings();
-  const save = useSaveSettings();
+  const { space } = useTheme();
   return (
-    <Screen>
-      <AppText variant="muted">{t("settings:notifications.intro")}</AppText>
-      {settings.isPending && [0, 1].map((key) => <Skeleton key={key} style={{ height: 96, borderRadius: radius.lg }} />)}
-      {settings.isError && !settings.data && (
-        <ErrorState message={t("errors:settings.loadFailed")} retryLabel={t("common:retry")} busy={settings.isFetching} onRetry={() => void settings.refetch()} />
-      )}
-      {settings.data && (
+    <SettingsPage
+      intro={t("settings:notifications.intro")}
+      footer={
+        <>
+          <PushButton />
+          <Notice message={t("settings:notifications.always")} />
+        </>
+      }
+    >
+      {(settings, save) => (
         <>
           <SwitchRow
             icon={Mail}
             title={t("settings:notifications.emailLabel")}
             hint={t("settings:notifications.emailHint")}
-            on={settings.data.email_notifications}
+            on={settings.email_notifications}
             busy={save.isPending}
             onChange={(email_notifications) => save.save({ email_notifications })}
           />
@@ -72,7 +73,7 @@ export default function NotificationSettingsScreen() {
             <AppText variant="muted">{t("notifications:reminders.defaultHint")}</AppText>
             <View style={{ paddingTop: space.xs }}>
               <ReminderChoices
-                selected={settings.data.extra_reminder_offsets ?? []}
+                selected={settings.extra_reminder_offsets ?? []}
                 disabled={save.isPending}
                 onChange={(extra_reminder_offsets) => save.save({ extra_reminder_offsets })}
               />
@@ -80,9 +81,6 @@ export default function NotificationSettingsScreen() {
           </Card>
         </>
       )}
-      <Notice tone="error" message={save.isError ? t("errors:settings.saveFailed") : ""} />
-      <PushButton />
-      <Notice message={t("settings:notifications.always")} />
-    </Screen>
+    </SettingsPage>
   );
 }

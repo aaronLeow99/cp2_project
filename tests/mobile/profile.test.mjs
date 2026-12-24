@@ -1,0 +1,62 @@
+// The profile (A1.07): the numbers behind the charts, and the rules of the pictures.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { dataUri, imageProblem, isMediaPath, uploadError } from "../../frontend/mobile/src/l4-features/profile/images.ts";
+import { attendanceDays, heatSlot, radarPoint, radarScale } from "../../frontend/mobile/src/l4-features/profile/stats.ts";
+
+test("the heatmap is 20 weeks up to today in Malaysia; days without a record are 0", () => {
+  // 17:00 UTC is already the next day in Malaysia.
+  const days = attendanceDays([{ date: "2027-01-09", count: 2 }, { date: "2020-01-01", count: 9 }], new Date("2027-01-08T17:00:00Z"));
+  assert.equal(days.length, 140);
+  assert.deepEqual(days.at(-1), { day: "2027-01-09", count: 2 });
+  assert.equal(days.reduce((sum, { count }) => sum + count, 0), 2);
+});
+
+test("days stand in columns of a week, Monday first", () => {
+  assert.deepEqual(heatSlot("2027-01-04", 0), { column: 0, row: 0 });
+  assert.deepEqual(heatSlot("2027-01-04", 7), { column: 1, row: 0 });
+  assert.deepEqual(heatSlot("2027-01-10", 0), { column: 0, row: 6 });
+  assert.deepEqual(heatSlot("2027-01-10", 1), { column: 1, row: 0 });
+});
+
+test("the radar starts at the top, and one visit stays small", () => {
+  const top = radarPoint(0, 4, 1);
+  assert.ok(Math.abs(top.x) < 1e-9 && top.y === -1);
+  assert.equal(radarScale([1, 0]), 5);
+  assert.equal(radarScale([12, 0]), 12);
+});
+
+const file = (head, size = 64) => {
+  const bytes = new Uint8Array(size);
+  bytes.set(head);
+  return bytes;
+};
+const JPEG = [0xff, 0xd8, 0xff];
+
+test("a picture is checked by its content and size before it is sent", () => {
+  assert.equal(imageProblem("avatar", file(JPEG)), null);
+  assert.equal(imageProblem("avatar", file([137, 80, 78, 71, 13, 10, 26, 10])), null);
+  assert.equal(imageProblem("avatar", file([..."RIFF0000WEBP"].map((c) => c.charCodeAt(0)))), null);
+  assert.equal(imageProblem("avatar", file([..."GIF89a"].map((c) => c.charCodeAt(0)))), "settings:images.unsupported");
+  assert.equal(imageProblem("avatar", file(JPEG, 1024 ** 2 + 1)), "settings:images.tooLarge");
+  assert.equal(imageProblem("banner", file(JPEG, 1024 ** 2 + 1)), null);
+  assert.equal(imageProblem("banner", file(JPEG, 2 * 1024 ** 2 + 1)), "settings:images.tooLarge");
+});
+
+test("a refused upload says why", () => {
+  assert.deepEqual([413, 415, 503].map(uploadError), ["settings:images.tooLarge", "settings:images.unsupported", "settings:images.saveFailed"]);
+});
+
+test("the user's token goes only to the API's own picture path", () => {
+  assert.ok(isMediaPath("/media/avatar/0b8f6f0e-1f7a-4c1c-9d56-0d8f5f8a2a11.webp"));
+  for (const path of ["https://evil.example/media/avatar/0b.webp", "//evil.example/x.webp", "@evil.example/media/avatar/0b.webp", "/media/avatar/../../x.webp"])
+    assert.ok(!isMediaPath(path));
+});
+
+test("a large picture becomes text without losing a byte", () => {
+  const bytes = Uint8Array.from({ length: 100_000 }, (_, index) => index % 251);
+  const uri = dataUri(bytes);
+  assert.ok(uri.startsWith("data:image/webp;base64,"));
+  assert.deepEqual(new Uint8Array(Buffer.from(uri.split(",")[1], "base64")), bytes);
+});

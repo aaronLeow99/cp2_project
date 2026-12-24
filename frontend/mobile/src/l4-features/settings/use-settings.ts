@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useLocale } from "../../lib/i18n";
 import { meKey, settingsKey } from "../../lib/query";
+import { profileKey } from "../profile/api";
 import { fetchSettings, saveSettings } from "./api";
 import { withLocale, type Settings, type SettingsPatch } from "./patch";
 
@@ -27,8 +28,10 @@ export function useSaveSettings() {
     onError: (_error, _patch, context) => {
       if (context?.previous && context.owner === account()) client.setQueryData(settingsKey, context.previous);
     },
-    onSuccess: (saved, _patch, context) => {
-      if (context.owner === account()) client.setQueryData(settingsKey, saved);
+    onSuccess: (saved, patch, context) => {
+      if (context.owner !== account()) return;
+      client.setQueryData(settingsKey, saved);
+      if (patch.profile_visibility) void client.invalidateQueries({ queryKey: profileKey });
     },
   });
   const save = (patch: SettingsPatch) => mutation.mutate(withLocale(patch, client.getQueryData<Settings>(settingsKey), locale));

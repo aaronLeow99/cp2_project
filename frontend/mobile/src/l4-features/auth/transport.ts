@@ -8,12 +8,13 @@ function stored(pair: TokenPair): StoredSession {
   return { accessToken: pair.access_token, refreshToken: pair.refresh_token };
 }
 
-export async function request<T>(send: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
+/** `limit` is how long an answer may take, in ms; only an upload needs more than the usual 8 s. */
+export async function request<T>(send: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal, limit = 8000): Promise<T> {
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (signal?.aborted) abort();
   signal?.addEventListener("abort", abort, { once: true });
-  const timeout = setTimeout(abort, 8000);
+  const timeout = setTimeout(abort, limit);
   try {
     return await send(controller.signal);
   } catch (error) {

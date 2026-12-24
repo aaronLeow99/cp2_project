@@ -1,3 +1,4 @@
+import Check from "lucide-react-native/icons/check";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import type { LucideIcon } from "lucide-react-native";
 import { createElement, type ReactNode } from "react";
@@ -6,6 +7,41 @@ import { Switch, View } from "react-native";
 import { useTheme } from "../l0-foundations";
 import { AppText } from "../l1-controls/AppText";
 import { PressableScale } from "../l1-controls/PressableScale";
+
+type OptionProps = {
+  title: string;
+  hint?: string;
+  selected: boolean;
+  /** Another choice is being saved: presses do nothing. */
+  busy?: boolean;
+  /** Decorative: an icon, or a small picture of the choice. */
+  leading?: ReactNode;
+  onPress: () => void;
+};
+
+/** One choice of a group where exactly one is picked; the picked one has a tick and a stronger edge. */
+export function OptionRow({ title, hint, selected, busy = false, leading, onPress }: OptionProps) {
+  const { colors, fonts, radius } = useTheme();
+  const style = useRowStyle();
+  return (
+    <PressableScale
+      radius={radius.lg}
+      accessibilityRole="radio"
+      accessibilityLabel={title}
+      accessibilityHint={hint}
+      accessibilityState={{ checked: selected, busy }}
+      onPress={busy || selected ? undefined : onPress}
+      style={[style, selected && { borderColor: colors.primary, backgroundColor: colors.surfaceMuted }]}
+    >
+      {leading}
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText style={{ fontFamily: fonts.semibold }}>{title}</AppText>
+        {hint !== undefined && <AppText variant="muted">{hint}</AppText>}
+      </View>
+      {selected && <Check size={20} strokeWidth={1.75} color={colors.text} />}
+    </PressableScale>
+  );
+}
 
 type Words = { icon: LucideIcon; title: string; hint: string };
 

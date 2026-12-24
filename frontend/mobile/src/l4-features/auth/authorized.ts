@@ -9,8 +9,8 @@ export type Auth = { headers: { Authorization: string }; credentials: "omit"; si
 
 export const api = createApiClient(apiUrl);
 
-export function authorized<T>(operation: (auth: Auth) => Promise<Result<T>>, signal?: AbortSignal): Promise<Result<T>> {
+export function authorized<T>(operation: (auth: Auth) => Promise<Result<T>>, signal?: AbortSignal, limit?: number): Promise<Result<T>> {
   return mobileSession.withAccessToken((token) =>
-    request((active) => operation({ headers: { Authorization: `Bearer ${token}` }, credentials: "omit", signal: active }), signal),
+    request((active) => operation({ headers: { Authorization: `Bearer ${token}` }, credentials: "omit", signal: active }), signal, limit),
   );
 }

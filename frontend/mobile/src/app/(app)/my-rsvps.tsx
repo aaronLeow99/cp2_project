@@ -1,4 +1,4 @@
-// The user's RSVPs with their status, until the calendar and history arrive (A1.07). Each row opens
+// The user's RSVPs with their status; Home's "See all". Each row opens
 // the activity, where the place can be changed.
 import { formatDateTime } from "@gatherx/i18n/time";
 import { useInfiniteQuery } from "@tanstack/react-query";

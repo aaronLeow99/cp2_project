@@ -1,6 +1,5 @@
 // The account drawer (LAYOUT, Android part): who is signed in, then Profile, History, Calendar and
-// Settings, and Sign out at the bottom. Only Settings has content yet; the others open a "Coming
-// soon" page until their tasks land.
+// Settings, and Sign out at the bottom.
 import { router } from "expo-router";
 import type { DrawerContentComponentProps } from "expo-router/drawer";
 import LogOut from "lucide-react-native/icons/log-out";

@@ -45,16 +45,18 @@ export const createRequests: CreateRequests = {
   newKey: newId,
 };
 
+export async function listVenues(areaId: string, signal?: AbortSignal): Promise<Venue[]> {
+  const { data } = await authorized((auth) => api.GET("/api/v1/venues", { params: { query: { area_id: areaId } }, ...auth }), signal);
+  if (!data) throw new AppError("activity:create.venuesFailed");
+  return data;
+}
+
 /** The user's venues in an area, suggested while they type. */
 export function useVenues(areaId: string) {
   return useQuery({
     queryKey: [...venuesKey, areaId],
     enabled: areaId !== "",
     staleTime: 60_000,
-    queryFn: async ({ signal }) => {
-      const { data } = await authorized((auth) => api.GET("/api/v1/venues", { params: { query: { area_id: areaId } }, ...auth }), signal);
-      if (!data) throw new AppError("activity:create.venuesFailed");
-      return data;
-    },
+    queryFn: ({ signal }) => listVenues(areaId, signal),
   });
 }

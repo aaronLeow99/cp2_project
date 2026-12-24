@@ -16,6 +16,8 @@ import { headerOptions } from "../../l5-shell/navigation-theme";
 import { Button, Loading } from "../../l1-controls";
 import { Notice, Screen } from "../../l2-compositions";
 
+const SETTINGS = ["account", "appearance", "privacy", "language", "notifications"] as const;
+
 export default function SignedInLayout() {
   const { t } = useAppTranslation();
   const theme = useTheme();
@@ -66,8 +68,12 @@ export default function SignedInLayout() {
           <Stack.Screen name="edit/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="my-rsvps" options={{ title: t("activity:rsvp.mine") }} />
           <Stack.Screen name="settings/index" options={{ title: t("nav:settings") }} />
-          <Stack.Screen name="settings/notifications" options={{ title: t("settings:sections.notifications") }} />
-          <Stack.Screen name="profile" options={{ title: t("nav:profile") }} />
+          {SETTINGS.map((section) => (
+            <Stack.Screen key={section} name={`settings/${section}`} options={{ title: t(`settings:sections.${section}`) }} />
+          ))}
+          <Stack.Screen name="profile/index" options={{ title: t("nav:profile") }} />
+          <Stack.Screen name="profile/edit" options={{ title: t("profile:edit.title") }} />
+          <Stack.Screen name="u/[username]" options={{ title: t("nav:profile") }} />
           <Stack.Screen name="history" options={{ title: t("nav:history") }} />
           <Stack.Screen name="calendar" options={{ title: t("nav:calendar") }} />
         </Stack.Protected>
