@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../app/providers";
 import { sessionKeys } from "../features/auth/api";
 import { initI18n } from "../lib/i18n";
@@ -149,6 +149,9 @@ const areaChip = () => screen.getByRole("button", { name: /^Area: / });
 const CSRF = "fixture-csrf";
 
 describe("ExploreRoute", () => {
+  // Loaded on demand: compiled here first, so a full parallel run does not spend findBy's 1 s on it.
+  beforeAll(() => import("../features/activities/components/PinsDialog"));
+
   beforeEach(() => {
     document.cookie = `__Host-gatherx-csrf=${CSRF}; Path=/; Secure`;
   });
