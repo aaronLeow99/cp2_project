@@ -18,6 +18,8 @@ export type BrowseState = {
   setPrice: (price: Price | null) => void;
   /** Clears the day, price and area, as the web's "Clear filters" (the category stays). */
   clear: () => void;
+  /** Back to the defaults, category included: the next user starts fresh. */
+  reset: () => void;
 };
 
 function createBrowseStore() {
@@ -31,6 +33,7 @@ function createBrowseStore() {
     setWhen: (when) => set({ when }),
     setPrice: (price) => set({ price }),
     clear: () => set({ when: "any", price: null, area: null }),
+    reset: () => set({ cat: null, when: "any", price: null, area: null }),
   }));
 }
 

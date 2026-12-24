@@ -7,11 +7,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { View } from "react-native";
 import { Controller, useController, useForm, useWatch } from "react-hook-form";
 
+import { clearSignedInState } from "../../l4-features/auth/clear-signed-in";
 import { mobileSession } from "../../l4-features/auth/session";
 import { onboardingApi, useCategories, useRegions } from "../../l4-features/onboarding/mobile";
 import { AppError, errorKey, type TranslationKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
-import { clearSignedInState, meKey } from "../../lib/query";
+import { meKey } from "../../lib/query";
 import { MAX_INTERESTS, onboardingSchema, type OnboardingValues } from "../../lib/schemas";
 import { useTheme } from "../../l0-foundations";
 import { AppText, Button, Loading, Row } from "../../l1-controls";

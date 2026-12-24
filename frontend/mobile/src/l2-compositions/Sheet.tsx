@@ -8,6 +8,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { easing, gestureSpring, motion, useTheme } from "../l0-foundations";
 import { AppText } from "../l1-controls/AppText";
 import { Button } from "../l1-controls/Button";
+import { dragCloses, goesBackUp } from "./sheet-drag";
 
 type Props = {
   visible: boolean;
@@ -18,10 +19,6 @@ type Props = {
   /** Actions kept in view while the content scrolls, such as Save. */
   footer?: ReactNode;
 };
-
-/** Dragged further than this share of its height, or faster than this (dp/s), a sheet closes. */
-const CLOSE_SHARE = 0.4;
-const CLOSE_SPEED = 800;
 
 /**
  * The one overlay of the app (ui-spec 6.1): a sheet that rises from the bottom, with a title, a handle
@@ -50,6 +47,8 @@ function SheetBody({ visible, title, onClose, closeLabel, children, footer, onGo
   const away = useSharedValue(1);
   const drag = useSharedValue(0);
   const height = useSharedValue(window.height);
+  /** Counts the drags that asked to close. */
+  const [asked, setAsked] = useState(0);
 
   useEffect(() => {
     // Opened again before it had left: a drag that closed it must not leave it lowered.
@@ -65,14 +64,25 @@ function SheetBody({ visible, title, onClose, closeLabel, children, footer, onGo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
+  // The owner of the sheet may refuse, such as while it saves: then the sheet goes back up.
+  useEffect(() => {
+    if (goesBackUp(asked, visible)) drag.set(withSpring(0, gestureSpring));
+    // Only a drag that asked to close is answered here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
+  const askToClose = () => {
+    onClose();
+    setAsked((count) => count + 1);
+  };
+
   const pan = Gesture.Pan()
     .activeOffsetY(8)
     .failOffsetX([-24, 24])
     .onUpdate(({ translationY }) => {
       drag.set(Math.max(0, translationY));
     })
-    .onEnd(({ translationY, velocityY }) => {
-      if (translationY > height.get() * CLOSE_SHARE || velocityY > CLOSE_SPEED) scheduleOnRN(onClose);
+    .onFinalize(({ translationY, velocityY }, finished) => {
+      if (finished && dragCloses(translationY, velocityY, height.get())) scheduleOnRN(askToClose);
       else drag.set(withSpring(0, { ...gestureSpring, velocity: velocityY }));
     });
 

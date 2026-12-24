@@ -47,6 +47,9 @@ export function Joined({ username }: { username: string }) {
     },
   });
 
+  /** By id: a refetch replaces the row's object while it is being looked up. */
+  const isAgain = (item: HistoryItem) => again.variables?.activity_id === item.activity_id;
+
   return (
     <View style={{ gap: space.lg }}>
       <View accessibilityRole="radiogroup" accessibilityLabel={t("history:outcomeFilter")} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
@@ -69,11 +72,11 @@ export function Joined({ username }: { username: string }) {
                   <Button
                     variant="outline"
                     label={t("history:joinAgain")}
-                    disabled={regions.isPending || (again.isPending && again.variables !== item)}
-                    pending={again.isPending && again.variables === item}
+                    disabled={regions.isPending || (again.isPending && !isAgain(item))}
+                    pending={again.isPending && isAgain(item)}
                     onPress={() => again.mutate(item)}
                   />
-                  <Notice tone="error" message={again.isError && again.variables === item ? t("history:joinAgainFailed") : ""} />
+                  <Notice tone="error" message={again.isError && isAgain(item) ? t("history:joinAgainFailed") : ""} />
                 </>
               )
             }

@@ -10,6 +10,9 @@ import { apiUrl, mobileSession } from "../auth/session";
 import { request } from "../auth/transport";
 import { Realtime, type RealtimeListener, type Socket } from "./socket";
 
+/** The login the last ticket was for: a late close must not end a newer one. */
+let login = 0;
+
 async function ticket(): Promise<string | null> {
   const { data } = await mobileSession.withSession(({ accessToken, refreshToken }) =>
     request((signal) =>
@@ -21,12 +24,14 @@ async function ticket(): Promise<string | null> {
       }),
     ),
   );
+  login = mobileSession.version();
   return data?.ticket ?? null;
 }
 
 const realtime = new Realtime({
   ticket,
   open: (value) => new WebSocket(`${apiUrl.replace(/^http/, "ws")}/ws/me?ticket=${encodeURIComponent(value)}`) as unknown as Socket,
+  ended: () => mobileSession.end(login),
 });
 
 AppState.addEventListener("change", (state) => realtime.setForeground(state === "active"));

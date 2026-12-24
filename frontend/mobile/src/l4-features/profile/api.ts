@@ -3,7 +3,7 @@ import type { components } from "@gatherx/api-client";
 import { AppError } from "../../lib/errors";
 import { api, authorized } from "../auth/authorized";
 import { apiUrl } from "../auth/session";
-import { dataUri, isMediaPath, uploadError, type ProfileImage } from "./images";
+import { dataUri, isMediaPath, noPicture, uploadError, type ProfileImage } from "./images";
 
 type Schemas = components["schemas"];
 export type ProfileView = Schemas["ProfileView"];
@@ -47,11 +47,11 @@ export async function readStats(username: string, signal?: AbortSignal): Promise
 /** A profile picture as text for <Image>; null when it is gone or not for this user. */
 export async function readImage(path: string, signal?: AbortSignal): Promise<string | null> {
   if (!isMediaPath(path)) return null;
-  const { data } = await authorized(async (auth) => {
+  const { data, response: answer } = await authorized(async (auth) => {
     const response = await fetch(`${apiUrl.replace(/\/+$/, "")}${path}`, auth);
     return { response, data: response.ok ? new Uint8Array(await response.arrayBuffer()) : undefined };
   }, signal);
-  return data ? dataUri(data) : null;
+  return data ? dataUri(data) : noPicture(answer.status);
 }
 
 export async function saveProfile(body: { display_name: string; bio: string }): Promise<Schemas["Profile"]> {

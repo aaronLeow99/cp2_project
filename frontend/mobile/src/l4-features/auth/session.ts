@@ -46,12 +46,22 @@ function requireSecureApi() {
   }
 }
 
+let onLost: (() => void) | undefined;
+
+/** Calls `listener` when the server no longer accepts this login (INV-30). The app's root listens. */
+export function onSessionLost(listener: () => void): () => void {
+  onLost = listener;
+  return () => {
+    if (onLost === listener) onLost = undefined;
+  };
+}
+
 const session = createMobileSession(storage, {
   async profile(token) { requireSecureApi(); return transport.profile(token); },
   async signIn(data) { requireSecureApi(); return transport.signIn(data); },
   async refresh(token) { requireSecureApi(); return transport.refresh(token); },
   async signOut(token) { requireSecureApi(); await transport.signOut(token); },
-});
+}, () => onLost?.());
 
 export const mobileSession = {
   ...session,

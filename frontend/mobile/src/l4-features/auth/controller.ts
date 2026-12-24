@@ -24,7 +24,7 @@ export type SessionTransport = {
   signOut(refreshToken: string): Promise<void>;
 };
 
-export function createMobileSession(storage: SessionStorage, transport: SessionTransport) {
+export function createMobileSession(storage: SessionStorage, transport: SessionTransport, onLost: () => void = () => undefined) {
   let queue = Promise.resolve();
   let restoreInFlight: Promise<Profile | null> | undefined;
   let sessionVersion = 0;
@@ -33,6 +33,17 @@ export function createMobileSession(storage: SessionStorage, transport: SessionT
     const operation = queue.then(work);
     queue = operation.then(() => undefined, () => undefined);
     return operation;
+  }
+
+  /**
+   * Ends a login the server no longer accepts: the app hears it at once, and the saved tokens go. A
+   * sign-out or a new sign-in since `version` was read has settled it already.
+   */
+  function end(version: number): void {
+    if (version !== sessionVersion) return;
+    sessionVersion++;
+    void serialize(storage.clear).catch(() => undefined);
+    onLost();
   }
 
   async function accept(tokens: StoredSession): Promise<Profile | null> {
@@ -53,16 +64,20 @@ export function createMobileSession(storage: SessionStorage, transport: SessionT
   function restore(): Promise<Profile | null> {
     if (!restoreInFlight) {
       restoreInFlight = serialize(async () => {
+        const version = sessionVersion;
         const saved = await storage.read();
         if (!saved) return null;
         const profile = await transport.profile(saved.accessToken);
+        // Ended while the server was asked: nobody is signed in any more.
+        if (sessionVersion !== version) return null;
         if (profile) return profile;
         const refreshed = await transport.refresh(saved.refreshToken);
         if (!refreshed) {
           await storage.clear();
           return null;
         }
-        return accept(refreshed);
+        const accepted = await accept(refreshed);
+        return sessionVersion === version ? accepted : null;
       }).finally(() => { restoreInFlight = undefined; });
     }
     return restoreInFlight;
@@ -100,16 +115,20 @@ export function createMobileSession(storage: SessionStorage, transport: SessionT
     const { saved, version } = await serialize(async () => ({
       saved: await storage.read(), version: sessionVersion,
     }));
-    if (!saved) throw new SessionRequired();
+    const required = () => {
+      end(version);
+      return new SessionRequired();
+    };
+    if (!saved) throw required();
     let result = await send(saved);
     if (sessionVersion !== version) throw new SessionRequired();
     if (result.response.status !== 401) return result;
 
-    if (!await restore()) throw new SessionRequired();
+    if (!await restore()) throw required();
     const current = await serialize(storage.read);
-    if (!current || sessionVersion !== version) throw new SessionRequired();
+    if (!current || sessionVersion !== version) throw required();
     if (current.accessToken !== saved.accessToken) result = await send(current);
-    if (sessionVersion !== version || result.response.status === 401) throw new SessionRequired();
+    if (sessionVersion !== version || result.response.status === 401) throw required();
     return result;
   }
 
@@ -117,5 +136,8 @@ export function createMobileSession(storage: SessionStorage, transport: SessionT
     return withSession(({ accessToken }) => send(accessToken));
   }
 
-  return { restore, signIn, signOut, withSession, withAccessToken };
+  /** Changes with every sign-in, sign-out and lost login. */
+  const version = () => sessionVersion;
+
+  return { restore, signIn, signOut, withSession, withAccessToken, version, end };
 }

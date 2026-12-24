@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { dataUri, imageProblem, isMediaPath, uploadError } from "../../frontend/mobile/src/l4-features/profile/images.ts";
+import { dataUri, imageProblem, isMediaPath, uploadError, noPicture, retryPicture } from "../../frontend/mobile/src/l4-features/profile/images.ts";
 import { attendanceDays, heatSlot, radarPoint, radarScale } from "../../frontend/mobile/src/l4-features/profile/stats.ts";
 
 test("the heatmap is 20 weeks up to today in Malaysia; days without a record are 0", () => {
@@ -59,4 +59,11 @@ test("a large picture becomes text without losing a byte", () => {
   const uri = dataUri(bytes);
   assert.ok(uri.startsWith("data:image/webp;base64,"));
   assert.deepEqual(new Uint8Array(Buffer.from(uri.split(",")[1], "base64")), bytes);
+});
+
+test("a picture that is gone stays empty; a server error is a failure to try again", () => {
+  assert.equal(noPicture(404), null);
+  assert.equal(noPicture(403), null);
+  for (const status of [429, 500, 503]) assert.throws(() => noPicture(status), { key: "profile:loadFailed" });
+  assert.deepEqual([0, 1, 2].map(retryPicture), [true, true, false]);
 });

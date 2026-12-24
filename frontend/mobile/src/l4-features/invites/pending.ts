@@ -45,6 +45,11 @@ export function rememberRedeemed(entry: PendingInvite, account: string): void {
   if (saved?.nonce === entry.nonce && !saved.account) pending = { ...saved, account };
 }
 
+/** On leaving the signed-in app. `keepUnused` leaves one that no account has redeemed. */
+export function forgetInvite(keepUnused: boolean): void {
+  if (!keepUnused || pending?.account) pending = undefined;
+}
+
 /** Ends one invitation. A newer one, opened since for another activity, stays. */
 export function clearInvite(entry: PendingInvite): void {
   if (read()?.nonce === entry.nonce) pending = undefined;

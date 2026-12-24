@@ -5,6 +5,8 @@ import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { Appearance, StatusBar, View } from "react-native";
 
+import { clearSignedInState } from "../l4-features/auth/clear-signed-in";
+import { onSessionLost } from "../l4-features/auth/session";
 import { watchConnection } from "../l4-features/connection/watch";
 import { applyLocale, deviceLanguages, useAppTranslation } from "../lib/i18n";
 import { chooseLocale } from "../lib/preferences";
@@ -31,6 +33,7 @@ export default function RootLayout() {
 
   useEffect(() => followAppState(), []);
   useEffect(() => watchConnection(client), [client]);
+  useEffect(() => onSessionLost(() => clearSignedInState(client, "login lost")), [client]);
 
   // Android's own parts (navigation bar buttons, keyboard, text menus) follow the chosen theme too.
   const preference = usePreferences((state) => state.theme);

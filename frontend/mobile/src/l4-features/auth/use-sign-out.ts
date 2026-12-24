@@ -2,9 +2,9 @@
 // (A1.01). A partly failed revoke still signs out here and says so.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { clearSignedInState } from "../../lib/query";
 import { useNotice } from "../../lib/notice-store";
 import { disablePush } from "../notifications/registration";
+import { clearSignedInState } from "./clear-signed-in";
 import { mobileSession } from "./session";
 import { useMe } from "./use-me";
 

@@ -1,8 +1,11 @@
 // The signed-in app's one socket, /ws/me (docs/api/websocket.md), after the web's
 // features/realtime/socket.ts: a new single-use ticket for every connection, a ping every 20 s with
 // an 8 s answer deadline, and reconnects with backoff and jitter. An event only says that something
-// changed; screens read it again through REST, and after every connection too ("resumed").
+// changed; screens read it again through REST, and after every connection too ("resumed"). When the
+// server says that the login has ended, it stops for good (INV-30).
 // No React Native APIs, so tests/mobile/realtime.test.mjs can run it with a fake socket.
+
+import { SessionRequired } from "../../lib/errors";
 
 const KINDS = [
   "activity.updated",
@@ -25,7 +28,7 @@ export type Socket = {
   onopen: (() => void) | null;
   onmessage: ((event: { data?: unknown }) => void) | null;
   onerror: (() => void) | null;
-  onclose: (() => void) | null;
+  onclose: ((event?: { code?: number }) => void) | null;
   send(data: string): void;
   close(): void;
 };
@@ -34,12 +37,16 @@ export type RealtimeOptions = {
   /** A new single-use ticket, or null when none can be had now (offline, or the server refused). */
   ticket: () => Promise<string | null>;
   open: (ticket: string) => Socket;
+  /** The server closed the socket because the login behind it has ended. */
+  ended: () => void;
 };
 
 const PING_MS = 20_000;
 const PONG_MS = 8_000;
 const MAX_DELAY_MS = 30_000;
 const SEEN = 256;
+/** Sent only after a successful handshake: the login was revoked or has run out. */
+const LOGIN_ENDED = 1008;
 
 /** One server event as an update, or null when it is not one this app knows. */
 function readUpdate(text: string): { id: string; update: RealtimeUpdate } | "pong" | null {
@@ -148,8 +155,9 @@ export class Realtime {
     let ticket: string | null = null;
     try {
       ticket = await this.options.ticket();
-    } catch {
-      // No ticket now; the next attempt asks again.
+    } catch (cause) {
+      // The session itself reports a lost login. Anything else: the next attempt asks again.
+      if (cause instanceof SessionRequired) return;
     }
     if (run !== this.run) return;
     if (ticket === null) return this.later(run);
@@ -187,6 +195,10 @@ export class Realtime {
       this.emit(event.update);
     };
     socket.onerror = lost;
-    socket.onclose = lost;
+    socket.onclose = (event) => {
+      if (!current() || event?.code !== LOGIN_ENDED) return lost();
+      this.drop();
+      this.options.ended();
+    };
   }
 }

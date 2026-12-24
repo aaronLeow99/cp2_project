@@ -1,5 +1,5 @@
 // Rules of profile pictures (A1.07). No React Native APIs, so tests/mobile/profile.test.mjs can load it.
-import type { TranslationKey } from "../../lib/errors";
+import { AppError, type TranslationKey } from "../../lib/errors";
 
 export type ProfileImage = "avatar" | "banner";
 
@@ -34,6 +34,18 @@ export function uploadError(status: number): TranslationKey {
 
 /** Only the API's own picture path is asked for with the user's token. */
 export const isMediaPath = (path: string): boolean => /^\/media\/(?:avatar|banner)\/[0-9a-f-]+\.webp$/i.test(path);
+
+/**
+ * What an answer without a picture means: null when it is gone or not for this user, which stays so.
+ * Anything else, such as a 5xx, is a failure to try again.
+ */
+export function noPicture(status: number): null {
+  if (status === 403 || status === 404) return null;
+  throw new AppError("profile:loadFailed");
+}
+
+/** Two new tries; after that the next visit to the page asks again. */
+export const retryPicture = (failures: number): boolean => failures < 2;
 
 const CHUNK = 0x8000;
 

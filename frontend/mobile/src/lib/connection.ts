@@ -14,6 +14,8 @@ export class Connection {
   private isLost = false;
   private tries = 0;
   private checking: Promise<void> | null = null;
+  /** Counts answers, so a check that began before the last one cannot report a loss after it. */
+  private answers = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   /** Starts watching. `probe` resolves when the server gave any answer and rejects when it did not. */
@@ -42,6 +44,8 @@ export class Connection {
 
   /** A request got an answer, whatever it said. */
   answered(): void {
+    this.answers++;
+    this.checking = null;
     if (!this.isLost) return;
     clearTimeout(this.timer);
     this.set(false);
@@ -55,10 +59,12 @@ export class Connection {
 
   /** Checks the server now; also what Retry does. */
   check(): Promise<void> {
-    this.checking ??= this.run().finally(() => {
-      this.checking = null;
+    if (this.checking) return this.checking;
+    const checking: Promise<void> = this.run().finally(() => {
+      if (this.checking === checking) this.checking = null;
     });
-    return this.checking;
+    this.checking = checking;
+    return checking;
   }
 
   /** Android stops the timers of a backgrounded app, so nothing is checked there. */
@@ -76,10 +82,11 @@ export class Connection {
     const probe = this.probe;
     if (!probe) return;
     clearTimeout(this.timer);
+    const { answers } = this;
     try {
       await probe();
     } catch {
-      if (this.probe !== probe) return;
+      if (this.probe !== probe || this.answers !== answers) return;
       this.set(true);
       if (!this.foreground) return;
       this.timer = setTimeout(() => void this.check(), WAITS_MS[Math.min(this.tries++, WAITS_MS.length - 1)]);

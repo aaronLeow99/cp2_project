@@ -9,6 +9,7 @@ const profile = { display_name: "Mobile Test" };
 function fixture(handlers = {}) {
   let saved = expired;
   let device = "test-device";
+  let losses = 0;
   const revoked = [];
   const storage = {
     async read() { return saved; },
@@ -24,7 +25,8 @@ function fixture(handlers = {}) {
     ...handlers.transport,
   };
   return {
-    session: createMobileSession(storage, transport),
+    session: createMobileSession(storage, transport, () => losses++),
+    lost: () => losses,
     state: () => ({ saved, device, revoked }),
   };
 }
@@ -130,4 +132,53 @@ test("a socket ticket request gets both tokens, and the new pair after a 401", a
     return { response: { status: tokens.accessToken === replacement.accessToken ? 201 : 401 } };
   });
   assert.deepEqual(seen, [expired, replacement]);
+});
+
+test("a login the server refuses is reported once, and its tokens are gone", async () => {
+  const { session, state, lost } = fixture({ transport: { async refresh() { return null; } } });
+  const refused = async () => ({ response: new Response(null, { status: 401 }) });
+  const results = await Promise.allSettled([session.withAccessToken(refused), session.withSession(refused)]);
+  assert.deepEqual(results.map(({ reason }) => reason.name), ["SessionRequired", "SessionRequired"]);
+  assert.equal(lost(), 1);
+  await session.restore();
+  assert.equal(state().saved, null);
+});
+
+test("a 401 that new tokens do not cure ends the login too", async () => {
+  const { session, state, lost } = fixture();
+  await assert.rejects(session.withAccessToken(async () => ({ response: new Response(null, { status: 401 }) })), { name: "SessionRequired" });
+  assert.equal(lost(), 1);
+  await session.restore();
+  assert.equal(state().saved, null);
+});
+
+test("no connection does not end the login", async () => {
+  const { session, state, lost } = fixture({ transport: { async profile() { throw new Error("offline"); } } });
+  await assert.rejects(session.withAccessToken(async () => ({ response: new Response(null, { status: 401 }) })), /offline/);
+  assert.equal(lost(), 0);
+  assert.deepEqual(state().saved, expired);
+});
+
+test("a login that ended while it was being checked is not signed in again", async () => {
+  let answer;
+  const { session, state, lost } = fixture({ transport: { profile: () => new Promise((resolve) => { answer = resolve; }) } });
+  const checking = session.restore();
+  await new Promise((resolve) => setImmediate(resolve));
+  session.end(session.version());
+  answer(profile);
+  assert.equal(await checking, null);
+  assert.equal(await session.restore(), null);
+  assert.equal(state().saved, null);
+  assert.equal(lost(), 1);
+});
+
+test("news of an older login leaves a newer one alone", async () => {
+  const { session, state, lost } = fixture();
+  const old = session.version();
+  await session.signOut();
+  await session.signIn({ identifier: "a", password: "b" });
+  session.end(old);
+  await session.restore();
+  assert.equal(lost(), 0);
+  assert.deepEqual(state().saved, replacement);
 });

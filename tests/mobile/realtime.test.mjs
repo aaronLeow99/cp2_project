@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 
+import { SessionRequired } from "../../frontend/mobile/src/lib/errors.ts";
 import { Realtime } from "../../frontend/mobile/src/l4-features/realtime/socket.ts";
 
 const settle = async () => {
@@ -13,7 +14,9 @@ const event = (id, over = {}) =>
 function setup(tickets = () => "ticket") {
   const sockets = [];
   let asked = 0;
+  let ends = 0;
   const realtime = new Realtime({
+    ended: () => ends++,
     ticket: async () => tickets(++asked),
     open: (ticket) => {
       const socket = { ticket, sent: [], closed: false, onopen: null, onmessage: null, onerror: null, onclose: null };
@@ -27,7 +30,7 @@ function setup(tickets = () => "ticket") {
   });
   const events = [];
   const stop = realtime.subscribe((update) => events.push(update));
-  return { realtime, sockets, events, stop, asked: () => asked };
+  return { realtime, sockets, events, stop, asked: () => asked, ended: () => ends };
 }
 
 beforeEach(() => {
@@ -158,4 +161,39 @@ test("retry now does nothing while connected or stopped", async () => {
   realtime.retryNow();
   await settle();
   assert.equal(asked(), 1);
+});
+
+test("a socket closed because the login ended is not opened again, and says so once", async () => {
+  const { sockets, ended, asked } = setup();
+  await settle();
+  sockets[0].onopen();
+  sockets[0].onclose({ code: 1008 });
+  sockets[0].onclose({ code: 1008 });
+  mock.timers.tick(120_000);
+  await settle();
+  assert.equal(ended(), 1);
+  assert.equal(asked(), 1);
+});
+
+test("other closes, and an old socket's 1008, only reconnect", async () => {
+  const { sockets, ended } = setup();
+  await settle();
+  sockets[0].onopen();
+  sockets[0].onclose({ code: 1013 });
+  sockets[0].onclose({ code: 1008 });
+  mock.timers.tick(1_000);
+  await settle();
+  assert.equal(sockets.length, 2);
+  assert.equal(ended(), 0);
+});
+
+test("a ticket refused because the login is gone is not asked for again", async () => {
+  const { sockets, asked } = setup(() => {
+    throw new SessionRequired();
+  });
+  await settle();
+  mock.timers.tick(120_000);
+  await settle();
+  assert.equal(asked(), 1);
+  assert.equal(sockets.length, 0);
 });

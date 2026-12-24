@@ -97,11 +97,18 @@ function Plain({ children }: { children: ReactNode }) {
   );
 }
 
+type Params = { id: string; source?: string; impressionId?: string };
+
 export default function ActivityScreen() {
-  const params = useLocalSearchParams<{ id: string; source?: string; impressionId?: string }>();
+  const params = useLocalSearchParams<Params>();
+  const account = useMe().data?.id;
+  // Another activity or another account starts the screen again, with its own invitation.
+  return <ActivityPage key={`${params.id} ${account ?? ""}`} params={params} account={account} />;
+}
+
+function ActivityPage({ params, account }: { params: Params; account: string | undefined }) {
   const { t } = useAppTranslation();
   const { radius, space } = useTheme();
-  const account = useMe().data?.id;
   // An invitation opened for this activity: its preview shows until the viewer joins or it runs out.
   const [entry, setEntry] = useState(() => currentInvite(params.id, account));
   const preview = useInvitePreview(entry);

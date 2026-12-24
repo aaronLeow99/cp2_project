@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { SessionRequired } from "../../lib/errors";
 import type { Activity } from "../../lib/models";
 import { meKey } from "../../lib/query";
 import { viewerOf } from "../../lib/viewer";
@@ -8,7 +9,7 @@ import type { Profile } from "../onboarding/api";
 import { activitiesById, allBookings, hostedActivities } from "../personal/api";
 import { mayReach } from "../personal/reach";
 import { changeImage, profileKey, readHistory, readImage, readProfile, readStats, saveHomeArea, saveProfile, type ProfileView } from "./api";
-import type { ProfileImage } from "./images";
+import { retryPicture, type ProfileImage } from "./images";
 
 const keys = {
   header: (username: string) => [...profileKey, username, "header"] as const,
@@ -48,6 +49,7 @@ export function useProfileImage(path: string | null | undefined) {
     enabled: Boolean(path),
     queryFn: ({ signal }) => readImage(path as string, signal),
     staleTime: Infinity,
+    retry: (failures, cause) => !(cause instanceof SessionRequired) && retryPicture(failures),
   }).data;
 }
 

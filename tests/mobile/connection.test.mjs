@@ -108,3 +108,41 @@ test("only the message that is no longer true is withdrawn", () => {
   assert.deepEqual(useToasts.getState().items.map(({ message }) => message), ["Could not save"]);
   useToasts.getState().clear();
 });
+
+/** A connection whose checks are answered by hand, in the order they began. */
+function byHand() {
+  const checks = [];
+  const manual = new Connection();
+  manual.start(() => new Promise((resolve, reject) => checks.push({ resolve, reject })));
+  return { manual, checks };
+}
+
+test("a check that began before an answer cannot report a loss after it", async () => {
+  const { manual, checks } = byHand();
+  manual.failed();
+  manual.answered();
+  checks[0].reject(new Error("late"));
+  await settle();
+  assert.equal(manual.lost(), false);
+  mock.timers.tick(60_000);
+  await settle();
+  assert.equal(checks.length, 1);
+});
+
+test("nor can a repeated one once the connection is back, and a new loss is still noticed", async () => {
+  const { manual, checks } = byHand();
+  manual.failed();
+  checks[0].reject(new Error("offline"));
+  await settle();
+  assert.equal(manual.lost(), true);
+  mock.timers.tick(3_000);
+  manual.answered();
+  manual.failed();
+  checks[1].reject(new Error("late"));
+  await settle();
+  assert.equal(manual.lost(), false);
+  assert.equal(checks.length, 3);
+  checks[2].reject(new Error("offline"));
+  await settle();
+  assert.equal(manual.lost(), true);
+});
