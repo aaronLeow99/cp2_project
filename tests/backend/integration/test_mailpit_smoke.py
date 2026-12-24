@@ -103,7 +103,7 @@ def test_signup_verify_create_and_recovery_through_mailpit(
 
         login = client.post(f"{AUTH}/login", json={"email": address, "password": password})
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-        start = datetime(2043, 1, 4, 10, tzinfo=UTC)
+        start = datetime.now(UTC) + timedelta(days=58)
         draft = {
             "category_id": "6a1f6a4b-f2aa-4712-8d23-d405e03c7266",
             "title": "Smoke futsal",

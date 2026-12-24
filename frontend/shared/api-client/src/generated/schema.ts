@@ -359,6 +359,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tags */
+        get: operations["list_tags_api_v1_activity_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -1092,6 +1109,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/venues/{venue_id}/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Replace Venue Address */
+        patch: operations["replace_venue_address_api_v1_venues__venue_id__address_patch"];
+        trace?: never;
+    };
     "/api/v1/ws-tickets": {
         parameters: {
             query?: never;
@@ -1221,6 +1255,8 @@ export interface components {
             level: "all_levels" | "beginner" | "intermediate" | "advanced";
             /** Max Players */
             max_players: number;
+            /** Meeting Point */
+            meeting_point?: string | null;
             /** Min Players */
             min_players: number;
             /** Payment Note */
@@ -1230,6 +1266,8 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+            /** Tags */
+            tags?: string[];
             /** Title */
             title: string;
             venue?: components["schemas"]["VenueInput"] | null;
@@ -1270,10 +1308,16 @@ export interface components {
             level?: ("all_levels" | "beginner" | "intermediate" | "advanced") | null;
             /** Max Players */
             max_players?: number | null;
+            /** Meeting Point */
+            meeting_point?: string | null;
             /** Min Players */
             min_players?: number | null;
+            /** Payment Note */
+            payment_note?: string | null;
             /** Starts At */
             starts_at?: string | null;
+            /** Tags */
+            tags?: string[] | null;
             /** Title */
             title?: string | null;
             /** Venue Id */
@@ -1341,6 +1385,8 @@ export interface components {
             level: "all_levels" | "beginner" | "intermediate" | "advanced";
             /** Max Players */
             max_players: number;
+            /** Meeting Point */
+            meeting_point?: string | null;
             /** Min Players */
             min_players: number;
             /**
@@ -1365,6 +1411,8 @@ export interface components {
              */
             starts_at: string;
             status: components["schemas"]["ActivityStatus"];
+            /** Tags */
+            tags?: string[];
             /** Title */
             title: string;
             venue: components["schemas"]["VenueView"];
@@ -2540,6 +2588,23 @@ export interface components {
             /** Rate */
             rate: number;
         };
+        /** TagLabels */
+        TagLabels: {
+            /** En */
+            en: string;
+            /** Ms */
+            ms: string;
+            /** Zh-Cn */
+            "zh-CN": string;
+        };
+        /** TagView */
+        TagView: {
+            /** Categories */
+            categories: string[];
+            /** Code */
+            code: string;
+            labels: components["schemas"]["TagLabels"];
+        };
         /**
          * Theme
          * @enum {string}
@@ -2582,6 +2647,43 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VenueAddressPatch */
+        VenueAddressPatch: {
+            /** Address */
+            address: string;
+            /**
+             * Confirm
+             * @description Map the affected activity IDs from the preview to their versions
+             */
+            confirm?: {
+                [key: string]: number;
+            } | null;
+        };
+        /** VenueAddressResult */
+        VenueAddressResult: {
+            /** Affected Activities */
+            affected_activities: components["schemas"]["VenueAffectedActivity"][];
+            /** Requires Confirmation */
+            requires_confirmation: boolean;
+            venue: components["schemas"]["VenueSuggestion"];
+        };
+        /** VenueAffectedActivity */
+        VenueAffectedActivity: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: number;
+        };
         /** VenueCreate */
         VenueCreate: {
             /** Address */
@@ -2591,6 +2693,30 @@ export interface components {
              * Format: uuid
              */
             area_id: string;
+            /** Name */
+            name: string;
+        };
+        /** VenueCreated */
+        VenueCreated: {
+            /** Address */
+            address: string;
+            /**
+             * Address Conflict
+             * @default false
+             */
+            address_conflict: boolean;
+            /**
+             * Area Id
+             * Format: uuid
+             */
+            area_id: string;
+            /** Existing Address */
+            existing_address?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Name */
             name: string;
         };
@@ -2859,6 +2985,15 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5107,6 +5242,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_tags_api_v1_activity_tags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagView"][];
                 };
             };
         };
@@ -7661,8 +7816,9 @@ export interface operations {
     };
     list_venues_api_v1_venues_get: {
         parameters: {
-            query: {
-                area_id: string;
+            query?: {
+                area_id?: string | null;
+                q?: string | null;
                 /** @description Only venues created by the caller */
                 owned_only?: boolean;
             };
@@ -7722,7 +7878,9 @@ export interface operations {
     create_venue_api_v1_venues_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -7738,7 +7896,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VenueSuggestion"];
+                    "application/json": components["schemas"]["VenueCreated"];
                 };
             };
             /** @description Unauthorized */
@@ -7761,6 +7919,104 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    replace_venue_address_api_v1_venues__venue_id__address_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                venue_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueAddressPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueAddressResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

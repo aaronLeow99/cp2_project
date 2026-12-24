@@ -224,7 +224,7 @@ def test_created_activity_gets_a_slug_and_a_taken_slug_is_drawn_again(
     draws = iter([taken, "Fresh0Slug"])
     monkeypatch.setattr(activity_service, "new_public_slug", lambda: next(draws))
     venue = world.venues["my-sgr-petaling-jaya"]
-    start = WINDOW + timedelta(days=20)
+    start = datetime.now(UTC) + timedelta(days=20)
 
     response = world.client.post(
         PATH,
@@ -396,18 +396,32 @@ def _venue(item: dict[str, object]) -> dict[str, object]:
         (None, False),
         ("waitlisted", False),
         ("cancelled", False),
+        ("withdrawn", False),
         ("confirmed", True),
         ("offered", True),
     ],
 )
 def test_inv20_non_member_sees_no_address(world: World, status: str | None, member: bool) -> None:
     activity = world.activity(day=1)
+    with Session(get_engine()) as session, session.begin():
+        session.get_one(Activity, activity.id).meeting_point = "Private door"
     if status is not None:
         world.rsvp(activity, world.viewer_id, status)
+    if status == "withdrawn":
+        with Session(get_engine()) as session, session.begin():
+            booking = session.scalars(select(Rsvp).where(Rsvp.activity_id == activity.id)).one()
+            booking.cancellation_reason = "removed_by_host"
 
     listed = next(item for item in world.search() if item["id"] == str(activity.id))
     detail = _get(world, activity.public_slug)
 
+    assert listed["meeting_point"] is None
+    assert detail["meeting_point"] == ("Private door" if member else None)
+    assert _get(world, activity.public_slug, world.host)["meeting_point"] == "Private door"
+    assert "Private door" not in world.client.get(f"/share/activity/{activity.public_slug}").text
+    calendar = world.client.get(f"{PATH}/{activity.public_slug}/ics", headers=world.host)
+    assert calendar.status_code == 200
+    assert "Private door" not in calendar.text
     for view in (listed, detail):
         venue = _venue(view)
         assert venue["name"] and venue["area_id"]
@@ -456,13 +470,17 @@ def test_inv20_nearby_membership_depends_only_on_area_centroid(world: World, as_
 @pytest.mark.parametrize("expired", [False, True])
 def test_inv20_offer_address_access_without_expiry_worker(world: World, expired: bool) -> None:
     activity = world.activity(day=1)
+    with Session(get_engine()) as session, session.begin():
+        session.get_one(Activity, activity.id).meeting_point = "By the ramp"
     world.rsvp(
         activity,
         world.viewer_id,
         "offered",
         expires=datetime.now(UTC) + timedelta(minutes=-1 if expired else 1),
     )
-    detail = _venue(_get(world, activity.public_slug))
+    activity_detail = _get(world, activity.public_slug)
+    assert activity_detail["meeting_point"] == (None if expired else "By the ramp")
+    detail = _venue(activity_detail)
     listing = _venue(next(item for item in world.search() if item["id"] == str(activity.id)))
     suggestions = world.client.get(
         "/api/v1/venues",
@@ -482,6 +500,7 @@ def test_inv20_offer_address_access_without_expiry_worker(world: World, expired:
             session, world.viewer_id, [activity.id], app.state.activity_rsvp_hooks
         )
         assert (projected.venue.address is None) is expired
+        assert projected.meeting_point is None
 
 
 def test_inv20_host_sees_the_address(world: World) -> None:
