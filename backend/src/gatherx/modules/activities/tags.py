@@ -13,6 +13,7 @@ _CATEGORY_TAGS: dict[str, tuple[_Label, ...]] = {
         ("table-tennis", "Table tennis", "乒乓球", "Ping pong"),
         ("pickleball", "Pickleball", "匹克球", "Pickleball"),
         ("tennis", "Tennis", "网球", "Tenis"),
+        ("swimming", "Swimming", "游泳", "Renang"),
     ),
     "tabletop-games": (
         ("board-games", "Board games", "桌游", "Permainan papan"),
@@ -53,6 +54,7 @@ _CATEGORY_TAGS: dict[str, tuple[_Label, ...]] = {
         ("dance-fitness", "Dance fitness", "健身舞", "Senaman tarian"),
         ("jump-rope", "Jump rope", "跳绳", "Lompat tali"),
         ("stretching", "Stretching", "拉伸", "Regangan"),
+        ("yoga", "Yoga", "瑜伽", "Yoga"),
     ),
     "music-performance": (
         ("karaoke", "Karaoke", "卡拉 OK", "Karaoke"),
@@ -65,8 +67,8 @@ _CATEGORY_TAGS: dict[str, tuple[_Label, ...]] = {
         ("dance-performance", "Dance performance", "舞蹈表演", "Persembahan tarian"),
     ),
     "arts-crafts": (
-        ("drawing", "Drawing", "绘画", "Melukis"),
-        ("painting", "Painting", "上色画", "Mengecat"),
+        ("drawing", "Drawing", "素描", "Melukis"),
+        ("painting", "Painting", "绘画", "Seni catan"),
         ("pottery", "Pottery", "陶艺", "Tembikar"),
         ("knitting", "Knitting", "编织", "Mengait"),
         ("origami", "Origami", "折纸", "Origami"),
@@ -76,7 +78,7 @@ _CATEGORY_TAGS: dict[str, tuple[_Label, ...]] = {
     ),
     "food-drink": (
         ("cooking", "Cooking", "烹饪", "Memasak"),
-        ("baking", "Baking", "烘焙", "Membakar"),
+        ("baking", "Baking", "烘焙", "Membuat kek dan roti"),
         ("coffee", "Coffee", "咖啡", "Kopi"),
         ("tea", "Tea", "茶饮", "Teh"),
         ("food-market", "Food market", "美食市集", "Pasar makanan"),
@@ -169,8 +171,9 @@ def matching_codes(query: str) -> list[str]:
     return [
         tag.code
         for tag in CATALOG
-        if any(
-            term in _normalized(alias)
-            for alias in (tag.code, tag.labels.en, tag.labels.zh_cn, tag.labels.ms)
+        if term in _normalized(tag.labels.zh_cn)
+        or any(
+            f" {term}" in f" {_normalized(alias)}"
+            for alias in (tag.code, tag.labels.en, tag.labels.ms)
         )
     ]

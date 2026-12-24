@@ -214,11 +214,17 @@ def test_owned_venue_list_excludes_the_confirmed_participants_foreign_venue(acto
     suggestions = client.get(path, headers=actors.other, params={**query, "owned_only": "true"})
     assert suggestions.status_code == 200, suggestions.text
     assert suggestions.json() == [owned]
-    for params in ({"q": actors.venue_name}, {"q": "My court"}, {}):
+    for params in ({"q": actors.venue_name}, {**query, "q": actors.venue_name}, {}):
         searched = client.get(path, headers=actors.other, params=params)
         assert searched.status_code == 200
-        assert searched.json() == [owned]
-    assert client.get(path, headers=actors.other, params={"q": "Test court"}).json() == []
+        assert searched.json() == expected
+    assert client.get(path, headers=actors.other, params={"q": "My court"}).json() == [owned]
+    assert client.get(path, headers=actors.other, params={"q": "Test court"}).json() == [foreign]
+    for params in ({"q": actors.venue_name, "owned_only": True}, {"owned_only": True}):
+        assert client.get(path, headers=actors.other, params=params).json() == [owned]
+    assert (
+        client.get(path, headers=actors.participant, params={"q": actors.venue_name}).json() == []
+    )
 
 
 def test_expired_offer_cannot_authorize_venue_writes(actors: Actors) -> None:
@@ -638,7 +644,9 @@ def test_create_gear_is_atomic_and_replayed_with_the_activity(actors: Actors) ->
         {"title": " A "},
         {"title": "A" * 81},
         {"description": "D" * 1001},
-        {"min_players": 1},
+        {"min_players": 0},
+        {"min_players": 101, "max_players": 101},
+        {"min_players": 1, "max_players": 1},
         {"max_players": 101},
         {"waitlist_capacity": 51},
         {"fee_minor_units": 99},
@@ -685,6 +693,27 @@ def test_form_write_checks_time_bounds(
         ).status_code
         == 422
     )
+
+
+def test_form_can_create_and_publish_without_a_minimum_player_count(actors: Actors) -> None:
+    draft = _create(actors, _draft(actors) | {"min_players": 1})
+    assert draft["min_players"] == 1
+    published = _publish(actors, draft)
+    assert published.status_code == 200, published.text
+    assert published.json()["min_players"] == 1
+
+
+@pytest.mark.parametrize(("seconds", "status"), [(885, 200), (839, 422)])
+def test_publish_start_lead_allows_one_minute_of_grace(
+    actors: Actors, seconds: int, status: int
+) -> None:
+    draft = _create(actors, _draft(actors))
+    start = datetime.now(UTC) + timedelta(seconds=seconds)
+    with Session(get_engine()) as session, session.begin():
+        activity = session.get_one(Activity, UUID(str(draft["id"])))
+        activity.time_range = Range(start, start + timedelta(hours=1))
+    result = _publish(actors, draft)
+    assert result.status_code == status, result.text
 
 
 @pytest.mark.parametrize(("field", "size"), [("name", 121), ("address", 301)])
@@ -781,13 +810,40 @@ def test_tags_catalogue_search_and_category_change(actors: Actors) -> None:
     labels = [tag for tag in catalog.json() if tag["code"] == "basketball"]
     assert labels[0]["categories"] == ["sports"]
     assert set(labels[0]["labels"]) == {"en", "zh-CN", "ms"}
-    assert len({tag["code"] for tag in catalog.json()}) == len(catalog.json())
+    by_code = {tag["code"]: tag for tag in catalog.json()}
+    assert len(by_code) == len(catalog.json())
+    assert by_code["swimming"]["labels"] == {"en": "Swimming", "zh-CN": "游泳", "ms": "Renang"}
+    assert by_code["swimming"]["categories"] == ["sports"]
+    assert by_code["yoga"]["labels"] == {"en": "Yoga", "zh-CN": "瑜伽", "ms": "Yoga"}
+    assert by_code["yoga"]["categories"] == ["fitness-wellness"]
+    assert by_code["drawing"]["labels"]["zh-CN"] == "素描"
+    assert by_code["painting"]["labels"]["ms"] == "Seni catan"
+    assert by_code["baking"]["labels"]["ms"] == "Membuat kek dan roti"
     published = _create(actors, _draft(actors) | {"tags": ["basketball", "indoors"]})
     assert _publish(actors, published).status_code == 200
-    for word in ("Basketball", "篮球", "Bola keranjang"):
+    for word in ("Basket", "球", "keran", "Bola keranjang"):
         result = client.get(PATH, headers=actors.other, params={"q": word})
         assert result.status_code == 200, result.text
         assert published["id"] in {item["id"] for item in result.json()["items"]}
+
+    for word in ("asketball", "ranjang"):
+        result = client.get(PATH, headers=actors.other, params={"q": word})
+        assert result.status_code == 200
+        assert published["id"] not in {item["id"] for item in result.json()["items"]}
+    theatre = _create(
+        actors,
+        _draft(actors)
+        | {
+            "category_id": "72d6bda6-575c-4f08-a8ef-800a59dfae6d",
+            "title": "Community showcase",
+            "tags": ["theatre"],
+        },
+    )
+    assert _publish(actors, theatre).status_code == 200
+    for word in ("tea", "eatre"):
+        result = client.get(PATH, headers=actors.other, params={"q": word})
+        assert result.status_code == 200
+        assert theatre["id"] not in {item["id"] for item in result.json()["items"]}
 
     draft = _create(actors, _draft(actors) | {"tags": ["badminton", "indoors"]})
     edited = client.patch(
@@ -934,8 +990,11 @@ def test_venue_replacement_leaves_other_hosts_and_past_activities_on_original(
         "/api/v1/venues", headers=actors.other, params={"area_id": venue["area_id"]}
     ).json()
     assert all(item["id"] != old_id for item in visible)
+    shared = client.get("/api/v1/venues", headers=actors.other, params={"q": "New location"})
+    assert shared.status_code == 200
+    assert {item["id"] for item in shared.json()} == {result["venue"]["id"]}
     assert (
-        client.get("/api/v1/venues", headers=actors.other, params={"q": "New location"}).json()
+        client.get("/api/v1/venues", headers=actors.participant, params={"q": venue["name"]}).json()
         == []
     )
     assert (

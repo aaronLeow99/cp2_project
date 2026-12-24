@@ -710,9 +710,7 @@ def list_venues(
         if area_id is not None and not regions.is_area(session, area_id):
             raise InvalidActivity
         visible = repository.readable_venues(user_id, hooks.venue_member_activities(user_id))
-        # Keep area-only suggestions for existing callers. Searching names and
-        # addresses, or opening the all-area picker, is limited to owned venues.
-        if owned_only or area_id is None or q is not None:
+        if owned_only:
             visible = visible.where(Venue.created_by == user_id)
         rows = repository.search_venues(session, visible, area_id, q.strip() if q else None)
         return [VenueSuggestion.model_validate(row) for row in rows]
@@ -1165,7 +1163,12 @@ def transition_activity(
         ):
             raise InvalidActivityTransition
         if target == ActivityStatus.PUBLISHED:
-            limits.validate_activity(_fields(activity), ActivityFields.model_fields, now)
+            limits.validate_activity(
+                _fields(activity),
+                ActivityFields.model_fields,
+                now,
+                minimum_lead=timedelta(minutes=14),
+            )
             limits.validate_payment_note(activity.payment_note)
             venue = session.get_one(Venue, activity.venue_id)
             limits.validate_venue(venue.name, venue.address)

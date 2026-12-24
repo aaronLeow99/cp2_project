@@ -15,14 +15,20 @@ _START_FIELDS = frozenset({"starts_at", "ends_at"})
 _LIMITS = {
     "title": (2, 80),
     "description": (0, 1000),
-    "min_players": (2, 100),
+    "min_players": (1, 100),
     "max_players": (2, 100),
     "waitlist_capacity": (0, 50),
     "fee_minor_units": (0, 50_000),
 }
 
 
-def validate_activity(fields: ActivityFields, edited: Collection[str], now: datetime) -> None:
+def validate_activity(
+    fields: ActivityFields,
+    edited: Collection[str],
+    now: datetime,
+    *,
+    minimum_lead: timedelta = timedelta(minutes=15),
+) -> None:
     for name, (minimum, maximum) in _LIMITS.items():
         if name not in edited:
             continue
@@ -30,9 +36,9 @@ def validate_activity(fields: ActivityFields, edited: Collection[str], now: date
         size = len(value) if isinstance(value, str) else value
         if not minimum <= size <= maximum or (name == "fee_minor_units" and 0 < size < 100):
             raise InvalidActivity
-    if "starts_at" in edited and not now + timedelta(
-        minutes=15
-    ) <= fields.starts_at <= now + timedelta(days=180):
+    if "starts_at" in edited and not (
+        now + minimum_lead <= fields.starts_at <= now + timedelta(days=180)
+    ):
         raise InvalidActivity
     if _START_FIELDS.intersection(edited) and fields.ends_at - fields.starts_at > timedelta(
         hours=12
