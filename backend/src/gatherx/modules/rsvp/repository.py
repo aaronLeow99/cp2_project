@@ -18,7 +18,7 @@ from sqlalchemy import (
     tuple_,
     update,
 )
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import Range, insert
 from sqlalchemy.orm import Session, aliased
 
 from gatherx.core.reminders import STANDARD_REMINDER_OFFSETS, ReminderOffset
@@ -259,6 +259,68 @@ def occupied_counts() -> Select[tuple[UUID, int]]:
     )
 
 
+def recommendation_counts() -> Select[tuple[UUID, int, int]]:
+    return (
+        select(
+            Rsvp.activity_id,
+            func.count().filter(Rsvp.status.in_(OCCUPIED)).label("occupied"),
+            func.count().filter(Rsvp.status == RsvpStatus.WAITLISTED).label("waiting"),
+        )
+        .where(Rsvp.status.in_(ACTIVE))
+        .group_by(Rsvp.activity_id)
+    )
+
+
+def joined_activities(user_id: UUID) -> Select[tuple[UUID]]:
+    return historical_activities(user_id).where(Rsvp.status.in_(ACTIVE))
+
+
+def conflict_times(user_id: UUID, now: datetime) -> Select[tuple[Range[datetime]]]:
+    return select(Rsvp.time_range).where(
+        Rsvp.user_id == user_id, _live_seat(now), func.upper(Rsvp.time_range) > now
+    )
+
+
+def recommendation_history(
+    session: Session, user_id: UUID, limit: int
+) -> list[tuple[UUID, datetime]]:
+    """The user's confirmed bookings, latest first, without hosting (RQ1 replay `bookings`)."""
+    start = func.lower(Rsvp.time_range)
+    rows = session.execute(
+        select(Rsvp.activity_id, start)
+        .where(
+            Rsvp.user_id == user_id,
+            ~Rsvp.is_organiser,
+            Rsvp.status == RsvpStatus.CONFIRMED,
+        )
+        .order_by(start.desc(), Rsvp.activity_id)
+        .limit(limit)
+    ).tuples()
+    return list(rows)
+
+
+def recommendation_peer_counts(
+    session: Session, history_ids: Sequence[UUID], activity_ids: Sequence[UUID]
+) -> dict[UUID, int]:
+    """Per activity, its participants who also hold a seat in one of `history_ids`."""
+    if not history_ids or not activity_ids:
+        return {}
+    peers = select(Rsvp.user_id).where(
+        Rsvp.activity_id.in_(history_ids), Rsvp.status == RsvpStatus.CONFIRMED
+    )
+    rows = session.execute(
+        select(Rsvp.activity_id, func.count())
+        .where(
+            Rsvp.activity_id.in_(activity_ids),
+            Rsvp.user_id.in_(peers),
+            Rsvp.status == RsvpStatus.CONFIRMED,
+            ~Rsvp.is_organiser,
+        )
+        .group_by(Rsvp.activity_id)
+    ).tuples()
+    return {activity_id: int(count) for activity_id, count in rows}
+
+
 def counts_for(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tuple[int, int]]:
     """(occupied, waitlisted) for each id given, zero when an activity has no RSVPs."""
     found: dict[UUID, tuple[int, int]] = {activity_id: (0, 0) for activity_id in activity_ids}
@@ -276,20 +338,6 @@ def counts_for(session: Session, activity_ids: Sequence[UUID]) -> dict[UUID, tup
     for activity_id, occupied, waiting in rows:
         found[activity_id] = (int(occupied), int(waiting))
     return found
-
-
-def active_activity_ids(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
-    if not activity_ids:
-        return set()
-    return set(
-        session.scalars(
-            select(Rsvp.activity_id).where(
-                Rsvp.user_id == user_id,
-                Rsvp.activity_id.in_(activity_ids),
-                Rsvp.status.in_(ACTIVE),
-            )
-        )
-    )
 
 
 def confirmed_activity_ids(session: Session, user_id: UUID, ids: Sequence[UUID]) -> set[UUID]:

@@ -943,9 +943,11 @@ def seated_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> 
     return repository.occupied_activity_ids(session, user_id, activity_ids)
 
 
-def joined_in(session: Session, user_id: UUID, activity_ids: Sequence[UUID]) -> set[UUID]:
-    """The activities, of those given, where the user is confirmed, offered or waitlisted."""
-    return repository.active_activity_ids(session, user_id, activity_ids)
+recommendation_counts = repository.recommendation_counts
+joined_activities = repository.joined_activities
+conflict_times = repository.conflict_times
+recommendation_history = repository.recommendation_history
+recommendation_peer_counts = repository.recommendation_peer_counts
 
 
 def chat_access(user_id: UUID, now: datetime) -> Select[tuple[UUID, datetime, bool, bool]]:

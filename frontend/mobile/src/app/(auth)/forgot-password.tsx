@@ -5,11 +5,12 @@ import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useForm } from "react-hook-form";
 
-import { authApi } from "../../features/auth/mobile";
+import { authApi } from "../../l4-features/auth/mobile";
 import { errorKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
 import { emailOnlySchema, type EmailOnlyValues } from "../../lib/schemas";
-import { AppText, Button, Card, FormTextField, Notice, Screen } from "../../ui";
+import { AppText, Button, Card } from "../../l1-controls";
+import { FormTextField, Notice, Screen } from "../../l2-compositions";
 
 export default function ForgotPasswordRoute() {
   const { t } = useAppTranslation();

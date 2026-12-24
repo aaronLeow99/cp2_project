@@ -7,14 +7,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { View } from "react-native";
 import { Controller, useController, useForm, useWatch } from "react-hook-form";
 
-import { mobileSession } from "../../features/auth/session";
-import { onboardingApi, useCategories, useRegions } from "../../features/onboarding/mobile";
+import { clearSignedInState } from "../../l4-features/auth/clear-signed-in";
+import { mobileSession } from "../../l4-features/auth/session";
+import { onboardingApi, useCategories, useRegions } from "../../l4-features/onboarding/mobile";
 import { AppError, errorKey, type TranslationKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
-import { clearSignedInState, meKey } from "../../lib/query";
+import { meKey } from "../../lib/query";
 import { MAX_INTERESTS, onboardingSchema, type OnboardingValues } from "../../lib/schemas";
-import { useTheme } from "../../theme";
-import { AppText, Button, CheckRow, FormTextField, Loading, Notice, Row, Screen, Select } from "../../ui";
+import { useTheme } from "../../l0-foundations";
+import { AppText, Button, Loading, Row } from "../../l1-controls";
+import { CheckRow, FormTextField, Notice, Screen, Select } from "../../l2-compositions";
 
 
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;

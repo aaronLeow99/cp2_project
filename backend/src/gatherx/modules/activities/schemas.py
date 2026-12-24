@@ -427,6 +427,7 @@ class CandidateActivity(BaseModel):
     fee_minor_units: int
     currency: str
     level: str
+    distance_km: float | None = None
 
 
 class ActivitySearch(BaseModel):

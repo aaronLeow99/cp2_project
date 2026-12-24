@@ -99,6 +99,26 @@ def test_mmr_demotes_a_near_duplicate_below_a_different_activity() -> None:
     assert order[2][1] == pytest.approx(0.7 * 0.8 - 0.3 * max(1.0, 0.0))
 
 
+def test_mmr_matches_its_definition_at_every_step() -> None:
+    rng = random.Random(7)
+    items = [
+        _candidate(rng.uniform(1, 40), rng.choice((FUTSAL, BADMINTON, BOARD)), rng.choice(venues))
+        for venues in [(VENUE_A, VENUE_B)] * 40
+    ]
+    rel = {c.activity_id: rng.random() for c in items}
+    selected: list[Candidate] = []
+    for candidate, score in mmr_order(items, rel):
+
+        def value(c: Candidate) -> float:
+            nearest = max((similarity(c, s) for s in selected), default=0.0)
+            return 0.7 * rel[c.activity_id] - (1 - 0.7) * nearest
+
+        assert score == pytest.approx(value(candidate))
+        assert score == pytest.approx(max(value(c) for c in items if c not in selected))
+        selected.append(candidate)
+    assert len(selected) == len(items)
+
+
 def test_lambda_one_is_pure_relevance_order() -> None:
     items = [_candidate(h, FUTSAL, VENUE_A) for h in (5, 1, 9, 3)]
     rel = {c.activity_id: r for c, r in zip(items, (0.2, 0.9, 0.5, 0.7), strict=True)}

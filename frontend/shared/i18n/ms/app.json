@@ -1,0 +1,26 @@
+{
+  "tabs": {
+    "home": "Utama",
+    "notifications": "Makluman"
+  },
+  "search": {
+    "clear": "Kosongkan carian"
+  },
+  "filters": {
+    "remove": "Buang penapis: {{name}}"
+  },
+  "activity": {
+    "back": "Kembali",
+    "openChat": "Buka sembang"
+  },
+  "date": {
+    "previousMonth": "Bulan sebelumnya",
+    "nextMonth": "Bulan seterusnya",
+    "hour": "Jam",
+    "minute": "Minit"
+  },
+  "create": {
+    "step": "Langkah {{number}} daripada 3",
+    "next": "Seterusnya"
+  }
+}
