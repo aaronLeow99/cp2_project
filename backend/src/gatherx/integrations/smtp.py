@@ -15,11 +15,14 @@ class MailError(Exception):
 
 def send(message: EmailMessage) -> None:
     settings = get_settings()
-    user = settings.smtp_user
-    password = settings.smtp_password
+    user = settings.smtp_user or None
+    raw_password = (
+        settings.smtp_password.get_secret_value() if settings.smtp_password is not None else ""
+    )
+    password = raw_password or None
     use_tls = settings.smtp_starttls
     if settings.app_env == "production" or user is not None or password is not None:
-        if not use_tls or not user or password is None or not password.get_secret_value():
+        if not use_tls or user is None or password is None:
             raise MailError("SMTP authentication requires STARTTLS and both credentials")
     if message["From"] is None:
         message["From"] = settings.mail_from
@@ -28,7 +31,7 @@ def send(message: EmailMessage) -> None:
             if use_tls:
                 smtp.starttls(context=ssl.create_default_context())
             if user is not None and password is not None:
-                smtp.login(user, password.get_secret_value())
+                smtp.login(user, password)
             smtp.send_message(message)
     except (smtplib.SMTPException, OSError) as exc:
         raise MailError(type(exc).__name__) from None

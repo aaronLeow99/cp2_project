@@ -50,7 +50,9 @@ def test_production_mail_negotiates_verified_tls_before_login(
     assert str(message["From"]) == "GatherX <sender@example.test>"
 
 
-def test_production_mail_never_logs_in_after_tls_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_production_mail_never_logs_in_after_tls_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     connection = _transport(
         monkeypatch,
         Settings(
@@ -71,12 +73,19 @@ def test_production_mail_never_logs_in_after_tls_failure(monkeypatch: pytest.Mon
 
 @pytest.mark.parametrize(
     ("tls", "user", "password"),
-    [(False, "relay-account", SecretStr("test-password")), (True, "relay-account", None)],
+    [
+        (False, "relay-account", SecretStr("test-password")),
+        (True, "relay-account", None),
+        (True, "", SecretStr("test-password")),
+        (True, "relay-account", SecretStr("")),
+        (True, "", SecretStr("")),
+        (True, None, None),
+    ],
 )
 def test_production_mail_rejects_insecure_or_incomplete_configuration(
     monkeypatch: pytest.MonkeyPatch,
     tls: bool,
-    user: str,
+    user: str | None,
     password: SecretStr | None,
 ) -> None:
     connection = _transport(
@@ -94,14 +103,22 @@ def test_production_mail_rejects_insecure_or_incomplete_configuration(
     connection.assert_not_called()
 
 
-def test_development_mailpit_needs_no_tls_or_login(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("user", "password"),
+    [(None, None), ("", SecretStr("")), ("", None), (None, SecretStr(""))],
+)
+def test_development_mailpit_treats_blank_credentials_as_unset(
+    monkeypatch: pytest.MonkeyPatch,
+    user: str | None,
+    password: SecretStr | None,
+) -> None:
     settings = Settings(
         app_env="development",
         smtp_host="127.0.0.1",
         smtp_port=1025,
         smtp_starttls=False,
-        smtp_user=None,
-        smtp_password=None,
+        smtp_user=user,
+        smtp_password=password,
     )
     connection = _transport(monkeypatch, settings)
     message = EmailMessage()
@@ -112,6 +129,35 @@ def test_development_mailpit_needs_no_tls_or_login(monkeypatch: pytest.MonkeyPat
     assert connection.return_value.__enter__.return_value.method_calls == [
         call.send_message(message)
     ]
+
+
+@pytest.mark.parametrize(
+    ("tls", "user", "password"),
+    [
+        (False, "relay-account", SecretStr("test-password")),
+        (True, "relay-account", SecretStr("")),
+        (True, "", SecretStr("test-password")),
+    ],
+)
+def test_development_mail_rejects_partial_or_unencrypted_auth(
+    monkeypatch: pytest.MonkeyPatch,
+    tls: bool,
+    user: str,
+    password: SecretStr,
+) -> None:
+    connection = _transport(
+        monkeypatch,
+        Settings(
+            app_env="development",
+            smtp_starttls=tls,
+            smtp_user=user,
+            smtp_password=password,
+        ),
+    )
+
+    with pytest.raises(smtp.MailError, match="requires STARTTLS and both credentials"):
+        smtp.send(EmailMessage())
+    connection.assert_not_called()
 
 
 @pytest.mark.parametrize(("environment", "status"), [("production", 404), ("development", 200)])

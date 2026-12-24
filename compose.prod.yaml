@@ -69,6 +69,7 @@ services:
       - media:/app/media
       - ./backend/alembic.ini:/app/backend/alembic.ini:ro
       - ./database/migrations:/app/database/migrations:ro
+      - ./database/seeds:/app/database/seeds:ro
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3).close()"]
       interval: 15s

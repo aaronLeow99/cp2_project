@@ -11,6 +11,6 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --locked --no-dev
-RUN useradd --system --user-group --uid 10001 gatherx \\
+RUN useradd --system --user-group --uid 10001 gatherx \
     && install -d -o gatherx -g gatherx /app/media
 USER gatherx

@@ -65,11 +65,14 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 
 def _create_app() -> FastAPI:
+    production = get_settings().app_env == "production"
     return FastAPI(
         title="GatherX",
         version="0.1.0",
         lifespan=lifespan,
-        openapi_url=None if get_settings().app_env == "production" else "/openapi.json",
+        docs_url=None if production else "/docs",
+        redoc_url=None if production else "/redoc",
+        openapi_url=None if production else "/openapi.json",
     )
 
 

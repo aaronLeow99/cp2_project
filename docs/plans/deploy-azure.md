@@ -95,7 +95,7 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
    - Basics: resource group `gatherx-test-rg`; name `gatherx-test`; region Southeast Asia;
      availability options "No infrastructure redundancy required"; security type "Trusted launch";
      image **Ubuntu Server 24.04 LTS, x64 Gen2**; size **Standard_B2s** ("See all sizes" if not
-     listed); authentication **SSH public key**, username `gatherx`, "Use existing public key",
+     listed); authentication **SSH public key**, username `azureuser`, "Use existing public key",
      paste the `.pub` content; inbound ports **None** (rules come in step 5).
    - Disks: OS disk **Standard SSD**, 64 GiB, "Delete with VM" on.
    - Networking: new virtual network; public IP new, **Standard, Static**; NIC network security
@@ -136,9 +136,10 @@ Caddy's automatic certificates bring nothing; switching would need an ADR.
   the Docker network. `ufw` still allows only 22 and 443 as a second layer.
 - **SSH:** key only, and only from the owner's IP (the NSG rule). Azure creates key-only logins; the runbook also sets in
   `/etc/ssh/sshd_config.d/90-gatherx.conf`: `PasswordAuthentication no`,
-  `KbdInteractiveAuthentication no`, `PermitRootLogin no`, `AllowUsers gatherx`, then
-  `sudo systemctl reload ssh`.
-- **Secrets only on the server:** `/opt/gatherx/.env` (mode 600, owner `gatherx`) holds
+  `KbdInteractiveAuthentication no`, `PermitRootLogin no`, `AllowUsers azureuser`, then
+  `sudo sshd -t && sudo systemctl reload ssh` (confirm login in a new terminal before closing the
+  current session).
+- **Secrets only on the server:** `/opt/gatherx/.env` (mode 600, owner `azureuser`) holds
   `POSTGRES_PASSWORD` and `JWT_SECRET` (each `openssl rand -base64 48`, generated on the server),
   `WEB_ORIGIN=https://<domain>`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT=587` and, once the deploy
   task adds them, `SMTP_USER`, `SMTP_PASSWORD` and `APP_ENV=production` (section 2). `DATABASE_URL`
