@@ -53,6 +53,7 @@ function Manage({ activity }: { activity: Activity }) {
       {/* The tabs scroll from edge to edge, past the page's own padding. */}
       <View style={{ marginHorizontal: -space.xl }}>
         <Tabs
+          inset="xl"
           items={[
             { key: "roster", label: t("activity:manage.roster") },
             { key: "attendance", label: t("activity:manage.attendanceTab") },

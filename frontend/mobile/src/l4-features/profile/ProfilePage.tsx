@@ -124,6 +124,7 @@ function Activities({ username, own, history }: { username: string; own: boolean
     <View style={{ gap: space.md }}>
       <View style={{ marginHorizontal: -space.xl }}>
         <Tabs
+          inset="xl"
           items={[...(own ? [{ key: "groups", label: t("profile:groups") }] : []), { key: "history", label: t("profile:history") }]}
           value={tab}
           onChange={setPicked}

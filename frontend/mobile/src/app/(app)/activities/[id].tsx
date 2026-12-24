@@ -2,7 +2,7 @@
 // viewer's reminders and gear, and the action bar fixed at the bottom with one state at a time. The route
 // parameters say where the screen was opened from, for join attribution (ADR 0014).
 import { BlurTargetView } from "expo-blur";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import Link2 from "lucide-react-native/icons/link-2";
 import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
@@ -47,9 +47,11 @@ function TopBar({ solid, title, onCopyLink }: { solid: boolean; title: string; o
   const { t } = useAppTranslation();
   const { colors, scheme, space } = useTheme();
   const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
   return (
     <>
-      <StatusBar barStyle={!solid || scheme === "dark" ? "light-content" : "dark-content"} />
+      {/* Only while this screen is in front: it stays mounted under the pages it opens. */}
+      {focused ? <StatusBar barStyle={!solid || scheme === "dark" ? "light-content" : "dark-content"} /> : null}
       <View
         pointerEvents="box-none"
         style={{

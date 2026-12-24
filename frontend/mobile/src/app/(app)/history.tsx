@@ -19,6 +19,7 @@ export default function HistoryScreen() {
     <Screen edges={["left", "right", "bottom"]}>
       <View style={{ marginHorizontal: -space.xl }}>
         <Tabs
+          inset="xl"
           items={[
             { key: "participation", label: t("history:participation") },
             { key: "hosting", label: t("history:hosting") },

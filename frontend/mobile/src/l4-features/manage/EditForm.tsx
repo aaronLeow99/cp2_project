@@ -21,6 +21,7 @@ import { createRequests } from "../create/api";
 import { toInstant, venueBody } from "../create/publish";
 import { StepFrame } from "../create/StepFrame";
 import { firstStepWithError, type Step } from "../create/steps";
+import { useRecheck } from "../create/use-recheck";
 import { useCategories, useRegions } from "../onboarding/mobile";
 import { ManagementError, saveActivity, useRefreshManaged } from "./api";
 import { activityPatch, allowedVisibilities, valuesFor } from "./patch";
@@ -37,6 +38,7 @@ export function EditForm({ activity }: { activity: Activity }) {
   const refresh = useRefreshManaged(activity.id);
   const resolver = useMemo(() => zodResolver(createSchema(() => new Date(), toInstant, valuesFor(base))), [base]);
   const form = useForm<CreateValues>({ defaultValues: valuesFor(base), resolver });
+  useRecheck(form);
   const dirty = form.formState.isDirty;
   // Reading dirtyFields subscribes to it, so `reset` below can keep the host's own changes.
   void form.formState.dirtyFields;

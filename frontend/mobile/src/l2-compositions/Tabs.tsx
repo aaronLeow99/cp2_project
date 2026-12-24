@@ -12,10 +12,12 @@ type Props = {
   onChange: (key: string) => void;
   /** After the last tab, such as the "+" that adds one. */
   trailing?: ReactNode;
+  /** The page's own side padding, so the first tab lines up with what is above and below it. */
+  inset?: "lg" | "xl";
 };
 
 /** A sideways-scrolling row of pill tabs; exactly one is selected. Each pill is 44 dp tall. */
-export function Tabs({ items, value, onChange, trailing }: Props) {
+export function Tabs({ items, value, onChange, trailing, inset = "lg" }: Props) {
   const { colors, fonts, space } = useTheme();
   return (
     <ScrollView
@@ -23,7 +25,7 @@ export function Tabs({ items, value, onChange, trailing }: Props) {
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, alignItems: "center" }}
+      contentContainerStyle={{ gap: space.sm, paddingHorizontal: space[inset], alignItems: "center" }}
     >
       {items.map((item) => {
         const selected = item.key === value;

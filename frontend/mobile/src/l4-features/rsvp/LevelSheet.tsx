@@ -82,7 +82,10 @@ export function LevelSheet({ visible, mode, activityLevel, initial, busy, error,
                   borderColor: selected ? colors.primary : colors.input,
                 }}
               />
-              <LevelBadge level={choice} />
+              {/* The badge sits at the start of its parent; this box is centred in the row. */}
+              <View>
+                <LevelBadge level={choice} />
+              </View>
             </Pressable>
           );
         })}

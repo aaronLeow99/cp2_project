@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 
 import { Connection } from "../../frontend/mobile/src/lib/connection.ts";
+import { notify, useToasts } from "../../frontend/mobile/src/lib/toast-store.ts";
 import { parsePreferences } from "../../frontend/mobile/src/lib/preferences.ts";
 
 let connection, up, probes, returns;
@@ -98,4 +99,12 @@ test("the preferences saved on the phone are read back, and anything else is ign
   assert.deepEqual(parsePreferences('{"locale":"fr","theme":"sepia"}'), { locale: null, theme: "system" });
   assert.equal(parsePreferences("not json"), null);
   assert.equal(parsePreferences("null"), null);
+});
+
+test("only the message that is no longer true is withdrawn", () => {
+  notify("error", "No connection");
+  notify("error", "Could not save");
+  useToasts.getState().withdraw("No connection");
+  assert.deepEqual(useToasts.getState().items.map(({ message }) => message), ["Could not save"]);
+  useToasts.getState().clear();
 });

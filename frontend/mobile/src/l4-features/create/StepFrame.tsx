@@ -1,7 +1,7 @@
 // The full-screen frame of a three-step form (LAYOUT, Android part: Create, edit): a close button and
 // the title, the steps, one step's fields, and the actions fixed at the bottom above the keyboard.
 import X from "lucide-react-native/icons/x";
-import { createElement, type ReactNode } from "react";
+import { createElement, useEffect, useRef, type ReactNode } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -19,16 +19,22 @@ type Props = {
   step: Step;
   /** A press on a step. The form decides whether it may leave the current one. */
   onStep: (step: Step) => void;
+  /** Changes when a check failed at a field that is not typed: the step scrolls back to its top. */
+  missed?: number;
   /** Above the fields, such as a notice. */
   notice?: ReactNode;
   children: ReactNode;
   footer: ReactNode;
 };
 
-export function StepFrame({ title, onClose, step, onStep, notice, children, footer }: Props) {
+export function StepFrame({ title, onClose, step, onStep, missed = 0, notice, children, footer }: Props) {
   const { t } = useAppTranslation();
   const { colors, fonts, space } = useTheme();
   const insets = useSafeAreaInsets();
+  const page = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (missed > 0) page.current?.scrollTo({ y: 0 });
+  }, [missed]);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       <View style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
@@ -56,7 +62,7 @@ export function StepFrame({ title, onClose, step, onStep, notice, children, foot
         })}
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <ScrollView key={step} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, gap: space.xl }}>
+        <ScrollView ref={page} key={step} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: space.xl, gap: space.xl }}>
           {notice}
           <AppText variant="title">{t(SECTIONS[step])}</AppText>
           {children}

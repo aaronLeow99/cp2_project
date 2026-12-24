@@ -52,7 +52,8 @@ export function Button({
       radius={24}
       aurora={variant === "primary"}
       accessibilityRole={accessibilityRole}
-      accessibilityLabel={accessibilityLabel}
+      // Always named: Android keeps the word "busy" as the name of an unnamed button after the wait is over.
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled, selected, busy: pending }}
       disabled={disabled}
       onPress={pending ? undefined : onPress}

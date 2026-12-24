@@ -3,6 +3,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import { AppState } from "react-native";
 
 import { connection } from "../../lib/connection";
+import { i18next } from "../../lib/i18n";
+import { useToasts } from "../../lib/toast-store";
 import { apiUrl } from "../auth/session";
 
 const LIMIT_MS = 5_000;
@@ -24,7 +26,10 @@ async function probe(): Promise<void> {
  */
 export function watchConnection(client: QueryClient): () => void {
   const stop = connection.start(probe);
-  const offReturn = connection.onReturn(() => client.getQueryCache().onOnline());
+  const offReturn = connection.onReturn(() => {
+    useToasts.getState().withdraw(i18next.t("errors:network.unreachable"));
+    client.getQueryCache().onOnline();
+  });
   const subscription = AppState.addEventListener("change", (state) => connection.setForeground(state === "active"));
   return () => {
     subscription.remove();

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createValues } from "../../frontend/mobile/src/lib/schemas.ts";
 import { addMonths, minuteChoices, monthOf, monthWeeks } from "../../frontend/mobile/src/lib/month-grid.ts";
 import { EMPTY_VALUES, parseDraft, serializeDraft } from "../../frontend/mobile/src/l4-features/create/draft.ts";
-import { firstStepWithError, STEP_FIELDS } from "../../frontend/mobile/src/l4-features/create/steps.ts";
+import { fieldToFocus, firstStepWithError, shownErrors, STEP_FIELDS } from "../../frontend/mobile/src/l4-features/create/steps.ts";
 
 test("a month's weeks run from Monday to Sunday", () => {
   const december = monthWeeks("2026-12"); // 1 December 2026 is a Tuesday
@@ -63,4 +63,16 @@ test("an unanswered request and a server draft are kept; broken ones are dropped
   const broken = parseDraft(serializeDraft("me", { ...draft, request: { key: 1 }, server: { id: "a" } }), "me");
   assert.equal(broken.request, undefined);
   assert.equal(broken.server, undefined);
+});
+
+test("after a failed check the cursor goes to the first wrong field only when that field is typed", () => {
+  const when = STEP_FIELDS[1];
+  assert.equal(fieldToFocus(when, (field) => ["date", "venue"].includes(field)), null);
+  assert.equal(fieldToFocus(when, (field) => ["venue", "address"].includes(field)), "venue");
+  assert.equal(fieldToFocus(when, () => false), null);
+});
+
+test("only messages from the form's own rules are checked again, not the server's", () => {
+  const errors = { start: { type: "custom" }, end: { type: "too_small" }, venue: { message: "from the server" } };
+  assert.deepEqual(shownErrors(STEP_FIELDS.flat(), (field) => errors[field]), ["start", "end"]);
 });

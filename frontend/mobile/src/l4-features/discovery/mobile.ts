@@ -65,6 +65,7 @@ export function useCategoryPrefs() {
 /**
  * "Picked for you": the same list within the cache window. Focus, reconnects and timers do not
  * replace it while someone is browsing (the web's T-W2.03 fetch policy).
+ * Only a list that failed to load is read again when the connection is back.
  */
 export function useRecommendations() {
   return useQuery({
@@ -73,7 +74,7 @@ export function useRecommendations() {
     staleTime: 600_000,
     gcTime: 1_800_000,
     refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    refetchOnReconnect: (query) => (query.state.status === "error" ? "always" : false),
     refetchInterval: false,
     retry: false,
   });

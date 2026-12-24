@@ -28,7 +28,8 @@ import { CreateFailure } from "./failure";
 import { createAndPublish, toInstant } from "./publish";
 import { ReviewSheet } from "./ReviewSheet";
 import { StepFrame } from "./StepFrame";
-import { firstStepWithError, LAST_STEP, STEP_FIELDS, type Step } from "./steps";
+import { fieldToFocus, firstStepWithError, LAST_STEP, STEP_FIELDS, type Step } from "./steps";
+import { useRecheck } from "./use-recheck";
 
 /** What a new activity changes elsewhere. */
 const AFFECTED = [["activities"], ["recommendations"], ["rsvps"], ["venues"], ["chats"]] as const;
@@ -45,6 +46,9 @@ export function CreateForm({ profile }: { profile: Profile }) {
   const [review, setReview] = useState(false);
   const schema = useMemo(() => createSchema(() => new Date(), toInstant), []);
   const form = useForm<CreateValues>({ resolver: zodResolver(schema), defaultValues: stored?.values ?? EMPTY_VALUES });
+  useRecheck(form);
+  // Counts the failed checks: each one shows the top of the step again.
+  const [missed, setMissed] = useState(0);
   const values = useWatch({ control: form.control }) as CreateValues;
   const dirty = form.formState.isDirty;
   const locked = Boolean(stored?.server || stored?.request);
@@ -120,7 +124,10 @@ export function CreateForm({ profile }: { profile: Profile }) {
   /** Back is free; forward needs the step in front of the user to be right. */
   const goTo = async (next: Step) => {
     if (next === step) return;
-    if (next < step || locked || (await form.trigger(STEP_FIELDS[step], { shouldFocus: true }))) setStep(next > step ? ((step + 1) as Step) : next);
+    if (next < step || locked || (await form.trigger(STEP_FIELDS[step]))) return setStep(next > step ? ((step + 1) as Step) : next);
+    const typed = fieldToFocus(STEP_FIELDS[step], (field) => form.getFieldState(field).error !== undefined);
+    if (typed) form.setFocus(typed);
+    else setMissed((count) => count + 1);
   };
 
   const verified = profile.email_verified;
@@ -133,6 +140,7 @@ export function CreateForm({ profile }: { profile: Profile }) {
         onClose={() => router.navigate("/home")}
         step={step}
         onStep={(next) => void goTo(next)}
+        missed={missed}
         notice={
           <View style={{ gap: space.md }}>
             {!verified && <VerifyEmailBanner />}
