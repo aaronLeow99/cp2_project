@@ -130,12 +130,14 @@ class ProfilePatch(BaseModel):
         | None
     ) = None
     home_point: HomePoint | None = None
-    # Set once at onboarding; changing it is T-W6.05.
+    # Set once at onboarding; PUT /users/me/username changes it.
     username: Username | None = None
     # An empty bio clears it.
     bio: Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)] | None = None
     # A regions row with level = area (GET /regions).
     home_area_id: UUID | None = None
+    # Shown on the profile (ADR 0027): any region, an area at the finest. Null clears it.
+    profile_location_id: UUID | None = None
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:
@@ -143,6 +145,11 @@ class ProfilePatch(BaseModel):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
         return self
+
+
+class UsernameChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: Username
 
 
 class Interest(BaseModel):
@@ -196,9 +203,15 @@ class Profile(BaseModel):
     email_verified: bool
     # None until the user onboards on the web.
     username: str | None
+    username_changeable_at: datetime | None = Field(
+        default=None, description="When the username can change again. Null means now."
+    )
     display_name: str
     bio: str | None
     home_area_id: UUID | None
+    profile_location_id: UUID | None = Field(
+        default=None, description="Optional region shown on the profile."
+    )
     interests: list[Interest]
     home_point: HomePoint | None
     consents: list[Consent]

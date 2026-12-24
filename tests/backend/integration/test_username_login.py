@@ -38,7 +38,8 @@ def account() -> Iterator[Account]:
     email = f"{uuid4().hex}@example.com"
     username = f"u_{uuid4().hex[:12]}"
     password = token_urlsafe(24)
-    app.dependency_overrides[get_signing_key] = lambda: token_urlsafe(48)
+    secret = token_urlsafe(48)
+    app.dependency_overrides[get_signing_key] = lambda: secret
     try:
         with TestClient(app) as client:
             registered = client.post(
@@ -114,3 +115,19 @@ def test_rate_limit_is_shared_by_email_and_username(account: Account) -> None:
         response = account.client.post(LOGIN, json={**body, "password": account.password})
         assert response.status_code == 429
         assert response.json()["error"]["code"] == "RATE_LIMITED"
+
+
+def test_sign_in_follows_a_username_change(account: Account) -> None:
+    client, password = account.client, account.password
+    signed_in = client.post(LOGIN, json={"username": account.username, "password": password})
+    headers = {"Authorization": f"Bearer {signed_in.json()['access_token']}"}
+    new = f"n{uuid4().hex[:12]}"
+    changed = client.put("/api/v1/users/me/username", headers=headers, json={"username": new})
+    assert changed.status_code == 200
+
+    assert client.post(LOGIN, json={"username": new, "password": password}).status_code == 200
+    # The old name leads to the profile, not to a sign-in.
+    old = client.post(LOGIN, json={"username": account.username, "password": password})
+    assert old.status_code == 401
+    # Nobody is signed out by a change of name.
+    assert client.get("/api/v1/users/me", headers=headers).status_code == 200

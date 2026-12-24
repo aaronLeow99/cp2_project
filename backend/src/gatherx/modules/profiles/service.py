@@ -89,6 +89,9 @@ def get_profile(session: Session, viewer: UUID | None, username: str) -> Profile
             banner_url=media.media_url(ProfileMediaKind.BANNER, subject.banner_media_id),
             member_since=subject.created_at,
             home_area_name=area,
+            location_name=(
+                regions.region_name(session, subject.location_id) if subject.location_id else None
+            ),
             relation=relation,
             profile_visibility=subject.visibility if relation == ProfileRelation.SELF else None,
         )

@@ -1,12 +1,13 @@
 import os
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
-from sqlalchemy import delete, text
+from sqlalchemy import delete, text, update
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_engine
@@ -82,7 +83,8 @@ def test_new_profile_has_no_username_until_onboarding(accounts: Accounts) -> Non
     assert response.json()["home_area_id"] == area
     # Repeating the same name (a retried onboarding submit) is not a change.
     assert client.patch(ME, headers=owner, json={"username": name}).status_code == 200
-    # A different name once one is set waits for T-W6.05.
+    # A different name once one is set is a change, which has its own endpoint: a late onboarding
+    # submit from another device must not rename the account.
     assert _error(client.patch(ME, headers=owner, json={"username": _name()})) == (
         422,
         "VALIDATION_FAILED",
@@ -121,6 +123,107 @@ def test_former_usernames_stay_taken(accounts: Accounts) -> None:
         409,
         "USERNAME_TAKEN",
     )
+
+
+def _change(client: TestClient, headers: dict[str, str], name: object) -> Response:
+    response: Response = client.put(f"{ME}/username", headers=headers, json={"username": name})
+    return response
+
+
+def _changed_days_ago(client: TestClient, headers: dict[str, str], days: float) -> None:
+    """Move this account's last username change into the past."""
+    user_id = UUID(client.get(ME, headers=headers).json()["id"])
+    with Session(get_engine()) as session, session.begin():
+        session.execute(
+            update(User)
+            .where(User.id == user_id)
+            .values(username_changed_at=datetime.now(UTC) - timedelta(days=days))
+        )
+
+
+def test_username_changes_once_every_30_days(accounts: Accounts) -> None:
+    client, (owner, *_) = accounts
+    first, second, third = _name(), _name(), _name()
+    onboarded = client.patch(ME, headers=owner, json={"username": first}).json()
+    assert onboarded["username_changeable_at"] is None  # choosing the first name is not a change
+
+    changed = _change(client, owner, f" {second.upper()} ")
+    assert changed.status_code == 200
+    assert changed.json()["username"] == second
+    again_at = datetime.fromisoformat(changed.json()["username_changeable_at"])
+    assert abs(again_at - datetime.now(UTC) - timedelta(days=30)) < timedelta(minutes=1)
+
+    # The same name in other letters is no change; any other name waits.
+    assert _change(client, owner, second.upper()).status_code == 200
+    for name in (third, first, "admin"):
+        assert _error(_change(client, owner, name)) == (409, "USERNAME_CHANGE_TOO_SOON")
+    _changed_days_ago(client, owner, 29.99)
+    assert _error(_change(client, owner, third)) == (409, "USERNAME_CHANGE_TOO_SOON")
+    _changed_days_ago(client, owner, 30)
+    assert client.get(ME, headers=owner).json()["username_changeable_at"] is None
+    assert _change(client, owner, third).json()["username"] == third
+
+
+def test_a_changed_username_follows_the_same_rules_as_the_first(accounts: Accounts) -> None:
+    client, (owner, other, _) = accounts
+    mine, taken = _name(), _name()
+    client.patch(ME, headers=owner, json={"username": mine})
+    client.patch(ME, headers=other, json={"username": taken})
+    for invalid in ("ab", "a" * 21, "bad-name", "名字", None):
+        assert _error(_change(client, owner, invalid)) == (422, "VALIDATION_FAILED")
+    for clash in (taken, taken.upper(), "Settings", "admin"):
+        assert _error(_change(client, owner, clash)) == (409, "USERNAME_TAKEN")
+    assert client.put(f"{ME}/username", json={"username": _name()}).status_code == 401
+    # A refused change does not use up the 30 days.
+    profile = client.get(ME, headers=owner).json()
+    assert (profile["username"], profile["username_changeable_at"]) == (mine, None)
+
+
+def test_a_username_given_up_is_kept_for_good_for_its_owner(accounts: Accounts) -> None:
+    client, (owner, other, newcomer) = accounts
+    old, new = _name(), _name()
+    client.patch(ME, headers=owner, json={"username": old})
+    client.patch(ME, headers=other, json={"username": _name()})
+    assert _change(client, owner, new).status_code == 200
+    with Session(get_engine()) as session, session.begin():
+        session.execute(
+            update(UsernameHistory)
+            .where(UsernameHistory.old_username == old)
+            .values(changed_at=datetime.now(UTC) - timedelta(days=3650))
+        )
+    # Ten years later it is still refused, to an account changing its name and to a new one.
+    assert _error(_change(client, other, old.upper())) == (409, "USERNAME_TAKEN")
+    assert _error(client.patch(ME, headers=newcomer, json={"username": old})) == (
+        409,
+        "USERNAME_TAKEN",
+    )
+
+    _changed_days_ago(client, owner, 30)
+    assert _change(client, owner, old).json()["username"] == old
+    assert _error(_change(client, other, new)) == (409, "USERNAME_TAKEN")
+    # Leaving the first name a second time reserves it again.
+    _changed_days_ago(client, owner, 30)
+    assert _change(client, owner, _name()).status_code == 200
+    for name in (old, new):
+        assert _error(_change(client, other, name)) == (409, "USERNAME_TAKEN")
+
+
+def test_profile_location_is_optional_and_any_region(accounts: Accounts) -> None:
+    client, (owner, *_) = accounts
+    assert client.get(ME, headers=owner).json()["profile_location_id"] is None
+    home = _region("area")
+    client.patch(ME, headers=owner, json={"home_area_id": home})
+    for level in ("area", "state", "country"):
+        region = _region(level)
+        response = client.patch(ME, headers=owner, json={"profile_location_id": region})
+        assert response.status_code == 200
+        assert response.json()["profile_location_id"] == region
+    # A region from the list only, never a point (INV-16).
+    for invalid in (str(uuid4()), "Petaling Jaya", {"latitude": 3.1, "longitude": 101.6}):
+        refused = client.patch(ME, headers=owner, json={"profile_location_id": invalid})
+        assert _error(refused) == (422, "VALIDATION_FAILED")
+    cleared = client.patch(ME, headers=owner, json={"profile_location_id": None}).json()
+    assert (cleared["profile_location_id"], cleared["home_area_id"]) == (None, home)
 
 
 def test_bio_and_home_area(accounts: Accounts) -> None:
