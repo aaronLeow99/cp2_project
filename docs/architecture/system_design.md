@@ -1,7 +1,11 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.25 (owner decision 2026-12-25, ADR 0030, approved before it is built: teams with
+- Version: 3.26 (owner decisions 2026-12-26: ADR 0031 accepted for the optional activity photo
+  banner, **Approved, not built**, with `media` below `activities`, `activities.cover_media_id`,
+  1600×900 sRGB WebP and `/media/cover/{id}.webp`; D-45 permanently cuts MFA, Google sign-in,
+  sessions list, email change and QR/GPS check-in).
+  Previous: 3.25 (owner decision 2026-12-25, ADR 0030, approved before it is built: teams with
   match results and hidden OpenSkill ratings, INV-09 back, INV-31 new, §6.7 and the team endpoints
   rewritten).
   Previous: 3.24 (owner approval 2026-12-25, ADR 0028 addendum, migration 0042: the backend of
@@ -192,7 +196,7 @@ Pin exact versions when Phase 1 starts. Lock files: `uv.lock`, `pnpm-lock.yaml`.
 | Web | React 19, Vite, TypeScript strict, React Router, Tailwind CSS v4, shadcn/ui (Radix). Full list: `web_architecture.md` §2 |
 | Mobile (frozen) | Expo, React Native, TypeScript, Expo Router, NativeWind, expo-notifications, expo-location, expo-camera, expo-secure-store |
 | Frontend shared | pnpm workspaces, TanStack Query, Zustand, React Hook Form + zod (forms only), openapi-typescript + openapi-fetch |
-| Backend | Python 3.14, FastAPI, Uvicorn, Pydantic v2, pydantic-settings, SQLAlchemy 2.0 sync, psycopg 3, GeoAlchemy2, Alembic, PyJWT, pwdlib (Argon2id), HTTPX, structlog, Pillow (image re-encode), pyotp (TOTP), icalendar (.ics) |
+| Backend | Python 3.14, FastAPI, Uvicorn, Pydantic v2, pydantic-settings, SQLAlchemy 2.0 sync, psycopg 3, GeoAlchemy2, Alembic, PyJWT, pwdlib (Argon2id), HTTPX, structlog, Pillow (image re-encode), icalendar (.ics) (`pyotp` not used, D-45) |
 | Async | Celery, Celery Beat, Redis 7 |
 | Data | PostgreSQL 16, PostGIS, btree_gist, pg_stat_statements, pg_trgm (activity search) |
 | ML / research | NumPy, pandas, scikit-learn, LightGBM, CatBoost, SHAP, openskill (offline research; online for teams, ADR 0030, **Approved, not built**), OR-Tools CP-SAT, pymoo (optional), SciPy, statsmodels, joblib, Hypothesis, Jupyter |
@@ -225,17 +229,17 @@ Simple modules omit unused files.
 
 | Module | Owns |
 |---|---|
-| auth | credentials, tokens, sessions, email verification, password reset, MFA |
+| auth | credentials, tokens, email verification, password reset and change (MFA, sessions list and email change will not be built, D-45) |
 | users | profile, usernames, interests, category pins, settings, consent, devices |
 | regions | countries, states and areas: read-only reference data, no maps (ADR 0012) |
 | activities | categories, venues, activities, activity_invites, activity_invite_redemptions, announcements |
 | rsvp | registrations, capacity, waitlist, offers, RSVP levels, user reminders |
-| checkin | check-in evidence, attendance labels, verification, verification reminders |
+| checkin | host manual attendance verification, attendance labels, verification reminders (QR and GPS check-in will not be built, D-45) |
 | chat | messages, polls and votes, read state, mute, access derivation from RSVP |
 | gear | gear checklist items, personal ticks, shared-item claims |
 | notifications | scheduling, delivery (in-app, email, push), receipts |
 | share | public preview payloads, Open Graph rendering, click counts |
-| media | uploads, image processing, storage paths |
+| media | uploads, image processing, storage paths (avatars, banners, and activity covers under ADR 0031, **Approved, not built**) |
 | recommend | candidates, ranking, requests, impressions |
 | prediction | features, predictions, model versions, risk and intervention |
 | grouping | confirmed teams, match results, hidden ratings (T-W8.04, ADR 0030, **Approved, not built**) |
@@ -250,14 +254,14 @@ Simple modules omit unused files.
 regions    (imports no module; ADR 0012)
 users      -> regions
 auth       -> users
-activities -> users, regions
+activities -> users, regions, media (ADR 0031, **Approved, not built**)
 rsvp       -> activities
 checkin    -> rsvp
 notifications -> activities, rsvp, users
 chat       -> activities, rsvp
 gear       -> activities, rsvp
 share      -> activities, users, rsvp (read-only)
-media      -> users
+media      -> users (below `activities` under ADR 0031, **Approved, not built**)
 recommend  -> users, activities, rsvp, regions, experiment (never observes RSVP writes; ADR 0014)
 prediction -> rsvp, checkin (labels), experiment
 grouping   -> users, activities, rsvp, checkin (labels) (**Approved, not built**, ADR 0030)
@@ -301,6 +305,7 @@ that has not ended needs them (ADR 0028).
 | Time change | Every active RSVP user | The host |
 | Capacity increase | Waitlisted users who may be promoted | The host; each user promoted, as above |
 | Publish, host cancel | No user advisory lock | The host |
+| Upload, replace or delete an activity cover photo (ADR 0031, **Approved, not built**) | No user advisory lock | The host |
 | Confirm teams, enter or clear a result (**Approved, not built**) | No user advisory lock | The host |
 
 Applying a result to the ratings (ADR 0030, **Approved, not built**) locks no activity. It locks the
@@ -350,7 +355,7 @@ Extensions: `postgis`, `btree_gist`, `pg_stat_statements`
 
 ```
 users              id, email (stored lowercase, UNIQUE), email_verified_at NULL,
-                   password_hash NULL  -- also NULL for Google-only accounts (P2)
+                   password_hash NULL  -- NULL only for deleted tombstones (Google sign-in will not be built, D-45)
                    username (stored lowercase, UNIQUE, ^[a-z0-9_]{3,20}$), username_changed_at NULL,
                    -- changeable once every 30 days (built: #105 backend, #112 web, #111 Android)
                    display_name, bio (<= 160 chars) NULL, avatar_media_id NULL, banner_media_id NULL,
@@ -384,15 +389,14 @@ username_history   old_username UNIQUE, user_id, changed_at   -- old names redir
 consent_records    id, user_id, consent_type (terms|research), consent_version,
                    granted_at, withdrawn_at NULL
 refresh_tokens     id, user_id, family_id, token_hash UNIQUE, expires_at,
-                   revoked_at NULL, replaced_by_id NULL, user_agent NULL, last_used_at NULL
-email_tokens       id, user_id, purpose (verify_email|reset_password|change_email), token_hash UNIQUE,
-                   new_email NULL, expires_at, used_at NULL
+                   revoked_at NULL, replaced_by_id NULL  -- sessions list columns (user_agent, last_used_at) will not be built (D-45)
+email_tokens       id, user_id, purpose (verify_email|reset_password; change_email unused, D-45), token_hash UNIQUE,
+                   new_email NULL (unused, D-45), expires_at, used_at NULL
 device_tokens      id, user_id, expo_token UNIQUE, push_capable, last_seen_at, revoked_at NULL  (Android)
-user_mfa           user_id PK, secret_encrypted, enabled_at NULL                                  (P1)
-mfa_recovery_codes id, user_id, code_hash, used_at NULL                                           (P1)
-auth_identities    id, user_id, provider (google), provider_subject, email, created_at            (P2)
-                   UNIQUE(provider, provider_subject)
-media_files        id, owner_id, kind (avatar|banner), path, width, height, bytes, created_at
+-- user_mfa, mfa_recovery_codes, auth_identities: will not be built (D-45)
+media_files        id, owner_id, kind (avatar|banner; plus activity cover under ADR 0031, **Approved, not built**),
+                   path, width, height, bytes, created_at
+                   -- ADR 0031 (migration uses next available number at merge time): 1600x900 sRGB WebP cover photo
 ```
 
 ### 6.2 Regions, categories and activities (P0, announcements P1)
@@ -422,6 +426,9 @@ activities         id, public_slug char(10) UNIQUE NOT NULL (random base62, neve
                    -- ADR 0026, migration 0037: replaces skill_min, skill_max; every category,
                    -- All levels by default; older activities became All levels
                    status (draft|published|cancelled|completed),
+                   cover_media_id NULL REFERENCES media_files(id) ON DELETE SET NULL
+                   -- ADR 0031 (**Approved, not built**; migration uses next available number at merge time):
+                   -- optional host cover photo, partial UNIQUE where non-null; cleared on cancel and host account deletion
                    version int,           -- optimistic concurrency, bumped on every edit
                    cancellation_reason text NULL, cancelled_after_start bool DEFAULT false,
                    schedule_version int DEFAULT 1,   -- bumped when time_range or venue changes
@@ -778,7 +785,7 @@ pending -> attended | no_show | unknown | excused | not_applicable   (versioned)
 
 | Evidence | Label | Source |
 |---|---|---|
-| Valid QR or GPS check-in | attended | checkin |
+| Valid QR or GPS check-in | attended | checkin (will not be built, D-45; host manual verification only) |
 | Host verification within 24 h after end | attended / no_show | organiser (means the host) |
 | No check-in and no verification after 24 h | unknown | timeout |
 | Pre-defined exemption (e.g. host excused) | excused | organiser (means the host) |
@@ -882,7 +889,8 @@ Each invariant has a test named `test_invXX_*`.
   header + Origin check (§15.1). The same endpoints serve both clients.
 - `{id}` for activities accepts the UUID or the `public_slug`; web URLs always use the slug (INV-21).
 - Share HTML and its public API need no authentication. Deployment rate limits them per IP (T-W8.06).
-- Uploads are `multipart/form-data` to `/users/me/avatar` and `/users/me/banner` only (INV-23).
+- Uploads are `multipart/form-data` to `/users/me/avatar`, `/users/me/banner`, and
+  `/activities/{id}/cover` (ADR 0031, **Approved, not built**, up to 5 MiB) only (INV-23).
 - Lists: keyset pagination `?cursor=<opaque>&limit=20` (max 100), response has `next_cursor`.
 - Clients send `Idempotency-Key` on RSVP creation and accept; chat uses `client_message_id`.
 - Long jobs (exports) return `202 Accepted` with a task id; poll or wait for WebSocket.
@@ -897,10 +905,11 @@ Each invariant has a test named `test_invXX_*`.
 Codes: `AUTH_REQUIRED`, `PERMISSION_DENIED`, `VALIDATION_FAILED`, `RATE_LIMITED`,
 `ACTIVITY_NOT_FOUND`, `ACTIVITY_CANCELLED`, `ACTIVITY_FULL`, `WAITLIST_FULL`,
 `RSVP_TIME_CONFLICT`, `RSVP_INVALID_TRANSITION`, `OFFER_EXPIRED`, `CAPACITY_BELOW_CONFIRMED`,
-`CHECKIN_OUTSIDE_WINDOW`, `CHECKIN_TOKEN_INVALID`, `ALREADY_CHECKED_IN`,
 `STALE_ACTIVITY_VERSION`, `EXPERIMENT_CONFIG_FROZEN`,
-`EMAIL_NOT_VERIFIED`, `USERNAME_TAKEN`, `USERNAME_CHANGE_TOO_SOON`, `MFA_REQUIRED`, `MFA_INVALID`,
+`EMAIL_NOT_VERIFIED`, `USERNAME_TAKEN`, `USERNAME_CHANGE_TOO_SOON`,
 `HOST_CANNOT_LEAVE`, `RSVP_BLOCKED_BY_ORGANISER`, `INVITE_INVALID`, `INVITE_EXPIRED`,
+(`CHECKIN_OUTSIDE_WINDOW`, `CHECKIN_TOKEN_INVALID`, `ALREADY_CHECKED_IN`, `MFA_REQUIRED`,
+`MFA_INVALID` will not be built, D-45)
 `CHAT_NOT_ALLOWED`, `CHAT_READ_ONLY`, `MEDIA_INVALID`, `MEDIA_TOO_LARGE`, `POLL_CLOSED`,
 `POLL_LIMIT_REACHED`, `GEAR_ALREADY_CLAIMED`, `LEVEL_REQUIRED`, `LEVEL_NOT_ASKED`,
 `IDEMPOTENCY_CONFLICT` (a join key reused with another level), `WRONG_PASSWORD` (the current
@@ -913,9 +922,8 @@ password does not match), `HOSTING_NOT_ENDED` (409 on `DELETE /users/me`; the bo
 POST   /auth/register | /auth/login | /auth/refresh | /auth/logout
 POST   /auth/verify-email | /auth/resend-verification
 POST   /auth/forgot-password | /auth/reset-password
-POST   /auth/change-password | /auth/change-email
-POST   /auth/mfa/setup | /auth/mfa/enable | /auth/mfa/disable | /auth/mfa/verify   (P1)
-GET    /auth/sessions                   DELETE /auth/sessions/{family_id}
+POST   /auth/change-password            (/auth/change-email will not be built, D-45)
+-- /auth/mfa/* and /auth/sessions*: will not be built (D-45)
 GET    /users/me                        PATCH /users/me          PUT /users/me/username (#105)
 PUT    /users/me/interests              PUT   /users/me/category-prefs
 GET    /users/me/settings               PATCH /users/me/settings
@@ -931,6 +939,7 @@ POST   /venues
 GET    /activities                      POST  /activities
 GET    /activities/{id}                 PATCH /activities/{id}
 POST   /activities/{id}/publish         POST  /activities/{id}/cancel
+POST   /activities/{id}/cover           DELETE /activities/{id}/cover (host; ADR 0031, **Approved, not built**)
 GET    /activities/{id}/invites                           (host-only metadata)
 POST   /activities/{id}/invites                           (host, returns the secret once)
 DELETE /activities/{id}/invites/{invite_id}               (host)
@@ -943,8 +952,7 @@ PUT    /rsvps/{id}/reminders            (extra reminder offsets for one RSVP)
 PUT    /rsvps/{id}/level                (the participant changes their own level until the start)
 POST   /rsvps/{id}/accept | /rsvps/{id}/cancel | /rsvps/{id}/reconfirm
 GET    /users/me/calendar.ics           (tokenised feed, P1)    GET /activities/{id}/ics
-GET    /activities/{id}/checkin-token   (host)
-POST   /activities/{id}/checkins
+-- GET /activities/{id}/checkin-token and POST /activities/{id}/checkins: will not be built (D-45)
 GET    /activities/{id}/attendance      PUT   /activities/{id}/attendance    (host verification)
 GET    /chats                           (my chats with unread count, last message, mute state)
 GET    /activities/{id}/messages        POST  /activities/{id}/messages
@@ -1444,9 +1452,10 @@ family revoked on reuse; client single-flight refresh; uniform auth errors; rate
 Web: tokens in httpOnly Secure SameSite=Lax cookies (refresh scoped to `/api/v1/auth`), CSRF header
 (double submit) plus Origin check; JavaScript never sees a token. Mobile: bearer in secure storage.
 Verified email required to create or join (`EMAIL_NOT_VERIFIED`); verify and reset tokens hashed,
-single use (24 h, 1 h). Password or email change revokes other sessions.
-MFA (P1): TOTP, 10 recovery codes, secret encrypted (`MFA_ENCRYPTION_KEY`), `MFA_REQUIRED` at login.
-Session = refresh-token family; users list and revoke them.
+single use (24 h, 1 h). Password change revokes other sessions and devices; password reset revokes
+all sessions and devices.
+MFA (T-W7.01), Google sign-in (T-W7.06), sessions list/revoke and email change (T-W7.02 remainder)
+will not be built (D-45).
 Username: `^[a-z0-9_]{3,20}$`, reserved list; change once per 30 days, the old name redirects for 90
 days and is never given to anyone else (D-39; built in #105, #111, #112).
 
@@ -1459,10 +1468,10 @@ A Member holds a confirmed seat or an unexpired offer (INV-19); the Host created
 |---|---|---|---|---|
 | Open share links (limited preview, §6.2 and INV-20) | yes | yes | yes | yes |
 | Discover, RSVP | | yes | yes | yes |
-| Check in, chat, start and vote in polls, read the gear list, tick or claim gear (INV-19) | | | yes | yes |
+| Chat, start and vote in polls, read the gear list, tick or claim gear (INV-19) | | | yes | yes |
 | Create an activity | | yes (verified email) | yes | yes |
 | See the confirmed teams and the result (ADR 0030, **Approved, not built**) | | | yes | yes |
-| Manage the activity, edit the gear list, invites, remove participants, verify attendance, form teams | | | | yes |
+| Manage the activity, upload/delete its cover photo (ADR 0031, **Approved, not built**), edit the gear list, invites, remove participants, verify attendance, form teams | | | | yes |
 | See the activity-level shortfall warning (INV-13) | | | | yes |
 
 Every resource check is object-level (ownership or RSVP state, INV-19). Research metrics and
@@ -1476,31 +1485,19 @@ creation 10 per day per user until the account is 7 days old.
 
 ### 15.3 Check-in
 
-QR: signed token with activity id, issued-at, expiry (30 s), token id; backend verifies signature,
-time, activity, RSVP eligibility, and blocks duplicate check-in. Rotation shortens the replay window;
-it does not stop live remote forwarding.
-
-| Parameter | Value |
-|---|---|
-| Max distance (GPS) | 200 m |
-| Max reported accuracy | 100 m |
-| Window opens / closes | T-30 min / T+30 min |
-| QR rotation | 30 s |
-
-GPS and QR are evidence, not proof; hosts verify and correct. Only distance and accuracy are stored.
-
-QR direction: the host's screen shows the rotating QR; participants scan it with their phone
-camera, which opens `/checkin/{token}` in the web app (or the Android app). The login-page QR is
-unrelated: it points to the app download page. The scan page needs the participant to be signed in,
-then calls `POST /activities/{id}/checkins`. Web check-in has no GPS fallback when permission is
-denied, so the host verifies manually.
+QR and GPS check-in (T-W8.03, T-5.03) will not be built (D-45). Attendance is recorded solely
+through host manual verification within 24 hours after the activity ends (§7.3). The login-page
+QR points to the Android APK download page (`/download/`) and is unrelated to check-in.
 
 ### 15.4 Data handling
 
 Home location rounded to ~1 km; no raw check-in coordinates; chat (with polls and votes) and the gear
 list deleted 30 days after scheduled end or actual cancellation, as applicable;
-uploaded images re-encoded and stripped of EXIF (INV-23) and served from `/media/` with a
-content-security policy that blocks script execution; share pages expose only the fields allowed by
+uploaded images (avatars, banners, and activity covers under ADR 0031, **Approved, not built**)
+re-encoded to sRGB WebP and stripped of EXIF/GPS (INV-23) and served through FastAPI at `/media/`
+with authorization checks (ADR 0023, ADR 0031) and a content-security policy that blocks script
+execution; activity cover photos are deleted on cancellation and host account deletion (ADR 0028,
+ADR 0031); share pages expose only the fields allowed by
 INV-20; share click counts are daily aggregates with no IP or user agent; deactivation hides the
 profile and removes the user from discovery; deletion (ADR 0028) removes the
 personal data at once with no grace period and keeps a tombstone, so kept records are pseudonymised,
@@ -1543,7 +1540,7 @@ pinned images, volumes, healthchecks, restart policies, resource limits.
 /u/{name}    share renderer for profiles (W6)
 /api/v1/     FastAPI
 /ws/         WebSocket (/ws/me, 1 h read timeout)
-/media/      processed avatars and banners (read-only volume, long cache, no script execution)
+/media/      FastAPI-authorized avatars, banners (ADR 0023) and activity covers (ADR 0031, **Approved, not built**; no script execution)
 /download/   signed Android APK + checksum (page and QR target)
 /health/live, /health/ready
 /docs        development only
@@ -1566,9 +1563,10 @@ last successful backup, disk usage, inference errors. Single server is an accept
 
 ### 16.5 Configuration
 
-`.env.example` lists names only: `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `QR_SIGNING_KEY`,
+`.env.example` lists names only: `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`,
 `EXPO_ACCESS_TOKEN`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SENTRY_DSN`, `DOMAIN`, `APP_ENV`,
-`MFA_ENCRYPTION_KEY`, `CSRF_SECRET`, `MEDIA_ROOT`, `PUBLIC_BASE_URL`, `CORS_ORIGINS`.
+`CSRF_SECRET`, `MEDIA_ROOT`, `PUBLIC_BASE_URL`, `CORS_ORIGINS`. (`QR_SIGNING_KEY` and
+`MFA_ENCRYPTION_KEY` are unused: QR check-in and MFA will not be built, D-45.)
 
 ### 16.6 Zero-cost choices
 
@@ -1586,13 +1584,13 @@ external free uptime monitor; local Android builds. Verify each before relying o
 |---|---|
 | RSVP and DB | INV-01 with 100 concurrent requests; INV-02 duplicate RSVP; INV-03 overlap rejected; offer accept vs expiry race; time and capacity change |
 | Workers | expired lease recovered; outbox survives Redis outage (INV-17); bounded retries |
-| Security | IDOR across users; non-members cannot read chat; expired QR rejected; refresh replay revokes family; CSRF rejected without token; unverified email cannot create or join; share endpoints leak no address, payment note, member list or hidden profile fields (INV-20); uploaded non-image or oversized file rejected, EXIF removed (INV-23) |
+| Security | IDOR across users; non-members cannot read chat; refresh replay revokes family; CSRF rejected without token; unverified email cannot create or join; share endpoints leak no address, payment note, member list or hidden profile fields (INV-20); uploaded non-image or oversized file rejected, EXIF removed (INV-23) |
 | Chat and realtime | access follows RSVP changes (INV-19): cancelled user stops receiving events; removed user cannot read history; duplicate `client_message_id` ignored; reconnect refetch fills gaps; mute suppresses only chat notifications (INV-25); concurrent votes by one user leave one vote, no vote after `closes_at` (INV-27); poll events carry counts only |
 | Engagement | gear: concurrent claims leave one claimant (INV-28), non-members get 403, leaving releases claims; verification reminders sent once per `schedule_version` and skipped when nobody is pending |
 | Share links | slug and username resolve, old username redirects, revoked or expired invite rejected, `invite_only` join needs token, click counter aggregates only |
 | Web | Playwright: register -> verify -> create -> share -> second user joins via link -> chat -> calendar; axe checks on main pages; keyboard-only create flow; en, zh-CN, ms render without missing keys |
 | Algorithms | INV-14 property tests; Poisson-binomial equals brute force for N <= 12; features have no future data (INV-10); assignments stable and configs frozen (INV-12); runs reproducible from seed and version |
-| End-to-end | register -> RSVP -> check-in; full -> waitlist -> cancel -> promotion; create -> group -> result |
+| End-to-end | register -> RSVP -> host attendance verification; full -> waitlist -> cancel -> promotion; create -> group -> result |
 | Deployment | migrate from empty DB; restore backup to a clean machine; production smoke test |
 
 Designing a test is not passing it. A requirement is met only when its test is green in CI.
