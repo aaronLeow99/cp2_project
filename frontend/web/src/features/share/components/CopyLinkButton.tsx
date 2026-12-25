@@ -21,13 +21,13 @@ export function CopyLinkButton({ slug }: { slug: string }) {
         onClick={() =>
           void copyActivityLink(slug).then((copied) => {
             setRefused(!copied);
-            if (copied) notify("success", t("home:card.linkCopied"));
+            if (copied) notify("success", t("activity:share.copied"));
             else notify("error", t("activity:share.copyFailed"));
           })
         }
       >
         <Copy aria-hidden="true" />
-        {t("home:card.copyLink")}
+        {t("activity:share.copy")}
       </Button>
       {refused && (
         <Input

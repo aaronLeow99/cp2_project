@@ -202,7 +202,7 @@ describe("ActivityRoute", () => {
     expect(within(bar).getByText("RM 12 / person")).toBeInTheDocument();
     expect(within(bar).getByText("5 spots left · You count.")).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Join activity" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Share" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeEnabled();
     expect(screen.getAllByRole("button")).toHaveLength(2);
     // The role comes from the activity itself: no request for the viewer's RSVPs.
     expect(calls.rsvpQueries).toHaveLength(0);
@@ -333,7 +333,7 @@ describe("ActivityRoute", () => {
     expect(await screen.findByText("Full for now")).toBeInTheDocument();
     expect(screen.getByText("The waitlist is full too.")).toBeInTheDocument();
     expect(within(place() as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Share" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeEnabled();
     expect(screen.getByText("Full")).toBeInTheDocument();
     expect(screen.getByText("0 spots left · 4 waiting")).toBeInTheDocument();
     expect(screen.queryByText(/more to go ahead/)).not.toBeInTheDocument();

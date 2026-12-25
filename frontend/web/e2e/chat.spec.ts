@@ -826,8 +826,10 @@ test.describe("English", () => {
     await expect(page.getByRole("textbox", { name: "Message" })).toHaveCount(0);
   });
 
-  test("info panel: mute, unmute, invite and leave", async ({ page }) => {
+  test("info panel: mute, unmute, copy link and leave", async ({ page }) => {
     const world = newWorld();
+    // Before the activity: a past one has no link to share.
+    await page.clock.setFixedTime(new Date("2026-12-15T10:00:00Z"));
     await mock(page, world);
     await page.goto("/chat/Chat1abcde");
     await page.getByRole("button", { name: "Group details" }).click();
@@ -841,7 +843,8 @@ test.describe("English", () => {
     await panel.getByRole("button", { name: "Unmute" }).click();
     await expect.poll(() => world.mutes.length).toBe(2);
     expect(world.mutes[1]).toBeNull();
-    await expect(panel.getByRole("button", { name: "Share" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Copy link" })).toBeVisible();
+    await shots(page, "details");
     await panel.getByRole("button", { name: "Leave activity" }).click();
     await page
       .getByRole("dialog", { name: "Leave this activity?" })

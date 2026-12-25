@@ -262,28 +262,25 @@ for (const width of [375, 768, 1440]) {
       };
 
       await page.goto("/a/" + publicSlug);
-      await page.getByRole("button", { name: "Share", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "Share activity" });
-      await expect(dialog.getByLabel("Activity link")).toHaveValue(
+      const copy = page.getByRole("button", { name: "Copy link" });
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await copy.click();
+      await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
         baseURL + "/share/activity/" + publicSlug,
       );
-      await expect(dialog.getByRole("link", { name: "WhatsApp" })).toHaveAttribute(
-        "href",
-        /wa\.me/,
-      );
-      await expect(dialog.getByRole("link", { name: "Telegram" })).toHaveAttribute("href", /t\.me/);
+      await shot("01-link-copied");
+      // A browser that refuses: the link shows, selected, to copy by hand.
+      await page.evaluate(() => {
+        navigator.clipboard.writeText = () => Promise.reject(new Error("refused"));
+      });
+      await copy.click();
+      const link = page.getByRole("textbox", { name: "Activity link" });
+      await expect(link).toHaveValue(baseURL + "/share/activity/" + publicSlug);
+      await expect(link).toBeFocused();
       await expectAccessible(page, width);
-      await shot("01-share-dialog");
-      if (width === 375 && scheme === "light") {
-        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-        await dialog.getByRole("button", { name: "Copy link" }).click();
-        await expect(page.getByText("Link copied.")).toBeVisible();
-        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-          baseURL + "/share/activity/" + publicSlug,
-        );
-      }
-      await page.keyboard.press("Escape");
-      await expect(dialog).toBeHidden();
+      await shot("01-link-to-copy");
 
       signOut();
       await page.goto("/share/activity/" + publicSlug);
