@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from secrets import token_urlsafe
+from threading import Event
 from time import monotonic, sleep
 from typing import Any
 from uuid import UUID, uuid4
@@ -35,7 +36,11 @@ from gatherx.core.web_session import (
 )
 from gatherx.main import app
 from gatherx.modules.account import service as account
+from gatherx.modules.activities import repository as activities_repository
 from gatherx.modules.activities import service as activities
+from gatherx.modules.activities.exceptions import InvalidActivity
+from gatherx.modules.activities.models import Venue
+from gatherx.modules.activities.schemas import ActivityView
 from gatherx.modules.auth import service as auth
 from gatherx.modules.chat import service as chat
 from gatherx.modules.media.storage import LocalStorage
@@ -894,6 +899,76 @@ def test_a_cleared_venue_cannot_be_published_or_moved_to_a_new_time(scene: Scene
     assert moved.status_code == 200, moved.json()
     done = scene.call("POST", f"/activities/{draft}/publish", host, {"version": version + 1})
     assert done.status_code == 200, done.json()
+
+
+def _over_and_retired(scene: Scene) -> tuple[UUID, UUID, UUID, dict[str, object]]:
+    """The venue of a deleted account that a draft with a past time names. Its address waited for
+    an activity that is over now, so it is due to be cleared. Also the draft, its host, and a move
+    of the draft to the future."""
+    gone, host = scene.person(), scene.person()
+    place = scene.venue(gone)
+    draft = scene.activity(host, status="draft", starts=-DAY, venue=place)
+    scene.deleted(gone)
+    scene.sql("UPDATE venues SET superseded_at = now() WHERE id = :id", id=place)
+    starts = datetime.now(UTC) + 2 * DAY
+    times = {"starts_at": starts.isoformat(), "ends_at": (starts + HOUR).isoformat()}
+    return place, draft, host, {"version": 1, **times}
+
+
+def test_a_move_waits_for_an_address_that_is_being_cleared_and_is_refused(scene: Scene) -> None:
+    place, draft, host, move = _over_and_retired(scene)
+    before = scene.view(draft, host)["starts_at"]
+    with ThreadPoolExecutor(1) as pool, Session(get_engine()) as session:
+        with session.begin():
+            creators = users.deleted_account_ids()
+            assert activities_repository.clear_addresses(session, creators, datetime.now(UTC)) == 1
+            answer = pool.submit(scene.call, "PATCH", f"/activities/{draft}", host, move)
+            _waiting(1)
+        assert _error(answer.result(timeout=20)) == (422, "VALIDATION_FAILED")
+    assert _venue(scene, place)[0] is None
+    assert scene.view(draft, host)["starts_at"] == before
+
+
+def test_the_address_is_read_again_when_the_session_already_knows_the_venue(scene: Scene) -> None:
+    place, *_ = _over_and_retired(scene)
+    with Session(get_engine()) as session, session.begin():
+        known = session.get_one(Venue, place)
+        assert known.address == ADDRESS
+        with Session(get_engine()) as other:
+            assert activities.clear_retired_addresses(other, datetime.now(UTC)) == 1
+        with pytest.raises(InvalidActivity):
+            activities._addressed_venue(session, place)
+
+
+def test_an_address_stays_for_a_move_that_commits_while_the_cleanup_waits(
+    scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place, draft, host, move = _over_and_retired(scene)
+    view = activities._view_by_id
+    written, commit = Event(), Event()
+
+    def stops_before_the_commit(*args: Any) -> ActivityView:
+        answer = view(*args)
+        written.set()
+        assert commit.wait(20)
+        return answer
+
+    def clear() -> int:
+        with Session(get_engine()) as session:
+            return activities.clear_retired_addresses(session, datetime.now(UTC))
+
+    monkeypatch.setattr(activities, "_view_by_id", stops_before_the_commit)
+    with ThreadPoolExecutor(2) as pool:
+        answer = pool.submit(scene.call, "PATCH", f"/activities/{draft}", host, move)
+        try:
+            assert written.wait(20)
+            cleared = pool.submit(clear)
+            _waiting(1)
+        finally:
+            commit.set()
+        assert answer.result(timeout=20).status_code == 200
+        assert cleared.result(timeout=20) == 0
+    assert _venue(scene, place)[0] == ADDRESS
 
 
 # --- What other people see ---------------------------------------------------------------------

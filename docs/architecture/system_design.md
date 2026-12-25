@@ -285,6 +285,11 @@ after the activity (ADR 0028). It is the lock a foreign key to the account takes
 transactions can hold it together, and only a deletion, which takes `FOR UPDATE`, waits for it.
 Never take `FOR UPDATE` on an account together with an activity lock.
 
+Publishing an activity or moving it to another time reads its venue with `FOR SHARE`, after the
+activity. Clearing the venue addresses of deleted accounts locks those venues `FOR UPDATE` in id
+order, without an activity lock, and only then checks, in a second statement, that no activity
+that has not ended needs them (ADR 0028).
+
 | Operation | User keys after locking the activity | Accounts held (`FOR KEY SHARE`) |
 |---|---|---|
 | Create an activity or a venue | No activity lock, no user advisory lock | The creator |

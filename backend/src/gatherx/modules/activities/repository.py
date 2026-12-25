@@ -295,20 +295,29 @@ def retire_venues(session: Session, creator: UUID, now: datetime) -> None:
 
 
 def clear_addresses(session: Session, creators: Select[tuple[UUID]], now: datetime) -> int:
-    """Remove the address and point of these people's venues that no open activity needs."""
+    """Remove the address and point of these people's venues that no open activity needs.
+
+    The venues are locked first and judged again by a second statement: while this waited, an
+    activity may have been moved to a new time, and a single statement would not see that."""
     needed = select(Activity.id).where(
         Activity.venue_id == Venue.id,
         Activity.status.in_(("draft", "published")),
         func.upper(Activity.time_range) > now,
     )
-    cleared = session.scalars(
-        update(Venue)
+    locked = session.scalars(
+        select(Venue.id)
         .where(
             Venue.created_by.in_(creators),
             Venue.superseded_at.is_not(None),
             or_(Venue.address.is_not(None), Venue.location.is_not(None)),
             ~needed.exists(),
         )
+        .order_by(Venue.id)
+        .with_for_update()
+    ).all()
+    cleared = session.scalars(
+        update(Venue)
+        .where(Venue.id.in_(locked), ~needed.exists())
         .values(address=None, location=None)
         .returning(Venue.id)
         .execution_options(synchronize_session=False)

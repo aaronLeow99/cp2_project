@@ -750,8 +750,10 @@ def _check_references(session: Session, category_id: UUID, venue_id: UUID) -> No
 
 
 def _addressed_venue(session: Session, venue_id: UUID) -> Venue:
-    """A venue people can still be sent to: its address was not cleared (ADR 0028)."""
-    venue = session.get_one(Venue, venue_id)
+    """A venue people can still be sent to: its address was not cleared (ADR 0028).
+
+    It is not cleared before the caller's transaction ends either (`clear_addresses`)."""
+    venue = session.get_one(Venue, venue_id, with_for_update={"read": True}, populate_existing=True)
     if venue.address is None:
         raise InvalidActivity
     return venue

@@ -267,6 +267,9 @@ D-30's full wording is ADR 0026.
   - `ExploreRoute` "saves the interests and pins together" failed once in 70 full local runs
     (the error text was not kept), and in that test the interests are still the old data after the
     save. Handled in the Explore work (D-40 step 3).
+- Account deletion (ADR 0028): the check every ten minutes takes the 100 oldest unfinished cleanups.
+  If 100 of them kept failing, an account after them would get no new attempt once its own five are
+  used up. Found in #115, not fixed (owner, 2026-12-25).
 
 ## Later (after the web and the app are done)
 
