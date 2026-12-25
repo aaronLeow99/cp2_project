@@ -117,6 +117,14 @@ def consume_email_token(
     )
 
 
+def delete_email_tokens(session: Session, user_id: UUID) -> None:
+    session.execute(delete(EmailToken).where(EmailToken.user_id == user_id))
+
+
+def delete_refresh_tokens(session: Session, user_id: UUID) -> None:
+    session.execute(delete(RefreshToken).where(RefreshToken.user_id == user_id))
+
+
 def revoke_user_sessions(
     session: Session, user_id: UUID, now: datetime, *, keep: UUID | None = None
 ) -> set[UUID]:

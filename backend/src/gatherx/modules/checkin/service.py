@@ -28,7 +28,7 @@ from gatherx.modules.checkin.schemas import (
     VerifyAttendance,
 )
 from gatherx.modules.rsvp import service as rsvps
-from gatherx.modules.users.service import get_display_names
+from gatherx.modules.users.service import DELETED_USER, get_display_names
 
 _VERIFICATION_WINDOW = timedelta(hours=24)
 # The second reminder to the host comes this long before the deadline (ADR 0011).
@@ -161,7 +161,8 @@ def read_attendance(
                 AttendanceEntry.model_validate(
                     {
                         "rsvp_id": row.id,
-                        "display_name": names[row.user_id],
+                        "display_name": names[row.user_id] or DELETED_USER,
+                        "is_deleted": names[row.user_id] is None,
                         "label": label.label if label else "pending",
                         "label_version": label.label_version if label else 0,
                         "source": label.source if label else None,

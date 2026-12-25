@@ -263,6 +263,19 @@ def drop_votes(
     return sorted(session.scalars(stmt.returning(ChatPollVote.message_id)))
 
 
+def running_votes(session: Session, user_id: UUID, now: datetime) -> list[UUID]:
+    """The activities where the user has a vote in a poll whose deadline has not passed."""
+    return list(
+        session.scalars(
+            select(ChatPoll.activity_id)
+            .join(ChatPollVote, ChatPollVote.message_id == ChatPoll.message_id)
+            .where(ChatPollVote.user_id == user_id, _running(now))
+            .distinct()
+            .order_by(ChatPoll.activity_id)
+        )
+    )
+
+
 def announce(
     session: Session,
     activity_id: UUID,

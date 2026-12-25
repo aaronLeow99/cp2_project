@@ -400,6 +400,33 @@ def drop_votes_after_rsvp_change(
             polls.announce(session, activity_id, message_id, group, request_id)
 
 
+def forget_votes(session: Session, user_id: UUID, request_id: str) -> None:
+    """Delete a deleted account's votes in polls that have not ended (ADR 0028, decision 6).
+
+    Its seat does not matter: an activity that has started keeps the seat, and the host votes
+    without one. One activity per transaction; a second run finds no vote and announces nothing."""
+    with session.begin():
+        activity_ids = polls.running_votes(session, user_id, _now())
+    for activity_id in activity_ids:
+        with session.begin():
+            activity = activities.gear_activity(session, activity_id, write=True)
+            now = _now()
+            if (
+                activity is None
+                or activity.status == "cancelled"
+                or activity.ends_at <= now - _WRITE_GRACE
+            ):
+                continue  # The chat is read-only, so its polls have ended.
+            group = polls.standing(session, activity_id, activity.host_id, now)
+            for message_id in polls.drop_votes(session, activity_id, user_id, None, now):
+                polls.announce(session, activity_id, message_id, group, request_id)
+
+
+def forget_state(session: Session, user_id: UUID) -> None:
+    """Delete a deleted account's unread and mute state."""
+    repository.delete_state(session, user_id)
+
+
 def read_through(session: Session, activity_id: UUID, user_id: UUID, message_id: UUID) -> None:
     with session.begin():
         _access(session, activity_id, user_id, write=False)

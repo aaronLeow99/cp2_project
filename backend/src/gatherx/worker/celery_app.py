@@ -10,6 +10,7 @@ from gatherx.worker.dispatch import (
     drain_receipts,
     drain_scheduled,
     purge_infrastructure,
+    resume_account_deletions,
 )
 
 Celery = import_module("celery").Celery
@@ -43,11 +44,13 @@ app.conf.update(
         "dispatch-scheduled": {"task": "gatherx.scheduled.dispatch", "schedule": 60.0},
         "dispatch-push": {"task": "gatherx.push.dispatch", "schedule": 60.0},
         "dispatch-notifications": {"task": "gatherx.notifications.dispatch", "schedule": 30.0},
+        "resume-account-deletions": {"task": "gatherx.account.resume", "schedule": 600.0},
         "check-push-receipts": {"task": "gatherx.push.receipts", "schedule": 900.0},
     },
 )
 app.task(name=EMAIL_DISPATCH)(drain_email)
 app.task(name="gatherx.infrastructure.purge")(purge_infrastructure)
+app.task(name="gatherx.account.resume")(resume_account_deletions)
 app.task(name="gatherx.outbox.dispatch")(drain_outbox)
 app.task(name="gatherx.scheduled.dispatch")(drain_scheduled)
 app.task(name="gatherx.push.dispatch")(drain_push)

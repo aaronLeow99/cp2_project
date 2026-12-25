@@ -59,16 +59,18 @@ class Scene:
 
     def people(self, count: int, *, status: str = "active") -> list[UUID]:
         ids = [uuid4() for _ in range(count)]
+        gone = status == "deleted"
         self.session.execute(
             insert(User),
             [
                 {
                     "id": user_id,
-                    "email": f"{user_id.hex}@example.com",
-                    "password_hash": "fixture",
-                    "display_name": "Risk fixture",
+                    "email": None if gone else f"{user_id.hex}@example.com",
+                    "password_hash": None if gone else "fixture",
+                    "display_name": None if gone else "Risk fixture",
                     "account_status": status,
-                    "email_verified_at": NOW,
+                    "email_verified_at": None if gone else NOW,
+                    "deleted_at": NOW if gone else None,
                 }
                 for user_id in ids
             ],

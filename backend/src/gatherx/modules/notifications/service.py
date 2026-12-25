@@ -3,6 +3,7 @@ from email.message import EmailMessage
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from sqlalchemy import Select
 from sqlalchemy.orm import Session
 
 from gatherx.core.config import get_settings
@@ -28,6 +29,7 @@ from gatherx.modules.users import service as users
 from gatherx.modules.users.service import (
     delivery_registrations,
     delivery_token,
+    hold_active_account,
     revoke_delivery_token,
 )
 from gatherx.outbox.repository import MAX_ATTEMPTS
@@ -74,7 +76,11 @@ def _enqueue_for_user(
     schedule_version: int | None = None,
     offset_minutes: int | None = None,
 ) -> None:
-    """One row per channel the kind's rule names (and per device for push), idempotently."""
+    """One row per channel the kind's rule names (and per device for push), idempotently.
+
+    None for an account that is not active: leaving on behalf of a deleted one is no news to it."""
+    if not hold_active_account(session, user_id):
+        return
     rule = RULES[kind]
     base = f"rsvp-notification:{event_id}"
     # A revived reminder task keeps its id; the RSVP version keeps its messages distinct.
@@ -432,6 +438,16 @@ def purge(session: Session, now: datetime) -> int:
 def forget_snapshots(session: Session, user_id: UUID) -> None:
     """Research consent withdrawn: delete the user's notification snapshots (O1, ADR 0014)."""
     repository.delete_snapshots(session, user_id)
+
+
+def forget_user(session: Session, user_id: UUID) -> None:
+    """Delete every notification of a deleted account, sent or not, and its snapshots."""
+    repository.delete_user(session, user_id)
+
+
+def push_devices() -> Select[tuple[UUID]]:
+    """The devices that a stored push notification still names."""
+    return repository.push_devices()
 
 
 def inbox(

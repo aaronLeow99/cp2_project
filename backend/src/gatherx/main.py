@@ -2,18 +2,19 @@ import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
 from gatherx.core.config import get_settings
 from gatherx.core.errors import ApiError, error_response
 from gatherx.core.health import router as health_router
 from gatherx.core.logging import OmitAccessQuery
+from gatherx.modules.account import service as account_service
+from gatherx.modules.account.router import router as account_router
 from gatherx.modules.activities.router import catalog_router, me_router
 from gatherx.modules.activities.router import router as activities_router
 from gatherx.modules.activities.service import ActivityRsvpHooks
@@ -26,7 +27,6 @@ from gatherx.modules.checkin.router import router as attendance_router
 from gatherx.modules.gear import service as gear_service
 from gatherx.modules.gear.router import router as gear_router
 from gatherx.modules.media.router import router as media_write_router
-from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.notifications.router import router as notifications_router
 from gatherx.modules.prediction.router import router as prediction_router
 from gatherx.modules.profiles.router import media_router
@@ -103,19 +103,11 @@ app.state.create_gear = gear_service.create_initial
 app.state.rsvp_hooks = rsvp_service.RsvpHooks(
     impression_belongs=recommend_service.impression_belongs
 )
-
-
-def _research_withdrawn(session: Session, user_id: UUID) -> None:
-    """Withdrawal deletes recommendation data (ADR 0014) and join attribution (T-W3.02)."""
-    rsvp_service.forget_join_sources(session, user_id)
-    recommend_service.forget_user(session, user_id)
-    notifications_service.forget_snapshots(session, user_id)
-
-
-app.state.consent_hooks = ConsentHooks(research_withdrawn=_research_withdrawn)
+app.state.consent_hooks = ConsentHooks(research_withdrawn=account_service.forget_research)
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(account_router)
 app.include_router(regions_router)
 app.include_router(catalog_router)
 app.include_router(me_router)

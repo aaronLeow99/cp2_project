@@ -25,7 +25,9 @@ class CurrentLabel(BaseModel):
 
 class AttendanceEntry(BaseModel):
     rsvp_id: UUID
+    # `Deleted user` when `is_deleted`; clients show their own translation (ADR 0028).
     display_name: str
+    is_deleted: bool = Field(default_factory=bool)
     label: AttendanceStatus
     label_version: int
     source: AttendanceSource | None

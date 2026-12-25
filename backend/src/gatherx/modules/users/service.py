@@ -38,6 +38,9 @@ from gatherx.modules.users.schemas import (
 # D-39: one change every 30 days; the old name leads to the profile for 90 days.
 USERNAME_CHANGE_INTERVAL = timedelta(days=30)
 USERNAME_REDIRECT = timedelta(days=90)
+# Shown for a deleted account where the API needs a name (ADR 0028). Clients translate it: the
+# same item says that the account is deleted.
+DELETED_USER = "Deleted user"
 
 
 class InvalidInterests(ApiError):
@@ -188,6 +191,7 @@ def notice_contact(session: Session, user_id: UUID) -> NoticeContact | None:
     user = repository.get_user(session, user_id)
     if user is None or user.account_status != "active":
         return None
+    assert user.email is not None  # ck_users_personal_data
     settings = repository.read_settings(session, user_id)
     return NoticeContact(
         email=user.email,
@@ -218,7 +222,7 @@ def read_credentials(
         user = repository.get_user(session, user_id)
     else:
         return None
-    if user is None:
+    if user is None or user.password_hash is None:
         return None
     return AccountCredentials(
         user.id,
@@ -264,6 +268,10 @@ def active_account_ids(user_id: UUID | None = None) -> Select[tuple[UUID]]:
     return query.where(User.id == user_id) if user_id is not None else query
 
 
+def deleted_account_ids() -> Select[tuple[UUID]]:
+    return select(User.id).where(User.deleted_at.is_not(None))
+
+
 def permits_legacy_access(session: Session, user_id: UUID) -> bool:
     return (
         session.scalar(active_account_ids(user_id).where(User.legacy_access_revoked.is_(False)))
@@ -286,6 +294,36 @@ def disable_account(session: Session, user_id: UUID, now: datetime) -> bool:
     user.updated_at = now
     repository.revoke_devices(session, user_id, now)
     return True
+
+
+def erase_account(session: Session, user_id: UUID, now: datetime) -> None:
+    """Turn the account into a tombstone in the caller's transaction, which holds its lock."""
+    repository.erase_user(session, _active_user(session, user_id, lock=True), now)
+    repository.revoke_devices(session, user_id, now)
+
+
+def deletion_to_finish(session: Session, user_id: UUID) -> datetime | None:
+    """When the account was deleted, while there is still something of it to clean up."""
+    user = repository.get_user(session, user_id)
+    return user.deleted_at if user is not None and user.cleanup_finished_at is None else None
+
+
+def unfinished_deletions(session: Session, deleted_before: datetime, limit: int) -> list[UUID]:
+    return repository.unfinished_deletions(session, deleted_before, limit)
+
+
+def finish_deletion(session: Session, user_id: UUID, now: datetime) -> None:
+    repository.finish_deletion(session, user_id, now)
+
+
+def forget_devices(session: Session, user_id: UUID, referenced: Select[tuple[UUID]]) -> None:
+    repository.forget_devices(session, user_id, referenced)
+
+
+def withdraw_consents(session: Session, user_id: UUID) -> None:
+    """Withdraw every consent of a deleted account; the caller deletes the research data."""
+    repository.get_user(session, user_id, lock=True)  # the order of a withdrawal
+    repository.withdraw_consents(session, user_id)
 
 
 def revoke_other_devices(
@@ -312,16 +350,26 @@ def lock_account(session: Session, user_id: UUID) -> bool | None:
     return user.account_status == "active" if user is not None else None
 
 
-def _active_user(session: Session, user_id: UUID, *, lock: bool = False) -> User:
-    user = repository.get_user(session, user_id, lock=lock)
+def hold_active_account(session: Session, user_id: UUID) -> bool:
+    """Whether the account is active, and keep it so until the caller's transaction ends (L1)."""
+    user = repository.get_user(session, user_id, hold=True)
+    return user is not None and user.account_status == "active"
+
+
+def _active_user(
+    session: Session, user_id: UUID, *, lock: bool = False, hold: bool = False
+) -> User:
+    user = repository.get_user(session, user_id, lock=lock, hold=hold)
     if user is None or user.account_status != "active":
         raise InvalidCredentials
     return user
 
 
 def require_verified_email(session: Session, user_id: UUID) -> None:
-    """Gate for creating or joining an activity (system_design §15.1). Raises EmailNotVerified."""
-    if _active_user(session, user_id).email_verified_at is None:
+    """Gate for creating or joining an activity (system_design §15.1). Raises EmailNotVerified.
+
+    The account cannot be deleted before the caller's transaction ends (ADR 0028)."""
+    if _active_user(session, user_id, hold=True).email_verified_at is None:
         raise EmailNotVerified
 
 
@@ -330,11 +378,12 @@ def is_email_verified(session: Session, user_id: UUID) -> bool:
     return _active_user(session, user_id).email_verified_at is not None
 
 
-def require_active_account(session: Session, user_id: UUID) -> None:
+def require_active_account(session: Session, user_id: UUID, *, hold: bool = False) -> None:
     """Raises InvalidCredentials (401 AUTH_REQUIRED) unless the account exists and is active.
 
-    The account check that the role lookup used to make (ADR 0026, PR 3)."""
-    _active_user(session, user_id)
+    The account check that the role lookup used to make (ADR 0026, PR 3). `hold` keeps it active
+    until the caller's transaction ends, for a write that a deletion must not miss."""
+    _active_user(session, user_id, hold=hold)
 
 
 def ranking_profile(session: Session, user_id: UUID) -> RankingProfile:
@@ -349,7 +398,8 @@ def ranking_profile(session: Session, user_id: UUID) -> RankingProfile:
     )
 
 
-def get_display_names(session: Session, ids: set[UUID]) -> dict[UUID, str]:
+def get_display_names(session: Session, ids: set[UUID]) -> dict[UUID, str | None]:
+    """The names of these accounts; None for a deleted one (ADR 0028)."""
     return repository.display_names(session, ids)
 
 
@@ -396,6 +446,7 @@ def find_profile_subject_by_id(session: Session, user_id: UUID) -> ProfileSubjec
 def _profile_subject(session: Session, user: User | None) -> ProfileSubject | None:
     if user is None or user.account_status != "active" or user.username is None:
         return None
+    assert user.display_name is not None  # ck_users_personal_data
     return ProfileSubject(
         id=user.id,
         username=user.username,
@@ -432,6 +483,7 @@ def _username_changeable_at(user: User, now: datetime) -> datetime | None:
 
 
 def _profile(session: Session, user: User) -> Profile:
+    assert user.email is not None and user.display_name is not None  # ck_users_personal_data
     return Profile(
         id=user.id,
         email=user.email,
