@@ -50,10 +50,10 @@ export default function HomeScreen() {
   useEffect(() => tracker.start(), [tracker]);
   const focused = useRef(false);
   const active = useRef(AppState.currentState === "active");
-  // While the activity's sheet lies over the cards none of them is seen (the web's `covered`).
-  const covered = useActivitySheet((state) => state.open);
   const sync = useCallback(() => tracker.setForeground(focused.current && active.current && !useActivitySheet.getState().open), [tracker]);
-  useEffect(sync, [sync, covered]);
+  // While the activity's sheet lies over the cards none of them is seen (the web's `covered`). Listened to, not
+  // rendered: drawing every card again would hold the sheet back.
+  useEffect(() => useActivitySheet.subscribe(sync), [sync]);
   useFocusEffect(
     useCallback(() => {
       focused.current = true;

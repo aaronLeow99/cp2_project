@@ -1,5 +1,6 @@
 // Shown while the server cannot be reached (ui-spec 6.2, Banner). It has its own row at the foot of
-// the app, so it covers nothing, and goes away by itself when the connection is back.
+// the app, so it covers nothing, and goes away by itself when the connection is back. A sheet lies over that
+// row, so one that needs the server has its own (`inSheet`).
 import CloudOff from "lucide-react-native/icons/cloud-off";
 import { createElement, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
@@ -10,7 +11,7 @@ import { AppText, Button } from "../../l1-controls";
 import { connection } from "../../lib/connection";
 import { useAppTranslation } from "../../lib/i18n";
 
-export function ConnectionBanner() {
+export function ConnectionBanner({ inSheet = false }: { inSheet?: boolean }) {
   const { t } = useAppTranslation();
   const { colors, space } = useTheme();
   const insets = useSafeAreaInsets();
@@ -27,9 +28,8 @@ export function ConnectionBanner() {
         paddingLeft: space.lg,
         paddingRight: space.sm,
         paddingTop: space.xs,
-        paddingBottom: space.xs + insets.bottom,
-        borderTopWidth: 1,
-        borderTopColor: colors.border,
+        paddingBottom: space.xs + (inSheet ? 0 : insets.bottom),
+        ...(inSheet ? { borderBottomWidth: 1, borderBottomColor: colors.border } : { borderTopWidth: 1, borderTopColor: colors.border }),
         backgroundColor: colors.surface,
       }}
     >

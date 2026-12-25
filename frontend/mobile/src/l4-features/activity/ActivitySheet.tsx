@@ -28,6 +28,7 @@ import { useNow } from "../../lib/use-now";
 import { viewerOf } from "../../lib/viewer";
 import { apiUrl } from "../auth/session";
 import { VerifyEmailBanner } from "../auth/VerifyEmailBanner";
+import { ConnectionBanner } from "../connection/ConnectionBanner";
 import { useActivitySheet } from "../discovery/activity-sheet";
 import { useActivity, useActivityAreaNames } from "../discovery/mobile";
 import { openActivity } from "../discovery/open-activity";
@@ -109,6 +110,7 @@ function OpenedActivity({ listed, from, open, onClose }: Props) {
       overlay={messages}
       footer={
         <>
+          {(detail.data || !detail.isError) && <ConnectionBanner inSheet />}
           {foot}
           {asked && (
             <Button

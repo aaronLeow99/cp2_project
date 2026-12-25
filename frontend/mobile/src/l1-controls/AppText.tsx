@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Text, type TextProps, type TextStyle } from "react-native";
 
 import { useTheme, type Theme } from "../l0-foundations";
@@ -29,7 +30,7 @@ function variantStyle({ colors, fonts }: Theme, variant: TextVariant): TextStyle
 }
 
 /** Text in the brand font and the active theme's colours. Display, title and heading are headers. */
-export function AppText({ variant = "body", style, ...props }: TextProps & { variant?: TextVariant }) {
+export function AppText({ variant = "body", style, ...props }: TextProps & { variant?: TextVariant; ref?: Ref<Text> }) {
   const theme = useTheme();
   const header = variant === "display" || variant === "title" || variant === "heading";
   return <Text accessibilityRole={header ? "header" : undefined} {...props} style={[variantStyle(theme, variant), style]} />;

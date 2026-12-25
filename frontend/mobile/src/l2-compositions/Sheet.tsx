@@ -1,6 +1,6 @@
 import X from "lucide-react-native/icons/x";
-import { createElement, useEffect, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
+import { AccessibilityInfo, KeyboardAvoidingView, Modal, Pressable, ScrollView, type Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +11,12 @@ import { AppText } from "../l1-controls/AppText";
 import { Button } from "../l1-controls/Button";
 import { IconButton } from "../l1-controls/IconButton";
 import { dragCloses, goesBackUp } from "./sheet-drag";
+
+/** How long TalkBack takes to settle after the button it was on has gone. */
+const READER_MS = 500;
+
+/** The place of the open sheet and its scrim, as a plain style. */
+const OPEN = { opacity: 1, transform: [{ translateY: 0 }] };
 
 type Props = {
   visible: boolean;
@@ -60,6 +66,12 @@ function SheetBody({ visible, title, onClose, closeLabel, header, children, foot
   const height = useSharedValue(window.height);
   /** Counts the drags that asked to close. */
   const [asked, setAsked] = useState(0);
+  /**
+   * True once it has arrived. While the app is busy, Reanimated can miss the end of an animation and go back to
+   * the style a view was first drawn with, here a sheet that is still away. From then on that style is `OPEN`;
+   * a drag and the way out still move it.
+   */
+  const [arrived, setArrived] = useState(false);
 
   useEffect(() => {
     // Opened again before it had left: a drag that closed it must not leave it lowered.
@@ -68,7 +80,9 @@ function SheetBody({ visible, title, onClose, closeLabel, header, children, foot
     const [x1, y1, x2, y2] = visible ? easing.enter : easing.exit;
     away.set(
       withTiming(visible ? 0 : 1, { duration, easing: Easing.bezier(x1, y1, x2, y2) }, (finished) => {
-        if (finished && !visible) scheduleOnRN(onGone);
+        if (!finished) return;
+        if (visible) scheduleOnRN(setArrived, true);
+        else scheduleOnRN(onGone);
       }),
     );
     // Only a change of `visible` starts an animation.
@@ -81,6 +95,23 @@ function SheetBody({ visible, title, onClose, closeLabel, header, children, foot
     // Only a drag that asked to close is answered here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
+  // The next step of an open sheet starts at its title: a screen reader would otherwise stay at the place of the
+  // button that was pressed, now perhaps the one that confirms. It picks its own place first when the pressed button
+  // goes away, so this waits for that.
+  const heading = useRef<Text>(null);
+  const titled = useRef(cover ? undefined : title);
+  useEffect(() => {
+    const now = cover ? undefined : title;
+    if (now === titled.current) return;
+    titled.current = now;
+    if (now === undefined) return;
+    const timer = setTimeout(() => {
+      if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, "focus");
+    }, READER_MS);
+    return () => clearTimeout(timer);
+    // Only a new title starts it, not every new picture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cover === undefined, title]);
   const askToClose = () => {
     onClose();
     setAsked((count) => count + 1);
@@ -106,7 +137,7 @@ function SheetBody({ visible, title, onClose, closeLabel, header, children, foot
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
-      <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.scrim }, scrim]}>
+      <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: colors.scrim }, scrim, arrived && OPEN]}>
         <Pressable accessible={false} importantForAccessibility="no" onPress={onClose} style={{ flex: 1 }} />
       </Animated.View>
       <Animated.View
@@ -126,6 +157,7 @@ function SheetBody({ visible, title, onClose, closeLabel, header, children, foot
             paddingBottom: insets.bottom + (cover ? 0 : space.lg),
           },
           panel,
+          arrived && OPEN,
         ]}
       >
         <GestureDetector gesture={pan}>
@@ -137,7 +169,7 @@ function SheetBody({ visible, title, onClose, closeLabel, header, children, foot
                 cover ? { position: "absolute", top: 0, backgroundColor: colors.textMuted } : undefined,
               ]}
             />
-            {!cover && <AppText variant="heading">{title}</AppText>}
+            {!cover && <AppText ref={heading} variant="heading">{title}</AppText>}
           </View>
         </GestureDetector>
         {cover && (
