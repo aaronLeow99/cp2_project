@@ -2,6 +2,7 @@
 // existing i18n key, and the package stays free of browser APIs so the Android rebuild can use it.
 import { defaultLocale, localeEntries } from "@gatherx/i18n";
 import {
+  changePasswordSchema,
   emailOnlySchema,
   gearInputs,
   gearLabel,
@@ -55,6 +56,21 @@ describe("shared form schemas", () => {
         /\b(window|document|localStorage|sessionStorage|navigator|fetch|HTMLElement|from "react)/,
       );
     }
+  });
+
+  it("asks for the current password and the new one twice", () => {
+    const values = { current: "old", password: "twelve chars", confirm: "twelve chars" };
+    expect(changePasswordSchema.safeParse(values).success).toBe(true);
+    expect(
+      errors(changePasswordSchema.safeParse({ current: "", password: "short", confirm: "x" })),
+    ).toEqual({
+      current: schemaMessages.required,
+      password: schemaMessages.newPassword,
+      confirm: schemaMessages.passwordMismatch,
+    });
+    expect(errors(changePasswordSchema.safeParse({ ...values, confirm: "other" }))).toEqual({
+      confirm: schemaMessages.passwordMismatch,
+    });
   });
 
   it("sends a value with @ as email, anything else as username", () => {

@@ -1,3 +1,4 @@
+import { apiErrorCode } from "@gatherx/i18n/api-errors";
 import { matchLocale } from "@gatherx/i18n/metadata";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -131,6 +132,65 @@ export function useSaveSettings() {
     mutation.mutate(first ? { locale: matchLocale([i18n.language]), ...patch } : patch, options);
   };
   return { ...mutation, save };
+}
+
+const TOO_SOON = "settings:username.tooSoon";
+
+/**
+ * Changes the username. The answer is the whole profile, so the sidebar and the links to the own
+ * profile use the new name at once; everything else that may show the old name loads again.
+ */
+export function useChangeUsername() {
+  const account = useSession().data?.id;
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (username: string) =>
+      browserMutation(async (headers) => {
+        if (!isCurrentAccount(client, account)) throw new AppError("settings:username.failed");
+        const { data, error } = await api.PUT("/api/v1/users/me/username", {
+          body: { username },
+          headers,
+        });
+        if (data) return data;
+        const code = apiErrorCode(error);
+        // Also a reserved name or a name someone else gave up: the backend does not say which.
+        if (code === "USERNAME_TAKEN") throw new AppError("errors:onboarding.usernameTaken");
+        if (code === "USERNAME_CHANGE_TOO_SOON") throw new AppError(TOO_SOON);
+        throw new AppError("settings:username.failed");
+      }),
+    onSuccess: async (saved) => {
+      await client.cancelQueries({ queryKey: sessionKeys.session });
+      if (!isCurrentAccount(client, account)) return;
+      client.setQueryData(sessionKeys.session, saved);
+      void client.invalidateQueries({ queryKey: privateKey(account) });
+    },
+    onError: (error) => {
+      // Changed on another device: the profile has the day of the next change.
+      if (error instanceof AppError && error.key === TOO_SOON)
+        void client.invalidateQueries({ queryKey: sessionKeys.session });
+    },
+  });
+}
+
+/** Changes the password. This login stays and the backend ends every other one (INV-30). */
+export function useChangePassword() {
+  const account = useSession().data?.id;
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ current, password }: { current: string; password: string }) =>
+      browserMutation(async (headers) => {
+        if (!isCurrentAccount(client, account)) throw new AppError("settings:password.failed");
+        const { error, response } = await api.POST("/api/v1/auth/change-password", {
+          body: { current_password: current, new_password: password },
+          headers,
+        });
+        if (response.status === 204) return;
+        // Five attempts in 15 minutes.
+        if (response.status === 429) throw new AppError("settings:password.tooMany");
+        if (apiErrorCode(error) === "WRONG_PASSWORD") throw new AppError("settings:password.wrong");
+        throw new AppError("settings:password.failed");
+      }),
+  });
 }
 
 export type ProfileImage = "avatar" | "banner";

@@ -63,7 +63,7 @@ function renderPage(url = "/settings") {
     [
       {
         element: <Shell />,
-        children: [{ path: "/settings/:section?", element: <SettingsRoute /> }],
+        children: [{ path: "/settings/:section?/:item?", element: <SettingsRoute /> }],
       },
     ],
     { initialEntries: [url] },
@@ -98,38 +98,13 @@ describe("SettingsRoute", () => {
     initI18n("en");
   });
 
-  it("shows account information and a link to edit profile, with no region or image controls", async () => {
+  it("has no region or image controls in Account", async () => {
     backend();
     renderPage("/settings/account");
-    expect(
-      await screen.findByRole("heading", { level: 3, name: "Account information" }),
-    ).toBeVisible();
-    expect(screen.getByText("Ada")).toBeVisible();
-    expect(screen.getByText("@ada")).toBeVisible();
-    expect(screen.getByText("ada@example.com")).toBeVisible();
-    expect(screen.getByText("Verified")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Edit profile" })).toHaveAttribute(
-      "href",
-      "/u/ada?edit=1",
-    );
+    expect(await screen.findByRole("link", { name: /^Account information/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Home area/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Avatar")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Banner")).not.toBeInTheDocument();
-  });
-
-  it("shows account information in Chinese and Malay", async () => {
-    backend({ settings: { locale: "zh-CN", theme: "system" } });
-    initI18n("zh-CN");
-    const chinese = renderPage("/settings/account");
-    expect(await screen.findByRole("heading", { level: 3, name: "账号信息" })).toBeVisible();
-    expect(screen.getByText("已验证")).toBeVisible();
-    chinese.unmount();
-
-    backend({ settings: { locale: "ms", theme: "system" } });
-    initI18n("ms");
-    renderPage("/settings/account");
-    expect(await screen.findByRole("heading", { level: 3, name: "Maklumat akaun" })).toBeVisible();
-    expect(screen.getByText("Disahkan")).toBeVisible();
   });
 
   it("lists the sections on phone, with no section open", async () => {

@@ -2,7 +2,7 @@ import { matchLocale, type Locale } from "@gatherx/i18n/metadata";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, PencilLine } from "lucide-react";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { AppShell } from "../app/layouts/AppShell";
 import { TranslationGate } from "../components/common/TranslationGate";
 import { SkeletonRows, Waiting } from "../components/common/Waiting";
@@ -154,7 +154,7 @@ function ProfileHeader({
         <p className="mt-1 break-words text-text-muted">@{view.username}</p>
         {view.bio && <p className="mt-4 max-w-prose break-words whitespace-pre-wrap">{view.bio}</p>}
         <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-body text-text-muted">
-          {view.home_area_name && <span>{view.home_area_name}</span>}
+          {view.location_name && <span>{view.location_name}</span>}
           <span className="flex items-center gap-2">
             <CalendarDays className="size-4" aria-hidden="true" />
             {t("profile:joined", { date: formatDate(view.member_since, locale) })}
@@ -185,7 +185,9 @@ function ProfileContent({ username }: { username: string }) {
   // There is no Stats tab: an old ?tab=stats link opens the default tab, with the charts above it.
   const tab = params.get("tab") === "history" || !own ? "history" : "groups";
   const edit = Boolean(owner && params.get("edit") === "1");
-  const authorized = Boolean(view && !profile.isError && !profile.isFetching);
+  // A username that was given up answers with the current one for 90 days (D-39).
+  const moved = Boolean(view && view.username !== username);
+  const authorized = Boolean(view && !moved && !profile.isError && !profile.isFetching);
   const groups = useProfileGroups(owner, username, authorized && tab === "groups");
   const history = useProfileHistory(account, username, authorized && tab === "history");
   const stats = useProfileStats(account, username, authorized);
@@ -207,6 +209,11 @@ function ProfileContent({ username }: { username: string }) {
     if (value) next.set(name, value);
     else next.delete(name);
     setParams(next);
+  }
+
+  if (view && moved && !profile.isError) {
+    const search = params.size ? `?${params}` : "";
+    return <Navigate replace to={`/u/${encodeURIComponent(view.username)}${search}`} />;
   }
 
   let content: ReactNode;

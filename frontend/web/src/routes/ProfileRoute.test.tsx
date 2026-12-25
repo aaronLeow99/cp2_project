@@ -17,7 +17,8 @@ const ada = {
   username: "ada",
   display_name: "Ada Lovelace",
   bio: "Mixed doubles and board games.",
-  home_area_name: "Petaling Jaya",
+  home_area_name: "Kajang",
+  location_name: "Petaling Jaya",
   member_since: "2026-01-02T00:00:00Z",
 };
 
@@ -124,6 +125,55 @@ describe("ProfileRoute", () => {
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "User not found" })).toBeVisible(),
     );
+  });
+
+  it("shows the chosen location in the header, not the home area", async () => {
+    server.use(
+      http.get("*/api/v1/users/me", () => new HttpResponse(null, { status: 401 })),
+      http.get("*/api/v1/users/ada", () => HttpResponse.json({ ...ada, relation: "anonymous" })),
+      http.get("*/api/v1/users/grace", () =>
+        HttpResponse.json({
+          ...ada,
+          username: "grace",
+          display_name: "Grace",
+          location_name: null,
+          relation: "anonymous",
+        }),
+      ),
+    );
+    const { router } = openProfile();
+    expect(await screen.findByText("Petaling Jaya")).toBeVisible();
+    expect(screen.queryByText("Kajang")).not.toBeInTheDocument();
+    await act(() => router.navigate("/u/grace"));
+    expect(await screen.findByRole("heading", { name: "Grace" })).toBeVisible();
+    expect(screen.queryByText("Petaling Jaya")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kajang")).not.toBeInTheDocument();
+  });
+
+  it("moves the address of an old username to the current one, and asks for nothing by the old name", async () => {
+    const asked: string[] = [];
+    const answer = ({ request }: { request: Request }) => {
+      const { pathname } = new URL(request.url);
+      asked.push(pathname);
+      return pathname.endsWith("/history")
+        ? HttpResponse.json(ok("Futsal"))
+        : HttpResponse.json({ ...ada, relation: "anonymous" });
+    };
+    server.use(
+      http.get("*/api/v1/users/me", () => new HttpResponse(null, { status: 401 })),
+      http.get("*/api/v1/users/ada_old", answer),
+      http.get("*/api/v1/users/ada_old/*", answer),
+      http.get("*/api/v1/users/ada", answer),
+      http.get("*/api/v1/users/ada/history", answer),
+    );
+    const { router } = openProfile(undefined, "/u/ada_old?tab=history");
+    expect(await screen.findByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: /Futsal/ })).toBeVisible();
+    expect(router.state.location.pathname + router.state.location.search).toBe(
+      "/u/ada?tab=history",
+    );
+    expect(router.state.historyAction).toBe("REPLACE");
+    expect(asked.filter((path) => path.includes("ada_old"))).toEqual(["/api/v1/users/ada_old"]);
   });
 
   it("lets only the owner open Groups and Edit profile", async () => {

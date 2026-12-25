@@ -14,3 +14,10 @@ export const profileEditSchema = z.object({
 });
 
 export type ProfileEditValues = z.infer<typeof profileEditSchema>;
+
+/** The same with the optional location (ADR 0027): a region id, or "" for none. */
+export const profileDetailsSchema = profileEditSchema.extend({
+  profile_location_id: z.string(),
+});
+
+export type ProfileDetailsValues = z.infer<typeof profileDetailsSchema>;

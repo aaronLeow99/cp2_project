@@ -48,6 +48,8 @@ type ListRowProps = Omit<ComponentProps<"button">, "children"> & {
   /** A lucide icon, or a duotone one for a page of the navigation (ui-spec 3.5). */
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   label: ReactNode;
+  /** One line under the label that says what the row opens. */
+  description?: ReactNode;
   /** Secondary value at the end of the row, for example a count or "Coming soon". */
   value?: ReactNode;
   /** The row's action is running: the small star at its end, and `aria-busy`. */
@@ -62,6 +64,7 @@ type ListRowProps = Omit<ComponentProps<"button">, "children"> & {
 export function ListRow({
   icon: Icon,
   label,
+  description,
   value,
   pending = false,
   chevron = false,
@@ -95,7 +98,13 @@ export function ListRow({
         data-slot="list-row-body"
         className="flex min-h-12 min-w-0 flex-1 items-center gap-3 self-stretch py-3 pr-4"
       >
-        <span className="min-w-0 flex-1 break-words">{label}</span>
+        <span className="min-w-0 flex-1 break-words">
+          {label}
+          {description !== undefined && " "}
+          {description !== undefined && (
+            <span className="block text-small text-text-muted">{description}</span>
+          )}
+        </span>
         {value !== undefined && " "}
         {value !== undefined && <span className="shrink-0 text-body text-text-muted">{value}</span>}
         {pending && <PendingStar />}

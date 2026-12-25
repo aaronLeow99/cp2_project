@@ -35,9 +35,12 @@
   },
   "edit": {
     "title": "Edit profile",
-    "intro": "Update your name, bio or profile images.",
+    "intro": "Update your profile details and images.",
     "name": "Display name",
     "bio": "Bio",
+    "location": "Location (optional)",
+    "locationHint": "A state or an area. It shows on your profile.",
+    "noLocation": "No location",
     "save": "Save details",
     "saved": "Profile details saved.",
     "failed": "Could not save profile details.",

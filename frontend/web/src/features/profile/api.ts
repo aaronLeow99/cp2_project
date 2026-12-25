@@ -3,6 +3,7 @@ import { api, browserMutation, restoreSession, type Schemas } from "../../lib/ap
 import { AppError } from "../../lib/errors";
 import { getActivity, listActivities, type Activity } from "../activities/api";
 import { isCurrentAccount, sessionKeys } from "../auth/session-cache";
+import { regionKeys, type Region } from "../onboarding/api";
 import { profileKeys } from "./keys";
 
 export type ProfileView = Schemas["ProfileView"];
@@ -140,7 +141,8 @@ export function useProfileGroups(account: string | undefined, username: string, 
   });
 }
 
-type ProfileEdits = { display_name: string; bio: string };
+/** `profile_location_id`: null clears it; without it the saved location stays. */
+type ProfileEdits = { display_name: string; bio: string; profile_location_id?: string | null };
 
 export function useSaveProfile(account: string, username: string) {
   const client = useQueryClient();
@@ -152,17 +154,22 @@ export function useSaveProfile(account: string, username: string) {
         if (!data) throw new AppError("profile:edit.failed");
         return data;
       }),
-    onSuccess: async (saved) => {
+    onSuccess: async (saved, edits) => {
       const key = profileKeys(account, username).header;
       await client.cancelQueries({ queryKey: key });
       if (!isCurrentAccount(client, account)) return;
       client.setQueryData(sessionKeys.session, saved);
+      const regions = client.getQueryData<Region[]>(regionKeys.withEmpty);
       client.setQueryData<ProfileView | null>(key, (view) =>
         view
           ? {
               ...view,
               display_name: saved.display_name,
               bio: saved.bio ?? null,
+              location_name:
+                edits.profile_location_id === undefined
+                  ? view.location_name
+                  : (regions?.find(({ id }) => id === saved.profile_location_id)?.name ?? null),
             }
           : view,
       );

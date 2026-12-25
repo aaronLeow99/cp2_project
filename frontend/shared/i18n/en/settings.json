@@ -27,7 +27,31 @@
     "choose": "Choose your home area",
     "save": "Save home area",
     "saved": "Home area saved.",
-    "none": "Not set"
+    "none": "Not set",
+    "infoHint": "Your email and username.",
+    "infoIntro": "The email you sign in with, and the username in the link to your profile.",
+    "back": "Back to Account"
+  },
+  "username": {
+    "new": "New username",
+    "note": "3 to 20 lowercase letters, digits or underscores. Capital letters are saved as lowercase.",
+    "rule": "You can change your username once every 30 days. For 90 days after a change, your old username leads to your new profile.",
+    "save": "Change username",
+    "changed": "Your username is now @{{username}}.",
+    "wait": "You can change it again from {{date}}.",
+    "tooSoon": "You changed your username less than 30 days ago, so you cannot change it yet.",
+    "failed": "Could not change your username. Try again."
+  },
+  "password": {
+    "title": "Change your password",
+    "hint": "Signs out your other devices.",
+    "intro": "Your other devices are signed out at once. This device stays signed in.",
+    "current": "Current password",
+    "save": "Change password",
+    "saved": "Password changed. Your other devices are signed out, and this one stays signed in.",
+    "wrong": "This is not your current password.",
+    "tooMany": "Too many attempts. Wait 15 minutes and try again.",
+    "failed": "Could not change your password. Try again."
   },
   "privacy": {
     "intro": "Choose who can see your profile.",
