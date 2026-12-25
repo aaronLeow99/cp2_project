@@ -253,3 +253,20 @@ def test_tw705_production_proxy_and_uvicorn_log_settings() -> None:
     assert "$args" not in log_lines[0]
     assert "$request_uri" not in log_lines[0]
     assert "$uri" in log_lines[0]
+
+
+def test_apk_download_nginx_and_compose_configuration() -> None:
+    """/download/ serves versioned APKs from a read-only mount outside the web release dir."""
+    repo_root = _BACKEND_SRC.parent.parent.parent
+    compose = (repo_root / "compose.prod.yaml").read_text(encoding="utf-8")
+    assert "${GATHERX_DOWNLOAD_DIR:-/opt/gatherx/download}:/opt/gatherx/download:ro" in compose
+
+    nginx = (repo_root / "infra" / "nginx" / "gatherx.conf").read_text(encoding="utf-8")
+    assert "location ~ ^/download/?$" in nginx
+    assert "include /opt/gatherx/download/latest*.conf;" in nginx
+    assert 'CDN-Cache-Control "no-store" always;' in nginx
+    assert 'Cloudflare-CDN-Cache-Control "no-store" always;' in nginx
+    assert 'Cache-Control "no-store, no-cache, must-revalidate" always;' in nginx
+    assert "application/vnd.android.package-archive apk;" in nginx
+    assert "location /download/" in nginx
+    assert "try_files $uri =404;" in nginx
