@@ -8,9 +8,9 @@ import {
   type SignInValues,
 } from "../../../lib/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
@@ -18,7 +18,7 @@ import { errorKey } from "../../../lib/errors";
 import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
 import { register, signIn, useSession } from "../api";
 import { setBrowserSession } from "../session-cache";
-import { safeNext } from "../next";
+import { isAccountDeleted, safeNext } from "../next";
 import { FieldError } from "../../../components/ui/field-error";
 import { AUTH_TITLE, TEXT_LINK } from "../../../components/ui/auth-typography";
 
@@ -235,6 +235,10 @@ export function AuthPage({ initialMode = "login" }: { initialMode?: Mode }) {
   const [carried, setCarried] = useState("");
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
+  const accountDeleted = isAccountDeleted(useLocation().state);
+  const farewell = useRef<HTMLParagraphElement>(null);
+  // The page the person was on is gone, and with it the focus.
+  useEffect(() => farewell.current?.focus(), []);
   // A failed session check still lets the user sign in.
   const shownError = error ?? (session.isError ? "auth:error.sessionCheck" : null);
 
@@ -261,6 +265,16 @@ export function AuthPage({ initialMode = "login" }: { initialMode?: Mode }) {
       <h1 id="auth-title" className={AUTH_TITLE}>
         {mode === "register" ? t("auth:title.register") : t("auth:title.signIn")}
       </h1>
+      {accountDeleted && (
+        <p
+          ref={farewell}
+          role="status"
+          tabIndex={-1}
+          className="rounded-md border border-border bg-surface-muted p-4 text-body focus:outline-none"
+        >
+          {t("auth:notice.accountDeleted")}
+        </p>
+      )}
       {mode === "register" ? (
         <RegisterForm
           key="register"

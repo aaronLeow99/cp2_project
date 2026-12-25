@@ -3,13 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ActivityCard } from "../../components/common/ActivityCard";
 import { forgetPanelOnLoad, openPanel } from "../../components/common/panel-link";
 import { sessionKeys } from "../../features/auth/api";
 import { privateKey } from "../../features/auth/session-cache";
 import { openedFrom } from "../../features/rsvp/attribution";
 import type { Schemas } from "../../lib/api";
+import { initI18n } from "../../lib/i18n";
 import { renderWithProviders } from "../../test/render";
 import { server } from "../../test/server";
 import { createQueryClient } from "../providers";
@@ -105,6 +106,7 @@ async function open(item?: Schemas["ActivityView"]) {
 describe("the activity panel", () => {
   // Loaded on demand: compiled here first, so a full parallel run does not spend findBy's 1 s on it.
   beforeAll(() => import("../../features/activities/components/ActivityPanel"));
+  afterEach(() => initI18n("en"));
 
   it("opens over the list with the activity's own address, and closes with one step back", async () => {
     const { router, panel } = await open();
@@ -119,6 +121,22 @@ describe("the activity panel", () => {
     await waitFor(() => expect(router.state.location.mask).toBeUndefined());
     expect(router.state.location.search).toBe("?price=paid");
   });
+
+  it.each([
+    ["en", "Hosted by Deleted user"],
+    ["zh-CN", "发起人 已注销用户"],
+    ["ms", "Dianjurkan oleh Pengguna dipadam"],
+  ] as const)(
+    "calls a host whose account is deleted that in %s, with no link",
+    async (locale, by) => {
+      initI18n(locale);
+      renderList({ ...activity(), organiser_name: "Deleted user", organiser_deleted: true });
+      await userEvent.click(screen.getByRole("link", { name: /Doubles night/ }));
+      const panel = await screen.findByRole("dialog", { name: "Doubles night, intermediate" });
+      expect(await within(panel).findByText(by)).toBeInTheDocument();
+      expect(panel.querySelector('a[href^="/u/"]')).toBeNull();
+    },
+  );
 
   it("names the area only, also to someone who may see the address (INV-20)", async () => {
     const { panel } = await open(activity({ role: "member", actions: ["leave"] }));

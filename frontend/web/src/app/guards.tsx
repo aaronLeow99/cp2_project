@@ -5,7 +5,7 @@ import { PageWaiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
 import { useSession } from "../features/auth/api";
 import { useCaptureInvite } from "../features/invites/useCaptureInvite";
-import { loginPath } from "../features/auth/next";
+import { ACCOUNT_DELETED, isAccountDeleted, loginPath } from "../features/auth/next";
 import { useAppTranslation } from "../lib/i18n";
 
 /**
@@ -29,12 +29,17 @@ function SessionState() {
   return <PageWaiting />;
 }
 
-/** Renders its children (or the child routes) only when signed in; else goes to /login?next=. */
+/**
+ * Renders its children (or the child routes) only when signed in; else goes to /login?next=. After
+ * the account was deleted there is nothing to come back to, and the sign-in page says so.
+ */
 export function RequireAuth({ children }: { children?: ReactNode }) {
   const session = useSession();
   const location = useLocation();
   const capturing = useCaptureInvite();
   if (capturing || session.isPending || session.isError) return <SessionState />;
+  if (!session.data && isAccountDeleted(location.state))
+    return <Navigate replace to="/login" state={ACCOUNT_DELETED} />;
   if (!session.data) {
     return <Navigate replace to={loginPath(shownPath(location))} />;
   }

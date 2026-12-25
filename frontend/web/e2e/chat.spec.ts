@@ -162,6 +162,8 @@ interface World {
   readOnly: boolean;
   status: string;
   reason: string | null;
+  /** The host deleted their account; the API then sends the name in English (ADR 0028). */
+  hostDeleted: boolean;
   unread: number;
   mutedUntil: string | null;
   sendStatus: number[];
@@ -200,6 +202,7 @@ function newWorld(over: Partial<World> = {}): World {
     readOnly: false,
     status: "published",
     reason: null,
+    hostDeleted: false,
     unread: 0,
     mutedUntil: null,
     sendStatus: [],
@@ -244,7 +247,8 @@ function activity(world: World) {
     category_id: "00000000-0000-4000-8000-000000000031",
     asks_level: false,
     organiser_id: HOST,
-    organiser_name: "Mei Ling",
+    organiser_name: world.hostDeleted ? "Deleted user" : "Mei Ling",
+    organiser_deleted: world.hostDeleted,
     status: world.status,
     starts_at: "2026-12-20T10:00:00Z",
     ends_at: "2026-12-20T12:00:00Z",
@@ -1185,6 +1189,7 @@ for (const [locale, words] of [
       cancelled: "这场活动已取消。",
       reason: "原因：场地被淹",
       deleted: "已注销用户",
+      hostedBy: "发起人 已注销用户",
       host: "主办",
       venue: "场地已更改，请查看活动页。",
       time: "时间已改为",
@@ -1198,6 +1203,7 @@ for (const [locale, words] of [
       cancelled: "Aktiviti ini dibatalkan.",
       reason: "Sebab: Gelanggang banjir",
       deleted: "Pengguna dipadam",
+      hostedBy: "Dianjurkan oleh Pengguna dipadam",
       host: "Penganjur",
       venue: "Tempat ditukar. Semak halaman aktiviti.",
       time: "Masa ditukar kepada",
@@ -1223,12 +1229,16 @@ for (const [locale, words] of [
 
       world.readOnly = true;
       world.status = "cancelled";
+      world.hostDeleted = true;
       world.reason = locale === "zh-CN" ? "场地被淹" : "Gelanggang banjir";
       world.messages.push(notice("cancelled", "2026-12-12T00:00:00Z"));
       await page.reload();
       // The list beside the room previews the same sentence, so look in the room.
       await expect(log.getByText(words.cancelled)).toBeVisible();
       await expect(page.getByText(words.reason)).toBeVisible();
+      // In the header of the room. Nobody else has a link to their profile, deleted or not.
+      await expect(page.getByText(words.hostedBy)).toBeVisible();
+      await expect(page.getByRole("main").locator('a[href^="/u/"]')).toHaveCount(0);
     });
   });
 }

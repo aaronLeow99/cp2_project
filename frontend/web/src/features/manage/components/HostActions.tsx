@@ -16,6 +16,7 @@ import { Label } from "../../../components/ui/label";
 import { notify } from "../../../components/ui/toast";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
+import { usePersonName } from "../../../lib/person-name";
 import { type Activity } from "../../activities/api";
 import { useManagement, useRoster, type RosterEntry } from "../api";
 
@@ -137,6 +138,7 @@ function RemoveParticipant({
   activity: Activity;
 }) {
   const { t } = useAppTranslation();
+  const name = usePersonName()(row.display_name, row.is_deleted);
   const [open, setOpen] = useState(false);
   const manage = useManagement(account, activity);
   const remove = useMutation({
@@ -160,17 +162,13 @@ function RemoveParticipant({
       }}
     >
       <DialogTrigger asChild>
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label={t("activity:manage.removeName", { name: row.display_name })}
-        >
+        <Button size="sm" variant="outline" aria-label={t("activity:manage.removeName", { name })}>
           {t("activity:manage.remove")}
         </Button>
       </DialogTrigger>
       <DialogContent closeLabel={t("common:close")}>
         <DialogHeader>
-          <DialogTitle>{t("activity:manage.removeName", { name: row.display_name })}</DialogTitle>
+          <DialogTitle>{t("activity:manage.removeName", { name })}</DialogTitle>
           <DialogDescription>{t("activity:manage.removeHint")}</DialogDescription>
         </DialogHeader>
         {remove.error && (
@@ -201,6 +199,7 @@ export function Roster({
   canRemove: boolean;
 }) {
   const { t } = useAppTranslation();
+  const person = usePersonName();
   const roster = useRoster(account, activity.id);
   // Levels are shown only where the category asks, as the detail says (`asks_level`); the
   // roster sends them to the host alone (INV-29). An RSVP from before levels reads "Not set".
@@ -222,7 +221,7 @@ export function Roster({
         {rows.map((row) => (
           <li key={row.id} className="flex min-h-16 items-center justify-between gap-3 px-4 py-2">
             <div className="min-w-0">
-              <p className="font-medium break-words">{row.display_name}</p>
+              <p className="font-medium break-words">{person(row.display_name, row.is_deleted)}</p>
               <p className="text-body text-text-muted">
                 {t(
                   row.is_organiser ? "activity:manage.host" : `activity:manage.rsvp.${row.status}`,

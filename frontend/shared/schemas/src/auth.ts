@@ -43,3 +43,7 @@ export const changePasswordSchema = z
     path: ["confirm"],
   });
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
+
+/** Settings: the password that confirms deleting the account (ADR 0028). */
+export const deleteAccountSchema = z.object({ password: currentPassword });
+export type DeleteAccountValues = z.infer<typeof deleteAccountSchema>;

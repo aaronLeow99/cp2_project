@@ -1,7 +1,10 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.24 (owner approval 2026-12-25, ADR 0028 addendum, migration 0042: the backend of
+- Version: 3.25 (owner decision 2026-12-25, ADR 0030, approved before it is built: teams with
+  match results and hidden OpenSkill ratings, INV-09 back, INV-31 new, §6.7 and the team endpoints
+  rewritten).
+  Previous: 3.24 (owner approval 2026-12-25, ADR 0028 addendum, migration 0042: the backend of
   account deletion with the `account` module, account rows in the RSVP lock order, venue addresses
   that can be cleared, `HOSTING_NOT_ENDED`, and the `resume-account-deletions` schedule).
   Previous: 3.23 (owner decisions 2026-12-24, ADR 0027 and ADR 0028, all approved before they were
@@ -192,7 +195,7 @@ Pin exact versions when Phase 1 starts. Lock files: `uv.lock`, `pnpm-lock.yaml`.
 | Backend | Python 3.14, FastAPI, Uvicorn, Pydantic v2, pydantic-settings, SQLAlchemy 2.0 sync, psycopg 3, GeoAlchemy2, Alembic, PyJWT, pwdlib (Argon2id), HTTPX, structlog, Pillow (image re-encode), pyotp (TOTP), icalendar (.ics) |
 | Async | Celery, Celery Beat, Redis 7 |
 | Data | PostgreSQL 16, PostGIS, btree_gist, pg_stat_statements, pg_trgm (activity search) |
-| ML / research | NumPy, pandas, scikit-learn, LightGBM, CatBoost, SHAP, openskill (offline research only, ADR 0026), OR-Tools CP-SAT, pymoo (optional), SciPy, statsmodels, joblib, Hypothesis, Jupyter |
+| ML / research | NumPy, pandas, scikit-learn, LightGBM, CatBoost, SHAP, openskill (offline research; online for teams, ADR 0030, **Approved, not built**), OR-Tools CP-SAT, pymoo (optional), SciPy, statsmodels, joblib, Hypothesis, Jupyter |
 | Ops | Nginx, Docker Compose, Let's Encrypt, GitHub Actions, Sentry, external uptime monitor |
 | Quality | Ruff, mypy, ESLint, Prettier, tsc, pytest, Vitest, Testing Library, MSW, Playwright, axe-core, jest-expo and Maestro (mobile, frozen) |
 
@@ -235,7 +238,7 @@ Simple modules omit unused files.
 | media | uploads, image processing, storage paths |
 | recommend | candidates, ranking, requests, impressions |
 | prediction | features, predictions, model versions, risk and intervention |
-| grouping | grouping runs, formations, selection, pair history (T-W8.04, **Approved, not built**) |
+| grouping | confirmed teams, match results, hidden ratings (T-W8.04, ADR 0030, **Approved, not built**) |
 | experiment | experiments, configs, assignments, freezing |
 | analytics | read-only projections, profile statistics, research exports |
 | account | deleting an account: the request and the cleanup, through the services of the modules that own the data (ADR 0028) |
@@ -257,9 +260,9 @@ share      -> activities, users, rsvp (read-only)
 media      -> users
 recommend  -> users, activities, rsvp, regions, experiment (never observes RSVP writes; ADR 0014)
 prediction -> rsvp, checkin (labels), experiment
-grouping   -> rsvp, experiment
+grouping   -> users, activities, rsvp, checkin (labels) (**Approved, not built**, ADR 0030)
 account    -> every module that keeps a person's data (users, auth, activities, rsvp, chat, gear,
-              media, notifications, recommend, share); no module imports it
+              media, notifications, recommend, share, and grouping once built); no module imports it
 analytics  -> read-only views across modules
 cli        -> the services it calls (users, activities, checkin, experiment, analytics)
 ```
@@ -298,6 +301,11 @@ that has not ended needs them (ADR 0028).
 | Time change | Every active RSVP user | The host |
 | Capacity increase | Waitlisted users who may be promoted | The host; each user promoted, as above |
 | Publish, host cancel | No user advisory lock | The host |
+| Confirm teams, enter or clear a result (**Approved, not built**) | No user advisory lock | The host |
+
+Applying a result to the ratings (ADR 0030, **Approved, not built**) locks no activity. It locks the
+activity's `team_formations` row, then holds the accounts in ascending id order, skipping those that
+are not active, and then locks their `skill_ratings` rows in the same order.
 | Attendance writes, reminder lookup | No user advisory lock | None beyond the foreign keys |
 | Any notification written with one of these | None added | Its recipient; an account that is not active gets no notification |
 | Chat message or system notice | No user advisory lock; `FOR UPDATE`, the clock read after it (ADR 0020 amendment) | None beyond the foreign keys |
@@ -594,26 +602,21 @@ risk_interventions id, activity_id, experiment_assignment_id, config_version, as
 risk_intervention_predictions  risk_intervention_id, prediction_id   PK(both)
 ```
 
-### 6.7 Grouping (T-W8.04, **Approved, not built**)
-
-Online, teams use the RSVP levels of the confirmed members and `pair_history` (ADR 0026).
-`match_results`, `skill_ratings` and `skill_rating_history` are offline research only: they are
-not created in the application database and no online rating is updated.
+### 6.7 Grouping (T-W8.04, ADR 0030, **Approved, not built**)
 
 ```
-grouping_runs      id, activity_id, method (random|snake|ga|cpsat|local_search),
-                   algorithm_version, experiment_assignment_id NULL,
-                   input_snapshot jsonb, parameters jsonb, seed, evaluation_budget NULL,
-                   time_budget_ms NULL, status (queued|running|succeeded|failed),
-                   runtime_ms NULL, error NULL, created_at, finished_at NULL
-team_formations    id, grouping_run_id, activity_id, team_sizes int[],
-                   objective_value, balance_b_norm, repeat_r_norm,
-                   confirmed_at NULL   -- members see teams only after the host confirms
-                   partial UNIQUE(activity_id) WHERE confirmed_at IS NOT NULL
-team_members       formation_id, team_no, user_id   UNIQUE(formation_id, user_id)
-pair_history       user_a, user_b, category_id, times_together, last_at
-                   PK(user_a, user_b, category_id); CHECK user_a < user_b
+activities.teams_enabled   boolean, default false                                  (migration 0043)
+team_formations    activity_id PK, team_count, version, confirmed_at               (migration 0043)
+                   places smallint[] NULL, rated_at NULL                           (migration 0044)
+team_members       activity_id, user_id, team_no   PK(activity_id, user_id)        (migration 0043)
+skill_ratings      user_id, category_id, level, mu, sigma, updated_at
+                   PK(user_id, category_id, level)                                 (migration 0044)
 ```
+
+Only confirmed teams are stored, at most one set for each activity; a suggestion is not. The API shows
+the people in `team_members` who still have a confirmed seat. Past teammates are read from the teams of
+completed activities in the same category. A `skill_ratings` row exists only after a first result, and
+no API returns it (INV-31).
 
 ### 6.8 Experiments (P0)
 
@@ -808,11 +811,13 @@ activity's end the host gets an in-app notification to verify before the 24 h de
 (`verify_last_call`). Same in both arms (§12.7); rescheduled with `schedule_version` and
 cancelled with the activity, like `label_finalise`.
 
-### 7.4 Grouping run
+### 7.4 Teams (T-W8.04, ADR 0030, **Approved, not built**)
 
 ```
-queued -> running -> succeeded | failed
-succeeded formation -> adjusted and confirmed by the host (one confirmed formation per activity)
+no teams -> confirmed          (the host sends every confirmed person exactly once)
+confirmed -> confirmed         (again, until the activity ends or a result is entered)
+confirmed -> with a result     (from the start until 24 h after the end; may change or be cleared)
+with a result -> rated         (once, after attendance is finalised, §7.3)
 ```
 
 ### 7.5 Task processing (scheduled_tasks, outbox_events)
@@ -842,12 +847,12 @@ Each invariant has a test named `test_invXX_*`.
 | INV-06 | No external network call happens inside a database transaction |
 | INV-07 | After-commit side effects are recorded in `outbox_events`; time-based jobs in `scheduled_tasks` |
 | INV-08 | Every retryable task has an idempotency key; DB-side effects are protected by unique constraints |
-| INV-09 | Retired by ADR 0026 (was: a skill update is applied at most once per formation, result version and user; there are no online skill updates) |
+| INV-09 | The result of an activity changes each person's rating at most once (retired by ADR 0026, back with ADR 0030; **Approved, not built**) |
 | INV-10 | A prediction uses only data with timestamp <= `feature_cutoff_at` |
 | INV-11 | `attendance_labels` is authoritative; `unknown` is never a negative training example |
 | INV-12 | A frozen experiment config is immutable; each unit has exactly one stable assignment per experiment |
 | INV-13 | No UI or API shows an individual's attendance probability or risk. The host sees only an activity-level shortfall warning, in words and never as a percentage, and not when so few people have joined that it would point to one person (at least five participants besides the host, ADR 0029; built in #108 and #117). In a pilot control arm no risk information is shown |
-| INV-14 | Every grouping output assigns each participant exactly once and matches the team size vector |
+| INV-14 | Every grouping output assigns each participant exactly once and matches the team size vector. Teams the host confirms have each confirmed person exactly once and no empty team; their sizes may differ (ADR 0030, **Approved, not built**) |
 | INV-15 | All timestamps are UTC `timestamptz`; ranges are half-open `[start, end)` |
 | INV-16 | Logs, Sentry and exports never contain tokens, passwords or precise coordinates |
 | INV-17 | Losing Redis loses no business data |
@@ -864,6 +869,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-28 | A shared gear item has at most one claimant |
 | INV-29 | An RSVP level is seen only by its participant and the activity's host. No other member, waitlisted or removed participant, non-member or logged-out viewer gets it from any endpoint, realtime event, notification or share preview (ADR 0026 decision 4, PR 6) |
 | INV-30 | After an account is deleted or deactivated, every entry point refuses it at once: refresh tokens, access tokens already issued (on their next use, not at expiry), WebSocket tickets and open sockets, chat REST, the host's actions and push (ADR 0028) |
+| INV-31 | A person's rating never leaves the server: no API answer, realtime event, notification, log line or export has a rating, a team strength or a balance number, not for the host and not for the person (ADR 0030, **Approved, not built**) |
 
 ---
 
@@ -879,7 +885,7 @@ Each invariant has a test named `test_invXX_*`.
 - Uploads are `multipart/form-data` to `/users/me/avatar` and `/users/me/banner` only (INV-23).
 - Lists: keyset pagination `?cursor=<opaque>&limit=20` (max 100), response has `next_cursor`.
 - Clients send `Idempotency-Key` on RSVP creation and accept; chat uses `client_message_id`.
-- Long jobs (grouping, exports) return `202 Accepted` with a task id; poll or wait for WebSocket.
+- Long jobs (exports) return `202 Accepted` with a task id; poll or wait for WebSocket.
 - Optimistic concurrency on activity edits: request carries `version`; mismatch returns `STALE_ACTIVITY_VERSION`.
 
 ### 9.2 Error envelope
@@ -954,8 +960,10 @@ GET    /share/activity/{slug}           (public HTML with Open Graph and browser
 GET    /api/v1/share/activity/{slug}    (public activity preview)
 POST   /api/v1/share/activity/{slug}/click  (public daily aggregate)
 GET    /share/profile/{username}        (public, W6)
-POST   /activities/{id}/grouping-runs   GET   /grouping-runs/{id}     (host; T-W8.04)
-POST   /formations/{id}/confirm                                         (host; T-W8.04)
+POST   /activities/{id}/teams/suggestion                  (host; not stored; T-W8.04, not built)
+GET    /activities/{id}/teams           (members and host; the host also gets the number of people
+                                        without a team; T-W8.04, not built)
+PUT    /activities/{id}/teams           PUT   /activities/{id}/teams/result   (host; T-W8.04, not built)
 GET    /activities/{id}/risk            (host; activity-level shortfall warning only, INV-13; T-W8.02)
 GET    /health/live                     GET   /health/ready
 ```
@@ -1016,16 +1024,16 @@ again. Research metrics and exports are server CLI commands, not HTTP endpoints.
 - Envelope:
 
 ```json
-{ "event_id": "evt_...", "event_type": "grouping.completed", "event_version": 1,
+{ "event_id": "evt_...", "event_type": "activity.updated", "event_version": 1,
   "activity_id": "act_...", "occurred_at": "2026-12-02T12:00:00Z", "payload": {} }
 ```
 
 - Events: `activity.access_changed`, `chat.message_created` (message ID only; a poll is announced
   the same way and read through REST),
   `chat.poll_updated` (per-option counts, voter total and revision only, ADR 0011), `rsvp.updated`,
-  `activity.updated`, `activity.cancelled`, `grouping.completed`, `grouping.failed`,
-  `announcement.created`, `notification.created`. The gear list has no event in v1: clients
-  refetch on focus and after a conflict.
+  `activity.updated`, `activity.cancelled`, `announcement.created`, `notification.created`. The gear
+  list has no event in v1: clients refetch on focus and after a conflict. Teams have none either
+  (ADR 0030): confirming posts a chat notice, which arrives as `chat.message_created`.
 - Delivery: persisted in PostgreSQL, broadcast via Redis pub/sub (no replay); clients refetch
   via REST after reconnect. Schemas versioned in `docs/api/websocket.md`.
 
@@ -1037,7 +1045,7 @@ again. Research metrics and exports are server CLI commands, not HTTP endpoints.
 
 Business transactions insert `outbox_events` in the same transaction. A Beat-triggered
 dispatcher claims due events (lease standard, §7.5) and calls the consumer
-(notification send, WebSocket broadcast, grouping job, gear claim release on an RSVP change). If Redis is down,
+(notification send, WebSocket broadcast, gear claim release on an RSVP change). If Redis is down,
 events stay in PostgreSQL and are retried later (INV-17).
 
 ### 10.2 Idempotency keys
@@ -1049,7 +1057,7 @@ events stay in PostgreSQL and are retried later (INV-17).
 | Risk assessment | `activity_id:t24:config_version` |
 | Attendance finalisation | `activity_id:label_finalise:v{schedule_version}` |
 | Verification reminders | `activity_id:verify_reminder:v{schedule_version}`, `activity_id:verify_last_call:v{schedule_version}` |
-| Grouping | `grouping_run_id` |
+| Applying a result to the ratings (**Approved, not built**) | `team_formations.rated_at`, set in the same transaction |
 | Recommendation event | `impression_id:event_type` |
 | Experiment assignment | `experiment_id:unit_id` |
 | Outbox consumer | `consumer_name:event_id` |
@@ -1062,7 +1070,7 @@ External push can still duplicate on rare network failures; this is accepted and
 |---|---|
 | notifications | push and receipts (time-sensitive) |
 | email | verification and reset mail on the same worker |
-| compute | team grouping, batch prediction, MV refresh |
+| compute | batch prediction, MV refresh |
 | default | outbox dispatch, label finalisation, misc |
 
 | Schedule | Frequency |
@@ -1278,11 +1286,11 @@ from targeted messages, because hosts are not prediction targets.
 Given N participants, K teams, a skill value μ per participant, pair history and a team size
 vector, minimise `F = α B_norm + β R_norm`, α + β = 1 (default α = 0.70, β = 0.30).
 
-Online (ADR 0026, T-W8.04), μ is the member's RSVP level (Beginner, Intermediate, Advanced as 1,
-2, 3). The RQ3 supplementary offline experiment on three discrete levels runs before T-W8.04.
-Teams exist only where the host turns them on: the switch is shown when the category asks for a
-level and the activity allows at least 4 players, and the host can change it in the edit page
-until the start. The host generates, adjusts and confirms; members see teams only after that.
+Online (ADR 0030, T-W8.04), μ is the person's rating for the category and the level of the booking,
+or the start of that level when they have no result yet (§13.4). Teams exist only where the host turns
+them on: the switch is shown when the category asks for a level and the activity allows at least 4
+players, and the host can change it in the edit page until the start. The host generates, adjusts and
+confirms; members see teams only after that.
 
 - Team size vector: `N mod K` teams get `floor(N/K) + 1`, the rest `floor(N/K)`.
 - `B_norm = (max team mean μ - min team mean μ) / (max μ - min μ over participants)`, 0 if all equal.
@@ -1293,8 +1301,9 @@ until the start. The host generates, adjusts and confirms; members see teams onl
 Use snake-start local search for production (D-22). Scan cross-team swaps in
 deterministic seat-pair order, accept the first improvement, and restart from the
 best partition with a seeded perturbation after a full unsuccessful scan. Use the
-shared integer score. Keep a valid best-so-far partition for the 2 s online
-compute budget. The offline v2 comparison uses 15,680 scored candidates per run.
+shared integer score. Online it runs in the request (ADR 0030). The offline v2 comparison uses 15,680
+scored candidates per run. On three discrete levels (`levels-v1`, `docs/plans/t-w8.04.md`) local search
+was better than snake in 228 of 360 cases, the same in 132 and never worse.
 GA remains an offline comparator with both initializations.
 
 | Component | Choice |
@@ -1336,18 +1345,23 @@ Percentage improvement is secondary and excludes a zero snake denominator.
 Also report objective, B_norm, R_norm, runtime, gap to optimum or bound, convergence curve,
 predicted win probability (two-team activities, offline only).
 
-### 13.4 OpenSkill (offline research only)
+### 13.4 OpenSkill
 
-OpenSkill is not used online (ADR 0026): there are no match results and no online ratings. The
-loop below describes the offline research setting only. D-42 decides online use for T-W8.04, with
-results entered by the host updating the ratings; this section changes with that ADR, not before.
+Online (T-W8.04, ADR 0030, **Approved, not built**): one rating per person, category and level. It
+starts at 20, 25 or 30 for Beginner, Intermediate and Advanced, with σ = 25/3. The host enters one
+result per activity. After attendance is finalised it is applied once with Plackett-Luce and the
+OpenSkill defaults, without the people marked no-show or excused. There is no correction afterwards
+and no recomputation. Until somebody has a result, the distance between the starts does not change the
+teams, because `B_norm` divides by the range.
+
+Offline research uses this loop:
 
 ```
 self-assessed skill -> initial μ (1..5 -> 15, 20, 25, 30, 35), σ = 8.33
 -> team formation -> verified match result -> OpenSkill update -> history -> next formation
 ```
 
-Ratings change from match results, never from team assignment. Result corrections create a new
+Ratings change from match results, never from team assignment. Offline, result corrections create a new
 `result_version` and recompute the affected category in chronological order.
 Model choice (e.g. PlackettLuce) is validated per category.
 
@@ -1361,11 +1375,13 @@ Model choice (e.g. PlackettLuce) is validated per category.
 |---|---|---|---|
 | E-RQ1 | recommendation request | baseline vs weighted + MMR | offline replay + team-draft interleaving (P1) |
 | E-RQ2 | activity | control vs treatment (§12.7) | stratified randomisation |
-| E-RQ3 | activity with teams turned on (ADR 0026 decision 6) | snake vs snake-start local search | stratified randomisation, independent of E-RQ2 |
+| E-RQ3 | activity with teams turned on (ADR 0030) | snake vs snake-start local search | stratified randomisation, independent of E-RQ2 |
 
 E-RQ2 and E-RQ3 form a 2x2 factorial: assignments are independent, so both main effects are
-estimated from the same activities. Teams are formed after check-in, so grouping cannot affect
-same-activity attendance. RQ3's primary evidence is the offline benchmark; pilot results are exploratory.
+estimated from the same activities. This needs teams that are formed after check-in, so that grouping
+cannot affect same-activity attendance. Online a host can confirm teams before the start (ADR 0030),
+so the pilot must settle this before both experiments share activities. RQ3's primary evidence is the
+offline benchmark; pilot results are exploratory.
 
 ### 14.2 Assignment
 
@@ -1445,6 +1461,7 @@ A Member holds a confirmed seat or an unexpired offer (INV-19); the Host created
 | Discover, RSVP | | yes | yes | yes |
 | Check in, chat, start and vote in polls, read the gear list, tick or claim gear (INV-19) | | | yes | yes |
 | Create an activity | | yes (verified email) | yes | yes |
+| See the confirmed teams and the result (ADR 0030, **Approved, not built**) | | | yes | yes |
 | Manage the activity, edit the gear list, invites, remove participants, verify attendance, form teams | | | | yes |
 | See the activity-level shortfall warning (INV-13) | | | | yes |
 
@@ -1489,7 +1506,8 @@ profile and removes the user from discovery; deletion (ADR 0028) removes the
 personal data at once with no grace period and keeps a tombstone, so kept records are pseudonymised,
 not anonymised (the address of a venue that another open activity uses is cleared when that activity
 is over); places in activities that have not started are given up, records of started and
-ended ones stay unchanged, and votes are deleted only from polls that have not ended (INV-27); research exports pseudonymised and access-controlled (only users with active research
+ended ones stay unchanged, teams included, ratings are deleted (ADR 0030, **Approved, not built**), and
+votes are deleted only from polls that have not ended (INV-27); research exports pseudonymised and access-controlled (only users with active research
 consent; per-export user pseudonyms; recommendation requests, candidates and impressions included
 without the correlation `request_id`); withdrawing research consent deletes the user's
 recommendation requests, candidates and impressions in the same transaction (ADR 0014); Sentry scrubs tokens, personal data, location;

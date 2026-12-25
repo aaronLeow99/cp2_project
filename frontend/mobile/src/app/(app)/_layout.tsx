@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { useMe } from "../../l4-features/auth/use-me";
+import { ActivitySheet } from "../../l4-features/activity/ActivitySheet";
 import { ConnectionBanner } from "../../l4-features/connection/ConnectionBanner";
 import { waitingInvite } from "../../l4-features/invites/pending";
 import { OfferPopup } from "../../l4-features/notifications/OfferPopup";
@@ -95,6 +96,7 @@ export default function SignedInLayout() {
         </SafeAreaProvider>
         <ConnectionBanner />
       </View>
+      {onboarded && <ActivitySheet />}
       {onboarded && <OfferPopup />}
     </>
   );

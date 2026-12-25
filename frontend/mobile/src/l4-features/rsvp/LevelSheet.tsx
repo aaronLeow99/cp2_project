@@ -10,10 +10,15 @@ import { AppText, Button } from "../../l1-controls";
 import { Notice, Sheet } from "../../l2-compositions";
 import { LevelBadge } from "../../l3-components/LevelBadge";
 import { levelMismatch, RSVP_LEVELS, type ActivityLevel, type RsvpLevel } from "../../lib/activity-facts";
+import type { TranslationKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
 
 /** What the confirm button does: join, join the waitlist, or save a changed level. */
 export type LevelMode = "join" | "waitlist" | "change";
+
+export const levelTitle = (mode: LevelMode): TranslationKey => (mode === "change" ? "activity:levelPicker.changeTitle" : "activity:levelPicker.joinTitle");
+export const levelConfirm = (mode: LevelMode): TranslationKey =>
+  mode === "change" ? "activity:levelPicker.save" : mode === "waitlist" ? "activity:bar.joinWaitlist" : "activity:bar.join";
 
 type Props = {
   visible: boolean;
@@ -30,22 +35,38 @@ type Props = {
 /** Give it a new `key` for each opening, so the choice starts from the latest pre-fill. */
 export function LevelSheet({ visible, mode, activityLevel, initial, busy, error, onClose, onConfirm }: Props) {
   const { t } = useAppTranslation();
-  const { colors, radius, space } = useTheme();
   const [level, setLevel] = useState(initial);
   const [tried, setTried] = useState(false);
-  const missing = tried && level === null;
-  const confirmLabel =
-    mode === "change" ? t("activity:levelPicker.save") : mode === "waitlist" ? t("activity:bar.joinWaitlist") : t("activity:bar.join");
   return (
     <Sheet
       visible={visible}
-      title={t(mode === "change" ? "activity:levelPicker.changeTitle" : "activity:levelPicker.joinTitle")}
+      title={t(levelTitle(mode))}
       onClose={onClose}
       closeLabel={t("activity:levelPicker.cancel")}
       footer={
-        <Button variant="primary" label={confirmLabel} pending={busy} onPress={() => (level === null ? setTried(true) : onConfirm(level))} />
+        <Button variant="primary" label={t(levelConfirm(mode))} pending={busy} onPress={() => (level === null ? setTried(true) : onConfirm(level))} />
       }
     >
+      <LevelChoice activityLevel={activityLevel} level={level} missing={tried && level === null} onChange={setLevel} />
+      <Notice tone="error" message={error} />
+    </Sheet>
+  );
+}
+
+type ChoiceProps = {
+  activityLevel: ActivityLevel;
+  level: RsvpLevel | null;
+  /** The confirm button was pressed without a level. */
+  missing: boolean;
+  onChange: (level: RsvpLevel) => void;
+};
+
+/** What the level sheet asks; in the activity's sheet it takes the place of the content. */
+export function LevelChoice({ activityLevel, level, missing, onChange }: ChoiceProps) {
+  const { t } = useAppTranslation();
+  const { colors, radius, space } = useTheme();
+  return (
+    <>
       <AppText variant="muted">{t("activity:levelPicker.body")}</AppText>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
         <AppText variant="label">{t("activity:levelPicker.activity")}</AppText>
@@ -60,7 +81,7 @@ export function LevelSheet({ visible, mode, activityLevel, initial, busy, error,
               accessibilityRole="radio"
               accessibilityLabel={t(`common:levels.${choice}`)}
               accessibilityState={{ checked: selected }}
-              onPress={() => setLevel(choice)}
+              onPress={() => onChange(choice)}
               style={({ pressed }) => ({
                 minHeight: 52,
                 flexDirection: "row",
@@ -96,7 +117,6 @@ export function LevelSheet({ visible, mode, activityLevel, initial, busy, error,
         )}
         {missing && <AppText variant="error">{t("activity:levelPicker.choose")}</AppText>}
       </View>
-      <Notice tone="error" message={error} />
-    </Sheet>
+    </>
   );
 }

@@ -14,6 +14,7 @@ import type { PersonalRsvp } from "../rsvp/api";
 import { openedFrom } from "../rsvp/attribution";
 import { ActivityCard, ActivityCardSkeleton, useCategoryName } from "../../l3-components/ActivityCard";
 import type { Activity } from "./api";
+import { openActivitySheet } from "./activity-sheet";
 import { useExploreFilters } from "./browse-store";
 import { useActivityAreaNames, useHomeSections, useUpcomingRsvps } from "./mobile";
 import { openActivity } from "./open-activity";
@@ -53,7 +54,7 @@ function CategorySection({ category, items }: { category: Category; items: Activ
               activity={activity}
               category={category}
               areaName={areas.get(activity.venue.area_id)}
-              onOpen={() => openActivity(activity.id, openedFrom("for_you"))}
+              onOpen={() => openActivitySheet(activity, openedFrom("for_you"))}
             />
           </View>
         ))}

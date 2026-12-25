@@ -8,19 +8,27 @@ import { copyText } from "../../lib/clipboard";
 import { useAppTranslation } from "../../lib/i18n";
 import { notify } from "../../lib/toast-store";
 
-/** `sheet` must be rendered by the screen; it shows only after a failed copy. */
-export function useCopyLink(): { copy: (link: string) => Promise<void>; sheet: ReactNode } {
+/**
+ * After a failed copy the link shows, to be selected by hand: in `sheet`, which a screen renders, or as
+ * `text` inside a sheet that is already open.
+ */
+export function useCopyLink(): { copy: (link: string) => Promise<void>; sheet: ReactNode; text: ReactNode } {
   const { t } = useAppTranslation();
   const [refused, setRefused] = useState({ link: "", open: false });
   const copy = async (link: string) => {
     if (await copyText(link)) notify("success", t("activity:invites.copied"));
     else setRefused({ link, open: true });
   };
-  const sheet = (
-    <Sheet visible={refused.open} title={t("activity:share.link")} onClose={() => setRefused((state) => ({ ...state, open: false }))} closeLabel={t("common:close")}>
+  const text = refused.link !== "" && (
+    <>
       <AppText variant="muted">{t("activity:share.copyFailed")}</AppText>
       <AppText selectable>{refused.link}</AppText>
+    </>
+  );
+  const sheet = (
+    <Sheet visible={refused.open} title={t("activity:share.link")} onClose={() => setRefused((state) => ({ ...state, open: false }))} closeLabel={t("common:close")}>
+      {text}
     </Sheet>
   );
-  return { copy, sheet };
+  return { copy, sheet, text };
 }

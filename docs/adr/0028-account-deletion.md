@@ -1,8 +1,8 @@
 # ADR 0028: Deleting an account
 
 - Status: Accepted 2026-12-24 (owner, D-38), with the addendum of 2026-12-25. The backend is built:
-  INV-30 first, then the deletion (migration 0042). The page is **Approved, not built**. Replaces
-  the "delete with 30-day grace" in T-W7.02 (`web-roadmap.md`).
+  INV-30 first, then the deletion (migration 0042). The page is built on the web; the one in the App
+  is **Approved, not built**. Replaces the "delete with 30-day grace" in T-W7.02 (`web-roadmap.md`).
 - Changes: `system_design.md` 3.22 -> 3.23 (INV-30, §6.1, §15.4; applied in place), `PLAN.md`,
   `web-roadmap.md`, `docs/design/ui-spec.md`, `docs/design/refs/LAYOUT.md`. With the backend:
   `system_design.md` 3.23 -> 3.24.
@@ -137,3 +137,7 @@ of other people refer to the account's id.
 7. **Share clicks.** The clicks on links the person shared are added to the count without a sharer for
    the same link and day, and the rows with the person's id are deleted: the number stays, the id
    does not.
+8. **Teams and ratings (ADR 0030, Approved, not built).** The ratings are deleted. Confirmed teams of
+   activities that have started or ended are history like the attendance: they stay and show
+   "Deleted user". In activities that have not started the person leaves, and so leaves the team. A
+   result applied after the deletion writes no rating for the account.

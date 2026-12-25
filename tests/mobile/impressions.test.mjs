@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
 
+import { openActivitySheet, useActivitySheet } from "../../frontend/mobile/src/l4-features/discovery/activity-sheet.ts";
 import {
   BATCH_MAX,
   EventQueue,
@@ -89,6 +90,28 @@ describe("ImpressionTracker", () => {
     await wait(100);
     await wait(FLUSH_MS);
     assert.deepEqual(views(sent).map((e) => e.impression_id), [id]);
+  });
+
+  test("a card behind the activity's sheet is not seen until the sheet has closed", async () => {
+    const { sent, send } = recorder();
+    const tracker = new ImpressionTracker(send);
+    tracker.start();
+    // As Home does it: it listens to the sheet and is not drawn again.
+    const stop = useActivitySheet.subscribe(() => tracker.setForeground(!useActivitySheet.getState().open));
+    const id = impression();
+    tracker.setVisible(id, true);
+    await wait(VIEW_MS - 100);
+    openActivitySheet({ id: "opened" }, { source: "for_you" });
+    await wait(VIEW_MS * 3);
+    assert.deepEqual(views(sent), []);
+    useActivitySheet.getState().close();
+    await wait(VIEW_MS - 100);
+    assert.deepEqual(views(sent), []);
+    await wait(100);
+    await wait(FLUSH_MS);
+    assert.deepEqual(views(sent).map((e) => e.impression_id), [id]);
+    stop();
+    useActivitySheet.getState().reset();
   });
 
   test("counts one view per impression even when the card comes back", async () => {

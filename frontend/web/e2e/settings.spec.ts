@@ -1,11 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { Profile, Schemas } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
 
 /*
  * Settings (T-W1.07, D-39) with a mocked backend (page.route): theme and language saved to
- * user_settings and applied before the first frame, and the two pages of Account (D-39).
+ * user_settings and applied before the first frame, and the three pages of Account (D-39, ADR 0028).
  */
 
 const profile: Profile = {
@@ -31,19 +31,48 @@ type Saved = {
   email_notifications?: boolean;
   extra_reminder_offsets?: number[];
 };
-type Calls = { settings: unknown[]; usernames: string[]; passwords: unknown[] };
+type OpenActivity = Schemas["HostingNotEndedEnvelope"]["activities"][number];
+type Calls = {
+  settings: unknown[];
+  usernames: string[];
+  passwords: unknown[];
+  deletions: unknown[];
+  /** What the account still hosts: a test fills it, and the deletion is refused with it. */
+  hosting: OpenActivity[];
+};
 
 const CURRENT_PASSWORD = "the old password";
 const NEXT_CHANGE = "2099-01-24T06:10:00Z";
 
 async function mockBackend(page: Page, saved: Saved = { locale: null, theme: "system" }) {
-  const calls: Calls = { settings: [], usernames: [], passwords: [] };
+  const calls: Calls = { settings: [], usernames: [], passwords: [], deletions: [], hosting: [] };
   let me = profile;
   let settings: Saved = { email_notifications: true, ...saved };
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "x" } } }),
   );
-  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: me }));
+  let deleted = false;
+  const refuse = (status: number, code: string, more: object = {}) => ({
+    status,
+    json: { error: { code, message: "x" }, ...more },
+  });
+  await page.route("**/api/v1/users/me", (route) => {
+    if (route.request().method() !== "DELETE")
+      return route.fulfill(deleted ? refuse(401, "AUTH_REQUIRED") : { json: me });
+    const body = route.request().postDataJSON() as { password: string };
+    calls.deletions.push(body);
+    if (body.password !== CURRENT_PASSWORD) return route.fulfill(refuse(422, "WRONG_PASSWORD"));
+    if (calls.hosting.length)
+      return route.fulfill(refuse(409, "HOSTING_NOT_ENDED", { activities: calls.hosting }));
+    deleted = true;
+    return route.fulfill({
+      status: 204,
+      headers: { "Set-Cookie": "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0" },
+    });
+  });
+  await page.route("**/api/v1/auth/refresh", (route) =>
+    route.fulfill(refuse(401, "AUTH_REQUIRED")),
+  );
   await page.route("**/api/v1/users/me/username", (route) => {
     const { username } = route.request().postDataJSON() as { username: string };
     calls.usernames.push(username);
@@ -222,13 +251,19 @@ test("exit: switch the theme and the language, reload /settings/appearance, both
   await expect(page.getByRole("button", { name: /Gelap/ })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("Settings Account is two rows with no region or profile image controls", async ({ page }) => {
+test("Settings Account is three rows with no region or profile image controls", async ({
+  page,
+}) => {
   await mockBackend(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/settings/account");
   const main = page.getByRole("main");
   const rows = main.getByRole("region", { name: "Account" }).getByRole("listitem");
-  await expect(rows).toHaveText([/^Account information/, /^Change your password/]);
+  await expect(rows).toHaveText([
+    /^Account information/,
+    /^Change your password/,
+    /^Delete account/,
+  ]);
   await expect(main.getByRole("button")).toHaveCount(0);
 
   await rows.first().getByRole("link").click();
@@ -237,7 +272,7 @@ test("Settings Account is two rows with no region or profile image controls", as
   await expect(main.getByText("Verified", { exact: true })).toBeVisible();
   await expect(main.getByRole("textbox")).toHaveCount(1);
   await main.getByRole("link", { name: "Back to Account" }).click();
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(3);
 });
 
 test("a new username shows in the sidebar, the profile link and the address, and the old link still works", async ({
@@ -324,6 +359,128 @@ test(
     await expect(page).toHaveURL("/settings/account/password");
   },
 );
+
+/** What a host of two activities gets back: one long title, and one that ends the next day. */
+const HOSTING: OpenActivity[] = [
+  {
+    id: "00000000-0000-4000-8000-000000000201",
+    public_slug: "Futsal0001",
+    title: "Friday futsal at the community hall, all levels welcome",
+    starts_at: "2099-12-18T12:00:00Z",
+    ends_at: "2099-12-18T14:00:00Z",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000202",
+    public_slug: "Hike000002",
+    title: "Night hike",
+    starts_at: "2099-12-26T12:00:00Z",
+    ends_at: "2099-12-26T18:00:00Z",
+  },
+];
+
+test(
+  "the account can be deleted with the keyboard alone, after its activities have ended",
+  { tag: "@pr-smoke" },
+  async ({ page }) => {
+    const calls = await mockBackend(page, { theme: "dark", locale: "en" });
+    calls.hosting = HOSTING;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/settings/account");
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.getByRole("link", { name: /^Delete account/ }).press("Enter");
+    await expect(page.getByRole("heading", { level: 2, name: "Delete account" })).toBeFocused();
+
+    const password = page.getByLabel("Current password");
+    const dialog = page.getByRole("dialog", { name: "Delete your account for good?" });
+    const keep = dialog.getByRole("button", { name: "Keep my account" });
+    const forGood = dialog.getByRole("button", { name: "Delete for good" });
+    await page.keyboard.press("Tab");
+    await expect(password).toBeFocused();
+    await page.keyboard.type("a wrong password");
+    await page.keyboard.press("Enter");
+    await expect(keep).toBeFocused();
+    expect(calls.deletions).toEqual([]);
+    await page.keyboard.press("Tab");
+    await expect(forGood).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(password).toBeFocused();
+    await expect(password).toHaveAccessibleDescription("This is not your current password.");
+
+    // The right password, but two activities have not ended.
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type(CURRENT_PASSWORD);
+    await page.keyboard.press("Enter");
+    await expect(keep).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toBeFocused();
+    await expect(page.getByRole("alert")).toContainText("You host activities that have not ended.");
+    await page.keyboard.press("Tab");
+    const first = page.getByRole("link", { name: /^Friday futsal/ });
+    await expect(first).toBeFocused();
+    await expect(first).toHaveAttribute("href", "/a/Futsal0001/manage");
+    await expect(page.getByRole("link", { name: /^Night hike/ })).toHaveAttribute(
+      "href",
+      "/a/Hike000002/manage",
+    );
+
+    calls.hosting = [];
+    await page.getByRole("button", { name: "Delete account" }).press("Enter");
+    await expect(keep).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/login");
+    await expect(
+      page.getByText("Your account is deleted. You are signed out on every device."),
+    ).toBeFocused();
+    expect(calls.deletions).toEqual([
+      { password: "a wrong password" },
+      { password: CURRENT_PASSWORD },
+      { password: CURRENT_PASSWORD },
+    ]);
+    // The browser is light, and the theme of the account is gone with it.
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+
+    // One step back shows nothing of the account.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/login\?next=/);
+    await expect(page.getByText("Ada Lovelace")).toHaveCount(0);
+  },
+);
+
+/** Nothing lies over the top or the bottom edge of the element, such as the bar at the bottom. */
+const uncovered = (target: Locator) =>
+  expect
+    .poll(() =>
+      target.evaluate((element) => {
+        const { left, width, top, bottom } = element.getBoundingClientRect();
+        return [top + 3, bottom - 3].every((y) =>
+          element.contains(document.elementFromPoint(left + width / 2, y)),
+        );
+      }),
+    )
+    .toBe(true);
+
+test("on a phone, what went wrong is not under the bar at the bottom", async ({ page }) => {
+  const calls = await mockBackend(page, { theme: "light", locale: "en" });
+  calls.hosting = HOSTING;
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/settings/account/delete");
+  const password = page.getByLabel("Current password");
+  const remove = async (text: string) => {
+    await password.fill(text);
+    await password.press("Enter");
+    await page.getByRole("button", { name: "Delete for good" }).click();
+  };
+  await remove("a wrong password");
+  await expect(password).toBeFocused();
+  await uncovered(password);
+  await uncovered(page.getByText("This is not your current password."));
+  await remove(CURRENT_PASSWORD);
+  await expect(page.getByRole("alert")).toBeFocused();
+  await uncovered(page.getByRole("alert"));
+  await uncovered(page.getByRole("link", { name: /^Friday futsal/ }));
+});
 
 test(
   "the email switch saves at once, survives a reload, and says what is always sent",
@@ -498,6 +655,44 @@ for (const [locale, width, scheme] of [
   });
 }
 
+for (const [locale, width, scheme] of [
+  ["en", 375, "light"],
+  ["en", 375, "dark"],
+  ["en", 1440, "light"],
+  ["en", 1440, "dark"],
+  ["zh-CN", 375, "light"],
+  ["ms", 375, "dark"],
+] as const) {
+  test(`deleting the account has no axe violations at ${width}px in ${scheme}, ${locale}`, async ({
+    page,
+  }) => {
+    const calls = await mockBackend(page, { theme: scheme, locale });
+    calls.hosting = HOSTING;
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/settings/account/delete");
+    const password = page.locator("#delete-password");
+    // With an error on the field, with the question open, with the list, and the page after it.
+    await password.press("Enter");
+    await expect(password).toHaveAttribute("aria-invalid", "true");
+    await checkPage(page, width);
+    await password.fill(CURRENT_PASSWORD);
+    await password.press("Enter");
+    const answers = page.getByRole("dialog").locator("button:not([aria-label])");
+    await expect(answers).toHaveCount(2);
+    await checkPage(page, width);
+    await answers.last().click();
+    await expect(page.getByRole("link", { name: /^Night hike/ })).toBeVisible();
+    await checkPage(page, width);
+    calls.hosting = [];
+    await password.press("Enter");
+    await answers.last().click();
+    await expect(page).toHaveURL("/login");
+    await expect(page.locator("p[role=status]")).toBeFocused();
+    await checkPage(page, width);
+  });
+}
+
 for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`Settings has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
@@ -561,3 +756,62 @@ for (const locale of ["en", "zh-CN", "ms"] as const) {
     }
   });
 }
+
+/*
+ * Delete account screenshots (SCREENSHOTS=1), English, phone 390 and desktop 1440 px, light and
+ * dark. Files go to frontend/web/screenshots/<short commit hash>/delete-account-<size>-<scheme>-<n>-<name>.png.
+ */
+test.describe("delete account screenshots", () => {
+  test.skip(process.env.SCREENSHOTS !== "1", "Set SCREENSHOTS=1 to capture review screenshots");
+  for (const [name, viewport] of [
+    ["phone", { width: 390, height: 844 }],
+    ["desktop", { width: 1440, height: 900 }],
+  ] as const) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(`${name} ${scheme}`, async ({ page }) => {
+        const { execSync } = await import("node:child_process");
+        const path = await import("node:path");
+        const commit = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+        const dir = path.join(import.meta.dirname, "..", "screenshots", commit);
+        const shot = async (suffix: string, fullPage = false) => {
+          await page.waitForTimeout(400);
+          await page.screenshot({
+            path: path.join(dir, `delete-account-${name}-${scheme}-${suffix}.png`),
+            fullPage,
+          });
+        };
+        const calls = await mockBackend(page, { theme: scheme, locale: "en" });
+        calls.hosting = HOSTING;
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize(viewport);
+        await page.goto("/settings/account");
+        await page.getByRole("link", { name: /^Delete account/ }).focus();
+        await shot("1-row");
+        await page.goto("/settings/account/delete");
+        const password = page.getByLabel("Current password");
+        await expect(password).toBeVisible();
+        await shot("2-page", true);
+        const remove = async (text: string) => {
+          await password.fill(text);
+          await password.press("Enter");
+          await page.getByRole("button", { name: "Delete for good" }).click();
+        };
+        await password.fill(CURRENT_PASSWORD);
+        await password.press("Enter");
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await shot("3-question");
+        await page.keyboard.press("Escape");
+        await remove("a wrong password");
+        await expect(password).toBeFocused();
+        await shot("4-wrong-password");
+        await remove(CURRENT_PASSWORD);
+        await expect(page.getByRole("alert")).toBeFocused();
+        await shot("5-hosting", true);
+        calls.hosting = [];
+        await remove(CURRENT_PASSWORD);
+        await expect(page).toHaveURL("/login");
+        await shot("6-deleted");
+      });
+    }
+  }
+});

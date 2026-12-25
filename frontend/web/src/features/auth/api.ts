@@ -46,20 +46,19 @@ export function useSession(enabled = true) {
 }
 
 /**
- * Signs out, marks the session signed out (guards then redirect) and drops all other data. The
- * sign-in page goes back to the OS theme and the browser language (owner, T-W1.07), and the
- * create drafts kept on this device are removed (owner, 2026-12-17).
+ * After the login has ended: marks the session signed out (guards then redirect) and drops all other
+ * data. The sign-in page goes back to the OS theme and the browser language (owner, T-W1.07), and
+ * the create drafts kept on this device are removed (owner, 2026-12-17).
  */
+export function forgetSession(client: QueryClient) {
+  setBrowserSession(client, null);
+  resetDisplay();
+  clearAllDrafts();
+}
+
 export function useSignOut() {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: signOut,
-    onSuccess: () => {
-      setBrowserSession(client, null);
-      resetDisplay();
-      clearAllDrafts();
-    },
-  });
+  return useMutation({ mutationFn: signOut, onSuccess: () => forgetSession(client) });
 }
 
 type Credentials = Schemas["Credentials"];

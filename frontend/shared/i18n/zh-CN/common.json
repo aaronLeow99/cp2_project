@@ -11,6 +11,7 @@
     "slow": "加载时间比平时长。",
     "tryAgain": "重试"
   },
+  "deletedUser": "已注销用户",
   "comingSoon": "即将推出",
   "forbidden": {
     "title": "你没有权限访问此页面",
