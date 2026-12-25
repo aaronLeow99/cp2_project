@@ -137,3 +137,7 @@ of other people refer to the account's id.
 7. **Share clicks.** The clicks on links the person shared are added to the count without a sharer for
    the same link and day, and the rows with the person's id are deleted: the number stays, the id
    does not.
+8. **Teams and ratings (ADR 0030, Approved, not built).** The ratings are deleted. Confirmed teams of
+   activities that have started or ended are history like the attendance: they stay and show
+   "Deleted user". In activities that have not started the person leaves, and so leaves the team. A
+   result applied after the deletion writes no rating for the account.

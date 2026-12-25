@@ -86,6 +86,17 @@ and the synthetic T-24h/T-2h cohorts. It prints only aggregates and hashes.
 The exact column lists, availability assumptions and fold audit are in
 [the T-6.03 plan](../docs/plans/t-6.03.md). T-6.04 owns the model comparison.
 
+## RQ3 on three discrete levels
+
+The levels Beginner, Intermediate and Advanced as 1, 2 and 3 (T-W8.04). The result is in
+[the T-W8.04 plan](../docs/plans/t-w8.04.md). Use a new output directory:
+
+```powershell
+$env:PYTHONPATH = "$PWD;$PWD\backend\src"
+uv run --project research --locked --group test python -m unittest research.rq3.test_levels
+uv run --project research --locked python -m research.rq3.levels research/artifacts/rq3/levels-v2 --workers 4
+```
+
 ## RQ1 offline recommendation replay
 
 T-6.08 compares Chronological, Popularity, Weighted and Weighted + MMR rankers on a separate
