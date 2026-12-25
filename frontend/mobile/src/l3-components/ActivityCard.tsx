@@ -34,16 +34,21 @@ type Props = {
   onOpen: () => void;
 };
 
+/** The seats as one line: "3/12 joined", or "Full · Waitlist 2". */
+export function useSeats(activity: Activity): string {
+  const { t } = useAppTranslation();
+  return activity.confirmed_count >= activity.max_players
+    ? `${t("home:card.full")} · ${t("home:card.waitlist", { count: activity.waitlist_count })}`
+    : t("home:card.joined", { confirmed: activity.confirmed_count, max: activity.max_players });
+}
+
 export function ActivityCard({ activity, category, areaName, onOpen }: Props) {
   const { t } = useAppTranslation();
   const locale = useLocale();
   const { colors, radius } = useTheme();
   const categoryName = useCategoryName()(category);
   const price = formatPrice(activity.fee_minor_units, activity.currency) ?? t("home:card.free");
-  const seats =
-    activity.confirmed_count >= activity.max_players
-      ? `${t("home:card.full")} · ${t("home:card.waitlist", { count: activity.waitlist_count })}`
-      : t("home:card.joined", { confirmed: activity.confirmed_count, max: activity.max_players });
+  const seats = useSeats(activity);
   const role = viewerOf(activity).role.kind;
 
   return (

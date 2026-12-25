@@ -1,6 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 
 import { motion, useTheme } from "../l0-foundations";
 import { AuroraEdge } from "./AuroraEdge";
@@ -20,23 +27,24 @@ type Props = Omit<PressableProps, "children" | "style"> & {
  * The pressed state of every control (ui-spec 4.2): scale 0.975 and a 10% state layer within 100 ms,
  * and the aurora where the spec gives one. Reduced motion keeps the layer and drops the scale.
  */
-export function PressableScale({ children, style, radius, containerStyle, aurora = false, disabled, onPressIn, onPressOut, ...props }: Props) {
+export function PressableScale({ children, style, radius, containerStyle, aurora = false, disabled, onPress, onPressIn, onPressOut, ...props }: Props) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const press = useSharedValue(0);
   const light = useSharedValue(0);
-  // The light is drawn on the first press only, so a long list does not carry one per card.
   const [lit, setLit] = useState(false);
+  const held = useRef(false);
   const scale = useAnimatedStyle(() => ({ transform: [{ scale: reduced ? 1 : 1 - 0.025 * press.get() }] }));
   const layer = useAnimatedStyle(() => ({ opacity: press.get() }));
   const edge = useAnimatedStyle(() => ({ opacity: light.get() }));
   return (
     <Animated.View style={[containerStyle, scale]}>
-      {aurora && lit && <AuroraEdge radius={radius} style={edge} />}
+      {aurora && <AuroraEdge radius={radius} lit={lit} style={edge} />}
       <Pressable
         disabled={disabled}
         {...props}
         onPressIn={(event) => {
+          held.current = true;
           press.set(withTiming(1, { duration: motion.press }));
           if (aurora) {
             setLit(true);
@@ -45,10 +53,24 @@ export function PressableScale({ children, style, radius, containerStyle, aurora
           onPressIn?.(event);
         }}
         onPressOut={(event) => {
+          held.current = false;
           press.set(withTiming(0, { duration: motion.release }));
           if (aurora) light.set(withTiming(0, { duration: motion.release }));
           onPressOut?.(event);
         }}
+        onPress={
+          onPress &&
+          ((event) => {
+            // After a quick tap React Native calls onPressOut from a timer, which waits while `onPress` builds a
+            // sheet or a page. Reanimated takes a value that stands still for a second as the final one, and the
+            // control could stay pressed. So the UI thread gets the whole press before that work starts.
+            if (held.current) {
+              press.set(withSequence(withTiming(1, { duration: motion.press }), withTiming(0, { duration: motion.release })));
+              if (aurora) light.set(withDelay(motion.press, withTiming(0, { duration: motion.release })));
+            }
+            onPress(event);
+          })
+        }
         style={[{ borderRadius: radius, overflow: "hidden" }, style]}
       >
         {children}
