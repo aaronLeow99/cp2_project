@@ -4,10 +4,10 @@
 import { useEffect } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
-import type { CreateValues } from "../../lib/schemas";
+import type { ActivityFormValues } from "../../lib/schemas";
 import { shownErrors, STEP_FIELDS } from "./steps";
 
-export function useRecheck(form: UseFormReturn<CreateValues>): void {
+export function useRecheck(form: UseFormReturn<ActivityFormValues>): void {
   useEffect(
     () =>
       form.subscribe({

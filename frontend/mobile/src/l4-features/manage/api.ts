@@ -83,7 +83,7 @@ export function useRefreshManaged(activityId: string) {
   const client = useQueryClient();
   return () =>
     Promise.all(
-      [["activity"], ["activities"], ["recommendations"], ["rsvps"], ["chats"], rosterKey(activityId), attendanceKey(activityId)].map((queryKey) =>
+      [["activity"], ["activities"], ["recommendations"], ["rsvps"], ["chats"], ["venues"], rosterKey(activityId), attendanceKey(activityId)].map((queryKey) =>
         client.invalidateQueries({ queryKey }),
       ),
     );

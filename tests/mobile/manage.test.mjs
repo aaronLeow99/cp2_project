@@ -43,6 +43,20 @@ test("only the changed fields are sent, with the version", () => {
   assert.deepEqual(edit({ waitlist: 0 }), { version: 7, waitlist_capacity: 0 });
 });
 
+test("the meeting point, the tags and the payment note can be changed and cleared", () => {
+  const full = { ...base, meeting_point: "Main entrance", tags: ["doubles", "indoor"] };
+  const change = (values) => activityPatch(full, { ...valuesFor(full), ...values }, "v1");
+  assert.equal(change({}), null);
+  assert.deepEqual(change({ meeting_point: "Lobby " }), { version: 7, meeting_point: "Lobby" });
+  assert.deepEqual(change({ meeting_point: " " }), { version: 7, meeting_point: null });
+  assert.deepEqual(change({ tags: ["doubles"] }), { version: 7, tags: ["doubles"] });
+  assert.deepEqual(change({ tags: [] }), { version: 7, tags: [] });
+  assert.deepEqual(change({ payment_note: "Transfer" }), { version: 7, payment_note: "Transfer" });
+  assert.deepEqual(change({ payment_note: "" }), { version: 7, payment_note: null });
+  // The server drops the note with the price.
+  assert.deepEqual(change({ paid: false }), { version: 7, fee_minor_units: 0 });
+});
+
 test("a new start moves the end's day too; a new end leaves the start alone", () => {
   assert.deepEqual(edit({ date: "2027-01-09" }), { version: 7, starts_at: "2027-01-09T14:00:00.000Z", ends_at: "2027-01-09T16:30:00.000Z" });
   assert.deepEqual(edit({ end: "23:00" }), { version: 7, ends_at: "2027-01-08T15:00:00.000Z" });

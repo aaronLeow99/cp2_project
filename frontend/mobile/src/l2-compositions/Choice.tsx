@@ -44,15 +44,23 @@ export function CheckRow({ label, accessibilityLabel, checked, onPress, disabled
   );
 }
 
-type ChipProps = { label: string; selected: boolean; onPress: () => void };
+type ChipProps = {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  /** Any number of the group can be picked, such as tags. */
+  multiple?: boolean;
+  disabled?: boolean;
+};
 
-/** One choice of a small group where exactly one can be picked, such as a level. */
-export function Chip({ label, selected, onPress }: ChipProps) {
+/** One choice of a small group; exactly one can be picked, such as a level, unless `multiple`. */
+export function Chip({ label, selected, onPress, multiple = false, disabled = false }: ChipProps) {
   const { colors, fonts, space } = useTheme();
   return (
     <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
+      accessibilityRole={multiple ? "checkbox" : "radio"}
+      accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={{
         minHeight: 48,
@@ -62,6 +70,7 @@ export function Chip({ label, selected, onPress }: ChipProps) {
         borderWidth: 1,
         borderColor: selected ? colors.primary : colors.input,
         backgroundColor: selected ? colors.primary : colors.surface,
+        opacity: disabled ? 0.38 : 1,
       }}
     >
       <AppText style={{ color: selected ? colors.primaryFg : colors.text, fontFamily: fonts.medium, fontSize: 14 }}>

@@ -10,7 +10,7 @@ import { readDraftFile, writeDraftFile } from "../../lib/draft-file";
 import { AppError, errorKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
 import type { Activity } from "../../lib/models";
-import type { CreateValues } from "../../lib/schemas";
+import type { ActivityFormValues } from "../../lib/schemas";
 import { newId } from "../../lib/uuid";
 import { viewerOf } from "../../lib/viewer";
 import { listVenues } from "../create/api";
@@ -23,11 +23,11 @@ import { onboardingApi } from "../onboarding/mobile";
 export function useHostAgain(userId: string): { start: (activity: Activity) => void; preparing: string | null; sheet: ReactNode } {
   const { t } = useAppTranslation();
   const client = useQueryClient();
-  const [blocked, setBlocked] = useState<{ open: boolean; locked: boolean; values: CreateValues | null }>({ open: false, locked: false, values: null });
+  const [blocked, setBlocked] = useState<{ open: boolean; locked: boolean; values: ActivityFormValues | null }>({ open: false, locked: false, values: null });
   const close = () => setBlocked((state) => ({ ...state, open: false }));
 
   /** `again` is new each time, so the Create tab starts from the saved draft instead of what it showed. */
-  const openCreate = (values?: CreateValues) => {
+  const openCreate = (values?: ActivityFormValues) => {
     if (values) writeDraftFile(serializeDraft(userId, { values }));
     close();
     router.navigate({ pathname: "/create", params: { again: newId() } });
@@ -40,7 +40,7 @@ export function useHostAgain(userId: string): { start: (activity: Activity) => v
       const [categories, venues] = await Promise.all([
         client.fetchQuery({ queryKey: ["categories"], queryFn: () => onboardingApi.categories(), staleTime: 3_600_000 }),
         // Without the saved places the host only types the place again.
-        activity.venue.id ? listVenues(activity.venue.area_id).catch(() => []) : [],
+        activity.venue.id ? listVenues({ area_id: activity.venue.area_id }).catch(() => []) : [],
       ]);
       return templateValues(activity, categories.some((category) => category.id === activity.category_id), venues.find((venue) => venue.id === activity.venue.id));
     },

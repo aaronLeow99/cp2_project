@@ -67,10 +67,7 @@ export function CreateGear({ items, onChange, disabled }: { items: readonly Gear
   const { space } = useTheme();
   return (
     <View style={{ gap: space.md }}>
-      <View style={{ gap: space.xs }}>
-        <AppText variant="heading">{t("activity:gear.title")}</AppText>
-        <AppText variant="muted">{t("activity:gear.intro")}</AppText>
-      </View>
+      <AppText variant="muted">{t("activity:gear.intro")}</AppText>
       {items.map((item) => (
         <View key={item.label} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm }}>
           <View style={{ flex: 1 }}>

@@ -13,13 +13,17 @@ type Props = {
   value: string;
   onChange: (text: string) => void;
   /** Runs on the keyboard's search key, never while a word is being composed. */
-  onSubmit: () => void;
+  onSubmit?: () => void;
   onClear: () => void;
   maxLength?: number;
+  /** The cursor starts here: the search is what the sheet was opened for. */
+  autoFocus?: boolean;
+  /** The text can become a name, so words may start with a capital. */
+  autoCapitalize?: "none" | "words";
 };
 
 /** A single-line search pill: icon, input and a clear button (ui-spec 6.2). */
-export function SearchField({ label, placeholder, clearLabel, value, onChange, onSubmit, onClear, maxLength }: Props) {
+export function SearchField({ label, placeholder, clearLabel, value, onChange, onSubmit, onClear, maxLength, autoFocus, autoCapitalize = "none" }: Props) {
   const { colors, fonts, space } = useTheme();
   return (
     <View
@@ -46,7 +50,8 @@ export function SearchField({ label, placeholder, clearLabel, value, onChange, o
         onChangeText={onChange}
         onSubmitEditing={onSubmit}
         returnKeyType="search"
-        autoCapitalize="none"
+        autoFocus={autoFocus}
+        autoCapitalize={autoCapitalize}
         autoCorrect={false}
         maxLength={maxLength}
         style={{ flex: 1, height: 48, paddingHorizontal: space.sm, color: colors.text, fontFamily: fonts.regular, fontSize: 16 }}

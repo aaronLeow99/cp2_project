@@ -4,6 +4,12 @@
 /** The month of a day: "2026-12". */
 export const monthOf = (day: string): string => day.slice(0, 7);
 
+export function addDays(day: string, by: number): string {
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + by);
+  return next.toISOString().slice(0, 10);
+}
+
 export function addMonths(month: string, by: number): string {
   const [year, index] = month.split("-").map(Number);
   return new Date(Date.UTC(year, index - 1 + by, 1)).toISOString().slice(0, 7);

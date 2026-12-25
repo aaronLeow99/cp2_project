@@ -21,11 +21,11 @@ type Props = Pick<PickerFieldProps, "label" | "placeholder" | "disabled" | "hint
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
 
-/** A calendar day, not before `min` or after `max`. Choosing one closes the sheet. */
-export function DateField({ value, onChange, min, max, ...field }: Props & { min: string; max?: string }) {
+/** A calendar day, not before `min` or after `max`. Choosing one closes the sheet. `startOpen`: the press that showed this field also asks for the calendar. */
+export function DateField({ value, onChange, min, max, startOpen = false, ...field }: Props & { min: string; max?: string; startOpen?: boolean }) {
   const { t } = useAppTranslation();
   const locale = useLocale();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [month, setMonth] = useState(() => monthOf(value || min));
   const full = calendarDayFormatter(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return (

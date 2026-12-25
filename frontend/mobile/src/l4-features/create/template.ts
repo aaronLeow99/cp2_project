@@ -1,6 +1,6 @@
 // "Host again" (A1.07): a past activity as the start of a new draft, after the web's CreateRoute. No
 // date, no guests: the host fills those in (ui-spec 9). tests/mobile/history.test.mjs covers it.
-import type { CreateValues } from "../../lib/schemas";
+import type { ActivityFormValues } from "../../lib/schemas";
 import type { Activity } from "../../lib/models";
 import type { Venue } from "./api";
 import { EMPTY_VALUES } from "./draft";
@@ -10,7 +10,7 @@ export function templateValues(
   activity: Pick<Activity, "title" | "description" | "category_id" | "visibility">,
   categoryActive: boolean,
   venue: Venue | undefined,
-): CreateValues {
+): ActivityFormValues {
   return {
     ...EMPTY_VALUES,
     title: activity.title,
