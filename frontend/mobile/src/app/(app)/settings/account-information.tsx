@@ -14,6 +14,17 @@ import { AppError, errorKey } from "../../../lib/errors";
 import { useAppTranslation, useLocale } from "../../../lib/i18n";
 import { useNow } from "../../../lib/use-now";
 
+/** Something that cannot change now, and why. */
+function Fixed({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <Card>
+      <AppText variant="label">{label}</AppText>
+      <AppText selectable>{value}</AppText>
+      <AppText variant="muted">{note}</AppText>
+    </Card>
+  );
+}
+
 export default function AccountInformationScreen() {
   const { t } = useAppTranslation();
   const locale = useLocale();
@@ -36,24 +47,24 @@ export default function AccountInformationScreen() {
   );
   return (
     <Screen edges={["left", "right", "bottom"]}>
-      <Card>
-        <AppText variant="label">{t("settings:account.email")}</AppText>
-        <AppText selectable>{me?.email}</AppText>
-        <AppText variant="muted">{t("app:account.emailNote")}</AppText>
-      </Card>
-      <FormTextField
-        control={control}
-        name="username"
-        label={t("settings:account.username")}
-        hint={next ? t("app:account.usernameNext", { date: formatDateTime(next, locale) }) : t("app:account.usernameNote")}
-        editable={!save.isPending && next === null}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="username"
-        maxLength={64}
-        returnKeyType="done"
-        onEdit={save.reset}
-      />
+      <Fixed label={t("settings:account.email")} value={me?.email ?? ""} note={t("app:account.emailNote")} />
+      {next ? (
+        <Fixed label={t("settings:account.username")} value={me?.username ?? ""} note={t("app:account.usernameNext", { date: formatDateTime(next, locale) })} />
+      ) : (
+        <FormTextField
+          control={control}
+          name="username"
+          label={t("settings:account.username")}
+          hint={t("app:account.usernameNote")}
+          editable={!save.isPending}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="username"
+          maxLength={64}
+          returnKeyType="done"
+          onEdit={save.reset}
+        />
+      )}
       <Notice tone="error" message={save.isError && !taken ? t(errorKey(save.error, "app:account.usernameFailed")) : ""} />
       <Notice message={save.isSuccess ? t("app:account.usernameSaved") : ""} />
       {next === null && (
