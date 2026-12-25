@@ -10,11 +10,6 @@ export function byMonth<T extends { starts_at: string }>(rows: readonly T[]): { 
   return [...months].map(([month, grouped]) => ({ month, rows: grouped }));
 }
 
-/** Whether a row is the one "Join again" was asked for. By id: a refetch replaces the row's object meanwhile. */
-export function isAskedFor(asked: { activity_id: string } | undefined, row: { activity_id: string }): boolean {
-  return asked?.activity_id === row.activity_id;
-}
-
 type Past = { outcome: string | null; status: string; ends_at: string };
 
 /** What the Joined tab lists: over or cancelled, not hosted by the user, and attended when asked. */

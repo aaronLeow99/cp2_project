@@ -50,7 +50,7 @@ export default function TabLayout() {
         </BlurTargetView>
       )}
       screenOptions={({ route }) => ({
-        header: () => <AppBar showArea={route.name === "home"} />,
+        header: () => <AppBar showRegion={route.name === "home" || route.name === "explore"} />,
         sceneStyle: { backgroundColor: colors.bg },
         tabBarHideOnKeyboard: true,
         tabBarStyle: {

@@ -3,22 +3,14 @@ import { useMemo } from "react";
 
 import { meKey } from "../../lib/query";
 import { viewerOf } from "../../lib/viewer";
-import { useMe } from "../auth/use-me";
 import { apiUrl, mobileSession } from "../auth/session";
 import { useRegions } from "../onboarding/mobile";
 import { listUpcomingRsvps } from "../rsvp/api";
 import { createDiscoveryApi, type CategorySelection } from "./api";
-import { resolveArea } from "./area-filter";
 import type { ActivityFilters } from "./explore-filters";
+import { activityKeys } from "./keys";
 
 export const discoveryApi = createDiscoveryApi(apiUrl, mobileSession.withAccessToken);
-
-export const activityKeys = {
-  categoryPrefs: ["category-prefs"] as const,
-  recommendations: ["recommendations"] as const,
-  detail: (id: string) => ["activity", id] as const,
-  list: (filters: ActivityFilters, limit: number) => ["activities", filters, limit] as const,
-};
 
 /** A place that others can change: the seats move while the viewer waits or holds an offer. */
 const WAITING_MS = 15_000;
@@ -37,19 +29,18 @@ export function useActivity(id: string, enabled = true) {
   });
 }
 
-/** The first `limit` activities matching the filters (For You category sections). */
-export function useActivities(filters: ActivityFilters, limit: number, enabled = true) {
+/** Home's category sections, each with its first `perCategory` activities. */
+export function useHomeSections(perCategory: number) {
   return useQuery({
-    queryKey: activityKeys.list(filters, limit),
-    queryFn: ({ signal }) => discoveryApi.list(filters, limit, undefined, signal),
-    enabled,
+    queryKey: activityKeys.homeSections(perCategory),
+    queryFn: ({ signal }) => discoveryApi.homeSections(perCategory, signal),
   });
 }
 
-/** A paged feed with "Load more" (Explore, Search, For You). */
+/** Explore's paged feed with "Load more". */
 export function useActivityFeed(filters: ActivityFilters, limit: number, enabled = true) {
   return useInfiniteQuery({
-    queryKey: activityKeys.list(filters, limit),
+    queryKey: activityKeys.browse(filters, limit),
     queryFn: ({ pageParam, signal }) => discoveryApi.list(filters, limit, pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
@@ -63,7 +54,7 @@ export function useCategoryPrefs() {
 }
 
 /**
- * "Picked for you": the same list within the cache window. Focus, reconnects and timers do not
+ * For You: the same list within the cache window. Focus, reconnects and timers do not
  * replace it while someone is browsing (the web's T-W2.03 fetch policy).
  * Only a list that failed to load is read again when the connection is back.
  */
@@ -87,13 +78,6 @@ export function useActivityAreaNames() {
     () => new Map(data?.filter(({ level }) => level === "area").map(({ id, name }) => [id, name])),
     [data],
   );
-}
-
-/** The area filter for a choice (a region id, "all" or null for the home area). */
-export function useAreaFilter(choice: string | null) {
-  const me = useMe();
-  const regions = useRegions();
-  return resolveArea(choice, regions.data, regions.isPending, me.data?.home_area_id);
 }
 
 export const upcomingKey = (limit: number) => ["rsvps", "upcoming", limit] as const;

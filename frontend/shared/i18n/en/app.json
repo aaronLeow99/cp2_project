@@ -22,5 +22,24 @@
   "create": {
     "step": "Step {{number}} of 3",
     "next": "Next"
+  },
+  "region": {
+    "title": "Browse region",
+    "current": "Browse region: {{region}}",
+    "allMalaysia": "All of Malaysia",
+    "change": "Change region",
+    "yours": "your region",
+    "activitiesIn": "Activities in {{region}}",
+    "empty": "Nothing is planned in {{region}} yet.",
+    "emptyInterests": "Nothing for your interests in {{region}} yet."
+  },
+  "onboarding": {
+    "intro": "Pick a username and the activities you play, so we can show you games for your interests."
+  },
+  "pins": {
+    "description": "Add your interests and pin 1 to 3. Your pins are the tabs in Explore."
+  },
+  "settings": {
+    "homeAreaHint": "Shown on your profile."
   }
 }

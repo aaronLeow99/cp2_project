@@ -1,7 +1,7 @@
-// The browse lists' filters (Explore, Search, For You), after the web's
-// frontend/web/src/features/activities/explore-filters.ts (A1.03). A copy, not a move: the web is
-// the baseline and stays untouched (AGENTS.md section 7). tests/mobile/explore-filters.test.mjs runs
-// the web test file's cases against this file, so the two cannot drift unnoticed.
+// Explore's filters, after the web's frontend/web/src/features/activities/explore-filters.ts (A1.03).
+// A copy, not a move: the web is the baseline and stays untouched (AGENTS.md section 7).
+// tests/mobile/explore-filters.test.mjs runs the web test file's cases for the days and the search
+// against this file, so those cannot drift unnoticed.
 // Days are calendar days in Asia/Kuala_Lumpur through the shared time helpers, never the phone's zone.
 import { APP_TIME_ZONE, fromLocalInput, toLocalInput } from "@gatherx/i18n/time";
 
@@ -22,9 +22,6 @@ export function readSearchTerm(text: string): { term: string; state: "none" | "s
   if (term.length > SEARCH_MAX) return { term, state: "long" };
   return { term, state: "ok" };
 }
-
-/** `area = "all"`: every area (no area means the home area). */
-export const ALL_AREAS = "all";
 
 /** A calendar day, "2026-12-19". */
 export type Day = string;
@@ -104,11 +101,12 @@ export function dayStart(day: Day, zone = APP_TIME_ZONE): string {
   return instant;
 }
 
-/** What the activity list sends (the web's `ActivityFilters`). */
+/** What the activity list sends. */
 export interface ActivityFilters {
   mine?: boolean;
+  /** Only the saved browse region (ADR 0027); the API refuses it together with `mine`. */
+  browse?: boolean;
   category_id?: string;
-  area_id?: string;
   q?: string;
   price?: Price;
   from_at?: string;
@@ -116,23 +114,21 @@ export interface ActivityFilters {
 }
 
 /**
- * The days become the half-open range [from 00:00, the day after `to` 00:00) in `zone`, so the
+ * Explore's request: always in the browse region. The days become the half-open range [from 00:00, the day after `to` 00:00) in `zone`, so the
  * last day runs to 23:59.
  */
 export function toActivityFilters(
   {
     categoryId,
-    areaId,
     q,
     from,
     to,
     price,
-  }: { categoryId?: string; areaId?: string; q?: string; from: Day | null; to: Day | null; price: Price | null },
+  }: { categoryId?: string; q?: string; from: Day | null; to: Day | null; price: Price | null },
   zone = APP_TIME_ZONE,
 ): ActivityFilters {
-  const filters: ActivityFilters = {};
+  const filters: ActivityFilters = { browse: true };
   if (categoryId) filters.category_id = categoryId;
-  if (areaId) filters.area_id = areaId;
   if (q) filters.q = q;
   if (price) filters.price = price;
   if (from && to) {

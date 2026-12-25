@@ -22,5 +22,24 @@
   "create": {
     "step": "Langkah {{number}} daripada 3",
     "next": "Seterusnya"
+  },
+  "region": {
+    "title": "Kawasan semakan",
+    "current": "Kawasan semakan: {{region}}",
+    "allMalaysia": "Seluruh Malaysia",
+    "change": "Tukar kawasan",
+    "yours": "kawasan pilihan anda",
+    "activitiesIn": "Aktiviti di {{region}}",
+    "empty": "Belum ada aktiviti yang dirancang di {{region}}.",
+    "emptyInterests": "Belum ada aktiviti untuk minat anda di {{region}}."
+  },
+  "onboarding": {
+    "intro": "Pilih nama pengguna dan aktiviti yang anda main, supaya kami boleh tunjukkan aktiviti mengikut minat anda."
+  },
+  "pins": {
+    "description": "Tambah minat anda dan sematkan 1 hingga 3 jenis. Pilihan yang disematkan menjadi tab dalam Teroka."
+  },
+  "settings": {
+    "homeAreaHint": "Dipaparkan pada profil anda."
   }
 }
