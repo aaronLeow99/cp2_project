@@ -12,6 +12,7 @@ secrets, private keys, and `.env` files on the server only; never copy them into
 | `/opt/gatherx/.env` | `azureuser:azureuser` `600` | Production environment variables and secrets |
 | `/opt/gatherx/certs` | `azureuser:azureuser` `700` | Cloudflare Origin Certificate (`origin.pem`, `origin.key` mode `600`) |
 | `/opt/gatherx/web/<commit>` | `azureuser:azureuser` `755` | Built Web static files per release commit (keep previous commit for rollback) |
+| `/opt/gatherx/download` | `azureuser:azureuser` `755` | Versioned Android APKs (e.g. `GatherX-1.0.0-2.apk`) and `latest.conf` (mounted read-only into Nginx, separate from Web releases) |
 | `/opt/gatherx/backups` | `azureuser:azureuser` `700` | Temporary pre-migration DB dumps; deleted once the migrated release passes checks |
 
 The Linux VM login and file owner is `azureuser`. The PostgreSQL database role remains `gatherx`
@@ -100,8 +101,8 @@ before changing it, and run only what is not yet configured:
 6. **Create `/opt/gatherx` directories (safe to check first):**
 
    ```sh
-   ls -ld /opt/gatherx /opt/gatherx/web /opt/gatherx/certs /opt/gatherx/backups 2>/dev/null || true
-   sudo install -d -o azureuser -g azureuser -m 755 /opt/gatherx /opt/gatherx/web
+   ls -ld /opt/gatherx /opt/gatherx/web /opt/gatherx/download /opt/gatherx/certs /opt/gatherx/backups 2>/dev/null || true
+   sudo install -d -o azureuser -g azureuser -m 755 /opt/gatherx /opt/gatherx/web /opt/gatherx/download
    sudo install -d -o azureuser -g azureuser -m 700 /opt/gatherx/certs /opt/gatherx/backups
    ```
 
@@ -146,8 +147,11 @@ before changing it, and run only what is not yet configured:
      test.
    - **Network:** WebSockets on.
    - **Security:** Bot Fight Mode off (avoid challenging Android API calls).
-   - **Caching -> Cache Rules:** Bypass cache for `/api/*`, `/ws/*`, and `/media/*` (origin
-     verifies media authorization on every request, including conditional requests).
+   - **Caching -> Cache Rules:** Bypass cache for `/api/*`, `/ws/*`, `/media/*`, `/download`, and
+     `/download/` (origin verifies media authorization on every request, including conditional
+     requests, and `/download/` redirects to the latest versioned APK so the redirect must never be
+     cached by Cloudflare; Nginx also sends `Cache-Control: no-store`, `CDN-Cache-Control: no-store`,
+     and `Cloudflare-CDN-Cache-Control: no-store` on `/download/`).
 3. **Copy the existing Cloudflare Origin Certificate into `/opt/gatherx/certs`** (the live certs
    are already at `/home/azureuser/placeholder/certs`; copy them and do **not** delete the originals
    so the placeholder can still be restored):
@@ -205,6 +209,7 @@ before changing it, and run only what is not yet configured:
    GATHERX_IMAGE_TAG=<release-short-commit>
    GATHERX_WEB_ROOT=/opt/gatherx/web/<release-short-commit>
    GATHERX_CERTS_DIR=/opt/gatherx/certs
+   GATHERX_DOWNLOAD_DIR=/opt/gatherx/download
    ```
 
    Confirm permissions:
@@ -224,6 +229,72 @@ pnpm --filter web build
 ssh -i $env:USERPROFILE\.ssh\gatherx-key azureuser@<VM_IP> "mkdir -p /opt/gatherx/web/<TAG>"
 scp -i $env:USERPROFILE\.ssh\gatherx-key -r frontend/web/dist/* azureuser@<VM_IP>:/opt/gatherx/web/<TAG>/
 ```
+
+## 4A. Publish or replace the Android APK
+
+Android APKs are stored in `/opt/gatherx/download` on the VM (mounted read-only into Nginx,
+independent of `/opt/gatherx/web/<commit>` so Web updates never remove the APK). **Never commit
+`.apk` files to Git** (`.gitignore` ignores `*.apk`).
+
+Each APK filename must include its version and build number and use only ASCII letters, digits,
+`.`, `_`, and `-` ending in `.apk` (for example `GatherX-1.0.0-2.apk`). The login QR code points to
+`https://gatherx.me/download/`, which returns an uncached `302` redirect to the versioned filename
+configured in `/opt/gatherx/download/latest.conf` (or `404` when no APK is published).
+
+1. **Ensure `/opt/gatherx/download` exists on the VM** (safe to re-run):
+
+   ```sh
+   sudo install -d -o azureuser -g azureuser -m 755 /opt/gatherx/download
+   ```
+
+2. **Upload the new versioned APK from the owner's PC** (do not overwrite or delete the previous
+   APK until the new one passes verification):
+
+   ```powershell
+   # Example filename: GatherX-1.0.0-2.apk
+   scp -i $env:USERPROFILE\.ssh\gatherx-key .\GatherX-1.0.0-2.apk azureuser@<VM_IP>:/opt/gatherx/download/GatherX-1.0.0-2.apk
+   ```
+
+3. **On the VM, set readable permissions, atomically update `/opt/gatherx/download/latest.conf`,
+   and reload Nginx (zero downtime):**
+
+   ```sh
+   APK_FILE="GatherX-1.0.0-2.apk"
+   chmod 644 "/opt/gatherx/download/${APK_FILE}"
+   printf 'set $gatherx_latest_apk "%s";\n' "$APK_FILE" > /opt/gatherx/download/latest.conf.tmp
+   chmod 644 /opt/gatherx/download/latest.conf.tmp
+   mv /opt/gatherx/download/latest.conf.tmp /opt/gatherx/download/latest.conf
+
+   cd /opt/gatherx/app
+   docker compose -f compose.prod.yaml --env-file /opt/gatherx/.env exec -T nginx nginx -t
+   docker compose -f compose.prod.yaml --env-file /opt/gatherx/.env exec -T nginx nginx -s reload
+   ```
+
+4. **Verify the redirect, headers, and APK download:**
+
+   ```sh
+   # 1. /download/ redirects (302) to the new versioned APK with no-store headers
+   curl -I https://gatherx.me/download/
+   # Expect: HTTP/2 302, location: /download/GatherX-1.0.0-2.apk,
+   #         cache-control: no-store, no-cache, must-revalidate,
+   #         cdn-cache-control: no-store, cloudflare-cdn-cache-control: no-store
+
+   # 2. The versioned APK returns 200 with the Android package MIME type
+   curl -I "https://gatherx.me/download/${APK_FILE}"
+   # Expect: HTTP/2 200, content-type: application/vnd.android.package-archive
+
+   # 3. Internal config and missing APKs return 404 (never index.html)
+   curl -I https://gatherx.me/download/latest.conf
+   curl -I https://gatherx.me/download/does-not-exist.apk
+   ```
+
+5. **Clean up older APKs (optional) or roll back:**
+   - Once the new APK installs and launches cleanly on a test phone, old APKs can be removed from
+     `/opt/gatherx/download/` (`rm /opt/gatherx/download/GatherX-1.0.0-1.apk`).
+   - To roll back to an earlier APK still in `/opt/gatherx/download/`, repeat step 3 with the
+     previous `APK_FILE`.
+   - To take downloads offline temporarily, remove `/opt/gatherx/download/latest.conf` and reload
+     Nginx; `/download/` will return `404`.
 
 ## 5. Stop the placeholder page
 
@@ -354,6 +425,13 @@ Run these checks after every release (and against the local rehearsal stack befo
       `curl -I --max-time 5 http://<VM_IP>` and `https://<VM_IP>` time out (NSG check on live).
 - [ ] **SPA fallback & static assets:** `GET /login` and `GET /status` return `200` (`index.html`);
       `GET /assets/does-not-exist.js` returns `404`.
+- [ ] **Android APK download (`/download/`):** When no APK is published, `GET /download/` and
+      `GET /download/missing.apk` return `404` (never `index.html`). When an APK is published (see
+      Section 4A), `GET /download/` returns `302` to `/download/<versioned>.apk` with
+      `Cache-Control: no-store, no-cache, must-revalidate`, `CDN-Cache-Control: no-store`, and
+      `Cloudflare-CDN-Cache-Control: no-store`; `GET /download/<versioned>.apk` returns `200` with
+      `Content-Type: application/vnd.android.package-archive`; `GET /download/latest.conf` returns
+      `404`.
 - [ ] **API docs disabled:** `/docs`, `/docs/oauth2-redirect`, `/redoc`, and `/openapi.json` all
       return `404` both through Nginx and directly against the `api` container.
 - [ ] **Security headers & CSP:** HTML responses carry `X-Content-Type-Options: nosniff`,
@@ -459,7 +537,8 @@ To rehearse `compose.prod.yaml` locally without touching the development `gather
 1. Build the Web bundle (`pnpm --filter web build`).
 2. Generate a temporary rehearsal CA, a `gatherx.me` TLS certificate for Nginx, a `mailpit` TLS
    certificate (SAN `DNS:mailpit`) for Mailpit STARTTLS, an `smtp-auth` file (`rehearsal:<pw>`),
-   and a temporary rehearsal env file with random passwords.
+   an empty temporary directory for `GATHERX_DOWNLOAD_DIR`, and a temporary rehearsal env file with
+   random passwords.
 3. Run with an isolated project name (`gatherx-rehearsal`) and the rehearsal override
    `infra/deploy/compose.rehearsal.yaml` (publishes Nginx on `127.0.0.1:8443` and Mailpit UI on
    `127.0.0.1:18025`, and mounts the rehearsal CA via `SSL_CERT_FILE` so full STARTTLS verification

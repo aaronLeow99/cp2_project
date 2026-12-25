@@ -46,6 +46,7 @@ services:
       - ./infra/nginx/gatherx.conf:/etc/nginx/conf.d/default.conf:ro
       - ${GATHERX_WEB_ROOT:-./frontend/web/dist}:/usr/share/nginx/html:ro
       - ${GATHERX_CERTS_DIR:-/opt/gatherx/certs}:/etc/nginx/certs:ro
+      - ${GATHERX_DOWNLOAD_DIR:-/opt/gatherx/download}:/opt/gatherx/download:ro
     depends_on:
       api:
         condition: service_healthy
