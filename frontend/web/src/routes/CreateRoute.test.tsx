@@ -56,7 +56,22 @@ const regions = [
 ];
 const created = { id: "act-1", version: 1, public_slug: "AbCdE12345", status: "draft" };
 
-type Calls = { venues: unknown[]; creates: unknown[]; publishes: unknown[] };
+const tag = (code: string, name: string, ...of: string[]) => ({
+  code,
+  categories: of,
+  labels: { en: name, "zh-CN": `${name} zh`, ms: `${name} ms` },
+});
+const TAGS = [
+  tag("badminton", "Badminton", "sports"),
+  tag("futsal", "Futsal", "sports"),
+  tag("tennis", "Tennis", "sports"),
+  tag("swimming", "Swimming", "sports"),
+  tag("karaoke", "Karaoke", "music-performance"),
+  tag("indoors", "Indoors", "sports", "music-performance"),
+  tag("outdoors", "Outdoors", "sports", "music-performance"),
+];
+
+type Calls = { venues: unknown[]; creates: unknown[]; publishes: unknown[]; searches: string[] };
 
 const SAVED = { id: "venue-mine", area_id: "area-pj", name: "Court One", address: "1 Jalan SS2" };
 
@@ -66,11 +81,15 @@ function backend({
   /** The address "Court One" is already saved with. */
   savedAddress = "",
 } = {}): Calls {
-  const calls: Calls = { venues: [], creates: [], publishes: [] };
+  const calls: Calls = { venues: [], creates: [], publishes: [], searches: [] };
   server.use(
     http.get("*/api/v1/categories", () => HttpResponse.json({ items: categories })),
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
-    http.get("*/api/v1/venues", () => HttpResponse.json(venues)),
+    http.get("*/api/v1/venues", ({ request }) => {
+      calls.searches.push(new URL(request.url).search);
+      return HttpResponse.json(venues);
+    }),
+    http.get("*/api/v1/activity-tags", () => HttpResponse.json(TAGS)),
     http.post("*/api/v1/venues", async ({ request }) => {
       const sent = (await request.json()) as { name: string; address: string };
       calls.venues.push(sent);
@@ -115,12 +134,15 @@ function renderPage(me = profile) {
   return { ...renderWithProviders(<RouterProvider router={router} />, client), router };
 }
 
+/** A day the form accepts: at most 180 days ahead. */
+const DAY = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+
 async function fill() {
   const user = userEvent.setup();
   await user.type(await screen.findByLabelText("Activity name"), "Friday doubles");
   await user.selectOptions(screen.getByLabelText("Category"), "cat-badminton");
   await user.click(screen.getByRole("radio", { name: "Pick date" }));
-  fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2030-01-10" } });
+  fireEvent.change(screen.getByLabelText("Date"), { target: { value: DAY } });
   fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "20:00" } });
   fireEvent.change(screen.getByLabelText("Ends"), { target: { value: "22:00" } });
   return user;
@@ -156,7 +178,7 @@ describe("CreateRoute", () => {
     await user.click(screen.getByRole("button", { name: "Publish" }));
     const title = screen.getByLabelText("Activity name");
     await waitFor(() => expect(title).toHaveFocus());
-    expect(title).toHaveAccessibleDescription("3 to 80 characters. Use 3 to 80 characters.");
+    expect(title).toHaveAccessibleDescription("2 to 80 characters. Use 2 to 80 characters.");
     expect(screen.getByRole("radiogroup", { name: "Day" })).toHaveAccessibleDescription(
       "Fill in this field.",
     );
@@ -397,6 +419,134 @@ describe("CreateRoute", () => {
     expect(screen.getByLabelText("Address")).toHaveValue("1 Jalan SS2");
     fireEvent.change(screen.getByLabelText("Total spots"), { target: { value: "5" } });
     expect(screen.getByLabelText("Minimum to go ahead")).toHaveValue(5);
+  });
+
+  it("searches the venues of every area, and a known name can be new in another area", async () => {
+    const calls = backend({
+      venues: [{ ...SAVED, id: "venue-kl", area_id: "area-kl", address: "3 Jalan Raja" }, SAVED],
+    });
+    server.use(
+      http.get("*/api/v1/regions", () =>
+        HttpResponse.json({
+          items: [...regions, { ...regions[1], id: "area-kl", code: "kl", name: "Cheras" }],
+        }),
+      ),
+    );
+    renderPage();
+    const user = await fill();
+    const place = screen.getByRole("combobox", { name: "Place" });
+    await user.type(place, "Court One");
+    const names = () =>
+      within(screen.getByRole("listbox"))
+        .getAllByRole("option")
+        .map((option) => option.textContent);
+    // The home area first; the address says which one it is.
+    await waitFor(() =>
+      expect(names()).toEqual([
+        "Court One1 Jalan SS2, Petaling Jaya",
+        "Court One3 Jalan Raja, Cheras",
+        "Use “Court One” as a new place",
+      ]),
+    );
+    await waitFor(() => expect(calls.searches).toContain("?q=Court%20One"));
+    expect(calls.searches.filter((search) => search.includes("area_id"))).toEqual([]);
+    // One request for the words, not one for each letter.
+    expect(calls.searches.filter((search) => search.includes("q="))).toHaveLength(1);
+    await user.click(within(screen.getByRole("listbox")).getByRole("option", { name: /Cheras/ }));
+    expect(place).toHaveAccessibleDescription("3 Jalan Raja, Cheras");
+
+    // Leaving the name drops the venue; the same name again brings it back, address and all.
+    await user.type(place, "x");
+    expect(screen.getByLabelText("Address")).toHaveValue("");
+    await user.type(place, "{Backspace}");
+    expect(screen.queryByLabelText("Address")).not.toBeInTheDocument();
+    expect(place).toHaveAccessibleDescription("3 Jalan Raja, Cheras");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(await screen.findByRole("button", { name: "Publish activity" }));
+    await waitFor(() => expect(calls.creates[0]).toMatchObject({ venue_id: "venue-kl" }));
+    expect(calls.venues).toEqual([]);
+  });
+
+  it("offers the tags of the category, five at most, and drops those that no longer fit", async () => {
+    const calls = backend();
+    server.use(
+      http.get("*/api/v1/categories", () =>
+        HttpResponse.json({
+          items: [...categories, { ...categories[0], id: "cat-music", code: "music-performance" }],
+        }),
+      ),
+    );
+    renderPage();
+    const user = userEvent.setup();
+    const title = (await screen.findByText("Add tags", { selector: "summary" }))!;
+    await user.click(title);
+    expect(await screen.findByText("Choose a category first.")).toBeInTheDocument();
+    await fill();
+    const own = await screen.findByRole("group", { name: "Sports" });
+    const any = screen.getByRole("group", { name: "For any activity" });
+    expect(within(own).getAllByRole("checkbox")).toHaveLength(4);
+    expect(within(any).getAllByRole("checkbox")).toHaveLength(2);
+    for (const name of ["Badminton", "Futsal", "Tennis", "Indoors", "Outdoors"])
+      await user.click(screen.getByRole("checkbox", { name }));
+    expect(screen.getByText("5 of 5 chosen.")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Swimming" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Outdoors" }));
+    expect(screen.getByRole("checkbox", { name: "Swimming" })).toBeEnabled();
+    expect(title).toHaveTextContent("Add tags (4)");
+
+    await user.selectOptions(screen.getByLabelText("Category"), "cat-music");
+    expect(title).toHaveTextContent("Add tags (1)");
+    await user.click(await screen.findByRole("checkbox", { name: "Karaoke" }));
+    expect(screen.getByRole("checkbox", { name: "Indoors" })).toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "Badminton" })).not.toBeInTheDocument();
+
+    const meeting = screen.getByLabelText("Meeting point");
+    expect(meeting).toHaveAccessibleDescription(/Only you and confirmed members see it/);
+    await user.type(meeting, "Main entrance");
+    await newPlace(user);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    const review = await screen.findByRole("dialog", { name: "Check before you publish" });
+    expect(within(review).getByText("Indoors, Karaoke")).toBeVisible();
+    expect(within(review).getByText("Main entrance")).toBeVisible();
+    await user.click(within(review).getByRole("button", { name: "Publish activity" }));
+    await waitFor(() =>
+      expect(calls.creates[0]).toMatchObject({
+        meeting_point: "Main entrance",
+        tags: ["indoors", "karaoke"],
+      }),
+    );
+  });
+
+  it("says when the tags cannot be loaded, and loads them again on Retry", async () => {
+    backend();
+    server.use(http.get("*/api/v1/activity-tags", () => HttpResponse.error(), { once: true }));
+    renderPage();
+    const user = await fill();
+    await user.click(screen.getByText("Add tags", { selector: "summary" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the tags.");
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("checkbox", { name: "Badminton" })).toBeEnabled();
+  });
+
+  it("says why when too many places were added in an hour, and keeps the form", async () => {
+    const calls = backend();
+    server.use(
+      http.post("*/api/v1/venues", () =>
+        HttpResponse.json({ error: { code: "RATE_LIMITED", message: "x" } }, { status: 429 }),
+      ),
+    );
+    renderPage();
+    const user = await fill();
+    await newPlace(user);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(await screen.findByRole("button", { name: "Publish activity" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You added too many new places in the last hour. Try again later, or pick a saved place.",
+    );
+    await user.click(screen.getByRole("button", { name: "Back to editing" }));
+    expect(screen.getByLabelText("Activity name")).toBeEnabled();
+    expect(calls.creates).toEqual([]);
   });
 
   it("finds a place with the keyboard, and an area offers its own venues", async () => {

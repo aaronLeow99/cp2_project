@@ -181,6 +181,8 @@ describe("ActivityRoute", () => {
     ).toBeInTheDocument();
     expect(within(facts).getByText("Intermediate")).toBeInTheDocument();
     expect(screen.queryByText(ADDRESS)).not.toBeInTheDocument();
+    // The API sends no meeting point to a visitor, and the page shows no empty line for it.
+    expect(screen.queryByText("Meeting point")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Open in Maps/ })).not.toBeInTheDocument();
 
     const summary = screen.getByRole("region", { name: "Activity at a glance" });
@@ -223,12 +225,17 @@ describe("ActivityRoute", () => {
       body: activity({
         member: true,
         payment_note: "Pay Mei Ling by DuitNow on the day.",
+        meeting_point: "Main entrance, beside the lift",
         viewer: viewer("member", ["leave"], "confirmed"),
       }),
     });
     renderPage();
 
     expect(await screen.findByText(ADDRESS)).toBeInTheDocument();
+    const facts = screen.getByRole("list", { name: "Details" });
+    expect(
+      within(facts).getByText("Main entrance, beside the lift").closest("li"),
+    ).toHaveTextContent("Meeting point");
     const maps = screen.getByRole("link", { name: "Open in Maps" });
     expect(maps).toHaveAttribute("href", MAPS);
     expect(maps).toHaveAttribute("target", "_blank");

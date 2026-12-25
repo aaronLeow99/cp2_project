@@ -2,6 +2,7 @@ import { matchLocale } from "@gatherx/i18n/metadata";
 import {
   CalendarDays,
   ExternalLink,
+  Flag,
   Lock,
   UsersRound,
   MapPin,
@@ -160,6 +161,12 @@ export function ActivityDetails({
               </Fact>
             ) : (
               <Fact icon={Lock} title={t("activity:facts.addressHidden")} muted />
+            )}
+            {/* The API leaves it out for everyone who may not see the address (INV-20). */}
+            {activity.meeting_point && (
+              <Fact icon={Flag} title={activity.meeting_point}>
+                {t("activity:facts.meetingPoint")}
+              </Fact>
             )}
             <Fact icon={Signal} title={<LevelBadge level={activity.level} className="mb-1" />}>
               {t("activity:facts.levelHint")}

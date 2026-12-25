@@ -1,4 +1,4 @@
-import { CREATE_LIMITS, type CreateValues } from "../../../lib/schemas";
+import { CREATE_LIMITS, type ActivityFormValues } from "../../../lib/schemas";
 import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { useController, useWatch, type FieldPath, type UseFormReturn } from "react-hook-form";
 import { Disclosure } from "../../../components/ui/disclosure";
@@ -9,10 +9,9 @@ import { Segmented } from "../../../components/ui/segmented";
 import { Switch } from "../../../components/ui/switch";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
-import { isCategoryCode, type Category } from "../../activities/api";
+import { isCategoryCode, useTagCatalogue, type Category } from "../../activities/api";
 import { ACTIVITY_LEVELS } from "../../activities/activity-facts";
 import type { Region } from "../../onboarding/api";
-import type { Venue } from "../api";
 import { EMPTY_VALUES, usualMinimum } from "../draft";
 import { PlaceField } from "./PlaceField";
 
@@ -21,7 +20,7 @@ const SELECT =
   "h-12 w-full rounded-full border border-input bg-surface px-4 text-body text-text transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger md:h-11";
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
-type Form = UseFormReturn<CreateValues>;
+type Form = UseFormReturn<ActivityFormValues>;
 
 /** The ids a field's aria-describedby lists: its hint, then its error. */
 function describedBy(name: string, hint: boolean, error: boolean): string | undefined {
@@ -38,7 +37,7 @@ function Field({
   children,
 }: {
   form: Form;
-  name: Extract<FieldPath<CreateValues>, keyof CreateValues>;
+  name: Extract<FieldPath<ActivityFormValues>, keyof ActivityFormValues>;
   label: string;
   hint?: string;
   className?: string;
@@ -95,10 +94,10 @@ function Section({
   );
 }
 
-/** The day after a `YYYY-MM-DD` day. */
-function dayAfter(day: string): string {
+/** The day `count` days after a `YYYY-MM-DD` day. */
+function daysAfter(day: string, count: number): string {
   const next = new Date(`${day}T00:00:00Z`);
-  next.setUTCDate(next.getUTCDate() + 1);
+  next.setUTCDate(next.getUTCDate() + count);
   return next.toISOString().slice(0, 10);
 }
 
@@ -107,7 +106,10 @@ function DateField({ form, today }: { form: Form; today: string }) {
   const { t } = useAppTranslation();
   const { field, fieldState } = useController({ control: form.control, name: "date" });
   const [picking, setPicking] = useState(false);
-  const tomorrow = dayAfter(today);
+  const tomorrow = daysAfter(today, 1);
+  const last = daysAfter(today, CREATE_LIMITS.aheadDays);
+  // An activity that already lies later keeps its day: the limit is for a new start only.
+  const saved = form.formState.defaultValues?.date ?? "";
   const other = field.value !== "" && field.value !== today && field.value !== tomorrow;
   const choice =
     picking || other
@@ -142,6 +144,7 @@ function DateField({ form, today }: { form: Form; today: string }) {
           id="create-date"
           type="date"
           min={today}
+          max={saved > last ? saved : last}
           required
           aria-label={t("activity:create.date")}
           aria-invalid={error ? true : undefined}
@@ -163,23 +166,37 @@ function DateField({ form, today }: { form: Form; today: string }) {
 /** Sections 01 and 02: what the activity is, when and where. Locked once the draft is saved. */
 export function IdeaAndPlace({
   form,
+  account,
+  homeArea,
   categories,
   regions,
-  venues,
   today,
   locked,
   categoryLocked = false,
 }: {
   form: Form;
+  account: string;
+  /** Its venues are offered first while no area is chosen. */
+  homeArea?: string | null;
   categories: Category[];
   regions: Region[];
-  venues: Venue[];
   today: string;
   locked: boolean;
   categoryLocked?: boolean;
 }) {
   const { t } = useAppTranslation();
-  const { register } = form;
+  const { register, getValues, setValue } = form;
+  const tagCatalogue = useTagCatalogue(
+    useWatch({ control: form.control, name: "tags" }).length > 0,
+  );
+  /** Another category has other tags: only those that also go with it stay. */
+  const keepFittingTags = () => {
+    const code = categories.find(({ id }) => id === getValues("category_id"))?.code;
+    const fits = (tag: string) =>
+      tagCatalogue.data?.some((one) => one.code === tag && code && one.categories.includes(code));
+    const tags = getValues("tags");
+    if (tags.length) setValue("tags", tags.filter(fits), { shouldDirty: true });
+  };
   const states = regions.filter((region) => region.level === "state").sort(byOrder);
   const areas = (state: string) =>
     regions.filter((region) => region.level === "area" && region.parent_id === state).sort(byOrder);
@@ -203,7 +220,7 @@ export function IdeaAndPlace({
               {...aria}
               className={SELECT}
               required
-              {...register("category_id")}
+              {...register("category_id", { onChange: keepFittingTags })}
               disabled={categoryLocked}
             >
               <option value="">{t("activity:create.choose")}</option>
@@ -259,7 +276,7 @@ export function IdeaAndPlace({
           </Field>
         </div>
         <p className="text-body text-text-muted">{t("activity:create.timeNote")}</p>
-        <PlaceField form={form} regions={regions} venues={venues}>
+        <PlaceField form={form} account={account} homeArea={homeArea} regions={regions}>
           <Field form={form} name="area_id" label={t("activity:create.area")}>
             {(aria) => (
               <select {...aria} className={SELECT} required {...register("area_id")}>
@@ -282,9 +299,32 @@ export function IdeaAndPlace({
             label={t("activity:create.address")}
             hint={t("activity:create.addressNote")}
           >
-            {(aria) => <Textarea {...aria} rows={2} required {...register("address")} />}
+            {(aria) => (
+              <Textarea
+                {...aria}
+                rows={2}
+                maxLength={CREATE_LIMITS.address}
+                required
+                {...register("address")}
+              />
+            )}
           </Field>
         </PlaceField>
+        <Field
+          form={form}
+          name="meeting_point"
+          label={t("activity:create.meetingPoint")}
+          hint={t("activity:create.meetingPointHint")}
+        >
+          {(aria) => (
+            <Input
+              {...aria}
+              maxLength={CREATE_LIMITS.meetingPoint}
+              autoComplete="off"
+              {...register("meeting_point")}
+            />
+          )}
+        </Field>
       </Section>
     </>
   );
@@ -434,16 +474,21 @@ export function SpotsAndFee({
             >
               {(aria) => <Input {...aria} inputMode="decimal" {...register("fee")} />}
             </Field>
-            {!editing && (
-              <Field
-                form={form}
-                name="payment_note"
-                label={t("activity:create.paymentNote")}
-                hint={t("activity:create.paymentNoteHint")}
-              >
-                {(aria) => <Textarea {...aria} rows={2} {...register("payment_note")} />}
-              </Field>
-            )}
+            <Field
+              form={form}
+              name="payment_note"
+              label={t("activity:create.paymentNote")}
+              hint={t("activity:create.paymentNoteHint")}
+            >
+              {(aria) => (
+                <Textarea
+                  {...aria}
+                  rows={2}
+                  maxLength={CREATE_LIMITS.paymentNote}
+                  {...register("payment_note")}
+                />
+              )}
+            </Field>
           </div>
         )}
       </fieldset>

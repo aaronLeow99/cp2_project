@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
-import { newPlace, placeBox } from "./create-form";
+import { newPlace, openPart, placeBox, savedPlaces, tagCatalogue } from "./create-form";
 
 test.use({ timezoneId: "UTC" });
 
@@ -18,7 +18,7 @@ const VENUE = "00000000-0000-4000-8000-000000000115";
 const RSVP = "00000000-0000-4000-8000-000000000116";
 const PATH = "/a/" + SLUG + "/manage";
 
-async function stub(page: Page, staleFirst = true) {
+async function stub(page: Page, staleFirst = true, more: object = {}) {
   const calls = {
     patches: [] as object[],
     cancelled: [] as object[],
@@ -47,7 +47,9 @@ async function stub(page: Page, staleFirst = true) {
     level: "all_levels",
     fee_minor_units: 1200,
     currency: "MYR",
-    payment_note: null,
+    payment_note: null as string | null,
+    meeting_point: null as string | null,
+    tags: [] as string[],
     cancelled_at: null,
     cancellation_reason: null,
     venue: {
@@ -61,6 +63,7 @@ async function stub(page: Page, staleFirst = true) {
       maps_url: null,
     },
     viewer: { role: "host", actions: ["manage"], join_blocked: null, rsvp: null },
+    ...more,
   };
   const profile: Profile = {
     id: USER,
@@ -111,7 +114,8 @@ async function stub(page: Page, staleFirst = true) {
       },
     }),
   );
-  await page.route("**/api/v1/venues?*", (route) => route.fulfill({ json: [data.venue] }));
+  await savedPlaces(page, [data.venue]);
+  await tagCatalogue(page);
   await page.route("**/api/v1/activities?mine=true*", (route) =>
     route.fulfill({
       json: { items: [data], next_cursor: null },
@@ -222,6 +226,10 @@ for (const width of [375, 768, 1440]) {
       const title = page.getByLabel("Activity name");
       await expect(title).toHaveValue("Friday badminton");
       await expect(page.getByLabel("Starts")).toHaveValue("18:00");
+      // On a phone the five tabs scroll in their own row; the page does not get wider.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
       await shot("edit");
       await title.fill("Friday doubles");
       await page.getByRole("button", { name: "Save changes" }).click();
@@ -340,20 +348,83 @@ test("the host changes the activity level, and only the change is sent", async (
   expect(calls.patches).toEqual([{ version: 3, level: "advanced" }]);
 });
 
+for (const width of [375, 1440]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`the note, the meeting point and the tags change and clear at ${width}px in ${theme}`, async ({
+      page,
+    }) => {
+      const calls = await stub(page, false, {
+        payment_note: "Pay at the door.",
+        meeting_point: "Main entrance",
+        tags: ["badminton"],
+      });
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.goto(PATH);
+      const note = page.getByLabel("Payment note");
+      const meeting = page.getByLabel("Meeting point");
+      await expect(note).toHaveValue("Pay at the door.");
+      await expect(meeting).toHaveValue("Main entrance");
+      const tags = await openPart(page, "Add tags");
+      await expect(tags.getByRole("checkbox", { name: "Badminton" })).toBeChecked();
+      await tags.getByRole("checkbox", { name: "Indoors" }).check();
+      await note.fill("Pay by transfer before Friday.");
+      await meeting.fill("Blue tent");
+      await tags.evaluate((box) => box.scrollIntoView({ block: "end" }));
+      await waitForFiniteAnimations(page);
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations.map(({ id }) => id)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+      const shots = process.env.FORM_API_SCREENSHOTS;
+      if (shots)
+        await page.screenshot({
+          path: join(shots, `${width}-${theme}-manage.png`),
+          animations: "disabled",
+        });
+      const save = page.getByRole("button", { name: "Save changes" });
+      await save.click();
+      await expect(page.getByText("Activity updated.")).toBeVisible();
+      await expect(save).toBeDisabled();
+
+      await note.fill("");
+      await meeting.fill("");
+      await tags.getByRole("checkbox", { name: "Badminton" }).uncheck();
+      await tags.getByRole("checkbox", { name: "Indoors" }).uncheck();
+      await save.click();
+      await expect(save).toBeDisabled();
+      expect(calls.patches).toEqual([
+        {
+          version: 3,
+          meeting_point: "Blue tent",
+          payment_note: "Pay by transfer before Friday.",
+          tags: ["badminton", "indoors"],
+        },
+        { version: 4, meeting_point: null, payment_note: null, tags: [] },
+      ]);
+    });
+  }
+}
+
 test("a new name for the saved venue starts without its address, and a known name asks", async ({
   page,
 }) => {
   const calls = await stub(page, false);
   await page.route("**/api/v1/venues", (route) =>
-    route.fulfill({
-      json: {
-        ...route.request().postDataJSON(),
-        id: "00000000-0000-4000-8000-000000000118",
-        address: "4 Jalan Lama",
-        address_conflict: true,
-        existing_address: "4 Jalan Lama",
-      },
-    }),
+    route.request().method() === "GET"
+      ? route.fallback()
+      : route.fulfill({
+          json: {
+            ...route.request().postDataJSON(),
+            id: "00000000-0000-4000-8000-000000000118",
+            address: "4 Jalan Lama",
+            address_conflict: true,
+            existing_address: "4 Jalan Lama",
+          },
+        }),
   );
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(PATH);
@@ -380,6 +451,7 @@ test("venue edits create an authorised venue before patching the activity", asyn
   const created: object[] = [];
   const nextId = "00000000-0000-4000-8000-000000000117";
   await page.route("**/api/v1/venues", (route) => {
+    if (route.request().method() === "GET") return route.fallback();
     const venue = route.request().postDataJSON();
     created.push(venue);
     return route.fulfill({ status: 201, json: { ...venue, id: nextId } });

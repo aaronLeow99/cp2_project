@@ -147,11 +147,21 @@ function backend({ picks = [], sections = {}, region = null, rsvps = [] }: Backe
   return calls;
 }
 
-/** Renders / with the session already loaded, as the route guards leave it. */
+/**
+ * Renders / with the session already loaded, as the route guards leave it, and inside <main>, as
+ * the shell does. The toasts are a region too, outside <main>, and load whenever they are ready.
+ */
 function renderPage(path = "/") {
   const router = createMemoryRouter(
     [
-      { path: "/", element: <ForYouRoute /> },
+      {
+        path: "/",
+        element: (
+          <main>
+            <ForYouRoute />
+          </main>
+        ),
+      },
       { path: "/explore", element: <p>Explore page</p> },
     ],
     { initialEntries: [path] },
@@ -203,7 +213,8 @@ describe("ForYouRoute", () => {
     );
     expect(within(picked).queryByRole("link", { name: /See all/ })).not.toBeInTheDocument();
     // An empty category, and one the catalogue does not have, are not shown.
-    expect(screen.getAllByRole("region").map((el) => el.getAttribute("aria-labelledby"))).toEqual([
+    const shown = within(screen.getByRole("main")).getAllByRole("region");
+    expect(shown.map((el) => el.getAttribute("aria-labelledby"))).toEqual([
       picked.getAttribute("aria-labelledby"),
       sports.getAttribute("aria-labelledby"),
     ]);

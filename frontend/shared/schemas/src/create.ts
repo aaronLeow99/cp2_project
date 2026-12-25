@@ -3,16 +3,22 @@ import { gearInputs } from "./gear";
 import { schemaMessages as m } from "./messages";
 
 /**
- * Create page limits (web_architecture section 10, T-W3.01). The API checks only the order rules
- * (end after start, minimum <= maximum players); these are the form's own bounds.
+ * The limits of the activity form, the same as the API's (backend, modules/activities/limits.py
+ * and schemas.py). The API checks them again on every write.
  */
 export const CREATE_LIMITS = {
-  title: { min: 3, max: 80 },
+  title: { min: 2, max: 80 },
   description: 1000,
+  venue: 120,
+  address: 300,
+  meetingPoint: 200,
+  paymentNote: 500,
+  tags: 5,
   spots: { min: 2, max: 100 },
   waitlist: { min: 0, max: 50 },
   fee: { min: 1, max: 500 },
-  leadMinutes: 60,
+  leadMinutes: 15,
+  aheadDays: 180,
   maxHours: 12,
 } as const;
 
@@ -57,6 +63,18 @@ export const createValues = z.object({
 });
 export type CreateValues = z.infer<typeof createValues>;
 
+/**
+ * The form with the fields only the web has so far. They are not in `createValues`: the App reads
+ * its saved drafts by exactly those fields, so a new one there would lose the drafts on phones.
+ */
+export const activityFormValues = createValues.extend({
+  /** Where to meet at the place; only the host and members see it (INV-20). */
+  meeting_point: z.string().trim().max(L.meetingPoint, m.tooLong),
+  /** Codes from the tag catalogue that apply to the category. */
+  tags: z.array(z.string()).max(L.tags),
+});
+export type ActivityFormValues = z.infer<typeof activityFormValues>;
+
 /** Wall-clock date and time to a UTC ISO instant, or null; the app passes its zone helper. */
 export type ToInstant = (date: string, time: string) => string | null;
 
@@ -89,24 +107,26 @@ export function feeMinorUnits(
   return sen >= L.fee.min * 100 && sen <= L.fee.max * 100 ? sen : null;
 }
 
-/** The form schema, with the rules that need the clock and the venue's time zone. */
-export function createSchema(
-  now: () => Date,
-  toInstant: ToInstant,
-  original?: Pick<CreateValues, "date" | "start" | "end">,
-) {
-  return createValues.superRefine((values, ctx) => {
+/** What an edit starts from. The API checks only what an edit changes, and so does the form. */
+type Original = Pick<CreateValues, "date" | "start" | "end"> &
+  Partial<Pick<CreateValues, "payment_note">>;
+
+/** The rules that need the clock, the venue's time zone or more than one field. */
+const formRules =
+  (now: () => Date, toInstant: ToInstant, original?: Original) =>
+  (values: CreateValues, ctx: z.RefinementCtx) => {
     const issue = (path: keyof CreateValues, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
-    const timeChanged = !original || values.date !== original.date ||
-      values.start !== original.start || values.end !== original.end;
-    if (timeChanged && values.date && values.start && values.end) {
+    const startChanged =
+      !original || values.date !== original.date || values.start !== original.start;
+    if ((startChanged || values.end !== original.end) && values.date && values.start && values.end) {
       const times = activityTimes(values, toInstant);
       if (!times) {
         issue("start", m.required);
       } else {
         const starts = Date.parse(times.starts_at);
-        if (starts < now().getTime() + (original ? 0 : L.leadMinutes) * 60_000)
+        const ahead = starts - now().getTime();
+        if (startChanged && (ahead < L.leadMinutes * 60_000 || ahead > L.aheadDays * DAY_MS))
           issue("start", m.createStart);
         if (Date.parse(times.ends_at) - starts > L.maxHours * 3_600_000)
           issue("end", m.createEnd);
@@ -115,5 +135,26 @@ export function createSchema(
     if (values.min_players > values.max_players)
       issue("min_players", m.createMin);
     if (feeMinorUnits(values) === null) issue("fee", m.createFee);
-  });
+    // A saved venue keeps its name and address; only a new one is checked.
+    if (!values.venue_id) {
+      if (values.venue.trim().length > L.venue) issue("venue", m.tooLong);
+      if (values.address.trim().length > L.address) issue("address", m.tooLong);
+    }
+    // A free activity has no payment note, whatever was typed before.
+    if (
+      values.paid &&
+      values.payment_note !== original?.payment_note &&
+      values.payment_note.trim().length > L.paymentNote
+    )
+      issue("payment_note", m.tooLong);
+  };
+
+/** The schema of the App's form. */
+export function createSchema(now: () => Date, toInstant: ToInstant, original?: Original) {
+  return createValues.superRefine(formRules(now, toInstant, original));
+}
+
+/** The schema of the web's form. */
+export function activityFormSchema(now: () => Date, toInstant: ToInstant, original?: Original) {
+  return activityFormValues.superRefine(formRules(now, toInstant, original));
 }

@@ -6,9 +6,10 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
-import type { CreateValues } from "../../../lib/schemas";
+import { CREATE_LIMITS, type ActivityFormValues } from "../../../lib/schemas";
+import { SEARCH_DEBOUNCE } from "../../activities/explore-filters";
 import type { Region } from "../../onboarding/api";
-import type { Venue } from "../api";
+import { useVenueSearch, type Venue } from "../api";
 import { placeLine } from "../publish";
 
 type Suggestion =
@@ -16,16 +17,26 @@ type Suggestion =
 
 const MOST = 5;
 
-/** What the typed text finds: saved venues first, then areas, then the text itself as a new place. */
+/**
+ * What the typed text finds: saved venues first, then areas, then the text itself as a new place.
+ * `area` is the chosen area: its venues come first, and only there a known name is not a new place.
+ * Before one is chosen, those of the `home` area come first.
+ */
 export function placeSuggestions(
   text: string,
   venues: readonly Venue[],
   regions: readonly Region[],
+  area: string,
+  home = "",
 ): Suggestion[] {
   const query = text.trim().toLowerCase();
   const has = (value: string) => value.toLowerCase().includes(query);
-  const byName = venues.filter((venue) => has(venue.name));
-  const byAddress = venues.filter((venue) => !has(venue.name) && has(venue.address));
+  const near = area || home;
+  const nearFirst = (a: Venue, b: Venue) => Number(b.area_id === near) - Number(a.area_id === near);
+  const byName = venues.filter((venue) => has(venue.name)).sort(nearFirst);
+  const byAddress = venues
+    .filter((venue) => !has(venue.name) && has(venue.address))
+    .sort(nearFirst);
   const found: Suggestion[] = [...byName, ...byAddress]
     .slice(0, MOST)
     .map((venue) => ({ kind: "venue", venue }));
@@ -34,13 +45,13 @@ export function placeSuggestions(
     for (const area of regions.filter((item) => item.level === "area" && has(item.name)))
       if (found.length < MOST * 2) found.push({ kind: "area", area });
   }
-  if (!venues.some((venue) => venue.name.toLowerCase() === query))
+  if (!venues.some((venue) => venue.area_id === area && venue.name.toLowerCase() === query))
     found.push({ kind: "new", name: text.trim() });
   return found;
 }
 
 /** Puts a saved venue in the form: its own name, area and address. */
-export function pickVenue(form: UseFormReturn<CreateValues>, venue: Venue) {
+export function pickVenue(form: UseFormReturn<ActivityFormValues>, venue: Venue) {
   const options = { shouldDirty: true, shouldValidate: form.formState.isSubmitted } as const;
   form.setValue("venue", venue.name, options);
   form.setValue("venue_id", venue.id, options);
@@ -49,19 +60,21 @@ export function pickVenue(form: UseFormReturn<CreateValues>, venue: Venue) {
 }
 
 /**
- * One search box for the place (T-W3.01, D-40). It finds the venues this person can already use
- * and the areas; anything else typed is the name of a new place. `children` are the area and the
- * address, which only a new place needs.
+ * One search box for the place (T-W3.01, D-40). It finds the venues this person can already use, in
+ * every area, and the areas; anything else typed is the name of a new place. `children` are the area
+ * and the address, which only a new place needs.
  */
 export function PlaceField({
   form,
+  account,
+  homeArea,
   regions,
-  venues,
   children,
 }: {
-  form: UseFormReturn<CreateValues>;
+  form: UseFormReturn<ActivityFormValues>;
+  account: string;
+  homeArea?: string | null;
   regions: Region[];
-  venues: Venue[];
   children: ReactNode;
 }) {
   const { t } = useAppTranslation();
@@ -74,14 +87,21 @@ export function PlaceField({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   /**
-   * The address that came with a saved venue: it leaves again with that venue. It follows the form,
-   * so a venue from a draft, an activity or a reset counts as much as one picked here.
+   * The saved venue the form holds, whose address leaves with it, and the one that typing has just
+   * left, which comes back when its name does. They follow the form, so a venue from a draft, an
+   * activity or a reset counts as much as one picked here.
    */
-  const filled = useRef("");
+  const held = useRef<Venue | null>(null);
+  const left = useRef<Venue | null>(null);
   useEffect(() => {
-    if (venueId) filled.current = address;
-  }, [venueId, address]);
-  const suggestions = placeSuggestions(name, venues, regions);
+    if (venueId) held.current = { id: venueId, name, area_id: areaId, address };
+  }, [venueId, name, areaId, address]);
+  /** What the server searches for: the typed text, after a short pause. */
+  const [term, setTerm] = useState("");
+  const timer = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const venues = useVenueSearch(account, term).data ?? [];
+  const suggestions = placeSuggestions(name, venues, regions, areaId, homeArea ?? "");
   const shown = open && suggestions.length > 0;
   const popup = useRef<HTMLDivElement>(null);
   // On a phone the list would open behind the bottom bar: bring all of it into view,
@@ -90,26 +110,47 @@ export function PlaceField({
     if (shown) popup.current?.scrollIntoView?.({ block: "nearest" });
   }, [shown, suggestions.length]);
   const error = form.formState.errors.venue?.message;
-  const areaName = regions.find((region) => region.id === areaId)?.name;
+  const areaName = (id: string) => regions.find((region) => region.id === id)?.name ?? "";
   const dirty = { shouldDirty: true, shouldValidate: form.formState.isSubmitted } as const;
 
+  function search(text: string) {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(
+      () => setTerm(text.trim().slice(0, CREATE_LIMITS.venue)),
+      SEARCH_DEBOUNCE,
+    );
+  }
   function typed(text: string) {
     setActive(-1);
     setOpen(true);
-    const match = venues.find((venue) => venue.name.toLowerCase() === text.trim().toLowerCase());
-    if (match) {
-      setValue("venue_id", match.id, dirty);
-      setValue("area_id", match.area_id, dirty);
-      setValue("address", match.address, dirty);
+    const query = text.trim().toLowerCase();
+    const named = (venue: Venue | null) => venue?.name.trim().toLowerCase() === query;
+    const before = left.current;
+    if (getValues("venue_id")) {
+      if (named(held.current)) return;
+      left.current = held.current;
+    } else if (
+      before &&
+      named(before) &&
+      !getValues("address") &&
+      getValues("area_id") === before.area_id
+    ) {
+      left.current = null;
+      setValue("venue_id", before.id, dirty);
+      setValue("address", before.address, dirty);
       return;
     }
     setValue("venue_id", "", dirty);
-    if (filled.current && getValues("address") === filled.current) setValue("address", "", dirty);
-    filled.current = "";
+    if (held.current && getValues("address") === held.current.address)
+      setValue("address", "", dirty);
+    held.current = null;
   }
   function choose(item: Suggestion) {
     setActive(-1);
-    if (item.kind === "venue") pickVenue(form, item.venue);
+    if (item.kind === "venue") {
+      left.current = null;
+      pickVenue(form, item.venue);
+    }
     if (item.kind === "new") typed(item.name);
     if (item.kind === "area") {
       // The box is free again for a venue; the list now holds the venues of this area.
@@ -165,12 +206,16 @@ export function PlaceField({
             aria-describedby={cn("create-venue-hint", error && "create-venue-error")}
             autoComplete="off"
             required
+            maxLength={CREATE_LIMITS.venue}
             placeholder={t("activity:create.placeSearch")}
             {...field}
             onChange={(event) => {
               void field.onChange(event);
               typed(event.target.value);
+              // Not while an input method is still composing a word.
+              if (!(event.nativeEvent as InputEvent).isComposing) search(event.target.value);
             }}
+            onCompositionEnd={(event) => search(event.currentTarget.value)}
             onFocus={() => setOpen(true)}
             onClick={() => setOpen(true)}
             onKeyDown={onKeyDown}
@@ -194,7 +239,10 @@ export function PlaceField({
               {suggestions.map((item, index) => {
                 const [title, detail] =
                   item.kind === "venue"
-                    ? [item.venue.name, item.venue.address]
+                    ? [
+                        item.venue.name,
+                        placeLine("", item.venue.address, areaName(item.venue.area_id)),
+                      ]
                     : item.kind === "area"
                       ? [item.area.name, t("activity:create.area")]
                       : [t("activity:create.newPlace", { name: item.name }), ""];
@@ -229,7 +277,7 @@ export function PlaceField({
           )}
         </div>
         <p id="create-venue-hint" className="text-body text-text-muted">
-          {saved ? placeLine("", address, areaName ?? "") : t("activity:create.placeHint")}
+          {saved ? placeLine("", address, areaName(areaId)) : t("activity:create.placeHint")}
         </p>
         <FieldError id="create-venue-error" message={error} />
       </div>

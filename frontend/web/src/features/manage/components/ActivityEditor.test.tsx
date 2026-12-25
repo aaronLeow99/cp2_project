@@ -28,14 +28,17 @@ const activity = {
   status: "published",
   visibility: "public",
   version: 3,
+  // Later than a new activity may start: an edit that leaves the day alone still saves.
   starts_at: "2030-01-10T12:00:00Z",
   ends_at: "2030-01-10T14:00:00Z",
   min_players: 8,
   max_players: 10,
   waitlist_capacity: 3,
   level: "all_levels",
-  fee_minor_units: 0,
-  payment_note: null,
+  fee_minor_units: 1200,
+  payment_note: "Pay at the door.",
+  meeting_point: "Main entrance",
+  tags: ["badminton"],
   venue,
 } as unknown as Activity;
 
@@ -63,6 +66,15 @@ function backend(savedAddress = "") {
       }),
     ),
     http.get("*/api/v1/venues", () => HttpResponse.json([venue])),
+    http.get("*/api/v1/activity-tags", () =>
+      HttpResponse.json(
+        ["badminton", "futsal"].map((code) => ({
+          code,
+          categories: ["sports"],
+          labels: { en: code, "zh-CN": code, ms: code },
+        })),
+      ),
+    ),
     http.post("*/api/v1/venues", async ({ request }) => {
       const sent = (await request.json()) as { name: string; address: string };
       calls.venues.push(sent);
@@ -82,7 +94,7 @@ function backend(savedAddress = "") {
       const moved = patch.venue_id
         ? { ...venue, id: patch.venue_id as string, name: "Court One", address: "9 Jalan Lama" }
         : current.venue;
-      current = { ...current, version: current.version + 1, venue: moved } as Activity;
+      current = { ...current, ...patch, version: current.version + 1, venue: moved } as Activity;
       return HttpResponse.json(current);
     }),
   );
@@ -171,6 +183,55 @@ describe("ActivityEditor", () => {
       name: "Court One Annex",
       address: "1 Jalan SS2",
     });
+  });
+
+  it("changes and clears the payment note, the meeting point and the tags", async () => {
+    const calls = backend();
+    const user = renderEditor();
+    await placeBox();
+    const note = screen.getByLabelText("Payment note");
+    const meeting = screen.getByLabelText("Meeting point");
+    expect(note).toHaveValue("Pay at the door.");
+    expect(meeting).toHaveValue("Main entrance");
+    fireEvent.change(note, { target: { value: "Pay by transfer." } });
+    fireEvent.change(meeting, { target: { value: "Blue tent" } });
+    await user.click(await screen.findByRole("checkbox", { name: "futsal" }));
+    const save = screen.getByRole("button", { name: "Save changes" });
+    await user.click(save);
+    await waitFor(() =>
+      expect(calls.patches).toEqual([
+        {
+          version: 3,
+          payment_note: "Pay by transfer.",
+          meeting_point: "Blue tent",
+          tags: ["badminton", "futsal"],
+        },
+      ]),
+    );
+
+    await waitFor(() => expect(save).toBeDisabled());
+    fireEvent.change(note, { target: { value: " " } });
+    fireEvent.change(meeting, { target: { value: "" } });
+    for (const name of ["badminton", "futsal"])
+      await user.click(screen.getByRole("checkbox", { name }));
+    await user.click(save);
+    await waitFor(() =>
+      expect(calls.patches.at(-1)).toEqual({
+        version: 4,
+        payment_note: null,
+        meeting_point: null,
+        tags: [],
+      }),
+    );
+  });
+
+  it("sends only the price when an activity becomes free", async () => {
+    const calls = backend();
+    const user = renderEditor();
+    await placeBox();
+    await user.click(screen.getByRole("radio", { name: "Free" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(calls.patches).toEqual([{ version: 3, fee_minor_units: 0 }]));
   });
 
   it("leaves the minimum alone when the number of spots changes", async () => {

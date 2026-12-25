@@ -1,13 +1,20 @@
-import { activityTimes, createSchema, feeMinorUnits, type CreateValues } from "../../lib/schemas";
+import {
+  activityFormSchema,
+  activityTimes,
+  createSchema,
+  createValues,
+  feeMinorUnits,
+  type ActivityFormValues,
+} from "../../lib/schemas";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { server } from "../../test/server";
 import { clearDraft, EMPTY_VALUES, readDraft, writeDraft, type LocalDraft } from "./draft";
-import { createAndPublish, placeLine, toInstant } from "./publish";
+import { activityBody, createAndPublish, placeLine, toInstant } from "./publish";
 
 const CSRF = "test-csrf-token";
 const NOW = new Date("2026-12-17T02:00:00Z"); // 10:00 in Kuala Lumpur
-const VALID: CreateValues = {
+const VALID: ActivityFormValues = {
   ...EMPTY_VALUES,
   title: "Friday doubles",
   category_id: "cat-badminton",
@@ -19,8 +26,8 @@ const VALID: CreateValues = {
   address: "1 Jalan SS2",
 };
 
-function issues(values: CreateValues) {
-  const result = createSchema(() => NOW, toInstant).safeParse(values);
+function issues(values: ActivityFormValues, original?: ActivityFormValues) {
+  const result = activityFormSchema(() => NOW, toInstant, original).safeParse(values);
   const found: Record<string, string> = {};
   for (const issue of result.error?.issues ?? []) found[issue.path.join(".")] ??= issue.message;
   return found;
@@ -42,17 +49,52 @@ describe("create schema", () => {
     expect(issues(VALID)).toEqual({});
   });
 
-  it("needs a start at least an hour ahead and an end within 12 hours", () => {
-    expect(issues({ ...VALID, date: "2026-12-17", start: "10:30", end: "11:30" })).toEqual({
-      start: "activity:create.startLimit",
-    });
-    expect(issues({ ...VALID, date: "2026-12-17", start: "11:00", end: "12:00" })).toEqual({});
+  it("needs a start 15 minutes to 180 days ahead and an end within 12 hours", () => {
+    const start = { start: "activity:create.startLimit" };
+    expect(issues({ ...VALID, date: "2026-12-17", start: "10:14", end: "11:30" })).toEqual(start);
+    expect(issues({ ...VALID, date: "2026-12-17", start: "10:15", end: "11:30" })).toEqual({});
+    expect(issues({ ...VALID, date: "2027-06-15", start: "10:00", end: "11:00" })).toEqual({});
+    expect(issues({ ...VALID, date: "2027-06-15", start: "10:01", end: "11:00" })).toEqual(start);
     expect(issues({ ...VALID, start: "08:00", end: "20:01" })).toEqual({
       end: "activity:create.endLimit",
     });
     expect(issues({ ...VALID, start: "20:00", end: "20:00" })).toEqual({
       end: "activity:create.endLimit",
     });
+  });
+
+  it("checks the start of an edit only when the edit changes it", () => {
+    const soon = { ...VALID, date: "2026-12-17", start: "10:05", end: "11:00" };
+    expect(issues({ ...soon, end: "11:30" }, soon)).toEqual({});
+    expect(issues({ ...soon, start: "10:10" }, soon)).toEqual({
+      start: "activity:create.startLimit",
+    });
+  });
+
+  it("has the text limits of the API", () => {
+    const long = "errors:validation.tooLong";
+    expect(issues({ ...VALID, title: "Go" })).toEqual({});
+    expect(issues({ ...VALID, title: "G" })).toEqual({ title: "activity:create.titleLimit" });
+    expect(issues({ ...VALID, venue: "x".repeat(120), address: "x".repeat(300) })).toEqual({});
+    const place = { venue: "x".repeat(121), address: "x".repeat(301) };
+    expect(issues({ ...VALID, ...place })).toEqual({ venue: long, address: long });
+    // A saved venue is not checked again: only its ID is sent.
+    expect(issues({ ...VALID, ...place, venue_id: "venue-old" })).toEqual({});
+    expect(issues({ ...VALID, meeting_point: "x".repeat(200) })).toEqual({});
+    expect(issues({ ...VALID, meeting_point: "x".repeat(201) })).toEqual({ meeting_point: long });
+    expect(issues({ ...VALID, tags: ["a", "b", "c", "d", "e", "f"] })).toHaveProperty("tags");
+
+    const note = { ...VALID, fee: "5", payment_note: "x".repeat(501) };
+    expect(issues({ ...note, paid: true })).toEqual({ payment_note: long });
+    expect(issues({ ...note, paid: true }, { ...note, paid: true })).toEqual({});
+    expect(issues({ ...note, paid: false })).toEqual({});
+  });
+
+  it("keeps the App's form as it is: a new field there would lose the drafts on phones", () => {
+    expect(createValues.shape).not.toHaveProperty("meeting_point");
+    expect(createValues.shape).not.toHaveProperty("tags");
+    const app = createSchema(() => NOW, toInstant).parse(VALID);
+    expect(app).not.toHaveProperty("meeting_point");
   });
 
   it("checks spots, minimum players, waitlist and levels", () => {
@@ -118,6 +160,17 @@ describe("device draft", () => {
     expect(readDraft("ada")).toMatchObject({ ownMinimum: true });
     writeDraft("ada", { values: { ...VALID, max_players: 5, min_players: 5 } });
     expect(readDraft("ada")).not.toHaveProperty("ownMinimum");
+  });
+
+  it("still reads a draft from before the meeting point and the tags", () => {
+    const before: Partial<ActivityFormValues> = { ...VALID };
+    delete before.meeting_point;
+    delete before.tags;
+    localStorage.setItem("gatherx.create.ada", JSON.stringify({ values: before }));
+    expect(readDraft("ada")?.values).toEqual(VALID);
+    const values = { ...VALID, meeting_point: "Main entrance", tags: ["badminton"] };
+    writeDraft("ada", { values });
+    expect(readDraft("ada")?.values).toEqual(values);
   });
 
   it("ignores a saved copy that does not match the form", () => {
@@ -295,6 +348,44 @@ describe("createAndPublish", () => {
       key: "activity:create.overlapJoining",
     });
     expect(calls.reads).toBe(0);
+  });
+});
+
+describe("activityBody", () => {
+  it("sends the meeting point and the tags only when there are some", () => {
+    const body = activityBody(VALID, "venue-1");
+    expect(body).not.toHaveProperty("meeting_point");
+    expect(body).not.toHaveProperty("tags");
+    expect(
+      activityBody({ ...VALID, meeting_point: "  Main entrance ", tags: ["badminton"] }, "venue-1"),
+    ).toMatchObject({ meeting_point: "Main entrance", tags: ["badminton"] });
+  });
+});
+
+describe("too many in an hour", () => {
+  beforeEach(() => {
+    document.cookie = `__Host-gatherx-csrf=${CSRF}; Path=/; Secure`;
+  });
+  afterEach(() => {
+    document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
+  });
+  const refused = () =>
+    HttpResponse.json({ error: { code: "RATE_LIMITED", message: "x" } }, { status: 429 });
+
+  it.each([
+    ["places", "*/api/v1/venues", "activity:create.placesLimit"],
+    ["activities", "*/api/v1/activities", "activity:create.activitiesLimit"],
+  ])("names the %s and leaves the draft open", async (_, path, key) => {
+    backend();
+    server.use(http.post(path, refused));
+    const { saved, save } = recorder();
+    await expect(createAndPublish({ values: VALID }, save)).rejects.toMatchObject({
+      key,
+      code: "RATE_LIMITED",
+      uncertain: false,
+    });
+    expect(saved.at(-1)?.request).toBeUndefined();
+    expect(saved.at(-1)?.pending).toBeUndefined();
   });
 });
 

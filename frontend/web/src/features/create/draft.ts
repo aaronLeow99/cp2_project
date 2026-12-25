@@ -1,9 +1,14 @@
-import { createValues, gearInputs, type CreateValues } from "../../lib/schemas";
+import {
+  activityFormValues,
+  createValues,
+  gearInputs,
+  type ActivityFormValues,
+} from "../../lib/schemas";
 import type { Schemas } from "../../lib/api";
 import { DRAFT_PREFIX } from "./draft-keys";
 
 /** The fields of a fresh form. */
-export const EMPTY_VALUES: CreateValues = {
+export const EMPTY_VALUES: ActivityFormValues = {
   title: "",
   visibility: "public",
   category_id: "",
@@ -15,6 +20,8 @@ export const EMPTY_VALUES: CreateValues = {
   venue: "",
   address: "",
   venue_id: "",
+  meeting_point: "",
+  tags: [],
   max_players: 10,
   min_players: 8,
   waitlist: 10,
@@ -37,7 +44,7 @@ export const usualMinimum = (spots: number) =>
  * `ownMinimum` means the host typed the minimum, so a new number of spots leaves it alone.
  */
 export interface LocalDraft {
-  values: CreateValues;
+  values: ActivityFormValues;
   draftId?: string;
   server?: ServerDraft;
   pending?: boolean;
@@ -64,6 +71,9 @@ export function readDraft(user: string): LocalDraft | null {
     return {
       values: {
         ...values,
+        // A draft from before these fields were there.
+        meeting_point: typeof values.meeting_point === "string" ? values.meeting_point : "",
+        tags: activityFormValues.shape.tags.safeParse(values.tags).data ?? [],
         gear_items: gearInputs.safeParse(values.gear_items).data ?? [],
         visibility: createValues.shape.visibility.safeParse(values.visibility).data ?? "public",
       },
@@ -83,7 +93,7 @@ export function readDraft(user: string): LocalDraft | null {
   }
 }
 
-function hasAllFields(values: unknown): values is CreateValues {
+function hasAllFields(values: unknown): values is ActivityFormValues {
   if (typeof values !== "object" || values === null) return false;
   return Object.keys(createValues.shape).every(
     (field) => field === "visibility" || field === "gear_items" || field in values,
