@@ -133,7 +133,10 @@ class VenueInput(BaseModel):
 
 
 class VenueView(BaseModel):
-    """Non-members receive the area centroid and a null address (INV-20)."""
+    """Non-members receive the area centroid and a null address (INV-20).
+
+    So does everyone once the person who entered the venue has deleted their account and no
+    activity that has not ended uses it (ADR 0028)."""
 
     model_config = ConfigDict(extra="forbid")
     id: UUID
@@ -339,6 +342,10 @@ class ActivityView(ActivityFields):
     # when the host's `profile_visibility` hides the name (T-W6.01); `organiser_hidden` says so.
     organiser_name: str
     organiser_hidden: bool = False
+    # The host deleted their account: `organiser_name` is `Deleted user` and clients show their
+    # own translation (ADR 0028). Always sent; like `tags`, the factory keeps it optional in the
+    # generated types, so clients written before it still compile.
+    organiser_deleted: bool = Field(default_factory=bool)
     venue: VenueView
     status: ActivityStatus
     version: int

@@ -18,6 +18,13 @@ def owner_id(session: Session, kind: ProfileMediaKind, file_id: UUID) -> UUID | 
     )
 
 
+def owned(session: Session, owner: UUID) -> list[tuple[ProfileMediaKind, UUID]]:
+    rows = session.execute(
+        select(MediaFile.kind, MediaFile.id).where(MediaFile.owner_id == owner)
+    ).tuples()
+    return [(ProfileMediaKind(kind), file_id) for kind, file_id in rows]
+
+
 def remove(session: Session, owner: UUID, kind: ProfileMediaKind, file_id: UUID) -> bool:
     return (
         session.scalar(

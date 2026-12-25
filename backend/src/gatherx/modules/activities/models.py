@@ -60,7 +60,9 @@ class Venue(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(Text)
-    address: Mapped[str] = mapped_column(Text)
+    # NULL once a deleted account's address is cleared; only a superseded venue may lack one
+    # (ck_venues_address, ADR 0028).
+    address: Mapped[str | None] = mapped_column(Text)
     area_id: Mapped[UUID] = mapped_column(ForeignKey("regions.id", name="fk_venues_area"))
     created_by: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", name="fk_venues_creator")

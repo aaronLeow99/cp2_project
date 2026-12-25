@@ -66,6 +66,7 @@ from gatherx.modules.rsvp.state_machine import (
     transition,
 )
 from gatherx.modules.users.service import (
+    DELETED_USER,
     get_display_names,
     lock_research_consent,
     reminder_defaults,
@@ -101,8 +102,11 @@ def _published(activity: RsvpActivity) -> None:
 
 
 def _active(session: Session, user_id: UUID) -> None:
-    """A deactivated or unknown account gets 401 AUTH_REQUIRED (InvalidCredentials)."""
-    require_active_account(session, user_id)
+    """A deactivated, deleted or unknown account gets 401 AUTH_REQUIRED (InvalidCredentials).
+
+    An active one stays active until the transaction ends (L1): what is written for it here is
+    committed before a deletion starts, so the cleanup finds it."""
+    require_active_account(session, user_id, hold=True)
 
 
 def _check_level(
@@ -500,14 +504,50 @@ def cancel(
         _published(activity)
         if rsvp.version != version:
             raise InvalidRsvpTransition
-        now = datetime.now(UTC)
-        promote = rsvp.status in OCCUPIED
-        if promote:
-            _lock_waitlist(session, activity)
-        _change(session, rsvp, RsvpEvent.CANCEL, now, request_id, actor=user_id)
-        if promote:
-            _promote(session, activity, now, request_id)
+        _leave(session, activity, rsvp, datetime.now(UTC), request_id)
         return RsvpView.model_validate(rsvp)
+
+
+def _leave(
+    session: Session, activity: RsvpActivity, rsvp: Rsvp, now: datetime, request_id: str
+) -> None:
+    promote = rsvp.status in OCCUPIED
+    if promote:
+        _lock_waitlist(session, activity)
+    _change(session, rsvp, RsvpEvent.CANCEL, now, request_id, actor=rsvp.user_id)
+    if promote:
+        _promote(session, activity, now, request_id)
+
+
+def leave_upcoming(session: Session, user_id: UUID, request_id: str) -> None:
+    """Give up a deleted account's places in activities that have not started (ADR 0028).
+
+    One activity per transaction (L1). A place already left is not found again."""
+    with session.begin():
+        activity_ids = repository.upcoming_activity_ids(session, user_id, datetime.now(UTC))
+    for activity_id in activity_ids:
+        _leave_upcoming(session, activity_id, user_id, request_id)
+
+
+@retry_on_deadlock
+def _leave_upcoming(session: Session, activity_id: UUID, user_id: UUID, request_id: str) -> None:
+    with _transaction(session):
+        activity = lock_for_rsvp(session, activity_id)
+        rsvp = repository.get_by_activity_user(session, activity_id, user_id)
+        now = datetime.now(UTC)
+        if (
+            activity.status == ActivityStatus.PUBLISHED
+            and now < activity.starts_at  # started: the booking is history
+            and rsvp is not None
+            and rsvp.status in ACTIVE
+            and not rsvp.is_organiser
+        ):
+            _leave(session, activity, rsvp, now, request_id)
+
+
+def forget_requests(session: Session, user_id: UUID) -> None:
+    """Delete the reminder choices and the idempotency receipts of a deleted account."""
+    repository.delete_requests(session, user_id)
 
 
 @retry_on_deadlock
@@ -1019,7 +1059,7 @@ def my_rsvps(
 ) -> PersonalRsvpPage:
     """`upcoming`: only confirmed, offered and waitlisted RSVPs not yet started, soonest first."""
     with session.begin():
-        _active(session, user_id)
+        require_active_account(session, user_id)
         rows = repository.page(
             session,
             user_id=user_id,
@@ -1072,7 +1112,8 @@ def roster(
             RosterEntry(
                 **view.model_dump(exclude={"level"}),
                 level=view.level if host or row.user_id == user_id else None,
-                display_name=names[row.user_id],
+                display_name=names[row.user_id] or DELETED_USER,
+                is_deleted=names[row.user_id] is None,
                 is_organiser=row.is_organiser,
             )
             for row, view in views

@@ -151,6 +151,22 @@ def bookings(
     return list(session.scalars(query))
 
 
+def upcoming_activity_ids(session: Session, user_id: UUID, now: datetime) -> list[UUID]:
+    return list(
+        session.scalars(
+            joined_activities(user_id)
+            .where(func.lower(Rsvp.time_range) > now)
+            .order_by(Rsvp.activity_id)
+        )
+    )
+
+
+def delete_requests(session: Session, user_id: UUID) -> None:
+    mine = select(Rsvp.id).where(Rsvp.user_id == user_id)
+    session.execute(delete(RsvpReminder).where(RsvpReminder.rsvp_id.in_(mine)))
+    session.execute(delete(RsvpRequestReceipt).where(RsvpRequestReceipt.user_id == user_id))
+
+
 def socket_seats(user_ids: set[UUID], now: datetime) -> Select[tuple[UUID, UUID, datetime | None]]:
     return select(
         Rsvp.user_id,

@@ -6,17 +6,18 @@ from datetime import UTC, datetime, time, timedelta, timezone
 from hashlib import sha256
 from itertools import groupby
 from secrets import token_urlsafe
-from typing import Literal, cast
+from typing import Literal, NamedTuple, cast
 from urllib.parse import quote_plus
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 from redis import Redis
-from sqlalchemy import DateTime, Select, and_, func, literal, or_, select
+from sqlalchemy import DateTime, Select, Uuid, and_, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 
 from gatherx.core.gear import GearItemInput
+from gatherx.core.security import InvalidCredentials
 from gatherx.core.transactions import retry_on_deadlock
 from gatherx.integrations.task_queue import kick_activity_events
 from gatherx.modules.activities import limits, repository, tags
@@ -78,10 +79,13 @@ from gatherx.modules.regions import service as regions
 from gatherx.modules.regions.exceptions import RegionNotFound
 from gatherx.modules.users.schemas import CategoryPrefs, CategorySelection, ProfileVisibility
 from gatherx.modules.users.service import (
+    DELETED_USER,
     InvalidCategoryPrefs,
     InvalidInterests,
     browse_region_id,
+    deleted_account_ids,
     get_display_names,
+    hold_active_account,
     is_email_verified,
     profile_visibilities,
     ranking_profile,
@@ -526,16 +530,70 @@ def _fields(activity: Activity) -> ActivityFields:
 _MAPS_SEARCH = "https://www.google.com/maps/search/?api=1&query="
 
 
+def open_hosting(session: Session, user_id: UUID, now: datetime) -> list[NoticeActivity]:
+    """The activities that keep a host from deleting the account (ADR 0028, decision 2)."""
+    return [
+        NoticeActivity.from_activity(row) for row in repository.open_hosting(session, user_id, now)
+    ]
+
+
+def forget_hosting(session: Session, user_id: UUID) -> None:
+    """Delete a deleted host's drafts and the private fields of the activities that stay.
+
+    One activity per transaction (L1). The title and the description are history and stay."""
+    with session.begin():
+        activity_ids = repository.private_hosting(session, user_id)
+    for activity_id in activity_ids:
+        with session.begin():
+            activity = repository.lock_activity(session, activity_id)
+            if activity is None:
+                continue
+            if activity.status == ActivityStatus.DRAFT:
+                session.delete(activity)
+                continue
+            activity.payment_note = activity.meeting_point = None
+            activity.create_key = activity.create_fingerprint = None
+
+
+def forget_invite_uses(session: Session, user_id: UUID) -> None:
+    repository.delete_redemptions(session, user_id)
+
+
+def retire_venues(session: Session, user_id: UUID, now: datetime) -> None:
+    """Take a deleted account's venues out of use, and clear the addresses nobody needs.
+
+    An activity that has not ended keeps its address: its members have to find the place. The
+    daily purge clears that venue later (`clear_retired_addresses`)."""
+    with session.begin():
+        # A new activity holds its venue until it commits, so the next statement sees it.
+        repository.retire_venues(session, user_id, now)
+        repository.clear_addresses(session, select(literal(user_id, Uuid)), now)
+
+
+def clear_retired_addresses(session: Session, now: datetime) -> int:
+    """Clear what deleted accounts left for activities that have ended since."""
+    with session.begin():
+        return repository.clear_addresses(session, deleted_account_ids(), now)
+
+
 def maps_url(name: str, address: str) -> str:
     """A Google Maps search for the venue: a plain link, no map SDK and no geocoding."""
     return _MAPS_SEARCH + quote_plus(f"{name}, {address}")
+
+
+class HostName(NamedTuple):
+    """The host's name as one viewer may see it."""
+
+    name: str
+    hidden: bool = False
+    deleted: bool = False
 
 
 def _view(
     record: ActivityRecord,
     seats: tuple[int, int],
     centroids: Mapping[UUID, tuple[float, float]],
-    host_name: tuple[str, bool],
+    host: HostName,
     viewer: _ViewerContext,
     show_cancellation: bool,
     asks_level: bool,
@@ -550,8 +608,9 @@ def _view(
         **_fields(activity).model_dump(),
         id=activity.id,
         organiser_id=activity.organiser_id,
-        organiser_name=host_name[0],
-        organiser_hidden=host_name[1],
+        organiser_name=host.name,
+        organiser_hidden=host.hidden,
+        organiser_deleted=host.deleted,
         payment_note=payment_note,
         meeting_point=activity.meeting_point
         if show_meeting_point and address is not None
@@ -585,16 +644,19 @@ HOST_PLACEHOLDER = "Host"
 
 def _host_names(
     session: Session, records: Sequence[ActivityRecord], viewer: _ViewerContext
-) -> dict[UUID, tuple[str, bool]]:
-    """The host's name per activity as this viewer may see it: (name, hidden).
+) -> dict[UUID, HostName]:
+    """The host's name per activity as this viewer may see it.
 
     A `private` host is shown by name only to people inside the activity; a `members` host also to
     anyone who ever shared an activity with them (T-W6.01). Whatever the page size, at most four
     queries: names, visibilities, memberships, shared activities.
     """
     hosts = {row[0].organiser_id for row in records}
-    names = get_display_names(session, hosts)
-    shown = {row[0].id: (names[row[0].organiser_id], False) for row in records}
+    names = {
+        host: HostName(name) if name is not None else HostName(DELETED_USER, deleted=True)
+        for host, name in get_display_names(session, hosts).items()
+    }
+    shown = {row[0].id: names[row[0].organiser_id] for row in records}
     others = hosts - {viewer.user_id}
     if not others or viewer.hooks is None:
         return shown
@@ -625,7 +687,7 @@ def _host_names(
             and activity.organiser_id in friends
         ):
             continue
-        shown[activity.id] = (HOST_PLACEHOLDER, True)
+        shown[activity.id] = HostName(HOST_PLACEHOLDER, hidden=True)
     return shown
 
 
@@ -687,6 +749,14 @@ def _check_references(session: Session, category_id: UUID, venue_id: UUID) -> No
         raise InvalidActivity
 
 
+def _addressed_venue(session: Session, venue_id: UUID) -> Venue:
+    """A venue people can still be sent to: its address was not cleared (ADR 0028)."""
+    venue = session.get_one(Venue, venue_id)
+    if venue.address is None:
+        raise InvalidActivity
+    return venue
+
+
 def activity_categories(session: Session, activity_ids: Iterable[UUID]) -> dict[UUID, UUID]:
     return repository.activity_categories(session, activity_ids)
 
@@ -746,6 +816,7 @@ def create_venue(
 
 
 def _created_venue(venue: Venue, requested_address: str) -> VenueCreated:
+    assert venue.address is not None  # ck_venues_address: this one is in use
     conflict = venue.address != requested_address
     return VenueCreated(
         id=venue.id,
@@ -989,6 +1060,10 @@ def _lock_current(
             hooks.historical_activities(user_id),
         )
         raise ActivityNotFound
+    if not hold_active_account(session, user_id):
+        # Nothing is published for a host whose deletion has committed; one that waits for this
+        # transaction then finds the activity (L1).
+        raise InvalidCredentials
     if activity.version != version:
         raise StaleActivityVersion
     if activity.status == ActivityStatus.CANCELLED:
@@ -1066,6 +1141,8 @@ def update_activity(
             )
         previous = _rsvp_activity(activity)
         proposed_range = Range(revised.starts_at, revised.ends_at)
+        if proposed_range != activity.time_range:
+            _addressed_venue(session, venue_id)
         if (
             activity.status == ActivityStatus.PUBLISHED
             and proposed_range != activity.time_range
@@ -1178,8 +1255,8 @@ def transition_activity(
                 minimum_lead=timedelta(minutes=14),
             )
             limits.validate_payment_note(activity.payment_note)
-            venue = session.get_one(Venue, activity.venue_id)
-            limits.validate_venue(venue.name, venue.address)
+            venue = _addressed_venue(session, activity.venue_id)
+            limits.validate_venue(venue.name, venue.address or "")
             if activity.fee_minor_units == 0:
                 activity.payment_note = None
             if host_plays:

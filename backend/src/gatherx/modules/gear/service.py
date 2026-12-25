@@ -280,6 +280,11 @@ def clear_after_rsvp_change(session: Session, activity_id: UUID, user_id: UUID) 
         repository.clear_user(session, activity_id, user_id, since)
 
 
+def forget_user(session: Session, user_id: UUID) -> None:
+    """Delete a deleted account's ticks and claims in every activity."""
+    repository.delete_user(session, user_id)
+
+
 def purge(session: Session, now: datetime) -> int:
     with session.begin():
         return repository.purge(session, activities.finished_activities(now - timedelta(days=30)))

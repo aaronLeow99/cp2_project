@@ -236,6 +236,10 @@ def room_scope(
     return rooms.selected_columns.activity_id == activity_id
 
 
+def delete_state(session: Session, user_id: UUID) -> None:
+    session.execute(delete(ChatUserState).where(ChatUserState.user_id == user_id))
+
+
 def purge(session: Session, cutoff: datetime, limit: int) -> int:
     expired = activities.finished_activities(cutoff)
     candidates = expired.where(

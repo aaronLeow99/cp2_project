@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from pwdlib import PasswordHash
+from pydantic import SecretStr
 from redis import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
@@ -66,7 +67,7 @@ def _dummy_password_hash() -> str:
     return _PASSWORDS.hash(token_urlsafe(32))
 
 
-LimitedAction = Literal["login", "register", "resend", "forgot", "change_password"]
+LimitedAction = Literal["login", "register", "resend", "forgot", "current_password"]
 # (attempts, window in seconds) per email address or account. Mail-sending actions are the
 # strictest.
 _LIMITS: dict[LimitedAction, tuple[int, int]] = {
@@ -74,19 +75,44 @@ _LIMITS: dict[LimitedAction, tuple[int, int]] = {
     "register": (5, 60),
     "resend": (3, 900),
     "forgot": (3, 900),
-    "change_password": (5, 900),
+    # Changing the password and deleting the account ask for the same secret: one budget.
+    "current_password": (5, 900),
 }
+
+
+def _attempts_key(action: LimitedAction, subject: str) -> str:
+    return f"gatherx:auth:{action}:{_digest(subject)}"
 
 
 def limit_attempt(redis: Redis, action: LimitedAction, subject: str) -> None:
     limit, window = _LIMITS[action]
-    key = f"gatherx:auth:{action}:{_digest(subject)}"
     try:
-        count = cast(int, redis.eval(_RATE_LIMIT, 1, key, window))
+        count = cast(int, redis.eval(_RATE_LIMIT, 1, _attempts_key(action, subject), window))
     except RedisError as exc:
         raise AuthUnavailable from exc
     if count > limit:
         raise RateLimited
+
+
+def clear_attempts(redis: Redis, action: LimitedAction, subject: str) -> None:
+    """The secret was right: the next mistake starts a new count."""
+    try:
+        redis.delete(_attempts_key(action, subject))
+    except RedisError as exc:
+        raise AuthUnavailable from exc
+
+
+def verified_password_hash(session: Session, user_id: UUID, password: SecretStr) -> str:
+    """The stored hash, if this is the account's password. Raises WrongPassword otherwise.
+
+    The hash is for a second look under the account lock: the password may change in between."""
+    with session.begin():
+        account = users.read_credentials(session, user_id=user_id)
+    if account is None:
+        raise InvalidCredentials
+    if not _PASSWORDS.verify(password.get_secret_value(), account.password_hash):
+        raise WrongPassword
+    return account.password_hash
 
 
 def register(session: Session, data: Registration, secret: str, request_id: str) -> None:
@@ -155,7 +181,7 @@ def reset_password(session: Session, data: PasswordReset, request_id: str) -> No
             raise InvalidEmailToken
         repository.expire_email_tokens(session, user_id, "reset_password", now)
         families = revoke_all_sessions(session, user_id, now)
-    _signal_revoked(families, request_id)
+    signal_revoked(families, request_id)
 
 
 def change_password(
@@ -166,23 +192,18 @@ def change_password(
         # A token issued before logins were tracked cannot say which one to keep. Refreshing
         # gives the client one that can.
         raise InvalidCredentials
-    with session.begin():
-        account = users.read_credentials(session, user_id=access.user_id)
-    if account is None:
-        raise InvalidCredentials
-    if not _PASSWORDS.verify(data.current_password.get_secret_value(), account.password_hash):
-        raise WrongPassword
+    verified = verified_password_hash(session, access.user_id, data.current_password)
     password_hash = _PASSWORDS.hash(data.new_password.get_secret_value())
     now = datetime.now(UTC)
     with session.begin():
         # Locks the account. Another request may have changed the password since the check.
-        if not users.allows_session_issue(session, access.user_id, account.password_hash):
+        if not users.allows_session_issue(session, access.user_id, verified):
             raise WrongPassword
         users.set_password_hash(session, access.user_id, password_hash, now)
         users.revoke_other_devices(session, access.user_id, now, keep=data.device_id)
         repository.expire_email_tokens(session, access.user_id, "reset_password", now)
         families = revoke_all_sessions(session, access.user_id, now, keep=access.family_id)
-    _signal_revoked(families, request_id)
+    signal_revoked(families, request_id)
 
 
 def revoke_all_sessions(
@@ -200,11 +221,18 @@ def deactivate_account(session: Session, user_id: UUID, request_id: str) -> bool
         if not users.disable_account(session, user_id, now):
             return False
         families = revoke_all_sessions(session, user_id, now)
-    _signal_revoked(families, request_id)
+    signal_revoked(families, request_id)
     return True
 
 
-def _signal_revoked(families: set[UUID], request_id: str) -> None:
+def forget_tokens(session: Session, user_id: UUID) -> None:
+    """Delete the tokens of a deleted account. They stopped working when it was deleted."""
+    repository.delete_email_tokens(session, user_id)
+    repository.delete_refresh_tokens(session, user_id)
+
+
+def signal_revoked(families: set[UUID], request_id: str) -> None:
+    """Close the open sockets of these logins, after the transaction that ended them."""
     for family in families:
         realtime.signal_logout(family, request_id)
 

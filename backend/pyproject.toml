@@ -99,7 +99,8 @@ containers = ["gatherx.modules"]
 layers = [
     # profiles reads users, activities, rsvp, checkin and regions; nothing imports it (T-W6.01).
     # prediction reads users, activities, rsvp and checkin; nothing imports it (ADR 0029).
-    "prediction | profiles",
+    # account deletes one account through the services of every module below (ADR 0028).
+    "account | prediction | profiles",
     # recommend reads users, activities, rsvp and regions; nothing imports it (ADR 0014).
     "chat | checkin | gear | notifications | recommend | share",
     "rsvp",

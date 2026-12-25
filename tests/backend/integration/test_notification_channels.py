@@ -435,13 +435,15 @@ def test_an_unverified_address_or_an_inactive_account_gets_no_email(setup: Setup
     setup.event("withdrawn", "withdraw")
     assert setup.drain() == 1 and setup.sent == []
     assert setup.status(setup.rows("email")[0]) == ("cancelled", "email_unverified")
-    setup.sql(
-        "UPDATE users SET email_verified_at = now(), account_status = 'deleted' WHERE id = :id",
-        id=setup.guest,
-    )
+    setup.sql("UPDATE users SET email_verified_at = now() WHERE id = :id", id=setup.guest)
     setup.event("withdrawn", "removed_by_host")
+    setup.sql("UPDATE users SET account_status = 'disabled' WHERE id = :id", id=setup.guest)
     assert setup.drain() == 1 and setup.sent == []
     assert setup.status(setup.rows("email", "rsvp_removed")[0]) == ("cancelled", "no_recipient")
+    # From then on no row is made for the account either.
+    made = len(setup.rows())
+    setup.event("withdrawn", "removed_by_host")
+    assert len(setup.rows()) == made
 
 
 def _reminder(setup: Setup, kind: str = "t24_standard", schedule_version: int = 1) -> None:

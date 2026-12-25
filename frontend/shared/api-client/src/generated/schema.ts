@@ -947,7 +947,15 @@ export interface paths {
         get: operations["get_profile_api_v1_users_me_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Account
+         * @description Delete the signed-in account for good, confirmed with its password.
+         *
+         *     422 `WRONG_PASSWORD` when the password is not correct. 409 `HOSTING_NOT_ENDED` while the
+         *     person hosts an activity that has not ended, with those activities. Every login, link and
+         *     push registration stops working at once; the server removes the rest by itself.
+         */
+        delete: operations["delete_account_api_v1_users_me_delete"];
         options?: never;
         head?: never;
         /** Patch Profile */
@@ -1308,6 +1316,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountDeletion */
+        AccountDeletion: {
+            /**
+             * Password
+             * Format: password
+             */
+            password: string;
+        };
         /** ActivityCreate */
         ActivityCreate: {
             /**
@@ -1494,6 +1510,8 @@ export interface components {
             meeting_point?: string | null;
             /** Min Players */
             min_players: number;
+            /** Organiser Deleted */
+            organiser_deleted?: boolean;
             /**
              * Organiser Hidden
              * @default false
@@ -1554,6 +1572,8 @@ export interface components {
         AttendanceEntry: {
             /** Display Name */
             display_name: string;
+            /** Is Deleted */
+            is_deleted?: boolean;
             /**
              * Label
              * @enum {string}
@@ -1966,6 +1986,12 @@ export interface components {
             /** Longitude */
             longitude: number;
         };
+        /** HostingNotEndedEnvelope */
+        HostingNotEndedEnvelope: {
+            /** Activities */
+            activities: components["schemas"]["OpenActivity"][];
+            error: components["schemas"]["ErrorBody"];
+        };
         /** Interest */
         Interest: {
             /**
@@ -2225,6 +2251,31 @@ export interface components {
             next_cursor: string | null;
             /** Unread Count */
             unread_count: number;
+        };
+        /**
+         * OpenActivity
+         * @description An activity the person hosts that has not ended, for a link to its manage page.
+         */
+        OpenActivity: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Public Slug */
+            public_slug: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Title */
+            title: string;
         };
         /** PasswordChange */
         PasswordChange: {
@@ -2590,6 +2641,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Is Deleted */
+            is_deleted?: boolean;
             /**
              * Is Organiser
              * @default false
@@ -2920,6 +2973,9 @@ export interface components {
         /**
          * VenueView
          * @description Non-members receive the area centroid and a null address (INV-20).
+         *
+         *     So does everyone once the person who entered the venue has deleted their account and no
+         *     activity that has not ended uses it (ADR 0028).
          */
         VenueView: {
             /** Address */
@@ -7188,6 +7244,84 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_account_api_v1_users_me_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-GatherX-Client"?: "web" | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDeletion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostingNotEndedEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

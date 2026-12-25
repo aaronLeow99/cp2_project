@@ -12,11 +12,13 @@ from sqlalchemy import (
     Integer,
     Select,
     case,
+    delete,
     func,
     literal,
     or_,
     select,
     tuple_,
+    update,
 )
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.exc import IntegrityError
@@ -241,6 +243,77 @@ def lock_owned_activity(session: Session, activity_id: UUID, owner_id: UUID) -> 
         .where(Activity.id == activity_id, Activity.organiser_id == owner_id)
         .with_for_update()
     )
+
+
+def open_hosting(session: Session, user_id: UUID, now: datetime) -> list[Activity]:
+    """Published activities of this host that have not ended, soonest first."""
+    return list(
+        session.scalars(
+            select(Activity)
+            .where(
+                Activity.organiser_id == user_id,
+                Activity.status == "published",
+                func.upper(Activity.time_range) > now,
+            )
+            .order_by(func.lower(Activity.time_range), Activity.id)
+        )
+    )
+
+
+def private_hosting(session: Session, user_id: UUID) -> list[UUID]:
+    """The host's drafts, and the activities with something only the host or members could read."""
+    return list(
+        session.scalars(
+            select(Activity.id)
+            .where(
+                Activity.organiser_id == user_id,
+                or_(
+                    Activity.status == "draft",
+                    func.num_nonnulls(
+                        Activity.payment_note, Activity.meeting_point, Activity.create_key
+                    )
+                    > 0,
+                ),
+            )
+            .order_by(Activity.id)
+        )
+    )
+
+
+def delete_redemptions(session: Session, user_id: UUID) -> None:
+    session.execute(
+        delete(ActivityInviteRedemption).where(ActivityInviteRedemption.user_id == user_id)
+    )
+
+
+def retire_venues(session: Session, creator: UUID, now: datetime) -> None:
+    session.execute(
+        update(Venue)
+        .where(Venue.created_by == creator, Venue.superseded_at.is_(None))
+        .values(superseded_at=now)
+    )
+
+
+def clear_addresses(session: Session, creators: Select[tuple[UUID]], now: datetime) -> int:
+    """Remove the address and point of these people's venues that no open activity needs."""
+    needed = select(Activity.id).where(
+        Activity.venue_id == Venue.id,
+        Activity.status.in_(("draft", "published")),
+        func.upper(Activity.time_range) > now,
+    )
+    cleared = session.scalars(
+        update(Venue)
+        .where(
+            Venue.created_by.in_(creators),
+            Venue.superseded_at.is_not(None),
+            or_(Venue.address.is_not(None), Venue.location.is_not(None)),
+            ~needed.exists(),
+        )
+        .values(address=None, location=None)
+        .returning(Venue.id)
+        .execution_options(synchronize_session=False)
+    )
+    return len(cleared.all())
 
 
 def find_activity(session: Session, activity_id: UUID) -> Activity | None:

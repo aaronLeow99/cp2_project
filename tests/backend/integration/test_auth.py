@@ -91,6 +91,7 @@ def test_registration_login_token_rotation_and_logout(account: tuple[str, str, s
             user = session.scalars(select(User).where(User.email == email)).one()
             assert str(user.id) == jwt_payload["sub"]
             assert user.display_name == "Tester"
+            assert user.password_hash is not None
             assert user.password_hash.startswith("$argon2id$")
             saved = session.scalars(
                 select(RefreshToken).where(RefreshToken.user_id == user.id)
