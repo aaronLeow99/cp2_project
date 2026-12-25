@@ -23,6 +23,8 @@ const names = {
     avatar: "头像",
     name: "昵称",
     bio: "简介",
+    location: "所在地区（可不填）",
+    noLocation: "不填写",
     preview: "预览",
     saveDetails: "保存资料",
     detailsSaved: "资料已保存。",
@@ -55,6 +57,8 @@ const names = {
     avatar: "Avatar",
     name: "Nama paparan",
     bio: "Bio",
+    location: "Lokasi (pilihan)",
+    noLocation: "Tiada lokasi",
     preview: "Pratonton",
     saveDetails: "Simpan butiran",
     detailsSaved: "Butiran profil disimpan.",
@@ -78,6 +82,20 @@ const names = {
   },
 } as const;
 type Locale = keyof typeof names;
+const region = (id: string, level: string, name: string, parent_id: string | null) => ({
+  id,
+  level,
+  name,
+  code: id,
+  parent_id,
+  sort_order: 1,
+});
+const regions = [
+  region("my", "country", "Malaysia", null),
+  region("sgr", "state", "Selangor", "my"),
+  region("pj", "area", "Petaling Jaya", "sgr"),
+  region("shah-alam", "area", "Shah Alam", "sgr"),
+];
 type Viewer = "self" | "member" | "other";
 type Visibility = "everyone" | "members" | "private";
 
@@ -123,6 +141,7 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
   let uploads = 0;
   let displayName = "Amira Tan";
   let bio = "A regular on the doubles court.";
+  let locationId: string | null = "pj";
   const writtenSettings: unknown[] = [];
   const personalReads: Viewer[] = [];
   const history = {
@@ -156,6 +175,7 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
       interests: [],
       consents: [],
       home_area_id: null,
+      profile_location_id: viewer === "self" ? locationId : null,
       home_point: null,
     };
   }
@@ -184,9 +204,14 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
       case "users/me":
         if (request.method() === "PATCH") {
           expect(request.headers()["x-csrf-token"]).toBe("e2e");
-          const patch = request.postDataJSON() as { display_name: string; bio: string };
+          const patch = request.postDataJSON() as {
+            display_name: string;
+            bio: string;
+            profile_location_id?: string | null;
+          };
           displayName = patch.display_name;
           bio = patch.bio;
+          if (patch.profile_location_id !== undefined) locationId = patch.profile_location_id;
         }
         return reply(current());
       case "auth/csrf":
@@ -224,6 +249,8 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
         return reply({ category_ids: [], is_default: true });
       case "categories":
         return reply({ items: categories });
+      case "regions":
+        return reply({ items: regions });
       case "notifications":
         return reply({ unread_count: 0, next_cursor: null, items: [] });
       case "users/me/rsvps":
@@ -310,7 +337,8 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
           bio,
           avatar_url: avatar,
           banner_url: currentBanner,
-          home_area_name: "Petaling Jaya",
+          home_area_name: "Kajang",
+          location_name: regions.find(({ id }) => id === locationId)?.name ?? null,
           member_since: "2026-02-15T00:00:00Z",
           relation: viewer,
           profile_visibility: viewer === "self" ? visibility : null,
@@ -398,14 +426,15 @@ for (const locale of ["zh-CN", "ms"] as const) {
       await expect(dialog).toBeVisible();
       expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe("hidden");
 
-      // D-39 order: banner, avatar, display name, bio, then live preview.
+      // D-39 order: banner, avatar, display name, bio, location, then live preview.
       const bannerGroup = dialog.getByRole("group", { name: copy.banner });
       const avatarGroup = dialog.getByRole("group", { name: copy.avatar });
       const nameField = dialog.getByLabel(copy.name);
       const bioField = dialog.getByLabel(copy.bio);
+      const locationField = dialog.getByLabel(copy.location);
       const previewRegion = dialog.getByRole("region", { name: copy.preview });
       const positions = await Promise.all(
-        [bannerGroup, avatarGroup, nameField, bioField, previewRegion].map(
+        [bannerGroup, avatarGroup, nameField, bioField, locationField, previewRegion].map(
           async (item) => (await item.boundingBox())!.y,
         ),
       );
@@ -423,6 +452,16 @@ for (const locale of ["zh-CN", "ms"] as const) {
 
       await nameField.fill("Amira T.");
       await expect(previewRegion.getByText("Amira T.", { exact: true })).toBeVisible();
+      await expect(previewRegion.getByText("Petaling Jaya", { exact: true })).toBeVisible();
+      await locationField.selectOption(copy.noLocation);
+      await expect(previewRegion.getByText("Petaling Jaya", { exact: true })).toHaveCount(0);
+      await locationField.selectOption("Shah Alam");
+      await expect(previewRegion.getByText("Shah Alam", { exact: true })).toBeVisible();
+      const editorAxe = await new AxeBuilder({ page })
+        .include('[role="dialog"]')
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(editorAxe.violations).toEqual([]);
       await dialog.getByRole("button", { name: copy.saveDetails }).click();
       await expect(dialog.getByText(copy.detailsSaved)).toBeVisible();
       const chooser = page.waitForEvent("filechooser");
@@ -481,6 +520,7 @@ for (const locale of ["zh-CN", "ms"] as const) {
       await dialog.press("Escape");
       await expect(dialog).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Amira T." })).toBeVisible();
+      await expect(page.getByText("Shah Alam", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: copy.edit })).toBeFocused();
 
       await page.goto("/settings/privacy");

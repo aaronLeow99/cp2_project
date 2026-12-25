@@ -35,9 +35,12 @@
   },
   "edit": {
     "title": "Edit profil",
-    "intro": "Kemas kini nama, bio atau imej profil anda.",
+    "intro": "Kemas kini butiran dan imej profil anda.",
     "name": "Nama paparan",
     "bio": "Bio",
+    "location": "Lokasi (pilihan)",
+    "locationHint": "Negeri atau kawasan. Ia dipaparkan pada profil anda.",
+    "noLocation": "Tiada lokasi",
     "save": "Simpan butiran",
     "saved": "Butiran profil disimpan.",
     "failed": "Butiran profil gagal disimpan.",

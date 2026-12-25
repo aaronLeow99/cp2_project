@@ -34,3 +34,12 @@ export const resetPasswordSchema = z
     path: ["confirm"],
   });
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+
+/** Settings: a new password, with the current one (INV-30). */
+export const changePasswordSchema = z
+  .object({ current: currentPassword, password: newPassword, confirm: z.string() })
+  .refine((values) => values.password === values.confirm, {
+    message: m.passwordMismatch,
+    path: ["confirm"],
+  });
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;

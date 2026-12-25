@@ -27,7 +27,31 @@
     "choose": "Pilih kawasan utama anda",
     "save": "Simpan kawasan utama",
     "saved": "Kawasan utama disimpan.",
-    "none": "Belum ditetapkan"
+    "none": "Belum ditetapkan",
+    "infoHint": "E-mel dan nama pengguna anda.",
+    "infoIntro": "E-mel untuk log masuk, dan nama pengguna dalam pautan profil anda.",
+    "back": "Kembali ke Akaun"
+  },
+  "username": {
+    "new": "Nama pengguna baharu",
+    "note": "3 hingga 20 huruf kecil, digit atau garis bawah. Huruf besar disimpan sebagai huruf kecil.",
+    "rule": "Anda boleh menukar nama pengguna sekali setiap 30 hari. Selama 90 hari selepas pertukaran, nama lama anda membawa ke profil baharu anda.",
+    "save": "Tukar nama pengguna",
+    "changed": "Nama pengguna anda kini @{{username}}.",
+    "wait": "Anda boleh menukarnya lagi mulai {{date}}.",
+    "tooSoon": "Anda menukar nama pengguna kurang daripada 30 hari lalu, jadi ia belum boleh ditukar lagi.",
+    "failed": "Nama pengguna gagal ditukar. Cuba lagi."
+  },
+  "password": {
+    "title": "Tukar kata laluan anda",
+    "hint": "Peranti lain akan dilog keluar.",
+    "intro": "Peranti lain dilog keluar serta-merta. Peranti ini kekal log masuk.",
+    "current": "Kata laluan semasa",
+    "save": "Tukar kata laluan",
+    "saved": "Kata laluan telah ditukar. Peranti lain telah dilog keluar, dan peranti ini kekal log masuk.",
+    "wrong": "Ini bukan kata laluan semasa anda.",
+    "tooMany": "Terlalu banyak percubaan. Tunggu 15 minit dan cuba lagi.",
+    "failed": "Kata laluan gagal ditukar. Cuba lagi."
   },
   "privacy": {
     "intro": "Pilih siapa yang boleh melihat profil anda.",

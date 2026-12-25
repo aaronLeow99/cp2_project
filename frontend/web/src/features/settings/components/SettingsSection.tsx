@@ -1,28 +1,44 @@
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useNavigationType } from "react-router";
 import { Waiting } from "../../../components/common/Waiting";
 import { Button } from "../../../components/ui/button";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { useAppTranslation } from "../../../lib/i18n";
 import { useSettings, type Settings } from "../api";
 
-/** One settings section: its heading and intro, then the controls (refined-mono Settings). */
+/**
+ * One settings section: its heading and intro, then the controls (refined-mono Settings).
+ * `focusOnOpen`: the page opens from a row that then goes away, so its heading takes the focus.
+ */
 export function SettingsSection({
   title,
   intro,
+  focusOnOpen = false,
   children,
 }: {
   title: string;
   intro: string;
+  focusOnOpen?: boolean;
   children: ReactNode;
 }) {
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const opened = useNavigationType() === "PUSH";
+  useEffect(() => {
+    if (focusOnOpen && opened) heading.current?.focus();
+  }, [focusOnOpen, opened]);
   return (
     <section
       aria-labelledby={headingId}
       className="flex flex-col gap-5 rounded-lg border border-border bg-surface p-5 md:p-7"
     >
       <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="text-h2">
+        <h2
+          ref={heading}
+          id={headingId}
+          tabIndex={focusOnOpen ? -1 : undefined}
+          className="text-h2 focus:outline-none"
+        >
           {title}
         </h2>
         <p className="text-body text-text-muted">{intro}</p>

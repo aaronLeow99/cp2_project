@@ -1,11 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import type { Profile } from "../src/lib/api";
+import type { Profile, Schemas } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
 
 /*
  * Settings (T-W1.07, D-39) with a mocked backend (page.route): theme and language saved to
- * user_settings and applied before the first frame, and Account showing account details only.
+ * user_settings and applied before the first frame, and the two pages of Account (D-39).
  */
 
 const profile: Profile = {
@@ -31,15 +31,61 @@ type Saved = {
   email_notifications?: boolean;
   extra_reminder_offsets?: number[];
 };
-type Calls = { settings: unknown[] };
+type Calls = { settings: unknown[]; usernames: string[]; passwords: unknown[] };
+
+const CURRENT_PASSWORD = "the old password";
+const NEXT_CHANGE = "2099-01-24T06:10:00Z";
 
 async function mockBackend(page: Page, saved: Saved = { locale: null, theme: "system" }) {
-  const calls: Calls = { settings: [] };
+  const calls: Calls = { settings: [], usernames: [], passwords: [] };
+  let me = profile;
   let settings: Saved = { email_notifications: true, ...saved };
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND", message: "x" } } }),
   );
-  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: profile }));
+  await page.route("**/api/v1/users/me", (route) => route.fulfill({ json: me }));
+  await page.route("**/api/v1/users/me/username", (route) => {
+    const { username } = route.request().postDataJSON() as { username: string };
+    calls.usernames.push(username);
+    if (username === "grace")
+      return route.fulfill({
+        status: 409,
+        json: { error: { code: "USERNAME_TAKEN", message: "x" } },
+      });
+    me = { ...me, username, username_changeable_at: NEXT_CHANGE };
+    return route.fulfill({ json: me });
+  });
+  // Every name this account had answers with the current one, as the API does for 90 days.
+  await page.route(/\/api\/v1\/users\/ada\w*$/, (route) => {
+    const view: Schemas["ProfileView"] = {
+      username: me.username ?? "",
+      display_name: me.display_name,
+      bio: null,
+      home_area_name: null,
+      location_name: "Petaling Jaya",
+      member_since: "2026-02-15T00:00:00Z",
+      relation: "self",
+      profile_visibility: "everyone",
+    };
+    return route.fulfill({ json: view });
+  });
+  // Without an answer here the page says "User not found", as it does for a real 404.
+  await page.route(/\/api\/v1\/users\/ada\w*\/history(\?|$)/, (route) =>
+    route.fulfill({ json: { items: [], next_cursor: null } }),
+  );
+  await page.route(/\/api\/v1\/users\/ada\w*\/stats$/, (route) =>
+    route.fulfill({ json: { heatmap: [], categories: [], show_up_rate: null } }),
+  );
+  await page.route("**/api/v1/auth/change-password", (route) => {
+    const body = route.request().postDataJSON() as { current_password: string };
+    calls.passwords.push(body);
+    return body.current_password === CURRENT_PASSWORD
+      ? route.fulfill({ status: 204 })
+      : route.fulfill({
+          status: 422,
+          json: { error: { code: "WRONG_PASSWORD", message: "x" } },
+        });
+  });
   await page.route("**/api/v1/users/me/settings", async (route) => {
     if (route.request().method() === "PATCH") {
       const body = route.request().postDataJSON() as Partial<Saved>;
@@ -176,26 +222,108 @@ test("exit: switch the theme and the language, reload /settings/appearance, both
   await expect(page.getByRole("button", { name: /Gelap/ })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("Settings Account shows account information with no region or profile image controls", async ({
-  page,
-}) => {
+test("Settings Account is two rows with no region or profile image controls", async ({ page }) => {
   await mockBackend(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/settings/account");
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 3, name: "Account information" })).toBeVisible();
-  await expect(main.getByText("Ada Lovelace", { exact: true })).toBeVisible();
-  await expect(main.getByText("@ada", { exact: true })).toBeVisible();
+  const rows = main.getByRole("region", { name: "Account" }).getByRole("listitem");
+  await expect(rows).toHaveText([/^Account information/, /^Change your password/]);
+  await expect(main.getByRole("button")).toHaveCount(0);
+
+  await rows.first().getByRole("link").click();
+  await expect(page).toHaveURL("/settings/account/information");
   await expect(main.getByText("ada@example.com", { exact: true })).toBeVisible();
   await expect(main.getByText("Verified", { exact: true })).toBeVisible();
-  await expect(main.getByRole("link", { name: "Edit profile" })).toHaveAttribute(
-    "href",
-    "/u/ada?edit=1",
-  );
-  await expect(main.getByRole("button", { name: /Home area/ })).toHaveCount(0);
-  await expect(main.getByRole("button", { name: /Choose avatar/ })).toHaveCount(0);
-  await expect(main.getByRole("button", { name: /Choose banner/ })).toHaveCount(0);
+  await expect(main.getByRole("textbox")).toHaveCount(1);
+  await main.getByRole("link", { name: "Back to Account" }).click();
+  await expect(rows).toHaveCount(2);
 });
+
+test("a new username shows in the sidebar, the profile link and the address, and the old link still works", async ({
+  page,
+}) => {
+  const calls = await mockBackend(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/settings/account/information");
+  const card = page.getByRole("button", { name: /^Ada Lovelace/ });
+  await expect(card).toHaveAccessibleName("Ada Lovelace @ada");
+  const field = page.getByLabel("New username");
+  await field.fill("grace");
+  await page.getByRole("button", { name: "Change username" }).click();
+  await expect(page.getByText("This username is not available. Try another.")).toBeVisible();
+  await expect(card).toHaveAccessibleName("Ada Lovelace @ada");
+
+  await field.fill("Ada_New");
+  await page.getByRole("button", { name: "Change username" }).click();
+  await expect(page.getByText("Your username is now @ada_new.")).toBeFocused();
+  await expect(page.getByText("You can change it again from 24 Jan 2099, 14:10.")).toBeVisible();
+  expect(calls.usernames).toEqual(["grace", "ada_new"]);
+  await expect(card).toHaveAccessibleName("Ada Lovelace @ada_new");
+
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(page).toHaveURL("/u/ada_new");
+  await expect(page.getByRole("main").getByText("@ada_new", { exact: true })).toBeVisible();
+  await expect(page.getByText("Petaling Jaya", { exact: true })).toBeVisible();
+
+  await page.goto("/u/ada?tab=history");
+  await expect(page).toHaveURL("/u/ada_new?tab=history");
+  await expect(page.getByRole("heading", { level: 1, name: "Ada Lovelace" })).toBeVisible();
+});
+
+test(
+  "the password can be changed with the keyboard alone",
+  { tag: "@pr-smoke" },
+  async ({ page }) => {
+    const calls = await mockBackend(page, { theme: "light", locale: "en" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/settings/account");
+    const row = page.getByRole("link", { name: /^Change your password/ });
+    await expect(row).toBeVisible();
+    // From the top of the page: past the sidebar and the list of sections, to the row.
+    for (let presses = 0; presses < 40; presses++) {
+      await page.keyboard.press("Tab");
+      if (await row.evaluate((link) => link === document.activeElement)) break;
+    }
+    await expect(row).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Change your password" }),
+    ).toBeFocused();
+
+    const current = page.getByLabel("Current password");
+    await page.keyboard.press("Tab");
+    await expect(current).toBeFocused();
+    await page.keyboard.type("a wrong password");
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel("New password", { exact: true })).toBeFocused();
+    await page.keyboard.type("a much newer password");
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel("Confirm new password")).toBeFocused();
+    await page.keyboard.type("a much newer password");
+    await page.keyboard.press("Tab");
+    const save = page.getByRole("button", { name: "Change password" });
+    await expect(save).toBeFocused();
+    await page.keyboard.press("Space");
+
+    // Back on the field that is wrong, with the reason; the new password is still there.
+    await expect(current).toBeFocused();
+    await expect(current).toHaveAccessibleDescription("This is not your current password.");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type(CURRENT_PASSWORD);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("status")).toHaveText(
+      "Password changed. Your other devices are signed out, and this one stays signed in.",
+    );
+    expect(calls.passwords).toEqual([
+      { current_password: "a wrong password", new_password: "a much newer password" },
+      { current_password: CURRENT_PASSWORD, new_password: "a much newer password" },
+    ]);
+    await expect(current).toHaveValue("");
+    await expect(current).toBeFocused();
+    await expect(page).toHaveURL("/settings/account/password");
+  },
+);
 
 test(
   "the email switch saves at once, survives a reload, and says what is always sent",
@@ -265,14 +393,14 @@ test("the settings work with the keyboard alone", async ({ page }) => {
   // The page changes its language first; the save follows.
   await expect.poll(() => calls.settings).toEqual([{ theme: "dark" }, { locale: "zh-CN" }]);
 
-  // Account shows account details and the Edit profile link.
+  // Account opens its first page, in the new language.
   await page.getByRole("link", { name: "账号" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 3, name: "账号信息" })).toBeVisible();
-  const editProfile = page.getByRole("link", { name: "编辑资料" });
-  await editProfile.focus();
-  await expect(editProfile).toBeFocused();
-  await expect(editProfile).toHaveAttribute("href", "/u/ada?edit=1");
+  await page.getByRole("link", { name: /^账号信息/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 2, name: "账号信息" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("新用户名")).toBeFocused();
 });
 
 const VIEWS: {
@@ -287,7 +415,7 @@ const VIEWS: {
   },
   {
     path: "/settings/account",
-    ready: (page) => page.getByRole("heading", { level: 3, name: "Account information" }),
+    ready: (page) => page.getByRole("link", { name: /^Account information/ }),
   },
   { path: "/settings/appearance", ready: (page) => page.getByRole("group", { name: "Theme" }) },
   { path: "/settings/language", ready: (page) => page.getByRole("group", { name: "Language" }) },
@@ -297,26 +425,61 @@ const VIEWS: {
   },
 ];
 
+/** No axe violations, and nothing wider than the page. */
+async function checkPage(page: Page, width: number) {
+  await waitForFiniteAnimations(page);
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    width,
+  );
+}
+
+for (const [locale, width, scheme] of [
+  ["en", 375, "light"],
+  ["en", 375, "dark"],
+  ["en", 1440, "light"],
+  ["en", 1440, "dark"],
+  ["zh-CN", 375, "light"],
+  ["ms", 375, "dark"],
+] as const) {
+  test(`the pages of Account have no axe violations at ${width}px in ${scheme}, ${locale}`, async ({
+    page,
+  }) => {
+    await mockBackend(page, { theme: scheme, locale });
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/settings/account/information");
+    const field = page.getByRole("textbox");
+    await field.fill("grace");
+    await field.press("Enter");
+    // With an error on the field, then with the text that takes the place of the form.
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await checkPage(page, width);
+    await field.fill("ada_new");
+    await field.press("Enter");
+    await expect(page.getByRole("status")).toBeFocused();
+    await checkPage(page, width);
+    await page.goto("/settings/account/password");
+    await expect(page.locator("#current-password")).toBeVisible();
+    await page.locator("#current-password").press("Enter");
+    await expect(page.locator("#current-password")).toHaveAttribute("aria-invalid", "true");
+    await checkPage(page, width);
+  });
+}
+
 for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`Settings has no axe violations at ${width}px in ${scheme}`, async ({ page }) => {
       await mockBackend(page, { theme: scheme, locale: "en" });
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 900 });
-      const check = async () => {
-        await waitForFiniteAnimations(page);
-        const results = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-          .analyze();
-        expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-          width,
-        );
-      };
       for (const view of VIEWS.filter((item) => !item.phoneOnly || width < 768)) {
         await page.goto(view.path);
         await expect(view.ready(page)).toBeVisible();
-        await check();
+        await checkPage(page, width);
       }
     });
   }

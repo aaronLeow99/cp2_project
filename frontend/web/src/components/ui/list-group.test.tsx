@@ -47,6 +47,16 @@ describe("ListGroup and ListRow", () => {
     expect(body).toHaveTextContent("Offline downloads 2.4 GB");
   });
 
+  it("has one line of description under the label, as a part of the row's name", () => {
+    render(
+      <ListGroup>
+        <ListRow icon={User} label="Account information" description="Email and username" chevron />
+      </ListGroup>,
+    );
+    const row = screen.getByRole("button", { name: "Account information Email and username" });
+    expect(row).toHaveTextContent("Account information Email and username");
+  });
+
   it("runs a button row's action", async () => {
     let clicks = 0;
     render(

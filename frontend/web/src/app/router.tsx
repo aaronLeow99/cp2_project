@@ -152,9 +152,9 @@ export const routes: RouteObject[] = [
                     ),
                   },
                   {
-                    path: "/settings/:section?",
+                    path: "/settings/:section?/:item?",
                     element: page(
-                      ["settings", "explore", "categories"],
+                      ["settings", "auth", "explore", "categories"],
                       async () => (await import("../routes/SettingsRoute")).SettingsRoute,
                     ),
                   },

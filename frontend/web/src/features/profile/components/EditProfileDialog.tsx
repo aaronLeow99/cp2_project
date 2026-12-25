@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Cropper, { type Area, type Point } from "react-easy-crop";
 import "react-easy-crop/react-easy-crop.css";
 import "./editor.css";
-import { useForm, useWatch } from "react-hook-form";
+import { useController, useForm, useWatch } from "react-hook-form";
 import { Avatar } from "../../../components/ui/avatar";
 import { Button } from "../../../components/ui/button";
 import {
@@ -17,9 +17,12 @@ import { Input, Textarea } from "../../../components/ui/input";
 import { errorKey } from "../../../lib/errors";
 import { hanLang } from "../../../lib/han";
 import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
-import { profileEditSchema, type ProfileEditValues } from "../../../lib/schemas";
+import { profileDetailsSchema, type ProfileDetailsValues } from "../../../lib/schemas";
+import { useSession } from "../../auth/api";
+import { useAllRegions } from "../../onboarding/api";
 import { useChangeProfileImage, type ProfileImage } from "../../settings/api";
 import { useSaveProfile, type ProfileView } from "../api";
+import { LocationField } from "./LocationField";
 
 async function isSupportedImage(file: File) {
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
@@ -262,6 +265,9 @@ export default function EditProfileDialog({
   const { t } = useAppTranslation();
   const id = useId();
   const save = useSaveProfile(account, view.username);
+  // The public view has the name of the location; the own profile has its id.
+  const savedLocation = useSession(false).data?.profile_location_id ?? "";
+  const regions = useAllRegions();
   const [bannerPreview, setBannerPreview] = useState<string>();
   const [avatarPreview, setAvatarPreview] = useState<string>();
   const {
@@ -269,15 +275,23 @@ export default function EditProfileDialog({
     handleSubmit,
     control,
     reset,
-    formState: { isDirty, errors },
-  } = useForm<ProfileEditValues>({
-    resolver: zodResolver(profileEditSchema),
-    defaultValues: { display_name: view.display_name, bio: view.bio ?? "" },
+    formState: { isDirty, dirtyFields, errors },
+  } = useForm<ProfileDetailsValues>({
+    resolver: zodResolver(profileDetailsSchema),
+    defaultValues: {
+      display_name: view.display_name,
+      bio: view.bio ?? "",
+      profile_location_id: savedLocation,
+    },
   });
+  const location = useController({ control, name: "profile_location_id" }).field;
   const watchedName = useWatch({ control, name: "display_name" });
   const watchedBio = useWatch({ control, name: "bio" });
   const previewName = watchedName?.trim() || view.display_name;
   const previewBio = watchedBio?.trim() ?? "";
+  const previewLocation = dirtyFields.profile_location_id
+    ? regions.data?.find((region) => region.id === location.value)?.name
+    : view.location_name;
   const previewBanner = bannerPreview ?? view.banner_url;
   const previewAvatar = avatarPreview ?? view.avatar_url;
 
@@ -291,15 +305,26 @@ export default function EditProfileDialog({
         <DialogTitle>{t("profile:edit.title")}</DialogTitle>
         <DialogDescription>{t("profile:edit.intro")}</DialogDescription>
       </DialogHeader>
-      {/* D-39 / LAYOUT.md order: banner, avatar, display name, bio, then preview. */}
+      {/* D-39 / LAYOUT.md order: banner, avatar, display name, bio, location, then preview. */}
       <ImageEditor kind="banner" current={view.banner_url} onPreviewChange={setBannerPreview} />
       <ImageEditor kind="avatar" current={view.avatar_url} onPreviewChange={setAvatarPreview} />
       <form
         className="grid gap-3"
-        onSubmit={handleSubmit((body) => {
-          save.mutate(body, {
-            onSuccess: (saved) => reset({ display_name: saved.display_name, bio: saved.bio ?? "" }),
-          });
+        onSubmit={handleSubmit(({ profile_location_id, ...body }) => {
+          save.mutate(
+            // Only a location that was changed here, so an older one never comes back.
+            dirtyFields.profile_location_id
+              ? { ...body, profile_location_id: profile_location_id || null }
+              : body,
+            {
+              onSuccess: (saved) =>
+                reset({
+                  display_name: saved.display_name,
+                  bio: saved.bio ?? "",
+                  profile_location_id: saved.profile_location_id ?? "",
+                }),
+            },
+          );
         })}
         noValidate
       >
@@ -326,6 +351,7 @@ export default function EditProfileDialog({
             />
             <FieldError id={`${id}-bio-error`} message={errors.bio?.message} />
           </label>
+          <LocationField id={`${id}-location`} savedName={view.location_name} {...location} />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" size="sm" disabled={!isDirty} loading={save.isPending}>
               {t("profile:edit.save")}
@@ -369,6 +395,9 @@ export default function EditProfileDialog({
               <p className="mt-2 max-w-prose break-words whitespace-pre-wrap text-body">
                 {previewBio}
               </p>
+            )}
+            {previewLocation && (
+              <p className="mt-2 break-words text-body text-text-muted">{previewLocation}</p>
             )}
           </div>
         </div>
