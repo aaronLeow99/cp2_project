@@ -16,6 +16,7 @@ import { useSession } from "../features/auth/api";
 import { GearListPanel } from "../features/gear/components/GearListPanel";
 import { useInvitePreview } from "../features/invites/api";
 import { clearInvite, currentInvite, rememberRedeemed } from "../features/invites/storage";
+import { ShortfallNotice } from "../features/manage/components/ShortfallNotice";
 import { errorKey } from "../lib/errors";
 import { useRegions } from "../features/onboarding/api";
 import type { JoinAttribution } from "../features/rsvp/api";
@@ -152,6 +153,12 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
         joined={viewer?.role.kind === "host" || viewer?.role.kind === "member"}
         titleAction={
           canShare(data, now) && <ShareDialog slug={data.public_slug} title={data.title} />
+        }
+        notice={
+          account &&
+          viewer?.actions.includes("manage") && (
+            <ShortfallNotice account={account} activity={data} />
+          )
         }
         memberContent={
           account &&

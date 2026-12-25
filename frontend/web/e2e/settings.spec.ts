@@ -348,6 +348,34 @@ test(
   },
 );
 
+for (const theme of ["light", "dark"]) {
+  test(`the switch shows where its thumb is, on and off, in ${theme}`, async ({ page }) => {
+    await mockBackend(page, { theme, locale: "en", email_notifications: true });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/settings/notifications");
+    const toggle = page.getByRole("switch", { name: "Optional emails" });
+    /** The contrast of the painted thumb with the painted track (WCAG 1.4.11). */
+    const contrast = () =>
+      toggle.evaluate((track) => {
+        const [high, low] = [track, track.firstElementChild as Element]
+          .map((part) => {
+            const [r, g, b] = (getComputedStyle(part).backgroundColor.match(/[\d.]+/g) ?? [])
+              .map((channel) => Number(channel) / 255)
+              .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          })
+          .sort((one, other) => other - one);
+        return (high + 0.05) / (low + 0.05);
+      });
+    await expect(toggle).toBeChecked();
+    await expect.poll(contrast).toBeGreaterThanOrEqual(3);
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await waitForFiniteAnimations(page);
+    expect(await contrast()).toBeGreaterThanOrEqual(3);
+  });
+}
+
 test("booking reminder defaults save from the keyboard and survive a reload", async ({ page }) => {
   const calls = await mockBackend(page, {
     locale: "en",

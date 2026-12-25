@@ -1,5 +1,5 @@
 import { CREATE_LIMITS, type ActivityFormValues } from "../../../lib/schemas";
-import { useId, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { useController, useWatch, type FieldPath, type UseFormReturn } from "react-hook-form";
 import { Disclosure } from "../../../components/ui/disclosure";
 import { FieldError } from "../../../components/ui/field-error";
@@ -186,17 +186,18 @@ export function IdeaAndPlace({
 }) {
   const { t } = useAppTranslation();
   const { register, getValues, setValue } = form;
-  const tagCatalogue = useTagCatalogue(
-    useWatch({ control: form.control, name: "tags" }).length > 0,
-  );
-  /** Another category has other tags: only those that also go with it stay. */
-  const keepFittingTags = () => {
-    const code = categories.find(({ id }) => id === getValues("category_id"))?.code;
+  const [tags, categoryId] = useWatch({ control: form.control, name: ["tags", "category_id"] });
+  const catalogue = useTagCatalogue(tags.length > 0).data;
+  const category = categories.find(({ id }) => id === categoryId)?.code;
+  // Another category has other tags: only those that also go with it stay. Until the catalogue is
+  // there nobody knows which, so all of them stay; a draft from the device is checked here too.
+  useEffect(() => {
+    if (!catalogue || !category) return;
     const fits = (tag: string) =>
-      tagCatalogue.data?.some((one) => one.code === tag && code && one.categories.includes(code));
-    const tags = getValues("tags");
-    if (tags.length) setValue("tags", tags.filter(fits), { shouldDirty: true });
-  };
+      catalogue.some(({ code, categories }) => code === tag && categories.includes(category));
+    const chosen = getValues("tags");
+    if (!chosen.every(fits)) setValue("tags", chosen.filter(fits), { shouldDirty: true });
+  }, [catalogue, category, getValues, setValue]);
   const states = regions.filter((region) => region.level === "state").sort(byOrder);
   const areas = (state: string) =>
     regions.filter((region) => region.level === "area" && region.parent_id === state).sort(byOrder);
@@ -220,7 +221,7 @@ export function IdeaAndPlace({
               {...aria}
               className={SELECT}
               required
-              {...register("category_id", { onChange: keepFittingTags })}
+              {...register("category_id")}
               disabled={categoryLocked}
             >
               <option value="">{t("activity:create.choose")}</option>

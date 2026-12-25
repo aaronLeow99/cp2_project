@@ -161,6 +161,9 @@ const PAIRS: [string, string, number][] = [
   ["brand-panel-edge", "brand-panel", 1.3],
   ["qr-fg", "qr-bg", 7],
   ["cover-slate-fg", "cover-slate-bg", 4.5],
+  // The switch's thumb on its track, on and off.
+  ["surface", "text", 3],
+  ["text-muted", "surface-muted", 3],
   // The level badge, and the category icon on the light of the placeholder (ui-spec 7.2).
   ...GOLDS.map((gold): [string, string, number] => ["on-level", gold, 4.5]),
   // Card text over its star dust.

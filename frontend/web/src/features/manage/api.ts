@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
 import { isCurrentAccount, privateKey } from "../auth/session-cache";
@@ -19,6 +19,7 @@ const keys = {
   hosted: ["hosted"] as const,
   roster: (id: string) => ["roster", id] as const,
   attendance: (id: string) => ["attendance", id] as const,
+  risk: (id: string) => ["risk", id] as const,
 };
 
 const codes = {
@@ -84,6 +85,28 @@ export function useAttendance(account: string, activity_id: string) {
   });
 }
 
+/**
+ * Whether too few people may come (ADR 0029), for the host. The server answers `may_fall_short` or
+ * null, and null says nothing: not that enough people will come, nor why there is no warning. It asks
+ * again when somebody joins or leaves (useActivityRealtime), after a change by the host and on focus.
+ * The last answer stays meanwhile; a request that fails takes it away until one is answered.
+ */
+export function useMayFallShort(account: string, activity_id: string, enabled: boolean): boolean {
+  const { data, isError } = useQuery({
+    queryKey: privateKey(account, ...keys.risk(activity_id)),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET("/api/v1/activities/{activity_id}/risk", {
+          params: { path: { activity_id } },
+          signal,
+        }),
+      ),
+    enabled,
+    refetchOnWindowFocus: "always",
+  });
+  return enabled && !isError && data?.warning === "may_fall_short";
+}
+
 export function useManagement(account: string, activity: Activity) {
   const client = useQueryClient();
   const activity_id = activity.id;
@@ -101,6 +124,7 @@ export function useManagement(account: string, activity: Activity) {
       activityKeys.detail(activity_id),
       keys.roster(activity_id),
       keys.attendance(activity_id),
+      keys.risk(activity_id),
       keys.hosted,
       ["activities"],
       ["recommendations"],

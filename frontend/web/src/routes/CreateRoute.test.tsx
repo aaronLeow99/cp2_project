@@ -518,6 +518,72 @@ describe("CreateRoute", () => {
     );
   });
 
+  /** A draft on the device with two tags of Sports, one of which also goes with Music. */
+  function draftWithTags(category_id = "cat-badminton") {
+    const calls = backend();
+    server.use(
+      http.get("*/api/v1/categories", () =>
+        HttpResponse.json({
+          items: [...categories, { ...categories[0], id: "cat-music", code: "music-performance" }],
+        }),
+      ),
+    );
+    writeDraft("fixture-host", {
+      values: { ...EMPTY_VALUES, category_id, tags: ["badminton", "indoors"] },
+    });
+    return calls;
+  }
+  const tagsTitle = () => screen.findByText(/^Add tags/, { selector: "summary" });
+
+  it("keeps every tag while the tags still load, then drops those that do not fit", async () => {
+    draftWithTags();
+    let release = () => {};
+    const loaded = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.get("*/api/v1/activity-tags", async () => {
+        await loaded;
+        return HttpResponse.json(TAGS);
+      }),
+    );
+    renderPage();
+    const user = userEvent.setup();
+    const title = await tagsTitle();
+    await screen.findByRole("option", { name: "Music & Performance" });
+    await user.selectOptions(screen.getByLabelText("Category"), "cat-music");
+    expect(title).toHaveTextContent("Add tags (2)");
+    release();
+    await waitFor(() => expect(title).toHaveTextContent("Add tags (1)"));
+    await user.click(title);
+    expect(await screen.findByRole("checkbox", { name: "Indoors" })).toBeChecked();
+  });
+
+  it("keeps every tag when the tags cannot be loaded, and publishes only those that fit", async () => {
+    const calls = draftWithTags();
+    server.use(http.get("*/api/v1/activity-tags", () => HttpResponse.error(), { once: true }));
+    renderPage();
+    const title = await tagsTitle();
+    await screen.findByRole("option", { name: "Music & Performance" });
+    const user = await fill();
+    await user.click(title);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the tags.");
+    await user.selectOptions(screen.getByLabelText("Category"), "cat-music");
+    expect(title).toHaveTextContent("Add tags (2)");
+    await newPlace(user);
+    // The review needs the names of the tags, so it loads them again.
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    const review = await screen.findByRole("dialog", { name: "Check before you publish" });
+    expect(await within(review).findByText("Indoors")).toBeVisible();
+    await user.click(within(review).getByRole("button", { name: "Publish activity" }));
+    await waitFor(() => expect(calls.creates[0]).toMatchObject({ tags: ["indoors"] }));
+  });
+
+  it("drops the tags that do not fit from a draft that was left before they loaded", async () => {
+    draftWithTags("cat-music");
+    renderPage();
+    const title = await tagsTitle();
+    await waitFor(() => expect(title).toHaveTextContent("Add tags (1)"));
+  });
+
   it("says when the tags cannot be loaded, and loads them again on Retry", async () => {
     backend();
     server.use(http.get("*/api/v1/activity-tags", () => HttpResponse.error(), { once: true }));

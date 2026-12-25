@@ -32,6 +32,8 @@ export function useActivityRealtime(
           void client.invalidateQueries({ queryKey });
         }
         void client.invalidateQueries({ queryKey: privateKey(account, "rsvps") });
+        // The host's shortfall warning depends on who is coming, not only on how many.
+        void client.invalidateQueries({ queryKey: privateKey(account, "risk", activityId) });
       });
     });
     return () => {
