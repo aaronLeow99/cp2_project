@@ -69,6 +69,10 @@ async function mockBackend(page: Page, saved: Saved = { locale: null, theme: "sy
     };
     return route.fulfill({ json: view });
   });
+  // Without an answer here the page says "User not found", as it does for a real 404.
+  await page.route(/\/api\/v1\/users\/ada\w*\/history(\?|$)/, (route) =>
+    route.fulfill({ json: { items: [], next_cursor: null } }),
+  );
   await page.route(/\/api\/v1\/users\/ada\w*\/stats$/, (route) =>
     route.fulfill({ json: { heatmap: [], categories: [], show_up_rate: null } }),
   );
