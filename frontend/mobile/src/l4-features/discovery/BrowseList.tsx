@@ -1,6 +1,6 @@
 // The cards of a browse list (Explore), soonest first, 20 per page with "Load more", after the web's
 // ActivityResults. The screen's own controls go in `header`.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FlatList, View } from "react-native";
 
 import { useTheme } from "../../l0-foundations";
@@ -43,6 +43,9 @@ export function BrowseList({ feed, categories, empty, header, from, bottomInset 
   // The last list, while a changed filter is on its way: dimmed, and without its own "Load more".
   const old = feed.isPlaceholderData;
   const opacity = old ? 0.5 : 1;
+  // The circle is for a pull, not for a list that is read again by itself.
+  const [pulled, setPulled] = useState(false);
+  if (pulled && (old || !feed.isRefetching)) setPulled(false);
 
   let body: ReactNode = null;
   if (feed.isPending) body = <CardGridSkeleton />;
@@ -60,7 +63,15 @@ export function BrowseList({ feed, categories, empty, header, from, bottomInset 
       keyboardShouldPersistTaps="handled"
       data={items}
       keyExtractor={(item) => item.id}
-      refreshControl={<PullToRefresh refreshing={feed.isRefetching && !feed.isFetchingNextPage && !old} onRefresh={() => void feed.refetch()} />}
+      refreshControl={
+        <PullToRefresh
+          refreshing={pulled}
+          onRefresh={() => {
+            setPulled(true);
+            void feed.refetch();
+          }}
+        />
+      }
       ListHeaderComponent={
         <View style={{ gap: space.md }}>
           {header}

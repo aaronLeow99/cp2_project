@@ -9,20 +9,20 @@ import { currentInvite, rememberRedeemed, stashInvite, waitingInvite } from "../
 import { useDrafts } from "../../frontend/mobile/src/lib/drafts-store.ts";
 
 const explore = () => {
-  const { text, filters, sort } = useExploreFilters.getState();
-  return { text, filters, sort };
+  const { text, searched, filters, sort } = useExploreFilters.getState();
+  return { text, searched, filters, sort };
 };
 
 beforeEach(() => {
   forgetChoices("signed out");
-  useExploreFilters.setState({ text: "doubles", sort: "fee_asc", filters: { ...NO_FILTERS, cat: "sports", date: "today", price: "free" } });
+  useExploreFilters.setState({ text: "doubles", searched: "doubles", sort: "fee_asc", filters: { ...NO_FILTERS, cat: "sports", date: "today", price: "free" } });
   useDrafts.getState().set("room", "Hello");
 });
 
 for (const reason of ["signed out", "login lost"])
   test(`the next user gets no search, filters or unsent text (${reason})`, () => {
     forgetChoices(reason);
-    assert.deepEqual(explore(), { text: "", filters: NO_FILTERS, sort: "soonest" });
+    assert.deepEqual(explore(), { text: "", searched: "", filters: NO_FILTERS, sort: "soonest" });
     assert.deepEqual(useDrafts.getState().byRoom, {});
   });
 

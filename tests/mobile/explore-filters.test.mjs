@@ -98,7 +98,29 @@ test("the filters in use are named in the order of the pills, and one can be tak
   for (const key of chosenFilters(filters)) assert.deepEqual(chosenFilters(without(filters, key)), chosenFilters(filters).filter((one) => one !== key));
 });
 
-test("Explore opened for a category forgets the last search, filters and order", () => {
+test("the list follows the search field after a pause in typing, and at once when it is emptied", (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const { setText, reset } = useExploreFilters.getState();
+  const searched = () => useExploreFilters.getState().searched;
+  setText("fu");
+  context.mock.timers.tick(200);
+  setText("futsal");
+  assert.equal(useExploreFilters.getState().text, "futsal");
+  context.mock.timers.tick(249);
+  assert.equal(searched(), "");
+  context.mock.timers.tick(1);
+  assert.equal(searched(), "futsal");
+  setText("");
+  assert.equal(searched(), "");
+  // Nothing typed before a reset comes back after it.
+  setText("doubles");
+  reset();
+  context.mock.timers.tick(1000);
+  assert.deepEqual([useExploreFilters.getState().text, searched()], ["", ""]);
+});
+
+test("Explore opened for a category forgets the last search, filters and order", (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
   const { setText, setSort, apply, showCategory } = useExploreFilters.getState();
   setText("doubles");
   setSort("fee_asc");
@@ -106,8 +128,9 @@ test("Explore opened for a category forgets the last search, filters and order",
   apply({ seats: 2 });
   assert.deepEqual(useExploreFilters.getState().filters, { ...NO_FILTERS, level: "beginner", cat: "sports", seats: 2 });
   showCategory("outdoors");
-  const { text, sort, filters } = useExploreFilters.getState();
-  assert.deepEqual({ text, sort, filters }, { text: "", sort: "soonest", filters: { ...NO_FILTERS, cat: "outdoors" } });
+  context.mock.timers.tick(1000);
+  const { text, searched, sort, filters } = useExploreFilters.getState();
+  assert.deepEqual({ text, searched, sort, filters }, { text: "", searched: "", sort: "soonest", filters: { ...NO_FILTERS, cat: "outdoors" } });
 });
 
 test("an empty result says which filters to take away, the best first and at most three", () => {
