@@ -1,26 +1,29 @@
 // The fields of the Create and Edit forms, one component per step, after the web's CreateFields. The
 // limits and messages come from the shared schema; the texts are the web's.
 import { isCategoryCode } from "@gatherx/i18n/metadata";
-import { toLocalInput } from "@gatherx/i18n/time";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { useTheme } from "../../l0-foundations";
+import { motion, useTheme } from "../../l0-foundations";
 import { AppText } from "../../l1-controls";
-import { CheckRow, Chip, DateField, FormNumberField, FormTextField, Select, TimeField } from "../../l2-compositions";
+import { Disclosure, FormNumberField, FormTextField, Segmented, Select, SwitchRow, TimeField } from "../../l2-compositions";
 import { ACTIVITY_LEVELS } from "../../lib/activity-facts";
 import type { TranslationKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
-import { CREATE_LIMITS, type CreateValues } from "../../lib/schemas";
-import { useNow } from "../../lib/use-now";
+import { CREATE_LIMITS, type ActivityFormValues } from "../../lib/schemas";
 import { CreateGear } from "../gear/GearInputs";
 import { VISIBILITIES, type Visibility } from "../manage/patch";
 import type { Category, Region } from "../onboarding/api";
-import { useVenues, type Venue } from "./api";
-import type { Step } from "./steps";
+import { useTagCatalogue } from "./api";
+import { DayField } from "./DayField";
+import { EMPTY_VALUES, usualMinimum } from "./draft";
+import { PlaceField } from "./PlaceField";
+import { fittingTags } from "./places";
+import { fieldToFocus, STEP_FIELDS, type Step } from "./steps";
+import { TagField } from "./TagField";
 
-type Form = UseFormReturn<CreateValues>;
+type Form = UseFormReturn<ActivityFormValues>;
 type Props = {
   form: Form;
   step: Step;
@@ -28,22 +31,35 @@ type Props = {
   regions: Region[];
   /** The draft is on the server, or a change is being saved: nothing but the host's own seat changes. */
   locked: boolean;
-  /** Set when editing: the category stays once published, and the seat, note and gear have other places. */
+  /** Its places are offered first while no area is chosen. */
+  homeArea?: string | null;
+  /** Set when creating: the folded minimum follows a smaller group until the host types one. */
+  minimum?: { follows: boolean; onTyped: () => void };
+  /** Set when editing: the category stays once published, and the seat and gear have other places. */
   editing?: { categoryLocked: boolean; visibilities: readonly Visibility[] };
 };
 
-const SUGGESTIONS = 4;
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
 export function ActivityFields(props: Props) {
+  const { errors, submitCount } = props.form.formState;
+  useEffect(() => {
+    const first = fieldToFocus(STEP_FIELDS.flat(), (field) => errors[field] !== undefined);
+    if (!first) return;
+    // Its step or its folded part may just have opened; Android shows the keyboard, and so the message, only for a field that is there.
+    const timer = setTimeout(() => props.form.setFocus(first), motion.state);
+    return () => clearTimeout(timer);
+    // Once for each failed submit; a later answer does not move the cursor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submitCount]);
   if (props.step === 0) return <Idea {...props} />;
-  if (props.step === 1) return <Place {...props} />;
+  if (props.step === 1) return <TimeAndPlace {...props} />;
   return <Spots {...props} />;
 }
 
 function useError(form: Form) {
   const { t } = useAppTranslation();
-  return (name: keyof CreateValues) => {
+  return (name: keyof ActivityFormValues) => {
     const message = form.formState.errors[name]?.message;
     return message ? t(message as TranslationKey) : undefined;
   };
@@ -52,7 +68,13 @@ function useError(form: Form) {
 function Idea({ form, categories, locked, editing }: Props) {
   const { t } = useAppTranslation();
   const error = useError(form);
-  const { control } = form;
+  const { control, getValues, setValue } = form;
+  const catalogue = useTagCatalogue(useWatch({ control, name: "tags" }).length > 0);
+  /** Another category has other tags: only those that also go with it stay. */
+  const keepFittingTags = (categoryId: string) => {
+    const tags = getValues("tags");
+    if (tags.length > 0) setValue("tags", fittingTags(tags, catalogue.data, categories.find(({ id }) => id === categoryId)?.code), { shouldDirty: true });
+  };
   return (
     <>
       <FormTextField control={control} name="title" label={t("activity:create.title")} hint={t("activity:create.titleHint")} maxLength={CREATE_LIMITS.title.max} editable={!locked} />
@@ -68,7 +90,10 @@ function Idea({ form, categories, locked, editing }: Props) {
             disabled={locked || editing?.categoryLocked}
             options={categories.map(({ id, code, name }) => ({ value: id, label: isCategoryCode(code) ? t(`categories:${code}`) : name }))}
             error={error("category_id")}
-            onChange={field.onChange}
+            onChange={(next) => {
+              field.onChange(next);
+              keepFittingTags(next);
+            }}
           />
         )}
       />
@@ -102,43 +127,23 @@ function Idea({ form, categories, locked, editing }: Props) {
   );
 }
 
-function Place({ form, regions, locked }: Props) {
+function TimeAndPlace({ form, regions, homeArea, locked }: Props) {
   const { t } = useAppTranslation();
   const { space } = useTheme();
   const error = useError(form);
   const { control, setValue } = form;
-  const [areaId, venueId, venue] = useWatch({ control, name: ["area_id", "venue_id", "venue"] });
-  const venues = useVenues(areaId).data ?? [];
-  const today = toLocalInput(new Date(useNow(60_000))).slice(0, 10);
+  const [areaId, venueId, venue, address] = useWatch({ control, name: ["area_id", "venue_id", "venue", "address"] });
   // The state only narrows the areas; it is not part of the form.
-  const [pickedState, setPickedState] = useState<string | null>(null);
-  const stateId = pickedState ?? regions.find(({ id }) => id === areaId)?.parent_id ?? "";
+  const [pickedState, setPickedState] = useState("");
+  const stateId = regions.find(({ id }) => id === areaId)?.parent_id ?? pickedState;
   const states = regions.filter(({ level }) => level === "state").sort(byOrder);
   const areas = regions.filter(({ level, parent_id }) => level === "area" && parent_id === stateId).sort(byOrder);
-
-  function pickVenue(match: Venue) {
-    setValue("venue", match.name, { shouldDirty: true, shouldValidate: true });
-    setValue("venue_id", match.id, { shouldDirty: true });
-    setValue("address", match.address, { shouldDirty: true, shouldValidate: true });
-  }
-  /** A typed name that is one of the user's venues reuses it with its saved address. */
-  function matchVenue(name: string) {
-    const match = venues.find((saved) => saved.name.toLowerCase() === name.trim().toLowerCase());
-    if (match) pickVenue(match);
-    else setValue("venue_id", "", { shouldDirty: true });
-  }
-  const typed = venue.trim().toLowerCase();
-  const suggestions = locked || venueId ? [] : venues.filter(({ name }) => name.toLowerCase().includes(typed)).slice(0, SUGGESTIONS);
+  /** A saved place has its own area and address; only a new one needs them. */
+  const isNew = !venueId && Boolean(venue.trim() || areaId || address || pickedState);
 
   return (
     <>
-      <Controller
-        control={control}
-        name="date"
-        render={({ field }) => (
-          <DateField label={t("activity:create.date")} value={field.value} min={today} placeholder={t("activity:create.choose")} disabled={locked} error={error("date")} onChange={field.onChange} />
-        )}
-      />
+      <DayField form={form} locked={locked} />
       <View style={{ flexDirection: "row", gap: space.md }}>
         {(["start", "end"] as const).map((name) => (
           <Controller
@@ -152,99 +157,87 @@ function Place({ form, regions, locked }: Props) {
         ))}
       </View>
       <AppText variant="muted">{t("activity:create.timeNote")}</AppText>
-      <View style={{ flexDirection: "row", gap: space.md }}>
-        <Select
-          label={t("onboarding:area.state")}
-          value={stateId}
-          placeholder={t("activity:create.choose")}
-          closeLabel={t("common:close")}
-          disabled={locked}
-          options={states.map(({ id, name }) => ({ value: id, label: name }))}
-          onChange={(next) => {
-            if (next === stateId) return;
-            setPickedState(next);
-            setValue("area_id", "", { shouldDirty: true });
-            setValue("venue_id", "", { shouldDirty: true });
-          }}
-        />
-        <Controller
-          control={control}
-          name="area_id"
-          render={({ field }) => (
+      <PlaceField form={form} regions={regions} homeArea={homeArea} locked={locked} />
+      {isNew && (
+        <>
+          <View style={{ flexDirection: "row", gap: space.md }}>
             <Select
-              label={t("activity:create.area")}
-              value={field.value}
+              label={t("onboarding:area.state")}
+              value={stateId}
               placeholder={t("activity:create.choose")}
               closeLabel={t("common:close")}
-              disabled={locked || stateId === ""}
-              options={areas.map(({ id, name }) => ({ value: id, label: name }))}
-              error={error("area_id")}
+              disabled={locked}
+              options={states.map(({ id, name }) => ({ value: id, label: name }))}
               onChange={(next) => {
-                if (next !== field.value) setValue("venue_id", "", { shouldDirty: true });
-                field.onChange(next);
+                if (next === stateId) return;
+                setPickedState(next);
+                setValue("area_id", "", { shouldDirty: true });
               }}
             />
-          )}
-        />
-      </View>
-      <View style={{ gap: space.sm }}>
-        <FormTextField
-          control={control}
-          name="venue"
-          onEdit={matchVenue}
-          label={t("activity:create.venue")}
-          hint={t(venueId ? "activity:create.savedVenue" : "activity:create.venueHint")}
-          autoComplete="off"
-          editable={!locked}
-        />
-        {suggestions.map((saved) => (
-          <Suggestion key={saved.id} venue={saved} onPress={() => pickVenue(saved)} />
-        ))}
-      </View>
-      <FormTextField control={control} name="address" label={t("activity:create.address")} hint={t("activity:create.addressNote")} multiline editable={!locked} readOnly={venueId && !locked ? true : undefined} />
+            <Controller
+              control={control}
+              name="area_id"
+              render={({ field }) => (
+                <Select
+                  label={t("activity:create.area")}
+                  value={field.value}
+                  placeholder={t("activity:create.choose")}
+                  closeLabel={t("common:close")}
+                  disabled={locked || stateId === ""}
+                  options={areas.map(({ id, name }) => ({ value: id, label: name }))}
+                  error={error("area_id")}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+          </View>
+          <FormTextField
+            control={control}
+            name="address"
+            label={t("activity:create.address")}
+            hint={t("activity:create.addressNote")}
+            maxLength={CREATE_LIMITS.address}
+            multiline
+            editable={!locked}
+          />
+        </>
+      )}
+      <FormTextField
+        control={control}
+        name="meeting_point"
+        label={t("activity:create.meetingPoint")}
+        hint={t("activity:create.meetingPointHint")}
+        maxLength={CREATE_LIMITS.meetingPoint}
+        autoComplete="off"
+        editable={!locked}
+      />
     </>
   );
 }
 
-function Suggestion({ venue, onPress }: { venue: Venue; onPress: () => void }) {
-  const { colors, radius, space } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 48,
-        justifyContent: "center",
-        paddingHorizontal: space.lg,
-        paddingVertical: space.sm,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: pressed ? colors.primarySoft : colors.surface,
-      })}
-    >
-      <AppText variant="label">{venue.name}</AppText>
-      <AppText variant="muted" numberOfLines={1}>{venue.address}</AppText>
-    </Pressable>
-  );
-}
-
-function Spots({ form, locked, editing }: Props) {
+function Spots(props: Props) {
+  const { form, categories, locked, minimum, editing } = props;
   const { t } = useAppTranslation();
-  const { space } = useTheme();
   const error = useError(form);
-  const { control, setValue } = form;
-  const [paid, gear, visibility] = useWatch({ control, name: ["paid", "gear_items", "visibility"] });
+  const { control, setValue, getValues } = form;
+  const [paid, waitlist, gear, visibility, categoryId] = useWatch({ control, name: ["paid", "waitlist", "gear_items", "visibility", "category_id"] });
+  const placesBefore = useRef(EMPTY_VALUES.waitlist);
+  const [gearOpen, setGearOpen] = useState(false);
   const shown = visibility ?? "public";
   const choices = editing?.visibilities ?? VISIBILITIES;
   const playError = error("host_plays");
   return (
     <>
-      <FormNumberField control={control} name="max_players" label={t("activity:create.maxPlayers")} hint={t("activity:create.maxHint")} editable={!locked} />
-      <View style={{ flexDirection: "row", gap: space.md }}>
-        <FormNumberField control={control} name="min_players" label={t("activity:create.minPlayers")} editable={!locked} />
-        <FormNumberField control={control} name="waitlist" label={t("activity:create.waitlist")} hint={t("activity:create.waitlistHint")} editable={!locked} />
-      </View>
+      <FormNumberField
+        control={control}
+        name="max_players"
+        label={t("activity:create.maxPlayers")}
+        hint={t("activity:create.maxHint")}
+        editable={!locked}
+        onEdit={(spots) => {
+          if (minimum?.follows) setValue("min_players", usualMinimum(spots), { shouldDirty: true });
+        }}
+      />
       {/* Not locked: the seat is chosen when publishing, so it can still change. */}
       {!editing && (
         <Controller
@@ -252,11 +245,12 @@ function Spots({ form, locked, editing }: Props) {
           name="host_plays"
           render={({ field }) => (
             <View>
-              <CheckRow
-                label={t("activity:create.hostPlays")}
-                checked={field.value}
-                onPress={() => {
-                  field.onChange(!field.value);
+              <SwitchRow
+                title={t("activity:create.joining")}
+                hint={t("activity:create.joiningHint")}
+                on={field.value}
+                onChange={(on) => {
+                  field.onChange(on);
                   form.clearErrors("host_plays");
                 }}
               />
@@ -265,27 +259,47 @@ function Spots({ form, locked, editing }: Props) {
           )}
         />
       )}
-      <View style={{ gap: space.sm }}>
-        <AppText variant="label">{t("activity:create.price")}</AppText>
-        <View accessibilityRole="radiogroup" accessibilityLabel={t("activity:create.price")} style={{ flexDirection: "row", gap: space.sm }}>
-          {([false, true] as const).map((value) => (
-            <Chip
-              key={String(value)}
-              label={t(value ? "activity:create.paid" : "activity:create.free")}
-              selected={paid === value}
-              onPress={() => !locked && setValue("paid", value, { shouldDirty: true, shouldValidate: form.formState.isSubmitted })}
-            />
-          ))}
-        </View>
-      </View>
+      <SwitchRow
+        title={t("activity:create.waitlistOn")}
+        hint={t("activity:create.waitlistOnHint")}
+        on={waitlist !== 0}
+        disabled={locked}
+        onChange={(on) => {
+          if (!on) placesBefore.current = getValues("waitlist") || EMPTY_VALUES.waitlist;
+          setValue("waitlist", on ? placesBefore.current : 0, { shouldDirty: true });
+        }}
+      />
+      <Segmented
+        label={t("activity:create.price")}
+        value={paid ? "paid" : "free"}
+        disabled={locked}
+        options={[
+          { value: "free", label: t("activity:create.free") },
+          { value: "paid", label: t("activity:create.paid") },
+        ]}
+        onChange={(value) => setValue("paid", value === "paid", { shouldDirty: true })}
+      />
       {paid && (
         <>
           <FormTextField control={control} name="fee" label={t("activity:create.fee")} hint={t("activity:create.feeHint")} keyboardType="decimal-pad" editable={!locked} />
-          {!editing && (
-            <FormTextField control={control} name="payment_note" label={t("activity:create.paymentNote")} hint={t("activity:create.paymentNoteHint")} multiline editable={!locked} />
-          )}
+          <FormTextField
+            control={control}
+            name="payment_note"
+            label={t("activity:create.paymentNote")}
+            hint={t("activity:create.paymentNoteHint")}
+            maxLength={CREATE_LIMITS.paymentNote}
+            multiline
+            editable={!locked}
+          />
         </>
       )}
+      <TagField form={form} category={categories.find(({ id }) => id === categoryId)} locked={locked} />
+      {!editing && (
+        <Disclosure title={gear?.length ? `${t("activity:create.addGear")} (${gear.length})` : t("activity:create.addGear")} open={gearOpen} onOpenChange={setGearOpen}>
+          <CreateGear items={gear ?? []} disabled={locked} onChange={(items) => setValue("gear_items", items, { shouldDirty: true })} />
+        </Disclosure>
+      )}
+      <Advanced {...props} />
       <Select
         label={t("activity:invites.visibility")}
         hint={t(`activity:invites.${shown}Hint`)}
@@ -297,7 +311,26 @@ function Spots({ form, locked, editing }: Props) {
         onChange={(next) => setValue("visibility", next as Visibility, { shouldDirty: true })}
       />
       {choices.length < VISIBILITIES.length && <AppText variant="muted">{t("activity:invites.widenOnly")}</AppText>}
-      {!editing && <CreateGear items={gear ?? []} disabled={locked} onChange={(items) => setValue("gear_items", items, { shouldDirty: true })} />}
     </>
+  );
+}
+
+/** The numbers most hosts leave as they are. A check that fails here opens the part. */
+function Advanced({ form, locked, minimum }: Props) {
+  const { t } = useAppTranslation();
+  const { control } = form;
+  const { errors, submitCount } = form.formState;
+  const wrong = Boolean(errors.min_players || errors.waitlist);
+  const [open, setOpen] = useState(wrong);
+  const [checked, setChecked] = useState(submitCount);
+  if (checked !== submitCount) {
+    setChecked(submitCount);
+    if (wrong) setOpen(true);
+  }
+  return (
+    <Disclosure title={t("activity:create.advanced")} open={open} onOpenChange={setOpen}>
+      <FormNumberField control={control} name="min_players" label={t("activity:create.minPlayers")} hint={t("activity:create.minHint")} editable={!locked} onEdit={minimum?.onTyped} />
+      <FormNumberField control={control} name="waitlist" label={t("activity:create.waitlist")} hint={t("activity:create.waitlistHint")} editable={!locked} />
+    </Disclosure>
   );
 }

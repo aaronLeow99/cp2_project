@@ -44,12 +44,14 @@ export function OptionRow({ title, hint, selected, busy = false, leading, onPres
 }
 
 type Words = { icon: LucideIcon; title: string; hint: string };
+/** A row inside a form has no icon. */
+type FormWords = Omit<Words, "icon"> & { icon?: LucideIcon };
 
-function Face({ icon, title, hint, children }: Words & { children: ReactNode }) {
+function Face({ icon, title, hint, children }: FormWords & { children: ReactNode }) {
   const { colors, fonts } = useTheme();
   return (
     <>
-      {createElement(icon, { size: 20, strokeWidth: 1.75, color: colors.textMuted })}
+      {icon && createElement(icon, { size: 20, strokeWidth: 1.75, color: colors.textMuted })}
       <View style={{ flex: 1, gap: 2 }}>
         <AppText style={{ fontFamily: fonts.semibold }}>{title}</AppText>
         <AppText variant="muted">{hint}</AppText>
@@ -87,8 +89,10 @@ export function LinkRow({ onPress, ...words }: Words & { onPress: () => void }) 
   );
 }
 
+type SwitchProps = FormWords & { on: boolean; busy?: boolean; disabled?: boolean; onChange: (on: boolean) => void };
+
 /** A setting that is on or off. The whole row is the switch; while it saves, presses do nothing. */
-export function SwitchRow({ on, busy, onChange, ...words }: Words & { on: boolean; busy: boolean; onChange: (on: boolean) => void }) {
+export function SwitchRow({ on, busy = false, disabled = false, onChange, ...words }: SwitchProps) {
   const { colors, radius } = useTheme();
   const style = useRowStyle();
   return (
@@ -97,8 +101,10 @@ export function SwitchRow({ on, busy, onChange, ...words }: Words & { on: boolea
       accessibilityRole="switch"
       accessibilityLabel={words.title}
       accessibilityHint={words.hint}
-      accessibilityState={{ checked: on, busy }}
+      accessibilityState={{ checked: on, busy, disabled }}
+      disabled={disabled}
       onPress={busy ? undefined : () => onChange(!on)}
+      containerStyle={{ opacity: disabled ? 0.38 : 1 }}
       style={style}
     >
       <Face {...words}>

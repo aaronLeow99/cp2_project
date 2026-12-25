@@ -15,6 +15,8 @@ type Props = {
   title: string;
   onClose: () => void;
   closeLabel: string;
+  /** Kept in view above the content while it scrolls, such as a search box. */
+  header?: ReactNode;
   children: ReactNode;
   /** Actions kept in view while the content scrolls, such as Save. */
   footer?: ReactNode;
@@ -38,7 +40,7 @@ export function Sheet(props: Props) {
   );
 }
 
-function SheetBody({ visible, title, onClose, closeLabel, children, footer, onGone }: Props & { onGone: () => void }) {
+function SheetBody({ visible, title, onClose, closeLabel, header, children, footer, onGone }: Props & { onGone: () => void }) {
   const { colors, radius, space } = useTheme();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
@@ -122,6 +124,7 @@ function SheetBody({ visible, title, onClose, closeLabel, children, footer, onGo
             <AppText variant="heading">{title}</AppText>
           </View>
         </GestureDetector>
+        {header !== undefined && <View style={{ paddingHorizontal: space.xl, paddingBottom: space.md, gap: space.sm }}>{header}</View>}
         <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.xl, gap: space.sm }}>
           {children}
         </ScrollView>

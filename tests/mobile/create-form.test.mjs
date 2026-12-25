@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createValues } from "../../frontend/mobile/src/lib/schemas.ts";
-import { addMonths, minuteChoices, monthOf, monthWeeks } from "../../frontend/mobile/src/lib/month-grid.ts";
-import { EMPTY_VALUES, parseDraft, serializeDraft } from "../../frontend/mobile/src/l4-features/create/draft.ts";
+import { activityFormValues, createValues } from "../../frontend/mobile/src/lib/schemas.ts";
+import { addDays, addMonths, minuteChoices, monthOf, monthWeeks } from "../../frontend/mobile/src/lib/month-grid.ts";
+import { EMPTY_VALUES, parseDraft, serializeDraft, usualMinimum } from "../../frontend/mobile/src/l4-features/create/draft.ts";
 import { fieldToFocus, firstStepWithError, shownErrors, STEP_FIELDS } from "../../frontend/mobile/src/l4-features/create/steps.ts";
 
 test("a month's weeks run from Monday to Sunday", () => {
@@ -21,6 +21,8 @@ test("months change over the end of a year", () => {
   assert.equal(monthOf("2026-12-24"), "2026-12");
   assert.equal(addMonths("2026-12", 1), "2027-01");
   assert.equal(addMonths("2027-01", -1), "2026-12");
+  assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+  assert.equal(addDays("2026-12-25", 180), "2027-06-23");
 });
 
 test("minutes are every 5, and keep another one that is already chosen", () => {
@@ -30,7 +32,7 @@ test("minutes are every 5, and keep another one that is already chosen", () => {
 });
 
 test("every field of the form is in exactly one step", () => {
-  assert.deepEqual(STEP_FIELDS.flat().sort(), Object.keys(createValues.shape).sort());
+  assert.deepEqual(STEP_FIELDS.flat().sort(), Object.keys(activityFormValues.shape).sort());
 });
 
 test("the first step that needs fixing is found", () => {
@@ -50,6 +52,35 @@ test("a draft comes back for its own account only", () => {
   assert.equal(parseDraft(JSON.stringify({ user: "me", values: { title: "Old form" } }), "me"), null);
 });
 
+/** A draft exactly as the App before A1.11 wrote it: no meeting point, no tags, no `ownMinimum`. */
+const OLD_VALUES = {
+  title: "Badminton doubles", visibility: "unlisted", category_id: "cat", description: "Bring shoes", date: "2027-01-08", start: "20:00", end: "22:00",
+  area_id: "area", venue: "Court 1", address: "Jalan 1", venue_id: "", max_players: 10, min_players: 8, waitlist: 0, level: "beginner",
+  paid: true, fee: "12.50", payment_note: "Cash at the court", host_plays: false, gear_items: [{ label: "Shuttles", kind: "shared" }],
+};
+const oldDraft = (change = {}, rest = {}) => parseDraft(JSON.stringify({ user: "me", values: { ...OLD_VALUES, ...change }, ...rest }), "me");
+
+test("a draft from before the meeting point and the tags opens with all it had", () => {
+  assert.deepEqual(oldDraft(), { values: { ...OLD_VALUES, meeting_point: "", tags: [] } });
+  // Also one the server already has, or whose request is still unanswered: the request goes out again unchanged.
+  const request = { key: "k", body: { title: "Badminton doubles", min_players: 8 } };
+  const server = { id: "a", version: 1 };
+  assert.deepEqual(oldDraft({}, { request, server }).request, request);
+  assert.deepEqual(oldDraft({}, { request, server }).server, server);
+});
+
+test("the meeting point, the tags and the typed minimum come back; broken ones do not lose the rest", () => {
+  const values = { ...EMPTY_VALUES, title: "T", meeting_point: "Main entrance", tags: ["doubles", "indoor"] };
+  assert.deepEqual(parseDraft(serializeDraft("me", { values, ownMinimum: true }), "me"), { values, ownMinimum: true });
+  assert.deepEqual(oldDraft({ meeting_point: 3, tags: "doubles" }).values, { ...OLD_VALUES, meeting_point: "", tags: [] });
+});
+
+test("the minimum is 8, or all of a smaller group; another one was the host's own", () => {
+  assert.deepEqual([20, 8, 4, 1, 0, NaN].map(usualMinimum), [8, 8, 4, 1, 1, 8]);
+  assert.equal(oldDraft({ max_players: 4, min_players: 4 }).ownMinimum, undefined);
+  assert.equal(oldDraft({ min_players: 6 }).ownMinimum, true);
+});
+
 test("an emptied number is refused by the form after a restart, not turned into zero", () => {
   const { values } = parseDraft(serializeDraft("me", draft), "me");
   assert.equal(createValues.shape.max_players.safeParse(values.max_players).success, false);
@@ -67,8 +98,10 @@ test("an unanswered request and a server draft are kept; broken ones are dropped
 
 test("after a failed check the cursor goes to the first wrong field only when that field is typed", () => {
   const when = STEP_FIELDS[1];
-  assert.equal(fieldToFocus(when, (field) => ["date", "venue"].includes(field)), null);
-  assert.equal(fieldToFocus(when, (field) => ["venue", "address"].includes(field)), "venue");
+  assert.equal(fieldToFocus(when, (field) => ["date", "address"].includes(field)), null);
+  // The place opens a search; its address is typed.
+  assert.equal(fieldToFocus(when, (field) => ["venue", "address"].includes(field)), null);
+  assert.equal(fieldToFocus(when, (field) => ["address", "meeting_point"].includes(field)), "address");
   assert.equal(fieldToFocus(when, () => false), null);
 });
 

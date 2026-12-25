@@ -27,7 +27,7 @@ function setup(answers = {}) {
   const log = [];
   const saved = [];
   const defaults = {
-    createVenue: [{ id: "v1" }],
+    createVenue: [{ id: "v1", address_conflict: false }],
     createDraft: [activity("draft")],
     publishDraft: [activity("published", 2)],
     readActivity: [activity("draft", 5)],
@@ -47,7 +47,8 @@ function setup(answers = {}) {
 
 test("a new activity makes the venue, the draft, then publishes with the host's seat", async () => {
   const flow = setup();
-  assert.equal((await flow.run({ values })).status, "published");
+  const outcome = await flow.run({ values });
+  assert.deepEqual([outcome.kind, outcome.activity.status], ["published", "published"]);
   assert.deepEqual(flow.names(), ["createVenue", "createDraft", "publishDraft"]);
   assert.deepEqual(flow.log[2], ["publishDraft", "a1", 1, true]);
 });
@@ -62,6 +63,21 @@ test("the body has Malaysia times over midnight, a trimmed title and no note for
   assert.equal("gear_items" in body, false);
   const paid = activityBody({ ...values, paid: true, fee: "12.50" }, "v1");
   assert.deepEqual([paid.fee_minor_units, paid.payment_note], [1250, "cash"]);
+});
+
+test("a name that is saved with another address asks first: nothing is created or saved", async () => {
+  const venue = { id: "v9", area_id: "area", name: "Court 1", address: "Jalan 9", address_conflict: true };
+  const flow = setup({ createVenue: [venue] });
+  assert.deepEqual(await flow.run({ values }), { kind: "address_conflict", venue });
+  assert.deepEqual(flow.names(), ["createVenue"]);
+  assert.deepEqual(flow.saved, []);
+});
+
+test("the meeting point and the tags are sent only when there are any", () => {
+  const plain = activityBody({ ...values, meeting_point: "  " }, "v1");
+  assert.deepEqual(["meeting_point" in plain, "tags" in plain], [false, false]);
+  const full = activityBody({ ...values, meeting_point: " Main entrance ", tags: ["doubles"] }, "v1");
+  assert.deepEqual([full.meeting_point, full.tags], ["Main entrance", ["doubles"]]);
 });
 
 test("the request is saved before it is sent, and an unanswered one is sent again unchanged", async () => {
@@ -90,7 +106,7 @@ test("a draft the server already has is published, not made again", async () => 
 
 test("an unanswered publish is settled by reading the activity", async () => {
   const done = setup({ publishDraft: [lost()], readActivity: [activity("published", 4)] });
-  assert.equal((await done.run({ values })).version, 4);
+  assert.equal((await done.run({ values })).activity.version, 4);
 
   const open = setup({ publishDraft: [lost()] });
   await assert.rejects(open.run({ values }));

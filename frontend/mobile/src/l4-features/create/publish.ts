@@ -6,32 +6,40 @@ import type { components } from "@gatherx/api-client";
 import { fromLocalInput } from "@gatherx/i18n/time";
 
 import type { Activity } from "../../lib/models";
-import { activityTimes, feeMinorUnits, type CreateValues } from "../../lib/schemas";
+import { activityTimes, feeMinorUnits, type ActivityFormValues } from "../../lib/schemas";
 import type { LocalDraft } from "./draft";
 import { CreateFailure } from "./failure";
 
 type Schemas = components["schemas"];
+/** `address_conflict`: this name is already saved in the area, with the address in the answer. */
+export type SavedVenue = Schemas["VenueCreated"];
 
 export type CreateRequests = {
-  createVenue: (body: Schemas["VenueCreate"]) => Promise<{ id: string }>;
+  createVenue: (body: Schemas["VenueCreate"]) => Promise<SavedVenue>;
   createDraft: (body: Schemas["ActivityCreate"], key: string) => Promise<Activity>;
   publishDraft: (id: string, version: number, hostPlays: boolean) => Promise<Activity>;
   readActivity: (id: string) => Promise<Activity>;
   newKey: () => string;
 };
 
+export type PublishOutcome =
+  | { kind: "published"; activity: Activity }
+  /** The place's name is already saved with another address. Nothing was created. */
+  | { kind: "address_conflict"; venue: SavedVenue };
+
 /** Wall-clock date and time in Malaysia time to a UTC instant (the venue's zone). */
 export const toInstant = (date: string, time: string) => fromLocalInput(`${date}T${time}`);
 
-export function venueBody(values: CreateValues): Schemas["VenueCreate"] {
+export function venueBody(values: ActivityFormValues): Schemas["VenueCreate"] {
   return { area_id: values.area_id, name: values.venue.trim(), address: values.address.trim() };
 }
 
 /** The POST /activities body for valid form values. */
-export function activityBody(values: CreateValues, venueId: string): Schemas["ActivityCreate"] {
+export function activityBody(values: ActivityFormValues, venueId: string): Schemas["ActivityCreate"] {
   const times = activityTimes(values, toInstant);
   if (!times) throw new CreateFailure("activity:create.failed");
   const note = values.payment_note.trim();
+  const meetingPoint = values.meeting_point.trim();
   return {
     category_id: values.category_id,
     title: values.title.trim(),
@@ -47,17 +55,25 @@ export function activityBody(values: CreateValues, venueId: string): Schemas["Ac
     venue_id: venueId,
     visibility: values.visibility ?? "public",
     payment_note: values.paid && note ? note : null,
+    ...(meetingPoint ? { meeting_point: meetingPoint } : {}),
+    ...(values.tags.length ? { tags: values.tags } : {}),
     ...(values.gear_items?.length ? { gear_items: values.gear_items } : {}),
   };
 }
 
-/** Returns the published activity; `save` keeps each step before the next request goes out. */
-export async function createAndPublish(draft: LocalDraft, save: (draft: LocalDraft) => void, send: CreateRequests): Promise<Activity> {
+/** `save` keeps each step before the next request goes out. */
+export async function createAndPublish(draft: LocalDraft, save: (draft: LocalDraft) => void, send: CreateRequests): Promise<PublishOutcome> {
+  const published = (activity: Activity): PublishOutcome => ({ kind: "published", activity });
   const { values } = draft;
   let { server, request } = draft;
   if (!server) {
     if (!request) {
-      const venueId = values.venue_id || (await send.createVenue(venueBody(values))).id;
+      let venueId = values.venue_id;
+      if (!venueId) {
+        const venue = await send.createVenue(venueBody(values));
+        if (venue.address_conflict) return { kind: "address_conflict", venue };
+        venueId = venue.id;
+      }
       request = { key: send.newKey(), body: activityBody(values, venueId) };
     }
     save({ values, request });
@@ -70,15 +86,15 @@ export async function createAndPublish(draft: LocalDraft, save: (draft: LocalDra
     }
     server = { id: created.id, version: created.version };
     save({ values, server });
-    if (created.status === "published") return created;
+    if (created.status === "published") return published(created);
   }
   try {
-    return await send.publishDraft(server.id, server.version, values.host_plays);
+    return published(await send.publishDraft(server.id, server.version, values.host_plays));
   } catch (cause) {
     const refused = cause instanceof CreateFailure && (cause.code === "RSVP_TIME_CONFLICT" || cause.code === "EMAIL_NOT_VERIFIED");
     if (!(cause instanceof CreateFailure) || refused) throw cause;
     const current = await send.readActivity(server.id);
-    if (current.status === "published") return current;
+    if (current.status === "published") return published(current);
     save({ values, server: { id: server.id, version: current.version } });
     throw cause;
   }

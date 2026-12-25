@@ -2,6 +2,7 @@
 export { Chip, CheckRow } from "./Choice";
 export { ConfirmSheet } from "./ConfirmSheet";
 export { DateField, TimeField } from "./DateTimeFields";
+export { Disclosure } from "./Disclosure";
 export { GlassBar } from "./GlassBar";
 export { FormNumberField, FormTextField } from "./FormTextField";
 export { LinkRow, OptionRow, SwitchRow } from "./ListRows";
@@ -11,6 +12,7 @@ export { PickerField } from "./PickerField";
 export { PullToRefresh } from "./PullToRefresh";
 export { Screen } from "./Screen";
 export { SearchField } from "./SearchField";
+export { Segmented } from "./Segmented";
 export { Select, type SelectOption } from "./Select";
 export { Sheet } from "./Sheet";
 export { EmptyState, ErrorState } from "./States";

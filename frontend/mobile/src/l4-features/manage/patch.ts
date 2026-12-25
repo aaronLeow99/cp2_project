@@ -4,7 +4,7 @@ import type { components } from "@gatherx/api-client";
 import { toLocalInput } from "@gatherx/i18n/time";
 
 import type { Activity } from "../../lib/models";
-import { activityTimes, feeMinorUnits, type CreateValues } from "../../lib/schemas";
+import { activityTimes, feeMinorUnits, type ActivityFormValues } from "../../lib/schemas";
 import { toInstant } from "../create/publish";
 
 export type ActivityPatch = components["schemas"]["ActivityPatch"];
@@ -17,7 +17,7 @@ export function allowedVisibilities(activity: Pick<Activity, "status" | "visibil
   return activity.status === "draft" ? VISIBILITIES : VISIBILITIES.slice(VISIBILITIES.indexOf(activity.visibility));
 }
 
-export function valuesFor(activity: Activity): CreateValues {
+export function valuesFor(activity: Activity): ActivityFormValues {
   const start = toLocalInput(activity.starts_at);
   return {
     title: activity.title,
@@ -31,6 +31,8 @@ export function valuesFor(activity: Activity): CreateValues {
     venue: activity.venue.name,
     address: activity.venue.address ?? "",
     venue_id: activity.venue.id,
+    meeting_point: activity.meeting_point ?? "",
+    tags: activity.tags ?? [],
     min_players: activity.min_players,
     max_players: activity.max_players,
     waitlist: activity.waitlist_capacity,
@@ -43,7 +45,7 @@ export function valuesFor(activity: Activity): CreateValues {
 }
 
 /** The changed fields and the version they were read at, or null when nothing changed. */
-export function activityPatch(base: Activity, values: CreateValues, venueId: string): ActivityPatch | null {
+export function activityPatch(base: Activity, values: ActivityFormValues, venueId: string): ActivityPatch | null {
   const before = valuesFor(base);
   const patch: Omit<ActivityPatch, "version"> = {};
   if (values.title.trim() !== base.title) patch.title = values.title.trim();
@@ -57,6 +59,12 @@ export function activityPatch(base: Activity, values: CreateValues, venueId: str
   if (values.waitlist !== base.waitlist_capacity) patch.waitlist_capacity = values.waitlist;
   const fee = feeMinorUnits(values);
   if (fee !== null && fee !== base.fee_minor_units) patch.fee_minor_units = fee;
+  // An empty text clears it. A free activity has no note: the server drops it with the price.
+  const meetingPoint = values.meeting_point.trim() || null;
+  if (meetingPoint !== (base.meeting_point ?? null)) patch.meeting_point = meetingPoint;
+  const note = values.payment_note.trim() || null;
+  if (values.paid && note !== (base.payment_note ?? null)) patch.payment_note = note;
+  if (values.tags.join() !== (base.tags ?? []).join()) patch.tags = values.tags;
   const startChanged = values.date !== before.date || values.start !== before.start;
   if (startChanged || values.end !== before.end) {
     const times = activityTimes(values, toInstant);

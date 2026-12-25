@@ -5,6 +5,7 @@ import { formatPrice } from "@gatherx/i18n/format";
 import { formatDay, formatTime } from "@gatherx/i18n/time";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import ExternalLink from "lucide-react-native/icons/external-link";
+import Flag from "lucide-react-native/icons/flag";
 import Lock from "lucide-react-native/icons/lock";
 import MapPin from "lucide-react-native/icons/map-pin";
 import Navigation from "lucide-react-native/icons/navigation";
@@ -106,6 +107,12 @@ export function ActivityDetails({ activity, category, area, now }: Props) {
           </Fact>
         ) : (
           <Fact icon={Lock} title={t("activity:facts.addressHidden")} muted divider />
+        )}
+        {/* The API leaves it out for everyone who may not see the address (INV-20). */}
+        {activity.meeting_point && (
+          <Fact icon={Flag} title={activity.meeting_point} divider>
+            <AppText variant="muted">{t("activity:facts.meetingPoint")}</AppText>
+          </Fact>
         )}
       </View>
 

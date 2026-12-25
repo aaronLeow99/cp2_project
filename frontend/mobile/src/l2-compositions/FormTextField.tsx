@@ -39,7 +39,7 @@ export function FormTextField<T extends FieldValues>({ control, name, onEdit, ..
 }
 
 /** A whole number: digits only, and an empty field is NaN, which the schemas refuse with their own message. */
-export function FormNumberField<T extends FieldValues>({ control, name, ...props }: Omit<Props<T>, "onEdit" | "keyboardType">) {
+export function FormNumberField<T extends FieldValues>({ control, name, onEdit, ...props }: Omit<Props<T>, "onEdit" | "keyboardType"> & { onEdit?: (value: number) => void }) {
   const { t } = useAppTranslation();
   return (
     <Controller
@@ -53,7 +53,9 @@ export function FormNumberField<T extends FieldValues>({ control, name, ...props
           value={Number.isFinite(field.value) ? String(field.value) : ""}
           onChangeText={(text) => {
             const digits = text.replace(/\D/g, "").slice(0, 4);
-            field.onChange(digits === "" ? NaN : Number(digits));
+            const next = digits === "" ? NaN : Number(digits);
+            field.onChange(next);
+            onEdit?.(next);
           }}
           onBlur={field.onBlur}
           error={fieldState.error?.message ? t(fieldState.error.message as TranslationKey) : undefined}
