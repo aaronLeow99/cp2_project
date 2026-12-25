@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { meKey } from "../../lib/query";
@@ -37,7 +37,10 @@ export function useHomeSections(perCategory: number) {
   });
 }
 
-/** Explore's paged feed with "Load more". */
+/**
+ * Explore's paged feed with "Load more". While a changed filter is on its way the last list stays
+ * (`isPlaceholderData`), but not one of another region: `showNewRegion` empties those.
+ */
 export function useActivityFeed(filters: ActivityFilters, limit: number, enabled = true) {
   return useInfiniteQuery({
     queryKey: activityKeys.browse(filters, limit),
@@ -45,6 +48,19 @@ export function useActivityFeed(filters: ActivityFilters, limit: number, enabled
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled,
+    placeholderData: (previous) => previous,
+  });
+}
+export type ActivityFeed = ReturnType<typeof useActivityFeed>;
+
+/** How many activities each of these lists would have. */
+export function useActivityCounts(lists: readonly ActivityFilters[]) {
+  return useQueries({
+    queries: lists.map((filters) => ({
+      queryKey: activityKeys.browseCount(filters),
+      queryFn: async ({ signal }: { signal: AbortSignal }) => (await discoveryApi.list(filters, 1, undefined, signal)).total_count ?? 0,
+      staleTime: 30_000,
+    })),
   });
 }
 

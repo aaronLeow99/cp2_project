@@ -9,3 +9,4 @@ export { Loading } from "./Loading";
 export { PressableScale } from "./PressableScale";
 export { Row } from "./Row";
 export { Skeleton } from "./Skeleton";
+export { SwitchMark } from "./SwitchMark";

@@ -18,8 +18,8 @@ export function useCardGrid() {
 }
 
 /** One card's place; cards of a row share the height of the tallest. */
-export function CardCell({ width, children }: { width: number; children: ReactNode }) {
-  return <View style={{ width }}>{children}</View>;
+export function CardCell({ width, opacity = 1, children }: { width: number; opacity?: number; children: ReactNode }) {
+  return <View style={{ width, opacity }}>{children}</View>;
 }
 
 export function CardGridSkeleton({ rows = 2 }: { rows?: number }) {

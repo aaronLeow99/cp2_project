@@ -1,8 +1,12 @@
 // The place search and the tags of the Create and Edit forms (A1.11).
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { test } from "node:test";
 
-import { fittingTags, nameNewPlace, pickArea, pickVenue, placeSuggestions } from "../../frontend/mobile/src/l4-features/create/places.ts";
+import { EMPTY_VALUES, parseDraft, serializeDraft } from "../../frontend/mobile/src/l4-features/create/draft.ts";
+import { dropMisfitTags, fittingTags, nameNewPlace, pickArea, pickVenue, placeSuggestions } from "../../frontend/mobile/src/l4-features/create/places.ts";
+
+const { QueryClient, QueryObserver } = createRequire(new URL("../../frontend/mobile/package.json", import.meta.url))("@tanstack/react-query");
 
 const venue = (id, area_id, name, address = `Jalan ${id}`) => ({ id, area_id, name, address });
 const venues = [venue("v1", "kl", "Court Bangsar"), venue("v2", "pj", "Court Utama"), venue("v3", "pj", "Sports hall", "Court road 3")];
@@ -56,11 +60,74 @@ test("an address typed for a new place stays with another name or area", () => {
   assert.deepEqual(form.state, { venue: "", venue_id: "", area_id: "kl", address: "Jalan 9" });
 });
 
+const catalogue = [
+  { code: "doubles", categories: ["badminton"] },
+  { code: "indoor", categories: ["badminton", "gym"] },
+];
+const categories = [{ id: "c1", code: "badminton" }, { id: "c2", code: "gym" }];
+
 test("another category keeps only the tags that also go with it", () => {
-  const catalogue = [
-    { code: "doubles", categories: ["badminton"] },
-    { code: "indoor", categories: ["badminton", "gym"] },
-  ];
   assert.deepEqual(fittingTags(["doubles", "indoor", "retired"], catalogue, "gym"), ["indoor"]);
-  assert.deepEqual(fittingTags(["doubles"], catalogue, undefined), []);
+  const form = formWith({ category_id: "c2", tags: ["doubles", "indoor"] });
+  dropMisfitTags(form, catalogue, categories);
+  assert.deepEqual(form.state.tags, ["indoor"]);
+});
+
+/**
+ * The form beside the tag catalogue, as ActivityFields runs them: it asks again when the category or the
+ * catalogue changes. `answers` are the server's, one for each request.
+ */
+function formWithCatalogue(...answers) {
+  const client = new QueryClient();
+  const query = new QueryObserver(client, { queryKey: ["activity-tags"], retry: false, queryFn: () => answers.shift()() });
+  const form = formWith({ category_id: "c1", tags: ["doubles", "indoor"] });
+  const ask = () => dropMisfitTags(form, query.getCurrentResult().data, categories);
+  query.subscribe(ask);
+  /** The draft as the App writes it now, and reads it after a restart. */
+  const stored = () => parseDraft(serializeDraft("me", { values: { ...EMPTY_VALUES, category_id: form.state.category_id, tags: form.state.tags } }), "me").values.tags;
+  const choose = (id) => {
+    form.setValue("category_id", id);
+    ask();
+  };
+  return { client, query, form, stored, choose };
+}
+
+/** Until the observers have heard of the answer. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+test("another category while the tags are still loading: all stay, then only those that go with it", async () => {
+  let arrive;
+  const { client, query, form, stored, choose } = formWithCatalogue(() => new Promise((resolve) => (arrive = resolve)));
+  choose("c2");
+  await settled();
+  assert.equal(query.getCurrentResult().status, "pending");
+  assert.deepEqual(form.state.tags, ["doubles", "indoor"]);
+  assert.deepEqual(stored(), ["doubles", "indoor"]);
+  arrive(catalogue);
+  await settled();
+  assert.deepEqual(form.state.tags, ["indoor"]);
+  assert.deepEqual(stored(), ["indoor"]);
+  client.clear();
+});
+
+test("another category after the tags failed to load: all stay, until a retry brings them", async () => {
+  const { client, query, form, stored, choose } = formWithCatalogue(() => Promise.reject(new Error("offline")), () => Promise.resolve(catalogue));
+  await settled();
+  assert.equal(query.getCurrentResult().status, "error");
+  choose("c2");
+  assert.deepEqual(form.state.tags, ["doubles", "indoor"]);
+  assert.deepEqual(stored(), ["doubles", "indoor"]);
+  await query.refetch();
+  await settled();
+  assert.deepEqual(form.state.tags, ["indoor"]);
+  client.clear();
+});
+
+test("tags stay while the categories are loading, and in the category an activity was saved with", () => {
+  const form = formWith({ category_id: "c2", tags: ["doubles", "retired"] });
+  dropMisfitTags(form, catalogue, []);
+  dropMisfitTags(form, catalogue, categories, "c2");
+  assert.deepEqual(form.state.tags, ["doubles", "retired"]);
+  dropMisfitTags(form, catalogue, categories, "c1");
+  assert.deepEqual(form.state.tags, []);
 });

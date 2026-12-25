@@ -57,44 +57,22 @@ deployment, pre-deploy security work, and review.
 
 ## Current focus
 
+- **Completed through PR #118 (database at migration `0042_account_deletion.py`, 2026-12-25):**
+  - ADR 0026 PR 2 to PR 6 (#75 to #81); INV-30 immediate access revocation (#86, migration 0038).
+  - Observatory look U0/U1 finished: PR 1 (#83), PR 2 (#84), star drawings on demand (#85), PR 3 + PR 4 combined (#95). Home on demand postponed (#88).
+  - Backend: Create form APIs (#92, migration 0039), browse region + Explore filters + Home sections (#97, migration 0040, ADR 0027), T-W8.01 weighted + MMR ranker (#103), username/password change + profile location (#105, migration 0041), host attendance verification reminders (#107), T-W8.02 shortfall warning (#108, ADR 0029), account deletion backend (#115, migration 0042, ADR 0028).
+  - Web: second release (#109: shorter Create form #98, failed page download retry #99, ActivityPanel + context menu #101, Home + Explore + `/search` redirect #102, browse region picker + Edit profile reorder/preview #106), Settings › Account (username, password) + profile location + 90-day old username redirect (#112), Create/Manage form wired to #92 (#114), T-W8.02 shortfall warning + attendance reminder texts (#117).
+  - Android: A1.00 to A1.08 (#67, #68, #70, #71, #87, #89, #90, #91, #93, #94, #104), A1.09 browse region + Home + onboarding (#110), A1.10 icon/launch screen + Account info/password + Edit profile with location/preview (#111), A1.11 Create/edit forms (#116), A1.12 Explore filters/count/live search (#118).
+  - Deploy and pre-deploy security: Azure prod compose, Nginx, TLS, runbook (#96), pre-deploy T-W7.05 security audit + INV-06/18/21/24/25 tests (#100), `/download/` versioned APK hosting (#113).
+- **New owner order (2026-12-25, supersedes the remaining D-40 sequence):**
+  1. **Delete account page** (web and Android; backend done in #115, ADR 0028);
+  2. **Automatic teams** (T-W8.04, OpenSkill, D-42; ADR in progress);
+  3. **Activity photo banner** (read-only plan and new ADR first, D-33);
+  4. **Android App catch-up to web** (activity sheet from a list, long-press context menu, shortfall warning, attendance verification reminder texts, Delete account, teams, photo banner, real FCM push, `/ws/activities/{id}` removal, signed APK with next `versionCode` and real-phone checks);
+  5. **Update the live website** only after all four items above are complete.
+- Phase 7 and the pilot arms remain paused pending testers and ethics confirmation (D-25).
 - Research: [T-6.08 offline recommendation replay](docs/plans/t-6.08.md) is done (PR #64). Offline
   RQ1 favours weighted + MMR over both baselines (D-26, D-27).
-- Phase 7 and the pilot arms are paused pending testers and ethics confirmation (D-25). T-W8.04,
-  T-W8.01 and T-W8.02 are brought forward for everyone, with no arms (D-31).
-- ADR 0026 work is done: PR 2 to PR 6 are merged (#75 to #81), and the development database is at
-  0037 (2026-12-24).
-- Order (D-40, owner 2026-12-24; replaces the D-31 and D-33 order), one PR at a time:
-  1. the look foundation (U0 done, U1 in progress: PR 1 (#83) and PR 2 (#84) merged; now the star
-     drawings on demand, then Home on demand in a PR of its own, then PR 3 type; D-43, D-44,
-     [plan](docs/plans/u1.md));
-  2. the components (U2);
-  3. the activity card and panel, search, the context menu, Home, Explore and the browse region
-     (D-39, [ADR 0027](docs/adr/0027-browse-region-and-for-you.md));
-  4. sharing (copy the link), Edit profile and Settings, including Account; then the immediate refusal
-     at every entry point (INV-30) and, after it, Delete account
-     ([ADR 0028](docs/adr/0028-account-deletion.md));
-  5. T-W8.04 teams, T-W8.01 recommendations, T-W8.02 attendance risk;
-  6. the activity photo banner (read-only plan and a new ADR first, D-33) and the other pages (U3);
-  7. the App, A1.03 to A1.08 (U4 with them);
-  8. the pre-deploy security tasks (INV-30 is only rechecked here);
-  9. the deployment;
-  10. the APK download QR code.
-  Each new feature starts with a plan; account deletion is its own PRs (ADR 0028). Details:
-  [ui-spec](docs/design/ui-spec.md) section 14.
-- A1 plan approved (D-28, D-29). A1.00 (#67, #68), A1.01 (#70) and A1.02 (#71) are merged.
-  Development uses the `Pixel_8_Pro` emulator; the Reno 13 is checked once after deployment (D-29,
-  amended). A1.03 (discover and activity) is partly built on `a1/a1.03-discover-activity` (the shell
-  and most of A1.03a) and is paused until its place in the D-40 order. Each A1 PR carries English
-  emulator screenshots (light and dark) and fills its rows of the parity table
-  ([a1.md](docs/plans/a1.md)).
-- Before the deployment come the pre-deploy security tasks: the security part of T-W7.05, with the
-  pre-deploy invariant tests in the [Backlog](#web-track), and a recheck of INV-30. INV-30 itself is
-  built in step 4, before the account deletion (owner, 2026-12-24): T-W7.02's immediate token
-  revocation, and T-W8.05's rule that a deactivated account is rejected at once by every chat REST
-  endpoint, the host's remove-member and the roster, with a test for each.
-- Putting the backend online for testers: D-04 decided (Azure for Students VM, student domain,
-  Cloudflare). [Deployment plan](docs/plans/deploy-azure.md) written, plan only; decisions in its
-  section 11.
 - Last measured static entry: 215.73 kB gzip (star drawings on demand, local build, 2026-12-24).
 
 ## Archive
@@ -139,19 +117,19 @@ Use [completed Web work](docs/plan_history.md#completed-web-work-through-w6),
 | D-29 | A1 plan decisions, second round ([plan](docs/plans/a1.md) sections 8 and 9): the `Pixel_8_Pro` emulator (API 36) driven by the agent, JDK 17, the section 6 dependencies, push text in en, zh-CN and ms, a sideloaded release APK with the key outside the repository and a tested backup, and a CMake staging plugin for Windows path length. English screenshots per A1 PR (zh-CN and ms checked by tests); the OPPO Reno 13 only for one final check after deployment, with the ColorOS push tests | accepted 2026-12-21 (owner); items 10 and 11 amended 2026-12-21; item 10 screenshots amended 2026-12-22; order superseded by D-31 |
 | D-30 | One user type, broad categories, levels, no badges ([ADR 0026](docs/adr/0026-one-user-type-categories-levels.md), system_design 3.21): no account roles and no admin UI, the owner's server CLI instead (T-W8.05), no reporting or blocking; twelve broad categories with no subtypes, pilots Sports and Tabletop Games; a host-chosen activity level and a level given at RSVP, which never blocks joining; badges removed, host-confirmed attendance kept; RQ3 online uses RSVP levels and OpenSkill stays offline; a one-time breaking API change for PR 3 to PR 6 | accepted 2026-12-22 (owner); PR 3 to PR 6 built (#78 to #81); not built: T-W8.05, T-W8.04; OpenSkill for teams decided by D-42, ADR still to write |
 | D-31 | New order: PR 2, guardrails, PR 3 to PR 6, U0 to U2, T-W8.04, T-W8.01, T-W8.02, U3, A1.03 to A1.08, the pre-deploy security tasks, deploy, testers. The three T-W8 features are the same for everyone: no arms, consent or exports. The RQ3 three-level supplementary experiment comes before T-W8.04 and the RQ1 twelve-category experiment before T-W8.01. Before T-W8.02 goes live the project lead decides the use of attendance data (D-41); its plan lists the data used, retention and handling after account deletion. Each feature starts with a plan | accepted 2026-12-22 (owner); changes the D-25 and D-29 order; order superseded by D-40 |
-| D-32 | The "Observatory" look ([ui-spec](docs/design/ui-spec.md) 2.1): neutral black and grey, a star-chart negative in light theme, a generated star field (its aurora wisp is replaced by D-44), level gold for activities only, teal and violet only for the selection line, focus, links, unread dots and charts, and the text wordmark kept. Icons are coolicons Duotone (MIT) with lucide for small utility icons; Apple's Figma files and design libraries, SF Pro and SF Symbols are not used; activity cards and covers use an optional host photo with a generated placeholder (a new feature, plan first), and no other photo is used | accepted 2026-12-22 (owner); supersedes D-14; not built: U0 to U4, activity photo banner |
+| D-32 | The "Observatory" look ([ui-spec](docs/design/ui-spec.md) 2.1): neutral black and grey, a star-chart negative in light theme, a generated star field (its aurora wisp is replaced by D-44), level gold for activities only, teal and violet only for the selection line, focus, links, unread dots and charts, and the text wordmark kept. Icons are coolicons Duotone (MIT) with lucide for small utility icons; Apple's Figma files and design libraries, SF Pro and SF Symbols are not used; activity cards and covers use an optional host photo with a generated placeholder (a new feature, plan first), and no other photo is used | accepted 2026-12-22 (owner); supersedes D-14; U0 and U1 built (#83, #84, #85, #95); not built: U2, U3, activity photo banner |
 | D-33 | The activity photo banner comes after PR 6 and before U0, starting with a read-only plan and a new ADR (owner, 2026-12-22). There are no more full mock rounds: Explore, Chat, Create, Profile and the other screens are built straight from ui-spec 2.1 and LAYOUT, and every UI PR carries English screenshots that the owner reviews before merging | accepted 2026-12-22 (owner); changes the D-31 order; the banner's place superseded by D-40 (step 6) |
 | D-34 | PR 5 decisions: the twelve old categories move to the broad ones (futsal, badminton, basketball, volleyball, pickleball, table tennis and football to Sports; board games and mahjong to Tabletop Games; hiking to Outdoor & Adventure; running to Fitness & Wellness; karaoke to Music & Performance), `cover_color_key` and `is_team_based` are dropped, `is_outdoor` stays and `asks_level` is yes for Sports, Tabletop Games, Video Games, Outdoor & Adventure, Fitness & Wellness, Music & Performance, Arts & Crafts and Learning & Workshops. The profile charts sit under the header, show with no activity and count host-confirmed attendance only; the heatmap covers 20 weeks with an empty step of #D6D6D6 (light) and #363636 (dark) and a dark top step of #F5F3EE (#F5F5F5 until look PR 1; owner, 2026-12-24); the radar keeps its colours until U1; the share preview uses the generic image. Migration 0036 and PR 6 are deployed together, with no public access between them: 0036 merges interests at the higher self-rated level, which then applies to every activity of the broad category while joins still check `skill_min` and `skill_max`, until PR 6 removes the level check (rehearsal on the dev data: no eligibility change, since every open activity allows levels 1 to 5) | accepted 2026-12-23 (owner); built in PR 5 (migration 0036) |
 | D-35 | PR 6 level decisions ([plan](docs/plans/pr6-levels.md)): an RSVP level is seen only by its participant and the host (INV-29); a host's level change posts an unread chat notice with no push or email; a participant changes their level until the start without telling the host; accepting an offer asks nothing; the choice is pre-filled with the last level in the category; the App joins no level-asking activity before U4 and shows one line, while the server still requires the level; the activity level is never null (All levels by default); text only until the U1 gold badge; old recommendation records stay and new ones use `rq1-candidate-v2`; replay-v2 (last level against activity level, plus an ablation) is a T-W8.01 prerequisite; a level for a category that asks none is 422 and a reused key with another level 409; the host's own level is not asked (T-W8.04). Migration 0037 is deployed together with 0036 (D-34) | accepted 2026-12-23 (owner); built in PR 6 (migration 0037) |
 | D-36 | Home has no Shuffle and no random recommendations: For You stays the ranked list (D-19, D-26, D-27). This corrects the Home requirement given with the read-only HIG checklist (2026-12-23); nothing was built for it | accepted 2026-12-23 (owner); docs only |
-| D-37 | Browse region and For You ([ADR 0027](docs/adr/0027-browse-region-and-for-you.md), system_design 3.23): sign-in and sign-up ask no region; signed in, the person picks all of Malaysia, a state or an area at the top right, default all of Malaysia, stored on the server, seen only by them and shared by Home and Explore. All of Malaysia sets no limit, a state includes all its areas, an area only its own activities; no kilometres, `home_point` or `home_area_id`. "Area" is the database's existing level, not renamed, and old activities need no migration. For You ranks from the interests chosen at sign-up; pins apply to Explore only. New `ranker_version` and feature schema, never pooled with older records. No random batches (K-14 void); weighted ranking and embeddings stay with T-W8.01 | accepted 2026-12-24 (owner); not built |
-| D-38 | Deleting an account ([ADR 0028](docs/adr/0028-account-deletion.md)): password confirmation, no grace period, no download, replacing T-W7.02's 30-day grace; open hosted activities first cancelled or ended; RSVPs of activities that have not started left with promotion, those of started or ended ones kept unchanged; votes deleted from polls that have not ended and kept in ended ones (INV-27); the cleanup is an internal job the server continues by itself; every device signed out and every entry point refusing at once (INV-30); personal data, images and their venue addresses deleted at once; past messages, activities and attendance kept as "Deleted user"; old usernames never reused, the email can register again | accepted 2026-12-24 (owner); not built, INV-30 untested |
-| D-39 | UI decisions (ui-spec 2.2, LAYOUT; review report section D): an activity opens as a panel over the list (centred on a computer, a sheet from the bottom on a phone, swipe down or the close button), with its own URL, Back returning to the list position, a full page on a direct link or reload, the level chosen in the panel, no address for non-members; Home is For You then the twelve categories with empty ones hidden, no Nearby, This weekend or Free only; Explore takes search and `/search` redirects there, with no region picker inside the page and weekend, free, time, fee, places left and sort in Filters; a right-click and long-press menu with `@radix-ui/react-context-menu` (approved, not installed), every item also reachable elsewhere; sharing copies the link and says "Link copied" (the App's clipboard dependency still needs approval, D-13); Edit profile in the order banner, avatar, display name, bio, location, with Preview, and the duplicates removed from Settings (location is new, region level only); Settings › Account: Account information, Change your password, Delete account; the Push and Email switches cover non-critical notices only and critical ones are always sent; K-5: a username changes once every 30 days, old links redirect for 90 days, old names stay reserved for good, the redirect stops at once when the account is deleted, and a viewer without access sees the same 404; the waiting states of ui-spec section 9.3 | accepted 2026-12-24 (owner); not built |
-| D-40 | New order: the look foundation (U0, U1); the components (U2); the activity card and panel, search, menus, Home, Explore and region; sharing, Edit profile and Settings, with the immediate refusal at every entry point (INV-30) before the account deletion; T-W8.04 teams, T-W8.01 recommendations, T-W8.02 attendance risk; the activity photo banner and the other pages (U3); the App (A1.03 to A1.08, U4); the pre-deploy security tasks, where INV-30 is only rechecked; deployment; the APK QR code | accepted 2026-12-24 (owner); replaces the D-31 and D-33 order |
+| D-37 | Browse region and For You ([ADR 0027](docs/adr/0027-browse-region-and-for-you.md), system_design 3.23): sign-in and sign-up ask no region; signed in, the person picks all of Malaysia, a state or an area at the top right, default all of Malaysia, stored on the server, seen only by them and shared by Home and Explore. All of Malaysia sets no limit, a state includes all its areas, an area only its own activities; no kilometres, `home_point` or `home_area_id`. "Area" is the database's existing level, not renamed, and old activities need no migration. For You ranks from the interests chosen at sign-up; pins apply to Explore only. New `ranker_version` and feature schema, never pooled with older records. No random batches (K-14 void); weighted ranking and embeddings stay with T-W8.01 | accepted 2026-12-24 (owner); built (#97 backend, #102/#106/#109 web, #110 Android; weighted + MMR in #103) |
+| D-38 | Deleting an account ([ADR 0028](docs/adr/0028-account-deletion.md)): password confirmation, no grace period, no download, replacing T-W7.02's 30-day grace; open hosted activities first cancelled or ended; RSVPs of activities that have not started left with promotion, those of started or ended ones kept unchanged; votes deleted from polls that have not ended and kept in ended ones (INV-27); the cleanup is an internal job the server continues by itself; every device signed out and every entry point refusing at once (INV-30); personal data, images and their venue addresses deleted at once; past messages, activities and attendance kept as "Deleted user"; old usernames never reused, the email can register again | accepted 2026-12-24 (owner); INV-30 built (#86, #100), backend deletion built (#115); Delete account UI not built (next) |
+| D-39 | UI decisions (ui-spec 2.2, LAYOUT; review report section D): an activity opens as a panel over the list (centred on a computer, a sheet from the bottom on a phone, swipe down or the close button), with its own URL, Back returning to the list position, a full page on a direct link or reload, the level chosen in the panel, no address for non-members; Home is For You then the twelve categories with empty ones hidden, no Nearby, This weekend or Free only; Explore takes search and `/search` redirects there, with no region picker inside the page and weekend, free, time, fee, places left and sort in Filters; a right-click and long-press menu with `@radix-ui/react-context-menu` (installed in #101/#109), every item also reachable elsewhere; sharing copies the link and says "Link copied" (`expo-clipboard` installed in #90); Edit profile in the order banner, avatar, display name, bio, location, with Preview, and the duplicates removed from Settings (location is new, region level only); Settings › Account: Account information, Change your password, Delete account; the Push and Email switches cover non-critical notices only and critical ones are always sent; K-5: a username changes once every 30 days, old links redirect for 90 days, old names stay reserved for good, the redirect stops at once when the account is deleted, and a viewer without access sees the same 404; the waiting states of ui-spec section 9.3 | accepted 2026-12-24 (owner); mostly built (#90, #95, #101, #102, #105, #106, #109, #110, #111, #112, #118); still not built: Delete account UI (web/App), Push switch (backend/web/App), Copy-link on web full activity page & chat details, Android activity sheet & context menu |
+| D-40 | New order: the look foundation (U0, U1); the components (U2); the activity card and panel, search, menus, Home, Explore and region; sharing, Edit profile and Settings, with the immediate refusal at every entry point (INV-30) before the account deletion; T-W8.04 teams, T-W8.01 recommendations, T-W8.02 attendance risk; the activity photo banner and the other pages (U3); the App (A1.03 to A1.08, U4); the pre-deploy security tasks, where INV-30 is only rechecked; deployment; the APK QR code | accepted 2026-12-24 (owner); replaces the D-31 and D-33 order; remaining order updated 2026-12-25 in Current focus |
 | D-41 | Where a document said to confirm with the supervisor, the project lead decides. Only who decides changes: every privacy and ethics requirement stays (D-01 to D-03 stay as confirmed) | accepted 2026-12-24 (owner) |
 | D-42 | Teams (T-W8.04) use OpenSkill, with starting ratings from the three levels. After the host enters the match result, the OpenSkill ratings are updated. Only the decision is recorded: the ADR is written once the T-W8.04 plan exists, and until it is accepted ADR 0026 decision 6 (no match results, no online ratings, OpenSkill offline only) stands | accepted 2026-12-24 (owner); no ADR yet, not built |
 | D-43 | The new look, foundation ([plan](docs/plans/u1.md)): five PRs, one open at a time: colours, glass, shadows and radii; type; icons, gold level badge, level picker and radar colours; motion and waiting states; star field. The sign-in brand panel is dark with white stars in both themes and only Home uses the inverted field; the wordmark is Inter 600 and Space Grotesk goes; colour names in the code stay with a mapping table in ui-spec 3.1, radius names change; `.ics` stays as it is; the gap report and plan are one file that every look PR updates. The App's colours and radii follow with its checks and the Android export only, no emulator: an exception for the look PRs and nothing else | accepted 2026-12-24 (owner); PR 1 built; order, aurora and gold changed by D-44 |
-| D-44 | The look, second round (changes D-32 and D-43): the aurora, teal to violet, is the light on hover, keyboard focus and press ("you are touching this") on activity cards, the sidebar, Create activity and primary buttons, and is no longer in the star field; never on lists, form fields, chat messages, the chat send button or danger buttons. Main buttons inside a form keep it, also on the sign-in pages (owner, same day). Gold shows an activity's level only: the tag, the line under the picture, the star dust and the placeholder; hover no longer glows gold. Look order: PR 2 card, aurora, level, icons and star field; PR 3 type; PR 4 the other motion and the waiting states. English menus have a capital on the first word only; times stay selectable to the minute; on a phone Enter adds a line in chat and the button sends, changed in code with the Chat page | accepted 2026-12-24 (owner); PR 2 built (#84), the chat change and PR 3 and PR 4 not built |
+| D-44 | The look, second round (changes D-32 and D-43): the aurora, teal to violet, is the light on hover, keyboard focus and press ("you are touching this") on activity cards, the sidebar, Create activity and primary buttons, and is no longer in the star field; never on lists, form fields, chat messages, the chat send button or danger buttons. Main buttons inside a form keep it, also on the sign-in pages (owner, same day). Gold shows an activity's level only: the tag, the line under the picture, the star dust and the placeholder; hover no longer glows gold. Look order: PR 2 card, aurora, level, icons and star field; PR 3 type; PR 4 the other motion and the waiting states. English menus have a capital on the first word only; times stay selectable to the minute; on a phone Enter adds a line in chat and the button sends, changed in code with the Chat page | accepted 2026-12-24 (owner); PR 2 (#84) and PR 3 + PR 4 (#95) built; web phone chat Enter-newline change still not built (Android done in #89) |
 
 Full wording: [decision records](docs/plan_history.md#decision-records-from-planmd); D-04, D-25 and
 D-29 as amended: [wording as of 2026-12-22](docs/plan_history.md#decision-records-wording-as-of-2026-12-22).
@@ -172,7 +150,8 @@ D-30's full wording is ADR 0026.
   import-linter, Ruff, mypy, Web lint, typecheck, unit tests, build, size, full
   `pnpm --filter web e2e`, and affected W3–W6 real-stack journeys.
   Since the guardrails PR, `pnpm check` also runs `ruff format --check`, the mobile tests and the
-  protected-files check.
+  protected-files check. (Note: GitHub Actions ran and passed on #113 on 2026-12-25; removing this
+  exception waits for the owner's Backlog item "Full CI on `main`".)
   It ends with the Backlog item "Full CI on `main`".
 
 - When upgrading Sonner from 2.0.8, check whether it still injects styles at runtime, whether
@@ -181,11 +160,13 @@ D-30's full wording is ADR 0026.
 - The invitation Playwright cases (`e2e/invites.spec.ts:235`, seen at 375 light, 768 dark and
   1440 light) can exhaust their 30-second timeout when run with high local concurrency. CI has
   not reproduced it. Investigate the root cause if it occurs in CI.
-- `e2e/activity-page.spec.ts` ("the activity page has no axe violations") loads the page 6 times and
-  scans it 8 times in one test: 16 to 29 of the 30 seconds allowed. On 2026-12-24 it ran out of time
-  in two full local runs with 8 workers. The code before and after the star drawings then took the same
-  total time side by side, with free memory down to 0.2 to 0.4 GB, so the likely cause is the computer,
-  not the change. `pnpm --filter web e2e --workers=5` passed (at most 23 seconds). Splitting it is open.
+- Long accessibility tests come close to Playwright's 30-second limit. On 2026-12-24 the one in
+  `e2e/activity-page.spec.ts` (6 page loads and 8 scans in one test) ran out of time in two full
+  local runs with 8 workers. It also took 26 to 31 seconds on another computer with enough memory
+  and only 2 workers (owner), so the test was too long; little free memory only makes it slower.
+  It is now two tests with the same scans (#88), and a full run with 8 workers passed. The closest
+  to the limit is now "Settings has no axe violations at 375px" (`e2e/settings.spec.ts`), 26 to 27
+  seconds; it is split when Settings changes (owner), with the same checks.
 - `e2e/chat.spec.ts:827` ("at the deadline the card reads the room again and closes") sets the poll
   deadline 2.5 s after building its data; under local load (8 workers plus a running emulator, 2026-12-21)
   the page rendered after the deadline, so `Closes ...` was never visible. It failed in 3 of 5 runs
@@ -198,9 +179,8 @@ D-30's full wording is ADR 0026.
 - Real-stack journeys (AGENTS.md): until T-W8.07 adds them to CI, they run locally, starting from
   the [W3 real-stack journey](docs/plans/t-w3.06.md#run-the-local-browser-exit).
 
-- W3 review follow-ups still open: immediate token revocation for disabled or deleted accounts
-  (T-W7.02, built with INV-30 in D-40 step 4), and server-approved research consent versions (T-W8.08). The other findings are assigned in the
-  web roadmap's task acceptance criteria.
+- W3 review follow-ups still open: server-approved research consent versions (T-W8.08). Immediate
+  token revocation for disabled or deleted accounts (INV-30) was built in #86 and rechecked in #100.
 
 - W4 wrap-up: the mobile-web chat check is replaced by the in-app chat check in A1.05 on the
   emulator (owner, 2026-12-21; [checklist](docs/plans/t-w4.04.md#w4-wrap-up-on-android)). Mobile-web
@@ -239,10 +219,6 @@ D-30's full wording is ADR 0026.
 - Migration 0011 (T-W0.05) must run with the Celery worker and Beat stopped: it may cancel a
   duplicate `processing` task. Reminder push keys now end in `:v{rsvp_version}`, so a reminder
   in flight across the deploy can be pushed twice (accepted, §10.2).
-- Exception for the look PRs only (owner, 2026-12-24, D-43): the App's colours and radii follow
-  the web, checked by its lint, typecheck, tests and Android export, without the emulator
-  screenshots AGENTS.md asks for. Its look is checked on the emulator in U4. Remove this entry after
-  look PR 4.
 - Joining activity A from an invitation, going to B while it is pending and returning to A: if
   reading the preview then fails, A shows the error until the page is reloaded. Found in #82, not
   fixed and not tested (owner, 2026-12-24).
@@ -252,21 +228,40 @@ D-30's full wording is ADR 0026.
   Keep the original prototype reference PNGs untracked.
 
 - T-W1.08 limits: CSS menu animation restarts if interrupted. Glass contrast was checked
-  against the page background. The sign-in QR target `/download/` needs T-W8.06.
+  against the page background. (The sign-in QR target `/download/` is now served by Nginx in #113.)
 - i18n: the human review of zh-CN and ms, arranged by the owner before deployment (T-W7.04), is
   pending. New zh-CN and ms text is marked for review in `frontend/shared/i18n/review.json`: ms in
-  full, zh-CN only the texts added or changed since look PR 2 (owner, 2026-12-22). Tests and `/dev/ui` are the permanent hard-coded UI text exemptions.
-- No Nginx config in the repo yet: production must serve `index.html` for unknown paths (SPA
-  fallback) or routes such as `/login` and `/status` 404 on reload. Vite dev already does.
-  T-W8.06 also forwards `/share/` to the API and verifies a real share preview.
-- T-W8.02 still owns `cancelled_after_start` research extraction and the exclusion of host removals.
+  full, zh-CN only the texts added or changed since look PR 2 (owner, 2026-12-22; #106 keys still
+  to add to `review.json`). Tests and `/dev/ui` are the permanent hard-coded UI text exemptions.
+- Nginx production config is now in `infra/nginx/gatherx.conf` (#96, `/download/` in #113), with
+  SPA fallback, `/share/` and `/media/` forwarding; live share preview verification on the real
+  server still waits for the pilot/deploy check.
+- T-W8.02 still owns `cancelled_after_start` research extraction and the exclusion of host removals
+  (moved to the pilot per ADR 0029, #108). People are not told yet that their attendance is used
+  for shortfall warnings: add one sentence next to the show-up rate and in the letter to testers (#108).
+- Password reset / Push (#105): "Forgot password" signs out every login, but does not stop push on
+  old devices (only the new `POST /auth/change-password` stops push). The Push notification switch
+  is not built yet.
+- Android build & release follow-ups (#90, #94, #104, #110, #111):
+  - `react-native-screens` 4.26.2 carries the patch of #4413; remove it from 4.28.0 on (#104).
+  - Before the signed build, delete `frontend/mobile/android/build/generated/autolinking/` and check
+    that the APK contains the patched library (#104).
+  - `decode-uri-component` 0.2.2 and `domutils` 3.2.2 stay for now (also recorded in
+    `docs/security/asvs-l1.md`); recheck at the next Expo upgrade (#104).
+  - For approval: the shared `calendarDayFormatter` could use `zh-Hans-CN` itself, and the app's
+    wrapper could go (#104).
+  - A copied link on Android opens the browser, not the app, until App Links exist (D-04, #90).
+  - Every later APK needs a higher `versionCode` (1 shipped in A1.09, #110; next is 2, #111) or
+    Android will not install it as an update.
+  - Signed APK, TalkBack, zh-CN and ms layout, a real phone check and removing `/ws/activities/{id}`
+    are still owed (#94).
 - Three small problems found in #81 (owner, 2026-12-24):
   - The INV-29 test finds level fields by their known names only; a level under another field
     name would pass it. With T-W8.05.
   - A write endpoint that declares no response model escapes the INV-29 reply check. With T-W8.05.
   - `ExploreRoute` "saves the interests and pins together" failed once in 70 full local runs
     (the error text was not kept), and in that test the interests are still the old data after the
-    save. Handled in the Explore work (D-40 step 3).
+    save. Handled in the Explore work (#102/#109).
 - Account deletion (ADR 0028): the check every ten minutes takes the 100 oldest unfinished cleanups.
   If 100 of them kept failing, an account after them would get no new attempt once its own five are
   used up. Found in #115, not fixed (owner, 2026-12-25).
@@ -281,14 +276,15 @@ D-30's full wording is ADR 0026.
 Scope and acceptance are in the [web roadmap](docs/plans/web-roadmap.md).
 
 ```
-W7 security     T-W7.01 todo | T-W7.02 todo (deletion now ADR 0028; INV-30 and deletion in D-40 step 4) | T-W7.03 todo | T-W7.04 todo | T-W7.05 todo | T-W7.06 todo (P2, optional)
-ADR 0026        PR 2 docs done (#75) | guardrails done (#76, docs/plans/guardrails.md) | PR 3 roles done (#78) | PR 4 badges done (#79) | PR 5 categories and profile statistics done (#80; D-34; deploy only together with PR 6) | PR 6 levels done (#81; D-35; migration 0037 deploys with 0036; development database at 0037 since 2026-12-24)
-Discover        activity card and panel, search, context menu, Home, Explore, browse region todo (D-40 step 3; D-39, ADR 0027)
-Share and edit  sharing (copy link), Edit profile and Settings with Account and Delete account todo (D-40 step 4; D-39, ADR 0028)
-Photos          activity photo banner todo (D-40 step 6, with U3; read-only plan and new ADR first, D-33)
-UI              U0 done (docs/plans/u1.md) | U1 in progress (D-43, D-44: PR 1 colours and radii done (#83) | PR 2 card, aurora, levels, icons and star field done (#84) | star drawings on demand in review | Home on demand todo | PR 3 type todo | PR 4 other motion and waiting todo) | U2 todo | U3 todo (D-40 step 6, after T-W8.02) | U4 with A1.03 to A1.08 (ui-spec section 14)
-W8 research     T-W8.01 todo (after T-W8.04, RQ1 twelve-category experiment first) | T-W8.02 todo (the project lead's decision on attendance data and the data-use plan first, D-41) | T-W8.03 todo | T-W8.04 todo (RQ3 three-level experiment first; OpenSkill, D-42) | T-W8.05 server CLI todo (its immediate refusal with INV-30, D-40 step 4) | T-W8.06 blocked (RQ1 exploration and T-W8.08) | T-W8.07 todo (before T-W8.06) | T-W8.08 blocked (ethics-approved text)
-A1 Android      A1.00 done (#67, #68; docs/plans/a1.md, D-28, D-29) | A1.01 done (#70, docs/plans/a1.01.md) | A1.02 done (#71, docs/plans/a1.02.md) | A1.03 in progress, paused; resumes after U3 (D-40 step 7; shell and most of A1.03a on `a1/a1.03-discover-activity`) | A1.04 to A1.08 continuously after A1.03, then T-W7.05 security part and the INV-30 recheck, then deploy, then the APK QR code (D-40)
+W7 security     T-W7.01 todo | T-W7.02 partial (INV-30 done #86; password change done #105/#111/#112; account deletion backend done #115, UI todo; sessions, email change, deactivate todo) | T-W7.03 todo | T-W7.04 todo | T-W7.05 partial (pre-deploy security audit and INV-06/18/21/24/25 tests done #100; Lighthouse, outbox raw-SQL migration, share-click rate limit, proxy IP masking todo) | T-W7.06 todo (P2, optional)
+ADR 0026        PR 2 docs done (#75) | guardrails done (#76, docs/plans/guardrails.md) | PR 3 roles done (#78) | PR 4 badges done (#79) | PR 5 categories and profile statistics done (#80; D-34) | PR 6 levels done (#81; D-35) | DB at migration 0042 (#115)
+Discover        done on web (#97, #101, #102, #106 via #109) and partial on Android (Home/browse region #110, Explore #118; activity sheet & context menu todo)
+Create form     done (#92 backend, #98/#109 & #114 web, #116 Android)
+Share and edit  partial: Edit profile + location + Account info + Change password done (#105, #106/#109, #111, #112); Copy-link share done on Android (#90) and web panel/menu (#101/#109), web full page & chat still use ShareDialog; Delete account backend done (#115), UI todo; Push switch todo
+Photos          activity photo banner todo (next after teams; read-only plan and new ADR first, D-33)
+UI              U0 done (docs/plans/u1.md) | U1 done (#83, #84, #85, #95; retry for failed page download #99/#109; Home on demand postponed #88) | U2 todo | U3 todo | U4 in progress with Android catch-up
+W8 research     T-W8.01 done (#103) | T-W8.02 partial (backend #108, web #117; Android UI todo; scheduled predictions/export moved to pilot, ADR 0029) | T-W8.03 todo | T-W8.04 todo (next after Delete account page; OpenSkill D-42, ADR in progress) | T-W8.05 server CLI todo (INV-30 refusal done #86/#100) | T-W8.06 partial (tester deploy #96 and `/download/` #113 done; pilot-only steps paused) | T-W8.07 todo | T-W8.08 blocked (ethics-approved text)
+A1 Android      A1.00 done (#67, #68) | A1.01 done (#70) | A1.02 done (#71) | A1.03 done (#87) | A1.04 done (#90) | A1.05 done (#89) | A1.06 done (#91; real FCM push todo) | A1.07 done (#93) | A1.08 done (#94, #104; signed APK, TalkBack, zh-CN/ms layout, real phone and `/ws/activities/{id}` removal owed) | A1.09 done (#110) | A1.10 done (#111) | A1.11 done (#116) | A1.12 done (#118) | catch-up todo (activity sheet, context menu, shortfall warning, attendance reminder texts, Delete account, teams, photo banner)
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
@@ -303,16 +299,17 @@ Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
   - Then the owner adds the required status checks to the `main` ruleset
     ([guardrails N8](docs/plans/guardrails.md#n8-github-ruleset-owner)).
 
-- The light sweep when a card opens (ui-spec 3.7, checklist item 38; owner, 2026-12-24): its colour is
-  chosen with the activity panel (D-40 step 3). Not gold: gold shows an activity's level only (D-44).
+- The light sweep when a card opens (ui-spec 3.7, checklist item 38): built on web as white (#101/#109); Android sheet still todo.
 
-- Home on demand (approved by the owner, 2026-12-24; its own PR after the star drawings): Home leaves
-  the static entry. Its code starts early for a signed-in person who opens Home, and is there before
-  the sign-in page moves on to Home. No blank page, flicker or visible loading screen on Home or
-  between pages; Explore must not get slower, or the measured time is reported; a failed download
-  shows a retry, with tests. Report the entry size and the slow-network times of Home, Explore and
-  sign-in, before and after, medians of at least five. Record the approval and the reason in
-  [w5-exit.md](docs/plans/w5-exit.md).
+- Home on demand: postponed until after the deployment (owner, 2026-12-24, #88). The static entry
+  is 215.7 kB, under the limit of 250 kB. The code is on the local branch `perf/web-home-on-demand`.
+  (Retry for a failed page download was built separately in #99/#109.)
+  Original plan notes: Home leaves the static entry; its code starts early for a signed-in person
+  who opens Home, and is there before the sign-in page moves on to Home. No blank page, flicker or
+  visible loading screen on Home or between pages; Explore must not get slower, or the measured
+  time is reported; a failed download shows a retry, with tests. Report the entry size and the
+  slow-network times of Home, Explore and sign-in, before and after, medians of at least five.
+  Record the approval and the reason in [w5-exit.md](docs/plans/w5-exit.md).
 
 - T-W6.05 profile sharing: deferred by the owner. It is outside the research scope. Offline
   research takes priority.
@@ -320,7 +317,7 @@ Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
 - Optional Refined Mono polish at the end if time allows: C01 (desktop sign-in brand card)
   and C11 (first-screen review action on desktop Create).
 
-- Account deletion: decided by ADR 0028 (D-38; no data download), built in D-40 step 4. The research consent flow (T-W8.08) and the PDPA and ethics requirements still apply; the project lead decides what the pilot needs beyond it (D-41).
+- Account deletion: decided by ADR 0028 (D-38; no data download). Backend built in #115 (migration 0042); web and Android pages are next. The research consent flow (T-W8.08) and the PDPA and ethics requirements still apply; the project lead decides what the pilot needs beyond it (D-41).
 
 - Use my location (moved out of T-W2.05, owner Q4, 2026-12-16): todo. Browser geolocation,
   coordinates rounded to about 1 km before they are sent, raw coordinates never stored (INV-16),
@@ -363,20 +360,8 @@ Backlog (owner, 2026-12-16: not scheduled before T-W2.05)
     imports of another feature's internal files. Details and the other later guardrails, the
     Claude Code Stop hook included: [guardrails plan](docs/plans/guardrails.md#later).
 
-- Invariants without a `test_invXX_*` test (owner, 2026-12-22):
-  - Before the deployment (privacy, permissions, data correctness); the tests belong to the
-    security part of T-W7.05, INV-13's to T-W8.02 ([web roadmap](docs/plans/web-roadmap.md)):
-    - INV-06: no external network call inside a database transaction, so a slow or failing
-      provider cannot hold locks or leave side effects half done.
-    - INV-13: no UI or API shows an individual's attendance probability or risk. Only web lint
-      covers it today (`p_attend` is banned); T-W8.02 adds a backend test that no API response
-      returns an individual probability or risk.
-    - INV-18: money is stored as integer minor units, so fees never pick up rounding errors.
-    - INV-21: public URLs use `public_slug` or `username`, never internal ids, so ids cannot be
-      enumerated from links.
-    - INV-24: activity-critical notifications are never suppressed by mute or settings, and every
-      attempt is logged, so offers, cancellations and changes always reach the member.
-    - INV-25: muting a chat suppresses only chat-message notifications, never the critical ones.
+- Invariants `test_invXX_*` coverage:
+  - Pre-deploy invariant tests **done**: INV-06, INV-18, INV-21, INV-24, INV-25 and INV-30 recheck (#100); INV-13 backend test (#108).
   - Can wait:
     - INV-09: retired by ADR 0026 (there are no online skill updates); no test needed. D-42 brings
       rating updates back, so its ADR decides whether INV-09 returns.
@@ -407,7 +392,7 @@ Phase 2 Auth and users
 
 Phase 3 Activities
 - T-3.02 activity API ([plan](docs/plans/t-3.02.md)): done (closed by owner 2026-12-22, merged in PR #2)
-- T-3.04 mobile discovery: frozen, replaced by A1.03 (in progress, not merged)
+- T-3.04 mobile discovery: frozen, replaced by A1.03 (done, #87; updated by A1.09 #110 and A1.12 #118)
 
 Phase 4 RSVP and waitlist ([plan](docs/plans/phase-4-rsvp.md), [T-4.02](docs/plans/t-4.02.md))
 - T-4.01 rsvps, history, EXCLUDE (migration 0005): done (closed by owner 2026-12-22, merged in PR #2)
@@ -442,7 +427,6 @@ Phase 10 Pilot and thesis: human-led.
 
 ```
 date       | task    | result                                                          | next
-2026-12-24 | Look PR 1 | #82 merged. New look, first of five PRs (D-43, docs/plans/u1.md holds the gap report and the plan): the Observatory colours, glass, shadows and state layers, then the radii with the ui-spec names, in the web and in the App's tokens. Links, focus ring and unread dots teal; content cards solid; seven unused cover pairs removed; the chat frame and message field get the round corners they were meant to have. Contrast tests cover the state layers and the focus ring. ui-spec 2.3: name mapping, Inter wordmark, sign-in panel dark in both themes. Review fixes (owner, 2026-12-24): the brightest dark heatmap step is #F5F3EE; unread counts in the chat list are filled, muted ones outlined; chat notices keep 16 px side margins on a phone; the interaction checklist of the 2026-12-23 review is in u1.md and every UI PR updates it | merged (#83)
-2026-12-24 | Look PR 2 | #83 merged. What can be seen first (D-44): the activity card of ui-spec 7.2 on every page that has cards and in the Create preview, with a placeholder star cluster from the activity id; the gold LevelBadge on the card, the activity page and the level picker; teal and violet radar; coolicons Duotone as local components for the navigation and the 12 categories; the aurora on hover, focus and press; the sidebar states and Create activity as an outline button; the star field on Home and the sign-in panel. No API, database, feature or dependency change. ui-spec 2.4; checklist items 2, 4, 9, 19, 30, 50 and 55 updated; speed measured with the processor slowed six times (docs/plans/u1.md) | merged (#84)
-2026-12-24 | Star drawings on demand | Of the 6.6 kB that look PR 2 added to the static entry, 3.6 kB are icons and 1.4 kB the star drawings of the cards (docs/plans/u1.md). The star drawings now load with the first cards only, so sign-in and Settings never fetch them: 216.94 to 215.73 kB. Late stars move nothing, and a card is complete without them. ui-spec 3.7 lists which main buttons have the aurora | owner review; then Home on demand, then look PR 3 (type)
+2026-12-25 | Parallel tracks (#86 to #118) | Merged INV-30 (#86), split slow axe test (#88), Look PR 3+4 (#95), deploy & `/download/` (#96, #113), pre-deploy security (#100), backend Create/browse/T-W8.01/account/reminders/T-W8.02/deletion (#92, #97, #103, #105, #107, #108, #115; DB at 0042), web release 2 + account/create/shortfall (#109, #112, #114, #117), and Android A1.03 to A1.12 (#87, #89 to #91, #93, #94, #104, #110, #111, #116, #118) | docs sync against main
+2026-12-25 | Docs sync | Synced PLAN.md, ui-spec.md, LAYOUT.md, system_design.md, web_architecture.md, a1.md, u1.md and web-roadmap.md with main (#86 to #118); recorded all PR notes and the new owner order | Delete account page (web & App), then teams (T-W8.04), activity photo banner, App catch-up, then website re-deploy
 ```

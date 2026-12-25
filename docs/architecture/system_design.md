@@ -344,12 +344,13 @@ Extensions: `postgis`, `btree_gist`, `pg_stat_statements`
 users              id, email (stored lowercase, UNIQUE), email_verified_at NULL,
                    password_hash NULL  -- also NULL for Google-only accounts (P2)
                    username (stored lowercase, UNIQUE, ^[a-z0-9_]{3,20}$), username_changed_at NULL,
-                   -- changeable once every 30 days (Approved, not built)
+                   -- changeable once every 30 days (built: #105 backend, #112 web, #111 Android)
                    display_name, bio (<= 160 chars) NULL, avatar_media_id NULL, banner_media_id NULL,
                    home_area_id NULL  -- regions row with level = area; no longer asked or used for
-                                      -- browsing (ADR 0027); its future is decided in the region PR
-                   profile_location_id NULL  -- Approved, not built (ADR 0027): a region id, an
-                                             -- area at the finest, shown on the profile
+                                      -- browsing (ADR 0027); kept for legacy rows
+                   profile_location_id NULL  -- migration 0041 (ADR 0027, built: #105 backend,
+                                             -- #112 web, #111 Android): a region id, an area at
+                                             -- the finest, shown on the profile
                    home_point geography(Point,4326) NULL  -- Android only, rounded to ~1 km
                    account_status (active|disabled|deleted), created_at, updated_at,
                    deleted_at NULL, cleanup_finished_at NULL   -- migration 0042, ADR 0028
@@ -365,8 +366,9 @@ user_settings      user_id PK, locale (en|zh-CN|ms), theme (system|light|dark),
                    invite_policy (everyone|played_with|nobody) DEFAULT 'everyone',
                    email_notifications bool DEFAULT true,   -- non-critical email only (INV-24)
                    extra_reminder_offsets int[] DEFAULT '{}'  -- minutes before start, from {30, 60, 180}
-                   browse_region_id NULL  -- Approved, not built (ADR 0027): country, state or
-                                          -- area; NULL = all of Malaysia; seen only by its owner
+                   browse_region_id NULL  -- migration 0040 (ADR 0027, built: #97 backend,
+                                          -- #106/#109 web, #110 Android): country, state or area;
+                                          -- NULL = all of Malaysia; seen only by its owner
 username_history   old_username UNIQUE, user_id, changed_at   -- old names redirect for 90 days, only
                    -- for a viewer who may see the profile; others get the same 404. Old names stay
                    -- reserved for good and never go to anyone else. When the account is deleted its
@@ -552,7 +554,8 @@ its result (ADR 0011 addendum).
 recommendation_requests    id, request_id, user_id, ranker_version, config_hash, feature_schema,
                            params_hash NULL (legacy snapshots), experiment_assignment_id NULL, candidate_count (all eligible),
                            context jsonb (pins and their source, home area, interests; from
-                           rq1-candidate-v3: interests and browse region, ADR 0027, not built),
+                           rq1-candidate-v3: interests and browse region, ADR 0027, built in #97;
+                           rq1-candidate-v4 and rq1-candidate-v5 add the ranker's `signals` in #103),
                            generated_at
 recommendation_candidates  recommendation_request_id, activity_id, rank, score,
                            features jsonb (values read at generated_at, INV-10)
@@ -799,10 +802,11 @@ Verified attendance: host verification and its corrections change the attendance
 no event. The `attendance.verified` event (ADR 0011) had only the badges as consumer and was
 removed with them (ADR 0026, PR 4).
 
-Verification reminders: at the activity's end the host gets an in-app notification to verify
-before the 24 h deadline (`verify_reminder`), and one more 4 h before the deadline if anyone is
-still pending (`verify_last_call`). Same in both arms (§12.7); rescheduled with
-`schedule_version` and cancelled with the activity, like `label_finalise`.
+Verification reminders (built: #107 backend, #117 web text; Android text still open): at the
+activity's end the host gets an in-app notification to verify before the 24 h deadline
+(`verify_reminder`), and one more 4 h before the deadline if anyone is still pending
+(`verify_last_call`). Same in both arms (§12.7); rescheduled with `schedule_version` and
+cancelled with the activity, like `label_finalise`.
 
 ### 7.4 Grouping run
 
@@ -842,7 +846,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-10 | A prediction uses only data with timestamp <= `feature_cutoff_at` |
 | INV-11 | `attendance_labels` is authoritative; `unknown` is never a negative training example |
 | INV-12 | A frozen experiment config is immutable; each unit has exactly one stable assignment per experiment |
-| INV-13 | No UI or API shows an individual's attendance probability or risk. The host sees only an activity-level shortfall warning, in words and never as a percentage, and not when so few people have joined that it would point to one person (the T-W8.02 plan proposes the threshold). In a pilot control arm no risk information is shown |
+| INV-13 | No UI or API shows an individual's attendance probability or risk. The host sees only an activity-level shortfall warning, in words and never as a percentage, and not when so few people have joined that it would point to one person (at least five participants besides the host, ADR 0029; built in #108 and #117). In a pilot control arm no risk information is shown |
 | INV-14 | Every grouping output assigns each participant exactly once and matches the team size vector |
 | INV-15 | All timestamps are UTC `timestamptz`; ranges are half-open `[start, end)` |
 | INV-16 | Logs, Sentry and exports never contain tokens, passwords or precise coordinates |
@@ -906,13 +910,13 @@ POST   /auth/forgot-password | /auth/reset-password
 POST   /auth/change-password | /auth/change-email
 POST   /auth/mfa/setup | /auth/mfa/enable | /auth/mfa/disable | /auth/mfa/verify   (P1)
 GET    /auth/sessions                   DELETE /auth/sessions/{family_id}
-GET    /users/me                        PATCH /users/me
+GET    /users/me                        PATCH /users/me          PUT /users/me/username (#105)
 PUT    /users/me/interests              PUT   /users/me/category-prefs
 GET    /users/me/settings               PATCH /users/me/settings
 POST   /users/me/avatar | /users/me/banner      DELETE /users/me/avatar | /users/me/banner
 POST   /users/me/deactivate             DELETE /users/me     (body: the password; 204, no grace
                                         period, ADR 0028)
-GET    /users/{username}                (profile; fields depend on profile_visibility)
+GET    /users/{username}                (profile; fields depend on profile_visibility; resolves former usernames for 90 days, #105)
 GET    /users/{username}/history        GET /users/{username}/stats
 POST   /consents                        DELETE /consents/{id}
 POST   /devices                         DELETE /devices/{id}                (Android)
@@ -1094,19 +1098,20 @@ split cache into a separate Redis instance rather than changing the eviction pol
 1. **Candidates (SQL):** published and `visibility = 'public'` (unlisted and invite-only never
    recommended), not started, in the user's place and categories (below), no time overlap with the
    user's confirmed/offered RSVPs, seat or waitlist available, not already joined.
-   - Built today (v0): the venue's area is the user's `home_area_id`, and the category is pinned.
-   - ADR 0027 (**Approved, not built**): the venue's area is in the browse region, and the category
+   - Built originally (v0): the venue's area is the user's `home_area_id`, and the category is pinned.
+   - ADR 0027 (built in #97): the venue's area is in the browse region, and the category
      is one of the interests. All of Malaysia sets no limit, a state includes every area under it,
      and an area includes only its own activities. No radius is used, and neither `home_point` nor
-     `home_area_id` decides which activities are candidates. Whether distance affects the order (`D`
-     in step 2) is for T-W8.01.
-2. **Relevance:** `Rel = 0.30 I + 0.20 S + 0.20 D + 0.15 T + 0.10 F + 0.05 U`
+     `home_area_id` decides which activities are candidates.
+2. **Relevance (built in #103, T-W8.01):** `Rel = 0.30 I + 0.20 S + 0.20 D + 0.15 T + 0.10 F + 0.05 U`
    (interest, skill fit, distance decay, time preference, social, urgency), each normalised to [0, 1].
    Skill fit loses its input with ADR 0026 (no `self_skill`). From PR 6 the stored features are
    `rq1-candidate-v2`: `level` (the activity's) and `last_level` (the user's last RSVP level in the
    category) replace `skill_min`, `skill_max` and `self_skill`; records stored under v1 keep their
-   v1 features. Level fit is "last level against activity level"; replay-v2 measures it, with an
-   ablation without it, before T-W8.01.
+   v1 features. In #103, weighted + MMR serves `weighted-mmr-serving-v1` (`rq1-candidate-v4`) and
+   `weighted-mmr-browse-v1` (`rq1-candidate-v5`): level weight is 0 (replay-v2 found no gain),
+   distance weight is 0 in browse mode (ADR 0027), the remaining weights are renormalised to sum
+   to 1, and each candidate stores its `signals` in `features`.
    Missing signals for cold-start users: renormalise the remaining weights, never score as 0.
 3. **MMR re-rank:** `MMR(a) = λ Rel(a) - (1 - λ) max_{b in S} Sim(a, b)`, λ = 0.70, greedy until K.
    `Sim(a, b) = 0.6 [same category] + 0.2 [same venue] + 0.2 [start times within 3 h]`.
@@ -1179,8 +1184,10 @@ the GatherX training period. For `0 < q_train < 1`, the no-show probability uses
 `Beta(10 × q_train, 10 × (1 − q_train))` prior. The attendance probability at cutoff is
 `p_u = (attended + 10 × (1 − q_train)) / (attended + no_shows + 10)`, using only eligible
 verified outcomes visible at that cutoff. Exclude `unknown` and host seats. A participant
-without eligible history has `p_u = 1 − q_train`. Freeze the population prior for the
-formal pilot. Keep individual probabilities internal and never use them alone to block users.
+without eligible history has `p_u = 1 − q_train`. Before the formal pilot, `q_train` uses a
+rolling average over eligible verified outcomes (ADR 0029, built in #108). Freeze the population
+prior for the formal pilot. Keep individual probabilities internal and never use them alone to
+block users.
 
 ### 12.4 Evaluation
 
@@ -1423,7 +1430,7 @@ single use (24 h, 1 h). Password or email change revokes other sessions.
 MFA (P1): TOTP, 10 recovery codes, secret encrypted (`MFA_ENCRYPTION_KEY`), `MFA_REQUIRED` at login.
 Session = refresh-token family; users list and revoke them.
 Username: `^[a-z0-9_]{3,20}$`, reserved list; change once per 30 days, the old name redirects for 90
-days and is never given to anyone else (D-39, **Approved, not built**).
+days and is never given to anyone else (D-39; built in #105, #111, #112).
 
 ### 15.2 Authorisation
 

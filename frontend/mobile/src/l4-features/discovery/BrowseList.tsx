@@ -1,6 +1,6 @@
 // The cards of a browse list (Explore), soonest first, 20 per page with "Load more", after the web's
 // ActivityResults. The screen's own controls go in `header`.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { FlatList, View } from "react-native";
 
 import { useTheme } from "../../l0-foundations";
@@ -10,15 +10,11 @@ import { ActivityCard, type CardCategory } from "../../l3-components/ActivityCar
 import { useAppTranslation } from "../../lib/i18n";
 import type { OpenedFrom } from "../rsvp/attribution";
 import { CardCell, CardGridSkeleton, useCardGrid } from "./CardGrid";
-import type { ActivityFilters } from "./explore-filters";
-import { useActivityAreaNames, useActivityFeed } from "./mobile";
+import { useActivityAreaNames, type ActivityFeed } from "./mobile";
 import { openActivity } from "./open-activity";
 
-const PAGE = 20;
-
 type Props = {
-  filters: ActivityFilters;
-  enabled: boolean;
+  feed: ActivityFeed;
   categories: ReadonlyMap<string, CardCategory>;
   /** Shown when nothing matches. */
   empty: ReactNode;
@@ -28,22 +24,34 @@ type Props = {
   bottomInset: number;
 };
 
-export function BrowseList({ filters, enabled, categories, empty, header, from, bottomInset }: Props) {
+/** "12 activities": of the whole result, not of the cards shown so far. */
+export function useCountText(): (feed: ActivityFeed) => string {
+  const { t } = useAppTranslation();
+  return ({ data }) => {
+    const count = data?.pages[0]?.total_count ?? data?.pages.flatMap(({ items }) => items).length ?? 0;
+    return t(count === 1 ? "explore:results.totalOne" : "explore:results.totalMany", { count });
+  };
+}
+
+export function BrowseList({ feed, categories, empty, header, from, bottomInset }: Props) {
   const { t } = useAppTranslation();
   const { colors, space } = useTheme();
   const { columns, gap, cardWidth } = useCardGrid();
   const areas = useActivityAreaNames();
-  const feed = useActivityFeed(filters, PAGE, enabled);
-  // A disabled feed (a search that is too short) shows nothing, even if the same filters are cached.
-  const items = enabled ? (feed.data?.pages.flatMap((page) => page.items) ?? []) : [];
-  const count = items.length;
-  const summary = t(`explore:results.${feed.hasNextPage ? "showing" : "total"}${count === 1 ? "One" : "Many"}`, { count });
+  const summary = useCountText();
+  const items = feed.data?.pages.flatMap((page) => page.items) ?? [];
+  // The last list, while a changed filter is on its way: dimmed, and without its own "Load more".
+  const old = feed.isPlaceholderData;
+  const opacity = old ? 0.5 : 1;
+  // The circle is for a pull, not for a list that is read again by itself.
+  const [pulled, setPulled] = useState(false);
+  if (pulled && (old || !feed.isRefetching)) setPulled(false);
 
   let body: ReactNode = null;
-  if (feed.isPending && enabled) body = <CardGridSkeleton />;
-  else if (enabled && feed.isError && !feed.data)
+  if (feed.isPending) body = <CardGridSkeleton />;
+  else if (feed.isError && !feed.data)
     body = <ErrorState message={t("errors:home.listFailed")} retryLabel={t("common:retry")} busy={feed.isFetching} onRetry={() => void feed.refetch()} />;
-  else if (enabled && feed.isSuccess && count === 0) body = empty;
+  else if (items.length === 0) body = <View style={{ opacity }}>{empty}</View>;
 
   return (
     <FlatList
@@ -55,16 +63,24 @@ export function BrowseList({ filters, enabled, categories, empty, header, from, 
       keyboardShouldPersistTaps="handled"
       data={items}
       keyExtractor={(item) => item.id}
-      refreshControl={<PullToRefresh refreshing={feed.isRefetching && !feed.isFetchingNextPage} onRefresh={() => void feed.refetch()} />}
+      refreshControl={
+        <PullToRefresh
+          refreshing={pulled}
+          onRefresh={() => {
+            setPulled(true);
+            void feed.refetch();
+          }}
+        />
+      }
       ListHeaderComponent={
         <View style={{ gap: space.md }}>
           {header}
-          {count > 0 && <AppText variant="label" accessibilityLiveRegion="polite" style={{ color: colors.textMuted }}>{summary}</AppText>}
+          {feed.data && <AppText variant="label" accessibilityLiveRegion="polite" style={{ color: colors.textMuted, opacity }}>{summary(feed)}</AppText>}
           {body}
         </View>
       }
       renderItem={({ item }) => (
-        <CardCell width={cardWidth}>
+        <CardCell width={cardWidth} opacity={opacity}>
           <ActivityCard
             activity={item}
             category={categories.get(item.category_id)}
@@ -75,7 +91,7 @@ export function BrowseList({ filters, enabled, categories, empty, header, from, 
       )}
       ListFooterComponent={
         <View style={{ gap: space.md }}>
-          {enabled && feed.hasNextPage && (
+          {feed.hasNextPage && !old && (
             <Button variant="outline" label={t("home:loadMore")} pending={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()} />
           )}
           {feed.isFetchNextPageError && <Notice tone="error" message={t("errors:home.listFailed")} />}
