@@ -21,7 +21,12 @@ from gatherx.core.config import get_settings
 from gatherx.core.database import get_engine
 from gatherx.core.redis_client import get_redis
 from gatherx.core.security import decode_access_session, issue_access_token
-from gatherx.core.web_session import ACCESS_COOKIE, CLIENT_HEADER, CSRF_COOKIE, CSRF_HEADER
+from gatherx.core.web_session import (
+    ACCESS_COOKIE,
+    CLIENT_HEADER,
+    CSRF_COOKIE,
+    CSRF_HEADER,
+)
 from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Category, Venue
 from gatherx.modules.auth import service as auth
@@ -34,7 +39,8 @@ from gatherx.modules.users import service as users
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
-        os.environ.get("GATHERX_RUN_INTEGRATION") != "1", reason="Requires PostgreSQL and Redis"
+        os.environ.get("GATHERX_RUN_INTEGRATION") != "1",
+        reason="Requires PostgreSQL and Redis",
     ),
 ]
 ORIGIN = "https://gatherx.test"
@@ -77,7 +83,10 @@ def account(monkeypatch: pytest.MonkeyPatch) -> Iterator[Account]:
     monkeypatch.setenv("JWT_SECRET", secret)
     monkeypatch.setenv("WEB_ORIGIN", ORIGIN)
     get_settings.cache_clear()
-    credentials = {"email": f"{uuid4().hex}@example.test", "password": token_urlsafe(24)}
+    credentials = {
+        "email": f"{uuid4().hex}@example.test",
+        "password": token_urlsafe(24),
+    }
     try:
         with TestClient(app, base_url=ORIGIN) as client:
             assert (
@@ -96,7 +105,9 @@ def account(monkeypatch: pytest.MonkeyPatch) -> Iterator[Account]:
         get_settings.cache_clear()
 
 
-def test_inv30_revoked_family_rejects_rotation_and_preserves_other_logins(account: Account) -> None:
+def test_inv30_revoked_family_rejects_rotation_and_preserves_other_logins(
+    account: Account,
+) -> None:
     client = account.client
     independent = account.login()
     old = account.pair
@@ -191,13 +202,21 @@ def test_inv30_rest_rejects_old_auth_at_each_entry(account: Account, reason: str
         ("GET", ME, None),
         ("GET", "/api/v1/chats", None),
         ("GET", f"{root}/messages", None),
-        ("POST", f"{root}/messages", {"body": "Hello", "client_message_id": str(message)}),
+        (
+            "POST",
+            f"{root}/messages",
+            {"body": "Hello", "client_message_id": str(message)},
+        ),
         ("POST", f"{root}/chat/read", {"message_id": str(message)}),
         ("PUT", f"{root}/chat/mute", {"muted_until": None}),
         (
             "POST",
             f"{root}/polls",
-            {"client_message_id": str(message), "question": "When?", "options": ["A", "B"]},
+            {
+                "client_message_id": str(message),
+                "question": "When?",
+                "options": ["A", "B"],
+            },
         ),
         ("PUT", f"{root}/polls/{message}/vote", {"option_id": str(uuid4())}),
         ("DELETE", f"{root}/polls/{message}/vote", None),
@@ -232,12 +251,16 @@ def _rejected_socket(client: TestClient, path: str, headers: dict[str, str] | No
     assert caught.value.code == 1008
 
 
-def test_inv30_native_tickets_require_same_login_and_are_single_use(account: Account) -> None:
+def test_inv30_native_tickets_require_same_login_and_are_single_use(
+    account: Account,
+) -> None:
     client = account.client
     other = account.login()
     assert (
         client.post(
-            TICKETS, headers=_headers(account.pair), json={"refresh_token": other.refresh_token}
+            TICKETS,
+            headers=_headers(account.pair),
+            json={"refresh_token": other.refresh_token},
         ).status_code
         == 401
     )
@@ -373,7 +396,9 @@ def _register_push(account: Account, pair: TokenPair) -> str:
     return str(response.json()["id"])
 
 
-def test_inv30_password_change_keeps_this_login_and_ends_every_other_one(account: Account) -> None:
+def test_inv30_password_change_keeps_this_login_and_ends_every_other_one(
+    account: Account,
+) -> None:
     client, here, other = account.client, account.pair, account.login()
     legacy = issue_access_token(account.user_id, account.secret, datetime.now(UTC))
     pending = account.ticket(other)
@@ -425,11 +450,17 @@ def test_password_change_stops_push_everywhere_without_a_device_and_ends_a_reset
     with Session(get_engine()) as session, session.begin():
         now = datetime.now(UTC)
         auth.issue_email_token(
-            session, account.user_id, "reset_password", account.secret, now, "change-reset"
+            session,
+            account.user_id,
+            "reset_password",
+            account.secret,
+            now,
+            "change-reset",
         )
         token_id = session.scalars(
             select(EmailToken.id).where(
-                EmailToken.user_id == account.user_id, EmailToken.purpose == "reset_password"
+                EmailToken.user_id == account.user_id,
+                EmailToken.purpose == "reset_password",
             )
         ).one()
 
@@ -442,6 +473,62 @@ def test_password_change_stops_push_everywhere_without_a_device_and_ends_a_reset
         f"{AUTH}/reset-password", json={"token": link, "password": token_urlsafe(24)}
     )
     assert _error(late) == (422, "VALIDATION_FAILED")
+
+
+def test_password_reset_revokes_all_push_devices_and_sessions(account: Account) -> None:
+    client, here, other = account.client, account.pair, account.login()
+    _register_push(account, here)
+    _register_push(account, other)
+    bystander_creds = {
+        "email": f"{uuid4().hex}@example.test",
+        "password": token_urlsafe(24),
+    }
+    assert (
+        client.post(
+            f"{AUTH}/register", json={**bystander_creds, "display_name": "Bystander"}
+        ).status_code
+        == 202
+    )
+    bystander_login = client.post(f"{AUTH}/login", json=bystander_creds)
+    assert bystander_login.status_code == 200
+    bystander_pair = TokenPair.model_validate(bystander_login.json())
+    bystander_id = decode_access_session(bystander_pair.access_token, account.secret).user_id
+    bystander_device = _register_push(account, bystander_pair)
+
+    with Session(get_engine()) as session, session.begin():
+        auth.issue_email_token(
+            session,
+            account.user_id,
+            "reset_password",
+            account.secret,
+            datetime.now(UTC),
+            "reset-devices",
+        )
+        token_id = session.scalars(
+            select(EmailToken.id).where(
+                EmailToken.user_id == account.user_id,
+                EmailToken.purpose == "reset_password",
+            )
+        ).one()
+
+    new_password = token_urlsafe(24)
+    link = auth._email_link_token(account.secret, token_id, "reset_password")
+    reset = client.post(f"{AUTH}/reset-password", json={"token": link, "password": new_password})
+    assert reset.status_code == 204
+
+    with Session(get_engine()) as session:
+        assert users.delivery_registrations(session, account.user_id) == []
+        assert [
+            str(device) for device, _ in users.delivery_registrations(session, bystander_id)
+        ] == [bystander_device]
+    for pair in (here, other):
+        assert _error(client.get(ME, headers=_headers(pair))) == (401, "AUTH_REQUIRED")
+    assert (
+        client.post(
+            f"{AUTH}/login", json={**account.credentials, "password": new_password}
+        ).status_code
+        == 200
+    )
 
 
 def test_a_wrong_current_password_changes_nothing_and_five_attempts_are_the_limit(
@@ -506,7 +593,9 @@ def test_a_token_without_its_login_cannot_change_the_password(account: Account) 
     assert account.client.get(ME, headers=_headers(account.pair)).status_code == 200
 
 
-def test_inv30_two_logins_changing_the_password_at_once_leave_one(account: Account) -> None:
+def test_inv30_two_logins_changing_the_password_at_once_leave_one(
+    account: Account,
+) -> None:
     pairs = [account.pair, account.login()]
     barrier = Barrier(len(pairs))
 

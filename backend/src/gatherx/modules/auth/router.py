@@ -177,7 +177,7 @@ def reset_password(
     secret: SigningKey,
     client: WebClient = None,
 ) -> Response:
-    """Use a reset link once. Every session of the account is revoked.
+    """Use a reset link once. Every session and push device of the account is revoked.
 
     422 when the link is invalid, expired or already used.
     """

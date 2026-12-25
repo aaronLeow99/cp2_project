@@ -171,7 +171,7 @@ def verify_email(session: Session, raw_token: str) -> None:
 
 
 def reset_password(session: Session, data: PasswordReset, request_id: str) -> None:
-    """Replace the password and revoke all sessions in one transaction."""
+    """Replace the password and revoke all sessions and push devices in one transaction."""
     password_hash = _PASSWORDS.hash(data.password.get_secret_value())
     now = datetime.now(UTC)
     with session.begin():
@@ -179,6 +179,7 @@ def reset_password(session: Session, data: PasswordReset, request_id: str) -> No
         user_id = repository.consume_email_token(session, token_hash, "reset_password", now)
         if user_id is None or not users.set_password_hash(session, user_id, password_hash, now):
             raise InvalidEmailToken
+        users.revoke_other_devices(session, user_id, now, keep=None)
         repository.expire_email_tokens(session, user_id, "reset_password", now)
         families = revoke_all_sessions(session, user_id, now)
     signal_revoked(families, request_id)

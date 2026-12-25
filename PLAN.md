@@ -239,9 +239,8 @@ D-30's full wording is ADR 0026.
 - T-W8.02 still owns `cancelled_after_start` research extraction and the exclusion of host removals
   (moved to the pilot per ADR 0029, #108). People are not told yet that their attendance is used
   for shortfall warnings: add one sentence next to the show-up rate and in the letter to testers (#108).
-- Password reset / Push (#105): "Forgot password" signs out every login, but does not stop push on
-  old devices (only the new `POST /auth/change-password` stops push). The Push notification switch
-  is not built yet.
+- Push notification switch (#105): the Push notification switch is not built yet. (Both
+  `POST /auth/change-password` and `POST /auth/reset-password` now revoke old devices.)
 - Android build & release follow-ups (#90, #94, #104, #110, #111):
   - `react-native-screens` 4.26.2 carries the patch of #4413; remove it from 4.28.0 on (#104).
   - Before the signed build, delete `frontend/mobile/android/build/generated/autolinking/` and check
