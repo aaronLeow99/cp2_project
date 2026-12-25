@@ -40,6 +40,10 @@ class TeamList(BaseModel):
         "so everybody before the first time. Its length is how many still need a team. Null for "
         "anyone else, while teams are turned off and after the activity is cancelled."
     )
+    roster_token: str | None = Field(
+        description="For the host: stands for the people with a confirmed seat. Send it back when "
+        "confirming. Null whenever `without_team` is."
+    )
     can_edit: bool = Field(description="Whether the caller can suggest and confirm teams now.")
 
 
@@ -52,6 +56,7 @@ class TeamSuggestion(BaseModel):
     """Not stored, and seen by the host only. The order of teams and people is random."""
 
     teams: list[Team]
+    roster_token: str = Field(description="Send this one back to confirm these teams.")
 
 
 class ConfirmTeams(BaseModel):
@@ -59,6 +64,11 @@ class ConfirmTeams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     version: Annotated[int, Field(strict=True, ge=0, le=2_147_483_647)]
+    roster_token: str = Field(
+        min_length=1,
+        max_length=64,
+        description="From the answer the host's teams are based on: the teams or a suggestion.",
+    )
     teams: Annotated[
         list[Annotated[list[UUID], Field(min_length=1, max_length=100)]],
         Field(min_length=2, max_length=MAX_TEAMS),

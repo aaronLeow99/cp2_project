@@ -222,9 +222,15 @@ def confirmed_people(session: Session, activity_id: UUID) -> list[tuple[UUID, bo
     return [(user_id, is_organiser) for user_id, is_organiser in rows]
 
 
-def team_seats(session: Session, activity_id: UUID) -> list[tuple[UUID, UUID, str | None, bool]]:
+def _seat_start() -> ColumnElement[datetime]:
+    return func.coalesce(Rsvp.confirmed_at, Rsvp.queued_at)
+
+
+def team_seats(
+    session: Session, activity_id: UUID
+) -> list[tuple[UUID, UUID, str | None, bool, datetime]]:
     rows = session.execute(
-        select(Rsvp.id, Rsvp.user_id, Rsvp.level, Rsvp.is_organiser).where(
+        select(Rsvp.id, Rsvp.user_id, Rsvp.level, Rsvp.is_organiser, _seat_start()).where(
             Rsvp.activity_id == activity_id, Rsvp.status == RsvpStatus.CONFIRMED
         )
     )
@@ -235,7 +241,7 @@ def seat_starts() -> Select[tuple[UUID, UUID, datetime]]:
     return select(
         Rsvp.activity_id,
         Rsvp.user_id,
-        func.coalesce(Rsvp.confirmed_at, Rsvp.queued_at).label("since"),
+        _seat_start().label("since"),
     ).where(Rsvp.status == RsvpStatus.CONFIRMED)
 
 

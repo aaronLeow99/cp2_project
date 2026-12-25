@@ -1213,6 +1213,13 @@
         "additionalProperties": false,
         "description": "Every confirmed person exactly once, by `rsvp_id`; the first list is team 1.",
         "properties": {
+          "roster_token": {
+            "description": "From the answer the host's teams are based on: the teams or a suggestion.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Roster Token",
+            "type": "string"
+          },
           "teams": {
             "items": {
               "items": {
@@ -1237,6 +1244,7 @@
         },
         "required": [
           "version",
+          "roster_token",
           "teams"
         ],
         "title": "ConfirmTeams",
@@ -4185,6 +4193,18 @@
             ],
             "title": "Confirmed At"
           },
+          "roster_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the host: stands for the people with a confirmed seat. Send it back when confirming. Null whenever `without_team` is.",
+            "title": "Roster Token"
+          },
           "teams": {
             "anyOf": [
               {
@@ -4226,6 +4246,7 @@
           "confirmed_at",
           "teams",
           "without_team",
+          "roster_token",
           "can_edit"
         ],
         "title": "TeamList",
@@ -4265,6 +4286,11 @@
       "TeamSuggestion": {
         "description": "Not stored, and seen by the host only. The order of teams and people is random.",
         "properties": {
+          "roster_token": {
+            "description": "Send this one back to confirm these teams.",
+            "title": "Roster Token",
+            "type": "string"
+          },
           "teams": {
             "items": {
               "$ref": "#/components/schemas/Team"
@@ -4274,7 +4300,8 @@
           }
         },
         "required": [
-          "teams"
+          "teams",
+          "roster_token"
         ],
         "title": "TeamSuggestion",
         "type": "object"
@@ -8984,6 +9011,16 @@
               }
             },
             "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
           },
           "503": {
             "content": {

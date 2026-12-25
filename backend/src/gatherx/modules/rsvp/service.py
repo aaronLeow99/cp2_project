@@ -958,6 +958,7 @@ class TeamSeat:
     user_id: UUID
     level: str | None
     is_organiser: bool
+    since: datetime  # coming back starts a new seat with the same RSVP id
 
 
 def team_seats(session: Session, activity_id: UUID) -> list[TeamSeat]:

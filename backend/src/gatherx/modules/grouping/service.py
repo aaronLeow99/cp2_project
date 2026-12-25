@@ -7,10 +7,12 @@ has no team until the host confirms again.
 
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
+from hashlib import sha256
 from itertools import combinations
 from random import SystemRandom
 from uuid import UUID
 
+from redis import Redis
 from sqlalchemy.orm import Session
 
 from gatherx.core.security import InvalidCredentials
@@ -23,7 +25,7 @@ from gatherx.modules.activities.exceptions import (
     ActivityPermissionDenied,
 )
 from gatherx.modules.activities.schemas import ActivityStatus
-from gatherx.modules.grouping import repository
+from gatherx.modules.grouping import limits, repository
 from gatherx.modules.grouping.exceptions import TeamsLocked, TeamsOutOfDate, TeamsTooFewPeople
 from gatherx.modules.grouping.schemas import (
     ConfirmTeams,
@@ -87,6 +89,15 @@ def _require_enough(people: Sequence[rsvp.TeamSeat], team_count: int) -> None:
         raise TeamsTooFewPeople
 
 
+def _roster_token(seats: Iterable[rsvp.TeamSeat]) -> str:
+    """Stands for the confirmed seats and when each began, so it differs once somebody leaves,
+    arrives, or leaves and comes back: that keeps the RSVP id and the version of the teams.
+
+    It has no level in it, so it cannot give one away (INV-29)."""
+    rows = sorted(f"{seat.rsvp_id} {seat.since.astimezone(UTC).isoformat()}" for seat in seats)
+    return sha256("\n".join(rows).encode()).hexdigest()
+
+
 def _people(session: Session, seats: Iterable[rsvp.TeamSeat]) -> dict[UUID, TeamPerson]:
     """What the teams show of each person, by account."""
     seats = list(seats)
@@ -113,11 +124,17 @@ def _view(session: Session, activity: activities.TeamActivity, user_id: UUID) ->
     if not activity.teams_enabled or activity.status == ActivityStatus.CANCELLED:
         # Confirmed teams stay stored, and are back when the host turns teams on again.
         return TeamList(
-            version=0, confirmed_at=None, teams=None, without_team=None, can_edit=can_edit
+            version=0,
+            confirmed_at=None,
+            teams=None,
+            without_team=None,
+            roster_token=None,
+            can_edit=can_edit,
         )
     formation = repository.formation(session, activity.id)
     team_of = repository.team_of(session, activity.id, rsvp.seat_starts())
-    people = _people(session, rsvp.team_seats(session, activity.id))
+    seats = rsvp.team_seats(session, activity.id)
+    people = _people(session, seats)
     # By name: the order must not follow the host's or the search's (ADR 0030 decision 5).
     order = sorted(people, key=lambda key: (people[key].display_name.casefold(), str(key)))
 
@@ -134,17 +151,21 @@ def _view(session: Session, activity: activities.TeamActivity, user_id: UUID) ->
         if formation
         else None,
         without_team=members(None) if host else None,
+        roster_token=_roster_token(seats) if host else None,
         can_edit=can_edit,
     )
 
 
-def suggest(session: Session, activity_id: UUID, user_id: UUID, team_count: int) -> TeamSuggestion:
+def suggest(
+    session: Session, redis: Redis, activity_id: UUID, user_id: UUID, team_count: int
+) -> TeamSuggestion:
     """Teams of about equal strength that avoid people who were in the same team before."""
     with session.begin():
         activity = _open(session, activity_id, user_id)
         _require_edit(activity, user_id)
         seats = rsvp.team_seats(session, activity_id)
         _require_enough(seats, team_count)
+        roster_token = _roster_token(seats)
         # In random order, so that asking again can give other teams of the same quality.
         _random.shuffle(seats)
         together = repository.past_teams(
@@ -154,7 +175,9 @@ def suggest(session: Session, activity_id: UUID, user_id: UUID, team_count: int)
             rsvp.seat_starts(),
         )
         people = _people(session, seats)
-    # The search needs no database: the transaction is over (ADR 0030 decision 5).
+    # The transaction is over: neither the limit nor the search needs the database (ADR 0030
+    # decision 5). Only a request that leads to a search counts.
+    limits.count_suggestion(redis, user_id)
     index = {seat.user_id: position for position, seat in enumerate(seats)}
     problem = Problem(
         tuple(_value(seat.level, activity.level) for seat in seats),
@@ -172,7 +195,8 @@ def suggest(session: Session, activity_id: UUID, user_id: UUID, team_count: int)
     for members in teams:
         _random.shuffle(members)
     return TeamSuggestion(
-        teams=[Team(team_no=number, members=members) for number, members in enumerate(teams, 1)]
+        teams=[Team(team_no=number, members=members) for number, members in enumerate(teams, 1)],
+        roster_token=roster_token,
     )
 
 
@@ -194,7 +218,7 @@ def confirm(
         seats = rsvp.team_seats(session, activity_id)
         person = {seat.rsvp_id: seat.user_id for seat in seats}
         sent = {rsvp_id: number for number, team in enumerate(data.teams, 1) for rsvp_id in team}
-        if sent.keys() != person.keys():
+        if data.roster_token != _roster_token(seats) or sent.keys() != person.keys():
             raise TeamsOutOfDate
         _require_enough(seats, len(data.teams))
         teams = {person[rsvp_id]: number for rsvp_id, number in sent.items()}

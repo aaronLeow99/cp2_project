@@ -1796,6 +1796,11 @@ export interface components {
          * @description Every confirmed person exactly once, by `rsvp_id`; the first list is team 1.
          */
         ConfirmTeams: {
+            /**
+             * Roster Token
+             * @description From the answer the host's teams are based on: the teams or a suggestion.
+             */
+            roster_token: string;
             /** Teams */
             teams: string[][];
             /** Version */
@@ -2914,6 +2919,11 @@ export interface components {
             /** Confirmed At */
             confirmed_at: string | null;
             /**
+             * Roster Token
+             * @description For the host: stands for the people with a confirmed seat. Send it back when confirming. Null whenever `without_team` is.
+             */
+            roster_token: string | null;
+            /**
              * Teams
              * @description Null until the host has confirmed teams, while teams are turned off and after the activity is cancelled.
              */
@@ -2952,6 +2962,11 @@ export interface components {
          * @description Not stored, and seen by the host only. The order of teams and people is random.
          */
         TeamSuggestion: {
+            /**
+             * Roster Token
+             * @description Send this one back to confirm these teams.
+             */
+            roster_token: string;
             /** Teams */
             teams: components["schemas"]["Team"][];
         };
@@ -5943,6 +5958,15 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

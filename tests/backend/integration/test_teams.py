@@ -18,10 +18,12 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_engine
+from gatherx.core.redis_client import get_redis
 from gatherx.core.security import get_signing_key, issue_access_token
 from gatherx.main import app
 from gatherx.ml.grouping import HillClimbResult, Problem, hill_climb
@@ -48,6 +50,7 @@ OFF = {
     "confirmed_at": None,
     "teams": None,
     "without_team": None,
+    "roster_token": None,
     "can_edit": False,
 }
 
@@ -209,10 +212,25 @@ class Scene:
         path = f"/activities/{activity_id}/teams/suggestion"
         return self.call("POST", path, host, {"team_count": count})
 
+    def token(self, activity_id: UUID) -> str:
+        """The roster token the host would read now."""
+        host = self.value("SELECT organiser_id FROM activities WHERE id = :id", id=activity_id)
+        return self.teams(activity_id, host)["roster_token"] or "none"
+
     def confirm(
-        self, activity_id: UUID, host: UUID, *teams: Sequence[UUID], version: int = 0
+        self,
+        activity_id: UUID,
+        host: UUID,
+        *teams: Sequence[UUID],
+        version: int = 0,
+        token: str | None = None,
     ) -> Response:
-        body = {"version": version, "teams": [[str(rsvp_id) for rsvp_id in t] for t in teams]}
+        """Without a token: as a host who has just read the teams again."""
+        body = {
+            "version": version,
+            "roster_token": token or self.token(activity_id),
+            "teams": [[str(rsvp_id) for rsvp_id in team] for team in teams],
+        }
         return self.call("PUT", f"/activities/{activity_id}/teams", host, body)
 
     def user_of(self, rsvp_id: UUID) -> UUID:
@@ -664,15 +682,15 @@ def test_earlier_teammates_are_kept_apart_when_the_levels_allow_it(scene: Scene)
 def test_the_order_of_teams_and_people_says_nothing_about_strength(
     scene: Scene, problems: list[Problem]
 ) -> None:
-    host = scene.person()
-    activity = scene.activity(host)
-    scene.group(activity, "Zoe", level="advanced")
-    scene.group(activity, "Ada", "Ben", "Cai", level="beginner")
     places = set()
-    for _ in range(60):
-        teams = _by_team(_ok(scene.suggest(activity, host)))
-        [place] = [(n, team.index("Zoe")) for n, team in enumerate(teams) if "Zoe" in team]
-        places.add(place)
+    for host in (scene.person(), scene.person()):  # a host may ask 30 times
+        activity = scene.activity(host)
+        scene.group(activity, "Zoe", level="advanced")
+        scene.group(activity, "Ada", "Ben", "Cai", level="beginner")
+        for _ in range(30):
+            teams = _by_team(_ok(scene.suggest(activity, host)))
+            [place] = [(n, team.index("Zoe")) for n, team in enumerate(teams) if "Zoe" in team]
+            places.add(place)
     assert places == {(0, 0), (0, 1), (1, 0), (1, 1)}
     # The search always has the strongest person first: the order is changed after it.
     assert {problem.ratings.count(30) for problem in problems} == {1}
@@ -704,6 +722,41 @@ def test_a_suggestion_needs_enough_people(scene: Scene) -> None:
         body = {"team_count": wrong}
         answer = scene.call("POST", f"/activities/{activity}/teams/suggestion", host, body)
         assert _error(answer) == (422, "VALIDATION_FAILED")
+
+
+def test_a_host_gets_30_suggestions_in_ten_minutes(
+    scene: Scene, problems: list[Problem], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host, other = scene.person(), scene.person()
+    first, second, theirs = scene.activity(host), scene.activity(host), scene.activity(other)
+    for activity in (first, theirs):
+        seats = scene.group(activity, "Ada", "Ben", "Cai", "Dan")
+    # What is refused before the search does not count.
+    assert _error(scene.suggest(second, host)) == (409, "TEAMS_TOO_FEW_PEOPLE")
+    seats = scene.group(second, "Eve", "Fay", "Gus", "Hal")
+    for number in range(30):
+        _ok(scene.suggest(first if number % 2 else second, host))
+    # The limit is the host's, for all their activities, and no search runs past it.
+    for activity in (first, second):
+        assert _error(scene.suggest(activity, host)) == (429, "RATE_LIMITED")
+    assert len(problems) == 30
+    _ok(scene.suggest(theirs, other))
+    # The host can still make the teams without a suggestion.
+    assert _ok(scene.confirm(second, host, seats[:2], seats[2:]))["version"] == 1
+    # Asking again does not make the wait longer.
+    redis, key = get_redis(), f"gatherx:teams:suggestion:{host}"
+    assert 0 < redis.ttl(key) <= 600  # type: ignore[operator]
+    redis.expire(key, 5)
+    assert _error(scene.suggest(first, host)) == (429, "RATE_LIMITED")
+    assert 0 < redis.ttl(key) <= 5  # type: ignore[operator]
+    redis.delete(key)
+    _ok(scene.suggest(first, host))
+
+    def down(*_: object) -> None:
+        raise RedisError("down")
+
+    monkeypatch.setattr(redis, "eval", down)
+    assert _error(scene.suggest(first, host)) == (503, "SERVICE_UNAVAILABLE")
 
 
 # --- Confirming ------------------------------------------------------------------------------
@@ -768,13 +821,25 @@ def test_inv14_confirmed_teams_have_every_person_exactly_once(scene: Scene) -> N
     stale = scene.confirm(activity, host, [ada, ben], [cai, dan], version=1)
     assert _error(stale) == (409, "TEAMS_OUT_OF_DATE")
     path = f"/activities/{activity}/teams"
-    for body in (
-        {"teams": [[str(ada), str(ben)], [str(cai), str(dan)]]},
-        {"version": -1, "teams": [[str(ada), str(ben)], [str(cai), str(dan)]]},
-        {"version": 0, "teams": [["Ada", "Ben"], ["Cai", "Dan"]]},
-        {"version": 0, "teams": [[str(ada), str(ben)], [str(cai), str(dan)]], "level": "advanced"},
-    ):
-        assert _error(scene.call("PUT", path, host, body)) == (422, "VALIDATION_FAILED")
+    good: dict[str, object] = {
+        "version": 0,
+        "roster_token": scene.token(activity),
+        "teams": [[str(ada), str(ben)], [str(cai), str(dan)]],
+    }
+    malformed: list[dict[str, object]] = [
+        {name: value for name, value in good.items() if name != missing} for missing in good
+    ]
+    malformed += [
+        good | {"version": -1},
+        good | {"roster_token": None},
+        good | {"roster_token": ""},
+        good | {"roster_token": "a" * 65},
+        good | {"teams": [["Ada", "Ben"], ["Cai", "Dan"]]},
+        good | {"level": "advanced"},
+    ]
+    for body in malformed:
+        answer = scene.call("PUT", path, host, body)
+        assert _error(answer) == (422, "VALIDATION_FAILED"), body
     seen = scene.teams(activity, host)
     assert (seen["version"], seen["teams"], len(seen["without_team"])) == (0, None, 4)
     assert scene.notices(activity) == []
@@ -801,6 +866,67 @@ def test_a_change_before_the_host_confirms_is_a_conflict(scene: Scene) -> None:
     assert _ok(scene.confirm(activity, host, [new, ben], [cai, dan]))["version"] == 1
 
 
+@pytest.mark.parametrize("based_on", ["first teams", "saved teams", "suggestion"])
+def test_a_person_who_comes_back_with_another_level_makes_older_teams_out_of_date(
+    scene: Scene, based_on: str
+) -> None:
+    """Neither the RSVP ids nor the version of the teams show it."""
+    host = scene.person()
+    activity = scene.activity(host)
+    ada, ben, cai, dan = scene.group(activity, "Ada", "Ben", "Cai", "Dan")
+    teams = [[ada, ben], [cai, dan]]
+    if based_on == "saved teams":
+        _ok(scene.confirm(activity, host, *teams))
+    before = scene.teams(activity, host)
+    version, token = before["version"], before["roster_token"]
+    if based_on == "suggestion":
+        answer = _ok(scene.suggest(activity, host))
+        token = answer["roster_token"]
+        teams = [[UUID(m["rsvp_id"]) for m in team["members"]] for team in answer["teams"]]
+    scene.leave(ada)
+    assert scene.join(activity, scene.user_of(ada), "advanced") == ada
+    after = scene.teams(activity, host)
+    assert after["version"] == version
+    refused = scene.confirm(activity, host, *teams, version=version, token=token)
+    assert _error(refused) == (409, "TEAMS_OUT_OF_DATE")
+    assert scene.teams(activity, host) == after
+    assert len(scene.notices(activity)) == version
+    # After reading again, or with a new suggestion, the host can place them.
+    for new in (after["roster_token"], _ok(scene.suggest(activity, host))["roster_token"]):
+        placed = _ok(scene.confirm(activity, host, *teams, version=version, token=new))
+        assert (placed["version"], placed["without_team"]) == (version + 1, [])
+
+
+def test_inv29_the_roster_token_follows_who_has_a_seat_and_not_the_levels(scene: Scene) -> None:
+    host, eve = scene.person(), scene.person("Eve")
+    activity = scene.activity(host)
+    ada, *_ = scene.group(activity, "Ada", "Ben", "Cai", "Dan")
+    seen = [scene.token(activity)]
+    # The same for the same people, also when one of them changes only the level.
+    changed = scene.call("PUT", f"/rsvps/{ada}/level", scene.user_of(ada), {"level": "advanced"})
+    assert _ok(changed)["level"] == "advanced"
+    assert scene.token(activity) == _ok(scene.suggest(activity, host))["roster_token"] == seen[0]
+    scene.book(activity, scene.person(), status="waitlisted")
+    scene.book(activity, scene.person(), status="offered")
+    assert scene.token(activity) == seen[0]
+    # Another one after every change of the confirmed people.
+    new = scene.join(activity, eve)
+    seen.append(scene.token(activity))
+    scene.leave(ada)
+    seen.append(scene.token(activity))
+    for level in ("beginner", "beginner"):
+        scene.leave(new)
+        seen.append(scene.token(activity))
+        scene.join(activity, eve, level)
+        seen.append(scene.token(activity))
+    # Without Eve the people are the same both times, so that token comes back.
+    assert seen[3] == seen[5]
+    del seen[5]
+    assert len(set(seen)) == len(seen) == 6
+    # Only the host gets it.
+    assert scene.teams(activity, eve)["roster_token"] is None
+
+
 @pytest.mark.parametrize("change", ["leave", "join"])
 def test_a_change_while_the_host_confirms_is_a_conflict(scene: Scene, change: str) -> None:
     """The request waits for the other transaction and then sees what it did."""
@@ -808,6 +934,7 @@ def test_a_change_while_the_host_confirms_is_a_conflict(scene: Scene, change: st
     activity = scene.activity(host)
     ada, ben, cai, dan = scene.group(activity, "Ada", "Ben", "Cai", "Dan")
     extra = scene.book(activity, scene.person("Eve"), status="waitlisted")
+    token = scene.token(activity)
     with ThreadPoolExecutor(1) as pool, Session(get_engine()) as session:
         with session.begin():
             activities.lock_for_rsvp(session, activity)
@@ -817,7 +944,8 @@ def test_a_change_while_the_host_confirms_is_a_conflict(scene: Scene, change: st
                 if change == "leave"
                 else {"status": "confirmed", "id": extra},
             )
-            answer = pool.submit(scene.confirm, activity, host, [ada, ben], [cai, dan])
+            teams = ([ada, ben], [cai, dan])
+            answer = pool.submit(scene.confirm, activity, host, *teams, token=token)
             _waiting(1)
         assert _error(answer.result(timeout=20)) == (409, "TEAMS_OUT_OF_DATE")
     assert scene.teams(activity, host)["teams"] is None
@@ -852,12 +980,13 @@ def test_two_devices_that_confirm_at_once_do_not_overwrite_each_other(scene: Sce
     host = scene.person()
     activity = scene.activity(host)
     ada, ben, cai, dan = scene.group(activity, "Ada", "Ben", "Cai", "Dan")
+    token = scene.token(activity)
     with ThreadPoolExecutor(2) as pool, Session(get_engine()) as session:
         with session.begin():
             activities.lock_for_rsvp(session, activity)
             answers = [
-                pool.submit(scene.confirm, activity, host, [ada, ben], [cai, dan]),
-                pool.submit(scene.confirm, activity, host, [ada, cai], [ben, dan]),
+                pool.submit(scene.confirm, activity, host, [ada, ben], [cai, dan], token=token),
+                pool.submit(scene.confirm, activity, host, [ada, cai], [ben, dan], token=token),
             ]
             _waiting(2)
         found = [answer.result(timeout=20) for answer in answers]
@@ -873,11 +1002,13 @@ def test_a_host_whose_account_is_deleted_meanwhile_confirms_nothing(scene: Scene
     host = scene.person()
     activity = scene.activity(host)
     ada, ben, cai, dan = scene.group(activity, "Ada", "Ben", "Cai", "Dan")
+    token = scene.token(activity)
     with ThreadPoolExecutor(1) as pool, Session(get_engine()) as session:
         with session.begin():
             assert users.lock_account(session, host)
             users.erase_account(session, host, datetime.now(UTC))
-            answer = pool.submit(scene.confirm, activity, host, [ada, ben], [cai, dan])
+            teams = ([ada, ben], [cai, dan])
+            answer = pool.submit(scene.confirm, activity, host, *teams, token=token)
             _waiting(1)
         assert _error(answer.result(timeout=20)) == (401, "AUTH_REQUIRED")
     assert scene.sql("SELECT 1 FROM team_formations WHERE activity_id = :id", id=activity) == []

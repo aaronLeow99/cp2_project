@@ -2,10 +2,12 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
+from redis import Redis
 from sqlalchemy.orm import Session
 
 from gatherx.core.database import get_session
 from gatherx.core.errors import ErrorEnvelope
+from gatherx.core.redis_client import get_redis
 from gatherx.core.security import require_user_id
 from gatherx.modules.grouping import service
 from gatherx.modules.grouping.schemas import ConfirmTeams, SuggestTeams, TeamList, TeamSuggestion
@@ -16,6 +18,7 @@ router = APIRouter(
     responses={code: {"model": ErrorEnvelope} for code in (401, 403, 404, 422, 503)},
 )
 SessionDep = Annotated[Session, Depends(get_session)]
+RedisDep = Annotated[Redis, Depends(get_redis)]
 UserId = Annotated[UUID, Depends(require_user_id)]
 _conflict: dict[int | str, dict[str, object]] = {409: {"model": ErrorEnvelope}}
 
@@ -29,17 +32,18 @@ def get_teams(
     return service.read(session, activity_id, user_id)
 
 
-@router.post("/suggestion", responses=_conflict)
+@router.post("/suggestion", responses={**_conflict, 429: {"model": ErrorEnvelope}})
 def suggest_teams(
     activity_id: UUID,
     data: SuggestTeams,
     session: SessionDep,
+    redis: RedisDep,
     user_id: UserId,
     response: Response,
 ) -> TeamSuggestion:
     """New teams for the host to look at and change. Nothing is saved and nobody is told."""
     response.headers["Cache-Control"] = "no-store"
-    return service.suggest(session, activity_id, user_id, data.team_count)
+    return service.suggest(session, redis, activity_id, user_id, data.team_count)
 
 
 @router.put("", responses=_conflict)
