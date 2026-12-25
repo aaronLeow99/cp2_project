@@ -4,24 +4,25 @@ import { beforeEach, test } from "node:test";
 
 import { forgetChoices } from "../../frontend/mobile/src/l4-features/auth/signed-out.ts";
 import { useExploreFilters } from "../../frontend/mobile/src/l4-features/discovery/browse-store.ts";
+import { NO_FILTERS } from "../../frontend/mobile/src/l4-features/discovery/explore-filters.ts";
 import { currentInvite, rememberRedeemed, stashInvite, waitingInvite } from "../../frontend/mobile/src/l4-features/invites/pending.ts";
 import { useDrafts } from "../../frontend/mobile/src/lib/drafts-store.ts";
 
-const filters = () => {
-  const { cat, when, price } = useExploreFilters.getState();
-  return { cat, when, price };
+const explore = () => {
+  const { text, filters, sort } = useExploreFilters.getState();
+  return { text, filters, sort };
 };
 
 beforeEach(() => {
   forgetChoices("signed out");
-  useExploreFilters.setState({ cat: "sports", when: "today", price: "free" });
+  useExploreFilters.setState({ text: "doubles", sort: "fee_asc", filters: { ...NO_FILTERS, cat: "sports", date: "today", price: "free" } });
   useDrafts.getState().set("room", "Hello");
 });
 
 for (const reason of ["signed out", "login lost"])
-  test(`the next user gets no filters or unsent text (${reason})`, () => {
+  test(`the next user gets no search, filters or unsent text (${reason})`, () => {
     forgetChoices(reason);
-    assert.deepEqual(filters(), { cat: null, when: "any", price: null });
+    assert.deepEqual(explore(), { text: "", filters: NO_FILTERS, sort: "soonest" });
     assert.deepEqual(useDrafts.getState().byRoom, {});
   });
 

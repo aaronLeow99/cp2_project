@@ -12,6 +12,8 @@ export const activityKeys = {
   recommendations: ["recommendations"] as const,
   detail: (id: string) => ["activity", id] as const,
   browse: (filters: ActivityFilters, limit: number) => [...browse, filters, limit] as const,
+  /** Under `browse`: a new region changes the counts too. */
+  browseCount: (filters: ActivityFilters) => [...browse, "count", filters] as const,
   homeSections: (perCategory: number) => [...homeSections, perCategory] as const,
 };
 

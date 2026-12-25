@@ -1,4 +1,4 @@
-// The filters in use, as pills that remove themselves, and "Clear filters" when there are two or
+// The filters in use, as pills that remove themselves, and "Clear all" when there are two or
 // more (ui-spec 6.2, FilterBar).
 import X from "lucide-react-native/icons/x";
 import { createElement } from "react";
@@ -29,7 +29,7 @@ export function FilterPills({ pills, onClear }: { pills: readonly FilterPill[]; 
           {createElement(X, { size: 16, strokeWidth: 1.75, color: colors.text })}
         </PressableScale>
       ))}
-      {pills.length > 1 && <Button variant="link" label={t("explore:clear")} onPress={onClear} />}
+      {pills.length > 1 && <Button variant="link" label={t("explore:chosen.clear")} onPress={onClear} />}
     </View>
   );
 }

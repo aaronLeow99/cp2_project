@@ -45,8 +45,8 @@ export function OptionRow({ title, hint, selected, busy = false, leading, onPres
 }
 
 type Words = { icon: LucideIcon; title: string; hint: string };
-/** A row inside a form has no icon. */
-type FormWords = Omit<Words, "icon"> & { icon?: LucideIcon };
+/** A row inside a form has no icon, and a line under its title only when it needs one. */
+type FormWords = Partial<Words> & Pick<Words, "title">;
 
 function Face({ icon, title, hint, children }: FormWords & { children: ReactNode }) {
   const { colors, fonts } = useTheme();
@@ -55,7 +55,7 @@ function Face({ icon, title, hint, children }: FormWords & { children: ReactNode
       {icon && createElement(icon, { size: 20, strokeWidth: 1.75, color: colors.textMuted })}
       <View style={{ flex: 1, gap: 2 }}>
         <AppText style={{ fontFamily: fonts.semibold }}>{title}</AppText>
-        <AppText variant="muted">{hint}</AppText>
+        {hint !== undefined && <AppText variant="muted">{hint}</AppText>}
       </View>
       {children}
     </>

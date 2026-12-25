@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { regionIsEmpty, regionName, regionRows, startState } from "../../frontend/mobile/src/l4-features/discovery/browse-region.ts";
 import { activityKeys, showNewRegion } from "../../frontend/mobile/src/l4-features/discovery/keys.ts";
 
-const { QueryClient, QueryObserver } = createRequire(new URL("../../frontend/mobile/package.json", import.meta.url))("@tanstack/react-query");
+const { InfiniteQueryObserver, QueryClient, QueryObserver } = createRequire(new URL("../../frontend/mobile/package.json", import.meta.url))("@tanstack/react-query");
 
 const regions = [
   { id: "my", name: "Malaysia", level: "country", parent_id: null, sort_order: 10 },
@@ -63,7 +63,7 @@ test("an empty region is told apart from one with nothing for the interests", ()
 
 test("a new region empties and reads Home and Explore again, and leaves the other lists", async () => {
   const client = new QueryClient();
-  const regional = [activityKeys.recommendations, activityKeys.homeSections(6), activityKeys.browse({ browse: true }, 20)];
+  const regional = [activityKeys.recommendations, activityKeys.homeSections(6), activityKeys.browse({ browse: true }, 20), activityKeys.browseCount({ browse: true })];
   const others = [["activities", "calendar", "2027-01"], ["activities", "hosted", true, "now"], activityKeys.detail("a1"), ["rsvps", "upcoming", 3]];
   for (const queryKey of [...regional, ...others]) client.setQueryData(queryKey, "old region");
   // Home is open and its list answers; Explore was opened before and is not on the screen.
@@ -72,12 +72,55 @@ test("a new region empties and reads Home and Explore again, and leaves the othe
   const stop = home.subscribe(() => {});
   try {
     showNewRegion(client);
-    assert.deepEqual(regional.map((queryKey) => client.getQueryData(queryKey)), [undefined, undefined, undefined]);
+    assert.deepEqual(regional.map((queryKey) => client.getQueryData(queryKey)), regional.map(() => undefined));
     assert.deepEqual(others.map((queryKey) => client.getQueryData(queryKey)), others.map(() => "old region"));
     while (!answer) await new Promise((resolve) => setImmediate(resolve));
     answer("new region");
     while (client.isFetching()) await new Promise((resolve) => setImmediate(resolve));
     assert.equal(client.getQueryData(activityKeys.recommendations), "new region");
+  } finally {
+    stop();
+    client.clear();
+  }
+});
+
+test("Explore keeps its last list while a changed filter loads, but never one of another region", async () => {
+  const client = new QueryClient();
+  const answers = [];
+  /** As `useActivityFeed` asks on every render. */
+  const options = (filters) => ({
+    queryKey: activityKeys.browse(filters, 20),
+    queryFn: () => new Promise((resolve) => answers.push(resolve)),
+    initialPageParam: undefined,
+    getNextPageParam: () => undefined,
+    placeholderData: (previous) => previous,
+  });
+  const all = { browse: true };
+  const beginners = { browse: true, level: "beginner" };
+  const explore = new InfiniteQueryObserver(client, options(all));
+  const stop = explore.subscribe(() => {});
+  const shown = () => explore.getCurrentResult().data?.pages[0];
+  const answered = async (value) => {
+    while (answers.length === 0) await new Promise((resolve) => setImmediate(resolve));
+    answers.shift()(value);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+  try {
+    await answered("old region");
+    explore.setOptions(options(beginners));
+    assert.equal(shown(), "old region");
+    assert.equal(explore.getCurrentResult().isPlaceholderData, true);
+    // The region changes before the filter's list arrives; its new name renders the page again.
+    showNewRegion(client);
+    explore.setOptions(options(beginners));
+    assert.equal(shown(), undefined);
+    assert.equal(explore.getCurrentResult().isPending, true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    answers.splice(0, answers.length - 1);
+    await answered("new region, beginners");
+    assert.equal(shown(), "new region, beginners");
+    explore.setOptions(options(all));
+    assert.notEqual(shown(), "old region");
   } finally {
     stop();
     client.clear();

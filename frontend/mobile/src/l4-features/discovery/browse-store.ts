@@ -1,41 +1,32 @@
-// The browse lists' filters live in screen state, not in a URL (a1.03 decision 4): they survive
-// switching tabs, not an app restart. One store for Explore, which holds the search
-// too (a1.03 shell: Search is part of Explore). The browse region is not one of them: it is a saved
+// What Explore searches and filters by. It lives in screen state, not in a URL (a1.03 decision 4): it
+// survives switching tabs, not an app restart. The browse region is not part of it: that is a saved
 // setting (ADR 0027).
 import { create } from "zustand";
 
-import type { Price, When } from "./explore-filters";
+import { NO_FILTERS, type ExploreFilters, type Sort } from "./explore-filters";
 
 export type BrowseState = {
-  /** Category code, or null for "All" (Explore only). */
-  cat: string | null;
-  when: When;
-  price: Price | null;
-  setCat: (cat: string | null) => void;
-  setWhen: (when: When) => void;
-  setPrice: (price: Price | null) => void;
-  /** Clears the day and price, as the web's "Clear filters" (the category stays). */
-  clear: () => void;
-  /** Back to the defaults, category included: the next user starts fresh. */
+  /** The search field as typed. Never logged, stored or sent as an event (a1.03 decision 9). */
+  text: string;
+  filters: ExploreFilters;
+  sort: Sort;
+  setText: (text: string) => void;
+  setSort: (sort: Sort) => void;
+  /** Changes some filters and leaves the others. */
+  apply: (change: Partial<ExploreFilters>) => void;
+  /** Explore opened from elsewhere: this category and nothing else, as a link to the web's Explore does. */
+  showCategory: (cat: string) => void;
+  /** Back to the start: the next user begins fresh. */
   reset: () => void;
 };
 
-function createBrowseStore() {
-  return create<BrowseState>((set) => ({
-    cat: null,
-    when: "any",
-    price: null,
-    setCat: (cat) => set({ cat }),
-    setWhen: (when) => set({ when }),
-    setPrice: (price) => set({ price }),
-    clear: () => set({ when: "any", price: null }),
-    reset: () => set({ cat: null, when: "any", price: null }),
-  }));
-}
+const START = { text: "", filters: NO_FILTERS, sort: "soonest" } as const;
 
-export const useExploreFilters = createBrowseStore();
-
-/** True when something other than the defaults is set, so "Clear filters" has an effect. */
-export function canClear(state: Pick<BrowseState, "when" | "price">): boolean {
-  return state.when !== "any" || state.price !== null;
-}
+export const useExploreFilters = create<BrowseState>((set) => ({
+  ...START,
+  setText: (text) => set({ text }),
+  setSort: (sort) => set({ sort }),
+  apply: (change) => set(({ filters }) => ({ filters: { ...filters, ...change } })),
+  showCategory: (cat) => set({ ...START, filters: { ...NO_FILTERS, cat } }),
+  reset: () => set(START),
+}));
