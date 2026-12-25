@@ -32,9 +32,11 @@ type Props = {
   /** The area as "State · Area", or null until the regions load. */
   area: string | null;
   now: Date;
+  /** A line under the summary, where a missing minimum is said too. */
+  notice?: ReactNode;
 };
 
-export function ActivityDetails({ activity, category, area, now }: Props) {
+export function ActivityDetails({ activity, category, area, now, notice }: Props) {
   const { t } = useAppTranslation();
   const locale = useLocale();
   const { colors, fonts, radius, space } = useTheme();
@@ -80,6 +82,8 @@ export function ActivityDetails({ activity, category, area, now }: Props) {
           <AppText variant="label" style={{ flex: 1 }}>{t("activity:side.moreNeeded", { count: needed })}</AppText>
         </View>
       )}
+
+      {notice}
 
       <View accessibilityLabel={t("activity:facts.label")} style={panel}>
         <Fact icon={CalendarDays} title={formatDay(activity.starts_at, locale)}>

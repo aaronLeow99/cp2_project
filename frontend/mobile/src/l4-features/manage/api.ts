@@ -1,7 +1,7 @@
 // The host's requests, after the web's features/manage/api.ts. The server decides who may send them.
 import type { components } from "@gatherx/api-client";
 import { apiErrorCode } from "@gatherx/i18n/api-errors";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { AppError, type TranslationKey } from "../../lib/errors";
 import { api, authorized, type Auth, type Result } from "../auth/authorized";
@@ -43,6 +43,7 @@ async function run<T>(operation: (auth: Auth) => Promise<Result<T>>, signal?: Ab
 
 const rosterKey = (id: string) => ["roster", id] as const;
 const attendanceKey = (id: string) => ["attendance", id] as const;
+const riskKey = (id: string) => ["risk", id] as const;
 const first = undefined as string | undefined;
 
 /** Everyone with a booking, served to the host only (INV-20). */
@@ -66,6 +67,22 @@ export function useAttendance(activity_id: string) {
   });
 }
 
+/**
+ * Whether too few people may come (ADR 0029), for the host. The server answers `may_fall_short` or
+ * null, and null says nothing: not that enough people will come, nor why there is no warning. It asks
+ * again when somebody joins or leaves (useActivityRealtime), after a change by the host and when the app
+ * comes back. The last answer stays meanwhile; a request that fails takes it away until one is answered.
+ */
+export function useMayFallShort(activity_id: string, enabled: boolean): boolean {
+  const { data, isError } = useQuery({
+    queryKey: riskKey(activity_id),
+    queryFn: ({ signal }) => run((auth) => api.GET("/api/v1/activities/{activity_id}/risk", { params: { path: { activity_id } }, ...auth }), signal),
+    enabled,
+    refetchOnWindowFocus: "always",
+  });
+  return enabled && !isError && data?.warning === "may_fall_short";
+}
+
 export const saveActivity = (activity_id: string, body: ActivityPatch) =>
   run((auth) => api.PATCH("/api/v1/activities/{activity_id}", { params: { path: { activity_id } }, body, ...auth }));
 
@@ -83,7 +100,7 @@ export function useRefreshManaged(activityId: string) {
   const client = useQueryClient();
   return () =>
     Promise.all(
-      [["activity"], ["activities"], ["recommendations"], ["rsvps"], ["chats"], ["venues"], rosterKey(activityId), attendanceKey(activityId)].map((queryKey) =>
+      [["activity"], ["activities"], ["recommendations"], ["rsvps"], ["chats"], ["venues"], rosterKey(activityId), attendanceKey(activityId), riskKey(activityId)].map((queryKey) =>
         client.invalidateQueries({ queryKey }),
       ),
     );

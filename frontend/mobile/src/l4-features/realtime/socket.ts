@@ -23,6 +23,13 @@ export type RealtimeKind = (typeof KINDS)[number];
 export type RealtimeUpdate = { type: "resumed" } | { type: RealtimeKind; activityId: string; payload: unknown };
 export type RealtimeListener = (event: RealtimeUpdate) => void;
 
+/**
+ * Whether the viewer may now see less of the activity, such as its address (INV-20). The host of a
+ * cancelled activity still sees all of it.
+ */
+export const mayHideDetails = (type: RealtimeUpdate["type"], host: boolean): boolean =>
+  type === "activity.access_changed" || (type === "activity.cancelled" && !host);
+
 /** The parts of a WebSocket this file uses. */
 export type Socket = {
   onopen: (() => void) | null;

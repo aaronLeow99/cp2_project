@@ -1,23 +1,31 @@
 import { useQueryClient } from "@tanstack/react-query";
 
+import type { Activity } from "../../lib/models";
+import { viewerOf } from "../../lib/viewer";
 import { activityKeys } from "../discovery/keys";
 import { useRealtime } from "../realtime/mobile";
+import { mayHideDetails } from "../realtime/socket";
 
 /**
  * Keeps an open activity screen current. After a cancellation or a lost seat the cached activity is
- * dropped first, so an address the viewer may no longer see is not left on screen (INV-20). A screen
- * opened from a link caches the activity under its slug, `routeId`.
+ * dropped first, so an address the viewer may no longer see is not left on screen (INV-20). The host's
+ * own cancellation only refreshes it: their page would go blank for no reason. A screen opened from a
+ * link caches the activity under its slug, `routeId`.
  */
-export function useActivityRealtime(activityId: string, routeId = activityId): void {
+export function useActivityRealtime(activity: Activity, routeId = activity.id): void {
   const client = useQueryClient();
+  const activityId = activity.id;
+  const host = viewerOf(activity).role.kind === "host";
   useRealtime((event) => {
     if (event.type !== "resumed" && (event.activityId !== activityId || event.type.startsWith("chat."))) return;
     for (const id of new Set([activityId, routeId])) {
       const queryKey = activityKeys.detail(id);
-      if (event.type === "activity.access_changed" || event.type === "activity.cancelled") void client.resetQueries({ queryKey });
+      if (mayHideDetails(event.type, host)) void client.resetQueries({ queryKey });
       else void client.invalidateQueries({ queryKey });
     }
     void client.invalidateQueries({ queryKey: ["gear", activityId] });
     void client.invalidateQueries({ queryKey: ["rsvps"] });
+    // The host's shortfall warning depends on who is coming, not only on how many.
+    void client.invalidateQueries({ queryKey: ["risk", activityId] });
   });
 }

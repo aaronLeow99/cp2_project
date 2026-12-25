@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { useTheme } from "../../../l0-foundations";
 import { AppText, Button, Row } from "../../../l1-controls";
 import { Notice, Screen, Tabs } from "../../../l2-compositions";
+import { useActivityRealtime } from "../../../l4-features/activity/use-activity-realtime";
 import { apiUrl } from "../../../l4-features/auth/session";
 import { GearList } from "../../../l4-features/gear/GearList";
 import { InviteManager } from "../../../l4-features/invites/InviteManager";
@@ -14,6 +15,7 @@ import { Attendance } from "../../../l4-features/manage/Attendance";
 import { CancelSheet } from "../../../l4-features/manage/CancelSheet";
 import { hostWindow } from "../../../l4-features/manage/window";
 import { Roster } from "../../../l4-features/manage/Roster";
+import { ShortfallNotice } from "../../../l4-features/manage/ShortfallNotice";
 import { useManaged } from "../../../l4-features/manage/use-managed";
 import { activityLink, canShare } from "../../../l4-features/share/links";
 import { useCopyLink } from "../../../l4-features/share/use-copy-link";
@@ -24,23 +26,26 @@ import { useNow } from "../../../lib/use-now";
 type Section = "roster" | "attendance" | "gear" | "invites";
 
 export default function ManageScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // The reminders to confirm who came open it at `tab: "attendance"`.
+  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
   const { activity, instead } = useManaged(id);
-  return activity ? <Manage key={activity.id} activity={activity} /> : instead;
+  return activity ? <Manage key={activity.id} activity={activity} routeId={id} attendance={tab === "attendance"} /> : instead;
 }
 
-function Manage({ activity }: { activity: Activity }) {
+function Manage({ activity, routeId, attendance }: { activity: Activity; routeId: string; attendance: boolean }) {
   const { t } = useAppTranslation();
   const { space } = useTheme();
   const now = useNow();
   const { started, canEdit, canCancel, beforeStart } = hostWindow(activity, now);
-  const [section, setSection] = useState<Section>(started ? "attendance" : "roster");
+  const [section, setSection] = useState<Section>(attendance || started ? "attendance" : "roster");
   const [cancel, setCancel] = useState({ open: false, opened: 0 });
   const link = useCopyLink();
+  useActivityRealtime(activity, routeId);
   return (
     <Screen edges={["left", "right", "bottom"]}>
       <AppText variant="title">{activity.title}</AppText>
       {activity.status === "cancelled" && <Notice message={activity.cancellation_reason ?? t("activity:bar.cancelledLine")} />}
+      <ShortfallNotice activity={activity} now={now} />
       <Row>
         {canEdit && (
           <Button variant="outline" accessibilityRole="link" label={t("activity:manage.edit")} onPress={() => router.push({ pathname: "/edit/[id]", params: { id: activity.id } })} />
