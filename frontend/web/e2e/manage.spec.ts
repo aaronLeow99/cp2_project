@@ -246,6 +246,14 @@ for (const width of [375, 768, 1440]) {
       ]);
 
       const cancel = page.getByRole("button", { name: "Cancel activity" });
+      // Last on the page: under the tab, whichever is open.
+      const under = async () => {
+        const panel = (await page.getByRole("tabpanel").boundingBox())!;
+        expect((await cancel.boundingBox())!.y).toBeGreaterThanOrEqual(panel.y + panel.height);
+      };
+      await under();
+      await cancel.scrollIntoViewIfNeeded();
+      await shot("cancel-last");
       const dialog = page.getByRole("dialog");
       await cancel.click();
       await expect(dialog.getByText(/releases all places/)).toBeVisible();
@@ -254,6 +262,7 @@ for (const width of [375, 768, 1440]) {
 
       await page.getByRole("tab", { name: "RSVPs" }).click();
       await expect(page.getByText("Level: Beginner")).toBeVisible();
+      await under();
       await shot("roster");
       if (theme === "light" && process.env.LEVEL_SCREENSHOTS) {
         for (const size of [390, 1440]) {
