@@ -53,6 +53,9 @@ players.
   no level in what members get (INV-29); a deleted person shows as "Deleted user"; the order of teams
   and people says nothing about strength.
 - 0043 from an empty database and from 0042, and down again.
+- Added in the review (owner, 2026-12-26): a roster token in the teams answer (host only) and in the
+  suggestion, required when confirming, so that a person who leaves and comes back with another level
+  makes older teams out of date; at most 30 suggestions in 10 minutes for each host (429).
 
 Built in `modules/grouping`; the details that were still open are in the addendum of ADR 0030 and the
 API in `system_design.md` §9.3. Tests: `test_teams.py`, `test_migration_0043.py`.

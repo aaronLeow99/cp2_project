@@ -114,8 +114,14 @@ optimum in all 252 cases that have one; snake reached it in 106.
    refused. Turning teams off hides confirmed teams and does not delete them.
 3. **Confirming again (decision 6).** Every change posts one chat notice, `teams_confirmed`. Sending the
    teams that are already saved changes nothing and posts nothing, so a request can be repeated.
-4. **Two devices.** The host sends the version they saw. A newer one is a conflict, as are people who
-   left or arrived.
+4. **Something changed meanwhile.** The host sends the version of the teams they saw and a roster token.
+   The token stands for who has a confirmed seat and since when. Another version, or another token
+   because somebody left, arrived, or left and came back, is a conflict. The version and the RSVP ids
+   alone miss the last case. The token has no level in it and only the host gets it (owner,
+   2026-12-26). So it stays the same when somebody changes their level without leaving, which the host
+   is not told about either; the teams they confirm then still use the level of the suggestion.
 5. **Order (decision 5).** A suggestion has a random order. Confirmed teams keep the host's numbers and
    list their people by name.
 6. **After the end** the teams stay readable for members. After a cancellation there are none.
+7. **How often (decision 5).** A host gets at most 30 suggestions in 10 minutes, over all their
+   activities; only requests that lead to a search count (owner, 2026-12-26). Confirming has no limit.

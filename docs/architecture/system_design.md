@@ -2,8 +2,9 @@
 
 - Location in repo: `docs/architecture/system_design.md`
 - Version: 3.26 (2026-12-26, T-W8.04 PR 2, ADR 0030 addendum, migration 0043: teams from the levels
-  are built, with the `grouping` module, three team endpoints, their error codes and the
-  `teams_confirmed` chat notice. Results and ratings are still approved, not built).
+  are built, with the `grouping` module, three team endpoints, their error codes, a
+  roster token, a limit on suggestions and the `teams_confirmed` chat notice. Results and ratings are
+  still approved, not built).
   Previous: 3.25 (owner decision 2026-12-25, ADR 0030, approved before it is built: teams with
   match results and hidden OpenSkill ratings, INV-09 back, INV-31 new, §6.7 and the team endpoints
   rewritten).
@@ -1013,14 +1014,17 @@ again. Research metrics and exports are server CLI commands, not HTTP endpoints.
   `asks_level`, so the detail and the invite preview say whether joining, the waitlist and a level
   change ask the participant's level without a categories request.
 - **Teams (T-W8.04):** `ActivityView.teams_enabled` is the host's switch, optional on create and edit.
-  `GET /activities/{id}/teams` returns `{version, confirmed_at, teams, without_team, can_edit}`. `teams`
-  is null until the host has confirmed, while teams are off and after a cancellation, with `version` 0;
-  that is an answer, not an error. `without_team` is for the host only. A person is
+  `GET /activities/{id}/teams` returns `{version, confirmed_at, teams, without_team, roster_token,
+  can_edit}`. `teams` is null until the host has confirmed, while teams are off and after a cancellation, with `version` 0;
+  that is an answer, not an error. `without_team` and `roster_token` are for the host only. A person is
   `{rsvp_id, display_name, is_deleted, is_organiser}`, with the `rsvp_id` of the roster and never a level
-  (INV-29). `POST .../suggestion` `{team_count}` returns `{teams}` and saves nothing.
-  `PUT .../teams` `{version, teams: [[rsvp_id]]}` saves every confirmed person exactly once; sending the
-  saved teams again changes nothing. Conflicts: `TEAMS_OUT_OF_DATE` (somebody left or arrived, or the
-  teams were confirmed elsewhere: read again), `TEAMS_TOO_FEW_PEOPLE` (at least 4 people, and 2 for each
+  (INV-29). `POST .../suggestion` `{team_count}` returns `{teams, roster_token}` and
+  saves nothing; at most 30 in 10 minutes for each host (429 `RATE_LIMITED`, §15.2).
+  `PUT .../teams` `{version, roster_token, teams: [[rsvp_id]]}` saves every confirmed person exactly
+  once; sending the saved teams again changes nothing. `roster_token` stands for the confirmed seats and
+  when each began, never for a level; the host sends the one from the answer their teams are based on.
+  Conflicts: `TEAMS_OUT_OF_DATE` (somebody left, arrived, or left and came back, or the teams were
+  confirmed elsewhere: read again), `TEAMS_TOO_FEW_PEOPLE` (at least 4 people, and 2 for each
   team), `TEAMS_LOCKED` (teams off, not published, or ended), `ACTIVITY_CANCELLED`.
 - **Notifications (T-W5.02):** `GET /notifications?cursor=&limit=` (1 to 50) returns the caller's
   in-app rows, newest first, never research snapshots: `{items, next_cursor, unread_count}`. An
@@ -1496,7 +1500,8 @@ rules below.
 Rate limits (Nginx plus Redis): auth endpoints per IP and per account; `/share/*` 60 requests per
 minute per IP. Chat allows 10 messages per 10 seconds per user per activity and 20 per minute
 per user across activities. Uploads are limited to 10 per hour per user. Activity
-creation 10 per day per user until the account is 7 days old.
+creation 10 per day per user until the account is 7 days old. Team suggestions 30 per 10 minutes
+per host, over all their activities.
 
 ### 15.3 Check-in
 
