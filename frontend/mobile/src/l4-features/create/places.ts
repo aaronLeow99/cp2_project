@@ -3,7 +3,7 @@
 import type { UseFormReturn } from "react-hook-form";
 
 import type { ActivityFormValues } from "../../lib/schemas";
-import type { Region } from "../onboarding/api";
+import type { Category, Region } from "../onboarding/api";
 import type { Tag, Venue } from "./api";
 
 export type Suggestion = { kind: "venue"; venue: Venue } | { kind: "area"; area: Region } | { kind: "new"; name: string };
@@ -61,7 +61,21 @@ export function pickArea(form: Form, areaId: string): void {
   form.setValue("area_id", areaId, { shouldDirty: true, shouldValidate: true });
 }
 
-/** The chosen tags that also go with another category. */
-export function fittingTags(chosen: readonly string[], catalogue: readonly Tag[] | undefined, category: string | undefined): string[] {
-  return chosen.filter((code) => catalogue?.some((tag) => tag.code === code && category !== undefined && tag.categories.includes(category)));
+/** The chosen tags that also go with `category`, a category code. */
+export function fittingTags(chosen: readonly string[], catalogue: readonly Tag[], category: string): string[] {
+  return chosen.filter((code) => catalogue.some((tag) => tag.code === code && tag.categories.includes(category)));
+}
+
+/**
+ * Takes away the tags that do not go with the form's category. While the tag catalogue or the categories
+ * are not there, loading or failed, nobody can tell which those are: every tag stays, and the form asks
+ * again once they have arrived. The category an activity was saved with keeps the tags it was saved with.
+ */
+export function dropMisfitTags(form: Form, catalogue: readonly Tag[] | undefined, categories: readonly Category[], savedCategory?: string): void {
+  const id = form.getValues("category_id");
+  const category = categories.find((item) => item.id === id);
+  if (!catalogue || !category || id === savedCategory) return;
+  const chosen = form.getValues("tags");
+  const kept = fittingTags(chosen, catalogue, category.code);
+  if (kept.length < chosen.length) form.setValue("tags", kept, { shouldDirty: true });
 }

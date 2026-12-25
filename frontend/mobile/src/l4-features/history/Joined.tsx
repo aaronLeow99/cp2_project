@@ -27,7 +27,7 @@ export function Joined({ username }: { username: string }) {
   const rows = participated(history.data?.pages.flatMap((page) => page?.items ?? []) ?? [], attendedOnly, now);
 
   const again = (cat: string) => {
-    useExploreFilters.setState({ cat, when: "any", price: null });
+    useExploreFilters.getState().showCategory(cat);
     router.navigate("/explore");
   };
 

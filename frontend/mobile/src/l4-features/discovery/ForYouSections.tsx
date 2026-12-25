@@ -41,7 +41,7 @@ function CategorySection({ category, items }: { category: Category; items: Activ
           label={t("home:seeAll")}
           accessibilityLabel={t("home:seeAllIn", { category: title })}
           onPress={() => {
-            useExploreFilters.getState().setCat(category.code);
+            useExploreFilters.getState().showCategory(category.code);
             router.navigate("/explore");
           }}
         />
