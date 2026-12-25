@@ -19,5 +19,7 @@ export function useActivityRealtime(activityId: string, routeId = activityId): v
     }
     void client.invalidateQueries({ queryKey: ["gear", activityId] });
     void client.invalidateQueries({ queryKey: ["rsvps"] });
+    // The host's shortfall warning depends on who is coming, not only on how many.
+    void client.invalidateQueries({ queryKey: ["risk", activityId] });
   });
 }

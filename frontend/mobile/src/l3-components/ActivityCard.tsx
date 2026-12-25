@@ -85,6 +85,10 @@ type FaceProps = {
   title: string;
   place: string;
   seats: string;
+  /**
+   * The viewer's own place. Beside the category, and under it where the card is narrow: on the picture it
+   * could cover the category icon, whose place differs for every activity.
+   */
   tag?: string | null;
 };
 
@@ -95,29 +99,28 @@ export function ActivityCardFace({ seed, level, icon, category, when, title, pla
     <>
       <View style={{ borderBottomWidth: 2, borderBottomColor: colors[LEVELS[level].gold] }}>
         <ActivityPlaceholder seed={seed} level={level} icon={icon} />
-        {tag && (
-          <View
-            style={{
-              position: "absolute",
-              top: space.sm,
-              right: space.sm,
-              paddingHorizontal: 10,
-              paddingVertical: 2,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.surface,
-            }}
-          >
-            <AppText variant="small" style={{ color: colors.text, fontFamily: fonts.semibold }}>{tag}</AppText>
-          </View>
-        )}
       </View>
       <View style={{ flex: 1, gap: space.sm, padding: space.md }}>
         <StarDust seed={seed} level={level} />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          {createElement(categoryIcon(icon), { size: 20, color: colors.textMuted })}
-          <AppText variant="small" style={{ flex: 1, fontFamily: fonts.semibold }}>{category}</AppText>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: space.sm, rowGap: 6 }}>
+          <View style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: space.sm }}>
+            {createElement(categoryIcon(icon), { size: 20, color: colors.textMuted })}
+            <AppText variant="small" style={{ flexShrink: 1, fontFamily: fonts.semibold }}>{category}</AppText>
+          </View>
+          {tag && (
+            <View
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 2,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+              }}
+            >
+              <AppText variant="small" style={{ color: colors.text, fontFamily: fonts.semibold }}>{tag}</AppText>
+            </View>
+          )}
         </View>
         <View style={{ gap: space.xs }}>
           <AppText variant="muted">{when}</AppText>

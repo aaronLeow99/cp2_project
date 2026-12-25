@@ -77,3 +77,13 @@ test("editing ends at the start, cancelling a day after the end", () => {
   assert.equal(at("2027-01-09T16:30:00Z").canCancel, false);
   assert.equal(at("2027-01-08T13:00:00Z", "cancelled").canCancel, false);
 });
+
+test("the shortfall warning is only asked for in the 24 hours before the start, while published", () => {
+  const asks = (time, status = "published") => hostWindow({ ...base, status }, Date.parse(time)).mayFallShort;
+  assert.equal(asks("2027-01-07T13:59:59Z"), false);
+  assert.equal(asks("2027-01-07T14:00:00Z"), true);
+  assert.equal(asks("2027-01-08T13:59:59Z"), true);
+  assert.equal(asks("2027-01-08T14:00:00Z"), false);
+  assert.equal(asks("2027-01-08T10:00:00Z", "draft"), false);
+  assert.equal(asks("2027-01-08T10:00:00Z", "cancelled"), false);
+});

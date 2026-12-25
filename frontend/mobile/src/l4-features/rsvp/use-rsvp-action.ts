@@ -14,7 +14,7 @@ import { RsvpFailure } from "./failure";
 export type RsvpRequest = { action: "join"; level: RsvpLevel | null } | { action: "accept" } | { action: "leave" };
 
 /** Every cached query a join, accept or leave can change. */
-const AFFECTED = [["activity"], ["activities"], ["rsvps"], ["invite-preview"]] as const;
+const AFFECTED = [["activity"], ["activities"], ["rsvps"], ["invite-preview"], ["risk"]] as const;
 
 /** A join from an invitation: `onPlace` ends the preview (see `joinFromInvite`). */
 export type InviteJoin = { token: string; onPlace: (joined: RsvpView | null, refusal?: unknown) => void };

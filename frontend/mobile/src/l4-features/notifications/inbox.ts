@@ -13,6 +13,8 @@ const KINDS = [
   "t24_standard",
   "t2_standard",
   "user_reminder",
+  "verify_reminder",
+  "verify_last_call",
 ] as const;
 export type KnownKind = (typeof KINDS)[number] | "other";
 
@@ -20,6 +22,9 @@ export type KnownKind = (typeof KINDS)[number] | "other";
 export function knownKind(kind: string): KnownKind {
   return KINDS.find((known) => known === kind) ?? "other";
 }
+
+/** Whether it asks the host, after the end, to confirm who came (ADR 0011). */
+export const asksAttendance = (kind: KnownKind): boolean => kind === "verify_reminder" || kind === "verify_last_call";
 
 const OFF_PAGE: Partial<Record<TranslationKey, TranslationKey>> = {
   "errors:rsvp.retryChanged": "errors:rsvp.retryChangedOffPage",

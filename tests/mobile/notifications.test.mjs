@@ -1,8 +1,9 @@
 // The notification list, the offer pop-up and the saved settings (A1.06): the rules without a screen.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-import { activityOnScreen, emptyState, knownKind, offerKey, offPage, openOffers } from "../../frontend/mobile/src/l4-features/notifications/inbox.ts";
+import { activityOnScreen, asksAttendance, emptyState, knownKind, offerKey, offPage, openOffers } from "../../frontend/mobile/src/l4-features/notifications/inbox.ts";
 import { withLocale } from "../../frontend/mobile/src/l4-features/settings/patch.ts";
 
 const now = Date.parse("2027-01-08T10:00:00Z");
@@ -12,6 +13,23 @@ const open = (rsvps, closed = []) => openOffers(rsvps, now, new Set(closed)).map
 test("a kind this app does not know gets the general line", () => {
   assert.equal(knownKind("rsvp_offer"), "rsvp_offer");
   assert.equal(knownKind("a_kind_from_later"), "other");
+});
+
+test("only the two reminders to confirm who came open the attendance", () => {
+  const kinds = ["verify_reminder", "verify_last_call", "user_reminder", "t2_standard", "rsvp_offer", "a_kind_from_later"];
+  assert.deepEqual(kinds.map(knownKind).filter(asksAttendance), ["verify_reminder", "verify_last_call"]);
+});
+
+test("each kind has its own sentence in every language", async () => {
+  for (const locale of ["en", "zh-CN", "ms"]) {
+    const { kind } = JSON.parse(await readFile(new URL(`../../frontend/shared/i18n/${locale}/notifications.json`, import.meta.url), "utf8"));
+    for (const name of ["verify_reminder", "verify_last_call"]) {
+      assert.match(kind[name], /\{\{title\}\}/, `${locale} ${name}`);
+      assert.notEqual(kind[name], kind.other);
+    }
+    // Every sentence the shared texts have is one the app knows: a new kind must not stay general here.
+    assert.deepEqual(Object.keys(kind).filter((name) => knownKind(name) !== name), [], locale);
+  }
 });
 
 test("only an offer that is still open is shown", () => {

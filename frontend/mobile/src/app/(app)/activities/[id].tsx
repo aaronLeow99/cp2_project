@@ -22,6 +22,7 @@ import { useActivity } from "../../../l4-features/discovery/mobile";
 import { GearList } from "../../../l4-features/gear/GearList";
 import { useInvitePreview } from "../../../l4-features/invites/api";
 import { clearInvite, currentInvite, rememberRedeemed, screenKey, type PendingInvite } from "../../../l4-features/invites/pending";
+import { ShortfallNotice } from "../../../l4-features/manage/ShortfallNotice";
 import { useCategories, useRegions } from "../../../l4-features/onboarding/mobile";
 import { attributionFrom } from "../../../l4-features/rsvp/attribution";
 import { Reminders } from "../../../l4-features/rsvp/Reminders";
@@ -242,6 +243,7 @@ function Loaded({ activity, routeId, from, invite, onInviteJoined, refreshing, o
               category={category}
               area={area ? (state ? `${state.name} · ${area.name}` : area.name) : null}
               now={now}
+              notice={viewer.actions.includes("manage") && <ShortfallNotice activity={activity} now={now.getTime()} />}
             />
             {confirmed && viewer.rsvp && <Reminders activityId={activity.id} rsvpId={viewer.rsvp.id} />}
             {(viewer.role.kind === "host" || viewer.role.kind === "member" || viewer.role.kind === "offered") && (
