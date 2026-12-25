@@ -24,6 +24,7 @@ import { errorKey } from "../../../lib/errors";
 import { formatPrice } from "../../../lib/format";
 import { hanLang } from "../../../lib/han";
 import { useAppTranslation } from "../../../lib/i18n";
+import { usePersonName } from "../../../lib/person-name";
 import { formatDay } from "../../../lib/time";
 import { attributionFrom } from "../../rsvp/attribution";
 import { RsvpPanel } from "../../rsvp/components/RsvpPanel";
@@ -118,6 +119,7 @@ function Summary({
   state: unknown;
 }) {
   const { t, i18n } = useAppTranslation();
+  const person = usePersonName();
   const locale = matchLocale([i18n.language]);
   const stars = useCardStars();
   const seats = useSeats(activity);
@@ -168,7 +170,9 @@ function Summary({
           <Fact icon={CircleUserRound}>
             {activity.organiser_hidden
               ? t("activity:host.hidden")
-              : t("activity:host.by", { name: activity.organiser_name })}
+              : t("activity:host.by", {
+                  name: person(activity.organiser_name, activity.organiser_deleted),
+                })}
           </Fact>
         </ul>
         {activity.description.trim() !== "" && (

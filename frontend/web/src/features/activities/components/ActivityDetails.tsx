@@ -20,6 +20,7 @@ import { cn } from "../../../lib/cn";
 import { formatPrice } from "../../../lib/format";
 import { hanLang } from "../../../lib/han";
 import { useAppTranslation } from "../../../lib/i18n";
+import { usePersonName } from "../../../lib/person-name";
 import { formatDay, formatTime } from "../../../lib/time";
 import { isCategoryCode, type Activity, type Category } from "../api";
 import { isFull, moreNeeded, phase, seatShare, seatsLeft, timeSpan } from "../activity-facts";
@@ -56,7 +57,8 @@ export function ActivityDetails({
   const { t, i18n } = useAppTranslation();
   const locale = matchLocale([i18n.language]);
   // A host who keeps their name private shows as a role, not by name (T-W6.01).
-  const hostName = activity.organiser_hidden ? t("activity:host.hidden") : activity.organiser_name;
+  const host = usePersonName()(activity.organiser_name, activity.organiser_deleted);
+  const hostName = activity.organiser_hidden ? t("activity:host.hidden") : host;
   const categoryName = category
     ? isCategoryCode(category.code)
       ? t(`categories:${category.code}`)
@@ -197,7 +199,7 @@ export function ActivityDetails({
               <p className="font-semibold break-words text-text">
                 {activity.organiser_hidden
                   ? t("activity:host.hidden")
-                  : t("activity:host.by", { name: activity.organiser_name })}
+                  : t("activity:host.by", { name: host })}
               </p>
               <p className="text-body text-text-muted">{t("activity:host.role")}</p>
             </div>

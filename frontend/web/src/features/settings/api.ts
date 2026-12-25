@@ -3,11 +3,14 @@ import { matchLocale } from "@gatherx/i18n/metadata";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, browserMutation, type Profile, type Schemas } from "../../lib/api";
+import { useNavigate } from "react-router";
+import { api, browserMutation, restoreSession, type Profile, type Schemas } from "../../lib/api";
 import { applyDisplay } from "../../lib/display";
 import { AppError } from "../../lib/errors";
-import { sessionKeys, useSession } from "../auth/api";
-import { isCurrentAccount, privateKey } from "../auth/session-cache";
+import { forgetSession, sessionKeys, useSession } from "../auth/api";
+import { ACCOUNT_DELETED } from "../auth/next";
+import { isCurrentAccount, privateKey, setBrowserSession } from "../auth/session-cache";
+import { clearClosedOffers } from "../notifications/closed-offers";
 import { profileKeys, profileViews } from "../profile/keys";
 import { recommendKeys } from "../recommend/api";
 
@@ -172,6 +175,9 @@ export function useChangeUsername() {
   });
 }
 
+export const WRONG_PASSWORD = "settings:password.wrong";
+const TOO_MANY = "settings:password.tooMany";
+
 /** Changes the password. This login stays and the backend ends every other one (INV-30). */
 export function useChangePassword() {
   const account = useSession().data?.id;
@@ -186,10 +192,58 @@ export function useChangePassword() {
         });
         if (response.status === 204) return;
         // Five attempts in 15 minutes.
-        if (response.status === 429) throw new AppError("settings:password.tooMany");
-        if (apiErrorCode(error) === "WRONG_PASSWORD") throw new AppError("settings:password.wrong");
+        if (response.status === 429) throw new AppError(TOO_MANY);
+        if (apiErrorCode(error) === "WRONG_PASSWORD") throw new AppError(WRONG_PASSWORD);
         throw new AppError("settings:password.failed");
       }),
+  });
+}
+
+/** The person still hosts these activities (409): each one is cancelled or ends first (ADR 0028). */
+export class HostingNotEnded extends AppError {
+  constructor(readonly activities: Schemas["HostingNotEndedEnvelope"]["activities"]) {
+    super("settings:delete.hosting.title");
+  }
+}
+
+/**
+ * Deletes the account for good (ADR 0028). After it this device keeps nothing of the account: the
+ * login, the answers of the API, the drafts, an invitation, the closed offers and the display
+ * settings. The guard then opens the sign-in page, which says that the account is deleted.
+ */
+export function useDeleteAccount() {
+  const account = useSession().data?.id;
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: (password: string) =>
+      browserMutation(async (headers) => {
+        if (!isCurrentAccount(client, account)) throw new AppError("settings:delete.failed");
+        const { error, response } = await api.DELETE("/api/v1/users/me", {
+          body: { password },
+          headers,
+        });
+        if (response.status === 204) return;
+        // The same five attempts in 15 minutes as for changing the password.
+        if (response.status === 429) throw new AppError(TOO_MANY);
+        if (apiErrorCode(error) === "WRONG_PASSWORD") throw new AppError(WRONG_PASSWORD);
+        if (error && "activities" in error) throw new HostingNotEnded(error.activities);
+        throw new AppError("settings:delete.failed");
+      }),
+    onSuccess: async () => {
+      // Before the login goes, so that the guard knows why it is gone.
+      await navigate("/settings/account/delete", { replace: true, state: ACCOUNT_DELETED });
+      forgetSession(client);
+      clearClosedOffers();
+    },
+    onError: async (cause) => {
+      const clear = cause instanceof AppError && cause.key !== "settings:delete.failed";
+      if (clear) return;
+      // No answer, or an expired login: it is not known whether the account is gone. Without a login
+      // the guard opens the sign-in page, which claims nothing.
+      const profile = await restoreSession().catch(() => undefined);
+      if (profile === null && isCurrentAccount(client, account)) setBrowserSession(client, null);
+    },
   });
 }
 
