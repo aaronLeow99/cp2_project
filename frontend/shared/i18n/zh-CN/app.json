@@ -39,7 +39,30 @@
   "pins": {
     "description": "添加兴趣，并置顶 1 到 3 个类型。置顶的类型是探索页的标签。"
   },
-  "settings": {
-    "homeAreaHint": "显示在你的个人资料上。"
+  "account": {
+    "infoHint": "查看邮箱，更改用户名。",
+    "emailNote": "邮箱不能更改。",
+    "usernameNote": "3 到 20 个小写字母、数字或下划线。每 30 天可以更改一次。旧用户名在 90 天内会转到你的新主页。",
+    "usernameNext": "你可以在 {{date}} 之后再次更改用户名。",
+    "saveUsername": "保存用户名",
+    "usernameSaved": "用户名已保存。旧用户名在 90 天内会转到你的主页。",
+    "usernameTooSoon": "你在过去 30 天内已经更改过用户名。",
+    "usernameFailed": "无法保存用户名，请重试。",
+    "password": "更改密码",
+    "passwordHint": "其他设备会退出登录。",
+    "passwordIntro": "其他设备会退出登录，这台设备会保持登录。",
+    "currentPassword": "现在的密码",
+    "savePassword": "更改密码",
+    "passwordSaved": "密码已更改。其他设备已退出登录。",
+    "wrongPassword": "现在的密码不正确，请检查后重试。",
+    "passwordTooMany": "尝试次数过多，请等 15 分钟后重试。",
+    "passwordFailed": "无法更改密码，请重试。"
+  },
+  "profile": {
+    "location": "所在地",
+    "locationNote": "可以不填。能看到你个人资料的人都会看到。",
+    "noLocation": "未填写",
+    "clearLocation": "清除所在地",
+    "previewNote": "这是包含本页更改的个人资料，更改还没有保存。"
   }
 }

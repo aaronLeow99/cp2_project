@@ -1,13 +1,13 @@
 // A profile (A1.07), after the web's ProfileRoute: the header, the charts, then the owner's next
 // activities and the history. A private profile and a missing one say the same.
 import { isCategoryCode } from "@gatherx/i18n/metadata";
-import { formatDate, formatDateTime } from "@gatherx/i18n/time";
+import { formatDateTime } from "@gatherx/i18n/time";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Image, View } from "react-native";
+import { View } from "react-native";
 
 import { useTheme } from "../../l0-foundations";
-import { AppText, Avatar, Button, PressableScale, Skeleton } from "../../l1-controls";
+import { AppText, Button, PressableScale, Skeleton } from "../../l1-controls";
 import { EmptyState, ErrorState, Notice, Screen, Tabs } from "../../l2-compositions";
 import { useAppTranslation, useLocale } from "../../lib/i18n";
 import { openActivity } from "../discovery/open-activity";
@@ -16,6 +16,7 @@ import { useCategories } from "../onboarding/mobile";
 import { openedFrom } from "../rsvp/attribution";
 import type { ProfileView } from "./api";
 import { Charts } from "./Charts";
+import { ProfileHeader } from "./ProfileHeader";
 import { useMyGroups, useProfile, useProfileHistory, useProfileImage, useProfileStats } from "./use-profile";
 
 const EDGES = ["left", "right", "bottom"] as const;
@@ -71,31 +72,10 @@ export function ProfilePage({ username }: { username: string }) {
 
 function Header({ view, own }: { view: ProfileView; own: boolean }) {
   const { t } = useAppTranslation();
-  const locale = useLocale();
-  const { colors, radius, space } = useTheme();
   const avatar = useProfileImage(view.avatar_url);
   const banner = useProfileImage(view.banner_url);
-  return (
-    <View style={{ borderRadius: radius.xl, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: "hidden" }}>
-      <View style={{ aspectRatio: 3, backgroundColor: colors.surfaceMuted }}>
-        {banner && <Image accessible={false} source={{ uri: banner }} resizeMode="cover" style={{ width: "100%", height: "100%" }} />}
-      </View>
-      <View style={{ padding: space.lg, paddingTop: 0, gap: space.xs }}>
-        <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: space.md }}>
-          <View style={{ marginTop: -36, padding: 4, borderRadius: 44, backgroundColor: colors.surface }}>
-            <Avatar name={view.display_name} uri={avatar} size={80} />
-          </View>
-          {own && <Button variant="outline" label={t("profile:edit.title")} onPress={() => router.push("/profile/edit")} />}
-        </View>
-        <AppText variant="title">{view.display_name}</AppText>
-        <AppText variant="muted">@{view.username}</AppText>
-        {view.bio && <AppText style={{ marginTop: space.sm }}>{view.bio}</AppText>}
-        <AppText variant="muted" style={{ marginTop: space.sm }}>
-          {[view.home_area_name, t("profile:joined", { date: formatDate(view.member_since, locale) })].filter(Boolean).join(" · ")}
-        </AppText>
-      </View>
-    </View>
-  );
+  const edit = own && <Button variant="outline" label={t("profile:edit.title")} onPress={() => router.push("/profile/edit")} />;
+  return <ProfileHeader view={view} avatar={avatar} banner={banner} action={edit} />;
 }
 
 function Activities({ username, own, history }: { username: string; own: boolean; history: ReturnType<typeof useProfileHistory> }) {

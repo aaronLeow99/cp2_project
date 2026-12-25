@@ -31,7 +31,7 @@ function projectId(): string {
   return configured;
 }
 
-async function registeredDevice(userId: string): Promise<string | undefined> {
+export async function registeredDevice(userId: string): Promise<string | undefined> {
   const raw = await SecureStore.getItemAsync(pushRegistrationKey);
   if (raw === null) return undefined;
   let registration: unknown;

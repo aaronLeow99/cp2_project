@@ -1,52 +1,54 @@
 // Expo config plugin: the launch screen (A1.03 app shell, owner requirement 2026-12-22).
 //
-// The Android system splash (Android 12 and later) shows a black and white GatherX mark centred on
-// the app's background colour, in the device's light or dark mode, until the first frame; older
-// Android shows the same mark as the window background. The generated android/ folder is
-// git-ignored, so everything is written from here.
-//
-// The mark: a rounded square with an X (the "X" of GatherX), black on light and white on dark. It
-// sits inside the central two thirds of the 288 dp icon area, which Android 12 does not crop.
+// The Android system splash (Android 12 and later) shows the word "GatherX" centred on the app's
+// background colour, black on light and white on dark in the device's mode; older Android shows the
+// same word as the window background. It stays for one second (owner, 2026-12-25), counted from the
+// start of the app, and longer only while the app has nothing to show yet, so no empty page comes
+// between. The generated android/ folder is git-ignored, so everything is written from here.
 const fs = require("node:fs");
 const path = require("node:path");
-const { withAndroidStyles, withDangerousMod } = require("expo/config-plugins");
+const { withAndroidStyles, withDangerousMod, withMainActivity } = require("expo/config-plugins");
 
-const LIGHT_BG = "#F4F4F2"; // palettes.light.bg
-const DARK_BG = "#000000"; // palettes.dark.bg
+const { wordmark } = require("./gatherx-wordmark");
 
-function icon(square, cross) {
-  return `<?xml version="1.0" encoding="utf-8"?>
+const LIGHT = { bg: "#F4F4F2", text: "#0B0B0C" }; // palettes.light
+const DARK = { bg: "#000000", text: "#F5F3EE" }; // palettes.dark
+
+const LAUNCH_MS = 1000;
+/** The word goes after this long in any case, so a start that fails is not hidden. */
+const LONGEST_MS = 6000;
+
+/** Android 12 draws the icon at 288 dp and cuts it to the circle of 192 dp in its middle. */
+const SIZE = 288;
+/** Its corners are 86 dp from the middle; that circle has a radius of 96. */
+const WORD_WIDTH = 170;
+
+const icon = (color) => `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="288dp"
-    android:height="288dp"
-    android:viewportWidth="288"
-    android:viewportHeight="288">
-  <path android:fillColor="${square}" android:pathData="M112,80h64a32,32 0 0 1 32,32v64a32,32 0 0 1 -32,32h-64a32,32 0 0 1 -32,-32v-64a32,32 0 0 1 32,-32z" />
-  <path
-      android:strokeColor="${cross}"
-      android:strokeWidth="14"
-      android:strokeLineCap="round"
-      android:pathData="M118,118L170,170M170,118L118,170" />
+    android:width="${SIZE}dp"
+    android:height="${SIZE}dp"
+    android:viewportWidth="${SIZE}"
+    android:viewportHeight="${SIZE}">
+${wordmark({ color, width: WORD_WIDTH, x: SIZE / 2, y: SIZE / 2 })}
 </vector>
 `;
-}
 
 const FILES = {
-  "res/drawable/gatherx_splash_icon.xml": icon("#111111", "#FFFFFF"),
-  "res/drawable-night/gatherx_splash_icon.xml": icon("#F5F5F5", "#111111"),
+  "res/drawable/gatherx_splash_icon.xml": icon(LIGHT.text),
+  "res/drawable-night/gatherx_splash_icon.xml": icon(DARK.text),
   "res/values/gatherx_splash.xml": `<resources>
-  <color name="gatherx_splash_bg">${LIGHT_BG}</color>
+  <color name="gatherx_splash_bg">${LIGHT.bg}</color>
 </resources>
 `,
   "res/values-night/gatherx_splash.xml": `<resources>
-  <color name="gatherx_splash_bg">${DARK_BG}</color>
+  <color name="gatherx_splash_bg">${DARK.bg}</color>
 </resources>
 `,
-  // Before Android 12 the window background is the splash: the colour with the mark centred.
+  // Before Android 12 the window background is the splash: the colour with the word centred.
   "res/drawable/gatherx_splash.xml": `<?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
   <item android:drawable="@color/gatherx_splash_bg" />
-  <item android:drawable="@drawable/gatherx_splash_icon" android:gravity="center" android:width="144dp" android:height="144dp" />
+  <item android:drawable="@drawable/gatherx_splash_icon" android:gravity="center" android:width="${SIZE}dp" android:height="${SIZE}dp" />
 </layer-list>
 `,
   // Android 12 and later: the system splash.
@@ -60,7 +62,7 @@ const FILES = {
 `,
 };
 
-/** Points the launch theme's window background at the mark. Pure, so tests can call it. */
+/** Points the launch theme's window background at the word. Pure, so tests can call it. */
 function useGatherxSplash(styles) {
   const style = styles.resources.style?.find((item) => item.$.name === "Theme.App.SplashScreen");
   if (!style) return styles;
@@ -70,9 +72,67 @@ function useGatherxSplash(styles) {
   return styles;
 }
 
+const MARKER = "holdLaunchScreen";
+const HOLD = `
+  /**
+   * Keeps the launch screen for one second from the start of the app, and until the app has something
+   * to show (plugins/with-gatherx-launch.js).
+   */
+  private fun holdLaunchScreen() {
+    val now = SystemClock.elapsedRealtime()
+    // The process is older when Android kept it from the last visit: then the second starts here.
+    val from = if (started) now else Process.getStartElapsedRealtime()
+    started = true
+    val content = findViewById<View>(android.R.id.content)
+    content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+      override fun onPreDraw(): Boolean {
+        val shown = SystemClock.elapsedRealtime() - from
+        if (shown < ${LAUNCH_MS} || (shown < ${LONGEST_MS} && isEmpty(content))) return false
+        content.viewTreeObserver.removeOnPreDrawListener(this)
+        return true
+      }
+    })
+  }
+
+  /** Whether React Native has not put anything on the screen yet. */
+  private fun isEmpty(view: View): Boolean = when (view) {
+    is ReactRootView -> view.childCount == 0
+    is ViewGroup -> (0 until view.childCount).all { isEmpty(view.getChildAt(it)) }
+    else -> true
+  }
+
+  private companion object {
+    /** Whether this process has opened the app before. */
+    var started = false
+  }
+`;
+
+/**
+ * The activity's first frame waits; Android keeps its launch screen until that frame.
+ * An activity that Android restores is left alone. Pure, so tests can call it.
+ */
+function holdLaunchScreen(contents) {
+  if (contents.includes(MARKER)) return contents;
+  const imports = ["android.os.Process", "android.os.SystemClock", "android.view.View", "android.view.ViewGroup", "android.view.ViewTreeObserver", "com.facebook.react.ReactRootView"];
+  const steps = [
+    [/^import android\.os\.Bundle$/m, (line) => [line, ...imports.map((name) => `import ${name}`)].join("\n")],
+    [/^( *)super\.onCreate\(.*\)$/m, (line, indent) => `${line}\n${indent}if (savedInstanceState == null) ${MARKER}()`],
+    [/\n}\s*$/, () => `\n${HOLD}}\n`],
+  ];
+  return steps.reduce((text, [place, change]) => {
+    if (!place.test(text)) throw new Error(`with-gatherx-launch: MainActivity.kt has no place for ${place}`);
+    return text.replace(place, change);
+  }, contents.replace(/\r\n/g, "\n"));
+}
+
 function withGatherxLaunch(config) {
   config = withAndroidStyles(config, (mod) => {
     mod.modResults = useGatherxSplash(mod.modResults);
+    return mod;
+  });
+  config = withMainActivity(config, (mod) => {
+    if (mod.modResults.language !== "kt") throw new Error("with-gatherx-launch: expected a Kotlin MainActivity");
+    mod.modResults.contents = holdLaunchScreen(mod.modResults.contents);
     return mod;
   });
   return withDangerousMod(config, [
@@ -92,3 +152,6 @@ function withGatherxLaunch(config) {
 module.exports = withGatherxLaunch;
 module.exports.useGatherxSplash = useGatherxSplash;
 module.exports.FILES = FILES;
+module.exports.LAUNCH_MS = LAUNCH_MS;
+module.exports.WORD_WIDTH = WORD_WIDTH;
+module.exports.holdLaunchScreen = holdLaunchScreen;

@@ -54,15 +54,9 @@ export async function readImage(path: string, signal?: AbortSignal): Promise<str
   return data ? dataUri(data) : noPicture(answer.status);
 }
 
-export async function saveProfile(body: { display_name: string; bio: string }): Promise<Schemas["Profile"]> {
+export async function saveProfile(body: Schemas["ProfilePatch"]): Promise<Schemas["Profile"]> {
   const { data } = await authorized((auth) => api.PATCH("/api/v1/users/me", { body, ...auth }));
   if (!data) throw new AppError("profile:edit.failed");
-  return data;
-}
-
-export async function saveHomeArea(home_area_id: string): Promise<Schemas["Profile"]> {
-  const { data } = await authorized((auth) => api.PATCH("/api/v1/users/me", { body: { home_area_id }, ...auth }));
-  if (!data) throw new AppError("errors:settings.homeAreaFailed");
   return data;
 }
 

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { editSchema, profilePatch } from "../../frontend/mobile/src/l4-features/profile/edit.ts";
 import { dataUri, imageProblem, isMediaPath, uploadError, noPicture, retryPicture } from "../../frontend/mobile/src/l4-features/profile/images.ts";
 import { attendanceDays, heatSlot, radarPoint, radarScale } from "../../frontend/mobile/src/l4-features/profile/stats.ts";
 
@@ -66,4 +67,17 @@ test("a picture that is gone stays empty; a server error is a failure to try aga
   assert.equal(noPicture(403), null);
   for (const status of [429, 500, 503]) assert.throws(() => noPicture(status), { key: "profile:loadFailed" });
   assert.deepEqual([0, 1, 2].map(retryPicture), [true, true, false]);
+});
+
+const saved = { display_name: "Aina", bio: "", profile_location_id: null };
+
+test("the location is optional and can be cleared", () => {
+  assert.deepEqual(editSchema.parse(saved), saved);
+  assert.equal(editSchema.parse({ ...saved, profile_location_id: "pj" }).profile_location_id, "pj");
+  assert.deepEqual(profilePatch(saved, { profile_location_id: true }), { profile_location_id: null });
+});
+
+test("only what the user changed is sent", () => {
+  assert.deepEqual(profilePatch({ ...saved, bio: "Hi", profile_location_id: "pj" }, { bio: true, display_name: false }), { bio: "Hi" });
+  assert.deepEqual(profilePatch(saved, {}), {});
 });

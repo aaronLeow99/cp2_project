@@ -89,9 +89,9 @@ test("the region texts exist in en, zh-CN and ms, with their placeholder", () =>
   const names = Object.keys(read("en").region);
   assert.ok(names.length >= 8);
   for (const locale of ["en", "zh-CN", "ms"]) {
-    const { region, onboarding, pins, settings } = read(locale);
+    const { region, onboarding, pins } = read(locale);
     assert.deepEqual(Object.keys(region), names, locale);
     for (const key of ["current", "activitiesIn", "empty", "emptyInterests"]) assert.match(region[key], /\{\{region\}\}/, `${locale} ${key}`);
-    for (const text of [...Object.values(region), onboarding.intro, pins.description, settings.homeAreaHint]) assert.ok(text.trim());
+    for (const text of [...Object.values(region), onboarding.intro, pins.description]) assert.ok(text.trim());
   }
 });
