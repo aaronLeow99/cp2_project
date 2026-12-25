@@ -134,3 +134,6 @@ of other people refer to the account's id.
 6. **How others see it.** The API sends the name `Deleted user` with a flag (`organiser_deleted` on an
    activity, `is_deleted` in the roster and the attendance list) so that clients show their own
    translation. Chat keeps `sender_name` null, as for any sender without a name.
+7. **Share clicks.** The clicks on links the person shared are added to the count without a sharer for
+   the same link and day, and the rows with the person's id are deleted: the number stays, the id
+   does not.

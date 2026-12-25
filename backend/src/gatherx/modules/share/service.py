@@ -47,3 +47,8 @@ def count_click(session: Session, slug: str, ref: str | None) -> None:
         if ref_id != _NO_REF and not is_active_account(session, ref_id):
             ref_id = _NO_REF
         repository.increment_activity_click(session, activity.id, ref_id, now.date())
+
+
+def forget_ref(session: Session, user_id: UUID) -> None:
+    """Keep the clicks on the links a deleted account shared, without its id (ADR 0028)."""
+    repository.move_clicks(session, user_id, _NO_REF)

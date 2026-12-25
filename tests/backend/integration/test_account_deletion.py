@@ -7,7 +7,7 @@ import os
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from secrets import token_urlsafe
@@ -42,6 +42,7 @@ from gatherx.modules.media.storage import LocalStorage
 from gatherx.modules.notifications import service as notifications
 from gatherx.modules.rsvp import repository as rsvp_repository
 from gatherx.modules.rsvp import service as rsvp
+from gatherx.modules.share import repository as share_repository
 from gatherx.modules.users import service as users
 from gatherx.modules.users.schemas import ProfileMediaKind
 from gatherx.worker import dispatch
@@ -57,6 +58,7 @@ ME = f"{API}/users/me"
 ORIGIN = "https://gatherx.test"
 PASSWORD = "correct horse battery staple"
 ADDRESS = "7 Jalan Rahsia, Secret Court"
+NOBODY = UUID(int=0)  # share_clicks: a link without a sharer
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
 
@@ -215,6 +217,24 @@ class Scene:
         rows = self.sql("SELECT user_id FROM chat_poll_votes WHERE message_id = :id", id=message_id)
         return {row.user_id for row in rows}
 
+    def shared(self, activity_id: UUID, ref: UUID, count: int, day: str = "2026-12-01") -> None:
+        """Clicks on a link to this activity that `ref` shared."""
+        self.sql(
+            "INSERT INTO share_clicks VALUES ('activity', :target, :ref, CAST(:day AS date),"
+            " :count)",
+            target=activity_id,
+            ref=ref,
+            day=day,
+            count=count,
+        )
+
+    def clicks(self, activity_id: UUID) -> dict[tuple[str, UUID], int]:
+        rows = self.sql(
+            "SELECT day, ref_user_id, count FROM share_clicks WHERE target_id = :id",
+            id=activity_id,
+        )
+        return {(str(day), ref): count for day, ref, count in rows}
+
     def headers(self, user_id: UUID) -> dict[str, str]:
         token = issue_access_token(user_id, self.secret, datetime.now(UTC))
         return {"Authorization": f"Bearer {token}"}
@@ -275,6 +295,7 @@ class Scene:
             "DELETE FROM outbox_events",
             "DELETE FROM scheduled_tasks",
             "DELETE FROM notifications WHERE user_id = ANY(:people)",
+            "DELETE FROM share_clicks WHERE target_id = ANY(:activities)",
             f"DELETE FROM attendance_labels WHERE rsvp_id IN {seats}",
             f"DELETE FROM attendance_events WHERE rsvp_id IN {seats}",
             f"DELETE FROM rsvp_status_history WHERE rsvp_id IN {seats}",
@@ -946,6 +967,53 @@ def test_other_people_see_deleted_user(scene: Scene) -> None:
     assert verified.status_code == 200, verified.json()
 
 
+# --- Links the person shared --------------------------------------------------------------------
+
+
+def test_clicks_on_shared_links_keep_their_number_and_lose_the_person(scene: Scene) -> None:
+    person, other = scene.person(), scene.person()
+    first, second = scene.activity(other), scene.activity(other)
+    scene.shared(first, person, 3)  # Added to the count of the same link and day.
+    scene.shared(first, NOBODY, 4)
+    scene.shared(first, other, 5)
+    scene.shared(first, person, 2, day="2026-12-02")  # Another day and another link: a new row.
+    scene.shared(second, person, 6)
+    scene.shared(second, NOBODY, 1, day="2026-12-02")
+    expected = (
+        {
+            ("2026-12-01", NOBODY): 7,
+            ("2026-12-01", other): 5,
+            ("2026-12-02", NOBODY): 2,
+        },
+        {("2026-12-01", NOBODY): 6, ("2026-12-02", NOBODY): 1},
+    )
+    scene.deleted(person)
+    for _ in range(2):
+        scene.clean(person)
+        assert (scene.clicks(first), scene.clicks(second)) == expected
+
+    # A click that was let in before the deletion is written after the first run.
+    scene.shared(first, person, 1)
+    scene.clean(person)
+    expected[0][("2026-12-01", NOBODY)] = 8
+    assert (scene.clicks(first), scene.clicks(second)) == expected
+
+
+def test_a_click_during_the_cleanup_is_counted_once(scene: Scene) -> None:
+    person = scene.person()
+    activity_id = scene.activity(scene.person())
+    scene.shared(activity_id, person, 3)
+    scene.deleted(person)
+    with ThreadPoolExecutor(1) as pool, Session(get_engine()) as session:
+        with session.begin():
+            day = date(2026, 12, 1)
+            share_repository.increment_activity_click(session, activity_id, person, day)
+            cleaned = pool.submit(scene.clean, person)
+            _waiting(1)
+        cleaned.result(timeout=20)
+    assert scene.clicks(activity_id) == {("2026-12-01", NOBODY): 4}
+
+
 # --- The whole cleanup -------------------------------------------------------------------------
 
 # Every column with a foreign key to an account. A new one has to be put on one of these lists.
@@ -1096,6 +1164,8 @@ def _full_life(scene: Scene, media_root: Path) -> tuple[UUID, list[Path]]:
         " WHERE id = :hosted",
     ):
         scene.sql(statement, **{key: ids[key] for key in ids if f":{key}" in statement})
+    scene.shared(hosted, person, 3)
+    scene.shared(hosted, NOBODY, 4)
     return person, files
 
 
@@ -1116,6 +1186,12 @@ def _assert_nothing_left(scene: Scene, person: UUID, files: Sequence[Path]) -> N
         " AND num_nonnulls(payment_note, meeting_point, create_key, create_fingerprint) > 0",
     ):
         assert scene.value(statement, id=person) == 0, statement
+    clicks = scene.sql(
+        "SELECT c.ref_user_id, c.count FROM share_clicks c JOIN activities a ON a.id = c.target_id"
+        " WHERE a.organiser_id = :id",
+        id=person,
+    )
+    assert [tuple(row) for row in clicks] == [(NOBODY, 7)]
 
 
 def test_every_table_that_points_at_an_account_is_emptied_or_kept_on_purpose(

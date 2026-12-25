@@ -28,6 +28,7 @@ from gatherx.modules.media import service as media
 from gatherx.modules.notifications import service as notifications
 from gatherx.modules.recommend import service as recommend
 from gatherx.modules.rsvp import service as rsvp
+from gatherx.modules.share import service as share
 from gatherx.modules.users import service as users
 from gatherx.outbox.service import enqueue
 
@@ -150,6 +151,11 @@ def _forget_personal_rows(session: Session, user_id: UUID, _request_id: str) -> 
         auth.forget_tokens(session, user_id)
 
 
+def _forget_shares(session: Session, user_id: UUID, _request_id: str) -> None:
+    with session.begin():
+        share.forget_ref(session, user_id)
+
+
 def _forget_hosting(session: Session, user_id: UUID, _request_id: str) -> None:
     activities.forget_hosting(session, user_id)
 
@@ -167,6 +173,7 @@ _STEPS = (
     _drop_votes,
     _forget_research,
     _forget_personal_rows,
+    _forget_shares,
     _forget_hosting,
     _retire_venues,
     _delete_files,

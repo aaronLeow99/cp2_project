@@ -259,7 +259,7 @@ recommend  -> users, activities, rsvp, regions, experiment (never observes RSVP 
 prediction -> rsvp, checkin (labels), experiment
 grouping   -> rsvp, experiment
 account    -> every module that keeps a person's data (users, auth, activities, rsvp, chat, gear,
-              media, notifications, recommend); no module imports it
+              media, notifications, recommend, share); no module imports it
 analytics  -> read-only views across modules
 cli        -> the services it calls (users, activities, checkin, experiment, analytics)
 ```
@@ -634,7 +634,8 @@ outbox_events      id, event_type, event_version, aggregate_type, aggregate_id,
                    partial INDEX(available_at) WHERE status IN ('pending','retry_pending')
 audit_logs         id, actor_id, action, entity_type, entity_id, request_id,
                    metadata jsonb, created_at       -- also every server CLI run      (P1)
-share_clicks       link_type (activity|profile), target_id, ref_user_id (nil UUID when none),
+share_clicks       link_type (activity|profile), target_id, ref_user_id (nil UUID when none; the
+                   -- clicks of a deleted account's links move there, ADR 0028),
                    day date (UTC), count int   PK(link_type, target_id, ref_user_id, day)    (P1)
 ```
 
