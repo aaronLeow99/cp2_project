@@ -193,6 +193,8 @@ for (const scheme of ["light", "dark"] as const) {
       );
     };
     expect(await axe()).toEqual([]);
+    if (process.env.SHELL_SCREENSHOTS)
+      await page.screenshot({ path: `${process.env.SHELL_SCREENSHOTS}/menu-1440-${scheme}.png` });
     await page.keyboard.press("Escape");
 
     await page.setViewportSize({ width: 375, height: 812 });
