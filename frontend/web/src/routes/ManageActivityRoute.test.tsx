@@ -195,6 +195,19 @@ describe("ManageActivityRoute", () => {
     expect(title).toHaveValue("Friday badminton doubles");
   });
 
+  it("has Cancel activity last on the page, under every tab", async () => {
+    const user = userEvent.setup();
+    open("");
+    await screen.findByRole("tab", { name: "Edit" });
+    for (const tab of screen.getAllByRole("tab")) {
+      await user.click(tab);
+      const cancel = screen.getByRole("button", { name: "Cancel activity" });
+      const panel = screen.getByRole("tabpanel");
+      expect(panel.compareDocumentPosition(cancel)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.getAllByRole("button").at(-1)).toBe(cancel);
+    }
+  });
+
   it("keeps the page and the edit when an update cannot be loaded", async () => {
     const { world, times } = open("");
     const user = userEvent.setup();

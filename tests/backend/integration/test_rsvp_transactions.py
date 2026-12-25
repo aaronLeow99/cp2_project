@@ -14,14 +14,13 @@ from httpx import Response as ClientResponse
 from sqlalchemy import Connection, event, func, insert, select, text
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
-from starlette.websockets import WebSocketDisconnect
 
 from gatherx.core.config import get_settings
 from gatherx.core.database import get_engine, get_session
 from gatherx.core.redis_client import get_redis
 from gatherx.core.security import get_signing_key, issue_access_token
-from gatherx.core.web_session import ACCESS_COOKIE, CSRF_COOKIE, CSRF_HEADER, set_session
-from gatherx.integrations import expo_push, realtime, task_queue
+from gatherx.core.web_session import CSRF_COOKIE, CSRF_HEADER, set_session
+from gatherx.integrations import expo_push, task_queue
 from gatherx.main import app
 from gatherx.modules.activities import service as activity_service
 from gatherx.modules.activities.models import Activity, Category, Venue
@@ -40,7 +39,6 @@ from gatherx.modules.rsvp.models import Rsvp, RsvpStatusHistory
 from gatherx.modules.users.models import User
 from gatherx.outbox import service as outbox_service
 from gatherx.outbox.repository import Queue
-from gatherx.realtime import router as websocket_router
 from gatherx.worker import dispatch as worker
 
 pytestmark = [
@@ -408,107 +406,6 @@ def test_inv11_attendance_cancellation_supersedes_verified_label(
         )
         == "cancelled"
     )
-
-
-def test_websocket_handshake_and_rsvp_privacy(
-    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(websocket_router, "get_engine", lambda: schedule.conn)
-    monkeypatch.setattr(websocket_router, "get_signing_key", lambda: schedule.secret)
-    monkeypatch.setattr(
-        "gatherx.core.web_session.get_settings",
-        lambda: type(
-            "Settings",
-            (),
-            {
-                "web_origin": ORIGIN,
-            },
-        )(),
-    )
-    activity = schedule.activities[0]
-    path = f"/ws/activities/{activity}"
-    first = schedule.join(1, "first")
-    schedule.join(2, "waiting")
-    token = schedule.headers(0)["Authorization"].split()[1]
-    cookie = {"Cookie": f"{ACCESS_COOKIE}={token}", "Origin": ORIGIN}
-    for denied_path, headers in (
-        (path, {}),
-        (path, schedule.headers(2)),
-        (path, cookie | {"Origin": "https://other.example"}),
-        (f"{path}?token=fixture", cookie),
-        (f"/ws/activities/{schedule.activities[1]}", schedule.headers(1)),
-    ):
-        with (
-            pytest.raises(WebSocketDisconnect) as denied,
-            schedule.client.websocket_connect(denied_path, headers=headers),
-        ):
-            pytest.fail("Handshake must reject this connection")
-        assert denied.value.code == 1008
-
-    endpoint = f"/api/v1/activities/{activity}"
-    assert (
-        schedule.client.patch(
-            endpoint,
-            headers=schedule.headers(0),
-            json={
-                "version": 1,
-                "max_players": 2,
-            },
-        ).status_code
-        == 200
-    )
-    payloads = schedule.conn.execute(
-        text("""
-        SELECT id, event_type, event_version, payload, created_at FROM outbox_events
-        WHERE (aggregate_id = :booking AND event_type = 'rsvp.updated')
-          OR (aggregate_id = :activity AND event_type = 'activity.updated')
-        ORDER BY CASE event_type WHEN 'rsvp.updated' THEN 0 ELSE 1 END
-    """),
-        {"booking": first.id, "activity": activity},
-    ).all()
-    assert len(payloads) == 2
-    channel = realtime.activity_channel(activity)
-    broker = get_redis()
-    for headers, expected in (
-        (cookie, ["rsvp.updated", "activity.updated"]),
-        (schedule.headers(1), ["rsvp.updated", "activity.updated"]),
-        (schedule.headers(2), ["activity.updated"]),
-    ):
-        with schedule.client.websocket_connect(path, headers=headers) as socket:
-            for event in payloads:
-                envelope = {
-                    "event_id": str(event.id),
-                    "event_type": event.event_type,
-                    "event_version": 1,
-                    "activity_id": str(activity),
-                    "occurred_at": event.created_at.isoformat(),
-                    "payload": event.payload,
-                }
-                broker.publish(channel, json.dumps(envelope | {"event_version": 99}))
-                broker.publish(channel, json.dumps(envelope))
-            for kind in expected:
-                delivered = socket.receive_json()
-                assert delivered["event_type"] == kind
-                assert delivered["event_version"] == 1
-
-    # A live offer on someone else's activity gives access, whoever else the account hosts for.
-    # Do not run expiry. An offer remains in the allocation state but loses access at its deadline.
-    headers = schedule.headers(2)
-    with schedule.client.websocket_connect(path, headers=headers) as socket:
-        schedule.conn.execute(
-            text(
-                "UPDATE rsvps SET offer_expires_at = now() "
-                "WHERE activity_id = :id AND status = 'offered'"
-            ),
-            {"id": activity},
-        )
-        assert socket.receive()["code"] == 1008
-    with (
-        pytest.raises(WebSocketDisconnect) as denied,
-        schedule.client.websocket_connect(path, headers=headers),
-    ):
-        pytest.fail("An expired offer must not grant WebSocket access")
-    assert denied.value.code == 1008
 
 
 def test_inv04_fifo_offer_accept_history_and_idempotent_replay(
@@ -4053,22 +3950,3 @@ def test_promotion_skips_a_deactivated_account_which_cannot_accept_either(
     )
     _assert_refused(refused)
     assert state(second.id) == ("offered", version)
-
-
-def test_websocket_refuses_a_deactivated_member_and_host(
-    schedule: Schedule, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(websocket_router, "get_engine", lambda: schedule.conn)
-    monkeypatch.setattr(websocket_router, "get_signing_key", lambda: schedule.secret)
-    path = f"/ws/activities/{schedule.activities[0]}"
-    schedule.join(1, "seat")
-    for actor in (1, 0):  # a member with a seat, then the host
-        with schedule.client.websocket_connect(path, headers=schedule.headers(actor)):
-            pass  # allowed while active
-        _deactivate(schedule, actor)
-        with (
-            pytest.raises(WebSocketDisconnect) as denied,
-            schedule.client.websocket_connect(path, headers=schedule.headers(actor)),
-        ):
-            pytest.fail("A deactivated account must not open the activity socket")
-        assert denied.value.code == 1008

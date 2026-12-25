@@ -21,6 +21,7 @@ from gatherx.main import app
 from gatherx.modules.activities.models import Activity, Category, Venue
 from gatherx.modules.regions.models import Region
 from gatherx.modules.rsvp.models import RsvpStatusHistory
+from gatherx.modules.share import service as share_service
 from gatherx.modules.users.models import User
 
 pytestmark = [
@@ -582,3 +583,66 @@ def test_share_clicks_only_keep_daily_ref_buckets(world: World) -> None:
         counts = {str(row["ref_user_id"]): row["count"] for row in rows.mappings()}
         assert counts == {ref: 4, str(UUID(int=0)): 3}
         session.execute(text("DELETE FROM share_clicks WHERE target_id = :id"), {"id": activity_id})
+
+
+def test_share_click_rate_limit_discards_over_limit_per_ip_and_slug(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from redis.exceptions import RedisError
+
+    from gatherx.core.redis_client import get_redis
+
+    first_id = world.activity()
+    second_id = world.activity()
+    _, first_api = _share_refs(world, first_id, "public")
+    _, second_api = _share_refs(world, second_id, "public")
+    first_click = first_api + "/click"
+    second_click = second_api + "/click"
+    ref = str(world.users[ADA])
+
+    def total_clicks(activity_id: UUID) -> int:
+        with Session(get_engine()) as session:
+            value = session.scalar(
+                text("SELECT COALESCE(SUM(count), 0) FROM share_clicks WHERE target_id = :id"),
+                {"id": activity_id},
+            )
+            return int(value or 0)
+
+    try:
+        with (
+            TestClient(app, client=("198.51.100.1", 50000)) as client_a,
+            TestClient(app, client=("198.51.100.2", 50000)) as client_b,
+        ):
+            # In-limit requests increment the count.
+            for _ in range(share_service.CLICK_LIMIT):
+                assert client_a.post(first_click, json={"ref": ref}).status_code == 204
+            assert total_clicks(first_id) == share_service.CLICK_LIMIT
+
+            # Over-limit requests for the same (IP, slug) still return 204 and do not count.
+            for _ in range(3):
+                assert client_a.post(first_click, json={"ref": ref}).status_code == 204
+            assert total_clicks(first_id) == share_service.CLICK_LIMIT
+
+            # A different IP has its own budget for the same slug.
+            for _ in range(2):
+                assert client_b.post(first_click, json={"ref": ref}).status_code == 204
+            assert total_clicks(first_id) == share_service.CLICK_LIMIT + 2
+
+            # The first IP has an independent budget for a different slug.
+            for _ in range(2):
+                assert client_a.post(second_click, json={"ref": ref}).status_code == 204
+            assert total_clicks(second_id) == 2
+
+            # Redis outage silently discards without erroring or writing unbounded counts.
+            def fail_eval(*_args: object, **_kwargs: object) -> object:
+                raise RedisError("redis unavailable")
+
+            monkeypatch.setattr(get_redis(), "eval", fail_eval)
+            assert client_b.post(second_click, json={"ref": ref}).status_code == 204
+            assert total_clicks(second_id) == 2
+    finally:
+        with Session(get_engine()) as session, session.begin():
+            session.execute(
+                text("DELETE FROM share_clicks WHERE target_id IN (:first, :second)"),
+                {"first": first_id, "second": second_id},
+            )

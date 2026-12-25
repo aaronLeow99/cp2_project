@@ -30,22 +30,6 @@ def activity_channel(activity_id: UUID) -> str:
 
 
 @asynccontextmanager
-async def subscribe_activity(activity_id: UUID) -> AsyncIterator[PubSub]:
-    async with (
-        Redis.from_url(
-            get_settings().redis_url, socket_timeout=3, socket_connect_timeout=2
-        ) as client,
-        client.pubsub() as subscription,
-    ):
-        await subscription.subscribe(activity_channel(activity_id), CONTROL_CHANNEL)
-        for _ in range(2):
-            acknowledgement = await subscription.get_message(timeout=2)
-            if acknowledgement is None or acknowledgement["type"] != "subscribe":
-                raise RedisConnectionError("Activity channel subscription unavailable")
-        yield subscription
-
-
-@asynccontextmanager
 async def subscribe_multiplex() -> AsyncIterator[PubSub]:
     async with (
         Redis.from_url(

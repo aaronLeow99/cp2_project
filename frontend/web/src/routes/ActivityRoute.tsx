@@ -24,7 +24,7 @@ import { attributionFrom } from "../features/rsvp/attribution";
 import { ActivityReminders } from "../features/rsvp/components/ActivityReminders";
 import { OfferLinkNotice } from "../features/rsvp/components/OfferLinkNotice";
 import { RsvpPanel } from "../features/rsvp/components/RsvpPanel";
-import { ShareDialog } from "../features/share/components/ShareDialog";
+import { CopyLinkButton } from "../features/share/components/CopyLinkButton";
 import { SharePreviewPage } from "../features/share/components/SharePreviewPage";
 import { canShare } from "../lib/activity-links";
 import { useAppTranslation } from "../lib/i18n";
@@ -151,9 +151,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
         area={areaLabel}
         now={now}
         joined={viewer?.role.kind === "host" || viewer?.role.kind === "member"}
-        titleAction={
-          canShare(data, now) && <ShareDialog slug={data.public_slug} title={data.title} />
-        }
+        titleAction={canShare(data, now) && <CopyLinkButton slug={data.public_slug} />}
         notice={
           account &&
           viewer?.actions.includes("manage") && (

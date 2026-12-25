@@ -2,7 +2,7 @@ import { matchLocale, type Locale } from "@gatherx/i18n/metadata";
 import { useMutation } from "@tanstack/react-query";
 import type { DatesSetInfo } from "fullcalendar";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, ExternalLink } from "lucide-react";
-import { useCallback, useState } from "react";
+import { createElement, useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
@@ -11,6 +11,8 @@ import { useSession } from "../features/auth/api";
 import { downloadCalendar, useCalendar, type CalendarEvent } from "../features/calendar/api";
 import { CalendarGrid, type CalendarView } from "../features/calendar/CalendarGrid";
 import { googleCalendarLink } from "../features/calendar/links";
+import { statusIcons } from "../features/calendar/status";
+import { cn } from "../lib/cn";
 import { useAppTranslation } from "../lib/i18n";
 import { formatTimeRange } from "../lib/time";
 
@@ -49,6 +51,7 @@ function PersonalCalendar({ account }: { account: string }) {
   const range = period?.key === key ? period : undefined;
   const query = useCalendar(account, range && { start: range.start, end: range.end });
   const events = query.data ?? EMPTY;
+  const old = query.isPlaceholderData;
   const activity = events.find((event) => event.id === selected);
 
   function show(nextView: CalendarView, nextDate: string) {
@@ -86,7 +89,7 @@ function PersonalCalendar({ account }: { account: string }) {
         <div className="min-w-0 rounded-xl border border-border bg-surface p-3 md:p-4">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-h2" aria-live="polite">
-              {range?.title}
+              {period?.title}
             </h2>
             <div className="flex items-center gap-1">
               <Button
@@ -145,7 +148,10 @@ function PersonalCalendar({ account }: { account: string }) {
           )}
           {activity && <CalendarExports key={activity.id} activity={activity} locale={locale} />}
           {events.length > 0 && (
-            <ul className="grid gap-1">
+            <ul
+              aria-busy={old}
+              className={cn("grid gap-1 transition-opacity", old && "opacity-50")}
+            >
               {events.map((event) => (
                 <li key={event.id}>
                   <Button
@@ -154,10 +160,10 @@ function PersonalCalendar({ account }: { account: string }) {
                     className="h-auto min-h-12 w-full justify-start rounded-lg px-3 py-2 text-left whitespace-normal md:h-auto"
                     onClick={() => select(event.id)}
                   >
-                    <span
-                      className={`calendar-marker calendar-marker-${event.status}`}
-                      aria-hidden="true"
-                    />
+                    {createElement(statusIcons[event.status], {
+                      "aria-hidden": true,
+                      className: `calendar-marker calendar-marker-${event.status} size-4`,
+                    })}
                     <span className="min-w-0 break-words">
                       <span className="line-clamp-2 text-label font-semibold wrap-anywhere">
                         {event.title}

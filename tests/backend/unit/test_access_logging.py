@@ -39,8 +39,8 @@ def test_inv16_websocket_access_log_omits_query_credentials() -> None:
         __file__,
         1,
         '%s - "WebSocket %s" 403',
-        ("local", "/ws/activities/activity-id?token=fixture"),
+        ("local", "/ws/me?ticket=fixture"),
         None,
     )
     assert OmitAccessQuery().filter(record)
-    assert record.getMessage() == 'local - "WebSocket /ws/activities/activity-id" 403'
+    assert record.getMessage() == 'local - "WebSocket /ws/me" 403'

@@ -13,7 +13,7 @@ play in fair teams. Final Year Project, BSc Computer Science (Software Engineeri
 
 | RQ | Approach |
 |---|---|
-| RQ1 Recommendation | Online today: chronological ranker (`chronological-v1`). Planned (T-W8.01): hard filters + weighted ranking + MMR diversity, which the offline replay favoured (D-26, D-27) |
+| RQ1 Recommendation | Online today (T-W8.01, #103): hard filters + weighted ranking + MMR diversity (`weighted-mmr-serving-v1` / `rq1-candidate-v4`, and `weighted-mmr-browse-v1` / `rq1-candidate-v5` under ADR 0027), which the offline replay favoured (D-26, D-27) |
 | RQ2 Attendance | Planned online (T-W8.02): Beta-Binomial reliability risk score, group shortfall risk and risk-based reminders (D-24). Logistic regression, LightGBM and CatBoost are offline comparators (D-23) |
 | RQ3 Team formation | Planned online (T-W8.04): snake-start local search (D-22) with hidden OpenSkill ratings ([ADR 0030](docs/adr/0030-teams-and-hidden-ratings.md)). Random, snake draft, the genetic algorithm and CP-SAT are offline comparators |
 
@@ -38,7 +38,7 @@ Fees are shown as information only; GatherX processes no payments (D-10).
 | Client | For | Features |
 |---|---|---|
 | Web app, W7 | Everyone | MFA, sessions and account, privacy settings enforced server-side, translation review, hardening audit |
-| Web app, W8 | Everyone | RQ1 ranker, RQ2 risk and reminders, web QR check-in, RQ3 teams, pilot readiness |
+| Web app, W8 | Everyone | RQ2 risk (shortfall warning built; pilot interventions planned), web QR check-in, RQ3 teams, pilot readiness |
 | Server CLI (T-W8.05) | The owner | Deactivate an account, take down an activity, attendance audit, experiment freeze, pseudonymised export (ADR 0026) |
 
 Languages: English, Simplified Chinese, Bahasa Melayu. No iOS. No map UI.

@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { Avatar } from "../../../components/ui/avatar";
 import { Button } from "../../../components/ui/button";
 import { notify } from "../../../components/ui/toast";
+import { canShare } from "../../../lib/activity-links";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
 import { usePersonName } from "../../../lib/person-name";
@@ -16,13 +17,13 @@ import { privateKey } from "../../auth/session-cache";
 import { ConfirmDialog } from "../../rsvp/components/ConfirmDialog";
 import { attributionFrom } from "../../rsvp/attribution";
 import { useRsvpAction } from "../../rsvp/hooks/useRsvpAction";
-import { ShareDialog } from "../../share/components/ShareDialog";
+import { CopyLinkButton } from "../../share/components/CopyLinkButton";
 import { chatKeys, setMute } from "../api";
 import { isMuted, mutedForever } from "../timeline";
 
 /**
- * Group details: the plan, Invite (the share dialog), Mute, Leave (the activity page's confirmation
- * and hook) and a link to the activity. No Remind until reminders exist (W5) and no member list
+ * Group details: the plan, Copy link (only where the activity has one to share), Mute, Leave (the
+ * activity page's confirmation and hook) and a link to the activity. No Remind until reminders exist (W5) and no member list
  * (a member has no roster).
  */
 export function InfoPanel({
@@ -76,7 +77,7 @@ export function InfoPanel({
         role="group"
         aria-label={t("chat:panel.actions")}
       >
-        <ShareDialog slug={activity.public_slug} title={activity.title} />
+        {canShare(activity, new Date()) && <CopyLinkButton slug={activity.public_slug} />}
         <Button
           variant="outline"
           aria-pressed={muted}

@@ -2,13 +2,17 @@ import { ArrowRight } from "lucide-react";
 import { useRef, useState, type ComponentProps, type FormEvent, type KeyboardEvent } from "react";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
+import { useMediaQuery } from "../useMediaQuery";
 import { PollDialog } from "./PollDialog";
 
 export const MAX_LENGTH = 1_000;
 
+/** A phone's layout, or a device used by touch first. */
+const PHONE = "(width < 48rem), (pointer: coarse)";
+
 /**
  * The message box: Enter sends, Shift+Enter starts a new line (not while an input method is
- * composing). The text is cleared when it is handed over; a failed send stays in the room as a
+ * composing). On a phone Enter starts a new line and only the button sends (ui-spec 7.2). The text is cleared when it is handed over; a failed send stays in the room as a
  * pending bubble with Retry.
  */
 export function Composer({
@@ -22,6 +26,7 @@ export function Composer({
   const { t } = useAppTranslation();
   const [value, setValue] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
+  const phone = useMediaQuery(PHONE);
   const body = value.trim();
 
   function submit(event?: FormEvent) {
@@ -34,7 +39,7 @@ export function Composer({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    if (phone || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
     submit();
   }
@@ -48,7 +53,7 @@ export function Composer({
           rows={1}
           value={value}
           maxLength={MAX_LENGTH}
-          enterKeyHint="send"
+          enterKeyHint={phone ? "enter" : "send"}
           aria-label={t("chat:room.messageLabel")}
           placeholder={t("chat:room.placeholder")}
           onKeyDown={onKeyDown}
@@ -72,7 +77,7 @@ export function Composer({
           <ArrowRight aria-hidden="true" className="size-5" />
         </button>
       </form>
-      <p className="mt-2 hidden px-1 text-small text-text-muted md:block">{t("chat:room.help")}</p>
+      {!phone && <p className="mt-2 px-1 text-small text-text-muted">{t("chat:room.help")}</p>}
     </div>
   );
 }

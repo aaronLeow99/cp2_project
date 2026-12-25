@@ -9732,7 +9732,7 @@
     },
     "/api/v1/auth/reset-password": {
       "post": {
-        "description": "Use a reset link once. Every session of the account is revoked.\n\n422 when the link is invalid, expired or already used.",
+        "description": "Use a reset link once. Every session and push device of the account is revoked.\n\n422 when the link is invalid, expired or already used.",
         "operationId": "reset_password_api_v1_auth_reset_password_post",
         "parameters": [
           {

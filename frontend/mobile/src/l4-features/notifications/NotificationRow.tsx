@@ -3,10 +3,12 @@ import Bell from "lucide-react-native/icons/bell";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import CalendarX from "lucide-react-native/icons/calendar-x";
 import CircleCheck from "lucide-react-native/icons/circle-check";
+import ClipboardCheck from "lucide-react-native/icons/clipboard-check";
 import Hourglass from "lucide-react-native/icons/hourglass";
 import MapPin from "lucide-react-native/icons/map-pin";
 import TimerOff from "lucide-react-native/icons/timer-off";
 import UserMinus from "lucide-react-native/icons/user-minus";
+import { router } from "expo-router";
 import { createElement, useState } from "react";
 import { View } from "react-native";
 
@@ -19,7 +21,7 @@ import { openActivity } from "../discovery/open-activity";
 import { openedFrom } from "../rsvp/attribution";
 import { AcceptOffer } from "./AcceptOffer";
 import type { NotificationItem } from "./api";
-import { knownKind, type KnownKind } from "./inbox";
+import { asksAttendance, knownKind, type KnownKind } from "./inbox";
 
 const ICONS: Record<KnownKind, typeof Bell> = {
   rsvp_confirmed: CircleCheck,
@@ -32,6 +34,8 @@ const ICONS: Record<KnownKind, typeof Bell> = {
   t24_standard: CalendarClock,
   t2_standard: CalendarClock,
   user_reminder: CalendarClock,
+  verify_reminder: ClipboardCheck,
+  verify_last_call: ClipboardCheck,
   other: Bell,
 };
 
@@ -39,8 +43,8 @@ const ICON_BOX = 40;
 
 /**
  * One notification. Its text is made from its kind and the activity's title; the API stores no text.
- * Opening it marks it read and goes to the activity. An offer still open to the user can be accepted
- * here; one that is not says so.
+ * Opening it marks it read and goes to the activity; one that asks the host who came goes to the
+ * attendance in Manage. An offer still open to the user can be accepted here; one that is not says so.
  */
 export function NotificationRow({ item, onOpened }: { item: NotificationItem; onOpened: (id: string) => void }) {
   const { t } = useAppTranslation();
@@ -50,7 +54,10 @@ export function NotificationRow({ item, onOpened }: { item: NotificationItem; on
   const kind = knownKind(item.kind);
   const unread = item.read_at === null;
   const line = t(`notifications:kind.${kind}`, { title: item.activity.title });
-  const starts = t("notifications:when", { time: formatDateTime(item.activity.starts_at, locale) });
+  const attendance = asksAttendance(kind);
+  const time = formatDateTime(item.activity.starts_at, locale);
+  // That activity is over, so "Starts" would be wrong.
+  const starts = attendance ? time : t("notifications:when", { time });
   const today = dayKey(item.created_at) === dayKey(new Date());
   const at = today ? formatTime(item.created_at, locale) : formatDay(item.created_at, locale);
   const offer = kind === "rsvp_offer" && !accepted ? item.offer : null;
@@ -64,7 +71,8 @@ export function NotificationRow({ item, onOpened }: { item: NotificationItem; on
         accessibilityLabel={[line, unread ? t("notifications:unread") : null, starts, at].filter(Boolean).join(", ")}
         onPress={() => {
           if (unread) onOpened(item.id);
-          openActivity(item.activity.public_slug, openedFrom("other"));
+          if (attendance) router.push({ pathname: "/manage/[id]", params: { id: item.activity.id, tab: "attendance" } });
+          else openActivity(item.activity.public_slug, openedFrom("other"));
         }}
         style={{ minHeight: 64, flexDirection: "row", alignItems: "flex-start", gap: space.md, padding: space.sm }}
       >

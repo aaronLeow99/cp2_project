@@ -24,24 +24,39 @@
   --fc-classic-slot-header-font-size: 0.75rem;
 }
 
+.calendar-event-icon {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline-end: 0.125rem;
+  vertical-align: -0.125rem;
+}
+
+/* In a month the text is not on the colour of the status, so the icon has it. */
+.calendar-list-event .calendar-event-icon {
+  color: var(--fc-event-color);
+}
+
+/* The icon takes the place of the library's dot. */
+.calendar-event-dot {
+  display: none;
+}
+
 .calendar-marker {
-  width: 0.5rem;
-  height: 0.5rem;
   flex: none;
-  border-radius: 50%;
-  background: var(--text-muted);
+  color: var(--text-muted);
 }
 
 .calendar-marker-hosting {
-  background: var(--primary);
+  color: var(--primary);
 }
 
 .calendar-marker-confirmed {
-  background: var(--success);
+  color: var(--success);
 }
 
 .calendar-marker-offered {
-  background: var(--warning);
+  color: var(--warning);
 }
 
 @media (width < 768px) {

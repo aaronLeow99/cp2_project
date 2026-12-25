@@ -88,7 +88,11 @@ export function ActivityDetails({
               </Badge>
             )}
           </div>
-          {titleAction && <div className="rounded-full bg-surface text-text">{titleAction}</div>}
+          {titleAction && (
+            <div className="flex max-w-full flex-wrap gap-2 text-text sm:justify-end">
+              {titleAction}
+            </div>
+          )}
         </div>
         <div className="flex flex-col items-start gap-2">
           <p className="max-w-full rounded-sm border border-brand-panel-edge px-2.5 py-1 text-label break-words">
