@@ -1300,7 +1300,8 @@ Use snake-start local search for production (D-22). Scan cross-team swaps in
 deterministic seat-pair order, accept the first improvement, and restart from the
 best partition with a seeded perturbation after a full unsuccessful scan. Use the
 shared integer score. Online it runs in the request (ADR 0030). The offline v2 comparison uses 15,680
-scored candidates per run.
+scored candidates per run. On three discrete levels (`levels-v1`, `docs/plans/t-w8.04.md`) local search
+was better than snake in 228 of 360 cases, the same in 132 and never worse.
 GA remains an offline comparator with both initializations.
 
 | Component | Choice |

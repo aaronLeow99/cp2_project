@@ -17,6 +17,10 @@ without results the teams are as good as ADR 0026 made them.
 Categories are broad (ADR 0026 decision 3). Sports holds badminton and football, so one rating per
 category would let a badminton result overrule the "Beginner" a person chose for football.
 
+The offline experiment on three levels (`levels-v1`, [plan](../plans/t-w8.04.md)) supports D-22: local
+search was better than snake in 228 of 360 synthetic cases and the same in 132, and reached the certified
+optimum in all 252 cases that have one; snake reached it in 106.
+
 ## Decision
 
 1. **What stays from ADR 0026 decision 6.** Teams exist only where the host turns them on. The switch
@@ -68,8 +72,9 @@ category would let a badminton result overrule the "Beginner" a person chose for
 
 - `grouping_runs`, `pair_history` and a rating history (§6.7). Past teammates are read from the
   confirmed teams. E-RQ3 would need the runs; it waits for the pilot (D-25).
-- The `grouping.completed` and `grouping.failed` events and the Celery job: the search takes less than
-  0.1 s for 100 people.
+- The `grouping.completed` and `grouping.failed` events and the Celery job: the search stops after 15,680
+  scored candidates. In `levels-v1` that took a median of 68 ms and at most 125 ms on the development PC,
+  with six runs at once. It is not measured on the server.
 - Several matches in one activity, and leaving out a person who did not show up.
 
 ## Alternatives rejected
@@ -84,6 +89,8 @@ category would let a badminton result overrule the "Beginner" a person chose for
 
 ## Consequences
 
+- The search helps most once people have been in teams together. Without earlier teammates it beat snake
+  in 16 of 120 cases.
 - One result per activity moves a rating slowly. In a short tester round the ratings will hardly
   matter; the levels do the work.
 - Once results have moved some ratings, the distance between the starts does matter: it sets how many
