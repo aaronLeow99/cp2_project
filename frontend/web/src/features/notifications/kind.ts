@@ -3,6 +3,7 @@ import {
   CalendarClock,
   CalendarX,
   CircleCheck,
+  ClipboardCheck,
   Hourglass,
   MapPin,
   TimerOff,
@@ -23,7 +24,13 @@ const ICONS: Record<string, LucideIcon> = {
   t24_standard: CalendarClock,
   t2_standard: CalendarClock,
   user_reminder: CalendarClock,
+  verify_reminder: ClipboardCheck,
+  verify_last_call: ClipboardCheck,
 };
+
+/** Whether it asks the host, after the end, to confirm who came (ADR 0011). */
+export const asksAttendance = (kind: string) =>
+  kind === "verify_reminder" || kind === "verify_last_call";
 
 export function kindIcon(kind: string): LucideIcon {
   return Object.hasOwn(ICONS, kind) ? (ICONS[kind] ?? Bell) : Bell;

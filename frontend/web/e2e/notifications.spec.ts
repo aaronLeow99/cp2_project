@@ -303,6 +303,47 @@ test.describe("notification center", () => {
     await expect.poll(() => world.opened).toHaveLength(2);
   });
 
+  for (const width of [375, 1440]) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(`the reminders to confirm who came open the attendance at ${width}px in ${scheme}`, async ({
+        page,
+      }) => {
+        const world = newWorld({
+          items: [
+            item("verify_last_call", "doubles", { created_at: "2026-12-21T08:00:00Z" }),
+            item("verify_reminder", "doubles", { read_at: "2026-12-20T13:00:00Z" }),
+          ],
+        });
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({ colorScheme: scheme });
+        await mock(page, world);
+        await page.goto("/notifications");
+        const last = page.getByRole("link", { name: /Last call: confirm who came to Doubles/ });
+        await expect(last).toBeVisible();
+        await expect(page.getByText("Doubles night has ended. Please confirm who")).toBeVisible();
+        // The activity is over, so the row does not say that it starts.
+        await expect(page.getByRole("main").getByText(/^Starts/)).toHaveCount(0);
+        await waitForFiniteAnimations(page);
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        expect(results.violations).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+        const shots = process.env.HOST_WARNING_SCREENSHOTS;
+        if (shots)
+          await page.screenshot({
+            path: `${shots}/${width}-${scheme}-reminders.png`,
+            animations: "disabled",
+          });
+        await last.click();
+        await expect(page).toHaveURL(/\/a\/Game1abcde\/manage\?tab=attendance$/);
+        await expect.poll(() => world.opened).toEqual([world.items[0]?.id]);
+      });
+    }
+  }
+
   test("All and Unread, and mark all as read", async ({ page }) => {
     const world = newWorld();
     await mock(page, world);
