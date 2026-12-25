@@ -8,8 +8,9 @@ import { useAppTranslation } from "../../../lib/i18n";
 
 export default function EditProfileScreen() {
   const { t } = useAppTranslation();
-  const profile = useProfile(useMe().data?.username ?? "");
-  if (profile.data) return <EditProfile view={profile.data} />;
+  const me = useMe().data;
+  const profile = useProfile(me?.username ?? "");
+  if (me && profile.data) return <EditProfile me={me} view={profile.data} />;
   return (
     <Screen>
       {profile.isPending ? (

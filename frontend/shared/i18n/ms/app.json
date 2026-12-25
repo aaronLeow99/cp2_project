@@ -39,7 +39,30 @@
   "pins": {
     "description": "Tambah minat anda dan sematkan 1 hingga 3 jenis. Pilihan yang disematkan menjadi tab dalam Teroka."
   },
-  "settings": {
-    "homeAreaHint": "Dipaparkan pada profil anda."
+  "account": {
+    "infoHint": "Lihat e-mel dan tukar nama pengguna anda.",
+    "emailNote": "E-mel anda tidak boleh ditukar.",
+    "usernameNote": "3 hingga 20 huruf kecil, digit atau garis bawah. Anda boleh menukarnya sekali setiap 30 hari. Nama lama membawa ke profil baharu anda selama 90 hari.",
+    "usernameNext": "Anda boleh menukar nama pengguna semula pada {{date}}.",
+    "saveUsername": "Simpan nama pengguna",
+    "usernameSaved": "Nama pengguna disimpan. Nama lama membawa ke profil anda selama 90 hari.",
+    "usernameTooSoon": "Anda sudah menukar nama pengguna dalam 30 hari yang lalu.",
+    "usernameFailed": "Nama pengguna gagal disimpan. Cuba lagi.",
+    "password": "Tukar kata laluan anda",
+    "passwordHint": "Peranti lain anda akan dilog keluar.",
+    "passwordIntro": "Peranti lain anda akan dilog keluar. Anda kekal log masuk pada peranti ini.",
+    "currentPassword": "Kata laluan semasa",
+    "savePassword": "Tukar kata laluan",
+    "passwordSaved": "Kata laluan ditukar. Peranti lain anda telah dilog keluar.",
+    "wrongPassword": "Ini bukan kata laluan semasa anda. Semak dan cuba lagi.",
+    "passwordTooMany": "Terlalu banyak percubaan. Tunggu 15 minit dan cuba lagi.",
+    "passwordFailed": "Kata laluan gagal ditukar. Cuba lagi."
+  },
+  "profile": {
+    "location": "Lokasi",
+    "locationNote": "Tidak wajib. Semua orang yang boleh melihat profil anda akan melihatnya.",
+    "noLocation": "Tiada lokasi",
+    "clearLocation": "Kosongkan lokasi",
+    "previewNote": "Profil anda dengan perubahan di halaman ini. Perubahan belum disimpan."
   }
 }

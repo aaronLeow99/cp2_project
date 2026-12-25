@@ -39,7 +39,30 @@
   "pins": {
     "description": "Add your interests and pin 1 to 3. Your pins are the tabs in Explore."
   },
-  "settings": {
-    "homeAreaHint": "Shown on your profile."
+  "account": {
+    "infoHint": "See your email and change your username.",
+    "emailNote": "Your email cannot be changed.",
+    "usernameNote": "3 to 20 lowercase letters, digits or underscores. You can change it once every 30 days. Your old name leads to your new profile for 90 days.",
+    "usernameNext": "You can change your username again on {{date}}.",
+    "saveUsername": "Save username",
+    "usernameSaved": "Username saved. Your old name leads to your profile for 90 days.",
+    "usernameTooSoon": "You already changed your username in the last 30 days.",
+    "usernameFailed": "Could not save your username. Try again.",
+    "password": "Change your password",
+    "passwordHint": "Your other devices will be signed out.",
+    "passwordIntro": "Your other devices will be signed out. You stay signed in on this one.",
+    "currentPassword": "Current password",
+    "savePassword": "Change password",
+    "passwordSaved": "Password changed. Your other devices are signed out.",
+    "wrongPassword": "This is not your current password. Check it and try again.",
+    "passwordTooMany": "Too many attempts. Wait 15 minutes and try again.",
+    "passwordFailed": "Could not change your password. Try again."
+  },
+  "profile": {
+    "location": "Location",
+    "locationNote": "Optional. Everyone who can see your profile sees it.",
+    "noLocation": "No location",
+    "clearLocation": "Clear location",
+    "previewNote": "Your profile with the changes on this page. They are not saved yet."
   }
 }

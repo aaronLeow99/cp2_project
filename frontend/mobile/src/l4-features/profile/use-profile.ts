@@ -7,7 +7,7 @@ import { viewerOf } from "../../lib/viewer";
 import type { Profile } from "../onboarding/api";
 import { activitiesById, allBookings, hostedActivities } from "../personal/api";
 import { mayReach } from "../personal/reach";
-import { changeImage, profileKey, readHistory, readImage, readProfile, readStats, saveHomeArea, saveProfile, type ProfileView } from "./api";
+import { changeImage, profileKey, readHistory, readImage, readProfile, readStats, saveProfile, type ProfileView } from "./api";
 import { retryPicture, type ProfileImage } from "./images";
 
 const keys = {
@@ -85,25 +85,14 @@ export function useSaveProfile(username: string) {
   const client = useQueryClient();
   const still = useStillSignedIn();
   return useMutation({
-    mutationFn: saveProfile,
-    onSuccess: (saved) => {
+    /** `locationName` is what the profile will show: the answer has only the region's id. */
+    mutationFn: ({ patch }: { patch: Parameters<typeof saveProfile>[0]; locationName: string | null }) => saveProfile(patch),
+    onSuccess: (saved, { locationName }) => {
       if (!still(saved.id)) return;
       client.setQueryData(meKey, saved);
-      client.setQueryData<ProfileView | null>(keys.header(username), (view) => (view ? { ...view, display_name: saved.display_name, bio: saved.bio } : view));
-    },
-  });
-}
-
-export function useSaveHomeArea() {
-  const client = useQueryClient();
-  const still = useStillSignedIn();
-  return useMutation({
-    mutationFn: saveHomeArea,
-    // Only the profile shows the home area: Home and Explore follow the browse region (ADR 0027).
-    onSuccess: async (saved) => {
-      if (!still(saved.id)) return;
-      client.setQueryData(meKey, saved);
-      await client.invalidateQueries({ queryKey: profileKey });
+      client.setQueryData<ProfileView | null>(keys.header(username), (view) =>
+        view ? { ...view, display_name: saved.display_name, bio: saved.bio, location_name: saved.profile_location_id ? locationName : null } : view,
+      );
     },
   });
 }

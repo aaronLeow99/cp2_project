@@ -1,7 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { File } from "expo-file-system";
 import { launchImageLibraryAsync } from "expo-image-picker";
-import { useState } from "react";
 import { Image, View } from "react-native";
 
 import { useTheme } from "../../l0-foundations";
@@ -12,14 +11,23 @@ import { useAppTranslation } from "../../lib/i18n";
 import { IMAGE_RULES, imageProblem, type ProfileImage } from "./images";
 import { useChangeImage, useProfileImage } from "./use-profile";
 
+type Props = {
+  kind: ProfileImage;
+  name: string;
+  username: string;
+  current: string | null | undefined;
+  /** The picture that is chosen and not uploaded yet; the page keeps it for its preview. */
+  chosen: File | null;
+  onChoose: (file: File | null) => void;
+};
+
 /**
  * Chooses, cuts and uploads one profile picture. Android's own picker and cropper do the first two,
  * so the app needs no permission for the photos. Nothing is sent until Upload is pressed.
  */
-export function ImageEditor({ kind, name, username, current }: { kind: ProfileImage; name: string; username: string; current: string | null | undefined }) {
+export function ImageEditor({ kind, name, username, current, chosen, onChoose }: Props) {
   const { t } = useAppTranslation();
   const { colors, radius } = useTheme();
-  const [chosen, setChosen] = useState<File | null>(null);
   const saved = useProfileImage(current);
   const change = useChangeImage(kind, username);
   const avatar = kind === "avatar";
@@ -36,9 +44,9 @@ export function ImageEditor({ kind, name, username, current }: { kind: ProfileIm
     },
     onMutate: () => change.reset(),
     onSuccess: (file) => {
-      if (file) setChosen(file);
+      if (file) onChoose(file);
     },
-    onError: () => setChosen(null),
+    onError: () => onChoose(null),
   });
   const busy = change.isPending;
   /** Forgets the choice and the cut copy the picker left in the app's cache. */
@@ -48,7 +56,7 @@ export function ImageEditor({ kind, name, username, current }: { kind: ProfileIm
     } catch {
       // Android clears the cache itself when it needs the room.
     }
-    setChosen(null);
+    onChoose(null);
   };
   const send = (file: File | null) => change.mutate(file, { onSuccess: drop });
   const uri = chosen?.uri ?? saved;
