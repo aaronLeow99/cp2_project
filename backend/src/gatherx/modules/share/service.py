@@ -1,6 +1,11 @@
 from datetime import UTC, datetime
+from hashlib import sha256
+from typing import cast
 from uuid import UUID
 
+import structlog
+from redis import Redis
+from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
 from gatherx.modules.activities.service import public_for_share
@@ -10,6 +15,40 @@ from gatherx.modules.share.schemas import SharePreview
 from gatherx.modules.users.service import is_active_account
 
 _NO_REF = UUID(int=0)
+CLICK_LIMIT = 10
+CLICK_WINDOW_SECONDS = 60
+_logger = structlog.get_logger(__name__)
+_CLICK_COUNTER = """
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return count
+"""
+
+
+def _click_limit_key(client_ip: str, slug: str) -> str:
+    digest = sha256(f"{client_ip}\x00{slug}".encode()).hexdigest()
+    return f"gatherx:share:click:{digest}"
+
+
+def allow_click(redis: Redis, client_ip: str, slug: str) -> bool:
+    """Reserve one click slot per (client IP, activity slug). Returns False when over limit or
+    when Redis is unavailable so the endpoint silently discards the click with 204."""
+    try:
+        count = cast(
+            int,
+            redis.eval(
+                _CLICK_COUNTER,
+                1,
+                _click_limit_key(client_ip, slug),
+                CLICK_WINDOW_SECONDS,
+            ),
+        )
+    except RedisError as exc:
+        _logger.warning("share_click_limit_unavailable", error_type=type(exc).__name__)
+        return False
+    return count <= CLICK_LIMIT
 
 
 def preview(session: Session, slug: str) -> SharePreview | None:

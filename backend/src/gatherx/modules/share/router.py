@@ -3,16 +3,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import HTMLResponse
+from redis import Redis
 from sqlalchemy.orm import Session
 
 from gatherx.core.config import get_settings
 from gatherx.core.database import get_session
 from gatherx.core.errors import ErrorEnvelope, error_response
+from gatherx.core.redis_client import get_redis
 from gatherx.modules.share import service
 from gatherx.modules.share.schemas import ShareClickRequest, SharePreview
 
 router = APIRouter(tags=["share"], responses={422: {"model": ErrorEnvelope}})
 SessionDep = Annotated[Session, Depends(get_session)]
+RedisDep = Annotated[Redis, Depends(get_redis)]
 _HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 
 
@@ -70,6 +73,14 @@ def share_preview(
 
 
 @router.post("/api/v1/share/activity/{slug}/click", status_code=204)
-def share_click(slug: str, payload: ShareClickRequest, session: SessionDep) -> Response:
-    service.count_click(session, slug, payload.ref)
+def share_click(
+    slug: str,
+    payload: ShareClickRequest,
+    request: Request,
+    session: SessionDep,
+    redis: RedisDep,
+) -> Response:
+    client_ip = request.client.host if request.client else "unknown"
+    if service.allow_click(redis, client_ip, slug):
+        service.count_click(session, slug, payload.ref)
     return Response(status_code=204, headers=_HEADERS)
