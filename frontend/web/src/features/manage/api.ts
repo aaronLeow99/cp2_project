@@ -1,4 +1,9 @@
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
 import { isCurrentAccount, privateKey } from "../auth/session-cache";
@@ -19,6 +24,7 @@ const keys = {
   hosted: ["hosted"] as const,
   roster: (id: string) => ["roster", id] as const,
   attendance: (id: string) => ["attendance", id] as const,
+  risk: (id: string) => ["risk", id] as const,
 };
 
 const codes = {
@@ -82,6 +88,30 @@ export function useAttendance(account: string, activity_id: string) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.next_cursor ?? undefined,
   });
+}
+
+/**
+ * Whether too few people may come (ADR 0029), for the host. The server answers `may_fall_short` or
+ * null, and null says nothing: not that enough people will come, nor why there is no warning. So a
+ * request that fails is not shown either.
+ */
+export function useMayFallShort(account: string, activity: Activity, enabled: boolean): boolean {
+  const { id: activity_id, version, confirmed_count } = activity;
+  const { data } = useQuery({
+    // A changed minimum or another booking is a new question; the last answer stays meanwhile.
+    queryKey: privateKey(account, ...keys.risk(activity_id), version, confirmed_count),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET("/api/v1/activities/{activity_id}/risk", {
+          params: { path: { activity_id } },
+          signal,
+        }),
+      ),
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: "always",
+  });
+  return enabled && data?.warning === "may_fall_short";
 }
 
 export function useManagement(account: string, activity: Activity) {

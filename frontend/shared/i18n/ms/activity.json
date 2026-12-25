@@ -282,6 +282,10 @@
     "correct": "Betulkan kehadiran {{name}}",
     "correctHint": "Sebab diperlukan apabila mengubah keputusan yang direkodkan.",
     "emptyHosted": "Anda belum menganjurkan sebarang aktiviti.",
+    "shortfall": {
+      "title": "Mungkin tidak cukup orang pada hari itu.",
+      "body": "Ini anggaran untuk seluruh aktiviti, bukan tentang mana-mana individu. Jika masih ada tempat, jemput beberapa orang lagi, atau kurangkan bilangan minimum."
+    },
     "rsvp": {
       "confirmed": "Disahkan",
       "offered": "Tawaran dihantar",

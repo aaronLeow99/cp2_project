@@ -282,6 +282,10 @@
     "correct": "Correct attendance for {{name}}",
     "correctHint": "A reason is required when changing a recorded result.",
     "emptyHosted": "You have not hosted any activities yet.",
+    "shortfall": {
+      "title": "You may be short of people on the day.",
+      "body": "This is an estimate for the whole activity, not about any one person. If there are spots left, invite a few more, or lower the minimum."
+    },
     "rsvp": {
       "confirmed": "Confirmed",
       "offered": "Offer sent",
