@@ -33,15 +33,24 @@ function joinedKey(rsvp: RsvpView): TranslationKey {
   return "activity:bar.done.joined";
 }
 
+/** The viewer's own level is asked before a join; `confirm` then joins with it. */
+export type LevelQuestion = { mode: LevelMode; initial: RsvpLevel | null; confirm: (level: RsvpLevel) => void };
+
 type Props = {
   activity: Activity;
   now: Date;
   attribution: JoinAttribution;
+  /**
+   * The foot of the activity's sheet (ui-spec 7.2), after the web's `place="panel"`: the same state with
+   * its one main action. Leaving, declining and changing the level are on the full page. The level takes
+   * the place of the sheet's content, never a second sheet, and the sheet closes before another screen opens.
+   */
+  inSheet?: { onAskLevel: (question: LevelQuestion) => void; onLeave: () => void };
   /** Set while the screen shows an invitation; `onJoined` ends it, and says if the screen is still open. */
   invite?: { token: string; onJoined: () => boolean };
 };
 
-export function RsvpBar({ activity, now, attribution, invite }: Props) {
+export function RsvpBar({ activity, now, attribution, inSheet, invite }: Props) {
   const { t } = useAppTranslation();
   const locale = useLocale();
   const { space } = useTheme();
@@ -88,6 +97,7 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
     });
   }
   const openPicker = (mode: LevelMode) => {
+    if (inSheet) return inSheet.onAskLevel({ mode, initial: viewer.lastLevel, confirm: (level) => run({ action: "join", level }, joinedKey) });
     levelChange.reset();
     setPicker(({ opened }) => ({ mode, open: true, opened: opened + 1 }));
   };
@@ -97,6 +107,10 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
     if (busy) return;
     if (activity.asks_level) openPicker(mode);
     else run({ action: "join", level: null }, joinedKey);
+  };
+  const go = (open: () => void) => {
+    inSheet?.onLeave();
+    open();
   };
   const confirmLevel = (level: RsvpLevel) => {
     if (picker.mode !== "change") {
@@ -119,7 +133,8 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
     activity.asks_level && viewer.rsvp && role.kind !== "host"
       ? t("activity:bar.yourLevel", { level: t(mine ? `common:levels.${mine}` : "common:levels.notSet") })
       : null;
-  const changeButton = levelLine !== null && when === "upcoming" && activity.status === "published" && (
+  const onPage = !inSheet;
+  const changeButton = onPage && levelLine !== null && when === "upcoming" && activity.status === "published" && (
     <Button variant="outline" label={t("activity:bar.changeLevel")} disabled={busy} onPress={() => openPicker("change")} />
   );
   const price = formatPrice(activity.fee_minor_units, activity.currency);
@@ -130,7 +145,7 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
       variant={variant}
       accessibilityRole="link"
       label={t("app:activity.openChat")}
-      onPress={() => router.push({ pathname: "/chat/[id]", params: { id: activity.id } })}
+      onPress={() => go(() => router.push({ pathname: "/chat/[id]", params: { id: activity.id } }))}
     />
   );
   const manageButton = can("manage") && (
@@ -138,7 +153,7 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
       variant="outline"
       accessibilityRole="link"
       label={t("activity:manage.action")}
-      onPress={() => router.push({ pathname: "/manage/[id]", params: { id: activity.id } })}
+      onPress={() => go(() => router.push({ pathname: "/manage/[id]", params: { id: activity.id } }))}
     />
   );
   const inGroup = activity.status !== "draft" && (role.kind === "host" || role.kind === "member");
@@ -150,18 +165,18 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
   if (when === "cancelled") {
     title = t("activity:bar.cancelled");
     lines = [activity.cancellation_reason ?? t("activity:bar.cancelledLine")];
-    actions = (
+    actions = (manageButton || (onPage && inGroup)) && (
       <>
         {manageButton}
-        {inGroup && openChat("outline")}
+        {onPage && inGroup && openChat("outline")}
       </>
     );
   } else if (when === "ended") {
     title = t("activity:bar.ended");
-    actions = (
+    actions = (manageButton || (onPage && inGroup)) && (
       <>
         {manageButton}
-        {inGroup && openChat("outline")}
+        {onPage && inGroup && openChat("outline")}
       </>
     );
   } else if (role.kind === "host") {
@@ -169,7 +184,7 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
     actions = (
       <>
         {manageButton}
-        {inGroup && openChat("primary")}
+        {onPage && inGroup && openChat("primary")}
       </>
     );
   } else if (role.kind === "member") {
@@ -179,7 +194,7 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
       <>
         {openChat("primary")}
         {changeButton}
-        {can("leave") && (
+        {onPage && can("leave") && (
           <Button variant="outline" label={t("activity:bar.leave")} pending={busy} onPress={() => setConfirm({ kind: "leave", open: true })} />
         )}
       </>
@@ -201,8 +216,8 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
             }}
           />
         )}
-        {!ended && openChat("outline")}
-        {!ended && can("decline_offer") && (
+        {onPage && !ended && openChat("outline")}
+        {onPage && !ended && can("decline_offer") && (
           <Button variant="outline" label={t("activity:bar.decline")} disabled={busy} onPress={() => setConfirm({ kind: "decline", open: true })} />
         )}
         {!ended && can("accept_offer") && (
@@ -219,7 +234,7 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
     const position = viewer.rsvp?.position;
     title = position ? t("activity:bar.waitlistedAt", { position }) : t("activity:bar.waitlisted");
     lines = [levelLine];
-    actions = (
+    actions = onPage && (
       <>
         {changeButton}
         {can("leave") && (
@@ -247,7 +262,7 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
         title = t("activity:invites.required");
         break;
       case "email_not_verified":
-        // The banner at the top of the page sends the link again.
+        // The banner above sends the link again.
         title = t("activity:bar.verify");
         break;
       case "full":
@@ -262,7 +277,7 @@ export function RsvpBar({ activity, now, attribution, invite }: Props) {
         // Started, or a viewer with no action at all: registration is over for them.
         title = t("activity:bar.closed");
         lines = [t("activity:bar.closedLine")];
-        actions = <Button variant="outline" accessibilityRole="link" label={t("activity:bar.explore")} onPress={() => router.dismissTo("/explore")} />;
+        actions = <Button variant="outline" accessibilityRole="link" label={t("activity:bar.explore")} onPress={() => go(() => router.dismissTo("/explore"))} />;
     }
   }
 

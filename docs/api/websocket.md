@@ -35,7 +35,7 @@ close code 1008 indicates expired authentication or lost access. A temporary
 broker or database outage closes an open connection with code 1013.
 
 The TypeScript envelope lives in `frontend/shared/schemas/src/events/activities.ts`.
-Chat, grouping and announcement event contracts follow with their producers.
+Chat and announcement event contracts follow with their producers. Teams have no event (ADR 0030).
 
 
 ## Web and App multiplexing
