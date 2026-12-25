@@ -1,6 +1,6 @@
 # T-W8.04: automatic teams
 
-Status: PR 1 in review. D-22, D-31, D-42; [ADR 0030](../adr/0030-teams-and-hidden-ratings.md).
+Status: PR 1 done (#123), PR 2 in review. D-22, D-31, D-42; [ADR 0030](../adr/0030-teams-and-hidden-ratings.md).
 Plan approved by the owner on 2026-12-25. The design is in the ADR and `system_design.md` §6.7, §7.4,
 §9.3 and §13; this file holds the order and the acceptance.
 
@@ -53,6 +53,9 @@ players.
   no level in what members get (INV-29); a deleted person shows as "Deleted user"; the order of teams
   and people says nothing about strength.
 - 0043 from an empty database and from 0042, and down again.
+
+Built in `modules/grouping`; the details that were still open are in the addendum of ADR 0030 and the
+API in `system_design.md` §9.3. Tests: `test_teams.py`, `test_migration_0043.py`.
 
 ## PR 3: results and ratings (migration 0044)
 
