@@ -11,6 +11,7 @@
     "slow": "This is taking longer than usual.",
     "tryAgain": "Try again"
   },
+  "deletedUser": "Deleted user",
   "comingSoon": "Coming soon",
   "forbidden": {
     "title": "You don't have access to this page",

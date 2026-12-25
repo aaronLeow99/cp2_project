@@ -16,6 +16,7 @@ import { Label } from "../../../components/ui/label";
 import { notify } from "../../../components/ui/toast";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
+import { usePersonName } from "../../../lib/person-name";
 import { formatDateTime } from "../../../lib/time";
 import type { Activity } from "../../activities/api";
 import { useAttendance, useManagement, type AttendanceEntry, type AttendanceUpdate } from "../api";
@@ -25,6 +26,7 @@ type Correction = { row: AttendanceEntry; label: Result };
 
 export function Attendance({ activity, account }: { activity: Activity; account: string }) {
   const { t, i18n } = useAppTranslation();
+  const person = usePersonName();
   const [correction, setCorrection] = useState<Correction | null>(null);
   const [reason, setReason] = useState("");
   const attendance = useAttendance(account, activity.id);
@@ -105,7 +107,9 @@ export function Attendance({ activity, account }: { activity: Activity; account:
               className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
             >
               <div className="min-w-0">
-                <p className="font-medium break-words">{row.display_name}</p>
+                <p className="font-medium break-words">
+                  {person(row.display_name, row.is_deleted)}
+                </p>
                 <p className="text-body text-text-muted">
                   {t(
                     row.source === "checkin"
@@ -127,7 +131,7 @@ export function Attendance({ activity, account }: { activity: Activity; account:
                         label === "attended"
                           ? "activity:manage.presentName"
                           : "activity:manage.absentName",
-                        { name: row.display_name },
+                        { name: person(row.display_name, row.is_deleted) },
                       )}
                       onClick={() => choose(row, label)}
                     >
@@ -158,7 +162,9 @@ export function Attendance({ activity, account }: { activity: Activity; account:
           <DialogContent closeLabel={t("common:close")}>
             <DialogHeader>
               <DialogTitle>
-                {t("activity:manage.correct", { name: correction.row.display_name })}
+                {t("activity:manage.correct", {
+                  name: person(correction.row.display_name, correction.row.is_deleted),
+                })}
               </DialogTitle>
               <DialogDescription>{t("activity:manage.correctHint")}</DialogDescription>
             </DialogHeader>

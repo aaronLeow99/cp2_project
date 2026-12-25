@@ -13,6 +13,7 @@ import { notify } from "../../../components/ui/toast";
 import { errorKey } from "../../../lib/errors";
 import { formatPrice } from "../../../lib/format";
 import { useAppTranslation } from "../../../lib/i18n";
+import { usePersonName } from "../../../lib/person-name";
 import { formatDateTime } from "../../../lib/time";
 import { useActivity } from "../../activities/api";
 import { useChats } from "../api";
@@ -28,6 +29,7 @@ const FIRST_INDEX = 1_000_000;
 
 export function ChatRoom({ slug }: { slug: string }) {
   const { t, i18n } = useAppTranslation();
+  const person = usePersonName();
   const locale = matchLocale([i18n.language]);
   const navigate = useNavigate();
   const activity = useActivity(slug);
@@ -212,7 +214,9 @@ export function ChatRoom({ slug }: { slug: string }) {
                 {data.viewer?.role === "host"
                   ? t("chat:room.youHost")
                   : data.organiser_name
-                    ? t("chat:room.hostedBy", { name: data.organiser_name })
+                    ? t("chat:room.hostedBy", {
+                        name: person(data.organiser_name, data.organiser_deleted),
+                      })
                     : null}
               </p>
             )}

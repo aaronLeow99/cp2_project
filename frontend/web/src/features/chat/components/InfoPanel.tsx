@@ -8,6 +8,7 @@ import { Button } from "../../../components/ui/button";
 import { notify } from "../../../components/ui/toast";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
+import { usePersonName } from "../../../lib/person-name";
 import { formatDateTime } from "../../../lib/time";
 import type { Activity } from "../../activities/api";
 import { useSession } from "../../auth/api";
@@ -34,6 +35,7 @@ export function InfoPanel({
   onLeft: () => void;
 }) {
   const { t, i18n } = useAppTranslation();
+  const person = usePersonName();
   const locale = matchLocale([i18n.language]);
   const account = useSession().data?.id;
   const client = useQueryClient();
@@ -62,7 +64,9 @@ export function InfoPanel({
         <h3 className="line-clamp-2 text-h3">{activity.title}</h3>
         {activity.organiser_name && (
           <p className="text-body text-text-muted">
-            {t("chat:room.hostedBy", { name: activity.organiser_name })}
+            {t("chat:room.hostedBy", {
+              name: person(activity.organiser_name, activity.organiser_deleted),
+            })}
           </p>
         )}
       </div>

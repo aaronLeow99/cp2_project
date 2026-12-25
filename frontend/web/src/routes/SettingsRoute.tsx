@@ -8,6 +8,7 @@ import { AccountInformation } from "../features/settings/components/AccountInfor
 import { AccountSettings } from "../features/settings/components/AccountSettings";
 import { AppearanceSettings } from "../features/settings/components/AppearanceSettings";
 import { ChangePassword } from "../features/settings/components/ChangePassword";
+import { DeleteAccount } from "../features/settings/components/DeleteAccount";
 import { LanguageSettings } from "../features/settings/components/LanguageSettings";
 import { NotificationSettings } from "../features/settings/components/NotificationSettings";
 import { PrivacySettings } from "../features/settings/components/PrivacySettings";
@@ -27,6 +28,7 @@ const SECTIONS: { key: SectionKey; icon: LucideIcon; Component: () => React.JSX.
 const ACCOUNT_PAGES = [
   { key: "information", Component: AccountInformation },
   { key: "password", Component: ChangePassword },
+  { key: "delete", Component: DeleteAccount },
 ];
 
 const BACK =

@@ -442,6 +442,21 @@ describe("ActivityRoute", () => {
     expect(await screen.findByText("Penganjur (nama tidak didedahkan)")).toBeInTheDocument();
   });
 
+  it.each([
+    ["en", "Hosted by Deleted user"],
+    ["zh-CN", "发起人 已注销用户"],
+    ["ms", "Dianjurkan oleh Pengguna dipadam"],
+  ] as const)(
+    "calls a host whose account is deleted that in %s, with no link",
+    async (locale, by) => {
+      initI18n(locale);
+      backend({ body: activity({ organiser_name: "Deleted user", organiser_deleted: true }) });
+      const { container } = renderPage();
+      expect(await screen.findByText(by)).toBeInTheDocument();
+      expect(container.querySelector('a[href^="/u/"]')).toBeNull();
+    },
+  );
+
   it("keeps long Malay and Chinese text in the page", async () => {
     initI18n("ms");
     backend({

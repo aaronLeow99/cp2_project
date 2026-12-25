@@ -53,6 +53,39 @@
     "tooMany": "Too many attempts. Wait 15 minutes and try again.",
     "failed": "Could not change your password. Try again."
   },
+  "delete": {
+    "title": "Delete account",
+    "hint": "Deletes your account for good.",
+    "intro": "Your account is deleted at once, and it cannot be restored.",
+    "goes": {
+      "title": "What is deleted",
+      "profile": "Your name, username, email, password, bio, avatar and banner",
+      "choices": "Your interests, locations, settings and notifications",
+      "places": "Your places in activities that have not started. They go to the waitlist.",
+      "votes": "Your votes in polls that are still open",
+      "lists": "Your private gear lists and your recommendation records",
+      "hosting": "Your drafts, and the payment notes, meeting points and addresses you entered. An address that another activity still uses is deleted after that activity ends."
+    },
+    "stays": {
+      "title": "What stays",
+      "name": "Others see “Deleted user” instead of your name.",
+      "messages": "Your chat messages, and your votes in polls that have ended, until the chat is removed",
+      "activities": "Activities you hosted or joined that have started, ended or been cancelled, with their title and description",
+      "attendance": "Attendance records"
+    },
+    "after": "Nobody else can ever take your username. You can sign up again with the same email, but it will be a new account.",
+    "confirm": {
+      "title": "Delete your account for good?",
+      "body": "You are signed out on every device, and the account cannot be restored.",
+      "keep": "Keep my account",
+      "delete": "Delete for good"
+    },
+    "hosting": {
+      "title": "You host activities that have not ended.",
+      "body": "Open each one to cancel it, or wait until it ends. Then come back here to delete your account."
+    },
+    "failed": "Could not delete your account. Try again."
+  },
   "privacy": {
     "intro": "Choose who can see your profile.",
     "visibility": "Profile visibility",

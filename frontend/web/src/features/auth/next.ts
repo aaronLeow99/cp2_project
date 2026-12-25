@@ -15,3 +15,10 @@ export function safeNext(value: string | null | undefined, fallback = "/"): stri
 export function loginPath(next: string): string {
   return `/login?next=${encodeURIComponent(next)}`;
 }
+
+/** The history state that says why the login is gone: the account was deleted (ADR 0028). */
+export const ACCOUNT_DELETED = { accountDeleted: true } as const;
+
+export function isAccountDeleted(state: unknown): boolean {
+  return (state as Partial<typeof ACCOUNT_DELETED> | null)?.accountDeleted === true;
+}

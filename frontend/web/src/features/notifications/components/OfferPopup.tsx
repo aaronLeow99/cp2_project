@@ -19,31 +19,13 @@ import { useActivity } from "../../activities/api";
 import { useSession } from "../../auth/api";
 import { useUpcomingRsvps, type MyRsvp } from "../../rsvp/api";
 import { privateKey } from "../../auth/session-cache";
+import { readClosedOffers, writeClosedOffers } from "../closed-offers";
 import { AcceptOfferButton } from "./NotificationRow";
 
-const CLOSED = "gatherx.offer-popup.closed";
 const offerTranslations = ["notifications"] as const;
 
 /** An offer is told apart by its RSVP and version: a new offer, even for the same activity, is new. */
 const offerKey = (rsvp: MyRsvp) => `${rsvp.id}:${rsvp.version}`;
-
-/** What this browser tab has closed. It lives in sessionStorage only: the server is not told. */
-function readClosed(): Set<string> {
-  try {
-    const parsed: unknown = JSON.parse(sessionStorage.getItem(CLOSED) ?? "[]");
-    return new Set(Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function writeClosed(closed: Set<string>) {
-  try {
-    sessionStorage.setItem(CLOSED, JSON.stringify([...closed]));
-  } catch {
-    // Storage is blocked: the pop-up may show again on the next page, which is acceptable.
-  }
-}
 
 /**
  * The pop-up for an open waitlist offer (T-W5.02). The shell mounts it only after the first screen
@@ -58,7 +40,7 @@ export function OfferPopup() {
   const account = useSession().data?.id;
   const location = useLocation();
   const rsvps = useUpcomingRsvps(100);
-  const [closed, setClosed] = useState(readClosed);
+  const [closed, setClosed] = useState(readClosedOffers);
 
   useEffect(() => {
     if (!account) return;
@@ -104,7 +86,7 @@ export function OfferPopup() {
   function close() {
     const next = new Set(closed);
     for (const rsvp of offers) next.add(offerKey(rsvp));
-    writeClosed(next);
+    writeClosedOffers(next);
     setClosed(next);
   }
 

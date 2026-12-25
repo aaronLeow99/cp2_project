@@ -53,6 +53,39 @@
     "tooMany": "Terlalu banyak percubaan. Tunggu 15 minit dan cuba lagi.",
     "failed": "Kata laluan gagal ditukar. Cuba lagi."
   },
+  "delete": {
+    "title": "Padam akaun",
+    "hint": "Memadam akaun anda untuk selama-lamanya.",
+    "intro": "Akaun anda dipadam serta-merta dan tidak boleh dipulihkan.",
+    "goes": {
+      "title": "Apa yang dipadam",
+      "profile": "Nama, nama pengguna, e-mel, kata laluan, bio, avatar dan sepanduk anda",
+      "choices": "Minat, lokasi, tetapan dan pemberitahuan anda",
+      "places": "Tempat anda dalam aktiviti yang belum bermula. Tempat itu diberikan kepada senarai menunggu.",
+      "votes": "Undi anda dalam undian yang belum tamat",
+      "lists": "Senarai peralatan peribadi dan rekod cadangan anda",
+      "hosting": "Draf anda, serta nota bayaran, tempat berkumpul dan alamat yang anda masukkan. Alamat yang masih digunakan oleh aktiviti lain dipadam selepas aktiviti itu tamat."
+    },
+    "stays": {
+      "title": "Apa yang kekal",
+      "name": "Orang lain melihat “Pengguna dipadam” dan bukan nama anda.",
+      "messages": "Mesej sembang anda, dan undi anda dalam undian yang telah tamat, sehingga sembang itu dibuang",
+      "activities": "Aktiviti yang anda anjurkan atau sertai yang telah bermula, tamat atau dibatalkan, termasuk tajuk dan penerangannya",
+      "attendance": "Rekod kehadiran"
+    },
+    "after": "Nama pengguna anda tidak akan diberikan kepada sesiapa. Anda boleh mendaftar semula dengan e-mel yang sama, tetapi ia akaun yang baharu.",
+    "confirm": {
+      "title": "Padam akaun anda untuk selama-lamanya?",
+      "body": "Semua peranti anda dilog keluar, dan akaun ini tidak boleh dipulihkan.",
+      "keep": "Kekalkan akaun saya",
+      "delete": "Padam selama-lamanya"
+    },
+    "hosting": {
+      "title": "Aktiviti yang anda anjurkan masih belum tamat.",
+      "body": "Buka setiap satu untuk membatalkannya, atau tunggu sehingga ia tamat. Kemudian kembali ke sini untuk memadam akaun anda."
+    },
+    "failed": "Akaun anda gagal dipadam. Cuba lagi."
+  },
   "privacy": {
     "intro": "Pilih siapa yang boleh melihat profil anda.",
     "visibility": "Keterlihatan profil",

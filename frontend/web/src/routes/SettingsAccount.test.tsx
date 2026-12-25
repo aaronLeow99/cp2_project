@@ -67,15 +67,15 @@ afterEach(() => {
 });
 
 describe("Settings › Account", () => {
-  it("is two rows, each with a line that says what it opens, and no way to delete the account", () => {
+  it("is three rows, each with a line that says what it opens", () => {
     open("/settings/account");
     const section = screen.getByRole("region", { name: "Account" });
     const rows = within(section).getAllByRole("link");
     expect(rows.map((row) => [row.textContent, row.getAttribute("href")])).toEqual([
       ["Account information Your email and username.", "/settings/account/information"],
       ["Change your password Signs out your other devices.", "/settings/account/password"],
+      ["Delete account Deletes your account for good.", "/settings/account/delete"],
     ]);
-    expect(screen.queryByText(/delete/i)).not.toBeInTheDocument();
   });
 
   it("opens a row at its heading and leads back to the rows", async () => {
@@ -91,7 +91,7 @@ describe("Settings › Account", () => {
   });
 
   it("sends an unknown page back to its section", async () => {
-    const { router } = open("/settings/account/delete");
+    const { router } = open("/settings/account/email");
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/account"));
     await router.navigate("/settings/language/password");
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/language"));
