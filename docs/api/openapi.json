@@ -118,6 +118,11 @@
             "title": "Tags",
             "type": "array"
           },
+          "teams_enabled": {
+            "description": "Whether the host forms teams (ADR 0030). Only where the category asks for a level and the activity allows at least 4 players; fixed once the activity has started.",
+            "title": "Teams Enabled",
+            "type": "boolean"
+          },
           "title": {
             "minLength": 1,
             "title": "Title",
@@ -369,6 +374,18 @@
               }
             ],
             "title": "Tags"
+          },
+          "teams_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out, teams turn off by themselves when the edit makes them impossible.",
+            "title": "Teams Enabled"
           },
           "title": {
             "anyOf": [
@@ -627,6 +644,11 @@
             },
             "title": "Tags",
             "type": "array"
+          },
+          "teams_enabled": {
+            "description": "Whether the host forms teams (ADR 0030). Only where the category asks for a level and the activity allows at least 4 players; fixed once the activity has started.",
+            "title": "Teams Enabled",
+            "type": "boolean"
           },
           "title": {
             "minLength": 1,
@@ -1185,6 +1207,39 @@
           "read_only"
         ],
         "title": "ChatSummary",
+        "type": "object"
+      },
+      "ConfirmTeams": {
+        "additionalProperties": false,
+        "description": "Every confirmed person exactly once, by `rsvp_id`; the first list is team 1.",
+        "properties": {
+          "teams": {
+            "items": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "type": "array"
+            },
+            "maxItems": 50,
+            "minItems": 2,
+            "title": "Teams",
+            "type": "array"
+          },
+          "version": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "teams"
+        ],
+        "title": "ConfirmTeams",
         "type": "object"
       },
       "Consent": {
@@ -4024,6 +4079,22 @@
         "title": "ShowUpRate",
         "type": "object"
       },
+      "SuggestTeams": {
+        "additionalProperties": false,
+        "properties": {
+          "team_count": {
+            "maximum": 50.0,
+            "minimum": 2.0,
+            "title": "Team Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team_count"
+        ],
+        "title": "SuggestTeams",
+        "type": "object"
+      },
       "TagLabels": {
         "properties": {
           "en": {
@@ -4070,6 +4141,142 @@
           "labels"
         ],
         "title": "TagView",
+        "type": "object"
+      },
+      "Team": {
+        "properties": {
+          "members": {
+            "description": "Empty when everybody in the team has left since it was confirmed.",
+            "items": {
+              "$ref": "#/components/schemas/TeamPerson"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "team_no": {
+            "description": "1 for the first team. It says nothing about strength.",
+            "title": "Team No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "team_no",
+          "members"
+        ],
+        "title": "Team",
+        "type": "object"
+      },
+      "TeamList": {
+        "properties": {
+          "can_edit": {
+            "description": "Whether the caller can suggest and confirm teams now.",
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "teams": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Team"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until the host has confirmed teams, while teams are turned off and after the activity is cancelled.",
+            "title": "Teams"
+          },
+          "version": {
+            "description": "Send it back when confirming; 0 before the first time.",
+            "title": "Version",
+            "type": "integer"
+          },
+          "without_team": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TeamPerson"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the host: the people with a confirmed seat who are in no confirmed team, so everybody before the first time. Its length is how many still need a team. Null for anyone else, while teams are turned off and after the activity is cancelled.",
+            "title": "Without Team"
+          }
+        },
+        "required": [
+          "version",
+          "confirmed_at",
+          "teams",
+          "without_team",
+          "can_edit"
+        ],
+        "title": "TeamList",
+        "type": "object"
+      },
+      "TeamPerson": {
+        "description": "No level and nothing that says how strong the person is (INV-29, INV-31).",
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_deleted": {
+            "title": "Is Deleted",
+            "type": "boolean"
+          },
+          "is_organiser": {
+            "title": "Is Organiser",
+            "type": "boolean"
+          },
+          "rsvp_id": {
+            "description": "The same id as in the host's roster and attendance list, and as `viewer.rsvp.id` of the activity for the person themselves.",
+            "format": "uuid",
+            "title": "Rsvp Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rsvp_id",
+          "display_name",
+          "is_deleted",
+          "is_organiser"
+        ],
+        "title": "TeamPerson",
+        "type": "object"
+      },
+      "TeamSuggestion": {
+        "description": "Not stored, and seen by the host only. The order of teams and people is random.",
+        "properties": {
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/Team"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams"
+        ],
+        "title": "TeamSuggestion",
         "type": "object"
       },
       "Theme": {
@@ -8492,6 +8699,311 @@
         "summary": "Remove Rsvp",
         "tags": [
           "rsvp"
+        ]
+      }
+    },
+    "/api/v1/activities/{activity_id}/teams": {
+      "get": {
+        "description": "The confirmed teams, for the host and everyone with a confirmed seat or an open offer.",
+        "operationId": "get_teams_api_v1_activities__activity_id__teams_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "activity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Activity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Teams",
+        "tags": [
+          "teams"
+        ]
+      },
+      "put": {
+        "description": "Save the host's teams. Members see them from now on, and the chat gets one notice.",
+        "operationId": "confirm_teams_api_v1_activities__activity_id__teams_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "activity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Activity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmTeams"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Teams",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/v1/activities/{activity_id}/teams/suggestion": {
+      "post": {
+        "description": "New teams for the host to look at and change. Nothing is saved and nobody is told.",
+        "operationId": "suggest_teams_api_v1_activities__activity_id__teams_suggestion_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "activity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Activity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestTeams"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamSuggestion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Suggest Teams",
+        "tags": [
+          "teams"
         ]
       }
     },

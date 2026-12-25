@@ -141,6 +141,8 @@ class Activity(Base):
     currency: Mapped[str] = mapped_column(CHAR(3), server_default="MYR")
     # The host's level for the activity (ADR 0026 decision 4); never null.
     level: Mapped[str] = mapped_column(String(16), server_default="all_levels")
+    # The host's switch for teams (ADR 0030); the teams themselves belong to grouping.
+    teams_enabled: Mapped[bool] = mapped_column(Boolean, server_default="false")
     status: Mapped[str] = mapped_column(String(16), server_default="draft")
     version: Mapped[int] = mapped_column(server_default="1")
     # Bumped only when time_range or venue changes; keys reminder and finalisation tasks.

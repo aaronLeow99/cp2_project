@@ -26,6 +26,7 @@ from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.router import router as attendance_router
 from gatherx.modules.gear import service as gear_service
 from gatherx.modules.gear.router import router as gear_router
+from gatherx.modules.grouping.router import router as grouping_router
 from gatherx.modules.media.router import router as media_write_router
 from gatherx.modules.notifications.router import router as notifications_router
 from gatherx.modules.prediction.router import router as prediction_router
@@ -117,6 +118,7 @@ app.include_router(attendance_router)
 app.include_router(prediction_router)
 app.include_router(chat_router)
 app.include_router(gear_router)
+app.include_router(grouping_router)
 app.include_router(notifications_router)
 app.include_router(recommend_router)
 app.include_router(share_router)
