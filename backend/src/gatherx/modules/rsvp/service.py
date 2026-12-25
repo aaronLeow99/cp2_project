@@ -1018,10 +1018,6 @@ def gear_seats(session: Session, activity_id: UUID, now: datetime) -> dict[UUID,
     return repository.gear_seats(session, activity_id, now)
 
 
-def has_activity_seat(session: Session, activity_id: UUID, user_id: UUID) -> bool:
-    return bool(seated_in(session, user_id, [activity_id]))
-
-
 @dataclass(frozen=True)
 class AttendanceBooking:
     id: UUID

@@ -577,7 +577,7 @@ export interface paths {
         put?: never;
         /**
          * Reset Password
-         * @description Use a reset link once. Every session of the account is revoked.
+         * @description Use a reset link once. Every session and push device of the account is revoked.
          *
          *     422 when the link is invalid, expired or already used.
          */

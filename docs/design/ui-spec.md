@@ -707,7 +707,7 @@ Sidebar and rail (web):
 
 Android specifics:
 
-- Splash about 0.5 s with the monochrome icon, then sign-in, or Home if signed in. Never extend the splash on purpose.
+- Splash about 1 s with the monochrome icon and the GatherX wordmark, then sign-in, or Home if signed in (owner, 2026-12-25; built in #111). Never extend the splash beyond that on purpose.
 - The status bar is hidden only on sign-in, sign-up and password reset. Its icons switch per screen: dark over light content, light over a photo or a dark screen.
 - Home: wordmark, browse region and avatar; then For You and the category sections, as on the web (11). Pinned categories are Explore's tabs, not Home tabs (built in #110).
 - Bottom bar: 64 dp high, icon 24 dp, 4 dp between icon and label. The Notifications item is labelled "Alerts" (section 2).
