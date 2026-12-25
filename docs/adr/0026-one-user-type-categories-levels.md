@@ -1,6 +1,8 @@
 # ADR 0026: One user type, 12 broad categories, activity and RSVP levels, no badges
 
-- Status: Accepted 2026-12-22 (owner, D-30). Supersedes in part ADR 0010 and ADR 0011.
+- Status: Accepted 2026-12-22 (owner, D-30). Supersedes in part ADR 0010 and ADR 0011. Superseded in
+  part by ADR 0030 (2026-12-25): decision 6 on match results and online ratings, and INV-09 in
+  decision 9.
 - Changes: `system_design.md` 3.20 -> 3.21 (applied in place), `PLAN.md`, `web-roadmap.md`,
   `web_architecture.md`, `docs/plans/a1.md`, `docs/design/ui-spec.md` 2.0, `README.md`.
 
