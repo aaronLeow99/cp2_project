@@ -9,6 +9,7 @@ test.use({ timezoneId: "UTC" });
 const initialAvatar = "/media/avatar/00000000-0000-4000-8000-000000000042.webp";
 const updatedAvatar = "/media/avatar/00000000-0000-4000-8000-000000000043.webp";
 const banner = "/media/banner/00000000-0000-4000-8000-000000000044.webp";
+const updatedBanner = "/media/banner/00000000-0000-4000-8000-000000000045.webp";
 const now = new Date("2026-12-20T16:15:00Z");
 const names = {
   "zh-CN": {
@@ -18,9 +19,15 @@ const names = {
     attendanceRate: "出勤率",
     insufficient: "记录不足",
     edit: "编辑资料",
+    banner: "横幅",
+    avatar: "头像",
     name: "昵称",
+    bio: "简介",
+    preview: "预览",
     saveDetails: "保存资料",
     detailsSaved: "资料已保存。",
+    chooseBanner: "选择横幅",
+    uploadBanner: "上传横幅",
     choose: "选择头像",
     zoom: "缩放",
     crop: "用方向键裁剪头像",
@@ -44,9 +51,15 @@ const names = {
     attendanceRate: "Kadar kehadiran",
     insufficient: "Rekod tidak mencukupi",
     edit: "Edit profil",
+    banner: "Sepanduk",
+    avatar: "Avatar",
     name: "Nama paparan",
+    bio: "Bio",
+    preview: "Pratonton",
     saveDetails: "Simpan butiran",
     detailsSaved: "Butiran profil disimpan.",
+    chooseBanner: "Pilih sepanduk",
+    uploadBanner: "Muat naik sepanduk",
     choose: "Pilih avatar",
     zoom: "Zum",
     crop: "Pangkas avatar dengan kekunci anak panah",
@@ -105,6 +118,7 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
   let viewer: Viewer = "self";
   let visibility: Visibility = "everyone";
   let avatar = initialAvatar;
+  let currentBanner: string | null = banner;
   let hasAttendanceRate = true;
   let uploads = 0;
   let displayName = "Amira Tan";
@@ -187,6 +201,16 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
           visibility = patch.profile_visibility;
         }
         return reply({ locale, theme, profile_visibility: visibility, email_notifications: true });
+      case "users/me/banner":
+        expect(request.headers()["x-csrf-token"]).toBe("e2e");
+        if (request.method() === "DELETE") {
+          currentBanner = null;
+          return route.fulfill({ status: 204 });
+        }
+        expect(request.headers()["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
+        expect(request.postDataBuffer()?.includes("WEBP")).toBe(true);
+        currentBanner = updatedBanner;
+        return reply({ url: currentBanner });
       case "users/me/avatar":
         expect(request.headers()["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
         expect(request.headers()["x-csrf-token"]).toBe("e2e");
@@ -285,7 +309,7 @@ async function setupProfile(page: Page, locale: Locale, theme: string) {
           display_name: displayName,
           bio,
           avatar_url: avatar,
-          banner_url: banner,
+          banner_url: currentBanner,
           home_area_name: "Petaling Jaya",
           member_since: "2026-02-15T00:00:00Z",
           relation: viewer,
@@ -373,7 +397,32 @@ for (const locale of ["zh-CN", "ms"] as const) {
       const dialog = page.getByRole("dialog", { name: copy.edit });
       await expect(dialog).toBeVisible();
       expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe("hidden");
-      await dialog.getByLabel(copy.name).fill("Amira T.");
+
+      // D-39 order: banner, avatar, display name, bio, then live preview.
+      const bannerGroup = dialog.getByRole("group", { name: copy.banner });
+      const avatarGroup = dialog.getByRole("group", { name: copy.avatar });
+      const nameField = dialog.getByLabel(copy.name);
+      const bioField = dialog.getByLabel(copy.bio);
+      const previewRegion = dialog.getByRole("region", { name: copy.preview });
+      const positions = await Promise.all(
+        [bannerGroup, avatarGroup, nameField, bioField, previewRegion].map(
+          async (item) => (await item.boundingBox())!.y,
+        ),
+      );
+      expect(positions).toEqual([...positions].sort((a, b) => a - b));
+
+      // Upload a banner and verify the live preview shows it.
+      const bannerChooser = page.waitForEvent("filechooser");
+      await dialog.getByRole("button", { name: copy.chooseBanner }).click();
+      await (
+        await bannerChooser
+      ).setFiles({ name: "cover.webp", mimeType: "image/webp", buffer: backend.photo });
+      await expect(previewRegion.locator('img[src^="blob:"]')).toBeVisible();
+      await dialog.getByRole("button", { name: copy.uploadBanner }).click();
+      await expect(previewRegion.locator(`img[src="${updatedBanner}"]`)).toBeVisible();
+
+      await nameField.fill("Amira T.");
+      await expect(previewRegion.getByText("Amira T.", { exact: true })).toBeVisible();
       await dialog.getByRole("button", { name: copy.saveDetails }).click();
       await expect(dialog.getByText(copy.detailsSaved)).toBeVisible();
       const chooser = page.waitForEvent("filechooser");
@@ -425,8 +474,9 @@ for (const locale of ["zh-CN", "ms"] as const) {
       await expect(dialog.getByRole("alert")).toHaveText(copy.unsupported);
       await expect(dialog.getByLabel(copy.name)).toHaveValue("Amira T.");
       await dialog.getByRole("button", { name: copy.upload }).click();
-      await expect(dialog.getByText(copy.saved)).toBeVisible();
-      await expect(dialog.locator(`img[src="${updatedAvatar}"]`)).toBeVisible();
+      await expect(avatarGroup.getByText(copy.saved)).toBeVisible();
+      await expect(avatarGroup.locator(`img[src="${updatedAvatar}"]`)).toBeVisible();
+      await expect(previewRegion.locator(`img[src="${updatedAvatar}"]`)).toBeVisible();
       await expectNoCspViolations(page);
       await dialog.press("Escape");
       await expect(dialog).toHaveCount(0);

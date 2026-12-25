@@ -28,6 +28,7 @@ from gatherx.modules.gear.router import router as gear_router
 from gatherx.modules.media.router import router as media_write_router
 from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.notifications.router import router as notifications_router
+from gatherx.modules.prediction.router import router as prediction_router
 from gatherx.modules.profiles.router import media_router
 from gatherx.modules.profiles.router import router as profiles_router
 from gatherx.modules.recommend import service as recommend_service
@@ -121,6 +122,7 @@ app.include_router(me_router)
 app.include_router(activities_router)
 app.include_router(rsvp_router)
 app.include_router(attendance_router)
+app.include_router(prediction_router)
 app.include_router(chat_router)
 app.include_router(gear_router)
 app.include_router(notifications_router)

@@ -1,6 +1,6 @@
 {
   "title": "Set up your profile",
-  "intro": "Pick a username, your home area and the activities you play, so we can show you games nearby.",
+  "intro": "Pick a username and the activities you play, so we can show you games for your interests.",
   "username": {
     "label": "Username",
     "note": "3 to 20 lowercase letters, digits or underscores. People see it on your profile."

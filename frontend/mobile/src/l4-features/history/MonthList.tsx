@@ -1,4 +1,3 @@
-import { calendarDayFormatter } from "@gatherx/i18n/time";
 import type { UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -6,6 +5,7 @@ import { View } from "react-native";
 import { useTheme } from "../../l0-foundations";
 import { AppText, Button, PressableScale, Skeleton } from "../../l1-controls";
 import { EmptyState, ErrorState, Notice } from "../../l2-compositions";
+import { calendarDayFormatter } from "../../lib/calendar-day";
 import { useAppTranslation, useLocale } from "../../lib/i18n";
 import { ListPanel } from "../manage/ListPanel";
 import { byMonth } from "./months";

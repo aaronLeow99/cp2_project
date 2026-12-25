@@ -14,10 +14,6 @@ import { server } from "../test/server";
 import { SettingsRoute } from "./SettingsRoute";
 
 const CSRF = "test-csrf-token";
-const KL = "fixture-kl";
-const CHERAS = "fixture-cheras";
-const SELANGOR = "fixture-selangor";
-const PJ = "fixture-pj";
 const profile = {
   id: "fixture-viewer",
   email: "ada@example.com",
@@ -25,31 +21,21 @@ const profile = {
   username: "ada",
   display_name: "Ada",
   bio: null,
-  home_area_id: PJ,
+  home_area_id: null,
   interests: [],
   home_point: null,
   consents: [],
 };
-const regions = [
-  { id: KL, parent_id: null, level: "state", code: "kl", name: "Kuala Lumpur", sort_order: 0 },
-  { id: SELANGOR, parent_id: null, level: "state", code: "sgr", name: "Selangor", sort_order: 1 },
-  { id: CHERAS, parent_id: KL, level: "area", code: "cheras", name: "Cheras", sort_order: 0 },
-  { id: PJ, parent_id: SELANGOR, level: "area", code: "pj", name: "Petaling Jaya", sort_order: 0 },
-];
 
 type Saved = { locale: string | null; theme: string; email_notifications?: boolean };
 
 function backend({
   settings = { locale: null, theme: "system" } as Saved,
   failSettings = false,
-  failArea = false,
 } = {}) {
-  const calls = { settings: [] as unknown[], profile: [] as unknown[], recommendations: 0 };
+  const calls = { settings: [] as unknown[] };
   let current = settings;
-  let me = profile;
   server.use(
-    http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
-    http.get("*/api/v1/users/ada", () => HttpResponse.json({ avatar_url: null, banner_url: null })),
     http.get("*/api/v1/users/me/settings", () => HttpResponse.json(current)),
     http.patch("*/api/v1/users/me/settings", async ({ request }) => {
       const body = (await request.json()) as Partial<Saved>;
@@ -61,18 +47,6 @@ function backend({
       // A first write without a locale stores the column default (en), as the API does.
       current = { ...current, ...body, locale: body.locale ?? current.locale ?? "en" };
       return HttpResponse.json(current);
-    }),
-    http.patch("*/api/v1/users/me", async ({ request }) => {
-      const body = (await request.json()) as { home_area_id: string };
-      calls.profile.push(body);
-      if (failArea)
-        return HttpResponse.json({ error: { code: "X", message: "x" } }, { status: 503 });
-      me = { ...me, home_area_id: body.home_area_id };
-      return HttpResponse.json(me);
-    }),
-    http.get("*/api/v1/recommendations", () => {
-      calls.recommendations += 1;
-      return HttpResponse.json({ recommendation_id: null, items: [] });
     }),
   );
   return calls;
@@ -124,52 +98,38 @@ describe("SettingsRoute", () => {
     initI18n("en");
   });
 
-  it("previews a selected avatar and removes the saved image with CSRF", async () => {
+  it("shows account information and a link to edit profile, with no region or image controls", async () => {
     backend();
-    const uploaded = "/media/avatar/fixture.webp";
-    let avatar: string | null = uploaded;
-    server.use(
-      http.get("*/api/v1/users/ada", () => HttpResponse.json({ avatar_url: avatar })),
-      http.delete("*/api/v1/users/me/avatar", ({ request }) => {
-        if (request.headers.get("X-CSRF-Token") !== CSRF)
-          return new HttpResponse(null, { status: 403 });
-        avatar = null;
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-    const user = userEvent.setup();
     renderPage("/settings/account");
-    const input = await screen.findByLabelText("Avatar");
-    expect(screen.getByRole("img", { name: "Avatar" })).toHaveAttribute("src", uploaded);
-    await user.upload(input, new File(["photo"], "personal-name.png", { type: "image/png" }));
-    expect(screen.getByRole("img", { name: "Avatar" }).getAttribute("src")).toMatch(/^blob:/);
-    await user.click(screen.getByRole("button", { name: "Remove avatar" }));
-    expect(await screen.findByText("Image removed.")).toBeVisible();
-    expect(screen.queryByRole("img", { name: "Avatar" })).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 3, name: "Account information" }),
+    ).toBeVisible();
+    expect(screen.getByText("Ada")).toBeVisible();
+    expect(screen.getByText("@ada")).toBeVisible();
+    expect(screen.getByText("ada@example.com")).toBeVisible();
+    expect(screen.getByText("Verified")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Edit profile" })).toHaveAttribute(
+      "href",
+      "/u/ada?edit=1",
+    );
+    expect(screen.queryByRole("button", { name: /Home area/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Avatar")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Banner")).not.toBeInTheDocument();
   });
 
-  it("blocks an oversized selection while preserving the saved image", async () => {
-    backend();
-    const uploaded = "/media/banner/fixture.webp";
-    let requests = 0;
-    server.use(
-      http.get("*/api/v1/users/ada", () => HttpResponse.json({ banner_url: uploaded })),
-      http.post("*/api/v1/users/me/banner", () => {
-        requests++;
-        return new HttpResponse(null, { status: 415 });
-      }),
-    );
-    const user = userEvent.setup();
+  it("shows account information in Chinese and Malay", async () => {
+    backend({ settings: { locale: "zh-CN", theme: "system" } });
+    initI18n("zh-CN");
+    const chinese = renderPage("/settings/account");
+    expect(await screen.findByRole("heading", { level: 3, name: "账号信息" })).toBeVisible();
+    expect(screen.getByText("已验证")).toBeVisible();
+    chinese.unmount();
+
+    backend({ settings: { locale: "ms", theme: "system" } });
+    initI18n("ms");
     renderPage("/settings/account");
-    const input = await screen.findByLabelText("Banner");
-    await user.upload(
-      input,
-      new File([new ArrayBuffer(2 * 1024 * 1024 + 1)], "large.png", { type: "image/png" }),
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent("exceeds the file size or pixel limit");
-    expect(screen.getByRole("button", { name: "Upload banner" })).toBeDisabled();
-    expect(screen.getByRole("img", { name: "Banner" })).toHaveAttribute("src", uploaded);
-    expect(requests).toBe(0);
+    expect(await screen.findByRole("heading", { level: 3, name: "Maklumat akaun" })).toBeVisible();
+    expect(screen.getByText("Disahkan")).toBeVisible();
   });
 
   it("lists the sections on phone, with no section open", async () => {
@@ -343,61 +303,5 @@ describe("SettingsRoute", () => {
     initI18n("ms");
     renderPage("/settings/notifications");
     expect(await screen.findByRole("switch", { name: "E-mel pilihan" })).toBeChecked();
-  });
-
-  it("saves the home area only after the picker confirms it, areas only", async () => {
-    const calls = backend();
-    const user = userEvent.setup();
-    renderPage("/settings/account");
-    expect(await screen.findByText("Selangor · Petaling Jaya")).toBeVisible();
-    const change = await screen.findByRole("button", { name: "Change Home area" });
-    await waitFor(() => expect(change).toBeEnabled());
-    await user.click(change);
-    const picker = await screen.findByRole("dialog", { name: "Choose your home area" });
-    // Opens on the home area's state; no "All areas" or "All of <state>".
-    expect(within(picker).getByRole("button", { name: "Petaling Jaya" })).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
-    expect(within(picker).queryByRole("button", { name: /^All / })).not.toBeInTheDocument();
-    const save = within(picker).getByRole("button", { name: "Save home area" });
-    expect(save).toBeDisabled();
-    await user.click(within(picker).getByRole("button", { name: "Back to states" }));
-    expect(within(picker).queryByRole("button", { name: "All areas" })).not.toBeInTheDocument();
-    await user.click(within(picker).getByRole("button", { name: "Kuala Lumpur" }));
-    await user.click(within(picker).getByRole("button", { name: "Cheras" }));
-    // Choosing is not saving.
-    expect(calls.profile).toEqual([]);
-    await user.click(within(picker).getByRole("button", { name: "Save home area" }));
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Choose your home area" }),
-      ).not.toBeInTheDocument(),
-    );
-    expect(calls.profile).toEqual([{ home_area_id: CHERAS }]);
-    expect(screen.getByText("Kuala Lumpur · Cheras")).toBeVisible();
-    expect(screen.getByText("Home area saved.")).toHaveAttribute("role", "status");
-    expect(screen.getByRole("button", { name: "Change Home area" })).toHaveFocus();
-  });
-
-  it("keeps the picker open with the error when the home area cannot be saved", async () => {
-    const calls = backend({ failArea: true });
-    const user = userEvent.setup();
-    renderPage("/settings/account");
-    const change = await screen.findByRole("button", { name: "Change Home area" });
-    await waitFor(() => expect(change).toBeEnabled());
-    await user.click(change);
-    const picker = await screen.findByRole("dialog", { name: "Choose your home area" });
-    await user.click(within(picker).getByRole("button", { name: "Back to states" }));
-    await user.click(within(picker).getByRole("button", { name: "Kuala Lumpur" }));
-    await user.click(within(picker).getByRole("button", { name: "Cheras" }));
-    await user.click(within(picker).getByRole("button", { name: "Save home area" }));
-    expect(await within(picker).findByRole("alert")).toHaveTextContent(
-      "Could not save your home area. Try again.",
-    );
-    expect(calls.profile).toHaveLength(1);
-    // Closing without saving keeps the saved area.
-    await user.keyboard("{Escape}");
-    expect(screen.getByText("Selangor · Petaling Jaya")).toBeVisible();
   });
 });

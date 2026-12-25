@@ -56,4 +56,6 @@ test("the first save keeps the language on screen; later ones send only the chan
   assert.deepEqual(withLocale({ email_notifications: false }, saved, "ms"), { locale: "ms", email_notifications: false });
   assert.deepEqual(withLocale({ email_notifications: false }, { ...saved, locale: "en" }, "ms"), { email_notifications: false });
   assert.deepEqual(withLocale({ locale: "zh-CN" }, saved, "ms"), { locale: "zh-CN" });
+  // All of Malaysia is null, and it is sent (ADR 0027).
+  assert.deepEqual(withLocale({ browse_region_id: null }, { ...saved, locale: "en" }, "ms"), { browse_region_id: null });
 });

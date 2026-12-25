@@ -57,6 +57,20 @@ def current_labels(session: Session, booking_ids: set[UUID]) -> dict[UUID, Curre
     }
 
 
+def confirmed_outcomes(
+    session: Session, bookings: Select[tuple[UUID, UUID]]
+) -> dict[UUID, tuple[int, int]]:
+    """(attended, no-shows) for each person with a confirmed outcome among these bookings.
+
+    `bookings` selects (booking, person). Only the current label counts, and only when a check-in
+    or the host set it: `unknown` is not a no-show (INV-11).
+    """
+    return {
+        user_id: (attended, no_shows)
+        for user_id, attended, no_shows in repository.confirmed_outcomes(session, bookings)
+    }
+
+
 def can_cancel_after_start(
     session: Session, activity: activities.RsvpActivity, now: datetime
 ) -> bool:

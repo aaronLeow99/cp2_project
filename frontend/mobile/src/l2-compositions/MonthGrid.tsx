@@ -1,4 +1,3 @@
-import { calendarDayFormatter } from "@gatherx/i18n/time";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { createElement, type ReactNode } from "react";
@@ -6,6 +5,7 @@ import { Pressable, View } from "react-native";
 
 import { useTheme } from "../l0-foundations";
 import { AppText, IconButton } from "../l1-controls";
+import { calendarDayFormatter } from "../lib/calendar-day";
 import { useAppTranslation, useLocale } from "../lib/i18n";
 import { addMonths, monthOf, monthWeeks } from "../lib/month-grid";
 

@@ -36,7 +36,7 @@ test("the list sends the filters, the page size and the cursor with the Bearer t
   const page = { items: [], next_cursor: "next" };
   await withFetch([[200, page]], async (seen) => {
     const result = await api().list(
-      { category_id: "c1", area_id: "a1", price: "free", from_at: "2026-12-18T16:00:00.000Z", until_at: "2026-12-20T16:00:00.000Z" },
+      { browse: true, category_id: "c1", price: "free", from_at: "2026-12-18T16:00:00.000Z", until_at: "2026-12-20T16:00:00.000Z" },
       20,
       "cursor-1",
     );
@@ -46,8 +46,8 @@ test("the list sends the filters, the page size and the cursor with the Bearer t
         "GET",
         "/api/v1/activities",
         {
+          browse: "true",
           category_id: "c1",
-          area_id: "a1",
           price: "free",
           from_at: "2026-12-18T16:00:00.000Z",
           until_at: "2026-12-20T16:00:00.000Z",
@@ -85,9 +85,23 @@ test("category prefs, saving pins and recommendations use the web's endpoints", 
         ["PUT", "/api/v1/users/me/categories"],
         ["GET", "/api/v1/recommendations"],
       ]);
+      // From the interests in the saved browse region, not near the home area (ADR 0027).
+      assert.deepEqual(seen[2].query, { browse: "true" });
       assert.deepEqual(JSON.parse(seen[1].body), { interests: [], pins: ["c1"] });
     },
   );
+});
+
+test("Home's sections come from one request in the saved region", async () => {
+  const sections = [{ category_id: "c1", items: [{ id: "a1" }] }];
+  await withFetch([[200, { sections }], [403, { error: { code: "X", message: "x" } }], [500, { error: { code: "X", message: "x" } }]], async (seen) => {
+    assert.deepEqual(await api().homeSections(6), sections);
+    assert.deepEqual(seen.map(({ method, path, query, authorization }) => [method, path, query, authorization]), [
+      ["GET", "/api/v1/activities/home-sections", { per_category: "6" }, "Bearer access-token"],
+    ]);
+    await assert.rejects(api().homeSections(6), { key: "errors:home.browseDenied" });
+    await assert.rejects(api().homeSections(6), { key: "errors:home.listFailed" });
+  });
 });
 
 test("a failed pins save and failed recommendations use the web's error keys", async () => {

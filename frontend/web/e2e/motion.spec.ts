@@ -307,6 +307,7 @@ test("a pending button keeps its label and width, and a confirmed place shows on
   await page.goto("/a/Game1abcde");
   const button = page.getByRole("button", { name: "Join activity" });
   await waitForFiniteAnimations(page);
+  await button.scrollIntoViewIfNeeded();
   const before = (await button.boundingBox())!;
   await button.click();
   await expect(button).toHaveAttribute("aria-busy", "true");

@@ -16,5 +16,14 @@
   "unreadNotifications": "{{count}} belum dibaca",
   "hosted": "Aktiviti anjuran saya",
   "activity": "Aktiviti",
-  "home": "Utama"
+  "home": "Utama",
+  "region": {
+    "label": "Kawasan semakan",
+    "trigger": "Kawasan semakan: {{region}}",
+    "title": "Kawasan semakan",
+    "malaysia": "Malaysia",
+    "allMalaysia": "Seluruh Malaysia",
+    "wholeState": "Seluruh {{name}}",
+    "back": "Kembali ke senarai negeri"
+  }
 }

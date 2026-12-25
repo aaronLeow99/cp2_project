@@ -11,9 +11,14 @@ import { profileKeys, profileViews } from "../profile/keys";
 import { recommendKeys } from "../recommend/api";
 
 export type Settings = Schemas["Settings"];
-/** The API refuses null for a field it is sent: send only the fields that change. */
+/**
+ * Send only the fields that change. Only `browse_region_id` accepts null (all of Malaysia,
+ * ADR 0027); the API refuses null for the other fields.
+ */
 type SettingsPatch = {
-  [K in keyof Schemas["SettingsPatch"]]?: NonNullable<Schemas["SettingsPatch"][K]>;
+  [K in keyof Schemas["SettingsPatch"]]?: K extends "browse_region_id"
+    ? Schemas["SettingsPatch"][K]
+    : NonNullable<Schemas["SettingsPatch"][K]>;
 };
 
 export const settingsKeys = { mine: ["settings"] as const };
@@ -114,43 +119,18 @@ export function useSaveSettings() {
       client.setQueryData(settingsKey, saved);
       if (patch.profile_visibility)
         void client.invalidateQueries({ queryKey: profileViews(account) });
+      if (Object.hasOwn(patch, "browse_region_id")) {
+        void client.invalidateQueries({ queryKey: privateKey(account, ...recommendKeys.list) });
+        void client.invalidateQueries({ queryKey: privateKey(account, "activities") });
+      }
     },
   });
-  const save = (patch: SettingsPatch) => {
+  const save = (patch: SettingsPatch, options?: { onSuccess?: () => void }) => {
     const current = client.getQueryData<Settings>(settingsKey);
     const first = !current?.locale && !patch.locale;
-    mutation.mutate(first ? { locale: matchLocale([i18n.language]), ...patch } : patch);
+    mutation.mutate(first ? { locale: matchLocale([i18n.language]), ...patch } : patch, options);
   };
   return { ...mutation, save };
-}
-
-/** Changes the home area (an area, not a state); `INVALID_HOME_AREA` otherwise. */
-export function saveHomeArea(areaId: string): Promise<Profile> {
-  return browserMutation(async (headers) => {
-    const { data } = await api.PATCH("/api/v1/users/me", {
-      body: { home_area_id: areaId },
-      headers,
-    });
-    if (!data) throw new AppError("errors:settings.homeAreaFailed");
-    return data;
-  });
-}
-
-/**
- * Saves the home area after the picker confirms it. For You, Explore and Search read the home
- * area from the session, so their lists follow; recommendations are fetched again (the API makes a
- * new snapshot for the new area).
- */
-export function useSaveHomeArea() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: saveHomeArea,
-    onSuccess: async (profile) => {
-      if (client.getQueryData<Profile>(sessionKeys.session)?.id !== profile.id) return;
-      client.setQueryData(sessionKeys.session, profile);
-      await client.invalidateQueries({ queryKey: privateKey(profile.id, ...recommendKeys.list) });
-    },
-  });
 }
 
 export type ProfileImage = "avatar" | "banner";
@@ -159,32 +139,9 @@ const imagePaths = {
   banner: "/api/v1/users/me/banner",
 } as const;
 
-function profileImagesKey(account: string | undefined) {
-  return privateKey(account, "profile-images");
-}
-
-export function useProfileImages() {
-  const session = useSession().data;
-  const username = session?.username;
-  return useQuery({
-    queryKey: profileImagesKey(session?.id),
-    enabled: Boolean(username),
-    queryFn: async ({ signal }) => {
-      if (!username) throw new AppError("settings:images.loadFailed");
-      const { data } = await api.GET("/api/v1/users/{username}", {
-        params: { path: { username } },
-        signal,
-      });
-      if (!data) throw new AppError("settings:images.loadFailed");
-      return { avatar: data.avatar_url ?? null, banner: data.banner_url ?? null };
-    },
-  });
-}
-
 export function useChangeProfileImage(kind: ProfileImage) {
   const account = useSession().data?.id;
   const client = useQueryClient();
-  const queryKey = profileImagesKey(account);
   return useMutation({
     mutationFn: (file: Blob | null) =>
       browserMutation(async (headers) => {
@@ -210,11 +167,7 @@ export function useChangeProfileImage(kind: ProfileImage) {
         return data.url;
       }),
     onSuccess: async (url) => {
-      await client.cancelQueries({ queryKey });
       if (!isCurrentAccount(client, account)) return;
-      client.setQueryData<Record<ProfileImage, string | null>>(queryKey, (images) =>
-        images ? { ...images, [kind]: url } : undefined,
-      );
       const username = client.getQueryData<Profile>(sessionKeys.session)?.username;
       if (username) {
         const key = profileKeys(account, username).header;
@@ -225,7 +178,6 @@ export function useChangeProfileImage(kind: ProfileImage) {
           );
         }
       }
-      void client.invalidateQueries({ queryKey });
     },
   });
 }

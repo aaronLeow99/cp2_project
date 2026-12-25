@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { errorKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
+import { breakable } from "../../lib/breakable";
 import { AppText, Button, Card } from "../../l1-controls";
 import { Notice } from "../../l2-compositions";
 import { authApi } from "./mobile";
@@ -19,8 +20,8 @@ export function VerifyEmailBanner() {
 
   return (
     <Card>
-      <AppText accessibilityRole="summary">{t("auth:banner.text", { email })}</AppText>
-      {resend.isSuccess && <Notice message={t("auth:banner.sent", { email })} />}
+      <AppText accessibilityRole="summary">{t("auth:banner.text", { email: breakable(email) })}</AppText>
+      {resend.isSuccess && <Notice message={t("auth:banner.sent", { email: breakable(email) })} />}
       {resend.isError && <Notice tone="error" message={t(errorKey(resend.error, "errors:auth.requestFailed"))} />}
       <Button
         label={t(resend.isPending ? "common:pleaseWait" : "auth:verify.resend")}

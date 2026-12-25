@@ -1,38 +1,38 @@
-// First sign-in setup (the web's /onboarding): username, home area (state, then area) and 1 to 5
-// activities (no level: it is given per activity). Saving sets the username, which ends onboarding; the signed-in
+// First sign-in setup (the web's /onboarding): username and 1 to 5 activities (no level: it is given per
+// activity; no region: Home and Explore start with all of Malaysia, ADR 0027). Saving sets the username, which ends onboarding; the signed-in
 // gate then opens the tabs.
 import { isCategoryCode } from "@gatherx/i18n/metadata";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { View } from "react-native";
-import { Controller, useController, useForm, useWatch } from "react-hook-form";
+import { useRef } from "react";
+import { type ScrollView, View } from "react-native";
+import { useController, useForm } from "react-hook-form";
 
 import { clearSignedInState } from "../../l4-features/auth/clear-signed-in";
 import { mobileSession } from "../../l4-features/auth/session";
-import { onboardingApi, useCategories, useRegions } from "../../l4-features/onboarding/mobile";
+import { onboardingApi, useCategories } from "../../l4-features/onboarding/mobile";
+import { setupSchema } from "../../l4-features/onboarding/schema";
 import { AppError, errorKey, type TranslationKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
 import { meKey } from "../../lib/query";
-import { MAX_INTERESTS, onboardingSchema, type OnboardingValues } from "../../lib/schemas";
+import { MAX_INTERESTS } from "../../lib/schemas";
 import { useTheme } from "../../l0-foundations";
-import { AppText, Button, Loading, Row } from "../../l1-controls";
-import { CheckRow, FormTextField, Notice, Screen, Select } from "../../l2-compositions";
-
-
-const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
+import { AppText, Button, Loading } from "../../l1-controls";
+import { CheckRow, FormTextField, Notice, Screen } from "../../l2-compositions";
 
 export default function OnboardingScreen() {
   const { t } = useAppTranslation();
   const client = useQueryClient();
   const { space } = useTheme();
-  const regions = useRegions();
   const categories = useCategories();
-  const { control, handleSubmit, setValue, setError, formState: { errors } } = useForm<OnboardingValues>({
-    resolver: zodResolver(onboardingSchema),
-    defaultValues: { username: "", state_id: "", home_area_id: "", interests: [] },
+  const { control, handleSubmit, setError, formState: { errors } } = useForm({
+    resolver: zodResolver(setupSchema),
+    defaultValues: { username: "", interests: [] },
   });
   const { field: interests } = useController({ control, name: "interests" });
-  const stateId = useWatch({ control, name: "state_id" });
+  // Continue is at the end of a long page, and the username is at its top: an error there would not be seen.
+  const page = useRef<ScrollView>(null);
+  const showTop = () => page.current?.scrollTo({ y: 0 });
 
   const save = useMutation({
     mutationFn: onboardingApi.save,
@@ -41,6 +41,7 @@ export default function OnboardingScreen() {
     onError: (cause) => {
       if (cause instanceof AppError && cause.key === "errors:onboarding.usernameTaken") {
         setError("username", { message: cause.key });
+        showTop();
       }
     },
   });
@@ -49,10 +50,6 @@ export default function OnboardingScreen() {
     onSettled: () => clearSignedInState(client),
   });
 
-  const states = (regions.data ?? []).filter((region) => region.level === "state").sort(byOrder);
-  const areas = (regions.data ?? [])
-    .filter((region) => region.level === "area" && region.parent_id === stateId)
-    .sort(byOrder);
   const chosen = interests.value;
   const full = chosen.length >= MAX_INTERESTS;
   const listError = errors.interests?.message ?? errors.interests?.root?.message;
@@ -66,13 +63,17 @@ export default function OnboardingScreen() {
     );
   }
 
-  const submit = handleSubmit(({ username, home_area_id, interests: picked }) =>
-    save.mutate({ username, home_area_id, interests: picked }),
-  );
+  const submit = () =>
+    handleSubmit(
+      (values) => save.mutate(values),
+      (found) => {
+        if (found.username) showTop();
+      },
+    )();
 
   return (
-    <Screen edges={["left", "right", "bottom"]}>
-      <AppText variant="muted">{t("onboarding:intro")}</AppText>
+    <Screen edges={["left", "right", "bottom"]} scroller={page}>
+      <AppText variant="muted">{t("app:onboarding.intro")}</AppText>
 
       <FormTextField
         control={control}
@@ -85,50 +86,6 @@ export default function OnboardingScreen() {
         autoComplete="username-new"
         maxLength={64}
       />
-      {usernameTaken && <AppText variant="error">{t("errors:onboarding.usernameTaken")}</AppText>}
-
-      <AppText variant="heading">{t("onboarding:area.legend")}</AppText>
-      {regions.isError ? (
-        <Notice tone="error" message={t(errorKey(regions.error, "errors:onboarding.regionsFailed"))} />
-      ) : (
-        <Row style={{ flexWrap: "nowrap" }}>
-          <Controller
-            control={control}
-            name="state_id"
-            render={({ field }) => (
-              <Select
-                label={t("onboarding:area.state")}
-                value={field.value}
-                placeholder={t("onboarding:area.choose")}
-                closeLabel={t("common:close")}
-                disabled={regions.isPending || busy}
-                options={states.map((state) => ({ value: state.id, label: state.name }))}
-                error={errors.state_id?.message ? t(errors.state_id.message as TranslationKey) : undefined}
-                onChange={(value) => {
-                  field.onChange(value);
-                  if (value !== field.value) setValue("home_area_id", "");
-                }}
-              />
-            )}
-          />
-          <Controller
-            control={control}
-            name="home_area_id"
-            render={({ field }) => (
-              <Select
-                label={t("onboarding:area.area")}
-                value={field.value}
-                placeholder={t("onboarding:area.choose")}
-                closeLabel={t("common:close")}
-                disabled={!stateId || busy}
-                options={areas.map((area) => ({ value: area.id, label: area.name }))}
-                error={errors.home_area_id?.message ? t(errors.home_area_id.message as TranslationKey) : undefined}
-                onChange={field.onChange}
-              />
-            )}
-          />
-        </Row>
-      )}
 
       <AppText variant="heading">{t("onboarding:interests.legend")}</AppText>
       <AppText variant="muted">{t("onboarding:interests.note")}</AppText>

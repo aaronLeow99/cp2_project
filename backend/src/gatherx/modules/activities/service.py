@@ -100,6 +100,7 @@ class RsvpActivity:
     version: int
     starts_at: datetime
     time_range: Range[datetime]
+    min_players: int
     max_players: int
     waitlist_capacity: int
     level: str
@@ -257,6 +258,7 @@ def _rsvp_activity(activity: Activity) -> RsvpActivity:
         activity.version,
         activity.starts_at,
         activity.time_range,
+        activity.min_players,
         activity.max_players,
         activity.waitlist_capacity,
         activity.level,

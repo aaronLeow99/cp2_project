@@ -1,6 +1,6 @@
 // "Pinned activity types" (A1.03a), after the web's PinsDialog: reorder the 1 to 3 pinned types,
-// add or remove an interest, pin or unpin (no level since ADR 0026). The pins show on
-// Explore's tabs and in For You. A fresh draft on each open, so a cancelled edit never comes back.
+// add or remove an interest, pin or unpin (no level since ADR 0026). The pins are
+// Explore's tabs. A fresh draft on each open, so a cancelled edit never comes back.
 import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import Plus from "lucide-react-native/icons/plus";
@@ -129,7 +129,7 @@ function PinsSheet({
         </View>
       }
     >
-      <AppText variant="muted">{t("explore:pins.description")}</AppText>
+      <AppText variant="muted">{t("app:pins.description")}</AppText>
       <AppText variant="label" accessibilityRole="header">{t("explore:pins.order")}</AppText>
       {ids.length === 0 ? (
         <AppText variant="muted">{t("explore:pins.min")}</AppText>

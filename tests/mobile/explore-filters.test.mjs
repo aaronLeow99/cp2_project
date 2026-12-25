@@ -1,5 +1,7 @@
 // The web's explore-filters test cases (frontend/web/src/features/activities/explore-filters.test.ts)
 // run against the mobile copy. The URL-parameter cases do not apply: the app keeps filters in state.
+// The requests are the App's own: always in the saved browse region, and never with an area, which the
+// API refuses beside it (ADR 0027).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -73,14 +75,13 @@ test("the days are sent as a half-open Kuala Lumpur range ending after Sunday 23
   assert.deepEqual(
     toActivityFilters({
       categoryId: "cat-badminton",
-      areaId: "area-pj",
       from: "2026-12-19",
       to: "2026-12-20",
       price: "paid",
     }),
     {
+      browse: true,
       category_id: "cat-badminton",
-      area_id: "area-pj",
       price: "paid",
       from_at: "2026-12-18T16:00:00.000Z",
       until_at: "2026-12-20T16:00:00.000Z",
@@ -88,8 +89,8 @@ test("the days are sent as a half-open Kuala Lumpur range ending after Sunday 23
   );
 });
 
-test("All, any time and any price send nothing", () => {
-  assert.deepEqual(toActivityFilters({ from: null, to: null, price: null }), {});
+test("All, any time and any price send only the browse region", () => {
+  assert.deepEqual(toActivityFilters({ from: null, to: null, price: null }), { browse: true });
 });
 
 test("a search term is trimmed and limited to 2 to 80 characters", () => {
