@@ -2,6 +2,7 @@
 // tests/mobile/signed-out.test.mjs can run it.
 import { useDrafts } from "../../lib/drafts-store";
 import { useToasts } from "../../lib/toast-store";
+import { useActivitySheet } from "../discovery/activity-sheet";
 import { useExploreFilters } from "../discovery/browse-store";
 import { forgetInvite } from "../invites/pending";
 
@@ -13,5 +14,6 @@ export function forgetChoices(reason: "signed out" | "login lost"): void {
   useToasts.getState().clear();
   useDrafts.getState().clear();
   useExploreFilters.getState().reset();
+  useActivitySheet.getState().reset();
   forgetInvite(reason === "login lost");
 }

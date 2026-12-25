@@ -11,6 +11,7 @@ import type { TranslationKey } from "../../lib/errors";
 import { useAppTranslation, useLocale } from "../../lib/i18n";
 import { notify } from "../../lib/toast-store";
 import { useNow } from "../../lib/use-now";
+import { useActivitySheet } from "../discovery/activity-sheet";
 import { useActivity, useUpcomingRsvps } from "../discovery/mobile";
 import { openActivity } from "../discovery/open-activity";
 import { useRealtime } from "../realtime/mobile";
@@ -43,7 +44,9 @@ export function OfferPopup() {
   const reference = activityOnScreen(usePathname());
   const activity = useActivity(reference ?? "", live.length > 0 && reference !== null);
   const current = activity.data?.id ?? reference;
-  const offers = reference !== null && activity.isPending ? [] : live.filter((rsvp) => rsvp.activity_id !== current);
+  // One sheet at a time: the offer waits until the activity's sheet is closed.
+  const covered = useActivitySheet((state) => state.open);
+  const offers = covered || (reference !== null && activity.isPending) ? [] : live.filter((rsvp) => rsvp.activity_id !== current);
   const visible = offers.length > 0 || failure !== null;
 
   // What was last shown stays drawn while the sheet leaves.

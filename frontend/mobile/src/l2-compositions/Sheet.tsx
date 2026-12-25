@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import X from "lucide-react-native/icons/x";
+import { createElement, useEffect, useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
@@ -8,6 +9,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { easing, gestureSpring, motion, useTheme } from "../l0-foundations";
 import { AppText } from "../l1-controls/AppText";
 import { Button } from "../l1-controls/Button";
+import { IconButton } from "../l1-controls/IconButton";
 import { dragCloses, goesBackUp } from "./sheet-drag";
 
 type Props = {
@@ -20,6 +22,13 @@ type Props = {
   children: ReactNode;
   /** Actions kept in view while the content scrolls, such as Save. */
   footer?: ReactNode;
+  /**
+   * A picture across the top instead of the title, with the handle and the close button on it. The
+   * content then says the title itself, and the footer keeps its own space.
+   */
+  cover?: ReactNode;
+  /** Drawn over the sheet, such as messages: those of the app are behind it. */
+  overlay?: ReactNode;
 };
 
 /**
@@ -40,7 +49,7 @@ export function Sheet(props: Props) {
   );
 }
 
-function SheetBody({ visible, title, onClose, closeLabel, header, children, footer, onGone }: Props & { onGone: () => void }) {
+function SheetBody({ visible, title, onClose, closeLabel, header, children, footer, cover, overlay, onGone }: Props & { onGone: () => void }) {
   const { colors, radius, space } = useTheme();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
@@ -113,26 +122,47 @@ function SheetBody({ visible, title, onClose, closeLabel, header, children, foot
             borderWidth: 1,
             borderBottomWidth: 0,
             borderColor: colors.border,
-            paddingBottom: insets.bottom + space.lg,
+            overflow: "hidden",
+            paddingBottom: insets.bottom + (cover ? 0 : space.lg),
           },
           panel,
         ]}
       >
         <GestureDetector gesture={pan}>
-          <View collapsable={false} style={{ paddingHorizontal: space.xl, paddingBottom: space.md }}>
-            <View style={{ alignSelf: "center", width: 36, height: 4, borderRadius: 2, marginTop: space.sm, marginBottom: space.md, backgroundColor: colors.input }} />
-            <AppText variant="heading">{title}</AppText>
+          <View collapsable={false} style={cover ? undefined : { paddingHorizontal: space.xl, paddingBottom: space.md }}>
+            {cover}
+            <View
+              style={[
+                { alignSelf: "center", width: 36, height: 4, borderRadius: 2, marginTop: space.sm, marginBottom: space.md, backgroundColor: colors.input },
+                cover ? { position: "absolute", top: 0, backgroundColor: colors.textMuted } : undefined,
+              ]}
+            />
+            {!cover && <AppText variant="heading">{title}</AppText>}
           </View>
         </GestureDetector>
+        {cover && (
+          <View style={{ position: "absolute", top: space.md, right: space.md }}>
+            <IconButton accessibilityLabel={closeLabel} backgroundColor={colors.glassStrong} onPress={onClose}>
+              {createElement(X, { size: 20, strokeWidth: 1.75, color: colors.text })}
+            </IconButton>
+          </View>
+        )}
         {header !== undefined && <View style={{ paddingHorizontal: space.xl, paddingBottom: space.md, gap: space.sm }}>{header}</View>}
-        <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.xl, gap: space.sm }}>
+        <ScrollView
+          // Other content starts at its top.
+          key={cover ? "cover" : "title"}
+          style={{ flexGrow: 0, flexShrink: 1 }}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[{ paddingHorizontal: space.xl, gap: space.sm }, cover ? { paddingVertical: space.lg } : undefined]}
+        >
           {children}
         </ScrollView>
-        <View style={{ paddingHorizontal: space.xl, paddingTop: space.md, gap: space.sm }}>
+        <View style={cover ? { borderTopWidth: 1, borderTopColor: colors.border } : { paddingHorizontal: space.xl, paddingTop: space.md, gap: space.sm }}>
           {footer}
-          <Button variant="outline" label={closeLabel} onPress={onClose} />
+          {!cover && <Button variant="outline" label={closeLabel} onPress={onClose} />}
         </View>
       </Animated.View>
+      {overlay}
     </KeyboardAvoidingView>
   );
 }
