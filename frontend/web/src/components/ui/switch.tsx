@@ -29,8 +29,9 @@ export function Switch({
       <span
         aria-hidden="true"
         className={cn(
-          "block size-6 rounded-full bg-surface shadow-control transition-transform motion-reduce:transition-none",
-          checked ? "translate-x-[1.75rem]" : "translate-x-1",
+          // At least 3:1 on the track, on and off, in both themes (WCAG 1.4.11).
+          "block size-6 rounded-full shadow-control transition-transform motion-reduce:transition-none",
+          checked ? "translate-x-[1.75rem] bg-surface" : "translate-x-1 bg-text-muted",
         )}
       />
     </button>
