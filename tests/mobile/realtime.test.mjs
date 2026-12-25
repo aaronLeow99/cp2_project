@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 
 import { SessionRequired } from "../../frontend/mobile/src/lib/errors.ts";
-import { Realtime } from "../../frontend/mobile/src/l4-features/realtime/socket.ts";
+import { mayHideDetails, Realtime } from "../../frontend/mobile/src/l4-features/realtime/socket.ts";
 
 const settle = async () => {
   for (let turn = 0; turn < 5; turn++) await Promise.resolve();
@@ -32,6 +32,14 @@ function setup(tickets = () => "ticket") {
   const stop = realtime.subscribe((update) => events.push(update));
   return { realtime, sockets, events, stop, asked: () => asked, ended: () => ends };
 }
+
+test("a lost place or a cancellation drops the cached activity, but not for its host's cancellation", () => {
+  const drops = (type) => [mayHideDetails(type, false), mayHideDetails(type, true)];
+  assert.deepEqual(drops("activity.access_changed"), [true, true]);
+  assert.deepEqual(drops("activity.cancelled"), [true, false]);
+  assert.deepEqual(drops("activity.updated"), [false, false]);
+  assert.deepEqual(drops("resumed"), [false, false]);
+});
 
 beforeEach(() => {
   mock.timers.enable({ apis: ["setTimeout", "setInterval"] });

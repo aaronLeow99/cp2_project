@@ -54,7 +54,7 @@ function OpenedActivity({ listed, from, open, onClose }: Props) {
   const { t } = useAppTranslation();
   const { space } = useTheme();
   const detail = useActivity(listed.id, open);
-  useActivityRealtime(listed.id);
+  useActivityRealtime(detail.data ?? listed);
   const now = new Date(useNow());
   /** The level being chosen: it takes the place of the content, and closing goes back to it. */
   const [asked, setAsked] = useState<(LevelQuestion & { level: RsvpLevel | null; tried: boolean }) | null>(null);

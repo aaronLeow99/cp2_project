@@ -40,7 +40,7 @@ function Manage({ activity, routeId, attendance }: { activity: Activity; routeId
   const [section, setSection] = useState<Section>(attendance || started ? "attendance" : "roster");
   const [cancel, setCancel] = useState({ open: false, opened: 0 });
   const link = useCopyLink();
-  useActivityRealtime(activity.id, routeId);
+  useActivityRealtime(activity, routeId);
   return (
     <Screen edges={["left", "right", "bottom"]}>
       <AppText variant="title">{activity.title}</AppText>

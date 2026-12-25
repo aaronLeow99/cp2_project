@@ -196,7 +196,7 @@ function Loaded({ activity, routeId, from, invite, onInviteJoined, refreshing, o
   const { colors, space } = useTheme();
   const insets = useSafeAreaInsets();
   const now = new Date(useNow());
-  useActivityRealtime(activity.id, routeId);
+  useActivityRealtime(activity, routeId);
   const link = useCopyLink();
   const categories = useCategories();
   const regions = useRegions();
