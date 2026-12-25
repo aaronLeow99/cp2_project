@@ -25,7 +25,15 @@
     "full": "Penuh",
     "waitlist": "Senarai menunggu {{count}}",
     "hosting": "Anda hos",
-    "member": "Anda sertai"
+    "member": "Anda sertai",
+    "open": "Buka",
+    "details": "Lihat butiran",
+    "copyLink": "Salin pautan",
+    "linkCopied": "Pautan disalin",
+    "copyFailed": "Pautan tidak dapat disalin.",
+    "newTab": "Buka dalam tab baharu",
+    "manage": "Urus",
+    "panel": "Aktiviti"
   },
   "regionLabel": "Kawasan anda",
   "sections": {
@@ -47,5 +55,7 @@
   },
   "seeAll": "Lihat semua",
   "seeAllIn": "Lihat semua {{category}}",
-  "areaLink": "{{label}}: {{area}}. Tukar dalam Tetapan"
+  "areaLink": "{{label}}: {{area}}. Tukar dalam Tetapan",
+  "forYouEmpty": "Belum ada aktiviti untuk minat anda di {{region}}.",
+  "exploreAll": "Teroka semua aktiviti"
 }

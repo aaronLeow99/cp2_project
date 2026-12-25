@@ -94,14 +94,16 @@ const page = (items: Item[], next: string | null = null) => ({ items, next_curso
 
 interface Backend {
   picks?: Item[] | "error";
-  feed?: (url: URL) => ReturnType<typeof page>;
+  /** Cards per category id, as the server groups them. */
+  sections?: Record<string, Item[]>;
+  region?: string | null;
   rsvps?: Item[];
 }
 
-function backend({ picks = [], feed, rsvps = [] }: Backend = {}) {
+function backend({ picks = [], sections = {}, region = null, rsvps = [] }: Backend = {}) {
   const calls = {
-    recommendations: 0,
-    activities: [] as URL[],
+    recommendations: [] as URL[],
+    sections: [] as URL[],
     events: [] as {
       csrf: string | null;
       body: { events: { impression_id: string; type: string }[] };
@@ -111,12 +113,12 @@ function backend({ picks = [], feed, rsvps = [] }: Backend = {}) {
     http.get("*/api/v1/users/me", () => HttpResponse.json(profile)),
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
     http.get("*/api/v1/categories", () => HttpResponse.json({ items: categories })),
-    http.get("*/api/v1/users/me/category-prefs", () =>
-      HttpResponse.json({ category_ids: ["cat-sports"], is_default: true }),
+    http.get("*/api/v1/users/me/settings", () =>
+      HttpResponse.json({ locale: "en", theme: "system", browse_region_id: region }),
     ),
     http.get("*/api/v1/users/me/rsvps", () => HttpResponse.json(page(rsvps))),
-    http.get("*/api/v1/recommendations", () => {
-      calls.recommendations += 1;
+    http.get("*/api/v1/recommendations", ({ request }) => {
+      calls.recommendations.push(new URL(request.url));
       if (picks === "error")
         return HttpResponse.json({ error: { code: "X", message: "x" } }, { status: 503 });
       return HttpResponse.json({
@@ -135,10 +137,11 @@ function backend({ picks = [], feed, rsvps = [] }: Backend = {}) {
       });
       return new HttpResponse(null, { status: 204 });
     }),
-    http.get("*/api/v1/activities", ({ request }) => {
-      const url = new URL(request.url);
-      calls.activities.push(url);
-      return HttpResponse.json(feed ? feed(url) : page([]));
+    http.get("*/api/v1/activities/home-sections", ({ request }) => {
+      calls.sections.push(new URL(request.url));
+      return HttpResponse.json({
+        sections: Object.entries(sections).map(([category_id, items]) => ({ category_id, items })),
+      });
     }),
   );
   return calls;
@@ -149,7 +152,7 @@ function renderPage(path = "/") {
   const router = createMemoryRouter(
     [
       { path: "/", element: <ForYouRoute /> },
-      { path: "/search", element: <p>Search page</p> },
+      { path: "/explore", element: <p>Explore page</p> },
     ],
     { initialEntries: [path] },
   );
@@ -163,13 +166,14 @@ describe("ForYouRoute", () => {
     initI18n("en");
   });
 
-  it("shows picks, a section per pinned category and the next games", async () => {
-    backend({
+  it("shows For You, a section per category that has something, and the next games", async () => {
+    const calls = backend({
       picks: [activity("Friday night futsal")],
-      feed: (url) =>
-        url.searchParams.get("category_id") === "cat-sports"
-          ? page([activity("Doubles night", "cat-sports")])
-          : page([]),
+      sections: {
+        "cat-sports": [activity("Doubles night", "cat-sports")],
+        "cat-fitness-wellness": [],
+        "cat-unknown": [activity("Lost game", "cat-unknown")],
+      },
       rsvps: [
         {
           id: "fixture-rsvp",
@@ -184,21 +188,27 @@ describe("ForYouRoute", () => {
       ],
     });
     renderPage();
-    expect(screen.getByRole("heading", { level: 1, name: "For You" })).toBeInTheDocument();
-    expect(await screen.findByText("Selangor · Petaling Jaya")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
 
-    const picked = screen.getByRole("region", { name: "Picked for you" });
+    const picked = screen.getByRole("region", { name: "For You" });
     expect(
       await within(picked).findByRole("link", { name: /Friday night futsal/ }),
     ).toHaveAttribute("href", expect.stringMatching(/^\/a\/slug-\d+$/));
     const sports = await screen.findByRole("region", { name: "Sports" });
-    expect(await within(sports).findByRole("link", { name: /Doubles night/ })).toBeVisible();
-    // "See all" opens Explore on that category; the picks have no "See all".
+    expect(within(sports).getByRole("link", { name: /Doubles night/ })).toBeVisible();
+    // "See all" opens Explore on that category; For You has none.
     expect(within(sports).getByRole("link", { name: "See all Sports" })).toHaveAttribute(
       "href",
       "/explore?cat=sports",
     );
     expect(within(picked).queryByRole("link", { name: /See all/ })).not.toBeInTheDocument();
+    // An empty category, and one the catalogue does not have, are not shown.
+    expect(screen.getAllByRole("region").map((el) => el.getAttribute("aria-labelledby"))).toEqual([
+      picked.getAttribute("aria-labelledby"),
+      sports.getAttribute("aria-labelledby"),
+    ]);
+    // The tabs of the old page are gone.
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 
     const next = await screen.findByRole("link", { name: /Sunday board games/ });
     expect(next).toHaveAttribute("href", "/a/fixture-joined");
@@ -208,6 +218,9 @@ describe("ForYouRoute", () => {
       "href",
       "/create",
     );
+    // Both lists are in the browse region, which the server knows.
+    expect(calls.recommendations.map((url) => url.search)).toEqual(["?browse=true"]);
+    expect(calls.sections.map((url) => url.search)).toEqual(["?per_category=6"]);
   });
 
   it("records a click on a picked card, with the CSRF header", async () => {
@@ -228,29 +241,53 @@ describe("ForYouRoute", () => {
     document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
   });
 
-  it("sends the section and feed filters with the home area", async () => {
-    const calls = backend();
+  it.each([
+    [null, "Malaysia"],
+    [COUNTRY, "Malaysia"],
+    [SELANGOR, "Selangor"],
+    [PJ, "Petaling Jaya, Selangor"],
+  ])("names the browse region when For You is empty (%s)", async (region, name) => {
+    backend({ region });
     renderPage();
-    await screen.findByText("Nothing scheduled yet.");
-    const section = calls.activities.find((url) => url.searchParams.has("category_id"));
-    expect(Object.fromEntries(section?.searchParams ?? [])).toEqual({
-      category_id: "cat-sports",
-      area_id: PJ,
-      limit: "6",
-    });
+    expect(
+      await screen.findByText(`Nothing for your interests in ${name} yet.`),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Explore all activities" })).toHaveAttribute(
+      "href",
+      "/explore",
+    );
   });
 
-  it("offers the Nearby tab when nothing is picked", async () => {
-    backend();
-    const { router } = renderPage();
+  it("asks for the states without areas only when the region is one of them", async () => {
+    backend({ region: "fixture-perlis" });
+    const asked: string[] = [];
+    server.use(
+      http.get("*/api/v1/regions", ({ request }) => {
+        const { search } = new URL(request.url);
+        asked.push(search);
+        const perlis = { ...regions[1], id: "fixture-perlis", code: "pls", name: "Perlis" };
+        return HttpResponse.json({ items: search ? [...regions, perlis] : regions });
+      }),
+    );
+    renderPage();
     expect(
-      await screen.findByText(
-        "Nothing in your pinned activities near Selangor · Petaling Jaya yet.",
-      ),
+      await screen.findByText("Nothing for your interests in Perlis yet."),
     ).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "See what's on nearby" }));
-    expect(screen.getByRole("tab", { name: "Nearby" })).toHaveAttribute("aria-selected", "true");
-    expect(router.state.location.search).toBe("?tab=nearby");
+    expect(asked).toEqual(["", "?include_empty=true"]);
+  });
+
+  it("shows an error with Retry when the category sections fail, and keeps For You", async () => {
+    backend({ picks: [activity("Friday night futsal")] });
+    server.use(
+      http.get("*/api/v1/activities/home-sections", () => HttpResponse.json({}, { status: 500 }), {
+        once: true,
+      }),
+    );
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load activities.");
+    expect(await screen.findByRole("link", { name: /Friday night futsal/ })).toBeVisible();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
   it("shows an error with Retry when picks fail", async () => {
@@ -258,17 +295,14 @@ describe("ForYouRoute", () => {
     renderPage();
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your picks.");
     await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(calls.recommendations).toBe(2));
+    await waitFor(() => expect(calls.recommendations).toHaveLength(2));
   });
 
   it.each([500, 503, "malformed"] as const)(
-    "keeps category cards, upcoming games and feeds usable when picks fail (%s)",
+    "keeps the category cards and the upcoming games when For You fails (%s)",
     async (failure) => {
       backend({
-        feed: (url) =>
-          url.searchParams.has("category_id")
-            ? page([activity("Pinned doubles", "cat-sports")])
-            : page([activity("Browse session", "cat-sports")]),
+        sections: { "cat-sports": [activity("Pinned doubles", "cat-sports")] },
         rsvps: [
           {
             id: "fixture-rsvp",
@@ -298,19 +332,13 @@ describe("ForYouRoute", () => {
           : undefined;
       try {
         renderPage();
-        const picks = screen.getByRole("region", { name: "Picked for you" });
+        const picks = screen.getByRole("region", { name: "For You" });
         expect(await within(picks).findByRole("alert")).toHaveTextContent(
           "Could not load your picks.",
         );
         expect(await screen.findByRole("link", { name: /Pinned doubles/ })).toBeVisible();
         expect(await screen.findByRole("link", { name: /Upcoming board games/ })).toBeVisible();
         const user = userEvent.setup();
-        for (const name of ["Nearby", "This weekend", "Free only"]) {
-          await user.click(screen.getByRole("tab", { name }));
-          expect(await screen.findByRole("link", { name: /Browse session/ })).toBeVisible();
-        }
-        await user.click(screen.getByRole("tab", { name: "For You" }));
-        await within(screen.getByRole("region", { name: "Picked for you" })).findByRole("alert");
         if (failure === "malformed") {
           // Resolving refetch and notifying its React observer are separate steps.
           notifyManager.setScheduler((notify) => {
@@ -359,90 +387,40 @@ describe("ForYouRoute", () => {
       window.dispatchEvent(new Event("online"));
     });
     await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(calls.recommendations).toBe(1);
+    expect(calls.recommendations).toHaveLength(1);
   });
 
-  it("keeps the tab in the URL and sends each tab's filters", async () => {
-    const calls = backend();
-    const { router } = renderPage("/?tab=free");
-    expect(screen.getByRole("tab", { name: "Free only" })).toHaveAttribute("aria-selected", "true");
-    expect(
-      await screen.findByText("No free activities in Selangor · Petaling Jaya right now."),
-    ).toBeInTheDocument();
-    expect(calls.activities.at(-1)?.searchParams.get("price")).toBe("free");
-
-    await userEvent.setup().click(screen.getByRole("tab", { name: "This weekend" }));
-    expect(router.state.location.search).toBe("?tab=thisWeekend");
-    await screen.findByText("Nothing on in Selangor · Petaling Jaya this weekend.");
-    const weekend = calls.activities.at(-1)?.searchParams;
-    expect(weekend?.get("area_id")).toBe(PJ);
-    expect(weekend?.get("from_at")).toMatch(/T16:00:00\.000Z$/); // Saturday 00:00 in Malaysia
-    expect(weekend?.get("until_at")).toMatch(/T16:00:00\.000Z$/);
-
-    await userEvent.setup().click(screen.getByRole("tab", { name: "For You" }));
-    expect(router.state.location.search).toBe("");
-  });
-
-  it("loads more of a feed", async () => {
-    const calls = backend({
-      feed: (url) =>
-        url.searchParams.get("cursor") === "page-2"
-          ? page([activity("Second page game")])
-          : page([activity("First page game")], "page-2"),
-    });
-    renderPage("/?tab=nearby");
-    await screen.findByRole("link", { name: /First page game/ });
-    await userEvent.setup().click(screen.getByRole("button", { name: "Load more" }));
-    expect(await screen.findByRole("link", { name: /Second page game/ })).toBeVisible();
-    expect(screen.getByRole("link", { name: /First page game/ })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
-    expect(calls.activities.at(-1)?.searchParams.get("limit")).toBe("20");
-  });
-
-  it("shows the home area as a link to Settings, not a control on the page", async () => {
-    backend();
-    renderPage();
-    // Owner, T-W1.07: For You never changes the area; on phone only the area name shows.
-    const link = await screen.findByRole("link", {
-      name: "Your area: Selangor · Petaling Jaya. Change it in Settings",
-    });
-    expect(link).toHaveAttribute("href", "/settings/account");
-    expect(within(link).getByText("Petaling Jaya")).toHaveClass("md:hidden");
-    expect(within(link).getByText("Selangor · Petaling Jaya")).toHaveClass("hidden", "md:inline");
-    expect(screen.queryByRole("button", { name: /Selangor|Petaling/ })).not.toBeInTheDocument();
-  });
-
-  it("opens Search with the trimmed term on Enter", async () => {
+  it("opens Explore's search from the field, and with Ctrl+K", async () => {
     backend();
     const user = userEvent.setup();
     const { router } = renderPage();
-    await screen.findByRole("link", { name: /^Your area: / });
-
-    const search = screen.getByRole("searchbox", { name: "Search" });
-    expect(search).toBeEnabled();
-    expect(search).toHaveAttribute("enterkeyhint", "search");
-    expect(search).toHaveAttribute("maxlength", "80");
-    expect(search).toHaveAttribute("placeholder", "Search activities");
-    // Ctrl/Cmd+K focuses it.
+    const field = screen.getByRole("link", { name: "Search activities" });
+    await user.click(field);
+    expect(router.state.location).toMatchObject({
+      pathname: "/explore",
+      state: { focusSearch: true },
+    });
+    await act(() => router.navigate("/"));
     await user.keyboard("{Control>}k{/Control}");
-    expect(search).toHaveFocus();
-    // Typing sends nothing; Enter navigates.
-    await user.type(search, "  doubles night  ");
-    expect(router.state.location.pathname).toBe("/");
-    await user.keyboard("{Enter}");
-    expect(router.state.location.pathname).toBe("/search");
-    expect(router.state.location.search).toBe("?q=doubles+night");
+    expect(router.state.location).toMatchObject({
+      pathname: "/explore",
+      state: { focusSearch: true },
+    });
   });
 
-  it("is translated into Chinese", async () => {
-    initI18n("zh-CN");
+  it("is translated into Chinese and Malay", async () => {
     backend();
+    initI18n("zh-CN");
+    const { unmount } = renderPage();
+    expect(screen.getByRole("heading", { level: 1, name: "首页" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "为你推荐" })).toBeInTheDocument();
+    expect(await screen.findByText("马来西亚暂时没有符合你兴趣的活动。")).toBeVisible();
+    unmount();
+    initI18n("ms");
     renderPage();
-    expect(screen.getByRole("searchbox", { name: "搜索" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "附近" })).toBeInTheDocument();
-    expect(await screen.findByRole("region", { name: "为你推荐" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Utama" })).toBeInTheDocument();
     expect(
-      await screen.findByText("Selangor · Petaling Jaya 附近暂时没有你置顶类别的活动。"),
+      await screen.findByText("Belum ada aktiviti untuk minat anda di Malaysia."),
     ).toBeVisible();
   });
 });

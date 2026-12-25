@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
+import { newPlace, openPart, pickDay, placeBox } from "./create-form";
 
 /*
  * Create (T-W3.01) with a mocked backend (page.route): the form, the live preview, the review,
@@ -58,7 +59,18 @@ type Calls = {
 
 async function mockBackend(
   page: Page,
-  { verified = true, create = "ok" }: { verified?: boolean; create?: "ok" | "lost" } = {},
+  {
+    verified = true,
+    create = "ok",
+    locale = "en",
+    savedAddress = "",
+  }: {
+    verified?: boolean;
+    create?: "ok" | "lost";
+    locale?: "en" | "zh-CN" | "ms";
+    /** The address "Court One" is already saved with. */
+    savedAddress?: string;
+  } = {},
 ) {
   const calls: Calls = { venues: [], creates: [], keys: [], publishes: [] };
   await page.route("**/api/v1/**", (route) =>
@@ -68,7 +80,7 @@ async function mockBackend(
     route.fulfill({ json: { ...profile, email_verified: verified } }),
   );
   await page.route("**/api/v1/users/me/settings", (route) =>
-    route.fulfill({ json: { locale: "en", theme: "system" } }),
+    route.fulfill({ json: { locale, theme: "system" } }),
   );
   await page.route("**/api/v1/regions", (route) => route.fulfill({ json: { items: regions } }));
   await page.route("**/api/v1/categories", (route) =>
@@ -76,9 +88,18 @@ async function mockBackend(
   );
   await page.route("**/api/v1/venues?*", (route) => route.fulfill({ json: [] }));
   await page.route("**/api/v1/venues", (route) => {
-    calls.venues.push(route.request().postDataJSON());
+    const sent = route.request().postDataJSON() as { name: string; address: string };
+    calls.venues.push(sent);
+    const conflict = Boolean(savedAddress) && sent.name === "Court One";
     return route.fulfill({
-      json: { id: "venue-new", area_id: PJ, name: "Court One", address: "1 Jalan SS2" },
+      json: {
+        id: conflict ? "venue-saved" : "venue-new",
+        area_id: PJ,
+        name: sent.name,
+        address: conflict ? savedAddress : sent.address,
+        address_conflict: conflict,
+        existing_address: conflict ? savedAddress : null,
+      },
     });
   });
   await page.route("**/api/v1/activities", (route) => {
@@ -106,12 +127,10 @@ async function mockBackend(
 async function fill(page: Page) {
   await page.getByLabel("Activity name").fill("Friday doubles");
   await page.getByLabel("Category").selectOption(BADMINTON);
-  await page.getByLabel("Date").fill("2030-01-10");
+  await pickDay(page, "2030-01-10");
   await page.getByLabel("Starts").fill("20:00");
   await page.getByLabel("Ends").fill("22:00");
-  await page.getByLabel("Area").selectOption(PJ);
-  await page.getByLabel("Venue name").fill("Court One");
-  await page.getByLabel("Address").fill("1 Jalan SS2");
+  await newPlace(page, { name: "Court One", areaId: PJ, address: "1 Jalan SS2" });
 }
 
 /** English review screenshots for PR 6, only when LEVEL_SCREENSHOTS names a folder. */
@@ -138,7 +157,7 @@ test("one action creates the draft and publishes it, then opens the activity", a
   await level.selectOption("intermediate");
   await expect(preview.getByText("Intermediate")).toBeVisible();
 
-  await page.getByRole("button", { name: "Review activity" }).click();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
   const review = page.getByRole("dialog", { name: "Check before you publish" });
   await expect(review.getByText("Court One, 1 Jalan SS2, Petaling Jaya")).toBeVisible();
   await expect(review.getByText("Intermediate")).toBeVisible();
@@ -167,7 +186,7 @@ test("the shell's Create opens the page, and an unverified account is asked to v
   await page.getByRole("link", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/create$/);
   await expect(page.getByRole("status").filter({ hasText: "Verify your email" })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Review activity" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
 });
 
 test("the draft survives a reload, and a lost create reuses the original request after reload", async ({
@@ -178,7 +197,7 @@ test("the draft survives a reload, and a lost create reuses the original request
   await page.goto("/create");
   await fill(page);
   await page.getByLabel("Visibility").selectOption("unlisted");
-  await page.getByRole("button", { name: "Review activity" }).click();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
   await page.getByRole("button", { name: "Publish activity" }).click();
   await expect(page.getByRole("dialog").getByRole("alert").first()).toBeVisible();
   const screenshots = process.env.REVIEW_W3_SCREENSHOTS_DIR;
@@ -189,7 +208,7 @@ test("the draft survives a reload, and a lost create reuses the original request
   await expect(page.getByLabel("Activity name")).toHaveValue("Friday doubles");
   await expect(page.getByLabel("Address")).toHaveValue("1 Jalan SS2");
   await expect(page.getByLabel("Visibility")).toHaveValue("unlisted");
-  await page.getByRole("button", { name: "Review activity" }).click();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
   if (screenshots)
     await page.screenshot({ path: `${screenshots}/04-create-retry.png`, fullPage: true });
   await page.getByRole("button", { name: "Publish activity" }).click();
@@ -217,7 +236,7 @@ test("two tabs publish the same shared draft only once", async ({ page, context 
   await other.goto("/create");
   await expect(other.getByLabel("Activity name")).toHaveValue("Friday doubles");
   for (const tab of [page, other]) {
-    await tab.getByRole("button", { name: "Review activity" }).click();
+    await tab.getByRole("button", { name: "Publish", exact: true }).click();
   }
   await Promise.all(
     [page, other].map((tab) => tab.getByRole("button", { name: "Publish activity" }).click()),
@@ -255,11 +274,11 @@ test("the form works with the keyboard alone", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/create");
   await fill(page);
-  const play = page.getByRole("checkbox", { name: "I will play (takes one spot)" });
+  const play = page.getByRole("switch", { name: "I'm joining" });
   await play.focus();
   await page.keyboard.press("Space");
   await expect(play).not.toBeChecked();
-  const review = page.getByRole("button", { name: "Review activity" });
+  const review = page.getByRole("button", { name: "Publish", exact: true });
   await review.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Check before you publish" });
@@ -274,6 +293,90 @@ test("the form works with the keyboard alone", async ({ page }) => {
   await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
   expect(calls.publishes).toEqual([{ version: 1, host_plays: false }]);
 });
+
+for (const width of [375, 1440]) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`a saved name with another address asks first at ${width}px in ${scheme}`, async ({
+      page,
+    }) => {
+      const calls = await mockBackend(page, { savedAddress: "9 Jalan Lama, Section 17" });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto("/create");
+      await fill(page);
+      const publish = page.getByRole("button", { name: "Publish activity" });
+      const review = page.getByRole("dialog", { name: "Check before you publish" });
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await publish.click();
+
+      await expect(review.getByRole("alert")).toContainText("9 Jalan Lama, Section 17");
+      const use = review.getByRole("button", { name: "Use saved address" });
+      const rename = review.getByRole("button", { name: "Change place name" });
+      await expect(use).toBeInViewport({ ratio: 1 });
+      await expect(rename).toBeInViewport({ ratio: 1 });
+      await waitForFiniteAnimations(page);
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+      const shots = process.env.CONFLICT_SCREENSHOTS;
+      if (shots) await page.screenshot({ path: join(shots, `conflict-${width}-${scheme}.png`) });
+      expect(calls.creates).toEqual([]);
+
+      if (scheme === "light") {
+        await use.click();
+        await expect(review.getByText("Court One, 9 Jalan Lama, Section 17")).toBeVisible();
+        await expect(publish).toBeFocused();
+      } else {
+        await rename.click();
+        await expect(placeBox(page)).toBeFocused();
+        await expect(placeBox(page)).toHaveAccessibleDescription(/You already have a place/);
+        await placeBox(page).fill("Court One Annex");
+        await placeBox(page).press("Enter");
+        await expect(page.getByLabel("Address", { exact: true })).toHaveValue("1 Jalan SS2");
+        await page.getByRole("button", { name: "Publish", exact: true }).click();
+      }
+      await publish.click();
+      await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
+      expect(calls.creates).toHaveLength(1);
+      expect(calls.creates[0]).toMatchObject({
+        venue_id: scheme === "light" ? "venue-saved" : "venue-new",
+      });
+    });
+
+    test(`the open place list and folded parts have no axe violations at ${width}px in ${scheme}`, async ({
+      page,
+    }) => {
+      await mockBackend(page);
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/create");
+      await expect(page.getByLabel("Category")).toContainText("Sports");
+      const check = async () => {
+        await waitForFiniteAnimations(page);
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(results.violations.map((v) => `${v.impact}: ${v.id}`)).toEqual([]);
+      };
+      await placeBox(page).fill("pe");
+      const list = page.getByRole("listbox", { name: "Places found" });
+      await expect(list.getByRole("option", { name: /Petaling Jaya/ })).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      if (width === 375) {
+        // The list got longer while typing; its end is still above the bottom bar.
+        const box = (await list.boundingBox())!;
+        const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+        expect(box.y + box.height).toBeLessThanOrEqual(nav.y);
+      }
+      await check();
+      await page.keyboard.press("Escape");
+      await openPart(page, "Add what to bring");
+      await openPart(page, "Advanced settings");
+      await check();
+    });
+  }
+}
 
 for (const width of [375, 390, 768, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
@@ -295,7 +398,7 @@ for (const width of [375, 390, 768, 1440]) {
       await expect(page.getByLabel("Category")).toContainText("Sports");
       await check();
       // Errors on every required field.
-      await page.getByRole("button", { name: "Review activity" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(page.getByLabel("Activity name")).toHaveAttribute("aria-invalid", "true");
       await check();
       await fill(page);
@@ -313,9 +416,98 @@ for (const width of [375, 390, 768, 1440]) {
         await page.getByLabel("Activity level").scrollIntoViewIfNeeded();
         await levelShot(page, "create-level");
       }
-      await page.getByRole("button", { name: "Review activity" }).click();
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Check before you publish" })).toBeVisible();
       await check();
     });
   }
+}
+
+test("a finger picks a saved place, and Today needs no calendar", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const calls = await mockBackend(page);
+  await page.route("**/api/v1/venues?*", (route) =>
+    route.fulfill({
+      json: [{ id: "venue-mine", area_id: PJ, name: "Court One", address: "1 Jalan SS2" }],
+    }),
+  );
+  await page.goto("/create");
+  await page.getByLabel("Activity name").fill("Friday doubles");
+  await page.getByLabel("Category").selectOption(BADMINTON);
+  await page.getByRole("radio", { name: "Today" }).tap();
+  await expect(page.getByRole("radio", { name: "Today" })).toBeChecked();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveCount(0);
+  // Another day, so that the start is always far enough away.
+  await pickDay(page, "2030-01-10");
+  await page.getByLabel("Starts").fill("20:00");
+  await page.getByLabel("Ends").fill("22:00");
+  await placeBox(page).tap();
+  const list = (await page.getByRole("listbox", { name: "Places found" }).boundingBox())!;
+  expect(list.x).toBeGreaterThanOrEqual(0);
+  expect(list.x + list.width).toBeLessThanOrEqual(375);
+  // All of the list is above the bottom bar, and the three days sit in one row.
+  const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+  expect(list.y + list.height).toBeLessThanOrEqual(nav.y);
+  const days = await page
+    .getByRole("radiogroup", { name: "Day" })
+    .getByRole("radio")
+    .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().y));
+  expect(new Set(days).size).toBe(1);
+  await page.getByRole("option", { name: /Court One/ }).tap();
+  await expect(placeBox(page)).toHaveAccessibleDescription("1 Jalan SS2, Petaling Jaya");
+  await expect(page.getByLabel("Address")).toHaveCount(0);
+  await page.getByRole("switch", { name: "Waitlist" }).tap();
+  await page.getByRole("button", { name: "Save draft" }).tap();
+  await expect(page.getByText("Draft saved on this device.")).toBeVisible();
+  await page.getByRole("button", { name: "Publish", exact: true }).tap();
+  await page.getByRole("button", { name: "Publish activity" }).tap();
+  await expect(page).toHaveURL(/\/a\/AbCdE12345$/);
+  expect(calls.venues).toEqual([]);
+  expect(calls.creates[0]).toMatchObject({ venue_id: "venue-mine", waitlist_capacity: 0 });
+  await context.close();
+});
+
+for (const [locale, publish, place] of [
+  ["zh-CN", "发布", "地点"],
+  ["ms", "Terbitkan", "Tempat"],
+] as const) {
+  test(`the whole form fits a 375px phone in ${locale}`, async ({ page }) => {
+    await mockBackend(page, { locale });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/create");
+    await page.getByRole("combobox", { name: place, exact: true }).fill("pe");
+    await page
+      .getByRole("option", { name: /Petaling Jaya/ })
+      .first()
+      .click();
+    for (const part of await page.locator("details summary").all()) await part.click();
+    await page.getByRole("button", { name: publish, exact: true }).click();
+    await expect(page.getByRole("combobox", { name: place, exact: true })).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    // Nothing is wider than the page, and no choice or button is cut.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    const cut = await page
+      .locator("main button, main label, main summary, main legend")
+      .evaluateAll((all) =>
+        all
+          .filter((one) => {
+            // The text itself: the light around a main button is outside it on purpose.
+            const text = document.createRange();
+            text.selectNodeContents(one);
+            const box = one.getBoundingClientRect();
+            return [...text.getClientRects()].some(
+              (rect) => rect.left < box.left - 1 || rect.right > box.right + 1,
+            );
+          })
+          .map((one) => one.textContent),
+      );
+    expect(cut).toEqual([]);
+  });
 }

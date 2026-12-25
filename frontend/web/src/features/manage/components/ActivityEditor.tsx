@@ -7,7 +7,8 @@ import {
   type CreateValues,
 } from "../../../lib/schemas";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "../../../components/ui/button";
 import { notify } from "../../../components/ui/toast";
@@ -16,7 +17,9 @@ import { useAppTranslation } from "../../../lib/i18n";
 import { toLocalInput } from "../../../lib/time";
 import { useCategories, type Activity } from "../../activities/api";
 import { useVenues } from "../../create/api";
-import { IdeaAndPlace, SpotsAndFee } from "../../create/components/CreateFields";
+import { AddressConflict } from "../../create/components/AddressConflict";
+import { AdvancedSettings, IdeaAndPlace, SpotsAndFee } from "../../create/components/CreateFields";
+import { pickVenue } from "../../create/components/PlaceField";
 import { toInstant } from "../../create/publish";
 import { VisibilityField, VISIBILITIES } from "../../invites/VisibilityField";
 import { useRegions } from "../../onboarding/api";
@@ -51,30 +54,36 @@ export function ActivityEditor({ account, activity }: { account: string; activit
   const { t } = useAppTranslation();
   const [base, setBase] = useState(activity);
   const defaults = valuesFor(base);
+  const [advanced, setAdvanced] = useState(false);
   const operations = useManagement(account, activity);
   const form = useForm<CreateValues>({
     defaultValues: defaults,
     resolver: zodResolver(createSchema(() => new Date(), toInstant, defaults)),
   });
-  const [area, visibility] = useWatch({ control: form.control, name: ["area_id", "visibility"] });
+  const [area, visibility, place, address] = useWatch({
+    control: form.control,
+    name: ["area_id", "visibility", "venue", "address"],
+  });
+  const saveButton = useRef<HTMLButtonElement>(null);
   const categories = useCategories();
   const regions = useRegions();
   const venues = useVenues(account, area);
   const save = useMutation({
     mutationFn: async (values: CreateValues) => {
-      const venue =
-        values.venue_id ||
-        (
-          await operations.createVenue({
-            name: values.venue,
-            address: values.address,
-            area_id: values.area_id,
-          })
-        ).id;
+      let venue_id = values.venue_id;
+      if (!venue_id) {
+        const venue = await operations.createVenue({
+          name: values.venue.trim(),
+          address: values.address.trim(),
+          area_id: values.area_id,
+        });
+        if (venue.address_conflict) return { conflict: venue };
+        venue_id = venue.id;
+      }
       const body = {
         title: values.title.trim(),
         description: values.description.trim(),
-        venue_id: venue,
+        venue_id,
         category_id: values.category_id,
         min_players: values.min_players,
         max_players: values.max_players,
@@ -108,9 +117,10 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         if (startChanged) patch.starts_at = times.starts_at;
         patch.ends_at = times.ends_at;
       }
-      return Object.keys(patch).length > 1 ? operations.save(patch) : base;
+      return { updated: Object.keys(patch).length > 1 ? await operations.save(patch) : base };
     },
-    onSuccess: async (updated) => {
+    onSuccess: async ({ updated }) => {
+      if (!updated) return;
       setBase(updated);
       form.reset(valuesFor(updated));
       notify("success", t("activity:manage.saved"));
@@ -121,6 +131,14 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         await operations.refresh();
     },
   });
+  // The question belongs to the place that was sent; another place is another question.
+  const sent = save.variables;
+  const conflict =
+    sent?.venue.trim() === place.trim() &&
+    sent.address.trim() === address.trim() &&
+    sent.area_id === area
+      ? save.data?.conflict
+      : undefined;
   const stale =
     activity.version > base.version ||
     (save.error instanceof ManagementError && save.error.code === "STALE_ACTIVITY_VERSION");
@@ -159,7 +177,13 @@ export function ActivityEditor({ account, activity }: { account: string; activit
   return (
     <form
       className="flex flex-col gap-4"
-      onSubmit={form.handleSubmit((values) => save.mutate(values))}
+      onSubmit={form.handleSubmit(
+        (values) => save.mutate(values),
+        (errors) => {
+          // A field in a folded part cannot take the focus.
+          if (errors.min_players || errors.waitlist) flushSync(() => setAdvanced(true));
+        },
+      )}
     >
       {stale && (
         <div
@@ -182,6 +206,12 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         categoryLocked={activity.status === "published"}
       />
       <SpotsAndFee form={form} locked={save.isPending} editing />
+      <AdvancedSettings
+        form={form}
+        locked={save.isPending}
+        open={advanced}
+        onOpenChange={setAdvanced}
+      />
       <VisibilityField
         value={visibility ?? base.visibility}
         disabled={save.isPending}
@@ -197,7 +227,32 @@ export function ActivityEditor({ account, activity }: { account: string; activit
           {t(errorKey(save.error, "activity:manage.failed"))}
         </p>
       )}
-      <Button type="submit" className="self-end" disabled={!dirty || stale || save.isPending}>
+      {conflict && (
+        <AddressConflict
+          venue={conflict}
+          onUse={() => {
+            flushSync(() => {
+              pickVenue(form, conflict);
+              save.reset();
+            });
+            saveButton.current?.focus();
+          }}
+          onRename={() => {
+            save.reset();
+            form.setError(
+              "venue",
+              { message: "activity:create.placeNameTaken" },
+              { shouldFocus: true },
+            );
+          }}
+        />
+      )}
+      <Button
+        type="submit"
+        ref={saveButton}
+        className="self-end"
+        disabled={!dirty || stale || save.isPending}
+      >
         {t("activity:manage.save")}
       </Button>
     </form>

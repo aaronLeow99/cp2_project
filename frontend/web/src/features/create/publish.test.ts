@@ -110,6 +110,16 @@ describe("device draft", () => {
     expect(readDraft("ada")).toBeNull();
   });
 
+  it("remembers that the host typed the minimum", () => {
+    writeDraft("ada", { values: VALID, ownMinimum: true });
+    expect(readDraft("ada")).toMatchObject({ ownMinimum: true });
+    // A draft from before this was kept: any other minimum than the usual one was typed.
+    writeDraft("ada", { values: { ...VALID, min_players: 5 } });
+    expect(readDraft("ada")).toMatchObject({ ownMinimum: true });
+    writeDraft("ada", { values: { ...VALID, max_players: 5, min_players: 5 } });
+    expect(readDraft("ada")).not.toHaveProperty("ownMinimum");
+  });
+
   it("ignores a saved copy that does not match the form", () => {
     localStorage.setItem("gatherx.create.ada", JSON.stringify({ values: { title: "x" } }));
     expect(readDraft("ada")).toBeNull();
@@ -130,7 +140,9 @@ function backend({
   create = "ok",
   publish = "ok",
   afterPublish = "draft",
+  conflict = false,
 }: {
+  conflict?: boolean;
   create?: "ok" | "lost";
   publish?: "ok" | "lost" | "stale" | "overlap";
   afterPublish?: "draft" | "published";
@@ -144,7 +156,9 @@ function backend({
         id: "venue-new",
         area_id: "area-pj",
         name: "Court One",
-        address: "1",
+        address: conflict ? "9 Jalan Lama" : "1 Jalan SS2",
+        address_conflict: conflict,
+        existing_address: conflict ? "9 Jalan Lama" : null,
       });
     }),
     http.post("*/api/v1/activities", async ({ request }) => {
@@ -218,6 +232,18 @@ describe("createAndPublish", () => {
     expect(calls.creates[0]).toMatchObject({ venue_id: "venue-mine" });
   });
 
+  it("creates nothing when the name is already saved with another address", async () => {
+    const calls = backend({ conflict: true });
+    const { saved, save } = recorder();
+    expect(await createAndPublish({ values: VALID }, save)).toMatchObject({
+      kind: "address_conflict",
+      venue: { id: "venue-new", name: "Court One", address: "9 Jalan Lama" },
+    });
+    expect(calls.creates).toEqual([]);
+    expect(calls.publishes).toEqual([]);
+    expect(saved).toEqual([]);
+  });
+
   it("replays the exact create request after losing its response", async () => {
     const calls = backend({ create: "lost" });
     const { saved, save } = recorder();
@@ -264,7 +290,10 @@ describe("createAndPublish", () => {
     const failed = await createAndPublish({ values: VALID, server }, recorder().save).catch(
       (e: unknown) => e,
     );
-    expect(failed).toMatchObject({ code: "RSVP_TIME_CONFLICT", key: "activity:create.overlap" });
+    expect(failed).toMatchObject({
+      code: "RSVP_TIME_CONFLICT",
+      key: "activity:create.overlapJoining",
+    });
     expect(calls.reads).toBe(0);
   });
 });

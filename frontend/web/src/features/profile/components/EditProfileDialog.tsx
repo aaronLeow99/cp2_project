@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import Cropper, { type Area, type Point } from "react-easy-crop";
 import "react-easy-crop/react-easy-crop.css";
 import "./editor.css";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
+import { Avatar } from "../../../components/ui/avatar";
 import { Button } from "../../../components/ui/button";
 import {
   DialogContent,
@@ -14,6 +15,7 @@ import {
 import { FieldError } from "../../../components/ui/field-error";
 import { Input, Textarea } from "../../../components/ui/input";
 import { errorKey } from "../../../lib/errors";
+import { hanLang } from "../../../lib/han";
 import { useAppTranslation, type TranslationKey } from "../../../lib/i18n";
 import { profileEditSchema, type ProfileEditValues } from "../../../lib/schemas";
 import { useChangeProfileImage, type ProfileImage } from "../../settings/api";
@@ -48,7 +50,15 @@ async function cropImage(src: string, area: Area) {
   );
 }
 
-function ImageEditor({ kind, current }: { kind: ProfileImage; current?: string | null }) {
+function ImageEditor({
+  kind,
+  current,
+  onPreviewChange,
+}: {
+  kind: ProfileImage;
+  current?: string | null;
+  onPreviewChange?: (url: string | undefined) => void;
+}) {
   const { t } = useAppTranslation();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -64,6 +74,9 @@ function ImageEditor({ kind, current }: { kind: ProfileImage; current?: string |
   const preview = selection?.url;
   const label = t(avatar ? "settings:images.avatar" : "settings:images.banner");
   const limit = avatar ? 1 : 2;
+  useEffect(() => {
+    onPreviewChange?.(preview);
+  }, [preview, onPreviewChange]);
   useEffect(() => {
     if (preview) return () => URL.revokeObjectURL(preview);
   }, [preview]);
@@ -249,15 +262,25 @@ export default function EditProfileDialog({
   const { t } = useAppTranslation();
   const id = useId();
   const save = useSaveProfile(account, view.username);
+  const [bannerPreview, setBannerPreview] = useState<string>();
+  const [avatarPreview, setAvatarPreview] = useState<string>();
   const {
     register,
     handleSubmit,
+    control,
     reset,
     formState: { isDirty, errors },
   } = useForm<ProfileEditValues>({
     resolver: zodResolver(profileEditSchema),
     defaultValues: { display_name: view.display_name, bio: view.bio ?? "" },
   });
+  const watchedName = useWatch({ control, name: "display_name" });
+  const watchedBio = useWatch({ control, name: "bio" });
+  const previewName = watchedName?.trim() || view.display_name;
+  const previewBio = watchedBio?.trim() ?? "";
+  const previewBanner = bannerPreview ?? view.banner_url;
+  const previewAvatar = avatarPreview ?? view.avatar_url;
+
   return (
     <DialogContent
       closeLabel={t("common:close")}
@@ -268,6 +291,9 @@ export default function EditProfileDialog({
         <DialogTitle>{t("profile:edit.title")}</DialogTitle>
         <DialogDescription>{t("profile:edit.intro")}</DialogDescription>
       </DialogHeader>
+      {/* D-39 / LAYOUT.md order: banner, avatar, display name, bio, then preview. */}
+      <ImageEditor kind="banner" current={view.banner_url} onPreviewChange={setBannerPreview} />
+      <ImageEditor kind="avatar" current={view.avatar_url} onPreviewChange={setAvatarPreview} />
       <form
         className="grid gap-3"
         onSubmit={handleSubmit((body) => {
@@ -317,8 +343,36 @@ export default function EditProfileDialog({
           </div>
         </fieldset>
       </form>
-      <ImageEditor kind="avatar" current={view.avatar_url} />
-      <ImageEditor kind="banner" current={view.banner_url} />
+      <section aria-labelledby={`${id}-preview`} className="grid min-w-0 gap-2">
+        <h3 id={`${id}-preview`} className="text-label font-semibold">
+          {t("profile:edit.preview")}
+        </h3>
+        <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="relative aspect-[3/1] max-h-32 w-full bg-linear-to-br from-surface-muted to-primary-soft">
+            {previewBanner && (
+              <img src={previewBanner} alt="" className="absolute inset-0 size-full object-cover" />
+            )}
+          </div>
+          <div className="px-4 pb-4">
+            <div className="relative mb-2 -mt-8 size-16 shrink-0 rounded-full bg-surface p-1">
+              {previewAvatar ? (
+                <img src={previewAvatar} alt="" className="size-full rounded-full object-cover" />
+              ) : (
+                <Avatar name={previewName} className="size-full text-h2" />
+              )}
+            </div>
+            <p lang={hanLang(previewName)} className="line-clamp-2 text-h2 font-semibold">
+              {previewName}
+            </p>
+            <p className="mt-0.5 break-words text-body text-text-muted">@{view.username}</p>
+            {previewBio && (
+              <p className="mt-2 max-w-prose break-words whitespace-pre-wrap text-body">
+                {previewBio}
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
     </DialogContent>
   );
 }

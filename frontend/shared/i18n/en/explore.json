@@ -23,13 +23,15 @@
     "weekend": "This weekend",
     "week": "Next 7 days",
     "custom": "Custom dates: {{range}}",
-    "clearCustom": "Clear custom dates {{range}}"
+    "clearCustom": "Clear custom dates {{range}}",
+    "tomorrow": "Tomorrow"
   },
   "price": {
     "label": "Price",
     "any": "Any price",
     "free": "Free",
-    "paid": "Paid"
+    "paid": "Paid",
+    "upTo": "Up to {{price}}"
   },
   "empty": "No activities match these filters.",
   "clear": "Clear filters",
@@ -38,12 +40,14 @@
     "selected": "({{count}} selected)",
     "title": "Filters",
     "apply": "Apply",
-    "clear": "Clear"
+    "clear": "Clear",
+    "show": "Show {{result}}",
+    "showing": "Show activities"
   },
   "pins": {
     "edit": "Edit pinned activity types",
     "title": "Pinned activity types",
-    "description": "Add your interests and pin 1 to 3. Your pins appear in Explore and For You.",
+    "description": "Add your interests and pin 1 to 3. Your pins are the tabs in Explore.",
     "order": "Order",
     "pick": "Activity types",
     "hint": "Add an interest to make it available to pin.",
@@ -70,7 +74,10 @@
     "guide": "Search activity titles, then press Enter.",
     "tooShort": "Type at least {{count}} characters, then press Enter.",
     "tooLong": "Use {{count}} characters or fewer.",
-    "empty": "No activities match “{{term}}” with these filters."
+    "empty": "No activities match “{{term}}” with these filters.",
+    "clear": "Clear the search",
+    "short": "Type at least {{count}} characters.",
+    "term": "Search: {{term}}"
   },
   "upcoming": "Upcoming activities",
   "loading": "Loading activities…",
@@ -84,5 +91,51 @@
     "latitude": "Latitude",
     "longitude": "Longitude",
     "invalid": "Enter a valid latitude and longitude for your reference point."
+  },
+  "region": "Activities in {{region}}",
+  "category": {
+    "label": "Category",
+    "any": "All categories"
+  },
+  "date": {
+    "label": "Date",
+    "any": "Any date",
+    "pick": "On one day"
+  },
+  "level": {
+    "label": "Level",
+    "any": "Any level"
+  },
+  "time": {
+    "label": "Time of day",
+    "any": "Any time",
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "evening": "Evening"
+  },
+  "seats": {
+    "label": "Seats left",
+    "any": "Any",
+    "atLeast": "{{count}} or more",
+    "pill": "{{count}} or more seats left"
+  },
+  "sort": {
+    "label": "Sort by",
+    "soonest": "Soonest",
+    "fee_asc": "Lowest price",
+    "fee_desc": "Highest price",
+    "seats_desc": "Most seats left"
+  },
+  "chosen": {
+    "label": "Filters in use",
+    "remove": "Remove filter: {{name}}",
+    "clear": "Clear all"
+  },
+  "none": {
+    "region": "Nothing is planned in {{region}} yet.",
+    "advice": "Filters to remove",
+    "withoutOne": "Remove “{{name}}” to see {{count}} activity",
+    "withoutMany": "Remove “{{name}}” to see {{count}} activities",
+    "several": "Removing one filter is not enough. Clear them all to start again."
   }
 }

@@ -201,9 +201,15 @@ function now(): string {
   return new Date().toISOString();
 }
 
-/** One tracker for the lifetime of the component (For You's "Picked for you"). */
-export function useImpressions(send: Send = sendRecommendationEvents): ImpressionTracker {
+/**
+ * One tracker for the lifetime of the component (For You's "Picked for you"). `covered`: the
+ * activity panel lies over the cards, so none of them is seen meanwhile and no view is counted.
+ */
+export function useImpressions(
+  covered = false,
+  send: Send = sendRecommendationEvents,
+): ImpressionTracker {
   const [tracker] = useState(() => new ImpressionTracker(send));
-  useEffect(() => tracker.start(), [tracker]);
+  useEffect(() => (covered ? undefined : tracker.start()), [tracker, covered]);
   return tracker;
 }

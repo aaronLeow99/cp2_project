@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { LevelBadge } from "../../../components/common/LevelBadge";
 import { Button } from "../../../components/ui/button";
 import {
@@ -71,6 +71,21 @@ export function LevelDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The same choice inside a dialog that is already open: it takes the place of that content. */
+export function LevelStep(props: Parameters<typeof LevelForm>[0]) {
+  const step = useRef<HTMLDivElement>(null);
+  useEffect(() => step.current?.focus(), []);
+  return (
+    <div
+      ref={step}
+      tabIndex={-1}
+      className="min-h-0 overflow-y-auto overscroll-contain p-6 focus:outline-none max-md:pt-10"
+    >
+      <LevelForm {...props} />
+    </div>
   );
 }
 

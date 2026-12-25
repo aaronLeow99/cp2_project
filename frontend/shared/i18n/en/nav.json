@@ -15,5 +15,15 @@
   "newMessages": "new messages",
   "unreadNotifications": "{{count}} unread",
   "hosted": "My hosted activities",
-  "activity": "Activity"
+  "activity": "Activity",
+  "home": "Home",
+  "region": {
+    "label": "Browse region",
+    "trigger": "Browse region: {{region}}",
+    "title": "Browse region",
+    "malaysia": "Malaysia",
+    "allMalaysia": "All of Malaysia",
+    "wholeState": "All of {{name}}",
+    "back": "Back to states"
+  }
 }

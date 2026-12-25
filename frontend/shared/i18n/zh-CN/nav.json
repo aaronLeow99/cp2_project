@@ -15,5 +15,15 @@
   "newMessages": "有新消息",
   "unreadNotifications": "{{count}} 条未读",
   "hosted": "我发起的活动",
-  "activity": "活动"
+  "activity": "活动",
+  "home": "首页",
+  "region": {
+    "label": "浏览地区",
+    "trigger": "浏览地区：{{region}}",
+    "title": "浏览地区",
+    "malaysia": "马来西亚",
+    "allMalaysia": "全马来西亚",
+    "wholeState": "整个{{name}}",
+    "back": "返回州列表"
+  }
 }

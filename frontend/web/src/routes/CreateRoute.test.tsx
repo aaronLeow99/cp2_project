@@ -3,12 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { createQueryClient } from "../app/providers";
 import { renderWithProviders } from "../test/render";
 import { server } from "../test/server";
 import { sessionKeys } from "../features/auth/api";
 import { EMPTY_VALUES, writeDraft } from "../features/create/draft";
+import { toLocalInput } from "../lib/time";
 import { CreateRoute } from "./CreateRoute";
 
 const CSRF = "test-csrf-token";
@@ -57,19 +58,30 @@ const created = { id: "act-1", version: 1, public_slug: "AbCdE12345", status: "d
 
 type Calls = { venues: unknown[]; creates: unknown[]; publishes: unknown[] };
 
-function backend({ venues = [] as unknown[], publish = "ok" as "ok" | "overlap" } = {}): Calls {
+const SAVED = { id: "venue-mine", area_id: "area-pj", name: "Court One", address: "1 Jalan SS2" };
+
+function backend({
+  venues = [] as unknown[],
+  publish = "ok" as "ok" | "overlap",
+  /** The address "Court One" is already saved with. */
+  savedAddress = "",
+} = {}): Calls {
   const calls: Calls = { venues: [], creates: [], publishes: [] };
   server.use(
     http.get("*/api/v1/categories", () => HttpResponse.json({ items: categories })),
     http.get("*/api/v1/regions", () => HttpResponse.json({ items: regions })),
     http.get("*/api/v1/venues", () => HttpResponse.json(venues)),
     http.post("*/api/v1/venues", async ({ request }) => {
-      calls.venues.push(await request.json());
+      const sent = (await request.json()) as { name: string; address: string };
+      calls.venues.push(sent);
+      const conflict = Boolean(savedAddress) && sent.name === "Court One";
       return HttpResponse.json({
-        id: "venue-new",
+        id: conflict ? "venue-mine" : "venue-new",
         area_id: "area-pj",
-        name: "Court",
-        address: "x",
+        name: sent.name,
+        address: conflict ? savedAddress : sent.address,
+        address_conflict: conflict,
+        existing_address: conflict ? savedAddress : null,
       });
     }),
     http.post("*/api/v1/activities", async ({ request }) => {
@@ -107,11 +119,19 @@ async function fill() {
   const user = userEvent.setup();
   await user.type(await screen.findByLabelText("Activity name"), "Friday doubles");
   await user.selectOptions(screen.getByLabelText("Category"), "cat-badminton");
+  await user.click(screen.getByRole("radio", { name: "Pick date" }));
   fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2030-01-10" } });
   fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "20:00" } });
   fireEvent.change(screen.getByLabelText("Ends"), { target: { value: "22:00" } });
-  await user.selectOptions(await screen.findByLabelText("Area"), "area-pj");
   return user;
+}
+
+/** Types a new place, then its area and address. */
+async function newPlace(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByRole("combobox", { name: "Place" }), "Court One");
+  await user.click(screen.getByRole("option", { name: "Use “Court One” as a new place" }));
+  await user.selectOptions(screen.getByLabelText("Area"), "area-pj");
+  await user.type(screen.getByLabelText("Address"), "1 Jalan SS2");
 }
 
 describe("CreateRoute", () => {
@@ -133,11 +153,17 @@ describe("CreateRoute", () => {
     for (const name of ["Start with the idea", "A time and a place", "Spots and fee"]) {
       expect(screen.getByRole("group", { name })).toBeVisible();
     }
-    await user.click(screen.getByRole("button", { name: "Review activity" }));
+    await user.click(screen.getByRole("button", { name: "Publish" }));
     const title = screen.getByLabelText("Activity name");
     await waitFor(() => expect(title).toHaveFocus());
     expect(title).toHaveAccessibleDescription("3 to 80 characters. Use 3 to 80 characters.");
-    expect(screen.getByLabelText("Address")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("radiogroup", { name: "Day" })).toHaveAccessibleDescription(
+      "Fill in this field.",
+    );
+    const place = screen.getByRole("combobox", { name: "Place" });
+    expect(place).toHaveAttribute("aria-invalid", "true");
+    // The area and the address are asked only once there is a new place.
+    expect(screen.queryByLabelText("Address")).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -149,16 +175,15 @@ describe("CreateRoute", () => {
         selector: "[role=status]",
       }),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Review activity" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
   });
 
   it("reviews, creates the venue and the draft, publishes and opens the activity", async () => {
     const calls = backend();
     const { router } = renderPage();
     const user = await fill();
-    await user.type(screen.getByLabelText("Venue name"), "Court One");
-    await user.type(screen.getByLabelText("Address"), "1 Jalan SS2");
-    await user.click(screen.getByRole("button", { name: "Review activity" }));
+    await newPlace(user);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
 
     const review = await screen.findByRole("dialog", { name: "Check before you publish" });
     expect(within(review).getByText("Friday doubles")).toBeVisible();
@@ -182,29 +207,29 @@ describe("CreateRoute", () => {
     });
     renderPage();
     const user = await fill();
-    await waitFor(() => expect(document.querySelector("#create-venues option")).not.toBeNull());
-    await user.type(screen.getByLabelText("Venue name"), "court one");
-    const address = screen.getByLabelText("Address");
-    expect(address).toHaveValue("1 Jalan SS2");
-    expect(address).toHaveAttribute("readonly");
-    expect(screen.getByText("Using your saved venue and its address.")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Review activity" }));
+    // The venues of the home area are there before an area is chosen.
+    const place = screen.getByRole("combobox", { name: "Place" });
+    await user.type(place, "ss2");
+    await user.click(await screen.findByRole("option", { name: /Court One/ }));
+    expect(place).toHaveValue("Court One");
+    expect(place).toHaveAccessibleDescription("1 Jalan SS2, Petaling Jaya");
+    expect(screen.queryByLabelText("Address")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Publish" }));
     await user.click(await screen.findByRole("button", { name: "Publish activity" }));
     await waitFor(() => expect(calls.publishes).toHaveLength(1));
     expect(calls.venues).toEqual([]);
     expect(calls.creates[0]).toMatchObject({ venue_id: "venue-mine" });
   });
 
-  it("returns to the form with the error on I will play when the host seat overlaps", async () => {
+  it("returns to the form with the error on I'm joining when the host seat overlaps", async () => {
     const calls = backend({ publish: "overlap" });
     renderPage();
     const user = await fill();
-    await user.type(screen.getByLabelText("Venue name"), "Court One");
-    await user.type(screen.getByLabelText("Address"), "1 Jalan SS2");
-    await user.click(screen.getByRole("button", { name: "Review activity" }));
+    await newPlace(user);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
     await user.click(await screen.findByRole("button", { name: "Publish activity" }));
 
-    const play = await screen.findByRole("checkbox", { name: "I will play (takes one spot)" });
+    const play = await screen.findByRole("switch", { name: "I'm joining" });
     await waitFor(() => expect(play).toHaveFocus());
     expect(play).toHaveAccessibleDescription(/You already have a booking at this time/);
     // The draft now exists on the server: its fields are locked, the seat choice is not.
@@ -212,7 +237,7 @@ describe("CreateRoute", () => {
     expect(play).toBeEnabled();
     expect(screen.getByText(/This draft is saved on GatherX/)).toBeVisible();
     await user.click(play);
-    await user.click(screen.getByRole("button", { name: "Review activity" }));
+    await user.click(screen.getByRole("button", { name: "Publish" }));
     await user.click(await screen.findByRole("button", { name: "Publish activity" }));
     await waitFor(() => expect(calls.publishes).toHaveLength(2));
     expect(calls.publishes[1]).toEqual({ version: 1, host_plays: false });
@@ -231,6 +256,257 @@ describe("CreateRoute", () => {
       expect(localStorage.getItem("gatherx.create.fixture-host")).toContain("Saved title!"),
     );
     await user.click(screen.getByRole("button", { name: "Start a new draft" }));
-    expect(title).toHaveValue("");
+    expect(screen.getByLabelText("Activity name")).toHaveValue("");
+  });
+
+  it("drops the address of a saved venue from a reloaded draft when its name changes", async () => {
+    backend();
+    const { id: venue_id, area_id, name: venue, address } = SAVED;
+    writeDraft("fixture-host", {
+      values: { ...EMPTY_VALUES, venue, venue_id, area_id, address },
+    });
+    renderPage();
+    const user = userEvent.setup();
+    const place = await screen.findByRole("combobox", { name: "Place" });
+    await waitFor(() => expect(place).toHaveAccessibleDescription("1 Jalan SS2, Petaling Jaya"));
+    await user.type(place, " B");
+    expect(screen.getByLabelText("Address")).toHaveValue("");
+    // An address the host typed belongs to the new place, so it stays with a better name.
+    await user.type(screen.getByLabelText("Address"), "1 Jalan SS2");
+    await user.type(place, "2");
+    expect(screen.getByLabelText("Address")).toHaveValue("1 Jalan SS2");
+  });
+
+  it("stops at a saved name with another address, and publishes there only when told", async () => {
+    const calls = backend({ savedAddress: "9 Jalan Lama" });
+    renderPage();
+    const user = await fill();
+    await newPlace(user);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    const review = await screen.findByRole("dialog", { name: "Check before you publish" });
+    await user.click(within(review).getByRole("button", { name: "Publish activity" }));
+
+    const question = await within(review).findByRole("alert");
+    expect(question).toHaveTextContent("You already saved “Court One” in this area");
+    expect(question).toHaveTextContent("9 Jalan Lama");
+    expect(within(review).queryByRole("button", { name: "Publish activity" })).toBeNull();
+    expect(calls.creates).toEqual([]);
+
+    await user.click(within(review).getByRole("button", { name: "Use saved address" }));
+    expect(within(review).getByText("Court One, 9 Jalan Lama, Petaling Jaya")).toBeVisible();
+    expect(calls.creates).toEqual([]);
+    const publish = within(review).getByRole("button", { name: "Publish activity" });
+    expect(publish).toHaveFocus();
+    await user.click(publish);
+    await waitFor(() => expect(calls.publishes).toHaveLength(1));
+    expect(calls.creates[0]).toMatchObject({ venue_id: "venue-mine" });
+    expect(calls.venues).toHaveLength(1);
+  });
+
+  it("goes back to the place for another name, and keeps the address the host typed", async () => {
+    const calls = backend({ savedAddress: "9 Jalan Lama" });
+    // jsdom has no layout: this only shows that the question asks to be seen as a whole.
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    onTestFinished(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+    renderPage();
+    const user = await fill();
+    await newPlace(user);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(await screen.findByRole("button", { name: "Publish activity" }));
+    const rename = await screen.findByRole("button", { name: "Change place name" });
+    expect(scrolled.at(-1)).toContainElement(rename);
+    await user.click(rename);
+
+    const place = screen.getByRole("combobox", { name: "Place" });
+    await waitFor(() => expect(place).toHaveFocus());
+    expect(place).toHaveAccessibleDescription(/You already have a place with this name/);
+    expect(screen.getByLabelText("Address")).toHaveValue("1 Jalan SS2");
+    await user.type(place, " Annex");
+    expect(place).not.toHaveAccessibleDescription(/You already have a place with this name/);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(await screen.findByRole("button", { name: "Publish activity" }));
+    await waitFor(() => expect(calls.publishes).toHaveLength(1));
+    expect(calls.venues.at(-1)).toEqual({
+      area_id: "area-pj",
+      name: "Court One Annex",
+      address: "1 Jalan SS2",
+    });
+    expect(calls.creates[0]).toMatchObject({ venue_id: "venue-new" });
+  });
+
+  it("keeps a minimum the host typed, also the usual one and also after a reload", async () => {
+    const calls = backend();
+    const first = renderPage();
+    const user = await fill();
+    await newPlace(user);
+    const spots = (value: string) =>
+      fireEvent.change(screen.getByLabelText("Total spots"), { target: { value } });
+    const minimum = () => screen.getByLabelText("Minimum to go ahead");
+    spots("4");
+    expect(minimum()).toHaveValue(4);
+    // 8 is also what the form would choose: typing it still makes it the host's own.
+    spots("20");
+    expect(minimum()).toHaveValue(8);
+    fireEvent.change(minimum(), { target: { value: "" } });
+    fireEvent.change(minimum(), { target: { value: "8" } });
+    spots("6");
+    expect(minimum()).toHaveValue(8);
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(minimum()).toHaveFocus());
+    expect(minimum()).toHaveAttribute("aria-invalid", "true");
+    spots("20");
+    await waitFor(() =>
+      expect(localStorage.getItem("gatherx.create.fixture-host")).toContain('"max_players":20'),
+    );
+
+    first.unmount();
+    renderPage();
+    await screen.findByLabelText("Total spots");
+    spots("6");
+    expect(minimum()).toHaveValue(8);
+    expect(calls.creates).toEqual([]);
+  });
+
+  it("starts the day, the place and the minimum again with a new draft", async () => {
+    backend({ venues: [SAVED] });
+    renderPage();
+    const user = await fill();
+    const today = toLocalInput(new Date()).slice(0, 10);
+    // Pick date stays open for today; only a new draft closes it.
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: today } });
+    await user.type(screen.getByRole("combobox", { name: "Place" }), "ss2");
+    await user.click(await screen.findByRole("option", { name: /Court One/ }));
+    fireEvent.change(screen.getByLabelText("Minimum to go ahead"), { target: { value: "3" } });
+    await user.click(screen.getByRole("button", { name: "Start a new draft" }));
+
+    for (const name of ["Today", "Tomorrow", "Pick date"])
+      expect(screen.getByRole("radio", { name })).not.toBeChecked();
+    expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
+    const place = screen.getByRole("combobox", { name: "Place" });
+    expect(place).toHaveValue("");
+    // The address of the old draft's venue means nothing here: typed again, it is the host's own.
+    await user.type(place, "Hall");
+    await user.type(screen.getByLabelText("Address"), "1 Jalan SS2");
+    await user.type(place, " B");
+    expect(screen.getByLabelText("Address")).toHaveValue("1 Jalan SS2");
+    fireEvent.change(screen.getByLabelText("Total spots"), { target: { value: "5" } });
+    expect(screen.getByLabelText("Minimum to go ahead")).toHaveValue(5);
+  });
+
+  it("finds a place with the keyboard, and an area offers its own venues", async () => {
+    backend({
+      venues: [{ id: "venue-mine", area_id: "area-pj", name: "Court One", address: "1 Jalan SS2" }],
+    });
+    renderPage({ ...profile, home_area_id: "" });
+    const user = userEvent.setup();
+    const place = await screen.findByRole("combobox", { name: "Place" });
+    await user.type(place, "peta");
+    expect(within(screen.getByRole("listbox")).getAllByRole("option")).toHaveLength(2);
+    await user.keyboard("{ArrowDown}");
+    expect(place).toHaveAttribute(
+      "aria-activedescendant",
+      screen.getByRole("option", { name: /Petaling Jaya/, selected: true }).id,
+    );
+    await user.keyboard("{Enter}");
+    expect(place).toHaveValue("");
+    expect(place).toHaveFocus();
+    expect(screen.getByLabelText("Area")).toHaveValue("area-pj");
+    await screen.findByRole("option", { name: /Court One/ });
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(place).toHaveValue("Court One");
+    expect(place).toHaveAttribute("aria-expanded", "false");
+    // Another name is another place: the saved address does not stay behind.
+    await user.type(place, "3");
+    expect(screen.getByLabelText("Address")).toHaveValue("");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("offers today and tomorrow, and keeps the date itself in the draft", async () => {
+    backend();
+    renderPage();
+    const user = userEvent.setup();
+    const saved = () =>
+      (
+        JSON.parse(localStorage.getItem("gatherx.create.fixture-host") ?? "{}") as {
+          values?: { date: string };
+        }
+      ).values?.date;
+    const today = toLocalInput(new Date()).slice(0, 10);
+    const tomorrow = toLocalInput(new Date(Date.now() + 86_400_000)).slice(0, 10);
+    await user.click(await screen.findByRole("radio", { name: "Tomorrow" }));
+    await waitFor(() => expect(saved()).toBe(tomorrow));
+    await user.click(screen.getByRole("radio", { name: "Today" }));
+    await waitFor(() => expect(saved()).toBe(today));
+    expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Pick date" }));
+    expect(screen.getByLabelText("Date")).toHaveValue(today);
+  });
+
+  it("keeps the minimum and the waitlist places folded, and opens them for an error", async () => {
+    const calls = backend();
+    renderPage();
+    const user = await fill();
+    await newPlace(user);
+    const minimum = screen.getByLabelText("Minimum to go ahead");
+    const places = screen.getByLabelText("Waitlist places");
+    const folded = minimum.closest("details")!;
+    expect(folded.open).toBe(false);
+    // A smaller group lowers the usual minimum of 8.
+    const spots = screen.getByLabelText("Total spots");
+    await user.clear(spots);
+    await user.type(spots, "4");
+    expect(minimum).toHaveValue(4);
+    await user.clear(spots);
+    await user.type(spots, "12");
+    expect(minimum).toHaveValue(8);
+
+    fireEvent.change(minimum, { target: { value: "20" } });
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(minimum).toHaveFocus());
+    expect(folded.open).toBe(true);
+    fireEvent.change(minimum, { target: { value: "6" } });
+
+    const waitlist = screen.getByRole("switch", { name: "Waitlist" });
+    expect(waitlist).toBeChecked();
+    fireEvent.change(places, { target: { value: "5" } });
+    await user.click(waitlist);
+    expect(places).toHaveValue(0);
+    await user.click(waitlist);
+    expect(places).toHaveValue(5);
+    await user.click(waitlist);
+    await user.click(screen.getByRole("switch", { name: "I'm joining" }));
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(await screen.findByRole("button", { name: "Publish activity" }));
+    await waitFor(() => expect(calls.publishes).toEqual([{ version: 1, host_plays: false }]));
+    expect(calls.creates[0]).toMatchObject({
+      min_players: 6,
+      max_players: 12,
+      waitlist_capacity: 0,
+    });
+  });
+
+  it("saves an unfinished draft on request, and says so when the device refuses", async () => {
+    const calls = backend();
+    renderPage();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Activity name"), "Half");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(await screen.findByText("Draft saved on this device.")).toBeVisible();
+    expect(localStorage.getItem("gatherx.create.fixture-host")).toContain("Half");
+    expect(calls.creates).toEqual([]);
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    full.mockRestore();
+    expect(await screen.findByText("Could not save the draft on this device.")).toBeVisible();
   });
 });

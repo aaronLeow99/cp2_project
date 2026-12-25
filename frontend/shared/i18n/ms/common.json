@@ -1,6 +1,7 @@
 {
   "approximateArea": "Kawasan anggaran",
   "loading": "Memuatkan GatherX…",
+  "pageFailed": "Halaman ini tidak dapat dimuatkan.",
   "home": "Laman utama GatherX",
   "retry": "Cuba lagi",
   "systemStatus": "Status sistem",

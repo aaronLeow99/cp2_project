@@ -23,13 +23,15 @@
     "weekend": "Hujung minggu ini",
     "week": "7 hari akan datang",
     "custom": "Tarikh tersuai: {{range}}",
-    "clearCustom": "Kosongkan tarikh tersuai {{range}}"
+    "clearCustom": "Kosongkan tarikh tersuai {{range}}",
+    "tomorrow": "Esok"
   },
   "price": {
     "label": "Harga",
     "any": "Sebarang harga",
     "free": "Percuma",
-    "paid": "Berbayar"
+    "paid": "Berbayar",
+    "upTo": "Hingga {{price}}"
   },
   "empty": "Tiada aktiviti yang sepadan dengan penapis ini.",
   "clear": "Kosongkan penapis",
@@ -38,12 +40,14 @@
     "selected": "({{count}} dipilih)",
     "title": "Penapis",
     "apply": "Guna",
-    "clear": "Kosongkan"
+    "clear": "Kosongkan",
+    "show": "Papar: {{result}}",
+    "showing": "Papar aktiviti"
   },
   "pins": {
     "edit": "Sunting jenis aktiviti yang disematkan",
     "title": "Jenis aktiviti disematkan",
-    "description": "Tambah minat anda dan sematkan 1 hingga 3 jenis. Pilihan disematkan dipaparkan dalam Teroka dan Untuk Anda.",
+    "description": "Tambah minat anda dan sematkan 1 hingga 3 jenis. Pilihan yang disematkan menjadi tab dalam Teroka.",
     "order": "Susunan",
     "pick": "Jenis aktiviti",
     "hint": "Tambah minat untuk membolehkan anda menyematkannya.",
@@ -70,7 +74,10 @@
     "guide": "Cari tajuk aktiviti, kemudian tekan Enter.",
     "tooShort": "Taip sekurang-kurangnya {{count}} aksara, kemudian tekan Enter.",
     "tooLong": "Gunakan {{count}} aksara atau kurang.",
-    "empty": "Tiada aktiviti yang sepadan dengan “{{term}}” bagi penapis ini."
+    "empty": "Tiada aktiviti yang sepadan dengan “{{term}}” bagi penapis ini.",
+    "clear": "Kosongkan carian",
+    "short": "Taip sekurang-kurangnya {{count}} aksara.",
+    "term": "Carian: {{term}}"
   },
   "upcoming": "Aktiviti akan datang",
   "loading": "Memuatkan aktiviti…",
@@ -84,5 +91,51 @@
     "latitude": "Latitud",
     "longitude": "Longitud",
     "invalid": "Masukkan latitud dan longitud yang sah untuk titik rujukan anda."
+  },
+  "region": "Aktiviti di {{region}}",
+  "category": {
+    "label": "Kategori",
+    "any": "Semua kategori"
+  },
+  "date": {
+    "label": "Tarikh",
+    "any": "Sebarang tarikh",
+    "pick": "Pada satu hari"
+  },
+  "level": {
+    "label": "Tahap",
+    "any": "Sebarang tahap"
+  },
+  "time": {
+    "label": "Waktu",
+    "any": "Bila-bila masa",
+    "morning": "Pagi",
+    "afternoon": "Petang",
+    "evening": "Malam"
+  },
+  "seats": {
+    "label": "Tempat kosong",
+    "any": "Sebarang",
+    "atLeast": "{{count}} atau lebih",
+    "pill": "{{count}} atau lebih tempat kosong"
+  },
+  "sort": {
+    "label": "Susun mengikut",
+    "soonest": "Paling awal",
+    "fee_asc": "Harga terendah",
+    "fee_desc": "Harga tertinggi",
+    "seats_desc": "Paling banyak tempat kosong"
+  },
+  "chosen": {
+    "label": "Penapis yang digunakan",
+    "remove": "Buang penapis: {{name}}",
+    "clear": "Kosongkan semua"
+  },
+  "none": {
+    "region": "Belum ada aktiviti yang dirancang di {{region}}.",
+    "advice": "Penapis yang boleh dibuang",
+    "withoutOne": "Buang “{{name}}” untuk melihat {{count}} aktiviti",
+    "withoutMany": "Buang “{{name}}” untuk melihat {{count}} aktiviti",
+    "several": "Membuang satu penapis tidak mencukupi. Kosongkan semuanya untuk bermula semula."
   }
 }

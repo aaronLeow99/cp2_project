@@ -56,6 +56,12 @@
     transform: translateY(100%);
   }
 }
+@keyframes panel-grow {
+  from {
+    opacity: 0;
+    transform: var(--from, translate(0, 0)) scale(var(--from-scale, 0.96));
+  }
+}
 @keyframes page-enter {
   from {
     opacity: 0;
@@ -101,6 +107,38 @@
   animation: page-enter var(--motion-page) var(--ease-enter);
   &:has([data-fixed-bar]) {
     animation-name: fade-in;
+  }
+}
+
+/* The activity panel: it grows out of its card, or rises from the bottom edge of a phone, and then one
+   white light crosses it once (never gold: gold is a level). */
+@utility panel-motion {
+  &[data-state="open"] {
+    animation: panel-grow var(--motion-panel) var(--ease-enter);
+    @media (width < 48rem) {
+      animation-name: slide-in-bottom;
+    }
+  }
+  &[data-state="closed"] {
+    animation: zoom-out var(--motion-dialog-exit) var(--ease-exit);
+    @media (width < 48rem) {
+      animation-name: slide-out-bottom;
+    }
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent 32%, var(--starlight) 50%, transparent 68%);
+    transform: translateX(-100%);
+    animation: starlight var(--motion-sweep) linear var(--motion-panel);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      display: none;
+    }
   }
 }
 
@@ -239,6 +277,11 @@
   }
   @keyframes slide-out-bottom {
     to {
+      opacity: 0;
+    }
+  }
+  @keyframes panel-grow {
+    from {
       opacity: 0;
     }
   }

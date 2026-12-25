@@ -8,7 +8,7 @@
   "notFound": {
     "title": "This activity is not available",
     "body": "It may have been removed, or the link may be wrong.",
-    "home": "Back to For You"
+    "home": "Back to Home"
   },
   "status": {
     "full": "Full",
@@ -183,6 +183,11 @@
     "feeLimit": "Enter RM 1 to 500, with up to two decimals.",
     "failed": "Could not publish. Your draft is saved, so you can try again.",
     "venueError": "This venue is not available any more. Enter the venue again.",
+    "addressConflict": "You already saved “{{name}}” in this area with another address:",
+    "addressConflictChoice": "Use the saved address, or give this place another name.",
+    "useSavedAddress": "Use saved address",
+    "renamePlace": "Change place name",
+    "placeNameTaken": "You already have a place with this name in this area. Use another name.",
     "venuesFailed": "Could not load your venues.",
     "overlap": "You already have a booking at this time. Untick \"I will play\", or start a new draft with another time.",
     "verify": "Verify your email to publish an activity.",
@@ -197,7 +202,28 @@
     "templateLocked": "Finish or recover the existing submission before starting a new draft.",
     "templateConflict": "You have an existing draft. Keep it, or replace it with a fresh draft based on this activity.",
     "continueDraft": "Open Create",
-    "replaceDraft": "Replace draft"
+    "replaceDraft": "Replace draft",
+    "day": "Day",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "pickDate": "Pick date",
+    "place": "Place",
+    "placeSearch": "Search a venue or an area",
+    "places": "Places found",
+    "placeHint": "Pick one of your venues or an area, or type a new place.",
+    "newPlace": "Use “{{name}}” as a new place",
+    "joining": "I'm joining",
+    "joiningHint": "You take one of the spots.",
+    "overlapJoining": "You already have a booking at this time. Turn off “I'm joining”, or start a new draft with another time.",
+    "waitlistOn": "Waitlist",
+    "waitlistOnHint": "People can wait for a spot when all are taken.",
+    "minHint": "The activity needs at least this many people.",
+    "addGear": "Add what to bring",
+    "advanced": "Advanced settings",
+    "saveDraft": "Save draft",
+    "draftSaved": "Draft saved on this device.",
+    "draftNotSaved": "Could not save the draft on this device.",
+    "publishNext": "Publish"
   },
   "manage": {
     "hosted": "My hosted activities",

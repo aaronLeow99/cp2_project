@@ -19,28 +19,6 @@ const profile: Profile = {
   home_point: null,
   consents: [],
 };
-const regions = [
-  ["10000000-0000-4000-8000-000000000000", null, "country", "Malaysia"],
-  [
-    "10000000-0000-4000-8000-000000000001",
-    "10000000-0000-4000-8000-000000000000",
-    "state",
-    "Selangor",
-  ],
-  [
-    "10000000-0000-4000-8000-000000000002",
-    "10000000-0000-4000-8000-000000000001",
-    "area",
-    "Petaling Jaya",
-  ],
-].map(([id, parent_id, level, name], index) => ({
-  id,
-  parent_id,
-  level,
-  code: String(name).toLowerCase(),
-  name,
-  sort_order: index,
-}));
 const categories = ["fitness-wellness", "sports", "tabletop-games"].map((code, index) => ({
   id: `20000000-0000-4000-8000-00000000000${index}`,
   code,
@@ -55,6 +33,7 @@ const categories = ["fitness-wellness", "sports", "tabletop-games"].map((code, i
 /** A backend where the user signs in without a username and onboarding sets one. */
 async function mockBackend(page: Page, { signedIn = false } = {}) {
   let session: typeof profile | null = signedIn ? profile : null;
+  const patches: unknown[] = [];
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({ status: 401, json: { error: { code: "AUTH_REQUIRED", message: "x" } } }),
   );
@@ -70,7 +49,9 @@ async function mockBackend(page: Page, { signedIn = false } = {}) {
   });
   await page.route("**/api/v1/users/me", (route) => {
     if (route.request().method() === "PATCH") {
-      session = { ...profile, ...(route.request().postDataJSON() as object) };
+      const body = route.request().postDataJSON() as object;
+      patches.push(body);
+      session = { ...profile, ...body };
     }
     return session
       ? route.fulfill({ status: 200, json: session })
@@ -79,16 +60,16 @@ async function mockBackend(page: Page, { signedIn = false } = {}) {
   await page.route("**/api/v1/users/me/interests", (route) =>
     route.fulfill({ status: 200, json: route.request().postDataJSON() }),
   );
-  await page.route("**/api/v1/regions", (route) =>
-    route.fulfill({ status: 200, json: { items: regions } }),
-  );
   await page.route("**/api/v1/categories", (route) =>
     route.fulfill({ status: 200, json: { items: categories } }),
   );
+  return { patches };
 }
 
-test("a new account signs in, onboards and lands where it was heading", async ({ page }) => {
-  await mockBackend(page);
+test("a new account signs in, onboards without a region step, and lands where it was heading", async ({
+  page,
+}) => {
+  const { patches } = await mockBackend(page);
   await page.goto("/");
   await expect(page).toHaveURL(/\/login\?next=%2F$/);
   await page.getByLabel("Email or username").fill("ada@example.com");
@@ -96,16 +77,17 @@ test("a new account signs in, onboards and lands where it was heading", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL(/\/onboarding\?next=%2F$/);
+  await expect(page.getByLabel("State")).toHaveCount(0);
+  await expect(page.getByLabel("Area")).toHaveCount(0);
   await page.getByLabel("Username").fill("ada_lovelace");
-  await page.getByLabel("State").selectOption("Selangor");
-  await page.getByLabel("Area").selectOption("Petaling Jaya");
   await page.getByRole("checkbox", { name: "Fitness & Wellness" }).check();
   // No level is asked: a participant gives one per activity on joining (PR 6).
   await expect(page.getByRole("radio")).toHaveCount(0);
   await page.getByRole("button", { name: "Continue" }).click();
 
-  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
+  expect(patches).toEqual([{ username: "ada_lovelace" }]);
 });
 
 test("onboarding works by keyboard", async ({ page }) => {
@@ -114,12 +96,6 @@ test("onboarding works by keyboard", async ({ page }) => {
   await page.getByLabel("Username").focus();
   await page.keyboard.type("ada_lovelace");
   await page.keyboard.press("Tab");
-  await expect(page.getByLabel("State")).toBeFocused();
-  await page.getByLabel("State").selectOption("Selangor");
-  await page.keyboard.press("Tab");
-  await expect(page.getByLabel("Area")).toBeFocused();
-  await page.getByLabel("Area").selectOption("Petaling Jaya");
-  await page.keyboard.press("Tab");
   await expect(page.getByRole("checkbox", { name: "Fitness & Wellness" })).toBeFocused();
   await page.keyboard.press("Space");
   await expect(page.getByRole("checkbox", { name: "Fitness & Wellness" })).toBeChecked();
@@ -127,7 +103,7 @@ test("onboarding works by keyboard", async ({ page }) => {
   await expect(page.getByRole("checkbox", { name: "Sports" })).toBeFocused();
   await page.getByRole("button", { name: "Continue" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 });
 
 test("the main button of the first setup has the aurora", async ({ page }) => {

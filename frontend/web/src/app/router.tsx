@@ -1,23 +1,11 @@
-import { namespaces, type Namespace } from "@gatherx/i18n/metadata";
-import { lazy, Suspense, type ComponentType } from "react";
+import { namespaces } from "@gatherx/i18n/metadata";
 import { createBrowserRouter, matchRoutes, Navigate, type RouteObject } from "react-router";
 import { ForYouRoute } from "../routes/ForYouRoute";
+import { forgetPanelOnLoad } from "../components/common/panel-link";
 import { RequireAuth, RequireOnboarded } from "./guards";
 import { AppShell } from "./layouts/AppShell";
+import { lazyPage, page } from "./pages";
 import { TranslationGate, TranslationLoading } from "../components/common/TranslationGate";
-
-function translatedRoute(required: readonly Namespace[], load: () => Promise<ComponentType>) {
-  let loaded: Promise<{ default: ComponentType }> | undefined;
-  const preload = () => (loaded ??= load().then((Component) => ({ default: Component })));
-  const Component = lazy(preload);
-  return (
-    <TranslationGate required={required} preload={preload}>
-      <Suspense fallback={<TranslationLoading />}>
-        <Component />
-      </Suspense>
-    </TranslationGate>
-  );
-}
 
 /** The sign-up, verification and recovery routes come from one module. */
 const auth = () => import("../routes/AuthRoutes");
@@ -29,25 +17,25 @@ export const routes: RouteObject[] = [
     hydrateFallbackElement: <TranslationLoading />,
     children: [
       {
-        lazy: async () => ({ Component: (await import("./layouts/AuthLayout")).AuthLayout }),
+        lazy: lazyPage(async () => (await import("./layouts/AuthLayout")).AuthLayout),
         children: [
           {
             path: "/login",
-            lazy: async () => ({ Component: (await import("../routes/LoginRoute")).LoginRoute }),
+            lazy: lazyPage(async () => (await import("../routes/LoginRoute")).LoginRoute),
           },
-          { path: "/signup", lazy: async () => ({ Component: (await auth()).SignupRoute }) },
+          { path: "/signup", lazy: lazyPage(async () => (await auth()).SignupRoute) },
           // Public: links from email work signed in or out.
           {
             path: "/verify-email",
-            lazy: async () => ({ Component: (await auth()).VerifyEmailRoute }),
+            lazy: lazyPage(async () => (await auth()).VerifyEmailRoute),
           },
           {
             path: "/forgot-password",
-            lazy: async () => ({ Component: (await auth()).ForgotPasswordRoute }),
+            lazy: lazyPage(async () => (await auth()).ForgotPasswordRoute),
           },
           {
             path: "/reset-password",
-            lazy: async () => ({ Component: (await auth()).ResetPasswordRoute }),
+            lazy: lazyPage(async () => (await auth()).ResetPasswordRoute),
           },
           {
             element: <RequireAuth />,
@@ -55,7 +43,7 @@ export const routes: RouteObject[] = [
             children: [
               {
                 path: "/onboarding",
-                element: translatedRoute(
+                element: page(
                   ["onboarding", "categories"],
                   async () => (await import("../routes/OnboardingRoute")).OnboardingRoute,
                 ),
@@ -66,22 +54,19 @@ export const routes: RouteObject[] = [
       },
       {
         path: "/status",
-        element: translatedRoute(
-          ["status"],
-          async () => (await import("../routes/StatusRoute")).StatusRoute,
-        ),
+        element: page(["status"], async () => (await import("../routes/StatusRoute")).StatusRoute),
       },
       {
         path: "/a/:slug",
         handle: { accountLocale: true, hasSharePreview: true },
-        element: translatedRoute(
+        element: page(
           ["activity", "categories", "notifications"],
           async () => (await import("../routes/ActivityRoute")).ActivityEntryRoute,
         ),
       },
       {
         path: "/u/:username",
-        element: translatedRoute(
+        element: page(
           ["profile", "categories"],
           async () => (await import("../routes/ProfileRoute")).ProfileRoute,
         ),
@@ -100,7 +85,7 @@ export const routes: RouteObject[] = [
                   {
                     path: "/",
                     element: (
-                      <TranslationGate required={["home", "explore", "categories"]}>
+                      <TranslationGate required={["home", "explore", "categories"]} reloadsPage>
                         <ForYouRoute />
                       </TranslationGate>
                     ),
@@ -111,14 +96,14 @@ export const routes: RouteObject[] = [
                   },
                   {
                     path: "/history",
-                    element: translatedRoute(
+                    element: page(
                       ["history", "activity", "profile", "categories"],
                       async () => (await import("../routes/HistoryRoute")).HistoryRoute,
                     ),
                   },
                   {
                     path: "/a/:slug/manage",
-                    element: translatedRoute(
+                    element: page(
                       ["activity", "categories"],
                       async () =>
                         (await import("../routes/ManageActivityRoute")).ManageActivityRoute,
@@ -126,49 +111,49 @@ export const routes: RouteObject[] = [
                   },
                   {
                     path: "/create",
-                    element: translatedRoute(
+                    element: page(
                       ["activity", "home", "categories", "explore"],
                       async () => (await import("../routes/CreateRoute")).CreateRoute,
                     ),
                   },
                   {
                     path: "/explore",
-                    element: translatedRoute(
+                    element: page(
                       ["explore", "home", "categories"],
                       async () => (await import("../routes/ExploreRoute")).ExploreRoute,
                     ),
                   },
                   {
                     path: "/chat/:slug?",
-                    element: translatedRoute(
+                    element: page(
                       ["chat", "activity", "notifications", "categories"],
                       async () => (await import("../routes/ChatRoute")).ChatRoute,
                     ),
                   },
                   {
                     path: "/notifications",
-                    element: translatedRoute(
+                    element: page(
                       ["notifications", "chat", "activity"],
                       async () => (await import("../routes/NotificationsRoute")).NotificationsRoute,
                     ),
                   },
                   {
                     path: "/calendar",
-                    element: translatedRoute(
+                    element: page(
                       ["calendar", "categories", "activity"],
                       async () => (await import("../routes/CalendarRoute")).CalendarRoute,
                     ),
                   },
                   {
                     path: "/search",
-                    element: translatedRoute(
+                    element: page(
                       ["explore", "home", "categories"],
                       async () => (await import("../routes/SearchRoute")).SearchRoute,
                     ),
                   },
                   {
                     path: "/settings/:section?",
-                    element: translatedRoute(
+                    element: page(
                       ["settings", "explore", "categories"],
                       async () => (await import("../routes/SettingsRoute")).SettingsRoute,
                     ),
@@ -184,7 +169,7 @@ export const routes: RouteObject[] = [
         ? [
             {
               path: "/dev/ui",
-              element: translatedRoute(
+              element: page(
                 namespaces,
                 async () => (await import("../routes/DevUiRoute")).DevUiRoute,
               ),
@@ -197,6 +182,7 @@ export const routes: RouteObject[] = [
 ];
 
 export function createAppRouter() {
+  forgetPanelOnLoad(window.history);
   return createBrowserRouter(routes);
 }
 

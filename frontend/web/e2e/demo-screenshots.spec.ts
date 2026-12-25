@@ -9,9 +9,10 @@ import {
   type Page,
   type Route,
 } from "@playwright/test";
+import { pickDay, placeBox } from "./create-form";
 
 /*
- * Review screenshots of For You with the local demo data (T-W2.03). Not run in CI. Needs the
+ * Review screenshots of Home with the local demo data (T-W2.03). Not run in CI. Needs the
  * compose services and an API with the demo seed's database:
  *   DEMO_SCREENSHOTS=1 pnpm --filter web exec playwright test e2e/demo-screenshots.spec.ts
  * The page talks to the API through the Vite proxy (port 8000). DEMO_API_ORIGIN (for example
@@ -38,8 +39,7 @@ let session: Awaited<ReturnType<BrowserContext["storageState"]>>;
 // Activity pages (T-W2.06): one the account joined, one it has not, one that is full.
 const ACTIVITY_VIEWS = ["member", "visitor", "full"] as const;
 const activitySlugs: Partial<Record<(typeof ACTIVITY_VIEWS)[number], string>> = {};
-// Explore (T-W2.04): Petaling Jaya for the W2 exit, and a filter set with no results.
-let pjAreaId: string | undefined;
+// Explore (T-W2.04): a filter set with no results.
 let emptyExplore: string | undefined;
 
 /** Sends the page's API calls to DEMO_API_ORIGIN when set (cookies are not port-specific). */
@@ -168,11 +168,10 @@ test.beforeAll(async ({ browser }) => {
     (item) => !joined.has(item.id) && !full(item),
   )?.public_slug;
   activitySlugs.full = listed.items.find((item) => !joined.has(item.id) && full(item))?.public_slug;
-  pjAreaId = regions.items.find((region) => region.code === "my-sgr-petaling-jaya")?.id;
   for (const { id, code } of categories.items) {
     const page = (await (
       await reader.get("/api/v1/activities", {
-        params: { category_id: id, area_id: area ?? "", price: "paid", limit: "1" },
+        params: { browse: "true", category_id: id, price: "paid", limit: "1" },
       })
     ).json()) as { items: unknown[] };
     if (page.items.length === 0) {
@@ -190,18 +189,13 @@ test.beforeAll(async ({ browser }) => {
   await page.getByLabel("Email or username").fill(username);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeAttached();
   session = await context.storageState();
   await context.unrouteAll({ behavior: "ignoreErrors" });
   await context.close();
 });
 
-const PAGES = [
-  ["home", "/"],
-  ["nearby", "/?tab=nearby"],
-  ["weekend", "/?tab=thisWeekend"],
-  ["free", "/?tab=free"],
-] as const;
+const PAGES = [["home", "/"]] as const;
 
 for (const scheme of SCHEMES) {
   for (const width of WIDTHS) {
@@ -210,9 +204,11 @@ for (const scheme of SCHEMES) {
         const context = await newContext(browser, width, scheme);
         const page = await context.newPage();
         await page.goto(url);
-        await expect(page.getByRole("heading", { name: "For You", exact: true })).toBeAttached();
+        await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeAttached();
         // A card or an empty-state line; skeletons are neither.
-        await expect(page.getByRole("tabpanel").locator("a, p").first()).toBeVisible();
+        await expect(
+          page.getByRole("region", { name: "For You" }).locator("a, p").first(),
+        ).toBeVisible();
         await page.waitForLoadState("networkidle");
         await page.screenshot({
           path: path.join(dir, `demo-${name}-${width}-${scheme}.png`),
@@ -242,15 +238,14 @@ for (const scheme of SCHEMES) {
       });
     }
 
-    for (const view of ["all", "filtered", "empty", "pins", "filters", "picker"] as const) {
+    for (const view of ["all", "filtered", "empty", "pins", "filters"] as const) {
       test(`explore ${view} ${width} ${scheme}`, async ({ browser }) => {
         test.skip(view === "empty" && !emptyExplore, "Every category has a paid activity");
-        test.skip(view === "filters" && width >= 768, "The Filters sheet is below 768 px only");
         const context = await newContext(browser, width, scheme);
         const page = await context.newPage();
         if (view === "filtered" || view === "filters") {
-          await page.goto(`/explore?area=${pjAreaId ?? ""}&cat=sports`);
-          await pickWeekend(page, width);
+          await page.goto("/explore?cat=sports");
+          await pickWeekend(page);
         } else {
           await page.goto(view === "empty" ? (emptyExplore ?? "") : "/explore");
         }
@@ -264,10 +259,6 @@ for (const scheme of SCHEMES) {
           await page.getByRole("button", { name: "Filters (1 selected)" }).click();
           await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
         }
-        if (view === "picker") {
-          await page.getByRole("button", { name: /^Area: / }).click();
-          await expect(page.getByRole("dialog", { name: "Choose an area" })).toBeVisible();
-        }
         await page.waitForLoadState("networkidle");
         await page.screenshot({
           path: path.join(dir, `demo-explore-${view}-${width}-${scheme}.png`),
@@ -278,27 +269,20 @@ for (const scheme of SCHEMES) {
       });
     }
 
-    // Search (T-W2.05): results for a word in the demo titles near the home area, then the area picker open on it.
-    for (const view of ["results", "picker"] as const) {
-      test(`search ${view} ${width} ${scheme}`, async ({ browser }) => {
-        const context = await newContext(browser, width, scheme);
-        const page = await context.newPage();
-        await page.goto("/search?q=mahjong");
-        await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
-        await expect(page.getByRole("main").locator("a[href^='/a/'], p").first()).toBeVisible();
-        if (view === "picker") {
-          await page.getByRole("button", { name: /^Area: / }).click();
-          await expect(page.getByRole("dialog", { name: "Choose an area" })).toBeVisible();
-        }
-        await page.waitForLoadState("networkidle");
-        await page.screenshot({
-          path: path.join(dir, `demo-search-${view}-${width}-${scheme}.png`),
-          fullPage: view === "results",
-        });
-        await context.unrouteAll({ behavior: "ignoreErrors" });
-        await context.close();
+    // Search, in Explore: results for a word in the demo titles.
+    test(`search results ${width} ${scheme}`, async ({ browser }) => {
+      const context = await newContext(browser, width, scheme);
+      const page = await context.newPage();
+      await page.goto("/explore?q=mahjong");
+      await expect(page.getByRole("tabpanel").locator("a, p").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await page.screenshot({
+        path: path.join(dir, `demo-search-results-${width}-${scheme}.png`),
+        fullPage: true,
       });
-    }
+      await context.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+    });
 
     // Settings (T-W1.07): the phone's section list, each section, and the home area picker.
     for (const view of ["list", "account", "appearance", "language", "home-picker"] as const) {
@@ -344,7 +328,7 @@ for (const scheme of SCHEMES) {
         ).toBeVisible();
         await expect(page.getByLabel("Category").locator("option")).not.toHaveCount(1);
         if (view === "errors") {
-          await page.getByRole("button", { name: "Review activity" }).click();
+          await page.getByRole("button", { name: "Publish", exact: true }).click();
           await expect(page.getByLabel("Activity name")).toHaveAttribute("aria-invalid", "true");
         } else {
           await page.getByLabel("Activity name").fill("Friday night doubles");
@@ -355,11 +339,12 @@ for (const scheme of SCHEMES) {
               "Friendly doubles, rotating every game. Bring your own racket; shuttles provided.",
             );
           const date = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-          await page.getByLabel("Date").fill(date);
+          await pickDay(page, date);
           await page.getByLabel("Starts").fill("20:00");
           await page.getByLabel("Ends").fill("22:00");
-          await page.getByLabel("Area").selectOption({ label: "Petaling Jaya" });
-          await page.getByLabel("Venue name").fill("Court One Sports Hall");
+          await placeBox(page).fill("Court One Sports Hall");
+          await placeBox(page).press("Enter");
+          await page.getByLabel("Area", { exact: true }).selectOption({ label: "Petaling Jaya" });
           await page.getByLabel("Address").fill("12 Jalan SS2/24, Petaling Jaya");
           await page.getByLabel("Paid").check();
           await page.getByLabel("Fee per person (RM)").fill("12.50");
@@ -370,7 +355,7 @@ for (const scheme of SCHEMES) {
           await expect(page.getByRole("dialog", { name: "How people will see it" })).toBeVisible();
         }
         if (view === "review") {
-          await page.getByRole("button", { name: "Review activity" }).click();
+          await page.getByRole("button", { name: "Publish", exact: true }).click();
           await expect(
             page.getByRole("dialog", { name: "Check before you publish" }),
           ).toBeVisible();
@@ -398,46 +383,32 @@ for (const scheme of SCHEMES) {
   }
 }
 
-/** This weekend: in the Filters sheet below 768 px, a chip from there up. */
-async function pickWeekend(page: Page, width: number) {
-  if (width >= 768) {
-    await page.getByRole("button", { name: "This weekend" }).click();
-    return;
-  }
+/** This weekend, in the Filters sheet; it applies at once. */
+async function pickWeekend(page: Page) {
   await page.getByRole("button", { name: "Filters" }).click();
   const sheet = page.getByRole("dialog", { name: "Filters" });
-  await sheet.getByRole("button", { name: "This weekend" }).click();
-  await sheet.getByRole("button", { name: "Apply" }).click();
+  await sheet.getByRole("switch", { name: "This weekend" }).click();
+  await sheet.getByRole("button", { name: /^Show / }).click();
   await expect(sheet).toBeHidden();
 }
 
-// The W2 exit journey (web-roadmap) against the real API and the demo data, with Petaling Jaya
-// chosen in the area picker (T-W2.05).
-test("W2 exit: Sports in Petaling Jaya this weekend, open one, reload keeps the filters", async ({
-  browser,
-}) => {
-  test.skip(!pjAreaId, "No Petaling Jaya region");
+// The W2 exit journey (web-roadmap) against the real API and the demo data, in the account's browse
+// region: all of Malaysia (ADR 0027).
+test("W2 exit: Sports this weekend, open one, reload keeps the filters", async ({ browser }) => {
   const context = await newContext(browser, 375, "light");
   const page = await context.newPage();
   await page.goto("/explore");
-  await page.getByRole("button", { name: /^Area: / }).click();
-  const picker = page.getByRole("dialog", { name: "Choose an area" });
-  // It opens on the home area's state when there is one.
-  const back = picker.getByRole("button", { name: "Back to states" });
-  if (await back.isVisible()) await back.click();
-  await picker.getByRole("button", { name: "Selangor" }).click();
-  await picker.getByRole("button", { name: "Petaling Jaya" }).click();
-  await expect(page.getByRole("button", { name: "Area: Selangor · Petaling Jaya" })).toBeVisible();
+  await expect(page.getByText("Activities in Malaysia")).toBeVisible();
   await page.getByRole("tab", { name: "Sports" }).click();
-  await pickWeekend(page, 375);
-  await expect(page).toHaveURL(/cat=sports&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}$/);
+  await pickWeekend(page);
+  await expect(page).toHaveURL(/\/explore\?cat=sports&weekend=1$/);
   const filtered = page.url();
   const card = page.getByRole("tabpanel").getByRole("link").first();
   await expect(card.or(page.getByText("No activities match these filters."))).toBeVisible();
-  test.skip(!(await card.isVisible()), "No demo badminton in Petaling Jaya this weekend");
+  test.skip(!(await card.isVisible()), "No demo sports this weekend");
   await card.click();
   await expect(page).toHaveURL(/\/a\//);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(filtered);
   await page.reload();
@@ -446,8 +417,8 @@ test("W2 exit: Sports in Petaling Jaya this weekend, open one, reload keeps the 
   await expect(page.getByRole("tabpanel").getByRole("link").first()).toBeVisible();
   await page.getByRole("button", { name: "Filters (1 selected)" }).click();
   await expect(
-    page.getByRole("dialog", { name: "Filters" }).getByRole("button", { name: "This weekend" }),
-  ).toHaveAttribute("aria-pressed", "true");
+    page.getByRole("dialog", { name: "Filters" }).getByRole("switch", { name: "This weekend" }),
+  ).toBeChecked();
   await context.unrouteAll({ behavior: "ignoreErrors" });
   await context.close();
 });

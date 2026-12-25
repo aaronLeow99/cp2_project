@@ -126,6 +126,7 @@
   /* Large text is set tighter, in Latin letters only (below). */
   --type-tracking: -0.04em;
 
+  --glass-photo: color-mix(in srgb, var(--surface) 48%, transparent);
   --glass-blur: 20px;
   --glass-saturate: 120%;
 
@@ -141,6 +142,8 @@
   --motion-card: 320ms;
   --motion-heatmap: 400ms;
   --motion-join: 700ms;
+  --motion-panel: 400ms;
+  --motion-sweep: 600ms;
   --ease-enter: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
@@ -177,6 +180,7 @@
 
   --overlay: rgb(0 0 0 / 0.6);
 
+  --glass-photo: color-mix(in srgb, var(--surface) 48%, transparent);
   --glass-bg: rgb(13 13 14 / 0.72);
   --glass-bg-strong: rgb(13 13 14 / 0.92);
   --glass-solid: #0d0d0e;
@@ -216,6 +220,8 @@
     --motion-card: 100ms;
     --motion-heatmap: 100ms;
     --motion-join: 100ms;
+    --motion-panel: 100ms;
+    --motion-sweep: 0ms;
   }
 }
 

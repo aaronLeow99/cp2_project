@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import i18next from "i18next";
 import { DISPLAY_KEY } from "../../lib/display";
 import { initI18n } from "../../lib/i18n";
@@ -71,6 +71,15 @@ function renderShell(
 }
 
 describe("AppShell", () => {
+  // Compiled before the tests, whose time limits are for what the shell does.
+  beforeAll(async () => {
+    await Promise.all([
+      import("../../features/chat/unread"),
+      import("../../features/notifications/watch"),
+      import("../../features/notifications/components/OfferPopup"),
+    ]);
+  }, 30_000);
+
   beforeEach(() => {
     document.cookie = `__Host-gatherx-csrf=${CSRF}; Path=/; Secure`;
   });
@@ -133,11 +142,11 @@ describe("AppShell", () => {
   it("lists the eight sidebar destinations and links to the available pages", async () => {
     renderShell();
     const { side } = await navigations();
-    const forYou = within(side).getByRole("link", { name: "For You" });
-    expect(forYou).toHaveAttribute("href", "/");
-    expect(forYou).toHaveAttribute("aria-current", "page");
+    const home = within(side).getByRole("link", { name: "Home" });
+    expect(home).toHaveAttribute("href", "/");
+    expect(home).toHaveAttribute("aria-current", "page");
     // Regression: function className through the tooltip's Slot rendered as literal text.
-    expect(forYou).toHaveClass("bg-glass-fill-selected", "font-semibold", "rounded-full");
+    expect(home).toHaveClass("bg-glass-fill-selected", "font-semibold", "rounded-full");
     const explore = within(side).getByRole("link", { name: "Explore" });
     expect(explore).toHaveAttribute("href", "/explore");
     expect(explore).not.toHaveAttribute("aria-current");
@@ -193,7 +202,7 @@ describe("AppShell", () => {
     const { bar } = await navigations();
     const items = within(bar).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
-      "For You",
+      "Home",
       "Explore",
       "Create",
       "Chat",
@@ -223,7 +232,7 @@ describe("AppShell", () => {
       "aria-current",
       "page",
     );
-    expect(within(bar).getByRole("link", { name: "For You" })).not.toHaveAttribute("aria-current");
+    expect(within(bar).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   });
 
   it("signs out from the account card menu", async () => {
@@ -324,7 +333,7 @@ describe("AppShell", () => {
     try {
       renderShell(profile, { locale: "zh-CN", theme: "system" });
       const { side } = await navigations("主导航");
-      expect(within(side).getByRole("link", { name: "为你推荐" })).toBeInTheDocument();
+      expect(within(side).getByRole("link", { name: "首页" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "探索" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "通知" })).toBeInTheDocument();
       expect(within(side).getByRole("link", { name: "历史" })).toHaveAttribute("href", "/history");

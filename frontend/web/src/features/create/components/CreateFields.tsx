@@ -1,15 +1,20 @@
 import { CREATE_LIMITS, type CreateValues } from "../../../lib/schemas";
-import type { ReactNode } from "react";
-import { useWatch, type FieldPath, type UseFormReturn } from "react-hook-form";
+import { useId, useRef, useState, type ReactNode, type Ref } from "react";
+import { useController, useWatch, type FieldPath, type UseFormReturn } from "react-hook-form";
+import { Disclosure } from "../../../components/ui/disclosure";
 import { FieldError } from "../../../components/ui/field-error";
 import { Input, Textarea } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { Segmented } from "../../../components/ui/segmented";
+import { Switch } from "../../../components/ui/switch";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
 import { isCategoryCode, type Category } from "../../activities/api";
 import { ACTIVITY_LEVELS } from "../../activities/activity-facts";
 import type { Region } from "../../onboarding/api";
 import type { Venue } from "../api";
+import { EMPTY_VALUES, usualMinimum } from "../draft";
+import { PlaceField } from "./PlaceField";
 
 /** Native select styled like the Input pill (ui-spec field), as on /onboarding. */
 const SELECT =
@@ -90,6 +95,71 @@ function Section({
   );
 }
 
+/** The day after a `YYYY-MM-DD` day. */
+function dayAfter(day: string): string {
+  const next = new Date(`${day}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+/** Today, Tomorrow or another day. The form keeps only the date itself. */
+function DateField({ form, today }: { form: Form; today: string }) {
+  const { t } = useAppTranslation();
+  const { field, fieldState } = useController({ control: form.control, name: "date" });
+  const [picking, setPicking] = useState(false);
+  const tomorrow = dayAfter(today);
+  const other = field.value !== "" && field.value !== today && field.value !== tomorrow;
+  const choice =
+    picking || other
+      ? "pick"
+      : field.value === today
+        ? "today"
+        : field.value === tomorrow
+          ? "tomorrow"
+          : "";
+  const error = fieldState.error?.message;
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <Segmented
+        legend={t("activity:create.day")}
+        name="create-day"
+        value={choice}
+        invalid={Boolean(error)}
+        describedBy={error ? "create-date-error" : undefined}
+        firstRef={choice === "pick" ? undefined : field.ref}
+        options={[
+          { value: "today", label: t("activity:create.today") },
+          { value: "tomorrow", label: t("activity:create.tomorrow") },
+          { value: "pick", label: t("activity:create.pickDate") },
+        ]}
+        onChange={(value) => {
+          setPicking(value === "pick");
+          if (value !== "pick") field.onChange(value === "today" ? today : tomorrow);
+        }}
+      />
+      {choice === "pick" && (
+        <Input
+          id="create-date"
+          type="date"
+          min={today}
+          required
+          aria-label={t("activity:create.date")}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "create-date-error" : undefined}
+          className="sm:max-w-60"
+          {...field}
+          onChange={(event) => {
+            // Stay here also when the chosen day happens to be today.
+            setPicking(true);
+            field.onChange(event);
+          }}
+        />
+      )}
+      <FieldError id="create-date-error" message={error} />
+    </div>
+  );
+}
+
 /** Sections 01 and 02: what the activity is, when and where. Locked once the draft is saved. */
 export function IdeaAndPlace({
   form,
@@ -109,18 +179,10 @@ export function IdeaAndPlace({
   categoryLocked?: boolean;
 }) {
   const { t } = useAppTranslation();
-  const { register, setValue, control } = form;
-  const [venueId, areaId] = useWatch({ control, name: ["venue_id", "area_id"] });
+  const { register } = form;
   const states = regions.filter((region) => region.level === "state").sort(byOrder);
   const areas = (state: string) =>
     regions.filter((region) => region.level === "area" && region.parent_id === state).sort(byOrder);
-
-  /** A typed name that matches one of the user's venues reuses it with its saved address. */
-  function pickVenue(name: string) {
-    const match = venues.find((venue) => venue.name.toLowerCase() === name.trim().toLowerCase());
-    setValue("venue_id", match?.id ?? "");
-    if (match) setValue("address", match.address, { shouldValidate: true });
-  }
 
   return (
     <>
@@ -187,10 +249,8 @@ export function IdeaAndPlace({
       </Section>
 
       <Section number="02" title={t("activity:create.sections.when")} disabled={locked}>
-        <div className="grid gap-5 sm:grid-cols-3">
-          <Field form={form} name="date" label={t("activity:create.date")}>
-            {(aria) => <Input {...aria} type="date" min={today} required {...register("date")} />}
-          </Field>
+        <DateField form={form} today={today} />
+        <div className="grid gap-5 sm:grid-cols-2">
           <Field form={form} name="start" label={t("activity:create.start")}>
             {(aria) => <Input {...aria} type="time" required {...register("start")} />}
           </Field>
@@ -199,181 +259,171 @@ export function IdeaAndPlace({
           </Field>
         </div>
         <p className="text-body text-text-muted">{t("activity:create.timeNote")}</p>
-        <Field form={form} name="area_id" label={t("activity:create.area")}>
-          {(aria) => (
-            <select
-              {...aria}
-              className={SELECT}
-              required
-              {...register("area_id", {
-                onChange: () => {
-                  setValue("venue_id", "");
-                },
-              })}
-            >
-              <option value="">{t("activity:create.choose")}</option>
-              {states.map((state) => (
-                <optgroup key={state.id} label={state.name}>
-                  {areas(state.id).map((area) => (
-                    <option key={area.id} value={area.id}>
-                      {area.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field
-          form={form}
-          name="venue"
-          label={t("activity:create.venue")}
-          hint={t(venueId ? "activity:create.savedVenue" : "activity:create.venueHint")}
-        >
-          {(aria) => (
-            <>
-              <Input
-                {...aria}
-                list={areaId ? "create-venues" : undefined}
-                autoComplete="off"
-                required
-                {...register("venue", { onChange: (event) => pickVenue(event.target.value) })}
-              />
-              <datalist id="create-venues">
-                {venues.map((venue) => (
-                  <option key={venue.id} value={venue.name} />
+        <PlaceField form={form} regions={regions} venues={venues}>
+          <Field form={form} name="area_id" label={t("activity:create.area")}>
+            {(aria) => (
+              <select {...aria} className={SELECT} required {...register("area_id")}>
+                <option value="">{t("activity:create.choose")}</option>
+                {states.map((state) => (
+                  <optgroup key={state.id} label={state.name}>
+                    {areas(state.id).map((area) => (
+                      <option key={area.id} value={area.id}>
+                        {area.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
-              </datalist>
-            </>
-          )}
-        </Field>
-        <Field
-          form={form}
-          name="address"
-          label={t("activity:create.address")}
-          hint={t("activity:create.addressNote")}
-        >
-          {(aria) => (
-            <Textarea
-              {...aria}
-              rows={2}
-              readOnly={Boolean(venueId)}
-              required
-              {...register("address")}
-            />
-          )}
-        </Field>
+              </select>
+            )}
+          </Field>
+          <Field
+            form={form}
+            name="address"
+            label={t("activity:create.address")}
+            hint={t("activity:create.addressNote")}
+          >
+            {(aria) => <Textarea {...aria} rows={2} required {...register("address")} />}
+          </Field>
+        </PlaceField>
       </Section>
     </>
   );
 }
 
-/** Section 03: spots, the host's own seat and the price. */
+/** One line with a switch at the end. */
+function SwitchRow({
+  id,
+  label,
+  hint,
+  ...control
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  error?: string;
+  switchRef?: Ref<HTMLButtonElement>;
+}) {
+  const labelId = useId();
+  const { error, switchRef, ...rest } = control;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span id={labelId} className="text-label">
+            {label}
+          </span>
+          <span id={`${id}-hint`} className="text-body text-text-muted">
+            {hint}
+          </span>
+        </div>
+        <Switch
+          id={id}
+          ref={switchRef}
+          aria-labelledby={labelId}
+          aria-describedby={cn(`${id}-hint`, error && `${id}-error`)}
+          {...rest}
+        />
+      </div>
+      <FieldError id={`${id}-error`} message={error} />
+    </div>
+  );
+}
+
+const WAITLIST = EMPTY_VALUES.waitlist;
+
+/**
+ * Section 03: spots, the host's own seat, the waitlist and the price. With `minimumFollows` the
+ * folded minimum follows a smaller group; a minimum the host typed stays.
+ */
 export function SpotsAndFee({
   form,
   locked,
   editing = false,
+  minimumFollows = false,
 }: {
   form: Form;
   locked: boolean;
   editing?: boolean;
+  minimumFollows?: boolean;
 }) {
   const { t } = useAppTranslation();
-  const { register, control } = form;
-  const paid = useWatch({ control, name: "paid" });
-  const playError = form.formState.errors.host_plays?.message;
-  const numbers = { valueAsNumber: true } as const;
+  const { register, control, setValue, getValues } = form;
+  const [paid, waitlist] = useWatch({ control, name: ["paid", "waitlist"] });
+  const plays = useController({ control, name: "host_plays" });
+  const placesBefore = useRef(WAITLIST);
   return (
     <Section number="03" title={t("activity:create.sections.spots")}>
       <fieldset disabled={locked} className="flex min-w-0 flex-col gap-5">
-        <div className="grid gap-5 sm:grid-cols-3">
-          <Field
-            form={form}
-            name="max_players"
-            label={t("activity:create.maxPlayers")}
-            hint={t("activity:create.maxHint")}
-          >
-            {(aria) => (
-              <Input
-                {...aria}
-                type="number"
-                inputMode="numeric"
-                min={CREATE_LIMITS.spots.min}
-                max={CREATE_LIMITS.spots.max}
-                {...register("max_players", numbers)}
-              />
-            )}
-          </Field>
-          <Field form={form} name="min_players" label={t("activity:create.minPlayers")}>
-            {(aria) => (
-              <Input
-                {...aria}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                {...register("min_players", numbers)}
-              />
-            )}
-          </Field>
-          <Field
-            form={form}
-            name="waitlist"
-            label={t("activity:create.waitlist")}
-            hint={t("activity:create.waitlistHint")}
-          >
-            {(aria) => (
-              <Input
-                {...aria}
-                type="number"
-                inputMode="numeric"
-                min={CREATE_LIMITS.waitlist.min}
-                max={CREATE_LIMITS.waitlist.max}
-                {...register("waitlist", numbers)}
-              />
-            )}
-          </Field>
-        </div>
+        <Field
+          form={form}
+          name="max_players"
+          label={t("activity:create.maxPlayers")}
+          hint={t("activity:create.maxHint")}
+        >
+          {(aria) => (
+            <Input
+              {...aria}
+              type="number"
+              inputMode="numeric"
+              min={CREATE_LIMITS.spots.min}
+              max={CREATE_LIMITS.spots.max}
+              className="sm:max-w-60"
+              {...register("max_players", {
+                valueAsNumber: true,
+                onChange: () => {
+                  if (minimumFollows)
+                    setValue("min_players", usualMinimum(getValues("max_players")), {
+                      shouldDirty: true,
+                    });
+                },
+              })}
+            />
+          )}
+        </Field>
       </fieldset>
       {/* Outside the lock: the seat is chosen at publish time, so it stays editable. */}
       {!editing && (
-        <div className="flex flex-col gap-2">
-          <label className="flex min-h-11 items-center gap-3">
-            <input
-              type="checkbox"
-              id="create-host_plays"
-              className="size-5 accent-primary"
-              aria-invalid={playError ? true : undefined}
-              aria-describedby={playError ? "create-host_plays-error" : undefined}
-              {...register("host_plays")}
-            />
-            <span>{t("activity:create.hostPlays")}</span>
-          </label>
-          <FieldError id="create-host_plays-error" message={playError} />
-        </div>
+        <SwitchRow
+          id="create-host_plays"
+          label={t("activity:create.joining")}
+          hint={t("activity:create.joiningHint")}
+          checked={plays.field.value}
+          onCheckedChange={plays.field.onChange}
+          switchRef={plays.field.ref}
+          error={plays.fieldState.error?.message}
+        />
       )}
       <fieldset disabled={locked} className="flex min-w-0 flex-col gap-5">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-label">{t("activity:create.price")}</legend>
-          <div className="flex flex-wrap gap-3">
-            {([false, true] as const).map((value) => (
-              <label key={String(value)} className="flex min-h-11 items-center gap-2">
-                <input
-                  type="radio"
-                  name="create-price"
-                  className="size-5 accent-primary"
-                  checked={paid === value}
-                  onChange={() =>
-                    form.setValue("paid", value, {
-                      shouldDirty: true,
-                      shouldValidate: form.formState.isSubmitted,
-                    })
-                  }
-                />
-                <span>{t(value ? "activity:create.paid" : "activity:create.free")}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <SwitchRow
+          id="create-waitlist-on"
+          label={t("activity:create.waitlistOn")}
+          hint={t("activity:create.waitlistOnHint")}
+          checked={waitlist !== 0}
+          onCheckedChange={(on) => {
+            if (!on) placesBefore.current = getValues("waitlist") || WAITLIST;
+            setValue("waitlist", on ? placesBefore.current : 0, {
+              shouldDirty: true,
+              shouldValidate: form.formState.isSubmitted,
+            });
+          }}
+        />
+        <Segmented
+          legend={t("activity:create.price")}
+          name="create-price"
+          value={paid ? "paid" : "free"}
+          options={[
+            { value: "free", label: t("activity:create.free") },
+            { value: "paid", label: t("activity:create.paid") },
+          ]}
+          onChange={(value) =>
+            setValue("paid", value === "paid", {
+              shouldDirty: true,
+              shouldValidate: form.formState.isSubmitted,
+            })
+          }
+        />
         {paid && (
           <div className="grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
             <Field
@@ -398,5 +448,62 @@ export function SpotsAndFee({
         )}
       </fieldset>
     </Section>
+  );
+}
+
+/** The numbers most hosts leave as they are: the minimum to go ahead and the waitlist places. */
+export function AdvancedSettings({
+  form,
+  locked,
+  open,
+  onOpenChange,
+  onMinimumTyped,
+}: {
+  form: Form;
+  locked: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onMinimumTyped?: () => void;
+}) {
+  const { t } = useAppTranslation();
+  const { register } = form;
+  return (
+    <Disclosure title={t("activity:create.advanced")} open={open} onOpenChange={onOpenChange}>
+      <fieldset disabled={locked} className="grid min-w-0 gap-5 sm:grid-cols-2">
+        <Field
+          form={form}
+          name="min_players"
+          label={t("activity:create.minPlayers")}
+          hint={t("activity:create.minHint")}
+        >
+          {(aria) => (
+            <Input
+              {...aria}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              {...register("min_players", { valueAsNumber: true, onChange: onMinimumTyped })}
+            />
+          )}
+        </Field>
+        <Field
+          form={form}
+          name="waitlist"
+          label={t("activity:create.waitlist")}
+          hint={t("activity:create.waitlistHint")}
+        >
+          {(aria) => (
+            <Input
+              {...aria}
+              type="number"
+              inputMode="numeric"
+              min={CREATE_LIMITS.waitlist.min}
+              max={CREATE_LIMITS.waitlist.max}
+              {...register("waitlist", { valueAsNumber: true })}
+            />
+          )}
+        </Field>
+      </fieldset>
+    </Disclosure>
   );
 }

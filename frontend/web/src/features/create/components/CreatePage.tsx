@@ -2,10 +2,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { createSchema, type CreateValues } from "../../../lib/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { Button } from "../../../components/ui/button";
+import { Disclosure } from "../../../components/ui/disclosure";
 import { Sheet, SheetContent, SheetTitle } from "../../../components/ui/sheet";
+import { notify } from "../../../components/ui/toast";
 import { errorKey } from "../../../lib/errors";
 import { CreateGear } from "../../gear/components/GearInputs";
 import { useAppTranslation } from "../../../lib/i18n";
@@ -14,7 +17,7 @@ import { useCategories } from "../../activities/api";
 import type { Profile } from "../../../lib/api";
 import { useRegions } from "../../onboarding/api";
 import { recommendKeys } from "../../recommend/api";
-import { CreateFailure, useVenues } from "../api";
+import { CreateFailure, useVenues, type Venue } from "../api";
 import { isCurrentAccount, privateKey } from "../../auth/session-cache";
 import {
   clearDraft,
@@ -28,17 +31,20 @@ import {
 } from "../draft";
 import { createAndPublish, toInstant } from "../publish";
 import { VisibilityField } from "../../invites/VisibilityField";
-import { IdeaAndPlace, SpotsAndFee } from "./CreateFields";
+import { AddressConflict } from "./AddressConflict";
+import { AdvancedSettings, IdeaAndPlace, SpotsAndFee } from "./CreateFields";
 import { CreatePreview, CreateSummary } from "./CreatePreview";
+import { pickVenue } from "./PlaceField";
 
 /** A bottom sheet on phones that becomes a centred dialog from 768 px (as the area picker). */
 const PANEL =
   "overflow-y-auto md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[85dvh] md:w-full md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:pb-6 md:data-[state=closed]:animate-zoom-out md:data-[state=open]:animate-zoom-in";
 
 /**
- * /create (T-W3.01): the refined-mono Create layout. Three numbered sections, a live preview
- * beside them from 1024 px (a Preview sheet below that), and a review before publishing. The
- * form is kept on the device as the host types; one action creates the draft and publishes it.
+ * /create (T-W3.01): one page with three numbered sections, then the optional parts folded away,
+ * and the visibility next to Save draft, Preview and Publish. A live preview stays beside the form
+ * from 1024 px (a sheet below that), and Publish first shows everything once more. The form is
+ * kept on the device as the host types; one action creates the draft and publishes it.
  */
 export function CreatePage({
   profile,
@@ -58,7 +64,10 @@ export function CreatePage({
   const [draftId, setDraftId] = useState(() => stored?.draftId ?? crypto.randomUUID());
   const [review, setReview] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [gearOpen, setGearOpen] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const [unresolved, setUnresolved] = useState(false);
+  const [ownMinimum, setOwnMinimum] = useState(() => Boolean(stored?.ownMinimum));
 
   const schema = useMemo(() => createSchema(() => new Date(), toInstant), []);
   const form = useForm<CreateValues>({
@@ -67,7 +76,8 @@ export function CreatePage({
   });
   const values = useWatch({ control: form.control }) as CreateValues;
   const locked = Boolean(stored?.server || stored?.request);
-  const venues = useVenues(user, values.area_id);
+  // The venues of the chosen area; before there is one, those of the home area.
+  const venues = useVenues(user, values.area_id || (profile.home_area_id ?? ""));
 
   const dirty = form.formState.isDirty;
   // Keep the form on the device as the host types (one draft per account).
@@ -82,11 +92,12 @@ export function CreatePage({
       readPublishedDraft(user, draftId)
     )
       return;
-    writeDraft(user, { draftId, values });
-  }, [user, values, dirty, draftId]);
+    writeDraft(user, { draftId, values, ownMinimum });
+  }, [user, values, dirty, draftId, ownMinimum]);
 
   const previewButton = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
+  const publishButton = useRef<HTMLButtonElement>(null);
   // Closing a sheet returns focus to the button that opened it, or to the field that needs fixing.
   function returnFocus(button: HTMLButtonElement | null) {
     for (const name of ["host_plays", "venue"] as const) {
@@ -101,7 +112,7 @@ export function CreatePage({
   const save = (draft: LocalDraft) => {
     if (!isCurrentAccount(client, user)) return;
     if (draft.published && draft.server) finishDraft(user, draftId, draft.server);
-    else writeDraft(user, { ...draft, draftId });
+    else writeDraft(user, { ...draft, draftId, ownMinimum });
     setStored(draft);
   };
 
@@ -126,6 +137,7 @@ export function CreatePage({
         setUnresolved(true);
         return;
       }
+      if (outcome.kind === "address_conflict") return;
       void client.invalidateQueries({ queryKey: privateKey(user, "activities") });
       void client.invalidateQueries({ queryKey: privateKey(user, ...recommendKeys.list) });
       void client.invalidateQueries({ queryKey: privateKey(user, "venues") });
@@ -149,13 +161,37 @@ export function CreatePage({
       ? t(errorKey(publish.error, "activity:create.failed"))
       : null;
 
+  /** The form is saved as the host types; the button saves it now and says so. */
+  function saveDraft() {
+    const draft: LocalDraft = { draftId, values: form.getValues(), ownMinimum };
+    if (writeDraft(user, draft)) {
+      setStored(draft);
+      notify("success", t("activity:create.draftSaved"));
+    } else notify("error", t("activity:create.draftNotSaved"));
+  }
+
   function startOver() {
     clearDraft(user);
     setDraftId(crypto.randomUUID());
     setStored(null);
     setUnresolved(false);
+    setOwnMinimum(false);
     publish.reset();
     form.reset(EMPTY_VALUES);
+  }
+
+  const conflict = publish.data?.kind === "address_conflict" ? publish.data.venue : null;
+  /** The review stays open and shows the saved address before anything is published. */
+  function takeSaved(venue: Venue) {
+    flushSync(() => {
+      pickVenue(form, venue);
+      publish.reset();
+    });
+    publishButton.current?.focus();
+  }
+  function renamePlace() {
+    setReview(false);
+    form.setError("venue", { message: "activity:create.placeNameTaken" });
   }
 
   function createAnyway() {
@@ -176,7 +212,7 @@ export function CreatePage({
   const shown = { values, category, areaName };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-272.5 flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <h1 id="create-page-title" className="text-h1">
@@ -204,6 +240,8 @@ export function CreatePage({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
         <form
+          // A new draft starts every part again, also what the parts keep for themselves.
+          key={draftId}
           noValidate
           aria-labelledby="create-page-title"
           className="flex min-w-0 flex-col gap-6"
@@ -212,7 +250,10 @@ export function CreatePage({
               event.preventDefault();
               openReview();
             } else {
-              void form.handleSubmit(openReview)(event);
+              void form.handleSubmit(openReview, (errors) => {
+                // A field in a folded part cannot take the focus.
+                if (errors.min_players || errors.waitlist) flushSync(() => setAdvanced(true));
+              })(event);
             }
           }}
         >
@@ -224,11 +265,28 @@ export function CreatePage({
             today={today}
             locked={locked}
           />
-          <SpotsAndFee form={form} locked={locked} />
-          <CreateGear
-            items={values.gear_items ?? []}
-            disabled={locked}
-            onChange={(items) => form.setValue("gear_items", items, { shouldDirty: true })}
+          <SpotsAndFee form={form} locked={locked} minimumFollows={!ownMinimum} />
+          <Disclosure
+            title={
+              values.gear_items?.length
+                ? `${t("activity:create.addGear")} (${values.gear_items.length})`
+                : t("activity:create.addGear")
+            }
+            open={gearOpen}
+            onOpenChange={setGearOpen}
+          >
+            <CreateGear
+              items={values.gear_items ?? []}
+              disabled={locked}
+              onChange={(items) => form.setValue("gear_items", items, { shouldDirty: true })}
+            />
+          </Disclosure>
+          <AdvancedSettings
+            form={form}
+            locked={locked}
+            open={advanced}
+            onOpenChange={setAdvanced}
+            onMinimumTyped={() => setOwnMinimum(true)}
           />
           <VisibilityField
             value={values.visibility ?? "public"}
@@ -245,6 +303,11 @@ export function CreatePage({
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-3">
+            {!locked && !stored?.pending && (
+              <Button type="button" variant="outline" onClick={saveDraft}>
+                {t("activity:create.saveDraft")}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -260,7 +323,7 @@ export function CreatePage({
               disabled={!verified}
               aria-describedby={verified ? undefined : "create-verify-note"}
             >
-              {t("activity:create.review")}
+              {t("activity:create.publishNext")}
             </Button>
           </div>
           {!verified && (
@@ -324,18 +387,31 @@ export function CreatePage({
               </Button>
             </div>
           )}
-          <div className="flex flex-wrap justify-end gap-3">
-            <Button variant="outline" disabled={publish.isPending} onClick={() => setReview(false)}>
-              {t("activity:create.edit")}
-            </Button>
-            <Button
-              loading={publish.isPending}
-              disabled={unresolved}
-              onClick={() => publish.mutate()}
-            >
-              {publish.isPending ? t("activity:create.publishing") : t("activity:create.publish")}
-            </Button>
-          </div>
+          {conflict ? (
+            <AddressConflict
+              venue={conflict}
+              onUse={() => takeSaved(conflict)}
+              onRename={renamePlace}
+            />
+          ) : (
+            <div className="flex flex-wrap justify-end gap-3">
+              <Button
+                variant="outline"
+                disabled={publish.isPending}
+                onClick={() => setReview(false)}
+              >
+                {t("activity:create.edit")}
+              </Button>
+              <Button
+                ref={publishButton}
+                loading={publish.isPending}
+                disabled={unresolved}
+                onClick={() => publish.mutate()}
+              >
+                {publish.isPending ? t("activity:create.publishing") : t("activity:create.publish")}
+              </Button>
+            </div>
+          )}
         </SheetContent>
       </Sheet>
     </div>

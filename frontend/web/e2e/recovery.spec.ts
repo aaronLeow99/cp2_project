@@ -118,5 +118,8 @@ test("the banner's resend button works by keyboard", async ({ page }) => {
   const resend = page.getByRole("button", { name: "Resend verification email" });
   await resend.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("status")).toHaveText("We sent a new link to ada@example.com.");
+  // The page behind it can still have "Loading…" lines with the same role.
+  await expect(
+    page.getByRole("status").filter({ hasText: "We sent a new link to ada@example.com." }),
+  ).toBeVisible();
 });

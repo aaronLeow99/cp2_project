@@ -20,6 +20,7 @@ import {
   type Seed,
   type Venue,
 } from "./w6-fixtures";
+import { placeBox } from "../e2e/create-form";
 
 type Role = "host" | "a" | "b";
 type Cast = {
@@ -312,7 +313,7 @@ test("Explore omits host identity while a private host has separate detail and c
   const item = await publish(host, cast.seed, "W6 Host privacy", venue, 2);
   await join(member, item);
   const explore = async () => {
-    await stranger.goto(`/explore?cat=sports&area=${cast.seed.areaId}`);
+    await stranger.goto("/explore?cat=sports");
     const card = stranger.getByRole("link", { name: new RegExp(item.title) });
     await expect(card).toBeVisible();
     await expect(card).not.toContainText(/W3 Host|\bHost\b \(name kept private\)|Hosted by/);
@@ -394,12 +395,12 @@ test("hosting order and repeat actions use the source category, area and owned v
     const { pathname, searchParams } = new URL(response.url());
     return (
       pathname === `${api}/activities` &&
-      searchParams.get("area_id") === cast.seed.areaId &&
+      searchParams.get("browse") === "true" &&
       searchParams.get("category_id") === cast.seed.categoryId
     );
   });
-  await participation.getByRole("button", { name: "Join again" }).click();
-  await expect(host).toHaveURL(`/explore?cat=sports&area=${cast.seed.areaId}`);
+  await participation.getByRole("link", { name: "Join again" }).click();
+  await expect(host).toHaveURL("/explore?cat=sports");
   expect((await filtered).ok()).toBe(true);
   await host.goto("/hosted");
   await expect(host).toHaveURL("/history?filter=hosting");
@@ -420,10 +421,9 @@ test("hosting order and repeat actions use the source category, area and owned v
     const row = hosting.getByRole("listitem").filter({ hasText: source.title });
     await row.getByRole("link", { name: "Host again" }).click();
     await expect(host).toHaveURL("/create");
-    const name = host.getByLabel("Venue name", { exact: true });
-    const address = host.getByLabel("Address", { exact: true });
+    const name = placeBox(host);
     await expect(name).toHaveValue(expected?.name ?? "");
-    await expect(address).toHaveValue(expected?.address ?? "");
+    if (expected) await expect(name).toHaveAccessibleDescription(new RegExp(expected.address));
     expect(await values()).toMatchObject({
       area_id: expected?.area_id ?? "",
       venue_id: expected?.id ?? "",
@@ -435,11 +435,9 @@ test("hosting order and repeat actions use the source category, area and owned v
       payment_note: "",
     });
     if (expected) {
-      await expect(
-        host.locator(`#create-venues option[value="${replacement.name}"]`),
-      ).toBeAttached();
-      await name.fill(replacement.name);
-      await expect(address).toHaveValue(replacement.address);
+      await name.fill(replacement.name.slice(0, -1));
+      await host.getByRole("option", { name: new RegExp(replacement.name) }).click();
+      await expect(name).toHaveAccessibleDescription(new RegExp(replacement.address));
       await expect.poll(values).toMatchObject({ venue_id: replacement.id });
       await host.evaluate((key) => localStorage.removeItem(key), draftKey);
       await host.goto("/history?filter=hosting");

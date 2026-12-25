@@ -131,7 +131,7 @@ async function mockBackend(page: Page, world: World = {}) {
       },
     });
   });
-  await page.route("**/api/v1/recommendations", async (route) => {
+  await page.route("**/api/v1/recommendations?*", async (route) => {
     reads.picks += 1;
     if (reads.picks === 1) await world.picks;
     await route
@@ -158,7 +158,7 @@ async function mockBackend(page: Page, world: World = {}) {
   return reads;
 }
 
-const picked = (page: Page) => page.getByRole("region", { name: "Picked for you" });
+const picked = (page: Page) => page.getByRole("region", { name: "For You" });
 
 /** Font size, line height, weight and letter spacing as the browser uses them. */
 const type = (page: Page, selector: string) =>
@@ -307,6 +307,7 @@ test("a pending button keeps its label and width, and a confirmed place shows on
   await page.goto("/a/Game1abcde");
   const button = page.getByRole("button", { name: "Join activity" });
   await waitForFiniteAnimations(page);
+  await button.scrollIntoViewIfNeeded();
   const before = (await button.boundingBox())!;
   await button.click();
   await expect(button).toHaveAttribute("aria-busy", "true");
@@ -341,6 +342,8 @@ test("on a phone the activity bar stays in its place while its page fades in", a
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   await picked(page).getByRole("link").first().click();
+  await page.getByRole("dialog").getByRole("link", { name: "View details" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const bar = page.getByRole("region", { name: "Your place" });
   await expect(bar).toBeVisible();
   const enter = page.locator(".page-enter");

@@ -1,6 +1,6 @@
 import { isCategoryCode, matchLocale } from "@gatherx/i18n/metadata";
-import { createElement } from "react";
-import { Link } from "react-router";
+import { createElement, use } from "react";
+import { Link, useLocation } from "react-router";
 import type { Schemas } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { formatPrice } from "../../lib/format";
@@ -8,13 +8,23 @@ import { useAppTranslation } from "../../lib/i18n";
 import { lightCard } from "../../lib/pointer-light";
 import { formatDay, formatTime } from "../../lib/time";
 import { Skeleton } from "../ui/skeleton";
+import { ActivityMenu } from "./ActivityMenu";
 import { useCardStars } from "./card-stars";
 import { categoryIcon } from "./category-visual";
 import { LEVELS } from "./level-visual";
 import { LevelBadge } from "./LevelBadge";
+import { PanelOpenerContext, panelState } from "./panel-link";
 
 type Activity = Schemas["ActivityView"];
 type Category = Schemas["CategoryView"];
+
+/** "6/8 joined", or that it is full and how many wait. */
+export function useSeats(activity: Activity): string {
+  const { t } = useAppTranslation();
+  return activity.confirmed_count >= activity.max_players
+    ? `${t("home:card.full")} · ${t("home:card.waitlist", { count: activity.waitlist_count })}`
+    : t("home:card.joined", { confirmed: activity.confirmed_count, max: activity.max_players });
+}
 
 /** 220 px cards or wider; two columns on a phone (ui-spec 3.9). */
 export const CARD_GRID =
@@ -89,7 +99,9 @@ export function ActivityCardFace({
 
 /**
  * ActivityCard (ui-spec 7.2). The whole card is one link to /a/:slug; its accessible name is its
- * visible text, in reading order (WCAG 2.5.3). `onOpen` runs when the link is activated (For You
+ * visible text, in reading order (WCAG 2.5.3). A click opens the activity panel over the list; a
+ * middle click, a click with a modifier key and a new tab open the page (panel-link.ts). A
+ * right-click or a long press opens the menu. `onOpen` runs when the link is activated (For You
  * records the click). `state` is the link's history state (where the page was opened from, for join
  * attribution). `tag` marks an activity the viewer hosts or has joined (Explore). Never the address,
  * a participant or an avatar (INV-20). Hover, focus and press light its edge (styles/aurora.css).
@@ -119,17 +131,30 @@ export function ActivityCard({
       : category.name
     : "";
   const price = formatPrice(activity.fee_minor_units, activity.currency) ?? t("home:card.free");
-  const seats =
-    activity.confirmed_count >= activity.max_players
-      ? `${t("home:card.full")} · ${t("home:card.waitlist", { count: activity.waitlist_count })}`
-      : t("home:card.joined", { confirmed: activity.confirmed_count, max: activity.max_players });
+  const seats = useSeats(activity);
+  const panel = use(PanelOpenerContext);
+  const { pathname, search } = useLocation();
+  const slug = activity.public_slug;
+  const page = `/a/${slug}`;
 
-  return (
+  const card = (
     <Link
-      to={`/a/${activity.public_slug}`}
-      state={state}
-      onClick={onOpen}
-      onPointerEnter={lightCard}
+      {...(panel
+        ? { to: { pathname, search }, mask: page, state: panelState(state, slug), replace: false }
+        : { to: page, state })}
+      onClick={(event) => {
+        onOpen?.();
+        panel?.from(event.currentTarget);
+      }}
+      onFocus={panel?.prepare}
+      onPointerDown={(event) => {
+        // A finger that starts to scroll also presses, so only a mouse reads ahead.
+        if (event.pointerType === "mouse" && event.button === 0) panel?.read(slug);
+      }}
+      onPointerEnter={(event) => {
+        lightCard(event);
+        panel?.prepare();
+      }}
       className={cn(
         "aurora-card block h-full rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
         className,
@@ -153,6 +178,11 @@ export function ActivityCard({
         />
       </div>
     </Link>
+  );
+  return (
+    <ActivityMenu activity={activity} onOpen={onOpen}>
+      {card}
+    </ActivityMenu>
   );
 }
 

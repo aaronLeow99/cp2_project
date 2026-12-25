@@ -26,10 +26,15 @@ export const EMPTY_VALUES: CreateValues = {
   gear_items: [],
 };
 
+/** The minimum a form starts with: 8 players, or all of a smaller group. */
+export const usualMinimum = (spots: number) =>
+  Math.min(EMPTY_VALUES.min_players, Number.isFinite(spots) ? Math.max(1, spots) : Infinity);
+
 /**
  * One create draft per account on this device (T-W3.01). `server` is the draft activity once
  * the API has created it: from then on the page publishes that draft instead of creating another.
  * An unanswered create preserves its original key and request body for replay.
+ * `ownMinimum` means the host typed the minimum, so a new number of spots leaves it alone.
  */
 export interface LocalDraft {
   values: CreateValues;
@@ -38,6 +43,7 @@ export interface LocalDraft {
   pending?: boolean;
   request?: { key: string; body: Schemas["ActivityCreate"] };
   published?: boolean;
+  ownMinimum?: boolean;
 }
 
 type ServerDraft = { id: string; version: number; slug: string };
@@ -52,19 +58,21 @@ export function readDraft(user: string): LocalDraft | null {
     const saved = JSON.parse(raw) as Partial<LocalDraft>;
     // An unfinished form fails the schema, so only check that every field is there.
     if (!hasAllFields(saved.values)) return null;
-    const server = saved.server;
+    const { server, values } = saved;
+    const ownMinimum =
+      saved.ownMinimum === true || values.min_players !== usualMinimum(values.max_players);
     return {
       values: {
-        ...(saved.values as CreateValues),
-        gear_items: gearInputs.safeParse(saved.values?.gear_items).data ?? [],
-        visibility:
-          createValues.shape.visibility.safeParse(saved.values?.visibility).data ?? "public",
+        ...values,
+        gear_items: gearInputs.safeParse(values.gear_items).data ?? [],
+        visibility: createValues.shape.visibility.safeParse(values.visibility).data ?? "public",
       },
       server:
         server && typeof server.id === "string" && typeof server.version === "number"
           ? server
           : undefined,
       pending: saved.pending === true,
+      ...(ownMinimum ? { ownMinimum } : {}),
       ...(typeof saved.draftId === "string" ? { draftId: saved.draftId } : {}),
       ...(typeof saved.request?.key === "string" && saved.request.body
         ? { request: saved.request }
@@ -75,7 +83,7 @@ export function readDraft(user: string): LocalDraft | null {
   }
 }
 
-function hasAllFields(values: unknown): boolean {
+function hasAllFields(values: unknown): values is CreateValues {
   if (typeof values !== "object" || values === null) return false;
   return Object.keys(createValues.shape).every(
     (field) => field === "visibility" || field === "gear_items" || field in values,
@@ -112,11 +120,14 @@ export function withDraftLock<T>(user: string, submit: () => Promise<T>): Promis
   return navigator.locks ? navigator.locks.request(key(user), submit) : submit();
 }
 
-export function writeDraft(user: string, draft: LocalDraft): void {
+/** Saves the draft on the device; false when the storage is full or blocked. */
+export function writeDraft(user: string, draft: LocalDraft): boolean {
   try {
     localStorage.setItem(key(user), JSON.stringify(draft));
+    return true;
   } catch {
-    // Storage full or blocked: the form still works, only without a saved copy.
+    // The form still works, only without a saved copy.
+    return false;
   }
 }
 

@@ -1,5 +1,5 @@
 import { CalendarCheck, LogOut } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Link,
@@ -10,6 +10,7 @@ import {
   useMatch,
   useMatches,
   useNavigate,
+  useNavigationType,
 } from "react-router";
 import {
   BellIcon,
@@ -48,6 +49,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "../../components/ui/tooltip";
+import { BrowseRegionPicker } from "../../features/activities/components/BrowseRegionPicker";
 import { useCategorySelectionSync } from "../../features/activities/hooks/useCategorySelection";
 import { useSession, useSignOut } from "../../features/auth/api";
 import { VerifyEmailBanner } from "../../features/auth/components/VerifyEmailBanner";
@@ -56,6 +58,7 @@ import { BRAND_NAME } from "../../lib/brand";
 import { cn } from "../../lib/cn";
 import { errorKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
+import { ActivityPanelHost } from "./ActivityPanelHost";
 
 /**
  * Signed-in layout (web_architecture section 8, layout sample "Sidebar"). Floating glass
@@ -65,7 +68,7 @@ import { useAppTranslation } from "../../lib/i18n";
  */
 
 type NavKey =
-  | "forYou"
+  | "home"
   | "explore"
   | "create"
   | "notifications"
@@ -80,7 +83,7 @@ type NavItem = { key: NavKey; icon: DuotoneIcon; to?: string; prefix?: boolean }
 
 /** Sidebar and rail order; an item without `to` has no page yet and shows "Coming soon". */
 const NAV: NavItem[] = [
-  { key: "forYou", icon: HouseIcon, to: "/" },
+  { key: "home", icon: HouseIcon, to: "/" },
   { key: "explore", icon: CompassIcon, to: "/explore" },
   { key: "notifications", icon: BellIcon, to: "/notifications" },
   { key: "chat", icon: ChatIcon, to: "/chat", prefix: true },
@@ -91,9 +94,9 @@ const NAV: NavItem[] = [
 ];
 
 const byKey = (key: NavKey) => NAV.find((item) => item.key === key) as NavItem;
-/** Phone bottom bar: For You, Explore, Create (in the middle), Chat, Notifications. */
+/** Phone bottom bar: Home, Explore, Create (in the middle), Chat, Notifications. */
 const CREATE = { key: "create", icon: PlusIcon, to: "/create" } satisfies NavItem;
-const BAR = [byKey("forYou"), byKey("explore"), CREATE, byKey("chat"), byKey("notifications")];
+const BAR = [byKey("home"), byKey("explore"), CREATE, byKey("chat"), byKey("notifications")];
 /** Phone account drawer: the destinations the bottom bar leaves out. */
 const DRAWER = [byKey("profile"), byKey("history"), byKey("calendar"), byKey("settings")];
 
@@ -486,18 +489,35 @@ export function AppShell({ children }: { children?: ReactNode }) {
   return <SignedInShell>{children}</SignedInShell>;
 }
 
-/**
- * A page fades in and rises 5 px after a navigation (ui-spec 3.7), not on the first screen. The key
- * is the route, so another chat or settings section keeps its page.
- */
+/** The key is the route, so another chat or settings section keeps its page. */
 function PageEnter({ children }: { children: ReactNode }) {
   const route = useMatches().at(-1)?.id;
-  const first = useLocation().key === "default";
-  return (
-    <div key={route} className={first ? undefined : "page-enter"}>
-      {children}
-    </div>
+  return <EnteredPage key={route}>{children}</EnteredPage>;
+}
+
+/** Where each page of the history was scrolled to when it was left, by the entry's key. */
+const places = new Map<string, number>();
+
+/**
+ * A page fades in and rises 5 px after a navigation (ui-spec 3.7), not on the first screen. A new
+ * page starts at its top. Going back returns to the place it was left at: the browser tries before
+ * the page is drawn, when a long list is still missing.
+ */
+function EnteredPage({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const returning = useNavigationType() === "POP";
+  // As it was opened: a filter or the activity panel changes the address, not the page.
+  const [first] = useState(location.key === "default");
+  const [top] = useState(() => (returning ? places.get(location.key) : first ? undefined : 0));
+  useLayoutEffect(() => {
+    if (top !== undefined) document.documentElement.scrollTop = top;
+  }, [top]);
+  // The clean-up runs while the page is still there.
+  useLayoutEffect(
+    () => () => void places.set(location.key, document.documentElement.scrollTop),
+    [location.key],
   );
+  return <div className={first ? undefined : "page-enter"}>{children}</div>;
 }
 
 function SignedInShell({ children }: { children?: ReactNode }) {
@@ -539,11 +559,11 @@ function SignedInShell({ children }: { children?: ReactNode }) {
           {t("nav:skipToContent")}
         </a>
 
-        {/* Phone: top bar with the account drawer and the wordmark. */}
+        {/* Phone: top bar with the account drawer, the wordmark and the browse region. */}
         <GlassSurface asChild elevation="none">
           <header
             className={cn(
-              "fixed inset-x-0 top-0 z-40 grid grid-cols-3 items-center px-3 pt-[env(safe-area-inset-top)] md:hidden",
+              "fixed inset-x-0 top-0 z-40 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-3 pt-[env(safe-area-inset-top)] md:hidden",
               inRoom && "hidden",
             )}
           >
@@ -552,6 +572,9 @@ function SignedInShell({ children }: { children?: ReactNode }) {
             </div>
             <div className="flex justify-center">
               <Logo place="bar" />
+            </div>
+            <div className="flex min-w-0 justify-end">
+              <BrowseRegionPicker mode="sheet" />
             </div>
           </header>
         </GlassSurface>
@@ -609,6 +632,11 @@ function SignedInShell({ children }: { children?: ReactNode }) {
           </div>
         </GlassSurface>
 
+        {/* Desktop and tablet: browse region at the top right of the page (ADR 0027, ui-spec 8.1). */}
+        <header className="mx-auto hidden w-full max-w-300 items-center justify-end px-6 pt-4 md:flex">
+          <BrowseRegionPicker mode="popover" />
+        </header>
+
         <main
           id="main"
           tabIndex={-1}
@@ -620,7 +648,9 @@ function SignedInShell({ children }: { children?: ReactNode }) {
             </p>
           )}
           {session.data?.email_verified === false && <VerifyEmailBanner email={email} />}
-          <PageEnter>{children ?? <Outlet />}</PageEnter>
+          <ActivityPanelHost>
+            <PageEnter>{children ?? <Outlet />}</PageEnter>
+          </ActivityPanelHost>
         </main>
         {afterFirstScreen && (
           <Suspense fallback={null}>

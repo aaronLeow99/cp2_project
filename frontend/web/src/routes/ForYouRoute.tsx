@@ -1,27 +1,22 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
-import { MapPin } from "lucide-react";
-import { Component, useId, useState, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Search } from "lucide-react";
+import { Component, useEffect, useId, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { ActivityCard, ActivityCardSkeleton } from "../components/common/ActivityCard";
+import { openPanel } from "../components/common/panel-link";
+import { SEARCH_STATE } from "../components/common/search-link";
 import { StarField } from "../components/common/StarField";
 import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
-import { CategoryEditorButton } from "../features/activities/components/CategoryEditorButton";
-import { SearchField } from "../features/activities/components/SearchField";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
   isCategoryCode,
-  useActivities,
   useActivityAreaNames,
-  useActivityFeed,
   useCategories,
-  useCategoryPrefs,
+  useHomeSections,
   type Activity,
-  type ActivityFilters,
   type Category,
 } from "../features/activities/api";
-import { useSession } from "../features/auth/api";
-import { useRegions } from "../features/onboarding/api";
+import { useBrowseRegion } from "../features/activities/hooks/useBrowseRegion";
 import { useRecommendations } from "../features/recommend/api";
 import { useImpressions } from "../features/recommend/hooks/useImpressions";
 import { useUpcomingRsvps, type MyRsvp } from "../features/rsvp/api";
@@ -29,26 +24,21 @@ import { openedFrom } from "../features/rsvp/attribution";
 import { cn } from "../lib/cn";
 import { useAppTranslation } from "../lib/i18n";
 import type { Sky } from "../lib/star-field";
-import { formatBadge, formatTime, weekendRange } from "../lib/time";
+import { formatBadge, formatTime } from "../lib/time";
 
 /**
- * / (signed in): For You, following the layout sample's For You screen (T-W2.03). The For You
- * tab shows "Picked for you" (GET /recommendations) and one section per pinned category; the
- * other tabs list the home area's activities; each category section links to Explore ("See all").
- * The search field opens /search (T-W2.05). The home area is shown, not changed here: it links to
- * Settings (T-W1.07).
+ * / (signed in): Home (ui-spec 11, D-39). The search field opens Explore. For You is the ranked
+ * list, from the user's interests in their browse region (GET /recommendations); below it one
+ * section per category, soonest first, each with "See all" (Explore with that category). A category
+ * with no activity is not shown. The next activities and the create prompt are beside the list from
+ * 1024 px and above it from 768 px.
  */
-
-const TABS = ["forYou", "nearby", "thisWeekend", "free"] as const;
-type Tab = (typeof TABS)[number];
-type FeedTab = Exclude<Tab, "forYou">;
 
 // Fills two rows of three or three rows of two.
 const SECTION_SIZE = 6;
-const FEED_PAGE = 20;
 const NEXT_GAMES = 3;
 
-/** The sky over the search field and the tabs, ending above the first heading (ui-spec 3.10). */
+/** The sky over the search field, ending above the first heading (ui-spec 3.10). */
 const SKY: Sky = {
   seed: "home",
   slope: -0.1,
@@ -60,31 +50,8 @@ const SKY: Sky = {
   ],
 };
 
-// relative: keeps each tab's text inside the scrolling tab list.
-const TAB =
-  "relative h-10 shrink-0 rounded-full px-4 text-label whitespace-nowrap data-[state=active]:bg-glass-fill-selected data-[state=active]:font-semibold data-[state=active]:shadow-none";
 // Home: two columns, three from 1280 px, where the right rail is beside them (ui-spec 3.9).
 const GRID = "grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3";
-
-function isTab(value: string | null): value is Tab {
-  return TABS.some((tab) => tab === value);
-}
-
-/** The home area as "Area" and "State · Area", or null until the profile and regions load. */
-function useHomeArea(): {
-  id: string | undefined;
-  label: { short: string; full: string } | null;
-} {
-  const session = useSession();
-  const regions = useRegions();
-  const id = session.data?.home_area_id ?? undefined;
-  const area = regions.data?.find((region) => region.id === id);
-  const state = regions.data?.find((region) => region.id === area?.parent_id);
-  const label = area
-    ? { short: area.name, full: state ? `${state.name} · ${area.name}` : area.name }
-    : null;
-  return { id, label };
-}
 
 function useCategoryLookup() {
   const { t } = useAppTranslation();
@@ -199,11 +166,11 @@ class PickedErrorBoundary extends Component<PickedErrorBoundaryProps, { failed: 
   }
 }
 
-function PickedSection({ area, onSeeNearby }: { area: string; onSeeNearby: () => void }) {
+function ForYou({ region }: { region: string }) {
   const { t } = useAppTranslation();
   const picks = useRecommendations();
   return (
-    <Section title={t("home:sections.picked")}>
+    <Section title={t("nav:forYou")}>
       <PickedErrorBoundary
         data={picks.data}
         fallback={
@@ -213,23 +180,21 @@ function PickedSection({ area, onSeeNearby }: { area: string; onSeeNearby: () =>
           />
         }
       >
-        <PickedCards area={area} onSeeNearby={onSeeNearby} picks={picks} />
+        <PickedCards region={region} picks={picks} />
       </PickedErrorBoundary>
     </Section>
   );
 }
 
 function PickedCards({
-  area,
-  onSeeNearby,
+  region,
   picks,
 }: {
-  area: string;
-  onSeeNearby: () => void;
+  region: string;
   picks: ReturnType<typeof useRecommendations>;
 }) {
   const { t } = useAppTranslation();
-  const impressions = useImpressions();
+  const impressions = useImpressions(openPanel(useLocation()) !== null);
   const { byId } = useCategoryLookup();
   const areas = useActivityAreaNames();
   let body: ReactNode;
@@ -244,9 +209,9 @@ function PickedCards({
   else if (picks.data.items.length === 0)
     body = (
       <Empty>
-        <p>{t("home:pickedEmpty", { area })}</p>
-        <Button variant="outline" size="sm" onClick={onSeeNearby}>
-          {t("home:seeNearby")}
+        <p>{t("home:forYouEmpty", { region })}</p>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/explore">{t("home:exploreAll")}</Link>
         </Button>
       </Empty>
     );
@@ -269,96 +234,36 @@ function PickedCards({
   return body;
 }
 
-function CategorySection({ category, areaId }: { category: Category; areaId: string | undefined }) {
+/** One section per category that has an upcoming activity, in the order of the catalogue. */
+function CategorySections() {
   const { t } = useAppTranslation();
-  const { name } = useCategoryLookup();
-  const list = useActivities({ category_id: category.id, area_id: areaId }, SECTION_SIZE);
-  let body: ReactNode;
-  if (list.isPending) body = <CardSkeletons count={SECTION_SIZE} />;
-  else if (list.isError)
-    body = <Failed message={t("errors:home.listFailed")} onRetry={() => void list.refetch()} />;
-  else if (list.data.items.length === 0)
-    body = (
-      <Empty>
-        <p>{t("home:sectionEmpty")}</p>
-      </Empty>
-    );
-  else body = <CardGrid activities={list.data.items} />;
-  const title = name(category);
-  return (
-    <Section
-      title={title}
-      action={
-        <Link
-          to={`/explore?cat=${encodeURIComponent(category.code)}`}
-          aria-label={t("home:seeAllIn", { category: title })}
-          className="inline-flex min-h-11 shrink-0 items-center rounded-full px-2 text-label font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {t("home:seeAll")}
-        </Link>
-      }
-    >
-      {body}
-    </Section>
-  );
-}
-
-function PinnedSections({ areaId }: { areaId: string | undefined }) {
-  const { t } = useAppTranslation();
-  const prefs = useCategoryPrefs();
-  const { byId } = useCategoryLookup();
-  if (prefs.isPending) return <CardSkeletons count={SECTION_SIZE} />;
-  if (prefs.isError)
-    return <Failed message={t("errors:home.listFailed")} onRetry={() => void prefs.refetch()} />;
-  return prefs.data.category_ids.flatMap((id) => {
+  const home = useHomeSections(SECTION_SIZE);
+  const { byId, name } = useCategoryLookup();
+  if (home.isPending) return <CardSkeletons count={SECTION_SIZE} />;
+  if (home.isError)
+    return <Failed message={t("errors:home.listFailed")} onRetry={() => void home.refetch()} />;
+  return home.data.sections.flatMap(({ category_id: id, items }) => {
     const category = byId.get(id);
-    return category ? [<CategorySection key={id} category={category} areaId={areaId} />] : [];
+    if (!category || items.length === 0) return [];
+    const title = name(category);
+    return [
+      <Section
+        key={id}
+        title={title}
+        action={
+          <Link
+            to={`/explore?cat=${encodeURIComponent(category.code)}`}
+            aria-label={t("home:seeAllIn", { category: title })}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-full px-2 text-label font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t("home:seeAll")}
+          </Link>
+        }
+      >
+        <CardGrid activities={items} />
+      </Section>,
+    ];
   });
-}
-
-function Feed({ tab, areaId, area }: { tab: FeedTab; areaId: string | undefined; area: string }) {
-  const { t } = useAppTranslation();
-  // Fixed per mount so the query key stays stable while the tab is open.
-  const [weekend] = useState(() => weekendRange(new Date()));
-  const filters: ActivityFilters = { area_id: areaId };
-  if (tab === "thisWeekend") {
-    filters.from_at = weekend.from;
-    filters.until_at = weekend.until;
-  }
-  if (tab === "free") filters.price = "free";
-  const feed = useActivityFeed(filters, FEED_PAGE);
-  if (feed.isPending) return <CardSkeletons count={8} />;
-  if (feed.isError)
-    return <Failed message={t("errors:home.listFailed")} onRetry={() => void feed.refetch()} />;
-  const activities = feed.data.pages.flatMap((page) => page.items);
-  if (activities.length === 0)
-    return (
-      <Empty>
-        <p>{t(`home:feedEmpty.${tab}`, { area })}</p>
-      </Empty>
-    );
-  return (
-    <div className="flex flex-col items-center gap-8">
-      <div className="w-full">
-        <CardGrid activities={activities} />
-      </div>
-      {feed.hasNextPage && (
-        <Button
-          variant="outline"
-          aria-busy={feed.isFetchingNextPage}
-          disabled={feed.isFetchingNextPage}
-          onClick={() => void feed.fetchNextPage()}
-        >
-          {t("home:loadMore")}
-        </Button>
-      )}
-      {feed.isFetchNextPageError && (
-        <p role="alert" className="text-text-muted">
-          {t("errors:home.listFailed")}
-        </p>
-      )}
-    </div>
-  );
 }
 
 const STATUS_KEYS = {
@@ -426,88 +331,49 @@ function NextGames() {
   );
 }
 
-export function ForYouRoute() {
+/** Looks like the search field and opens it, in Explore. Ctrl/Cmd+K does the same. */
+function SearchLink() {
   const { t } = useAppTranslation();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const requested = params.get("tab");
-  const tab: Tab = isTab(requested) ? requested : "forYou";
-  const home = useHomeArea();
-  const country = t("home:region");
-  const area = home.label ?? { short: country, full: country };
-
-  const selectTab = (value: string) => {
-    if (!isTab(value)) return;
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value === "forYou") next.delete("tab");
-        else next.set("tab", value);
-        return next;
-      },
-      { replace: true },
-    );
-  };
-
+  useEffect(() => {
+    const open = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      void navigate("/explore", { state: SEARCH_STATE });
+    };
+    window.addEventListener("keydown", open);
+    return () => window.removeEventListener("keydown", open);
+  }, [navigate]);
   return (
-    <div className="relative isolate flex flex-col gap-5">
-      <StarField sky={SKY} negative className="star-fade -inset-x-6 -top-6 h-42" />
-      <h1 className="sr-only">{t("nav:forYou")}</h1>
-      <div className="flex items-center gap-2 md:gap-3">
-        {/* Enter opens /search with the term (T-W2.05). */}
-        <SearchField
-          className="min-w-0 flex-1 max-md:[&_input]:pr-2 max-md:[&_input]:pl-10 max-md:[&_svg]:left-3"
-          onSearch={(term) =>
-            void navigate(term ? `/search?${new URLSearchParams({ q: term })}` : "/search")
-          }
-        />
-        {/* Not changed here: a link to Settings; on phone only the area name (owner, T-W1.07). */}
-        <Link
-          to="/settings/account"
-          aria-label={t("home:areaLink", { label: t("home:regionLabel"), area: area.full })}
-          className="flex h-12 min-w-0 shrink-0 items-center gap-1.5 rounded-full border border-input bg-surface px-3 text-label font-semibold text-text hover:border-text hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:max-w-[44%] md:h-11 md:gap-2 md:px-5"
-        >
-          <MapPin aria-hidden="true" className="size-4 shrink-0" />
-          <span className="truncate md:hidden">{area.short}</span>
-          <span className="hidden truncate md:inline">{area.full}</span>
-        </Link>
+    <Link
+      to="/explore"
+      state={SEARCH_STATE}
+      className="flex h-12 items-center gap-3 rounded-full border border-input bg-surface px-4 text-body text-text-muted transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-11"
+    >
+      <Search aria-hidden="true" className="size-5 shrink-0" />
+      <span className="truncate">{t("home:search.placeholder")}</span>
+    </Link>
+  );
+}
+
+export function ForYouRoute() {
+  const { t } = useAppTranslation();
+  const region = useBrowseRegion() ?? t("home:region");
+  return (
+    <div className="relative isolate flex flex-col gap-8">
+      <StarField sky={SKY} negative className="star-fade -inset-x-6 -top-6 h-37 md:h-40" />
+      <h1 className="sr-only">{t("nav:home")}</h1>
+      {/* Room for the sky, which ends above the first heading. */}
+      <div className="py-6 md:py-8">
+        <SearchLink />
       </div>
-
-      <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
-        <Tabs value={tab} onValueChange={selectTab}>
-          {/* Its own glass, so the tab names never lie on bare stars. */}
-          <div className="glass w-fit max-w-full rounded-full">
-            <TabsList
-              aria-label={t("home:tabs.label")}
-              className="flex gap-1 overflow-x-auto rounded-full bg-transparent p-1"
-            >
-              <TabsTrigger value="forYou" className={TAB}>
-                {t("nav:forYou")}
-              </TabsTrigger>
-              {(["nearby", "thisWeekend", "free"] as const).map((key) => (
-                <TabsTrigger key={key} value={key} className={TAB}>
-                  {t(`home:tabs.${key}`)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-          <TabsContent value="forYou" className="mt-8 flex flex-col gap-10">
-            <PickedSection area={area.full} onSeeNearby={() => selectTab("nearby")} />
-            <div className="flex items-center justify-between border-b border-border">
-              <h2 className="text-body font-semibold">{t("explore:pins.title")}</h2>
-              <CategoryEditorButton />
-            </div>
-            <PinnedSections areaId={home.id} />
-          </TabsContent>
-          {(["nearby", "thisWeekend", "free"] as const).map((key) => (
-            <TabsContent key={key} value={key} className="mt-8">
-              <Feed tab={key} areaId={home.id} area={area.full} />
-            </TabsContent>
-          ))}
-        </Tabs>
-
-        {/* Right rail (web_architecture section 8): from 1280 px only. */}
-        <aside className="hidden flex-col gap-4 xl:flex">
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-10">
+          <ForYou region={region} />
+          <CategorySections />
+        </div>
+        {/* Above the list from 768 px, at its right from 1024 px (ui-spec 3.9). */}
+        <aside className="hidden gap-4 max-lg:order-first md:grid md:grid-cols-2 lg:grid-cols-1">
           <NextGames />
           <section className="flex flex-col items-start gap-3 rounded-lg border border-border bg-surface p-5">
             <h2 className="text-h2">{t("home:short.title")}</h2>

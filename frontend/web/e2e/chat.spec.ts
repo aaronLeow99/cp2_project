@@ -313,7 +313,7 @@ async function mock(page: Page, world: World) {
   await page.route("**/api/v1/users/me/category-prefs", (route) =>
     route.fulfill({ json: { category_ids: [], is_default: true } }),
   );
-  await page.route("**/api/v1/recommendations", (route) =>
+  await page.route("**/api/v1/recommendations?*", (route) =>
     route.fulfill({ json: { items: [], snapshot_id: null } }),
   );
   await page.route("**/api/v1/chats*", (route) => {

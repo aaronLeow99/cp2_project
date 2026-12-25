@@ -1,6 +1,7 @@
 {
   "approximateArea": "大致区域",
   "loading": "正在加载 GatherX…",
+  "pageFailed": "无法加载此页面。",
   "home": "GatherX 首页",
   "retry": "重试",
   "systemStatus": "系统状态",

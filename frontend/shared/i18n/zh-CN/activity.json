@@ -8,7 +8,7 @@
   "notFound": {
     "title": "这个活动无法查看",
     "body": "它可能已被删除，或者链接有误。",
-    "home": "返回为你推荐"
+    "home": "返回首页"
   },
   "status": {
     "full": "已满",
@@ -183,6 +183,11 @@
     "feeLimit": "请输入 RM 1 到 500，最多两位小数。",
     "failed": "发布失败。草稿已保存，可以再试一次。",
     "venueError": "这个场地已不可用，请重新填写场地。",
+    "addressConflict": "你在这个地区已经保存过“{{name}}”，地址不一样：",
+    "addressConflictChoice": "请使用已保存的地址，或给这个场地换个名字。",
+    "useSavedAddress": "使用已保存的地址",
+    "renamePlace": "改场地名字",
+    "placeNameTaken": "你在这个地区已有同名场地，请换个名字。",
     "venuesFailed": "无法加载你的场地。",
     "overlap": "你在这个时间已有其他报名。请取消勾选“我也参加”，或用别的时间新建草稿。",
     "verify": "验证邮箱后才能发布活动。",
@@ -197,7 +202,28 @@
     "templateLocked": "请先完成或恢复现有提交，再创建新草稿。",
     "templateConflict": "你已有一份草稿。你可以保留它，或用基于此活动的新草稿替换。",
     "continueDraft": "打开创建页",
-    "replaceDraft": "替换草稿"
+    "replaceDraft": "替换草稿",
+    "day": "哪一天",
+    "today": "今天",
+    "tomorrow": "明天",
+    "pickDate": "选择日期",
+    "place": "地点",
+    "placeSearch": "搜索场地或地区",
+    "places": "找到的地点",
+    "placeHint": "选择你用过的场地或一个地区，也可以输入新地点。",
+    "newPlace": "用“{{name}}”作为新地点",
+    "joining": "我也参加",
+    "joiningHint": "你会占一个名额。",
+    "overlapJoining": "你在这个时间已有其他报名。请关闭“我也参加”，或用别的时间新建草稿。",
+    "waitlistOn": "候补",
+    "waitlistOnHint": "名额满了以后，其他人可以候补。",
+    "minHint": "活动至少需要这么多人。",
+    "addGear": "添加要带的东西",
+    "advanced": "高级设置",
+    "saveDraft": "保存草稿",
+    "draftSaved": "草稿已保存在此设备上。",
+    "draftNotSaved": "无法在此设备上保存草稿。",
+    "publishNext": "发布"
   },
   "manage": {
     "hosted": "我发起的活动",

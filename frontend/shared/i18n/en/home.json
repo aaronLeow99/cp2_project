@@ -25,7 +25,15 @@
     "full": "Full",
     "waitlist": "Waitlist {{count}}",
     "hosting": "Hosting",
-    "member": "Joined"
+    "member": "Joined",
+    "open": "Open",
+    "details": "View details",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "copyFailed": "Could not copy the link.",
+    "newTab": "Open in new tab",
+    "manage": "Manage",
+    "panel": "Activity"
   },
   "regionLabel": "Your area",
   "sections": {
@@ -47,5 +55,7 @@
   },
   "seeAll": "See all",
   "seeAllIn": "See all {{category}}",
-  "areaLink": "{{label}}: {{area}}. Change it in Settings"
+  "areaLink": "{{label}}: {{area}}. Change it in Settings",
+  "forYouEmpty": "Nothing for your interests in {{region}} yet.",
+  "exploreAll": "Explore all activities"
 }

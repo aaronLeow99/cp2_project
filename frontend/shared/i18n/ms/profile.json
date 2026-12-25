@@ -44,7 +44,8 @@
     "crop": "Pangkas avatar dengan kekunci anak panah",
     "zoom": "Zum",
     "cropFailed": "Imej ini tidak dapat dipangkas.",
-    "discardImage": "Buang pilihan"
+    "discardImage": "Buang pilihan",
+    "preview": "Pratonton"
   },
   "outcome": {
     "hosted": "Dianjurkan",

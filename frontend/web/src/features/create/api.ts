@@ -6,6 +6,8 @@ import type { TranslationKey } from "../../lib/i18n";
 
 export type Activity = Schemas["ActivityView"];
 export type Venue = Schemas["VenueSuggestion"];
+/** `address_conflict`: this name is already saved in the area, with the address in the answer. */
+export type SavedVenue = Schemas["VenueCreated"];
 
 export const venueKeys = {
   area: (user: string, area: string) => privateKey(user, "venues", area),
@@ -30,7 +32,7 @@ export class CreateFailure extends AppError {
 const KEYS: Record<string, TranslationKey> = {
   EMAIL_NOT_VERIFIED: "activity:create.verify",
   ACTIVITY_NOT_FOUND: "activity:create.venueError",
-  RSVP_TIME_CONFLICT: "activity:create.overlap",
+  RSVP_TIME_CONFLICT: "activity:create.overlapJoining",
 };
 
 type Answer<T> = { data?: T; error?: unknown; response: Response };
@@ -78,8 +80,14 @@ export function useVenues(user: string, area: string, ownedOnly = false) {
   });
 }
 
-/** Returns the user's venue with this name in the area, or a new one (owner decision 1). */
-export function createVenue(body: Schemas["VenueCreate"], canSend?: () => boolean): Promise<Venue> {
+/**
+ * Returns the user's venue with this name in the area, or a new one (owner decision 1). The host
+ * decides about an `address_conflict` before anything uses the venue.
+ */
+export function createVenue(
+  body: Schemas["VenueCreate"],
+  canSend?: () => boolean,
+): Promise<SavedVenue> {
   return browserMutation((headers) => {
     if (canSend && !canSend()) throw new CreateFailure("activity:create.failed");
     return send(() => api.POST("/api/v1/venues", { headers, body }));

@@ -44,7 +44,8 @@
     "crop": "Crop avatar with the arrow keys",
     "zoom": "Zoom",
     "cropFailed": "Could not crop this image.",
-    "discardImage": "Discard selection"
+    "discardImage": "Discard selection",
+    "preview": "Preview"
   },
   "outcome": {
     "hosted": "Hosted",

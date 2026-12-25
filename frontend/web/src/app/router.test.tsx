@@ -45,7 +45,7 @@ describe("app routes", () => {
     expect(screen.getByRole("heading", { name: "Sign in to GatherX" })).toBeInTheDocument();
   });
 
-  it("shows For You at / when signed in", async () => {
+  it("shows Home at / when signed in", async () => {
     server.use(
       http.get("*/api/v1/users/me", () =>
         HttpResponse.json({
@@ -62,9 +62,9 @@ describe("app routes", () => {
       ),
     );
     renderAt("/");
-    expect(await screen.findByRole("heading", { name: "For You" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
     expect(
-      within(screen.getByRole("main")).getByRole("heading", { name: "Picked for you" }),
+      within(screen.getByRole("main")).getByRole("heading", { level: 2, name: "For You" }),
     ).toBeInTheDocument();
   });
 
@@ -130,7 +130,7 @@ describe("app routes", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows Search at /search inside the app shell when signed in", async () => {
+  it("shows Explore for an old /search link, inside the app shell when signed in", async () => {
     server.use(
       http.get("*/api/v1/users/me", () =>
         HttpResponse.json({
@@ -147,7 +147,7 @@ describe("app routes", () => {
     expect(
       await within(await screen.findByRole("main")).findByRole("heading", {
         level: 1,
-        name: "Search",
+        name: "Explore",
       }),
     ).toBeInTheDocument();
   });
