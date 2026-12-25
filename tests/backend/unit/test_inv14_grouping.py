@@ -4,7 +4,7 @@ from math import comb
 from random import Random
 from unittest import TestCase
 
-from gatherx.ml.grouping import Problem, Teams, genetic, random_search, snake
+from gatherx.ml.grouping import Problem, Teams, genetic, hill_climb, random_search, snake
 
 
 def oracle(problem: Problem, teams: Teams) -> Fraction:
@@ -41,6 +41,26 @@ class GroupingTests(TestCase):
                     self.assertEqual(
                         delta, problem._totals((tuple(swapped[:3]), tuple(swapped[3:])))
                     )
+
+    def test_levels_as_1_2_3_or_20_25_30_give_the_same_teams(self) -> None:
+        """The score divides by the highest minus the lowest rating (ADR 0030 decision 3)."""
+        for n, k in ((4, 2), (7, 2), (10, 3), (13, 4), (22, 2), (30, 5)):
+            for seed in (11, 23, 42):
+                rng = Random(seed)
+                levels = [rng.randint(1, 3) for _ in range(n)]
+                pairs = list(combinations(range(n), 2))
+                history = frozenset(rng.sample(pairs, len(pairs) // 4))
+                small = Problem(tuple(levels), k, history)
+                # Thousandths, as ratings are given online.
+                large = Problem(tuple(15_000 + 5_000 * level for level in levels), k, history)
+                self.assertEqual(snake(small).teams, snake(large).teams)
+                found = hill_climb(small, seed, evaluation_budget=2_000)
+                again = hill_climb(large, seed, evaluation_budget=2_000)
+                self.assertEqual(found.best.teams, again.best.teams)
+                self.assertEqual(
+                    Fraction(found.best.score.objective, small.objective_scale),
+                    Fraction(again.best.score.objective, large.objective_scale),
+                )
 
     def test_inv14_ga_variants_keep_feasible_assignments_and_respect_the_same_budget(self) -> None:
         problem = Problem((20, 20, 19, 17, 33, 34, 36), 3, frozenset({(1, 5), (1, 6), (3, 2)}))
