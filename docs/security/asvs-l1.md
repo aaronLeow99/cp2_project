@@ -1,6 +1,6 @@
 # GatherX OWASP ASVS Level 1 Verification Record (Pre-Deploy T-W7.05)
 
-Date: 2026-12-24
+Date: 2026-12-24 (updated 2026-12-25)
 Scope: Pre-deploy security verification defined in `docs/plans/deploy-azure.md` §7 and
 `docs/plans/web-roadmap.md` T-W7.05 (security part).
 Rule: Only controls directly inspected in code, tests, or the local deployment rehearsal are marked
@@ -17,9 +17,13 @@ Rule: Only controls directly inspected in code, tests, or the local deployment r
 ## Verification Matrix (ASVS 4.0.3 L1)
 
 ### V1 Architecture, Design and Threat Modeling
-- **V1.4 Access control architecture — verified:** All 86 FastAPI routes (after PR #92 merged) were
+- **V1.4 Access control architecture — verified:** All 90 FastAPI routes (89 HTTP + 1 WebSocket,
+  after #97, #105, #108, #115, and removal of legacy `/ws/activities/{activity_id}`) were
   inventoried from `gatherx.main.app`:
-  - 62 private routes depend on `require_user_id` (`backend/src/gatherx/core/security.py`).
+  - 67 private HTTP routes depend on `require_user_id` or `require_access`
+    (`backend/src/gatherx/core/security.py`), including `PUT /api/v1/users/me/username`,
+    `POST /api/v1/auth/change-password`, `GET /api/v1/activities/{activity_id}/risk`, and
+    `DELETE /api/v1/users/me`.
   - 4 optional-auth routes (`GET /api/v1/users/{username}`, `/history`, `/stats`,
     `GET /media/{kind}/{file_id}.webp`) depend on `optional_user_id`, which rejects revoked or
     invalid credentials with `401` rather than falling back to anonymous access.
@@ -28,8 +32,8 @@ Rule: Only controls directly inspected in code, tests, or the local deployment r
     (`/share/activity/{slug}`, `/api/v1/share/activity/{slug}`, `/click`), `POST /api/v1/ws-tickets`
     (custom cookie+CSRF or Bearer+refresh verification), and 2 health endpoints (`/health/live`,
     `/health/ready`).
-  - 2 WebSocket routes (`/ws/me`, legacy `/ws/activities/{activity_id}`) enforce live-session and
-    membership checks.
+  - 1 WebSocket route (`/ws/me`) enforces live-session and membership checks (legacy
+    `/ws/activities/{activity_id}` removed per ADR 0025 / D-28).
 - **V1.2, V1.5–V1.14 (other architecture items) — not verified.**
 
 ### V2 Authentication
@@ -37,8 +41,13 @@ Rule: Only controls directly inspected in code, tests, or the local deployment r
   hashed with Argon2 via `pwdlib` (`argon2-cffi`), verified against a dummy hash when an account
   does not exist (`backend/src/gatherx/modules/auth/service.py`).
 - **V2.2 General authenticator security / rate limiting — verified:** Per-account Redis rate limits
-  in `auth/service.py` (`login` 10/60s, `register` 5/60s, `resend` 3/900s, `forgot` 3/900s) plus
-  Nginx IP-based `limit_req` on `/api/v1/auth/` (`infra/nginx/gatherx.conf`, PR #96).
+  in `auth/service.py` (`login` 10/60s, `register` 5/60s, `resend` 3/900s, `forgot` 3/900s,
+  `current_password` 5/900s shared by `POST /api/v1/auth/change-password` and
+  `DELETE /api/v1/users/me`), per `(client IP, activity slug)` Redis rate limit on
+  `POST /api/v1/share/activity/{slug}/click` (10/60s, silently discarding over-limit requests with
+  `204`), 30-day cooldown on `PUT /api/v1/users/me/username`, plus Nginx IP-based `limit_req` on
+  `/api/v1/auth/` (`120r/m`, `burst=60`) and `/share/` (`60r/m`, `burst=15`)
+  (`infra/nginx/gatherx.conf`, PR #96).
 - **V2.5–V2.10 (MFA / T-W7.01, recovery UX, OAuth / T-W7.06) — not verified** (deferred past
   tester deployment per `deploy-azure.md` §7).
 
@@ -49,13 +58,20 @@ Rule: Only controls directly inspected in code, tests, or the local deployment r
     (`backend/src/gatherx/core/web_session.py`).
   - Refresh tokens rotate per family; reuse revokes the entire family and disconnects open sockets
     (`test_inv30_refresh_token_reuse_revokes_access_token_and_closes_socket`).
-  - Every HTTP route accepting an access token (67 routes) rejects revoked credentials immediately
+  - Every HTTP route accepting an access token (72 routes) rejects revoked credentials immediately
     with `401 AUTH_REQUIRED` (`test_inv30_every_authenticated_route_rejects_revoked_token`).
-  - `/ws/me` disconnects on logout/reset/deactivation via Redis control signal and falls back to
-    a 5-second idle DB recheck when the Redis signal is missed
+  - Password change (`POST /api/v1/auth/change-password`, #105) requires the current password,
+    revokes every other session and push device, and invalidates pending reset links; password
+    reset (`POST /api/v1/auth/reset-password`) revokes every session and all push devices
+    (`test_password_reset_revokes_all_push_devices_and_sessions`).
+  - Account deletion (`DELETE /api/v1/users/me`, ADR 0028, #115) requires the current password,
+    shares the 5 attempts / 15 minutes `current_password` budget with password change, and ends
+    every session, open socket, and push registration immediately (`test_account_deletion.py`,
+    `test_inv30.py`).
+  - `/ws/me` disconnects on logout/reset/deactivation/deletion via Redis control signal and falls
+    back to a 5-second idle DB recheck when the Redis signal is missed
     (`test_inv30_missed_redis_signal_disconnects_socket_on_idle_recheck`).
-- **V3.6–V3.7 (re-authentication on sensitive changes, session list UI) — not verified** (T-W7.02
-  remaining scope).
+- **V3.6–V3.7 (session list UI / email change) — not verified** (T-W7.02 remaining scope; current-password re-authentication on password change and account deletion is verified above).
 
 ### V4 Access Control
 - **V4.1–V4.2 Principle of least privilege & object-level checks — verified (routes + invariants):**
@@ -82,9 +98,9 @@ Rule: Only controls directly inspected in code, tests, or the local deployment r
 
 ### V7 Error Handling and Logging
 - **V7.1 Log content & INV-16 redaction — verified:**
-  - All 12 `logger.*` calls in `backend/src/gatherx/` emit structured fields (`request_id`,
-    `method`, `status_code`, `exception_type`, `operation`, `event_type`, `event_id`) with no
-    tokens, passwords, emails, or locations.
+  - All 13 `logger.*` calls in `backend/src/gatherx/` emit structured fields (`request_id`,
+    `method`, `status_code`, `exception_type`, `error_type`, `operation`, `step`, `event_type`,
+    `event_id`) with no tokens, passwords, emails, client IPs, slugs, or locations.
   - `compose.prod.yaml` passes `--no-access-log` to Uvicorn so client IPs and concrete paths are
     not emitted by Uvicorn access logging, while `uvicorn.error` and structlog JSON
     (`request_completed`, `request_failed`) continue logging normally.
