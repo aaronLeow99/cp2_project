@@ -87,12 +87,12 @@ export function useAttendance(account: string, activity_id: string) {
 
 /**
  * Whether too few people may come (ADR 0029), for the host. The server answers `may_fall_short` or
- * null, and null says nothing: not that enough people will come, nor why there is no warning. So a
- * request that fails is not shown either. It asks again when somebody joins or leaves
- * (useActivityRealtime), after a change by the host and on focus; the last answer stays meanwhile.
+ * null, and null says nothing: not that enough people will come, nor why there is no warning. It asks
+ * again when somebody joins or leaves (useActivityRealtime), after a change by the host and on focus.
+ * The last answer stays meanwhile; a request that fails takes it away until one is answered.
  */
 export function useMayFallShort(account: string, activity_id: string, enabled: boolean): boolean {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: privateKey(account, ...keys.risk(activity_id)),
     queryFn: async ({ signal }) =>
       unwrap(
@@ -104,7 +104,7 @@ export function useMayFallShort(account: string, activity_id: string, enabled: b
     enabled,
     refetchOnWindowFocus: "always",
   });
-  return enabled && data?.warning === "may_fall_short";
+  return enabled && !isError && data?.warning === "may_fall_short";
 }
 
 export function useManagement(account: string, activity: Activity) {

@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
@@ -415,12 +415,12 @@ const SHORTFALL = {
   ms: "Mungkin tidak cukup orang pada hari itu.",
 } as const;
 
-/** The warning of ADR 0029; `asked` counts the requests. */
+/** The warning of ADR 0029, which a test can change; `asked` counts the requests. */
 async function shortfall(page: Page, warning: string | null) {
-  const calls = { asked: 0 };
+  const calls = { asked: 0, warning, status: 200 };
   await page.route("**/api/v1/activities/" + ID + "/risk", (route) => {
     calls.asked += 1;
-    return route.fulfill({ json: { warning } });
+    return route.fulfill({ status: calls.status, json: { warning: calls.warning } });
   });
   await page.route("**/api/v1/activities/" + ID + "/gear*", (route) =>
     route.fulfill({ json: { items: [], can_manage: true, can_use: true } }),
@@ -482,6 +482,49 @@ for (const locale of ["zh-CN", "ms"] as const) {
     }
   });
 }
+
+test("the warning follows who joins and leaves while the host edits", async ({ page }) => {
+  await stub(page, false, { confirmed_count: 7 });
+  const calls = await shortfall(page, "may_fall_short");
+  const sockets: WebSocketRoute[] = [];
+  await page.route("**/api/v1/ws-tickets", (route) =>
+    route.fulfill({ status: 201, json: { ticket: "one-use", expires_in: 30 } }),
+  );
+  await page.routeWebSocket("**/ws/me?ticket=*", (ws) => {
+    sockets.push(ws);
+    ws.onMessage((frame) => {
+      if (frame === "ping") ws.send(JSON.stringify({ type: "pong" }));
+    });
+  });
+  const joined = (event_id: string) =>
+    sockets[0]?.send(
+      JSON.stringify({
+        event_version: 1,
+        event_id,
+        activity_id: ID,
+        event_type: "rsvp.updated",
+        payload: { activity_id: ID },
+      }),
+    );
+  await page.goto(PATH);
+  const notice = page.getByText(SHORTFALL.en);
+  await expect(notice).toBeVisible();
+  await expect.poll(() => sockets.length).toBe(1);
+  const title = page.getByLabel("Activity name");
+  await title.fill("Friday doubles");
+
+  calls.warning = null;
+  joined("one-joined");
+  await expect(notice).toHaveCount(0);
+  calls.warning = "may_fall_short";
+  joined("one-left");
+  await expect(notice).toBeVisible();
+  calls.status = 503;
+  joined("no-answer");
+  await expect(notice).toHaveCount(0);
+  await expect(title).toHaveValue("Friday doubles");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
 
 test("no warning is no promise, and nothing is asked once the activity has started", async ({
   page,

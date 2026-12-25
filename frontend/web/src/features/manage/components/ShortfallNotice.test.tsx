@@ -127,4 +127,25 @@ describe("ShortfallNotice", () => {
     release();
     await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
   });
+
+  it("takes an old warning away when asking again fails, until there is an answer", async () => {
+    const answer: Parameters<typeof backend>[0] = { warning: "may_fall_short" };
+    const asked = backend(answer);
+    show(activity());
+    await screen.findByText(TITLE);
+    answer.status = 503;
+    await comeBack();
+    await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
+
+    // The next request does not bring the old warning back before it is answered.
+    let release = () => {};
+    answer.wait = new Promise((resolve) => (release = resolve));
+    answer.status = undefined;
+    await comeBack();
+    await waitFor(() => expect(asked).toHaveLength(3));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByText(TITLE)).toBeInTheDocument();
+  });
 });
