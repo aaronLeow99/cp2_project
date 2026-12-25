@@ -77,14 +77,11 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
           <Link to={"/a/" + activity.public_slug}>{t("activity:manage.viewActivity")}</Link>
         </Button>
       </div>
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-5">
-        <div>
-          <p className="text-body text-text-muted">{t("activity:manage.action")}</p>
-          <h1 lang={hanLang(activity.title)} className="line-clamp-2 text-h1">
-            {activity.title}
-          </h1>
-        </div>
-        {canCancel && <CancelActivity account={account} activity={activity} afterStart={started} />}
+      <header className="rounded-xl border border-border bg-surface p-5">
+        <p className="text-body text-text-muted">{t("activity:manage.action")}</p>
+        <h1 lang={hanLang(activity.title)} className="line-clamp-2 text-h1">
+          {activity.title}
+        </h1>
       </header>
       {activity.status === "cancelled" && (
         <p className="rounded-lg border border-border bg-surface p-4">
@@ -122,6 +119,12 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
           />
         </TabsContent>
       </Tabs>
+      {/* Last on the page, under every tab: it cannot be undone. */}
+      {canCancel && (
+        <div className="border-t border-border pt-5">
+          <CancelActivity account={account} activity={activity} afterStart={started} />
+        </div>
+      )}
     </div>
   );
 }

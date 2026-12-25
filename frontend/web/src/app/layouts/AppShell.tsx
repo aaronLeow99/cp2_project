@@ -310,6 +310,7 @@ function AccountMenu({ name, email, username, onSignOut, signingOut }: AccountPr
         <ListRow asChild icon={CalendarCheck} label={t("nav:hosted")} chevron>
           <DropdownMenuRowItem onSelect={() => void navigate("/hosted")} />
         </ListRow>
+        <DropdownMenuSeparator className="mx-0 my-0" />
         <ListRow asChild icon={LogOut} label={t("auth:action.signOut")} pending={signingOut}>
           <DropdownMenuRowItem disabled={signingOut} onSelect={onSignOut} />
         </ListRow>

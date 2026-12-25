@@ -96,6 +96,10 @@ export function useCalendar(account: string, range: CalendarRange | undefined) {
     queryKey: privateKey(account, "activities", "calendar", range),
     queryFn: range ? ({ signal }) => listCalendar(range, signal) : skipToken,
     refetchOnWindowFocus: "always",
+    // The last period stays until the next one is here. Never the activities of another account,
+    // and no "nothing here" for a period that has not answered.
+    placeholderData: (previous: CalendarEvent[] | undefined, before) =>
+      before?.queryKey[1] === account && previous?.length ? previous : undefined,
   });
 }
 

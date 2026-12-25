@@ -826,8 +826,10 @@ test.describe("English", () => {
     await expect(page.getByRole("textbox", { name: "Message" })).toHaveCount(0);
   });
 
-  test("info panel: mute, unmute, invite and leave", async ({ page }) => {
+  test("info panel: mute, unmute, copy link and leave", async ({ page }) => {
     const world = newWorld();
+    // Before the activity: a past one has no link to share.
+    await page.clock.setFixedTime(new Date("2026-12-15T10:00:00Z"));
     await mock(page, world);
     await page.goto("/chat/Chat1abcde");
     await page.getByRole("button", { name: "Group details" }).click();
@@ -841,7 +843,8 @@ test.describe("English", () => {
     await panel.getByRole("button", { name: "Unmute" }).click();
     await expect.poll(() => world.mutes.length).toBe(2);
     expect(world.mutes[1]).toBeNull();
-    await expect(panel.getByRole("button", { name: "Share" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Copy link" })).toBeVisible();
+    await shots(page, "details");
     await panel.getByRole("button", { name: "Leave activity" }).click();
     await page
       .getByRole("dialog", { name: "Leave this activity?" })
@@ -1329,7 +1332,53 @@ test.describe("phone", () => {
     await expect(page).toHaveURL(/\/chat$/);
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   });
+
+  test("Enter adds a line and the button sends", async ({ page }) => {
+    const world = newWorld();
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    await linesThenSend(page, world);
+  });
 });
+
+test.describe("touch tablet", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
+  test("Enter adds a line and the button sends", async ({ page }) => {
+    const world = newWorld();
+    await mock(page, world);
+    await page.goto("/chat/Chat1abcde");
+    await linesThenSend(page, world);
+  });
+});
+
+/** Review screenshots of what the test shows, light and dark: CHAT_SCREENSHOTS names a folder. */
+async function shots(page: Page, name: string) {
+  if (!process.env.CHAT_SCREENSHOTS) return;
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await waitForFiniteAnimations(page);
+    const width = page.viewportSize()?.width;
+    await page.screenshot({
+      path: `${process.env.CHAT_SCREENSHOTS}/chat-${name}-${width}-${colorScheme}.png`,
+    });
+  }
+}
+
+/** Two lines with Enter, then the button: one message, and nothing sent on the way. */
+async function linesThenSend(page: Page, world: World) {
+  const box = page.getByRole("textbox", { name: "Message" });
+  await expect(box).toHaveAttribute("enterkeyhint", "enter");
+  await expect(page.getByText("Enter to send", { exact: false })).toHaveCount(0);
+  await box.fill("line one");
+  await box.press("Enter");
+  await box.pressSequentially("line two");
+  await expect(box).toHaveValue("line one\nline two");
+  expect(world.sends).toHaveLength(0);
+  await shots(page, "two-lines");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => world.sends.map(({ body }) => body)).toEqual(["line one\nline two"]);
+  await expect(box).toHaveValue("");
+}
 
 for (const [name, viewport] of [
   ["phone", { width: 390, height: 800 }],

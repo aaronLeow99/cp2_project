@@ -244,7 +244,10 @@ describe("AppShell", () => {
     expect(within(menu).getByRole("menuitem", { name: /Profile/ })).not.toHaveAttribute(
       "aria-disabled",
     );
-    await user.click(within(menu).getByRole("menuitem", { name: "Sign out" }));
+    const signOut = within(menu).getByRole("menuitem", { name: "Sign out" });
+    expect(signOut.previousElementSibling).toHaveAttribute("role", "separator");
+    expect(menu.lastElementChild).toBe(signOut);
+    await user.click(signOut);
     expect(await screen.findByText("Login page")).toBeInTheDocument();
     expect(backend.signOuts()).toBe(1);
   });

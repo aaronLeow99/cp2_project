@@ -122,9 +122,15 @@ test("loads FullCalendar on demand and renders both views under the existing pro
   expect([...scripts].some((url) => url.includes("/assets/CalendarRoute-"))).toBe(true);
   await page.goto(month);
   await expect(grid.getByText("00:30", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Futsal with friends.*Hosting/ })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /Board games.*Waitlisted/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Saturday doubles.*Seat offered/ })).toBeVisible();
+  // Once in the month and once in the list, each with its status.
+  const list = page.getByRole("complementary");
+  for (const part of [grid, list]) {
+    await expect(part.getByRole("button", { name: /Futsal with friends.*Hosting/ })).toHaveCount(1);
+    await expect(part.getByRole("button", { name: /Board games.*Waitlisted/ })).toBeVisible();
+    await expect(
+      part.getByRole("button", { name: /Saturday doubles.*Seat offered/ }),
+    ).toBeVisible();
+  }
   await expect(page.getByText("Expired offer")).toHaveCount(0);
   await page.getByRole("button", { name: "Week", exact: true }).click();
   await expect(page).toHaveURL(/view=week&date=2027-01-01/);
@@ -154,6 +160,83 @@ test("loads FullCalendar on demand and renders both views under the existing pro
     axe.violations.filter(({ impact }) => impact === "serious" || impact === "critical"),
   ).toEqual([]);
   await expectNoCspViolations(page);
+});
+
+/** The part of the page for each status: the icon in the month, and the words with it. */
+const marks = [
+  [titles.en[0], "confirmed", "Confirmed"],
+  [titles.en[1], "hosting", "Hosting"],
+  [titles.en[2], "waitlisted", "Waitlisted"],
+  [titles.en[3], "offered", "Seat offered"],
+] as const;
+
+for (const [width, colorScheme] of [
+  [390, "light"],
+  [390, "dark"],
+  [1440, "light"],
+  [1440, "dark"],
+] as const) {
+  test(`hosting and joined differ without colour at ${width}px in ${colorScheme}`, async ({
+    page,
+  }) => {
+    await mockCalendar(page);
+    await page.setViewportSize({ width, height: 1000 });
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    for (const url of [month, week]) {
+      await page.goto(url);
+      const grid = page.locator(".gatherx-calendar");
+      const shapes = new Set<string>();
+      for (const [title, status, words] of marks) {
+        const event = grid.getByRole("button", { name: title });
+        await expect(event).toHaveAccessibleName(new RegExp(`${title}.*${words}`));
+        const icon = event.locator(`svg[data-status="${status}"]`);
+        // Whole, not cut off by its box.
+        await event.scrollIntoViewIfNeeded();
+        await expect(icon).toBeInViewport({ ratio: 0.99 });
+        shapes.add(await icon.innerHTML());
+        await expect(
+          page.getByRole("complementary").getByRole("button", { name: title }).locator("svg"),
+        ).toBeVisible();
+      }
+      expect(shapes.size).toBe(marks.length);
+      await expect(grid.locator(".calendar-event-dot:visible")).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await waitForFiniteAnimations(page);
+      const axe = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+        .analyze();
+      expect(axe.violations.map(({ id }) => id)).toEqual([]);
+      if (process.env.CALENDAR_SCREENSHOTS)
+        await page.screenshot({
+          path: path.join(
+            process.env.CALENDAR_SCREENSHOTS,
+            `calendar-${url === month ? "month" : "week"}-${width}-${colorScheme}.png`,
+          ),
+          fullPage: true,
+        });
+    }
+  });
+}
+
+test("another month keeps the old list until the new one is here", async ({ page }) => {
+  await mockCalendar(page);
+  await page.goto(month);
+  const list = page.getByRole("complementary").getByRole("list");
+  const game = list.getByRole("button", { name: /Futsal with friends/ });
+  await expect(game).toBeVisible();
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/api/v1/activities?*", async (route) => {
+    await held;
+    await route.fulfill({ json: { items: [], next_cursor: null } });
+  });
+  await page.getByRole("button", { name: "Next period" }).click();
+  await expect(page.getByRole("heading", { name: "February 2027" })).toBeVisible();
+  await expect(game).toBeVisible();
+  await expect(list).toHaveAttribute("aria-busy", "true");
+  answer();
+  await expect(page.getByText("No activities in this period.")).toBeVisible();
+  await expect(game).toHaveCount(0);
 });
 
 test("keeps the empty calendar navigable on a 390px dark viewport", async ({ page }) => {
