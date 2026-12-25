@@ -80,12 +80,13 @@ class MainActivity : ReactActivity() {
 }
 `;
 
-test("the first frame waits for one second, only when the app is opened", () => {
+test("the first frame waits for one second and for the first page, only when the app is opened", () => {
   assert.equal(LAUNCH_MS, 1000);
   const held = holdLaunchScreen(ACTIVITY);
   assert.match(held, /super\.onCreate\(null\)\n {4}if \(savedInstanceState == null\) holdLaunchScreen\(\)\n/);
-  assert.match(held, /Process\.getStartElapsedRealtime\(\)\) \+ 1000\n/);
-  for (const name of ["os.Process", "os.SystemClock", "view.View", "view.ViewTreeObserver"]) assert.ok(held.includes(`import android.${name}\n`), name);
+  assert.match(held, /if \(shown < 1000 \|\| \(shown < 6000 && isEmpty\(content\)\)\) return false\n/);
+  for (const name of ["android.os.Process", "android.os.SystemClock", "android.view.View", "android.view.ViewGroup", "android.view.ViewTreeObserver", "com.facebook.react.ReactRootView"])
+    assert.ok(held.includes(`import ${name}\n`), name);
   assert.equal((held.match(/{/g) ?? []).length, (held.match(/}/g) ?? []).length);
 });
 

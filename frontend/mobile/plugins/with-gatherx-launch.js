@@ -3,8 +3,8 @@
 // The Android system splash (Android 12 and later) shows the word "GatherX" centred on the app's
 // background colour, black on light and white on dark in the device's mode; older Android shows the
 // same word as the window background. It stays for one second (owner, 2026-12-25), counted from the
-// start of the app: the main activity draws nothing before that. The generated android/ folder is
-// git-ignored, so everything is written from here.
+// start of the app, and longer only while the app has nothing to show yet, so no empty page comes
+// between. The generated android/ folder is git-ignored, so everything is written from here.
 const fs = require("node:fs");
 const path = require("node:path");
 const { withAndroidStyles, withDangerousMod, withMainActivity } = require("expo/config-plugins");
@@ -15,6 +15,8 @@ const LIGHT = { bg: "#F4F4F2", text: "#0B0B0C" }; // palettes.light
 const DARK = { bg: "#000000", text: "#F5F3EE" }; // palettes.dark
 
 const LAUNCH_MS = 1000;
+/** The word goes after this long in any case, so a start that fails is not hidden. */
+const LONGEST_MS = 6000;
 
 /** Android 12 draws the icon at 288 dp and cuts it to the circle of 192 dp in its middle. */
 const SIZE = 288;
@@ -72,20 +74,31 @@ function useGatherxSplash(styles) {
 
 const MARKER = "holdLaunchScreen";
 const HOLD = `
-  /** Keeps the launch screen for one second from the start of the app (plugins/with-gatherx-launch.js). */
+  /**
+   * Keeps the launch screen for one second from the start of the app, and until the app has something
+   * to show (plugins/with-gatherx-launch.js).
+   */
   private fun holdLaunchScreen() {
     val now = SystemClock.elapsedRealtime()
     // The process is older when Android kept it from the last visit: then the second starts here.
-    val until = (if (started) now else Process.getStartElapsedRealtime()) + ${LAUNCH_MS}
+    val from = if (started) now else Process.getStartElapsedRealtime()
     started = true
     val content = findViewById<View>(android.R.id.content)
     content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
       override fun onPreDraw(): Boolean {
-        if (SystemClock.elapsedRealtime() < until) return false
+        val shown = SystemClock.elapsedRealtime() - from
+        if (shown < ${LAUNCH_MS} || (shown < ${LONGEST_MS} && isEmpty(content))) return false
         content.viewTreeObserver.removeOnPreDrawListener(this)
         return true
       }
     })
+  }
+
+  /** Whether React Native has not put anything on the screen yet. */
+  private fun isEmpty(view: View): Boolean = when (view) {
+    is ReactRootView -> view.childCount == 0
+    is ViewGroup -> (0 until view.childCount).all { isEmpty(view.getChildAt(it)) }
+    else -> true
   }
 
   private companion object {
@@ -95,12 +108,12 @@ const HOLD = `
 `;
 
 /**
- * The activity's first frame waits for the second; Android keeps its launch screen until that frame.
+ * The activity's first frame waits; Android keeps its launch screen until that frame.
  * An activity that Android restores is left alone. Pure, so tests can call it.
  */
 function holdLaunchScreen(contents) {
   if (contents.includes(MARKER)) return contents;
-  const imports = ["android.os.Process", "android.os.SystemClock", "android.view.View", "android.view.ViewTreeObserver"];
+  const imports = ["android.os.Process", "android.os.SystemClock", "android.view.View", "android.view.ViewGroup", "android.view.ViewTreeObserver", "com.facebook.react.ReactRootView"];
   const steps = [
     [/^import android\.os\.Bundle$/m, (line) => [line, ...imports.map((name) => `import ${name}`)].join("\n")],
     [/^( *)super\.onCreate\(.*\)$/m, (line, indent) => `${line}\n${indent}if (savedInstanceState == null) ${MARKER}()`],
