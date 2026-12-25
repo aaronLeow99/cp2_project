@@ -19,7 +19,7 @@ import { useTagCatalogue } from "./api";
 import { DayField } from "./DayField";
 import { EMPTY_VALUES, usualMinimum } from "./draft";
 import { PlaceField } from "./PlaceField";
-import { fittingTags } from "./places";
+import { dropMisfitTags } from "./places";
 import { fieldToFocus, STEP_FIELDS, type Step } from "./steps";
 import { TagField } from "./TagField";
 
@@ -42,12 +42,18 @@ type Props = {
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
 export function ActivityFields(props: Props) {
-  const { errors, submitCount } = props.form.formState;
+  const { form, categories, editing } = props;
+  const { errors, submitCount } = form.formState;
+  // Here, not beside the category: the catalogue may arrive after the host has gone on to the next step.
+  const [categoryId, tags] = useWatch({ control: form.control, name: ["category_id", "tags"] });
+  const { data: catalogue } = useTagCatalogue(tags.length > 0);
+  const savedCategory = editing ? form.formState.defaultValues?.category_id : undefined;
+  useEffect(() => dropMisfitTags(form, catalogue, categories, savedCategory), [form, catalogue, categories, categoryId, savedCategory]);
   useEffect(() => {
     const first = fieldToFocus(STEP_FIELDS.flat(), (field) => errors[field] !== undefined);
     if (!first) return;
     // Its step or its folded part may just have opened; Android shows the keyboard, and so the message, only for a field that is there.
-    const timer = setTimeout(() => props.form.setFocus(first), motion.state);
+    const timer = setTimeout(() => form.setFocus(first), motion.state);
     return () => clearTimeout(timer);
     // Once for each failed submit; a later answer does not move the cursor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,13 +74,7 @@ function useError(form: Form) {
 function Idea({ form, categories, locked, editing }: Props) {
   const { t } = useAppTranslation();
   const error = useError(form);
-  const { control, getValues, setValue } = form;
-  const catalogue = useTagCatalogue(useWatch({ control, name: "tags" }).length > 0);
-  /** Another category has other tags: only those that also go with it stay. */
-  const keepFittingTags = (categoryId: string) => {
-    const tags = getValues("tags");
-    if (tags.length > 0) setValue("tags", fittingTags(tags, catalogue.data, categories.find(({ id }) => id === categoryId)?.code), { shouldDirty: true });
-  };
+  const { control } = form;
   return (
     <>
       <FormTextField control={control} name="title" label={t("activity:create.title")} hint={t("activity:create.titleHint")} maxLength={CREATE_LIMITS.title.max} editable={!locked} />
@@ -90,10 +90,7 @@ function Idea({ form, categories, locked, editing }: Props) {
             disabled={locked || editing?.categoryLocked}
             options={categories.map(({ id, code, name }) => ({ value: id, label: isCategoryCode(code) ? t(`categories:${code}`) : name }))}
             error={error("category_id")}
-            onChange={(next) => {
-              field.onChange(next);
-              keepFittingTags(next);
-            }}
+            onChange={field.onChange}
           />
         )}
       />
