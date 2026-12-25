@@ -35,7 +35,9 @@
     "t24_standard": "{{title}} starts in about a day.",
     "t2_standard": "{{title}} starts in about 2 hours.",
     "other": "An update about {{title}}.",
-    "user_reminder": "Your reminder for {{title}}"
+    "user_reminder": "Your reminder for {{title}}",
+    "verify_reminder": "{{title}} has ended. Please confirm who came. You can do this until 24 hours after the end.",
+    "verify_last_call": "Last call: confirm who came to {{title}}. This closes 24 hours after the end."
   },
   "when": "Starts {{time}}",
   "offer": {

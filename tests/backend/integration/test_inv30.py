@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import Range
 from sqlalchemy.orm import Session
 from starlette.websockets import WebSocketDisconnect
@@ -157,6 +157,20 @@ def _revoke(account: Account, reason: str) -> None:
                 == 204
             )
             assert client.get(ME, headers=_headers(second)).status_code == 401
+        case "deleted":
+            with Session(get_engine()) as session, session.begin():
+                # What the account hosts has ended: open hosting would refuse the deletion.
+                past = Range(datetime.now(UTC) - timedelta(hours=2), datetime.now(UTC))
+                session.execute(
+                    update(Activity)
+                    .where(Activity.organiser_id == account.user_id)
+                    .values(time_range=past)
+                )
+            body = {"password": account.credentials["password"]}
+            deleted = client.request("DELETE", ME, headers=_headers(tokens), json=body)
+            assert deleted.status_code == 204
+            with Session(get_engine()) as session:
+                assert users.delivery_registrations(session, account.user_id) == []
         case "logout":
             assert (
                 client.post(
@@ -166,7 +180,7 @@ def _revoke(account: Account, reason: str) -> None:
             )
 
 
-@pytest.mark.parametrize("reason", ["disabled", "reset", "logout"])
+@pytest.mark.parametrize("reason", ["disabled", "reset", "logout", "deleted"])
 def test_inv30_rest_rejects_old_auth_at_each_entry(account: Account, reason: str) -> None:
     client = account.client
     tokens = account.pair
@@ -310,7 +324,7 @@ def _hosted_activity(account: Account) -> UUID:
     return activity_id
 
 
-@pytest.mark.parametrize("reason", ["disabled", "logout", "reset"])
+@pytest.mark.parametrize("reason", ["disabled", "logout", "reset", "deleted"])
 def test_inv30_both_live_sockets_close_and_pending_ticket_is_rejected(
     account: Account,
     reason: str,

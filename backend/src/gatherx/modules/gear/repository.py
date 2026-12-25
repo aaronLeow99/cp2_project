@@ -74,6 +74,11 @@ def clear_user(session: Session, activity_id: UUID, user_id: UUID, since: dateti
     session.execute(held)
 
 
+def delete_user(session: Session, user_id: UUID) -> None:
+    session.execute(delete(GearCheck).where(GearCheck.user_id == user_id))
+    session.execute(delete(GearClaim).where(GearClaim.user_id == user_id))
+
+
 def purge(session: Session, activity_ids: Select[tuple[UUID]]) -> int:
     deleted = session.scalars(
         delete(GearItem).where(GearItem.activity_id.in_(activity_ids)).returning(GearItem.id)

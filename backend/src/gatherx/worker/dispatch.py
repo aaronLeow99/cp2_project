@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from gatherx.core.database import get_engine
 from gatherx.core.security import get_signing_key
 from gatherx.integrations.realtime import publish_activity_event
+from gatherx.modules.account import service as account_service
+from gatherx.modules.activities import service as activities_service
 from gatherx.modules.auth import service as auth_service
 from gatherx.modules.chat import service as chat_service
 from gatherx.modules.checkin import service as attendance_service
@@ -110,6 +112,7 @@ def purge_infrastructure() -> int:
             + gear_service.purge(session, now)
             + _purge_chats(session, now)
             + notifications_service.purge(session, now)
+            + activities_service.clear_retired_addresses(session, now)
         )
 
 
@@ -119,6 +122,12 @@ def _purge_chats(session: Session, now: datetime) -> int:
     while removed := chat_service.purge_expired(session, now):
         total += removed
     return total
+
+
+def resume_account_deletions() -> int:
+    """Queue the cleanup of deleted accounts again until nothing of them is left (ADR 0028)."""
+    with Session(get_engine()) as session:
+        return account_service.resume(session, datetime.now(UTC))
 
 
 def drain_outbox() -> int:
@@ -147,6 +156,9 @@ def _activity_event(claim: Claim) -> None:
         media_service.delete_file(
             ProfileMediaKind(str(claim.payload["kind"])), UUID(str(claim.payload["file_id"]))
         )
+        return
+    if claim.kind == account_service.DELETED_EVENT:
+        account_service.clean_up(UUID(str(claim.payload["user_id"])), claim.correlation_id)
         return
     if claim.kind == "chat.system_message":
         # The composer queues its own chat.message_created; this request is not published.

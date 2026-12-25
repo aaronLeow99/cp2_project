@@ -3,7 +3,19 @@ from datetime import datetime
 from hashlib import sha256
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, case, delete, func, literal, select, text, update
+from sqlalchemy import (
+    BigInteger,
+    Select,
+    String,
+    case,
+    cast,
+    delete,
+    func,
+    literal,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -163,8 +175,100 @@ def record_username_change(
     )
 
 
-def get_user(session: Session, user_id: UUID, *, lock: bool = False) -> User | None:
+def get_user(
+    session: Session, user_id: UUID, *, lock: bool = False, hold: bool = False
+) -> User | None:
+    """`lock` is `FOR UPDATE`. `hold` is `FOR KEY SHARE`, what a foreign key to the account takes
+    anyway: it only keeps the account from being deleted (L1)."""
+    if hold:
+        return session.get(
+            User,
+            user_id,
+            with_for_update={"read": True, "key_share": True},
+            populate_existing=True,
+        )
     return session.get(User, user_id, with_for_update=lock)
+
+
+def erase_user(session: Session, user: User, now: datetime) -> None:
+    """Empty the row and delete the rows only the account itself uses (ADR 0028, decision 5)."""
+    if user.username is not None:
+        # Reserved for good, like a name given up by a change.
+        lock_usernames(session, {user.username})
+        session.execute(
+            insert(UsernameHistory)
+            .values(old_username=user.username, user_id=user.id, changed_at=now)
+            .on_conflict_do_nothing()
+        )
+    write_location(session, user.id, None)
+    for column in (
+        "email",
+        "password_hash",
+        "display_name",
+        "username",
+        "username_changed_at",
+        "email_verified_at",
+        "bio",
+        "avatar_media_id",
+        "banner_media_id",
+        "home_area_id",
+        "profile_location_id",
+    ):
+        setattr(user, column, None)
+    user.account_status = "deleted"
+    user.legacy_access_revoked = True
+    user.deleted_at = user.updated_at = now
+    session.flush()
+    for table in (UserSettings, UserInterest, UserCategoryPref):
+        session.execute(delete(table).where(table.user_id == user.id))
+
+
+def unfinished_deletions(session: Session, deleted_before: datetime, limit: int) -> list[UUID]:
+    return list(
+        session.scalars(
+            select(User.id)
+            .where(User.deleted_at <= deleted_before, User.cleanup_finished_at.is_(None))
+            .order_by(User.deleted_at, User.id)
+            .limit(limit)
+        )
+    )
+
+
+def finish_deletion(session: Session, user_id: UUID, now: datetime) -> None:
+    session.execute(
+        update(User)
+        .where(User.id == user_id, User.deleted_at.is_not(None))
+        .values(cleanup_finished_at=func.coalesce(User.cleanup_finished_at, now))
+    )
+
+
+def forget_devices(session: Session, user_id: UUID, referenced: Select[tuple[UUID]]) -> None:
+    """Delete the push tokens. A device can also appear in the notifications of an earlier account
+    on the same phone; that row stays without its token."""
+    own = DeviceToken.user_id == user_id
+    session.execute(
+        delete(DeviceToken)
+        .where(own, DeviceToken.id.not_in(referenced))
+        .execution_options(synchronize_session=False)
+    )
+    session.execute(
+        update(DeviceToken)
+        .where(own)
+        .values(
+            expo_token=func.concat("deleted:", cast(DeviceToken.id, String)),
+            push_capable=False,
+            revoked_at=func.coalesce(DeviceToken.revoked_at, func.now()),
+        )
+        .execution_options(synchronize_session=False)
+    )
+
+
+def withdraw_consents(session: Session, user_id: UUID) -> None:
+    session.execute(
+        update(ConsentRecord)
+        .where(ConsentRecord.user_id == user_id, ConsentRecord.withdrawn_at.is_(None))
+        .values(withdrawn_at=func.greatest(func.now(), ConsentRecord.granted_at))
+    )
 
 
 def read_interests(session: Session, user_id: UUID) -> list[UserInterest]:
@@ -179,7 +283,7 @@ def read_interests(session: Session, user_id: UUID) -> list[UserInterest]:
     )
 
 
-def display_names(session: Session, ids: set[UUID]) -> dict[UUID, str]:
+def display_names(session: Session, ids: set[UUID]) -> dict[UUID, str | None]:
     result = session.execute(select(User.id, User.display_name).where(User.id.in_(ids)))
     return {row.id: row.display_name for row in result}
 

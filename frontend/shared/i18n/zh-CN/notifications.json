@@ -35,7 +35,9 @@
     "t24_standard": "「{{title}}」大约一天后开始。",
     "t2_standard": "「{{title}}」大约 2 小时后开始。",
     "other": "关于「{{title}}」的更新。",
-    "user_reminder": "你为“{{title}}”设置的提醒"
+    "user_reminder": "你为“{{title}}”设置的提醒",
+    "verify_reminder": "「{{title}}」结束了，请在结束后 24 小时内确认谁到场。",
+    "verify_last_call": "最后提醒：「{{title}}」还有人没确认，结束满 24 小时后就不能再确认。"
   },
   "when": "开始于 {{time}}",
   "offer": {

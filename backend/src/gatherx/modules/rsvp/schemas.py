@@ -92,7 +92,9 @@ class PersonalRsvpPage(BaseModel):
 
 
 class RosterEntry(RsvpView):
+    # `Deleted user` when `is_deleted`; clients show their own translation (ADR 0028).
     display_name: str
+    is_deleted: bool = Field(default_factory=bool)
     is_organiser: bool = False
 
 

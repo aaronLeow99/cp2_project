@@ -35,7 +35,9 @@
     "t24_standard": "{{title}} bermula dalam kira-kira sehari.",
     "t2_standard": "{{title}} bermula dalam kira-kira 2 jam.",
     "other": "Satu kemas kini tentang {{title}}.",
-    "user_reminder": "Peringatan anda untuk {{title}}"
+    "user_reminder": "Peringatan anda untuk {{title}}",
+    "verify_reminder": "{{title}} telah tamat. Sila sahkan siapa yang hadir. Anda boleh berbuat demikian sehingga 24 jam selepas tamat.",
+    "verify_last_call": "Peringatan terakhir: sahkan siapa yang hadir ke {{title}}. Ini ditutup 24 jam selepas tamat."
   },
   "when": "Bermula {{time}}",
   "offer": {

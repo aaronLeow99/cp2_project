@@ -206,8 +206,9 @@ def change_password(
 
     This login stays. Every other one is signed out at once (INV-30).
     """
-    service.limit_attempt(redis, "change_password", str(access.user_id))
+    service.limit_attempt(redis, "current_password", str(access.user_id))
     service.change_password(session, access, data, request.state.request_id)
+    service.clear_attempts(redis, "current_password", str(access.user_id))
     return _browser_response()
 
 

@@ -13,7 +13,7 @@ import { useSession } from "../../auth/api";
 import { dayKey } from "../../chat/timeline";
 import { useRsvpAction } from "../../rsvp/hooks/useRsvpAction";
 import { openNotification, refreshNotifications, type NotificationItem } from "../api";
-import { kindIcon, useKindLine } from "../kind";
+import { asksAttendance, kindIcon, useKindLine } from "../kind";
 
 /** Away from the activity page there is no place to check here: say where to look instead. */
 const OFF_PAGE: Partial<Record<TranslationKey, TranslationKey>> = {
@@ -76,8 +76,9 @@ export function AcceptOfferButton({
 
 /**
  * One notification. Opening it marks it read and goes to the activity (an offer's link adds
- * `?offer=1`, so the page shows the card). A notification about an offer that is still open to
- * this account also carries the Accept button; once it is not open, it says so.
+ * `?offer=1`, so the page shows the card). One that asks the host who came goes to the attendance
+ * in Manage. A notification about an offer that is still open to this account also carries the
+ * Accept button; once it is not open, it says so.
  */
 export function NotificationRow({ item, account }: { item: NotificationItem; account: string }) {
   const { t, i18n } = useAppTranslation();
@@ -86,6 +87,9 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
   const line = useKindLine();
   const unread = item.read_at === null;
   const isOffer = item.kind === "rsvp_offer";
+  const attendance = asksAttendance(item.kind);
+  const page = `/a/${item.activity.public_slug}`;
+  const starts = formatDateTime(item.activity.starts_at, locale);
   const [accepted, setAccepted] = useState(false);
   const today = dayKey(item.created_at) === dayKey(new Date());
 
@@ -99,7 +103,7 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
   return (
     <li className="flex flex-col gap-2 rounded-xl p-3 hover:bg-surface-muted">
       <Link
-        to={`/a/${item.activity.public_slug}${isOffer ? "?offer=1" : ""}`}
+        to={attendance ? `${page}/manage?tab=attendance` : isOffer ? `${page}?offer=1` : page}
         onClick={opened}
         className="pressable flex items-start gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
@@ -115,7 +119,8 @@ export function NotificationRow({ item, account }: { item: NotificationItem; acc
             {unread && <span className="sr-only"> {t("notifications:unread")}</span>}
           </span>
           <span className="text-small text-text-muted">
-            {t("notifications:when", { time: formatDateTime(item.activity.starts_at, locale) })}
+            {/* That activity is over, so "Starts" would be wrong. */}
+            {attendance ? starts : t("notifications:when", { time: starts })}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-2">

@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useActivity, type Activity } from "../features/activities/api";
+import { useActivityRealtime } from "../features/activities/hooks/useActivityRealtime";
 import { useSession } from "../features/auth/api";
 import { GearListPanel } from "../features/gear/components/GearListPanel";
 import { InviteManager } from "../features/invites/InviteManager";
 import { ActivityEditor } from "../features/manage/components/ActivityEditor";
 import { Attendance } from "../features/manage/components/Attendance";
 import { CancelActivity, Roster } from "../features/manage/components/HostActions";
+import { ShortfallNotice } from "../features/manage/components/ShortfallNotice";
 import { hanLang } from "../lib/han";
 import { useAppTranslation } from "../lib/i18n";
 
@@ -18,13 +20,20 @@ export function ManageActivityRoute() {
   const { slug = "" } = useParams();
   const account = useSession().data?.id;
   const activity = useActivity(slug);
+  useActivityRealtime(
+    account,
+    slug,
+    activity.data?.id,
+    activity.data?.status === "published" && !!activity.data.viewer?.actions.includes("manage"),
+  );
   if (activity.isPending)
     return (
       <Waiting>
         <SkeletonRows className="h-24 rounded-lg" />
       </Waiting>
     );
-  if (activity.isError)
+  // An update that fails leaves the page, and what the host is typing, as it is.
+  if (activity.isError && !activity.data)
     return (
       <div className="flex flex-col items-start gap-3">
         <p role="alert">{t("activity:manage.failed")}</p>
@@ -54,7 +63,9 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
   const started = published && now >= start;
   const canEdit = activity.status === "draft" || (published && !started);
   const canCancel = canEdit || (published && now < deadline);
-  const [tab, setTab] = useState(canEdit ? "edit" : started ? "attendance" : "roster");
+  // The reminders to confirm who came link to `?tab=attendance`.
+  const asked = useSearchParams()[0].get("tab") === "attendance";
+  const [tab, setTab] = useState(asked || started ? "attendance" : canEdit ? "edit" : "roster");
   const visibleTab = !canEdit && tab === "edit" ? "attendance" : tab;
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
@@ -80,6 +91,7 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
           {activity.cancellation_reason ?? t("activity:bar.cancelledLine")}
         </p>
       )}
+      <ShortfallNotice account={account} activity={activity} />
       <Tabs value={visibleTab} onValueChange={setTab}>
         <TabsList className="mb-4 w-fit max-w-full overflow-x-auto *:shrink-0">
           {canEdit && <TabsTrigger value="edit">{t("activity:manage.edit")}</TabsTrigger>}

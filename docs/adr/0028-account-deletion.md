@@ -1,9 +1,11 @@
 # ADR 0028: Deleting an account
 
-- Status: Accepted 2026-12-24 (owner, D-38). **Approved, not built.** Replaces the "delete with
-  30-day grace" in T-W7.02 (`web-roadmap.md`).
+- Status: Accepted 2026-12-24 (owner, D-38), with the addendum of 2026-12-25. The backend is built:
+  INV-30 first, then the deletion (migration 0042). The page is **Approved, not built**. Replaces
+  the "delete with 30-day grace" in T-W7.02 (`web-roadmap.md`).
 - Changes: `system_design.md` 3.22 -> 3.23 (INV-30, §6.1, §15.4; applied in place), `PLAN.md`,
-  `web-roadmap.md`, `docs/design/ui-spec.md`, `docs/design/refs/LAYOUT.md`.
+  `web-roadmap.md`, `docs/design/ui-spec.md`, `docs/design/refs/LAYOUT.md`. With the backend:
+  `system_design.md` 3.23 -> 3.24.
 
 ## Context
 
@@ -46,7 +48,7 @@ of other people refer to the account's id.
    notification switches, push tokens, email tokens, refresh tokens, unread and mute state, private
    gear lists, idempotency receipts, notifications and reminders, and queued emails and pushes that
    are not sent yet (the worker also checks the account before sending). The addresses of venues
-   the person entered are deleted. Recommendation requests, candidates and impressions are deleted
+   the person entered are deleted (when: addendum, item 1). Recommendation requests, candidates and impressions are deleted
    and research consent is withdrawn, as ADR 0014 does on withdrawal.
 6. **Poll votes.** The account row stays (decision 7), so the foreign key's cascade never removes a
    vote; the job handles votes itself.
@@ -57,7 +59,8 @@ of other people refer to the account's id.
      result does not change (INV-27). It goes when the chat is purged (ADR 0020). As for everyone,
      nobody sees who voted for what.
 7. **Kept, shown as "Deleted user":** chat messages (they still expire with the chat, ADR 0020),
-   past activities they hosted or joined, RSVP history and attendance records. The account row
+   past activities they hosted or joined (without the payment note and the meeting point: addendum,
+   item 2), RSVP history and attendance records. The account row
    stays as a tombstone with no personal data, because these records refer to its id. The id still
    links the kept records to each other: this is pseudonymisation, not anonymisation. Whether and
    how kept records are used for research is decided by the project lead in the T-W8.02 plan (D-31);
@@ -96,3 +99,41 @@ of other people refer to the account's id.
 - **Cancel open hosted activities automatically.** Cancelling affects every member; the host
   decides that themselves.
 - **Offer a data download.** Not now (owner, 2026-12-24).
+
+## Addendum (owner, 2026-12-25): decided with the backend
+
+1. **Venue addresses.** Another host can use a venue the person entered. While an activity that has
+   not ended uses it, its members need the address to find the place, so that address waits and the
+   daily cleanup clears it after the last such activity has ended or was cancelled. Every other
+   address of the person is cleared at once. No venue of the person can be chosen any more.
+   - Cleared means `venues.address` and `venues.location` are NULL. Migration 0042 allows a missing
+     address only on a venue that is out of use (`superseded_at` is set). The name and the area
+     stay.
+   - A past activity whose address was cleared answers to its members what INV-20 gives a visitor:
+     `address`, `maps_url` and `meeting_point` null, the area's centre as the coordinates and
+     `location_precision` `area`.
+   - Such an activity cannot be published or moved to another time until its host picks another
+     venue (`422`).
+2. **Past activities.** The payment note and the meeting point are deleted with the account: they can
+   hold a bank account, a phone number or a home. The title and the description stay. Drafts are
+   deleted, because nobody else has seen them. The create key and its fingerprint are deleted with
+   the other idempotency receipts.
+3. **When the cleanup is finished.** `users.cleanup_finished_at` is set when nothing is left to
+   delete. Addresses that wait (item 1) do not count, otherwise the check would repeat the whole
+   cleanup until those activities end. A request that was let in just before the deletion can still
+   write something, so only a run that starts at least ten minutes after the deletion finishes it.
+   Every ten minutes the server queues each unfinished cleanup again; this also continues one whose
+   attempts ran out.
+4. **Locks (L1).** Creating, publishing, joining and accepting hold the account row with
+   `FOR KEY SHARE`, after the activity. The deletion takes `FOR UPDATE` on the account and locks no
+   activity. So either the write commits first and the deletion sees it, or it waits and is refused.
+   `FOR UPDATE` in those writes would deadlock with a host who has locked the activity and writes a
+   notification to the same person.
+5. **Places in between.** Until the cleanup has run, a deleted account can still be on a waitlist.
+   Promotion skips every account that is not active.
+6. **How others see it.** The API sends the name `Deleted user` with a flag (`organiser_deleted` on an
+   activity, `is_deleted` in the roster and the attendance list) so that clients show their own
+   translation. Chat keeps `sender_name` null, as for any sender without a name.
+7. **Share clicks.** The clicks on links the person shared are added to the count without a sharer for
+   the same link and day, and the rows with the person's id are deleted: the number stays, the id
+   does not.

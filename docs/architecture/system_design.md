@@ -1,8 +1,11 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.23 (owner decisions 2026-12-24, ADR 0027 and ADR 0028, all **Approved, not built**:
-  a browse region kept on the server instead of the home area, For You from interests in the browse
+- Version: 3.24 (owner approval 2026-12-25, ADR 0028 addendum, migration 0042: the backend of
+  account deletion with the `account` module, account rows in the RSVP lock order, venue addresses
+  that can be cleared, `HOSTING_NOT_ENDED`, and the `resume-account-deletions` schedule).
+  Previous: 3.23 (owner decisions 2026-12-24, ADR 0027 and ADR 0028, all approved before they were
+  built: a browse region kept on the server instead of the home area, For You from interests in the browse
   region with new ranker and feature versions, a profile location, account deletion with no grace
   period, INV-30 for immediate refusal of a deleted or deactivated account, the username change
   rule).
@@ -235,6 +238,7 @@ Simple modules omit unused files.
 | grouping | grouping runs, formations, selection, pair history (T-W8.04, **Approved, not built**) |
 | experiment | experiments, configs, assignments, freezing |
 | analytics | read-only projections, profile statistics, research exports |
+| account | deleting an account: the request and the cleanup, through the services of the modules that own the data (ADR 0028) |
 | cli | the owner's server commands (ADR 0026, T-W8.05): deactivate an account, take down an activity, attendance audit, experiment freeze, pseudonymised export; every run logged in `audit_logs`. **Approved, not built** |
 
 ### 5.3 Dependency rules
@@ -254,6 +258,8 @@ media      -> users
 recommend  -> users, activities, rsvp, regions, experiment (never observes RSVP writes; ADR 0014)
 prediction -> rsvp, checkin (labels), experiment
 grouping   -> rsvp, experiment
+account    -> every module that keeps a person's data (users, auth, activities, rsvp, chat, gear,
+              media, notifications, recommend, share); no module imports it
 analytics  -> read-only views across modules
 cli        -> the services it calls (users, activities, checkin, experiment, analytics)
 ```
@@ -274,14 +280,29 @@ cli        -> the services it calls (users, activities, checkin, experiment, ana
 Take at most one activity row lock, first. Acquire the required RSVP user
 transaction advisory locks in ascending signed key order before writing RSVPs.
 
-| Operation | User keys after locking the activity |
-|---|---|
-| Join or accept | The joining or accepting user |
-| Cancel or expire an occupied place | Waitlisted users who may be promoted |
-| Time change | Every active RSVP user |
-| Capacity increase | Waitlisted users who may be promoted |
-| Host cancel, publish, attendance writes, reminder lookup | No user advisory lock |
-| Chat message or system notice | No user advisory lock; `FOR UPDATE`, the clock read after it (ADR 0020 amendment) |
+Hold the account of whoever the transaction writes for with `FOR KEY SHARE` on its `users` row,
+after the activity (ADR 0028). It is the lock a foreign key to the account takes anyway: many
+transactions can hold it together, and only a deletion, which takes `FOR UPDATE`, waits for it.
+Never take `FOR UPDATE` on an account together with an activity lock.
+
+Publishing an activity or moving it to another time reads its venue with `FOR SHARE`, after the
+activity. Clearing the venue addresses of deleted accounts locks those venues `FOR UPDATE` in id
+order, without an activity lock, and only then checks, in a second statement, that no activity
+that has not ended needs them (ADR 0028).
+
+| Operation | User keys after locking the activity | Accounts held (`FOR KEY SHARE`) |
+|---|---|---|
+| Create an activity or a venue | No activity lock, no user advisory lock | The creator |
+| Join or accept | The joining or accepting user | The same user |
+| Leave, removal by the host, or expiry of an occupied place | Waitlisted users who may be promoted | The user who leaves by themselves; each user promoted, who is skipped when the account is not active |
+| Time change | Every active RSVP user | The host |
+| Capacity increase | Waitlisted users who may be promoted | The host; each user promoted, as above |
+| Publish, host cancel | No user advisory lock | The host |
+| Attendance writes, reminder lookup | No user advisory lock | None beyond the foreign keys |
+| Any notification written with one of these | None added | Its recipient; an account that is not active gets no notification |
+| Chat message or system notice | No user advisory lock; `FOR UPDATE`, the clock read after it (ADR 0020 amendment) | None beyond the foreign keys |
+| Delete an account | No activity lock, no user advisory lock | `FOR UPDATE` on that account, then its username key |
+| Cleanup of a deleted account | One activity per transaction; a place is given up as for a leave | Each user promoted |
 
 For a `40P01` deadlock, RSVP join, accept, cancel and expiry plus activity update
 and transition retry once after rollback. Attendance listing uses a plain read.
@@ -321,7 +342,7 @@ Extensions: `postgis`, `btree_gist`, `pg_stat_statements`
 
 ```
 users              id, email (stored lowercase, UNIQUE), email_verified_at NULL,
-                   password_hash NULL  -- NULL only for Google-only accounts (P2)
+                   password_hash NULL  -- also NULL for Google-only accounts (P2)
                    username (stored lowercase, UNIQUE, ^[a-z0-9_]{3,20}$), username_changed_at NULL,
                    -- changeable once every 30 days (Approved, not built)
                    display_name, bio (<= 160 chars) NULL, avatar_media_id NULL, banner_media_id NULL,
@@ -330,9 +351,11 @@ users              id, email (stored lowercase, UNIQUE), email_verified_at NULL,
                    profile_location_id NULL  -- Approved, not built (ADR 0027): a region id, an
                                              -- area at the finest, shown on the profile
                    home_point geography(Point,4326) NULL  -- Android only, rounded to ~1 km
-                   account_status, created_at, updated_at
-                   -- a deleted account stays as a tombstone with no personal data; email and
-                   -- username become nullable for it (Approved, not built, ADR 0028)
+                   account_status (active|disabled|deleted), created_at, updated_at,
+                   deleted_at NULL, cleanup_finished_at NULL   -- migration 0042, ADR 0028
+                   -- a deleted account stays as a tombstone: every personal column above is NULL
+                   -- (CHECK ck_users_personal_data); email, password_hash and display_name are NULL
+                   -- only for it
 user_interests     user_id, category_id                                    PK(user_id, category_id)
                    -- no roles table (migration 0034 dropped user_roles, ADR 0026, PR 3) and no
                    -- self_skill (migration 0037 dropped it, ADR 0026, PR 6)
@@ -346,8 +369,8 @@ user_settings      user_id PK, locale (en|zh-CN|ms), theme (system|light|dark),
                                           -- area; NULL = all of Malaysia; seen only by its owner
 username_history   old_username UNIQUE, user_id, changed_at   -- old names redirect for 90 days, only
                    -- for a viewer who may see the profile; others get the same 404. Old names stay
-                   -- reserved for good and never go to anyone else. When the account is deleted the
-                   -- redirect stops at once (D-39, ADR 0028; Approved, not built)
+                   -- reserved for good and never go to anyone else. When the account is deleted its
+                   -- name is added here and no name of it redirects any more (D-39, ADR 0028)
 consent_records    id, user_id, consent_type (terms|research), consent_version,
                    granted_at, withdrawn_at NULL
 refresh_tokens     id, user_id, family_id, token_hash UNIQUE, expires_at,
@@ -371,7 +394,9 @@ categories         id, code UNIQUE, name, is_outdoor, is_pilot bool,
                    asks_level bool,   -- ADR 0026, migration 0036
                    icon, sort_order, is_active
                    -- display names come from i18n files keyed by code; `name` is the English fallback
-venues             id, name, address, area_id NOT NULL, created_by,
+venues             id, name, address NULL, area_id NOT NULL, created_by, superseded_at NULL,
+                   -- address is NULL only when superseded and cleared after its creator deleted the
+                   -- account (CHECK ck_venues_address, ADR 0028 addendum)
                    location geography(Point,4326) NULL,   -- optional; without it, area centroid is used
                    GiST(location); UNIQUE(created_by, area_id, lower(name))
                    -- no maps_url column: the Maps link (a Google Maps search, no API key) is built
@@ -614,7 +639,8 @@ outbox_events      id, event_type, event_version, aggregate_type, aggregate_id,
                    partial INDEX(available_at) WHERE status IN ('pending','retry_pending')
 audit_logs         id, actor_id, action, entity_type, entity_id, request_id,
                    metadata jsonb, created_at       -- also every server CLI run      (P1)
-share_clicks       link_type (activity|profile), target_id, ref_user_id (nil UUID when none),
+share_clicks       link_type (activity|profile), target_id, ref_user_id (nil UUID when none; the
+                   -- clicks of a deleted account's links move there, ADR 0028),
                    day date (UTC), count int   PK(link_type, target_id, ref_user_id, day)    (P1)
 ```
 
@@ -833,7 +859,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-27 | One vote per (poll, user), changeable only before `closes_at` and while the chat is writable. A vote counts only while its voter is the host or holds a live seat that began no later than the vote; a poll that has ended keeps its result |
 | INV-28 | A shared gear item has at most one claimant |
 | INV-29 | An RSVP level is seen only by its participant and the activity's host. No other member, waitlisted or removed participant, non-member or logged-out viewer gets it from any endpoint, realtime event, notification or share preview (ADR 0026 decision 4, PR 6) |
-| INV-30 | After an account is deleted or deactivated, every entry point refuses it at once: refresh tokens, access tokens already issued (on their next use, not at expiry), WebSocket tickets and open sockets, chat REST, the host's actions and push. **Approved, not built** (ADR 0028) |
+| INV-30 | After an account is deleted or deactivated, every entry point refuses it at once: refresh tokens, access tokens already issued (on their next use, not at expiry), WebSocket tickets and open sockets, chat REST, the host's actions and push (ADR 0028) |
 
 ---
 
@@ -867,7 +893,9 @@ Codes: `AUTH_REQUIRED`, `PERMISSION_DENIED`, `VALIDATION_FAILED`, `RATE_LIMITED`
 `HOST_CANNOT_LEAVE`, `RSVP_BLOCKED_BY_ORGANISER`, `INVITE_INVALID`, `INVITE_EXPIRED`,
 `CHAT_NOT_ALLOWED`, `CHAT_READ_ONLY`, `MEDIA_INVALID`, `MEDIA_TOO_LARGE`, `POLL_CLOSED`,
 `POLL_LIMIT_REACHED`, `GEAR_ALREADY_CLAIMED`, `LEVEL_REQUIRED`, `LEVEL_NOT_ASKED`,
-`IDEMPOTENCY_CONFLICT` (a join key reused with another level).
+`IDEMPOTENCY_CONFLICT` (a join key reused with another level), `WRONG_PASSWORD` (the current
+password does not match), `HOSTING_NOT_ENDED` (409 on `DELETE /users/me`; the body also has
+`activities`, the ones to cancel or wait for).
 
 ### 9.3 Endpoints
 
@@ -882,8 +910,8 @@ GET    /users/me                        PATCH /users/me
 PUT    /users/me/interests              PUT   /users/me/category-prefs
 GET    /users/me/settings               PATCH /users/me/settings
 POST   /users/me/avatar | /users/me/banner      DELETE /users/me/avatar | /users/me/banner
-POST   /users/me/deactivate             DELETE /users/me     (deletion with the password, no grace
-                                        period, ADR 0028; Approved, not built)
+POST   /users/me/deactivate             DELETE /users/me     (body: the password; 204, no grace
+                                        period, ADR 0028)
 GET    /users/{username}                (profile; fields depend on profile_visibility)
 GET    /users/{username}/history        GET /users/{username}/stats
 POST   /consents                        DELETE /consents/{id}
@@ -1040,7 +1068,8 @@ External push can still duplicate on rare network failures; this is accepted and
 | Scheduled predictions (activities starting within 72 h) | every 6 h |
 | Materialized view refresh | hourly |
 | Chat purge (messages older than 30 days after activity end) | daily |
-| Infrastructure cleanup | daily at 03:15 UTC. Tokens expired at least 7 days ago, published or failed outbox events and succeeded or failed scheduled tasks older than 30 days, and RSVP idempotency receipts older than 7 days |
+| Account deletion check | every 10 min. Queues the cleanup of each deleted account that is not finished, from ten minutes after its deletion (ADR 0028 addendum) |
+| Infrastructure cleanup | daily at 03:15 UTC. Addresses that waited for an activity to end after their creator's account was deleted, tokens expired at least 7 days ago, published or failed outbox events and succeeded or failed scheduled tasks older than 30 days, and RSVP idempotency receipts older than 7 days |
 
 Celery Beat runs exactly one instance. Compute tasks have time limits so they never starve notifications.
 
@@ -1447,9 +1476,10 @@ list deleted 30 days after scheduled end or actual cancellation, as applicable;
 uploaded images re-encoded and stripped of EXIF (INV-23) and served from `/media/` with a
 content-security policy that blocks script execution; share pages expose only the fields allowed by
 INV-20; share click counts are daily aggregates with no IP or user agent; deactivation hides the
-profile and removes the user from discovery; deletion (ADR 0028, Approved, not built) removes the
+profile and removes the user from discovery; deletion (ADR 0028) removes the
 personal data at once with no grace period and keeps a tombstone, so kept records are pseudonymised,
-not anonymised; places in activities that have not started are given up, records of started and
+not anonymised (the address of a venue that another open activity uses is cleared when that activity
+is over); places in activities that have not started are given up, records of started and
 ended ones stay unchanged, and votes are deleted only from polls that have not ended (INV-27); research exports pseudonymised and access-controlled (only users with active research
 consent; per-export user pseudonyms; recommendation requests, candidates and impressions included
 without the correlation `request_id`); withdrawing research consent deletes the user's

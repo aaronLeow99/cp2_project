@@ -260,6 +260,39 @@ describe("ActivityRoute", () => {
     expect(screen.queryByText("Payment details appear after you join.")).not.toBeInTheDocument();
   });
 
+  it("test_inv13_only the host's own page asks whether too few people may come", async () => {
+    const starts = new Date(Date.now() + 5 * 3_600_000).toISOString();
+    const ends = new Date(Date.now() + 7 * 3_600_000).toISOString();
+    const page = (role: string, actions: string[]) =>
+      backend({
+        body: activity({
+          member: true,
+          starts_at: starts,
+          ends_at: ends,
+          confirmed_count: 6,
+          viewer: viewer(role, actions, "confirmed"),
+        }),
+      });
+    let asked = 0;
+    const risk = http.get("*/api/v1/activities/fixture-activity/risk", () => {
+      asked += 1;
+      return HttpResponse.json({ warning: "may_fall_short" });
+    });
+
+    page("member", ["leave"]);
+    server.use(risk);
+    const member = renderPage();
+    expect(await screen.findByText("You're in.")).toBeInTheDocument();
+    expect(asked).toBe(0);
+    member.unmount();
+
+    page("host", ["manage"]);
+    server.use(risk);
+    renderPage();
+    expect(await screen.findByText("You may be short of people on the day.")).toBeInTheDocument();
+    expect(asked).toBe(1);
+  });
+
   it("shows an offer with its deadline, and a waitlisted place with its position", async () => {
     backend({
       body: activity({

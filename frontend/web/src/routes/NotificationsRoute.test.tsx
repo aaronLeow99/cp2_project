@@ -135,6 +135,46 @@ describe("NotificationsRoute", () => {
     expect(links[0]).toHaveTextContent("Starts 20 Dec 2026, 18:00");
   });
 
+  it.each([
+    [
+      "en",
+      "Futsal has ended. Please confirm who came. You can do this until 24 hours after the end.",
+      "Last call: confirm who came to Futsal. This closes 24 hours after the end.",
+      "20 Dec 2026, 18:00",
+    ],
+    [
+      "zh-CN",
+      "「Futsal」结束了，请在结束后 24 小时内确认谁到场。",
+      "最后提醒：「Futsal」还有人没确认，结束满 24 小时后就不能再确认。",
+      "2026-12-20 下午 6:00",
+    ],
+    [
+      "ms",
+      "Futsal telah tamat. Sila sahkan siapa yang hadir. Anda boleh berbuat demikian sehingga 24 jam selepas tamat.",
+      "Peringatan terakhir: sahkan siapa yang hadir ke Futsal. Ini ditutup 24 jam selepas tamat.",
+      "20 Dis 2026, 18.00",
+    ],
+  ] as const)(
+    "asks the host in %s to confirm who came, and links to the attendance",
+    async (locale, reminder, lastCall, when) => {
+      initI18n(locale);
+      backend([
+        row("1", "verify_reminder", "Futsal", { read_at: "2026-12-21T04:00:00Z" }),
+        row("2", "verify_last_call", "Futsal", { read_at: "2026-12-21T04:00:00Z" }),
+      ]);
+      renderPage();
+      for (const text of [reminder, lastCall]) {
+        const link = (await screen.findByText(text)).closest("a") as HTMLElement;
+        // The activity is over: its date alone, without "Starts".
+        expect(within(link).getByText(when)).toBeInTheDocument();
+      }
+      expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+        "/a/slug-1/manage?tab=attendance",
+        "/a/slug-2/manage?tab=attendance",
+      ]);
+    },
+  );
+
   it("opens a row: marks it read with the CSRF header and goes to the activity", async () => {
     const user = userEvent.setup();
     const calls = backend([row("1", "rsvp_confirmed", "Doubles night")]);

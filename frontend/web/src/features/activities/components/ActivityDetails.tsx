@@ -34,6 +34,7 @@ export function ActivityDetails({
   area,
   joined,
   titleAction,
+  notice,
   memberContent,
   footer,
   now,
@@ -46,6 +47,8 @@ export function ActivityDetails({
   joined: boolean;
   /** The viewer's place and actions (`RsvpPanel`), below the content across the page. */
   titleAction?: ReactNode;
+  /** A line under the summary, where a missing minimum is said too. */
+  notice?: ReactNode;
   memberContent?: ReactNode;
   footer: ReactNode;
   now: Date;
@@ -127,6 +130,7 @@ export function ActivityDetails({
           {t("activity:side.moreNeeded", { count: needed })}
         </p>
       )}
+      {notice}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">

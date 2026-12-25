@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { join } from "node:path";
 import type { Profile } from "../src/lib/api";
 import { waitForFiniteAnimations } from "./animations";
@@ -408,6 +408,144 @@ for (const width of [375, 1440]) {
     });
   }
 }
+
+const SHORTFALL = {
+  en: "You may be short of people on the day.",
+  "zh-CN": "当天到场的人可能不够。",
+  ms: "Mungkin tidak cukup orang pada hari itu.",
+} as const;
+
+/** The warning of ADR 0029, which a test can change; `asked` counts the requests. */
+async function shortfall(page: Page, warning: string | null) {
+  const calls = { asked: 0, warning, status: 200 };
+  await page.route("**/api/v1/activities/" + ID + "/risk", (route) => {
+    calls.asked += 1;
+    return route.fulfill({ status: calls.status, json: { warning: calls.warning } });
+  });
+  await page.route("**/api/v1/activities/" + ID + "/gear*", (route) =>
+    route.fulfill({ json: { items: [], can_manage: true, can_use: true } }),
+  );
+  return calls;
+}
+
+for (const width of [375, 1440]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`the host is told that too few may come at ${width}px in ${theme}`, async ({ page }) => {
+      await stub(page, false, { confirmed_count: 7 });
+      await shortfall(page, "may_fall_short");
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.goto(PATH);
+      const notice = page.getByRole("main").getByRole("status").filter({ hasText: SHORTFALL.en });
+      const check = async (state: string) => {
+        await expect(notice).toBeVisible();
+        // In words only: never a number, a percentage or a name (INV-13).
+        await expect(notice).not.toContainText(/[\d%]|Sam Lee|Nina Lim/);
+        await waitForFiniteAnimations(page);
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(results.violations.map(({ id }) => id)).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+        const shots = process.env.HOST_WARNING_SCREENSHOTS;
+        if (!shots) return;
+        await notice.evaluate((box) => box.scrollIntoView({ block: "center" }));
+        await page.screenshot({
+          path: join(shots, `${width}-${theme}-${state}.png`),
+          animations: "disabled",
+        });
+      };
+      await check("manage");
+      await page.getByRole("link", { name: "View activity" }).click();
+      await expect(page).toHaveURL("/a/" + SLUG);
+      await check("activity");
+    });
+  }
+}
+
+for (const locale of ["zh-CN", "ms"] as const) {
+  test(`the warning fits a phone in ${locale}`, async ({ page }) => {
+    await stub(page, false, { confirmed_count: 7 });
+    await shortfall(page, "may_fall_short");
+    await page.route("**/api/v1/users/me/settings", (route) =>
+      route.fulfill({ json: { locale, theme: "system" } }),
+    );
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const path of [PATH, "/a/" + SLUG]) {
+      await page.goto(path);
+      await expect(page.getByText(SHORTFALL[locale])).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        375,
+      );
+    }
+  });
+}
+
+test("the warning follows who joins and leaves while the host edits", async ({ page }) => {
+  await stub(page, false, { confirmed_count: 7 });
+  const calls = await shortfall(page, "may_fall_short");
+  const sockets: WebSocketRoute[] = [];
+  await page.route("**/api/v1/ws-tickets", (route) =>
+    route.fulfill({ status: 201, json: { ticket: "one-use", expires_in: 30 } }),
+  );
+  await page.routeWebSocket("**/ws/me?ticket=*", (ws) => {
+    sockets.push(ws);
+    ws.onMessage((frame) => {
+      if (frame === "ping") ws.send(JSON.stringify({ type: "pong" }));
+    });
+  });
+  const joined = (event_id: string) =>
+    sockets[0]?.send(
+      JSON.stringify({
+        event_version: 1,
+        event_id,
+        activity_id: ID,
+        event_type: "rsvp.updated",
+        payload: { activity_id: ID },
+      }),
+    );
+  await page.goto(PATH);
+  const notice = page.getByText(SHORTFALL.en);
+  await expect(notice).toBeVisible();
+  await expect.poll(() => sockets.length).toBe(1);
+  const title = page.getByLabel("Activity name");
+  await title.fill("Friday doubles");
+
+  calls.warning = null;
+  joined("one-joined");
+  await expect(notice).toHaveCount(0);
+  calls.warning = "may_fall_short";
+  joined("one-left");
+  await expect(notice).toBeVisible();
+  calls.status = 503;
+  joined("no-answer");
+  await expect(notice).toHaveCount(0);
+  await expect(title).toHaveValue("Friday doubles");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("no warning is no promise, and nothing is asked once the activity has started", async ({
+  page,
+}) => {
+  await stub(page, false, { confirmed_count: 7 });
+  const calls = await shortfall(page, null);
+  await page.goto(PATH);
+  await expect(page.getByLabel("Activity name")).toHaveValue("Friday badminton");
+  await expect.poll(() => calls.asked).toBeGreaterThan(0);
+  await expect(page.getByText(/people on the day|enough people/)).toHaveCount(0);
+
+  calls.asked = 0;
+  await page.clock.setFixedTime(new Date("2026-12-18T10:00:00Z"));
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Attendance" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByText("Nina Lim")).toBeVisible();
+  expect(calls.asked).toBe(0);
+});
 
 test("a new name for the saved venue starts without its address, and a known name asks", async ({
   page,

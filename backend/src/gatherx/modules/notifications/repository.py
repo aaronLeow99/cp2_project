@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from typing import cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import ColumnElement, Select, delete, func, select, text, tuple_, update
@@ -151,6 +152,15 @@ def delete_snapshots(session: Session, user_id: UUID) -> int:
         )
     )
     return int(getattr(result, "rowcount", 0) or 0)
+
+
+def delete_user(session: Session, user_id: UUID) -> None:
+    session.execute(delete(Notification).where(Notification.user_id == user_id))
+
+
+def push_devices() -> Select[tuple[UUID]]:
+    query = select(Notification.device_id).where(Notification.device_id.is_not(None))
+    return cast(Select[tuple[UUID]], query)
 
 
 def _inbox(user_id: UUID) -> list[ColumnElement[bool]]:

@@ -40,6 +40,16 @@ def delete_file(kind: ProfileMediaKind, file_id: UUID) -> None:
     get_storage().delete(kind, file_id)
 
 
+def forget_files(session: Session, user_id: UUID) -> None:
+    """Delete a deleted account's files. The row goes last, so a failure is tried again."""
+    with session.begin():
+        files = repository.owned(session, user_id)
+    for kind, file_id in files:
+        delete_file(kind, file_id)
+        with session.begin():
+            repository.remove(session, user_id, kind, file_id)
+
+
 def _delete_best_effort(kind: ProfileMediaKind, file_id: UUID) -> None:
     try:
         delete_file(kind, file_id)

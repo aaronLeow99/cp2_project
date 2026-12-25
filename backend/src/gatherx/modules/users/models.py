@@ -23,10 +23,16 @@ class User(Base):
     __table_args__ = (CheckConstraint("email = lower(email)", name="ck_users_email_lowercase"),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(String(254), unique=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
-    display_name: Mapped[str] = mapped_column(String(100))
+    # These three are NULL for a deleted account and only for one, as is every other personal
+    # column (ADR 0028; the CHECKs are in 0042).
+    email: Mapped[str | None] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    display_name: Mapped[str | None] = mapped_column(String(100))
+    # active | disabled | deleted
     account_status: Mapped[str] = mapped_column(String(32), server_default="active")
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set once nothing is left to delete. Venue addresses others still need do not count.
+    cleanup_finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     legacy_access_revoked: Mapped[bool] = mapped_column(server_default=text("false"))
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # NULL until the user onboards (T-W1.06); lowercase, ^[a-z0-9_]{3,20}$ (CHECK in 0013).

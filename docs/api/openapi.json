@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "AccountDeletion": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "AccountDeletion",
+        "type": "object"
+      },
       "ActivityCreate": {
         "additionalProperties": false,
         "properties": {
@@ -562,6 +580,10 @@
             "title": "Min Players",
             "type": "integer"
           },
+          "organiser_deleted": {
+            "title": "Organiser Deleted",
+            "type": "boolean"
+          },
           "organiser_hidden": {
             "default": false,
             "title": "Organiser Hidden",
@@ -738,6 +760,10 @@
           "display_name": {
             "title": "Display Name",
             "type": "string"
+          },
+          "is_deleted": {
+            "title": "Is Deleted",
+            "type": "boolean"
           },
           "label": {
             "enum": [
@@ -1811,6 +1837,26 @@
         "title": "HomePoint",
         "type": "object"
       },
+      "HostingNotEndedEnvelope": {
+        "properties": {
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/OpenActivity"
+            },
+            "title": "Activities",
+            "type": "array"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "required": [
+          "error",
+          "activities"
+        ],
+        "title": "HostingNotEndedEnvelope",
+        "type": "object"
+      },
       "Interest": {
         "additionalProperties": false,
         "properties": {
@@ -2508,6 +2554,43 @@
           "unread_count"
         ],
         "title": "NotificationPage",
+        "type": "object"
+      },
+      "OpenActivity": {
+        "description": "An activity the person hosts that has not ended, for a link to its manage page.",
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "public_slug": {
+            "title": "Public Slug",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "public_slug",
+          "title",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "OpenActivity",
         "type": "object"
       },
       "PasswordChange": {
@@ -3476,6 +3559,10 @@
             "title": "Id",
             "type": "string"
           },
+          "is_deleted": {
+            "title": "Is Deleted",
+            "type": "boolean"
+          },
           "is_organiser": {
             "default": false,
             "title": "Is Organiser",
@@ -4339,7 +4426,7 @@
       },
       "VenueView": {
         "additionalProperties": false,
-        "description": "Non-members receive the area centroid and a null address (INV-20).",
+        "description": "Non-members receive the area centroid and a null address (INV-20).\n\nSo does everyone once the person who entered the venue has deleted their account and no\nactivity that has not ended uses it (ADR 0028).",
         "properties": {
           "address": {
             "anyOf": [
@@ -10634,6 +10721,113 @@
       }
     },
     "/api/v1/users/me": {
+      "delete": {
+        "description": "Delete the signed-in account for good, confirmed with its password.\n\n422 `WRONG_PASSWORD` when the password is not correct. 409 `HOSTING_NOT_ENDED` while the\nperson hosts an activity that has not ended, with those activities. Every login, link and\npush registration stops working at once; the server removes the rest by itself.",
+        "operationId": "delete_account_api_v1_users_me_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-GatherX-Client",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "web",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Gatherx-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostingNotEndedEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Account",
+        "tags": [
+          "users"
+        ]
+      },
       "get": {
         "operationId": "get_profile_api_v1_users_me_get",
         "responses": {
