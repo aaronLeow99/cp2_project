@@ -1,9 +1,9 @@
 import Search from "lucide-react-native/icons/search";
 import X from "lucide-react-native/icons/x";
-import { createElement } from "react";
+import { createElement, useEffect, useRef } from "react";
 import { TextInput, View } from "react-native";
 
-import { useTheme } from "../l0-foundations";
+import { motion, useTheme } from "../l0-foundations";
 import { IconButton } from "../l1-controls";
 
 type Props = {
@@ -25,6 +25,13 @@ type Props = {
 /** A single-line search pill: icon, input and a clear button (ui-spec 6.2). */
 export function SearchField({ label, placeholder, clearLabel, value, onChange, onSubmit, onClear, maxLength, autoFocus, autoCapitalize = "none" }: Props) {
   const { colors, fonts, space } = useTheme();
+  const input = useRef<TextInput>(null);
+  useEffect(() => {
+    if (!autoFocus) return;
+    // While the sheet is still opening, Android would give the cursor but not the keyboard.
+    const timer = setTimeout(() => input.current?.focus(), motion.sheetIn);
+    return () => clearTimeout(timer);
+  }, [autoFocus]);
   return (
     <View
       style={{
@@ -41,6 +48,7 @@ export function SearchField({ label, placeholder, clearLabel, value, onChange, o
     >
       {createElement(Search, { size: 20, strokeWidth: 1.75, color: colors.textMuted })}
       <TextInput
+        ref={input}
         accessibilityLabel={label}
         accessibilityRole="search"
         placeholder={placeholder}
@@ -50,7 +58,6 @@ export function SearchField({ label, placeholder, clearLabel, value, onChange, o
         onChangeText={onChange}
         onSubmitEditing={onSubmit}
         returnKeyType="search"
-        autoFocus={autoFocus}
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
         maxLength={maxLength}

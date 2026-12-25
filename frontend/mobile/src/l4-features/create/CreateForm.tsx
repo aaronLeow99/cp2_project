@@ -50,7 +50,7 @@ export function CreateForm({ profile }: { profile: Profile }) {
   /** The host typed the minimum, so it no longer follows the number of spots. */
   const [ownMinimum, setOwnMinimum] = useState(() => Boolean(stored?.ownMinimum));
   const schema = useMemo(() => activityFormSchema(() => new Date(), toInstant), []);
-  const form = useForm<ActivityFormValues>({ resolver: zodResolver(schema), defaultValues: stored?.values ?? EMPTY_VALUES });
+  const form = useForm<ActivityFormValues>({ shouldFocusError: false, resolver: zodResolver(schema), defaultValues: stored?.values ?? EMPTY_VALUES });
   useRecheck(form);
   // Counts the failed checks: each one shows the top of the step again.
   const [missed, setMissed] = useState(0);

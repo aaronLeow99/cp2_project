@@ -42,7 +42,7 @@ export function EditForm({ activity }: { activity: Activity }) {
   const regions = useRegions();
   const refresh = useRefreshManaged(activity.id);
   const resolver = useMemo(() => zodResolver(activityFormSchema(() => new Date(), toInstant, valuesFor(base))), [base]);
-  const form = useForm<ActivityFormValues>({ defaultValues: valuesFor(base), resolver });
+  const form = useForm<ActivityFormValues>({ shouldFocusError: false, defaultValues: valuesFor(base), resolver });
   useRecheck(form);
   const dirty = form.formState.isDirty;
   // Reading dirtyFields subscribes to it, so `reset` below can keep the host's own changes.

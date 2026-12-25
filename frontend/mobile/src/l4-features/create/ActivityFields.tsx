@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Controller, useWatch, type UseFormReturn } from "react-hook-form";
 import { View } from "react-native";
 
-import { useTheme } from "../../l0-foundations";
+import { motion, useTheme } from "../../l0-foundations";
 import { AppText } from "../../l1-controls";
 import { Disclosure, FormNumberField, FormTextField, Segmented, Select, SwitchRow, TimeField } from "../../l2-compositions";
 import { ACTIVITY_LEVELS } from "../../lib/activity-facts";
@@ -42,6 +42,16 @@ type Props = {
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
 export function ActivityFields(props: Props) {
+  const { errors, submitCount } = props.form.formState;
+  useEffect(() => {
+    const first = fieldToFocus(STEP_FIELDS.flat(), (field) => errors[field] !== undefined);
+    if (!first) return;
+    // Its step or its folded part may just have opened; Android shows the keyboard, and so the message, only for a field that is there.
+    const timer = setTimeout(() => props.form.setFocus(first), motion.state);
+    return () => clearTimeout(timer);
+    // Once for each failed submit; a later answer does not move the cursor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submitCount]);
   if (props.step === 0) return <Idea {...props} />;
   if (props.step === 1) return <TimeAndPlace {...props} />;
   return <Spots {...props} />;
@@ -305,10 +315,10 @@ function Spots(props: Props) {
   );
 }
 
-/** The numbers most hosts leave as they are. A check that fails here opens the part and moves to the number. */
+/** The numbers most hosts leave as they are. A check that fails here opens the part. */
 function Advanced({ form, locked, minimum }: Props) {
   const { t } = useAppTranslation();
-  const { control, setFocus } = form;
+  const { control } = form;
   const { errors, submitCount } = form.formState;
   const wrong = Boolean(errors.min_players || errors.waitlist);
   const [open, setOpen] = useState(wrong);
@@ -317,13 +327,6 @@ function Advanced({ form, locked, minimum }: Props) {
     setChecked(submitCount);
     if (wrong) setOpen(true);
   }
-  useEffect(() => {
-    // Only when nothing before it needs fixing first.
-    const first = fieldToFocus(STEP_FIELDS.flat(), (field) => errors[field] !== undefined);
-    if (first === "min_players" || first === "waitlist") setFocus(first);
-    // Each submit answers once; typing does not move the cursor.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checked]);
   return (
     <Disclosure title={t("activity:create.advanced")} open={open} onOpenChange={setOpen}>
       <FormNumberField control={control} name="min_players" label={t("activity:create.minPlayers")} hint={t("activity:create.minHint")} editable={!locked} onEdit={minimum?.onTyped} />
