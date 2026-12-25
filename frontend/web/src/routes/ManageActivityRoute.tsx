@@ -81,7 +81,7 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
         </p>
       )}
       <Tabs value={visibleTab} onValueChange={setTab}>
-        <TabsList className="mb-4 w-fit max-w-full">
+        <TabsList className="mb-4 w-fit max-w-full overflow-x-auto *:shrink-0">
           {canEdit && <TabsTrigger value="edit">{t("activity:manage.edit")}</TabsTrigger>}
           <TabsTrigger value="roster">{t("activity:manage.roster")}</TabsTrigger>
           <TabsTrigger value="attendance">{t("activity:manage.attendanceTab")}</TabsTrigger>

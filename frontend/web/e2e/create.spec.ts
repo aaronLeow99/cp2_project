@@ -596,10 +596,11 @@ for (const [locale, publish, place] of [
       "aria-invalid",
       "true",
     );
-    // Nothing is wider than the page, and no choice or button is cut.
+    // Nothing is wider than the page, and no choice or button is cut (a legend for screen readers
+    // alone has no box to be cut by).
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
     const cut = await page
-      .locator("main button, main label, main summary, main legend")
+      .locator("main button, main label, main summary, main legend:not(.sr-only)")
       .evaluateAll((all) =>
         all
           .filter((one) => {

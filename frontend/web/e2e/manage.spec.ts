@@ -226,6 +226,10 @@ for (const width of [375, 768, 1440]) {
       const title = page.getByLabel("Activity name");
       await expect(title).toHaveValue("Friday badminton");
       await expect(page.getByLabel("Starts")).toHaveValue("18:00");
+      // On a phone the five tabs scroll in their own row; the page does not get wider.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
       await shot("edit");
       await title.fill("Friday doubles");
       await page.getByRole("button", { name: "Save changes" }).click();
