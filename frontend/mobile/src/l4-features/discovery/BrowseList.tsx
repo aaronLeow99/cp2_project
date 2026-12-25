@@ -9,9 +9,9 @@ import { ErrorState, Notice, PullToRefresh } from "../../l2-compositions";
 import { ActivityCard, type CardCategory } from "../../l3-components/ActivityCard";
 import { useAppTranslation } from "../../lib/i18n";
 import type { OpenedFrom } from "../rsvp/attribution";
+import { openActivitySheet } from "./activity-sheet";
 import { CardCell, CardGridSkeleton, useCardGrid } from "./CardGrid";
 import { useActivityAreaNames, type ActivityFeed } from "./mobile";
-import { openActivity } from "./open-activity";
 
 type Props = {
   feed: ActivityFeed;
@@ -85,7 +85,7 @@ export function BrowseList({ feed, categories, empty, header, from, bottomInset 
             activity={item}
             category={categories.get(item.category_id)}
             areaName={areas.get(item.venue.area_id)}
-            onOpen={() => openActivity(item.id, from)}
+            onOpen={() => openActivitySheet(item, from)}
           />
         </CardCell>
       )}

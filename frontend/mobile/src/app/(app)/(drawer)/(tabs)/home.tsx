@@ -14,13 +14,13 @@ import { EmptyState, ErrorState } from "../../../../l2-compositions";
 import { ActivityCard } from "../../../../l3-components/ActivityCard";
 import { VerifyEmailBanner } from "../../../../l4-features/auth/VerifyEmailBanner";
 import type { Recommendations } from "../../../../l4-features/discovery/api";
+import { openActivitySheet, useActivitySheet } from "../../../../l4-features/discovery/activity-sheet";
 import { regionIsEmpty } from "../../../../l4-features/discovery/browse-region";
 import { useBrowseRegionSheet } from "../../../../l4-features/discovery/BrowseRegionSheet";
 import { CardCell, CardGridSkeleton, useCardGrid } from "../../../../l4-features/discovery/CardGrid";
 import { CategorySections, NextGames, SECTION_SIZE } from "../../../../l4-features/discovery/ForYouSections";
 import { ImpressionTracker } from "../../../../l4-features/discovery/impressions";
 import { discoveryApi, useActivityAreaNames, useHomeSections, useRecommendations } from "../../../../l4-features/discovery/mobile";
-import { openActivity } from "../../../../l4-features/discovery/open-activity";
 import { useBrowseRegion } from "../../../../l4-features/discovery/use-browse-region";
 import { useCategories } from "../../../../l4-features/onboarding/mobile";
 import { openedFrom } from "../../../../l4-features/rsvp/attribution";
@@ -50,7 +50,10 @@ export default function HomeScreen() {
   useEffect(() => tracker.start(), [tracker]);
   const focused = useRef(false);
   const active = useRef(AppState.currentState === "active");
-  const sync = useCallback(() => tracker.setForeground(focused.current && active.current), [tracker]);
+  const sync = useCallback(() => tracker.setForeground(focused.current && active.current && !useActivitySheet.getState().open), [tracker]);
+  // While the activity's sheet lies over the cards none of them is seen (the web's `covered`). Listened to, not
+  // rendered: drawing every card again would hold the sheet back.
+  useEffect(() => useActivitySheet.subscribe(sync), [sync]);
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
@@ -130,7 +133,7 @@ export default function HomeScreen() {
               areaName={areas.get(activity.venue.area_id)}
               onOpen={() => {
                 if (impressionId) tracker.click(impressionId);
-                openActivity(activity.id, openedFrom("for_you", impressionId));
+                openActivitySheet(activity, openedFrom("for_you", impressionId));
               }}
             />
           </CardCell>
