@@ -14,18 +14,23 @@ type Props = {
   centered?: boolean;
   /** To scroll the page from outside, such as to a field with an error. */
   scroller?: Ref<ScrollView>;
+  /** The height of a header above the page. Without it, the keyboard covers that much of a long page's end. */
+  headerHeight?: number;
+  /** The page has another height, such as when the keyboard opens or closes. */
+  onResize?: () => void;
   /** Safe-area edges to pad; a screen under a header or above the tab bar leaves those out. */
   edges?: Edge[];
 };
 
 /** A scrolling page on the theme background; the keyboard pushes the content up instead of covering it. */
-export function Screen({ children, refreshing, onRefresh, centered = false, scroller, edges = ["left", "right"] }: Props) {
+export function Screen({ children, refreshing, onRefresh, centered = false, scroller, headerHeight = 0, onResize, edges = ["left", "right"] }: Props) {
   const { colors, space } = useTheme();
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={{ flex: 1 }}>
       <ScrollView
         ref={scroller}
+        onLayout={onResize}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           flexGrow: 1,

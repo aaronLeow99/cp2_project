@@ -1,6 +1,6 @@
 import X from "lucide-react-native/icons/x";
 import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, KeyboardAvoidingView, Modal, Pressable, ScrollView, type Text, useWindowDimensions, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, type Text, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,10 +10,8 @@ import { easing, gestureSpring, motion, useTheme } from "../l0-foundations";
 import { AppText } from "../l1-controls/AppText";
 import { Button } from "../l1-controls/Button";
 import { IconButton } from "../l1-controls/IconButton";
+import { moveReaderTo } from "./reader-focus";
 import { dragCloses, goesBackUp } from "./sheet-drag";
-
-/** How long TalkBack takes to settle after the button it was on has gone. */
-const READER_MS = 500;
 
 /** The place of the open sheet and its scrim, as a plain style. */
 const OPEN = { opacity: 1, transform: [{ translateY: 0 }] };
@@ -105,10 +103,7 @@ function SheetBody({ visible, title, onClose, closeLabel, header, children, foot
     if (now === titled.current) return;
     titled.current = now;
     if (now === undefined) return;
-    const timer = setTimeout(() => {
-      if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, "focus");
-    }, READER_MS);
-    return () => clearTimeout(timer);
+    return moveReaderTo(heading);
     // Only a new title starts it, not every new picture.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cover === undefined, title]);

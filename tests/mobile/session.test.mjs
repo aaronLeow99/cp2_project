@@ -159,6 +159,61 @@ test("no connection does not end the login", async () => {
   assert.deepEqual(state().saved, expired);
 });
 
+const answered = (status) => ({ response: { status, ok: status < 300 } });
+
+test("a deleted account leaves no login and no push registration, and is not a lost login", async () => {
+  const { session, state, lost } = fixture();
+  const version = session.version();
+  assert.equal((await session.deleteAccount(async () => answered(204))).response.status, 204);
+  // The server ended every login itself: there is nothing to revoke.
+  assert.deepEqual(state(), { saved: null, device: null, revoked: [] });
+  assert.equal(lost(), 0);
+  assert.notEqual(session.version(), version);
+  assert.equal(await session.restore(), null);
+});
+
+test("the account counts as deleted when the login ends before the answer is here", async () => {
+  const { session, state, lost } = fixture();
+  const answer = await session.deleteAccount(async () => {
+    // The server closes the live connection as soon as the account is gone.
+    session.end(session.version());
+    return answered(204);
+  });
+  assert.equal(answer.response.status, 204);
+  await session.restore();
+  assert.deepEqual([state().saved, state().device, lost()], [null, null, 1]);
+});
+
+test("a refused deletion keeps the login and the push registration", async () => {
+  for (const status of [409, 422, 429, 503]) {
+    const { session, state, lost } = fixture();
+    assert.equal((await session.deleteAccount(async () => answered(status))).response.status, status);
+    assert.deepEqual([state().saved, state().device, lost()], [expired, "test-device", 0]);
+  }
+});
+
+test("a deletion without an answer says so and keeps the login", async () => {
+  const { session, state } = fixture();
+  await assert.rejects(session.deleteAccount(async () => { throw new Error("Offline"); }), /Offline/);
+  assert.deepEqual([state().saved, state().device], [expired, "test-device"]);
+});
+
+test("a deletion with an old token is sent again with a new one", async () => {
+  const { session, state } = fixture();
+  const sent = [];
+  await session.deleteAccount(async (token) => {
+    sent.push(token);
+    return answered(token === replacement.accessToken ? 204 : 401);
+  });
+  assert.deepEqual(sent, [expired.accessToken, replacement.accessToken]);
+  assert.equal(state().saved, null);
+});
+
+test("an account is deleted even if its tokens cannot be removed", async () => {
+  const { session } = fixture({ storage: { async clear() { throw new Error("Keystore"); } } });
+  assert.equal((await session.deleteAccount(async () => answered(204))).response.status, 204);
+});
+
 test("a login that ended while it was being checked is not signed in again", async () => {
   let answer;
   const { session, state, lost } = fixture({ transport: { profile: () => new Promise((resolve) => { answer = resolve; }) } });

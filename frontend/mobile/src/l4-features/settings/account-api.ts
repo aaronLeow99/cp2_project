@@ -1,5 +1,5 @@
-// The account's own requests (A1.10, D-39): a new username and a new password. The server decides; the
-// App only says what its answer means.
+// The account's own requests (A1.10, D-39): a new username, a new password, and deleting the account (ADR 0028).
+// The server decides; the App only says what its answer means.
 import { createApiClient, type components } from "@gatherx/api-client";
 import { apiErrorCode } from "@gatherx/i18n/api-errors";
 
@@ -24,7 +24,25 @@ const CODES: Record<string, TranslationKey> = {
 const refused = (response: Response, error: unknown, tooMany: TranslationKey, failed: TranslationKey) =>
   new AppError(CODES[apiErrorCode(error) ?? ""] ?? (response.status === 429 ? tooMany : failed));
 
-export function createAccountApi(baseUrl: string, authorize: Authorize) {
+/** Deleting the account: these texts are the web's. */
+export const DELETE_WRONG_PASSWORD = "settings:password.wrong" satisfies TranslationKey;
+const DELETE_TOO_MANY = "settings:password.tooMany" satisfies TranslationKey;
+
+/** The person still hosts these activities (409): each one is cancelled or ends first (ADR 0028). */
+export class HostingNotEnded extends AppError {
+  readonly activities: Schemas["HostingNotEndedEnvelope"]["activities"];
+  constructor(activities: Schemas["HostingNotEndedEnvelope"]["activities"]) {
+    super("settings:delete.hosting.title");
+    this.activities = activities;
+  }
+}
+
+/** Whether the server refused with a reason, so the account is surely still there. */
+export const refusedDeletion = (cause: unknown): boolean =>
+  cause instanceof HostingNotEnded || (cause instanceof AppError && (cause.key === DELETE_WRONG_PASSWORD || cause.key === DELETE_TOO_MANY));
+
+/** `authorizeDeletion` accepts an answer that comes after the login has ended (controller.ts). */
+export function createAccountApi(baseUrl: string, authorize: Authorize, authorizeDeletion: Authorize) {
   const api = createApiClient(baseUrl);
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
   return {
@@ -41,6 +59,17 @@ export function createAccountApi(baseUrl: string, authorize: Authorize) {
         request((signal) => api.POST("/api/v1/auth/change-password", { body, headers: bearer(token), credentials: "omit", signal })),
       );
       if (!response.ok) throw refused(response, error, "app:account.passwordTooMany", "app:account.passwordFailed");
+    },
+    /** For good. The same five tries in 15 minutes as for the password. */
+    async deleteAccount(password: string): Promise<void> {
+      const { error, response } = await authorizeDeletion((token) =>
+        request((signal) => api.DELETE("/api/v1/users/me", { body: { password }, headers: bearer(token), credentials: "omit", signal })),
+      );
+      if (response.ok) return;
+      if (response.status === 429) throw new AppError(DELETE_TOO_MANY);
+      if (apiErrorCode(error) === "WRONG_PASSWORD") throw new AppError(DELETE_WRONG_PASSWORD);
+      if (error && typeof error === "object" && "activities" in error) throw new HostingNotEnded(error.activities);
+      throw new AppError("settings:delete.failed");
     },
   };
 }
