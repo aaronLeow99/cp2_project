@@ -23,8 +23,8 @@ export type RsvpRequest = RsvpAction | { action: "join"; level: RsvpLevel | null
 type Activity = Pick<Schemas["ActivityView"], "id" | "version">;
 type Rsvp = Pick<Schemas["ViewerRsvp"], "id" | "version">;
 
-/** Every cached query a join, accept or leave can change: activities, lists, RSVPs, invites. */
-const AFFECTED = [["activity"], ["activities"], ["rsvps"], ["invite-preview"]] as const;
+/** Every cached query a join, accept or leave can change: activities, lists, RSVPs, invites, risk. */
+const AFFECTED = [["activity"], ["activities"], ["rsvps"], ["invite-preview"], ["risk"]] as const;
 
 /** An offer the viewer can still accept: offered, and its deadline not passed on this clock. */
 function openOffer(rsvp: RsvpView) {

@@ -18,7 +18,7 @@ export function ShortfallNotice({ account, activity }: { account: string; activi
   useActivityBoundaries(new Date(opens).toISOString(), activity.starts_at);
   const now = new Date().getTime();
   const asks = activity.status === "published" && now >= opens && now < start;
-  if (!useMayFallShort(account, activity, asks)) return null;
+  if (!useMayFallShort(account, activity.id, asks)) return null;
   return (
     <div
       role="status"

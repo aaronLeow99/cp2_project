@@ -1,14 +1,30 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../app/providers";
 import { sessionKeys } from "../features/auth/api";
 import { renderWithProviders } from "../test/render";
 import { server } from "../test/server";
 import { ManageActivityRoute } from "./ManageActivityRoute";
 
+type Listener = (event: { type: string; activityId?: string }) => void;
+const listeners = new Set<Listener>();
+vi.mock("../features/realtime/socket", () => ({
+  subscribeRealtime: (_client: unknown, _account: string, listener: Listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+}));
+/** What the socket says, once the page listens to it. */
+async function hear(type: string, activityId = "act-1") {
+  await waitFor(() => expect(listeners.size).toBe(1));
+  act(() => listeners.forEach((listener) => listener({ type, activityId })));
+}
+
+const WARNING = "You may be short of people on the day.";
 const HOUR = 3_600_000;
 const inHours = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
 const profile = {
@@ -24,9 +40,16 @@ const profile = {
   consents: [],
 };
 
+/** `world` is read on every request, so a test can change it while the page is open. */
 function open(search: string, over: object = {}) {
   const asked: string[] = [];
-  const activity = {
+  const world = {
+    warning: "may_fall_short" as string | null,
+    broken: false,
+    /** A save is stored at once, and its answer waits for this. */
+    answer: Promise.resolve(),
+  };
+  let activity = {
     id: "act-1",
     public_slug: "Manage0012",
     organiser_id: "host",
@@ -47,19 +70,47 @@ function open(search: string, over: object = {}) {
     payment_note: null,
     meeting_point: null,
     tags: [],
-    venue: { id: "v", area_id: "pj", name: "Hall", address: "", latitude: 3.1, longitude: 101.6 },
+    venue: {
+      id: "v",
+      area_id: "pj",
+      name: "Hall",
+      address: "1 Jalan SS2",
+      latitude: 3.1,
+      longitude: 101.6,
+    },
     viewer: { role: "host", actions: ["manage"], join_blocked: null, rsvp: null },
     ...over,
   };
   server.use(
-    http.get("*/api/v1/categories", () => HttpResponse.json({ items: [] })),
-    http.get("*/api/v1/regions", () => HttpResponse.json({ items: [] })),
+    http.get("*/api/v1/categories", () =>
+      HttpResponse.json({
+        items: [{ id: "cat-sports", code: "sports", name: "Sports", icon: "x", sort_order: 0 }],
+      }),
+    ),
+    http.get("*/api/v1/regions", () =>
+      HttpResponse.json({
+        items: [
+          { id: "sgr", parent_id: null, level: "state", name: "Selangor", sort_order: 0 },
+          { id: "pj", parent_id: "sgr", level: "area", name: "Petaling Jaya", sort_order: 0 },
+        ],
+      }),
+    ),
     http.get("*/api/v1/venues", () => HttpResponse.json([])),
     http.get("*/api/v1/activity-tags", () => HttpResponse.json([])),
-    http.get("*/api/v1/activities/Manage0012", () => HttpResponse.json(activity)),
+    http.get("*/api/v1/activities/Manage0012", () => {
+      asked.push("activity");
+      return world.broken ? HttpResponse.error() : HttpResponse.json(activity);
+    }),
+    http.patch("*/api/v1/activities/act-1", async ({ request }) => {
+      const patch = (await request.json()) as object;
+      activity = { ...activity, ...patch, version: activity.version + 1 };
+      asked.push("save");
+      await world.answer;
+      return HttpResponse.json(activity);
+    }),
     http.get("*/api/v1/activities/act-1/risk", () => {
       asked.push("risk");
-      return HttpResponse.json({ warning: "may_fall_short" });
+      return HttpResponse.json({ warning: world.warning });
     }),
     http.get("*/api/v1/activities/act-1/attendance", () =>
       HttpResponse.json({
@@ -82,13 +133,22 @@ function open(search: string, over: object = {}) {
   const client = createQueryClient();
   client.setQueryData(sessionKeys.session, profile);
   renderWithProviders(<RouterProvider router={router} />, client);
-  return asked;
+  const times = (what: string) => asked.filter((one) => one === what).length;
+  return { world, times };
 }
 
 describe("ManageActivityRoute", () => {
+  beforeEach(() => {
+    document.cookie = "__Host-gatherx-csrf=test-csrf-token; Path=/; Secure";
+  });
+  afterEach(() => {
+    listeners.clear();
+    document.cookie = "__Host-gatherx-csrf=; Path=/; Secure; Max-Age=0";
+  });
+
   it("shows the shortfall warning above the tabs, and opens on Edit before the start", async () => {
     open("");
-    const warning = await screen.findByText("You may be short of people on the day.");
+    const warning = await screen.findByText(WARNING);
     const tabs = screen.getByRole("tablist");
     expect(warning.compareDocumentPosition(tabs)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
@@ -98,12 +158,73 @@ describe("ManageActivityRoute", () => {
     ["within 24 hours of the end", "published"],
     ["later, when the activity is completed", "completed"],
   ])("opens the attendance from a reminder's link %s, without the warning", async (_, status) => {
-    const asked = open("?tab=attendance", { status, starts_at: inHours(-5), ends_at: inHours(-3) });
+    const { times } = open("?tab=attendance", {
+      status,
+      starts_at: inHours(-5),
+      ends_at: inHours(-3),
+    });
     expect(await screen.findByRole("tab", { name: "Attendance" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
     expect(await screen.findByText("No participants to verify.")).toBeInTheDocument();
-    expect(asked).toEqual([]);
+    expect(times("risk")).toBe(0);
+  });
+
+  it("asks again about too few people when somebody joins or leaves, and keeps the edit", async () => {
+    const { world, times } = open("");
+    await screen.findByText(WARNING);
+    const user = userEvent.setup();
+    const title = await screen.findByLabelText("Activity name");
+    await user.type(title, " doubles");
+
+    world.warning = null;
+    await hear("rsvp.updated");
+    await waitFor(() => expect(screen.queryByText(WARNING)).not.toBeInTheDocument());
+    world.warning = "may_fall_short";
+    await hear("rsvp.updated");
+    expect(await screen.findByText(WARNING)).toBeInTheDocument();
+    expect(times("risk")).toBe(3);
+    expect(times("activity")).toBe(3);
+
+    // Not about who is coming here.
+    await hear("rsvp.updated", "act-2");
+    await hear("chat.message_created");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(times("risk")).toBe(3);
+    expect(title).toHaveValue("Friday badminton doubles");
+  });
+
+  it("keeps the page and the edit when an update cannot be loaded", async () => {
+    const { world, times } = open("");
+    const user = userEvent.setup();
+    const title = await screen.findByLabelText("Activity name");
+    await user.type(title, " doubles");
+    world.broken = true;
+    await hear("rsvp.updated");
+    await waitFor(() => expect(times("activity")).toBe(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(title).toBeInTheDocument();
+    expect(title).toHaveValue("Friday badminton doubles");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not call the host's own save somebody's change, and asks again after it", async () => {
+    const { world, times } = open("");
+    await screen.findByText(WARNING);
+    const user = userEvent.setup();
+    let release = () => {};
+    world.answer = new Promise((resolve) => (release = resolve));
+    await user.type(await screen.findByLabelText("Activity name"), " doubles");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(times("save")).toBe(1));
+    // The event overtakes the answer of the save.
+    await hear("activity.updated");
+    expect(await screen.findByRole("heading", { name: /doubles/ })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    world.warning = null;
+    release();
+    await waitFor(() => expect(screen.queryByText(WARNING)).not.toBeInTheDocument());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

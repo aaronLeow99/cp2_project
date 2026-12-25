@@ -150,7 +150,8 @@ export function ActivityEditor({ account, activity }: { account: string; activit
       ? save.data?.conflict
       : undefined;
   const stale =
-    activity.version > base.version ||
+    // While a save is on its way, a newer version is most likely that save.
+    (activity.version > base.version && !save.isPending) ||
     (save.error instanceof ManagementError && save.error.code === "STALE_ACTIVITY_VERSION");
   const reconcile = () => {
     if (activity.version <= base.version) {

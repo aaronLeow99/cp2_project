@@ -4,6 +4,7 @@ import { SkeletonRows, Waiting } from "../components/common/Waiting";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useActivity, type Activity } from "../features/activities/api";
+import { useActivityRealtime } from "../features/activities/hooks/useActivityRealtime";
 import { useSession } from "../features/auth/api";
 import { GearListPanel } from "../features/gear/components/GearListPanel";
 import { InviteManager } from "../features/invites/InviteManager";
@@ -19,13 +20,20 @@ export function ManageActivityRoute() {
   const { slug = "" } = useParams();
   const account = useSession().data?.id;
   const activity = useActivity(slug);
+  useActivityRealtime(
+    account,
+    slug,
+    activity.data?.id,
+    activity.data?.status === "published" && !!activity.data.viewer?.actions.includes("manage"),
+  );
   if (activity.isPending)
     return (
       <Waiting>
         <SkeletonRows className="h-24 rounded-lg" />
       </Waiting>
     );
-  if (activity.isError)
+  // An update that fails leaves the page, and what the host is typing, as it is.
+  if (activity.isError && !activity.data)
     return (
       <div className="flex flex-col items-start gap-3">
         <p role="alert">{t("activity:manage.failed")}</p>

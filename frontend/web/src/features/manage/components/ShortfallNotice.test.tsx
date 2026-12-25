@@ -1,6 +1,5 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initI18n } from "../../../lib/i18n";
 import { renderWithProviders } from "../../../test/render";
@@ -25,12 +24,13 @@ const activity = (over: Partial<Activity> = {}) =>
     ...over,
   }) as Activity;
 
-/** `answer` is read on every request, so a test can change it. */
-function backend(answer: { warning: string | null; status?: number }) {
+/** `answer` is read on every request, so a test can change it. It comes after `wait`. */
+function backend(answer: { warning: string | null; status?: number; wait?: Promise<void> }) {
   const asked: string[] = [];
   server.use(
-    http.get("*/api/v1/activities/:id/risk", ({ params }) => {
+    http.get("*/api/v1/activities/:id/risk", async ({ params }) => {
       asked.push(String(params.id));
+      await answer.wait;
       return answer.status
         ? HttpResponse.json({ error: { code: "NOT_FOUND" } }, { status: answer.status })
         : HttpResponse.json({ warning: answer.warning });
@@ -42,16 +42,8 @@ function backend(answer: { warning: string | null; status?: number }) {
 const show = (item: Activity) =>
   renderWithProviders(<ShortfallNotice account="host" activity={item} />);
 
-/** An open page whose activity changes: each press shows the next one. */
-function Changing({ steps }: { steps: Activity[] }) {
-  const [at, setAt] = useState(0);
-  return (
-    <>
-      <button onClick={() => setAt(at + 1)}>Next</button>
-      <ShortfallNotice account="host" activity={steps[at] as Activity} />
-    </>
-  );
-}
+/** The host comes back to the tab, which asks again. */
+const comeBack = () => act(() => void window.dispatchEvent(new Event("visibilitychange")));
 
 describe("ShortfallNotice", () => {
   beforeEach(() => {
@@ -120,21 +112,19 @@ describe("ShortfallNotice", () => {
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument();
   });
 
-  it("asks again when somebody joins or the minimum changes, and keeps its place meanwhile", async () => {
-    const answer = { warning: "may_fall_short" as string | null };
+  it("keeps the last answer while it asks again", async () => {
+    const answer: Parameters<typeof backend>[0] = { warning: "may_fall_short" };
     const asked = backend(answer);
-    const joined = activity({ confirmed_count: 9 });
-    const lowered = activity({ confirmed_count: 9, min_players: 5, version: 4 });
-    renderWithProviders(<Changing steps={[activity(), joined, lowered]} />);
-    const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    show(activity());
     await screen.findByText(TITLE);
+    let release = () => {};
+    answer.wait = new Promise((resolve) => (release = resolve));
     answer.warning = null;
-    next();
+    await comeBack();
+    await waitFor(() => expect(asked).toHaveLength(2));
+    await act(() => vi.advanceTimersByTimeAsync(100));
     expect(screen.getByText(TITLE)).toBeInTheDocument();
+    release();
     await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
-    answer.warning = "may_fall_short";
-    next();
-    expect(await screen.findByText(TITLE)).toBeInTheDocument();
-    expect(asked).toHaveLength(3);
   });
 });

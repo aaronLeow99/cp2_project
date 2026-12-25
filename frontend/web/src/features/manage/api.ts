@@ -1,9 +1,4 @@
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, browserMutation, type Schemas } from "../../lib/api";
 import { AppError } from "../../lib/errors";
 import { isCurrentAccount, privateKey } from "../auth/session-cache";
@@ -93,13 +88,12 @@ export function useAttendance(account: string, activity_id: string) {
 /**
  * Whether too few people may come (ADR 0029), for the host. The server answers `may_fall_short` or
  * null, and null says nothing: not that enough people will come, nor why there is no warning. So a
- * request that fails is not shown either.
+ * request that fails is not shown either. It asks again when somebody joins or leaves
+ * (useActivityRealtime), after a change by the host and on focus; the last answer stays meanwhile.
  */
-export function useMayFallShort(account: string, activity: Activity, enabled: boolean): boolean {
-  const { id: activity_id, version, confirmed_count } = activity;
+export function useMayFallShort(account: string, activity_id: string, enabled: boolean): boolean {
   const { data } = useQuery({
-    // A changed minimum or another booking is a new question; the last answer stays meanwhile.
-    queryKey: privateKey(account, ...keys.risk(activity_id), version, confirmed_count),
+    queryKey: privateKey(account, ...keys.risk(activity_id)),
     queryFn: async ({ signal }) =>
       unwrap(
         await api.GET("/api/v1/activities/{activity_id}/risk", {
@@ -108,7 +102,6 @@ export function useMayFallShort(account: string, activity: Activity, enabled: bo
         }),
       ),
     enabled,
-    placeholderData: keepPreviousData,
     refetchOnWindowFocus: "always",
   });
   return enabled && data?.warning === "may_fall_short";
@@ -131,6 +124,7 @@ export function useManagement(account: string, activity: Activity) {
       activityKeys.detail(activity_id),
       keys.roster(activity_id),
       keys.attendance(activity_id),
+      keys.risk(activity_id),
       keys.hosted,
       ["activities"],
       ["recommendations"],
