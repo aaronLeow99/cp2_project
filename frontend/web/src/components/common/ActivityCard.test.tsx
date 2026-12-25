@@ -118,14 +118,19 @@ describe("ActivityCard", () => {
     expect(await drawing("fixture-101")).not.toBe(first);
   });
 
-  it("marks an activity the viewer hosts on the picture", () => {
+  it.each([
+    ["hosting", "Hosting"],
+    ["member", "Joined"],
+  ] as const)("says beside the category, never on the picture, that it is %s", (tag, label) => {
     render(
       <MemoryRouter>
-        <ActivityCard activity={activity()} category={category} tag="hosting" />
+        <ActivityCard activity={activity()} category={category} tag={tag} />
       </MemoryRouter>,
     );
-    // On its own surface, never on bare stars.
-    expect(screen.getByText("Hosting")).toHaveClass("bg-surface", "text-text");
+    const card = screen.getByRole("link");
+    expect(card).toHaveAccessibleName(new RegExp(`^Sports ${label} Sat, 12 Dec`));
+    // The category icon has another place on every picture, so nothing may lie on it.
+    expect(card.querySelector(".aspect-video")).not.toHaveTextContent(label);
   });
 
   it("shows the supplied area without the venue name or address", () => {

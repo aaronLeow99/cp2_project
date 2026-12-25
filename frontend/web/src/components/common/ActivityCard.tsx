@@ -56,6 +56,10 @@ export function ActivityCardFace({
   /** Area and price. */
   place: string;
   seats: string;
+  /**
+   * The viewer's own place. Beside the category, and under it where the card is narrow: on the
+   * picture it could cover the category icon, whose place differs for every activity.
+   */
   tag?: string;
 }) {
   const stars = useCardStars();
@@ -68,20 +72,22 @@ export function ActivityCardFace({
     >
       <div className="relative aspect-video shrink-0 border-b-2 border-(--level) bg-sky">
         {stars && <stars.ActivityPlaceholder seed={seed} icon={icon} />}
-        {tag && (
-          <div className="absolute top-2 right-2 rounded-full border border-border bg-surface px-2.5 py-0.5 text-small font-semibold text-text">
-            {tag}
-          </div>
-        )}
       </div>
       <div className="relative flex flex-1 flex-col gap-2 p-3 sm:p-4">
         {stars && <stars.StarDust seed={seed} />}
-        <div className="relative flex items-center gap-2 text-small font-semibold text-text-muted">
-          {createElement(categoryIcon(icon), {
-            "aria-hidden": true,
-            className: "size-5 shrink-0",
-          })}
-          <div className="min-w-0 wrap-break-word">{category}</div>
+        <div className="relative flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-small font-semibold">
+          <div className="flex min-w-0 items-center gap-2 text-text-muted">
+            {createElement(categoryIcon(icon), {
+              "aria-hidden": true,
+              className: "size-5 shrink-0",
+            })}
+            <div className="min-w-0 wrap-break-word">{category}</div>
+          </div>
+          {tag && (
+            <div className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-text">
+              {tag}
+            </div>
+          )}
         </div>
         <div className="relative flex flex-col gap-1">
           <div className="text-meta text-text-muted tabular-nums">{when}</div>

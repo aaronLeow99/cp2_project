@@ -755,3 +755,59 @@ for (const [locale, filters] of [
     expect(await cut()).toEqual([]);
   });
 }
+
+for (const [locale, hosting, joined] of [
+  ["en", "Hosting", "Joined"],
+  ["zh-CN", "我主办", "已加入"],
+  ["ms", "Anda hos", "Anda sertai"],
+] as const) {
+  for (const width of [375, 1440]) {
+    test(`Hosting and Joined never lie on the picture at ${width}px in ${locale}`, async ({
+      page,
+    }) => {
+      await mockBackend(page, undefined, locale);
+      const [member, host] = ACTIVITIES;
+      // The longest category name too, where the tag has the least room beside it.
+      const long = { ...host, category_id: ACTIVITIES[2].category_id, title: "Long run" };
+      const items = [member, host, { ...long, id: VIEWER, public_slug: "Game9abcde" }];
+      await page.route("**/api/v1/activities?*", (route) =>
+        route.fulfill({ json: { items, next_cursor: null, total_count: items.length } }),
+      );
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/explore");
+      for (const [title, tag] of [
+        ["Doubles night", joined],
+        ["Sunday social badminton", hosting],
+        ["Long run", hosting],
+      ] as const) {
+        const card = page.getByRole("link", { name: new RegExp(title) });
+        const picture = card.locator("[data-placeholder]");
+        await expect(picture).toBeVisible();
+        await waitForFiniteAnimations(page);
+        const [edge, art, icon, label] = await Promise.all(
+          [
+            card,
+            picture,
+            picture.locator("svg[data-icon]"),
+            card.getByText(tag, { exact: true }),
+          ].map(async (part) => (await part.boundingBox())!),
+        );
+        // Under the picture, whose category icon has another place for every activity.
+        expect(icon.y + icon.height, title).toBeLessThanOrEqual(art.y + art.height);
+        expect(label.y, title).toBeGreaterThanOrEqual(art.y + art.height);
+        expect(label.x, title).toBeGreaterThanOrEqual(edge.x);
+        expect(label.x + label.width, title).toBeLessThanOrEqual(edge.x + edge.width);
+      }
+      const shots = process.env.HOST_WARNING_SCREENSHOTS;
+      if (shots && locale === "en") {
+        for (const scheme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: scheme });
+          await page.screenshot({
+            path: join(shots, `${width}-${scheme}-explore-tags.png`),
+            animations: "disabled",
+          });
+        }
+      }
+    });
+  }
+}
