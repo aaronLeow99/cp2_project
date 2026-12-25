@@ -68,7 +68,7 @@ deployment, pre-deploy security work, and review.
   1. **Delete account page** (web and Android; backend done in #115, ADR 0028);
   2. **Automatic teams** (T-W8.04, OpenSkill, D-42; ADR in progress);
   3. **Activity photo banner** (read-only plan and new ADR first, D-33);
-  4. **Android App catch-up to web** (activity sheet from a list, long-press context menu, shortfall warning, attendance verification reminder texts, Delete account, teams, photo banner, real FCM push, `/ws/activities/{id}` removal, signed APK with next `versionCode` and real-phone checks);
+  4. **Android App catch-up to web** (activity sheet from a list, long-press context menu, shortfall warning, attendance verification reminder texts, Delete account, teams, photo banner, real FCM push, signed APK with next `versionCode` and real-phone checks);
   5. **Update the live website** only after all four items above are complete.
 - Phase 7 and the pilot arms remain paused pending testers and ethics confirmation (D-25).
 - Research: [T-6.08 offline recommendation replay](docs/plans/t-6.08.md) is done (PR #64). Offline
@@ -204,12 +204,9 @@ D-30's full wording is ADR 0026.
 - T-W0.02 audit questions (`docs/plans/t-w0.02.md` §9) still open: Q6 10 error codes outside
   §9.2, Q7 §7.5 wording.
 - Deferred from T-W0.06 (owner, 2026-12-10), each with its owning task:
-  - The frozen Android app uses `/ws/activities/{id}` and its per-connection idle checks
-    (`docs/agent-audit.md` #8). That route checks access separately from `/ws/me`. Apply and
-    test changes to authorization rules on both routes. A1.08 removes the legacy route
-    (D-28, [a1.md section 5](docs/plans/a1.md)).
+  - Legacy `/ws/activities/{id}` removed (ADR 0025, D-28); both Web and Android use `/ws/me`.
   - Review every SQL string built with an f-string; move any outside input to bind parameters:
-    **T-W7.05** hardening audit.
+    **T-W7.05** hardening audit (checked in #100).
 - Web ESLint is pinned to 9.39.5 until `eslint-plugin-jsx-a11y` supports ESLint 10.
   New entries on the web lint `LEGACY` exemption list need owner approval.
 - Every migration, on the development database and on the deploy: rebuild the backend image
@@ -252,8 +249,7 @@ D-30's full wording is ADR 0026.
   - A copied link on Android opens the browser, not the app, until App Links exist (D-04, #90).
   - Every later APK needs a higher `versionCode` (1 shipped in A1.09, #110; next is 2, #111) or
     Android will not install it as an update.
-  - Signed APK, TalkBack, zh-CN and ms layout, a real phone check and removing `/ws/activities/{id}`
-    are still owed (#94).
+  - Signed APK, TalkBack, zh-CN and ms layout, and a real phone check are still owed (#94).
 - Three small problems found in #81 (owner, 2026-12-24):
   - The INV-29 test finds level fields by their known names only; a level under another field
     name would pass it. With T-W8.05.
@@ -283,7 +279,7 @@ Share and edit  partial: Edit profile + location + Account info + Change passwor
 Photos          activity photo banner todo (next after teams; read-only plan and new ADR first, D-33)
 UI              U0 done (docs/plans/u1.md) | U1 done (#83, #84, #85, #95; retry for failed page download #99/#109; Home on demand postponed #88) | U2 todo | U3 todo | U4 in progress with Android catch-up
 W8 research     T-W8.01 done (#103) | T-W8.02 partial (backend #108, web #117; Android UI todo; scheduled predictions/export moved to pilot, ADR 0029) | T-W8.03 todo | T-W8.04 todo (next after Delete account page; OpenSkill D-42, ADR in progress) | T-W8.05 server CLI todo (INV-30 refusal done #86/#100) | T-W8.06 partial (tester deploy #96 and `/download/` #113 done; pilot-only steps paused) | T-W8.07 todo | T-W8.08 blocked (ethics-approved text)
-A1 Android      A1.00 done (#67, #68) | A1.01 done (#70) | A1.02 done (#71) | A1.03 done (#87) | A1.04 done (#90) | A1.05 done (#89) | A1.06 done (#91; real FCM push todo) | A1.07 done (#93) | A1.08 done (#94, #104; signed APK, TalkBack, zh-CN/ms layout, real phone and `/ws/activities/{id}` removal owed) | A1.09 done (#110) | A1.10 done (#111) | A1.11 done (#116) | A1.12 done (#118) | catch-up todo (activity sheet, context menu, shortfall warning, attendance reminder texts, Delete account, teams, photo banner)
+A1 Android      A1.00 done (#67, #68) | A1.01 done (#70) | A1.02 done (#71) | A1.03 done (#87) | A1.04 done (#90) | A1.05 done (#89) | A1.06 done (#91; real FCM push todo) | A1.07 done (#93) | A1.08 done (#94, #104; signed APK, TalkBack, zh-CN/ms layout and real phone owed; `/ws/activities/{id}` removed) | A1.09 done (#110) | A1.10 done (#111) | A1.11 done (#116) | A1.12 done (#118) | catch-up todo (activity sheet, context menu, shortfall warning, attendance reminder texts, Delete account, teams, photo banner)
 W8 pilot parts  paused (D-25): experiment arms, interventions, research consent, research exports
 ```
 
@@ -409,8 +405,8 @@ Phase 5 Attendance and notifications
   push delivery: not verified, moved to A1.06
 - T-5.03 QR and GPS check-in: deferred; web QR in T-W8.03
 - T-5.04 attendance labels and verification (migration 0009): done (closed by owner 2026-12-22, merged in PR #2)
-- T-5.05 WebSocket hub `/ws/activities/{id}`: done (closed by owner 2026-12-22, merged in PR #2); the
-  route is removed in A1.08 (D-28)
+- T-5.05 WebSocket hub `/ws/activities/{id}`: done (closed by owner 2026-12-22, merged in PR #2);
+  replaced by `/ws/me` and removed (D-28)
 
 Phase 6 Research offline (SIDE)
 - T-6.01 synthetic generator ([plan](docs/plans/t-6.01.md)): done (used by T-6.03 to T-6.08)

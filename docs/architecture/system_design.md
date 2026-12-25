@@ -1002,10 +1002,12 @@ again. Research metrics and exports are server CLI commands, not HTTP endpoints.
 
 ### 9.4 WebSocket
 
-- `/ws/activities/{activity_id}`: exists (T-5.05), kept unchanged for the Android app.
-- `/ws/me` (web, additive, same hub): one connection per tab for every activity the user can
-  access. Handshake: `POST /ws-tickets` (cookie auth, single use, 30 s, Redis) then `?ticket=`.
-  Browser Origin, cookies and refresh-family status bind the grant to that session.
+- `/ws/me` (sole WebSocket route for both Web and Android; legacy `/ws/activities/{activity_id}`
+  removed per ADR 0025 / D-28): one connection per client for every activity the user can
+  access. Handshake: `POST /ws-tickets` (cookie + CSRF on web, or Bearer + refresh token on
+  Android; single use, 30 s, Redis) then `?ticket=`.
+  Browser Origin, cookies and refresh-family status bind browser grants to that session; Android
+  Bearer tickets skip Origin and bind to the refresh family.
   Access is re-checked per broadcast (INV-19). Leaving, removal and offer expiry send an
   activity ID invalidation to the affected subscriber and drop that room. A cancellation
   forwards the minimal status event and then drops the room. Retained history stays available

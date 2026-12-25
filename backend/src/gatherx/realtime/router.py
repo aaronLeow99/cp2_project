@@ -1,47 +1,31 @@
-import asyncio
 import re
-from dataclasses import dataclass
-from time import monotonic
 from typing import Annotated
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import structlog
 from fastapi import APIRouter, Depends, Request, Response, WebSocket
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from redis.asyncio.client import PubSub
 from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.websockets import WebSocketDisconnect
 
-from gatherx.core.database import get_engine, get_session
+from gatherx.core.database import get_session
 from gatherx.core.errors import ApiError, ErrorEnvelope
 from gatherx.core.security import (
-    AccessSession,
     AuthUnavailable,
     InvalidCredentials,
-    decode_access_session,
     get_signing_key,
 )
-from gatherx.core.web_session import ACCESS_COOKIE, check_origin, require_csrf
-from gatherx.integrations.realtime import CONTROL_CHANNEL, subscribe_activity
-from gatherx.modules.activities.service import is_activity_owner
+from gatherx.core.web_session import require_csrf
 from gatherx.modules.auth.schemas import RefreshRequest
-from gatherx.modules.auth.service import require_access_session
-from gatherx.modules.rsvp.service import has_activity_seat
 from gatherx.realtime import tickets
 from gatherx.realtime.multiplex import Hub, Peer, serve
-from gatherx.realtime.schemas import (
-    ActivityCancelled,
-    RsvpUpdated,
-    WebSocketTicket,
-    parse_activity_event,
-)
+from gatherx.realtime.schemas import WebSocketTicket
 
 router = APIRouter()
 logger = structlog.get_logger()
-_RECHECK_SECONDS = 5
 _TICKET_SHAPE = re.compile(r"[A-Za-z0-9_-]{43}")
 _bearer = HTTPBearer(auto_error=False)
 
@@ -103,107 +87,3 @@ async def web_socket(socket: WebSocket) -> None:
         pass
     finally:
         logger.info("web_socket_closed", request_id=request_id)
-
-
-@dataclass(frozen=True)
-class Member:
-    user_id: UUID
-    organiser: bool
-    seat: bool
-
-    @property
-    def allowed(self) -> bool:
-        return self.organiser or self.seat
-
-
-def _socket_token(socket: WebSocket) -> str:
-    if socket.url.query:
-        raise InvalidCredentials
-    authorization = socket.headers.get("authorization")
-    if authorization is not None:
-        scheme, _, token = authorization.partition(" ")
-        if scheme.lower() != "bearer" or not token:
-            raise InvalidCredentials
-        check_origin(socket, required=False)
-        return token
-    check_origin(socket)
-    cookie = socket.cookies.get(ACCESS_COOKIE)
-    if not cookie:
-        raise InvalidCredentials
-    return cookie
-
-
-def _membership(activity_id: UUID, token: str, secret: str) -> Member:
-    access: AccessSession = decode_access_session(token, secret)
-    with Session(get_engine()) as session:
-        require_access_session(session, access)
-        organiser = is_activity_owner(session, activity_id, access.user_id)
-        seat = has_activity_seat(session, activity_id, access.user_id)
-    return Member(access.user_id, organiser, seat)
-
-
-async def _send_events(
-    socket: WebSocket, subscription: PubSub, activity_id: UUID, token: str, secret: str
-) -> None:
-    checked_at = monotonic()
-    while True:
-        message = await subscription.get_message(ignore_subscribe_messages=True, timeout=1)
-        control = message is not None and message["channel"] == CONTROL_CHANNEL.encode("ascii")
-        event = (
-            parse_activity_event(message["data"], activity_id) if message and not control else None
-        )
-        if not control and event is None and monotonic() - checked_at < _RECHECK_SECONDS:
-            continue
-        member = await run_in_threadpool(_membership, activity_id, token, secret)
-        checked_at = monotonic()
-        own_rsvp = isinstance(event, RsvpUpdated) and event.payload.user_id == member.user_id
-        if (
-            event is not None
-            and (member.allowed or own_rsvp or isinstance(event, ActivityCancelled))
-            and (not isinstance(event, RsvpUpdated) or own_rsvp or member.organiser)
-        ):
-            await socket.send_json(event.model_dump(mode="json"))
-        if not member.allowed:
-            await socket.close(code=1008)
-            return
-
-
-async def _wait_for_disconnect(socket: WebSocket) -> None:
-    while (await socket.receive())["type"] != "websocket.disconnect":
-        pass
-
-
-@router.websocket("/ws/activities/{activity_id}")
-async def activity_socket(socket: WebSocket, activity_id: UUID) -> None:
-    request_id = uuid4().hex
-    try:
-        token = _socket_token(socket)
-        secret = get_signing_key()
-        async with subscribe_activity(activity_id) as subscription:
-            member = await run_in_threadpool(_membership, activity_id, token, secret)
-            if not member.allowed:
-                await socket.close(code=1008)
-                return
-            await socket.accept(headers=[(b"x-request-id", request_id.encode("ascii"))])
-            sender = asyncio.create_task(
-                _send_events(socket, subscription, activity_id, token, secret)
-            )
-            receiver = asyncio.create_task(_wait_for_disconnect(socket))
-            try:
-                done, _ = await asyncio.wait(
-                    (sender, receiver), return_when=asyncio.FIRST_COMPLETED
-                )
-                for task in done:
-                    task.result()
-            finally:
-                sender.cancel()
-                receiver.cancel()
-                await asyncio.gather(sender, receiver, return_exceptions=True)
-    except AuthUnavailable, RedisError, SQLAlchemyError:
-        await socket.close(code=1013)
-    except ApiError:
-        await socket.close(code=1008)
-    except WebSocketDisconnect:
-        pass
-    finally:
-        logger.info("activity_socket_closed", request_id=request_id)

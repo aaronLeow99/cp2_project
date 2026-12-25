@@ -462,7 +462,6 @@ _READ = {
     ("GET", "/api/v1/users/{username}/stats"),
     ("GET", "/share/activity/{slug}"),
     ("POST", "/api/v1/activities/{activity_id}/invites/redeem"),  # the invite preview
-    ("WS", "/ws/activities/{activity_id}"),
     ("WS", "/ws/me"),
 }
 # Writes whose answers carry activity or RSVP data: each is made in the main test and its answer
@@ -496,7 +495,6 @@ _UNPARSED = {
     ("GET", "/api/v1/auth/csrf"): "no body: it only sets the CSRF cookie",
     ("GET", "/media/{kind}/{file_id}.webp"): "image bytes of a profile photo",
     ("WS", "/ws/me"): "JSON frames: read, each checked as an answer to that viewer",
-    ("WS", "/ws/activities/{activity_id}"): "JSON frames: read, each checked as an answer",
 }
 # The keys a notice's system_params may have (system_design chat_messages; ADR 0020).
 _NOTICE_KEYS: dict[str, set[str] | None] = {
@@ -598,7 +596,7 @@ def test_inv29_every_route_with_activity_or_rsvp_data_is_checked() -> None:
     # The lists name only routes that exist, so a renamed route cannot hide behind a stale entry.
     assert (classified | set(_UNPARSED)) - served == set()
     assert _READ.isdisjoint(_WRITTEN) and _READ.isdisjoint(_SKIP) and _WRITTEN.isdisjoint(_SKIP)
-    # /ws/me and /ws/activities send these models: none of them has a level field.
+    # /ws/me sends these models: none of them has a level field.
     from gatherx.realtime import schemas as realtime_schemas
 
     events = [
@@ -860,9 +858,9 @@ def _pushed(
     activity: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> dict[tuple[str, int], list[dict[str, Any]]]:
-    """What each viewer's two sockets (/ws/activities and /ws/me) receive when the worker
-    publishes the activity's realtime events (each once), read up to a marker published after
-    them. Each frame is checked as an answer to that viewer."""
+    """What each viewer's `/ws/me` socket receives when the worker publishes the activity's realtime
+    events (each once), read up to a marker published after them. Each frame is checked as an
+    answer to that viewer."""
     from contextlib import ExitStack
 
     from gatherx.core.redis_client import get_redis
@@ -893,11 +891,6 @@ def _pushed(
     with ExitStack() as stack:
         sockets = {}
         for actor in actors:
-            sockets["activity", actor] = stack.enter_context(
-                world.client.websocket_connect(
-                    f"/ws/activities/{activity['id']}", headers=world.headers(actor)
-                )
-            )
             browser = _browser(world, actor)
             ticket = world.client.post(f"{ROOT}/ws-tickets", headers=browser)
             assert ticket.status_code == 201, ticket.text
@@ -945,15 +938,14 @@ def _pushed(
                 assert not any(level in json.dumps(frame) for level in LEVELS), frame
         # Close /ws/me from this side and let the server finish: TestClient would otherwise cancel
         # the socket's task on the way out, and that cancellation leaks from the hub's teardown.
-        for (kind, _), socket in sockets.items():
-            if kind == "me":
-                socket.close()
+        for socket in sockets.values():
+            socket.close()
         hub = app.state.websocket_hub
         deadline = datetime.now(UTC) + timedelta(seconds=5)
         while hub.peers:
             assert datetime.now(UTC) < deadline, "the /ws/me sockets must close"
             sleep(0.02)
-    inspector.answered |= {("WS", "/ws/activities/{activity_id}"), ("WS", "/ws/me")}
+    inspector.answered.add(("WS", "/ws/me"))
     return frames
 
 
@@ -1125,15 +1117,14 @@ def test_inv29_levels_reach_only_the_member_and_the_host(
     assert set(seen[EVE].last_levels) == {"advanced"}
     assert set(seen[CAI].last_levels) == {"intermediate"}  # changed after accepting in `extra`
     assert seen[None].rsvps == {} and seen[None].last_levels == []
-    # The chat event reaches /ws/me only; the activity socket carries activity events.
+    # /ws/me carries both chat and activity/RSVP events.
     assert any(frame["event_type"] == "chat.message_created" for frame in pushed["me", ADA])
-    for kind in ("activity", "me"):
-        assert any(frame["event_type"] == "rsvp.updated" for frame in pushed[kind, HOST]), kind
-        assert {
-            frame["payload"]["user_id"]
-            for frame in pushed[kind, ADA]
-            if frame["event_type"] == "rsvp.updated"
-        } == {str(world.users[ADA])}, kind
+    assert any(frame["event_type"] == "rsvp.updated" for frame in pushed["me", HOST])
+    assert {
+        frame["payload"]["user_id"]
+        for frame in pushed["me", ADA]
+        if frame["event_type"] == "rsvp.updated"
+    } == {str(world.users[ADA])}
 
     # Notifications start from the outbox too: no stored event or notification names a level.
     owners = [ada["id"], ben["id"], cai["id"], dan["id"], fay["id"]]

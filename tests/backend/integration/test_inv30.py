@@ -28,12 +28,11 @@ from gatherx.core.web_session import (
     CSRF_HEADER,
 )
 from gatherx.main import app
-from gatherx.modules.activities.models import Activity, Category, Venue
+from gatherx.modules.activities.models import Activity
 from gatherx.modules.auth import service as auth
 from gatherx.modules.auth.exceptions import WrongPassword
 from gatherx.modules.auth.models import EmailToken
 from gatherx.modules.auth.schemas import PasswordChange, TokenPair
-from gatherx.modules.regions.models import Region
 from gatherx.modules.users import service as users
 
 pytestmark = [
@@ -309,65 +308,30 @@ def test_inv30_browser_ticket_keeps_origin_and_cookie_checks(account: Account) -
     assert client.get(ME).status_code == 401
 
 
-def _hosted_activity(account: Account) -> UUID:
-    activity_id, venue_id = uuid4(), uuid4()
-    now = datetime.now(UTC)
-    with Session(get_engine()) as session, session.begin():
-        area = session.scalars(select(Region.id).where(Region.code == "my-kl-city-centre")).one()
-        category = session.scalars(
-            select(Category.id).where(Category.code == "social-meetups")
-        ).one()
-        session.add(
-            Venue(
-                id=venue_id,
-                name="Socket venue",
-                address="Socket venue address",
-                area_id=area,
-                created_by=account.user_id,
-                location="SRID=4326;POINT(0 0)",
-            )
-        )
-        session.flush()
-        session.add(
-            Activity(
-                id=activity_id,
-                organiser_id=account.user_id,
-                category_id=category,
-                venue_id=venue_id,
-                title="Socket fixture",
-                description="",
-                min_players=1,
-                max_players=5,
-                waitlist_capacity=2,
-                fee_minor_units=0,
-                status="published",
-                time_range=Range(now + timedelta(hours=1), now + timedelta(hours=2)),
-            )
-        )
-    return activity_id
-
-
 @pytest.mark.parametrize("reason", ["disabled", "logout", "reset", "deleted"])
-def test_inv30_both_live_sockets_close_and_pending_ticket_is_rejected(
+def test_inv30_live_socket_closes_and_pending_ticket_is_rejected(
     account: Account,
     reason: str,
 ) -> None:
     client = account.client
     active = account.ticket()
     pending = account.ticket()
-    legacy = f"/ws/activities/{_hosted_activity(account)}"
-    headers = _headers(account.pair)
-    with (
-        client.websocket_connect(legacy, headers=headers) as old_socket,
-        client.websocket_connect(f"/ws/me?ticket={active}") as new_socket,
-    ):
+    with client.websocket_connect(f"/ws/me?ticket={active}") as socket:
         _revoke(account, reason)
-        for socket in (old_socket, new_socket):
-            with pytest.raises(WebSocketDisconnect) as caught:
-                socket.receive_json()
-            assert caught.value.code == 1008
+        with pytest.raises(WebSocketDisconnect) as caught:
+            socket.receive_json()
+        assert caught.value.code == 1008
     _rejected_socket(client, f"/ws/me?ticket={pending}")
-    _rejected_socket(client, legacy, headers)
+
+
+def test_legacy_activity_websocket_route_is_removed(account: Account) -> None:
+    with (
+        pytest.raises(WebSocketDisconnect),
+        account.client.websocket_connect(
+            f"/ws/activities/{uuid4()}", headers=_headers(account.pair)
+        ),
+    ):
+        pytest.fail("Legacy /ws/activities/{activity_id} route must not exist")
 
 
 def _error(response: Response) -> tuple[int, str]:
