@@ -262,7 +262,8 @@ test("the settings work with the keyboard alone", async ({ page }) => {
   await page.getByRole("button", { name: /简体中文/ }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 2, name: "语言" })).toBeVisible();
-  expect(calls.settings).toEqual([{ theme: "dark" }, { locale: "zh-CN" }]);
+  // The page changes its language first; the save follows.
+  await expect.poll(() => calls.settings).toEqual([{ theme: "dark" }, { locale: "zh-CN" }]);
 
   // Account shows account details and the Edit profile link.
   await page.getByRole("link", { name: "账号" }).focus();

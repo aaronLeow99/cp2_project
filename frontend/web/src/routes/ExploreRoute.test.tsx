@@ -281,7 +281,7 @@ describe("ExploreRoute", () => {
   });
 
   it("does not search while an input method is composing a word", async () => {
-    backend();
+    const calls = backend();
     const { search } = renderPage();
     const field = await screen.findByRole("searchbox", { name: "Search" });
     fireEvent.compositionStart(field);
@@ -291,6 +291,8 @@ describe("ExploreRoute", () => {
     fireEvent.input(field, { target: { value: "羽毛球" }, isComposing: true });
     fireEvent.compositionEnd(field);
     await waitFor(() => expect(search().get("q")).toBe("羽毛球"));
+    // The request follows the address. Left open, it could reach the next test's backend.
+    await waitFor(() => expect(calls.lists.at(-1)?.get("q")).toBe("羽毛球"));
   });
 
   it("explains a term that is too short or too long and does not send it", async () => {
