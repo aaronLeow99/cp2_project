@@ -2,11 +2,12 @@ import Check from "lucide-react-native/icons/check";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import type { LucideIcon } from "lucide-react-native";
 import { createElement, type ReactNode } from "react";
-import { Switch, View } from "react-native";
+import { View } from "react-native";
 
 import { useTheme } from "../l0-foundations";
 import { AppText } from "../l1-controls/AppText";
 import { PressableScale } from "../l1-controls/PressableScale";
+import { SwitchMark } from "../l1-controls/SwitchMark";
 
 type OptionProps = {
   title: string;
@@ -93,7 +94,7 @@ type SwitchProps = FormWords & { on: boolean; busy?: boolean; disabled?: boolean
 
 /** A setting that is on or off. The whole row is the switch; while it saves, presses do nothing. */
 export function SwitchRow({ on, busy = false, disabled = false, onChange, ...words }: SwitchProps) {
-  const { colors, radius } = useTheme();
+  const { radius } = useTheme();
   const style = useRowStyle();
   return (
     <PressableScale
@@ -109,7 +110,7 @@ export function SwitchRow({ on, busy = false, disabled = false, onChange, ...wor
     >
       <Face {...words}>
         <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
-          <Switch value={on} trackColor={{ false: colors.input, true: colors.primary }} thumbColor={colors.surface} />
+          <SwitchMark on={on} />
         </View>
       </Face>
     </PressableScale>
