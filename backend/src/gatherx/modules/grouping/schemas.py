@@ -44,7 +44,21 @@ class TeamList(BaseModel):
         description="For the host: stands for the people with a confirmed seat. Send it back when "
         "confirming. Null whenever `without_team` is."
     )
-    can_edit: bool = Field(description="Whether the caller can suggest and confirm teams now.")
+    can_edit: bool = Field(
+        description="Whether the caller can suggest and confirm teams now. Not while there is a "
+        "result."
+    )
+    # The factories keep these two optional in the generated types, so that clients written before
+    # results still compile. They are always sent.
+    places: list[int] | None = Field(
+        default_factory=lambda: None,
+        description="The result: the place of each team, team 1 first. Teams that drew share a "
+        "place and the next one is skipped, as in 1, 1, 3. Null without a result.",
+    )
+    can_set_result: bool = Field(
+        default_factory=bool,
+        description="Whether the caller can enter, change or clear the result now.",
+    )
 
 
 class SuggestTeams(BaseModel):
@@ -80,3 +94,22 @@ class ConfirmTeams(BaseModel):
         if len(people) != len(set(people)):
             raise ValueError("A person can be in one team only")
         return self
+
+
+class SetResult(BaseModel):
+    """The places of the teams, or null to clear the result."""
+
+    model_config = ConfigDict(extra="forbid")
+    version: Annotated[int, Field(strict=True, ge=1, le=2_147_483_647)] = Field(
+        description="The version of the teams the places are for."
+    )
+    places: (
+        Annotated[
+            list[Annotated[int, Field(strict=True, ge=1, le=MAX_TEAMS)]],
+            Field(min_length=2, max_length=MAX_TEAMS),
+        ]
+        | None
+    ) = Field(
+        description="One for each team, team 1 first; 1 is the best, and teams that drew have the "
+        "same. Only the order counts: 1, 1, 2 is saved as 1, 1, 3."
+    )

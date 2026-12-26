@@ -411,7 +411,9 @@ export interface paths {
         };
         /**
          * Get Teams
-         * @description The confirmed teams, for the host and everyone with a confirmed seat or an open offer.
+         * @description The confirmed teams and their result.
+         *
+         *     For the host and everyone with a confirmed seat or an open offer.
          */
         get: operations["get_teams_api_v1_activities__activity_id__teams_get"];
         /**
@@ -419,6 +421,28 @@ export interface paths {
          * @description Save the host's teams. Members see them from now on, and the chat gets one notice.
          */
         put: operations["confirm_teams_api_v1_activities__activity_id__teams_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activity_id}/teams/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Result
+         * @description Enter, change or clear the result, from the start until 24 hours after the end. Host only.
+         *
+         *     Members see it. Nobody is told.
+         */
+        put: operations["set_result_api_v1_activities__activity_id__teams_result_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2787,6 +2811,22 @@ export interface components {
              */
             client_message_id: string;
         };
+        /**
+         * SetResult
+         * @description The places of the teams, or null to clear the result.
+         */
+        SetResult: {
+            /**
+             * Places
+             * @description One for each team, team 1 first; 1 is the best, and teams that drew have the same. Only the order counts: 1, 1, 2 is saved as 1, 1, 3.
+             */
+            places: number[] | null;
+            /**
+             * Version
+             * @description The version of the teams the places are for.
+             */
+            version: number;
+        };
         /** Settings */
         Settings: {
             /**
@@ -2913,11 +2953,21 @@ export interface components {
         TeamList: {
             /**
              * Can Edit
-             * @description Whether the caller can suggest and confirm teams now.
+             * @description Whether the caller can suggest and confirm teams now. Not while there is a result.
              */
             can_edit: boolean;
+            /**
+             * Can Set Result
+             * @description Whether the caller can enter, change or clear the result now.
+             */
+            can_set_result?: boolean;
             /** Confirmed At */
             confirmed_at: string | null;
+            /**
+             * Places
+             * @description The result: the place of each team, team 1 first. Teams that drew share a place and the next one is skipped, as in 1, 1, 3. Null without a result.
+             */
+            places?: number[] | null;
             /**
              * Roster Token
              * @description For the host: stands for the people with a confirmed seat. Send it back when confirming. Null whenever `without_team` is.
@@ -5828,6 +5878,86 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConfirmTeams"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    set_result_api_v1_activities__activity_id__teams_result_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetResult"];
             };
         };
         responses: {

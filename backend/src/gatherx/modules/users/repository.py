@@ -190,6 +190,17 @@ def get_user(
     return session.get(User, user_id, with_for_update=lock)
 
 
+def hold_active_users(session: Session, user_ids: set[UUID]) -> set[UUID]:
+    """The status is read after waiting for a deletion of the account."""
+    rows = session.execute(
+        select(User.id, User.account_status)
+        .where(User.id.in_(user_ids))
+        .order_by(User.id)
+        .with_for_update(read=True, key_share=True)
+    )
+    return {user_id for user_id, status in rows if status == "active"}
+
+
 def erase_user(session: Session, user: User, now: datetime) -> None:
     """Empty the row and delete the rows only the account itself uses (ADR 0028, decision 5)."""
     if user.username is not None:

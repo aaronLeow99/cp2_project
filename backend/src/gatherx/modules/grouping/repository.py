@@ -2,10 +2,12 @@ from collections.abc import Mapping
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, and_, delete, insert, select
+from sqlalchemy import Select, and_, delete, insert, select, tuple_, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from gatherx.modules.grouping.models import TeamFormation, TeamMember
+from gatherx.ml.ratings import Rating
+from gatherx.modules.grouping.models import SkillRating, TeamFormation, TeamMember
 
 
 def _placed(seats: Select[tuple[UUID, UUID, datetime]]) -> Select[tuple[UUID, int, UUID]]:
@@ -55,8 +57,8 @@ def past_teams(
     return teams
 
 
-def formation(session: Session, activity_id: UUID) -> TeamFormation | None:
-    return session.get(TeamFormation, activity_id)
+def formation(session: Session, activity_id: UUID, *, lock: bool = False) -> TeamFormation | None:
+    return session.get(TeamFormation, activity_id, with_for_update=lock)
 
 
 def store(
@@ -80,3 +82,65 @@ def store(
         ],
     )
     return found.version
+
+
+def clear_result(session: Session, activity_id: UUID) -> None:
+    session.execute(
+        update(TeamFormation).where(TeamFormation.activity_id == activity_id).values(places=None)
+    )
+
+
+def ratings(
+    session: Session, category_id: UUID, user_ids: set[UUID]
+) -> dict[tuple[UUID, str], float]:
+    """How strong these people are in the category, by level, where they have had a result."""
+    rows = session.execute(
+        select(SkillRating.user_id, SkillRating.level, SkillRating.mu).where(
+            SkillRating.category_id == category_id, SkillRating.user_id.in_(user_ids)
+        )
+    )
+    return {(user_id, level): mu for user_id, level, mu in rows}
+
+
+def lock_ratings(
+    session: Session,
+    category_id: UUID,
+    people: Mapping[UUID, tuple[str, Rating]],
+    now: datetime,
+) -> dict[UUID, SkillRating]:
+    """The rating of each person at the level given, held until the transaction ends.
+
+    A person without one gets the start given. The rows are made first and then locked, both in the
+    same order everywhere, so that two results for the same people count one after the other."""
+    if not people:
+        return {}
+    session.execute(
+        pg_insert(SkillRating).on_conflict_do_nothing(),
+        [
+            {
+                "user_id": user_id,
+                "category_id": category_id,
+                "level": level,
+                "mu": start.mu,
+                "sigma": start.sigma,
+                "updated_at": now,
+            }
+            for user_id, (level, start) in sorted(people.items())
+        ],
+    )
+    rows = session.scalars(
+        select(SkillRating)
+        .where(
+            SkillRating.category_id == category_id,
+            tuple_(SkillRating.user_id, SkillRating.level).in_(
+                [(user_id, level) for user_id, (level, _) in people.items()]
+            ),
+        )
+        .order_by(SkillRating.user_id, SkillRating.level)
+        .with_for_update()
+    )
+    return {row.user_id: row for row in rows}
+
+
+def delete_ratings(session: Session, user_id: UUID) -> None:
+    session.execute(delete(SkillRating).where(SkillRating.user_id == user_id))

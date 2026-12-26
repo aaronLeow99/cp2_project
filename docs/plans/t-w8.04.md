@@ -1,6 +1,6 @@
 # T-W8.04: automatic teams
 
-Status: PR 1 done (#123), PR 2 in review. D-22, D-31, D-42; [ADR 0030](../adr/0030-teams-and-hidden-ratings.md).
+Status: PR 1 (#123) and PR 2 (#126) done, PR 3 in review. D-22, D-31, D-42; [ADR 0030](../adr/0030-teams-and-hidden-ratings.md).
 Plan approved by the owner on 2026-12-25. The design is in the ADR and `system_design.md` §6.7, §7.4,
 §9.3 and §13; this file holds the order and the acceptance.
 
@@ -68,5 +68,9 @@ API in `system_design.md` §9.3. Tests: `test_teams.py`, `test_migration_0043.py
   INV-31 (no API answer, event, notification or log has a rating); no-show and excused people left out
   and `unknown` kept (INV-11); an account deleted while a result is applied keeps no rating.
 - 0044 from an empty database and from 0043, and down again.
+
+Built in `modules/grouping` and `ml/ratings.py`; the details that were still open are in the second
+addendum of ADR 0030 and the API in `system_design.md` §9.3. Tests: `test_teams.py` (from "The result"
+on), `test_ratings.py`, `test_migration_0044.py`, `test_account_deletion.py`.
 
 The web page and the App follow in their own tasks.

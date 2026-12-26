@@ -300,6 +300,7 @@ class TeamActivity:
     level: str
     teams_enabled: bool
     status: str
+    starts_at: datetime
     ends_at: datetime
 
 
@@ -317,6 +318,7 @@ def team_activity(session: Session, activity_id: UUID, *, write: bool) -> TeamAc
         activity.level,
         activity.teams_enabled,
         activity.status,
+        activity.starts_at,
         activity.ends_at,
     )
 

@@ -2,11 +2,13 @@ import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from uuid import uuid4
 
 import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
+from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
 from gatherx.core.config import get_settings
@@ -17,7 +19,7 @@ from gatherx.modules.account import service as account_service
 from gatherx.modules.account.router import router as account_router
 from gatherx.modules.activities.router import catalog_router, me_router
 from gatherx.modules.activities.router import router as activities_router
-from gatherx.modules.activities.service import ActivityRsvpHooks
+from gatherx.modules.activities.service import ActivityRsvpHooks, RsvpActivity
 from gatherx.modules.auth.router import router as auth_router
 from gatherx.modules.auth.service import require_access_session
 from gatherx.modules.chat import service as chat_service
@@ -26,6 +28,7 @@ from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.checkin.router import router as attendance_router
 from gatherx.modules.gear import service as gear_service
 from gatherx.modules.gear.router import router as gear_router
+from gatherx.modules.grouping import service as grouping_service
 from gatherx.modules.grouping.router import router as grouping_router
 from gatherx.modules.media.router import router as media_write_router
 from gatherx.modules.notifications.router import router as notifications_router
@@ -78,6 +81,13 @@ def _create_app() -> FastAPI:
     )
 
 
+def _activity_changed(
+    session: Session, previous: RsvpActivity, current: RsvpActivity, now: datetime
+) -> None:
+    attendance_service.schedule_activity(session, previous, current, now)
+    grouping_service.forget_moved_result(session, previous, current)
+
+
 app = _create_app()
 app.state.validate_access_session = require_access_session
 app.state.activity_rsvp_hooks = ActivityRsvpHooks(
@@ -90,7 +100,7 @@ app.state.activity_rsvp_hooks = ActivityRsvpHooks(
     can_cancel_after_start=attendance_service.can_cancel_after_start,
     change=rsvp_service.change_activity,
     withdraw=rsvp_service.withdraw_active,
-    attendance=attendance_service.schedule_activity,
+    attendance=_activity_changed,
     record_chat_cancellation=chat_service.record_cancellation,
     seat_counts=rsvp_service.seat_counts,
     occupied_counts=rsvp_service.occupied_counts,

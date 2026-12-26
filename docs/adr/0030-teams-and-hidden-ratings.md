@@ -1,7 +1,7 @@
 # ADR 0030: Teams with hidden ratings
 
-- Status: Accepted 2026-12-25 (owner). Decisions 1 to 7 are built (T-W8.04 PR 2, migration 0043, see the
-  addendum); results and ratings, decisions 8 to 11, are **Approved, not built**. Follows D-22 and D-42.
+- Status: Accepted 2026-12-25 (owner). Built in the backend: decisions 1 to 7 in T-W8.04 PR 2 (migration
+  0043), decisions 8 to 11 in PR 3 (migration 0044); see the two addenda. Follows D-22 and D-42.
 - Replaces ADR 0026 decision 6 in part, its sentence on INV-09 in decision 9, and its rejected
   alternative "OpenSkill online". Adds an item to the addendum of ADR 0028.
 - Changes: `system_design.md` 3.24 -> 3.25 (§5, §6.7, §7.4, §8, §9, §10, §13, §14.1, §15),
@@ -125,3 +125,23 @@ optimum in all 252 cases that have one; snake reached it in 106.
 6. **After the end** the teams stay readable for members. After a cancellation there are none.
 7. **How often (decision 5).** A host gets at most 30 suggestions in 10 minutes, over all their
    activities; only requests that lead to a search count (owner, 2026-12-26). Confirming has no limit.
+
+## Addendum 2026-12-26: details settled while building PR 3
+
+1. **Places (decision 8).** One for each team, also for a team that everybody has left. Only the order
+   counts; the server saves shared places with the next one skipped (1, 1, 3). A result belongs to one
+   version of the teams, so it cannot end up at teams it was not meant for. While there is one, the teams
+   cannot change; clearing it opens them again until the end.
+2. **Moved to another day.** An activity that has started can still be moved to a later time. Its result is
+   removed with the move, because the activity has not been played.
+3. **Who counts (decision 9).** The people who still have the seat they had when the teams were confirmed,
+   without those marked no-show or excused. When fewer than two teams have people left, nothing changes and
+   the result is finished.
+4. **When (decision 9).** In the job that finalises attendance, as its last step in a transaction of its
+   own. If the worker stops in between, the next attempt of the job does it.
+5. **A deleted or deactivated person (decision 11)** counts with the start of their level when the others'
+   ratings are computed, and gets nothing written. The account rows are held while the ratings are written,
+   so a deletion at the same moment either comes first or waits, and then its cleanup removes the row.
+6. **No notice.** Nobody is told about a result; members see it where they see the teams.
+7. **Database errors** quote the values of a row. The worker logs and stores only the type of an error, so
+   a failure while saving ratings shows none (a test does it).

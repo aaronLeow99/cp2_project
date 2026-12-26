@@ -3827,6 +3827,44 @@
         "title": "SendMessage",
         "type": "object"
       },
+      "SetResult": {
+        "additionalProperties": false,
+        "description": "The places of the teams, or null to clear the result.",
+        "properties": {
+          "places": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 50.0,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxItems": 50,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One for each team, team 1 first; 1 is the best, and teams that drew have the same. Only the order counts: 1, 1, 2 is saved as 1, 1, 3.",
+            "title": "Places"
+          },
+          "version": {
+            "description": "The version of the teams the places are for.",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "places"
+        ],
+        "title": "SetResult",
+        "type": "object"
+      },
       "Settings": {
         "properties": {
           "browse_region_id": {
@@ -4177,8 +4215,13 @@
       "TeamList": {
         "properties": {
           "can_edit": {
-            "description": "Whether the caller can suggest and confirm teams now.",
+            "description": "Whether the caller can suggest and confirm teams now. Not while there is a result.",
             "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_set_result": {
+            "description": "Whether the caller can enter, change or clear the result now.",
+            "title": "Can Set Result",
             "type": "boolean"
           },
           "confirmed_at": {
@@ -4192,6 +4235,21 @@
               }
             ],
             "title": "Confirmed At"
+          },
+          "places": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The result: the place of each team, team 1 first. Teams that drew share a place and the next one is skipped, as in 1, 1, 3. Null without a result.",
+            "title": "Places"
           },
           "roster_token": {
             "anyOf": [
@@ -8731,7 +8789,7 @@
     },
     "/api/v1/activities/{activity_id}/teams": {
       "get": {
-        "description": "The confirmed teams, for the host and everyone with a confirmed seat or an open offer.",
+        "description": "The confirmed teams and their result.\n\nFor the host and everyone with a confirmed seat or an open offer.",
         "operationId": "get_teams_api_v1_activities__activity_id__teams_get",
         "parameters": [
           {
@@ -8920,6 +8978,115 @@
           }
         ],
         "summary": "Confirm Teams",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/v1/activities/{activity_id}/teams/result": {
+      "put": {
+        "description": "Enter, change or clear the result, from the start until 24 hours after the end. Host only.\n\nMembers see it. Nobody is told.",
+        "operationId": "set_result_api_v1_activities__activity_id__teams_result_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "activity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Activity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetResult"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Result",
         "tags": [
           "teams"
         ]

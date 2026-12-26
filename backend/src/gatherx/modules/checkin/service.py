@@ -35,8 +35,13 @@ _VERIFICATION_WINDOW = timedelta(hours=24)
 _LAST_CALL = timedelta(hours=4)
 
 
+def closes_at(ends_at: datetime) -> datetime:
+    """When the attendance of an activity with this end closes (§7.3)."""
+    return ends_at + _VERIFICATION_WINDOW
+
+
 def _deadline(activity: activities.RsvpActivity) -> datetime:
-    return activity.ends_at + _VERIFICATION_WINDOW
+    return closes_at(activity.ends_at)
 
 
 def verified_attended_bookings() -> Select[tuple[UUID]]:
