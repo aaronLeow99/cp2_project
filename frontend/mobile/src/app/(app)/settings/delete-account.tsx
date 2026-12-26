@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { formatTimeRange } from "@gatherx/i18n/time";
 import { router } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
 import CalendarDays from "lucide-react-native/icons/calendar-days";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -46,7 +45,6 @@ function Part({ title, line, items }: { title: string; line?: string; items: str
 export default function DeleteAccountScreen() {
   const { t } = useAppTranslation();
   const locale = useLocale();
-  const headerHeight = useHeaderHeight();
   const remove = useDeleteAccount();
   const [asking, setAsking] = useState(false);
   const { control, getValues, handleSubmit, setError, setFocus, formState } = useForm({ resolver: zodResolver(deleteAccountSchema), defaultValues: { password: "" } });
@@ -72,7 +70,7 @@ export default function DeleteAccountScreen() {
   }, [wrong, setFocus]);
   const failed = remove.isError && !wrong && hosting.length === 0 ? t(errorKey(remove.error, "settings:delete.failed")) : "";
   return (
-    <Screen edges={["left", "right", "bottom"]} scroller={page} headerHeight={headerHeight} onResize={() => Keyboard.isVisible() && showField()}>
+    <Screen edges={["left", "right", "bottom"]} scroller={page} onResize={() => Keyboard.isVisible() && showField()}>
       <AppText variant="muted">{t("settings:delete.intro")}</AppText>
       <Part title={t("settings:delete.goes.title")} items={GOES.map((key) => t(`settings:delete.goes.${key}`))} />
       <Part title={t("settings:delete.stays.title")} line={t("settings:delete.stays.name")} items={STAYS.map((key) => t(`settings:delete.stays.${key}`))} />
