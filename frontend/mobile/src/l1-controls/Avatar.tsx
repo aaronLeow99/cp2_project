@@ -11,7 +11,10 @@ type Props = {
   size?: number;
 };
 
-/** A round picture, or a badge with the initials. Decorative: the control or text beside it carries the name. */
+/**
+ * A round picture, or a badge with the initials. Decorative: the control or text beside it carries the name.
+ * The initials belong to the circle, so they keep its size when the phone's text is larger.
+ */
 export function Avatar({ name, uri, size = 36 }: Props) {
   const { colors, fonts } = useTheme();
   return (
@@ -30,7 +33,7 @@ export function Avatar({ name, uri, size = 36 }: Props) {
         overflow: "hidden",
       }}
     >
-      {uri ? <Image source={{ uri }} style={{ width: size, height: size }} /> : <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: size * 0.38 }}>{initialsOf(name)}</Text>}
+      {uri ? <Image source={{ uri }} style={{ width: size, height: size }} /> : <Text allowFontScaling={false} style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: size * 0.38 }}>{initialsOf(name)}</Text>}
     </View>
   );
 }
