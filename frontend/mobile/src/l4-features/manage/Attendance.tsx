@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, Notice, Sheet, TextField } from "../../l2-compo
 import { errorKey } from "../../lib/errors";
 import { useAppTranslation, useLocale } from "../../lib/i18n";
 import type { Activity } from "../../lib/models";
+import { usePersonName } from "../../lib/person-name";
 import { notify } from "../../lib/toast-store";
 import { useAttendance, useRefreshManaged, verifyAttendance, type AttendanceEntry, type AttendanceUpdate } from "./api";
 import { ListPanel } from "./ListPanel";
@@ -22,6 +23,8 @@ export function Attendance({ activity }: { activity: Activity }) {
   const { t } = useAppTranslation();
   const locale = useLocale();
   const { radius } = useTheme();
+  const person = usePersonName();
+  const nameOf = (row: AttendanceEntry) => person(row.display_name, row.is_deleted);
   const attendance = useAttendance(activity.id);
   const refresh = useRefreshManaged(activity.id);
   const [correction, setCorrection] = useState<{ row: AttendanceEntry; label: Outcome; open: boolean }>();
@@ -66,7 +69,7 @@ export function Attendance({ activity }: { activity: Activity }) {
           {rows.map((row) => (
             <ListPanel.Row key={row.rsvp_id}>
               <View style={{ flexGrow: 1, flexBasis: 120 }}>
-                <AppText>{row.display_name}</AppText>
+                <AppText>{nameOf(row)}</AppText>
                 <AppText variant="muted">{t(row.source === "checkin" ? "activity:manage.checkedIn" : `activity:manage.attendance.${row.label}`)}</AppText>
               </View>
               {page.verification_open && row.source !== "checkin" && (
@@ -76,7 +79,7 @@ export function Attendance({ activity }: { activity: Activity }) {
                       key={label}
                       variant="outline"
                       label={t(`activity:manage.attendance.${label}`)}
-                      accessibilityLabel={t(label === "attended" ? "activity:manage.presentName" : "activity:manage.absentName", { name: row.display_name })}
+                      accessibilityLabel={t(label === "attended" ? "activity:manage.presentName" : "activity:manage.absentName", { name: nameOf(row) })}
                       selected={row.label === label}
                       disabled={save.isPending || row.label === label}
                       onPress={() => choose(row, label)}
@@ -103,7 +106,7 @@ export function Attendance({ activity }: { activity: Activity }) {
       {correction && (
         <Sheet
           visible={correction.open}
-          title={t("activity:manage.correct", { name: correction.row.display_name })}
+          title={t("activity:manage.correct", { name: nameOf(correction.row) })}
           onClose={() => {
             if (save.isPending) return;
             closeCorrection();

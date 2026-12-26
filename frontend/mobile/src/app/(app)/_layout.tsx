@@ -83,6 +83,7 @@ export default function SignedInLayout() {
               ))}
               <Stack.Screen name="settings/account-information" options={{ title: t("settings:account.info") }} />
               <Stack.Screen name="settings/change-password" options={{ title: t("app:account.password") }} />
+              <Stack.Screen name="settings/delete-account" options={{ title: t("settings:delete.title") }} />
               <Stack.Screen name="profile/index" options={{ title: t("nav:profile") }} />
               <Stack.Screen name="profile/edit" options={{ title: t("profile:edit.title") }} />
               <Stack.Screen name="u/[username]" options={{ title: t("nav:profile") }} />

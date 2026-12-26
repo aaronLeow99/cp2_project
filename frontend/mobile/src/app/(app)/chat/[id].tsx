@@ -33,6 +33,7 @@ import { useRsvpAction } from "../../../l4-features/rsvp/use-rsvp-action";
 import { AppError, errorKey, type TranslationKey } from "../../../lib/errors";
 import { useAppTranslation, useLocale } from "../../../lib/i18n";
 import type { Activity } from "../../../lib/models";
+import { usePersonName } from "../../../lib/person-name";
 import { notify } from "../../../lib/toast-store";
 import { useAppActive } from "../../../lib/use-app-active";
 import { useNow } from "../../../lib/use-now";
@@ -101,6 +102,7 @@ function PlanLine({ activity }: { activity: Activity }) {
 
 function Room({ id }: { id: string }) {
   const { t } = useAppTranslation();
+  const person = usePersonName();
   const { colors, space } = useTheme();
   const insets = useSafeAreaInsets();
   const now = new Date(useNow(60_000));
@@ -154,7 +156,7 @@ function Room({ id }: { id: string }) {
   const members = data
     ? [
         t("chat:room.members", { count: data.confirmed_count }),
-        viewerOf(data).role.kind === "host" ? t("chat:room.youHost") : data.organiser_name ? t("chat:room.hostedBy", { name: data.organiser_name }) : null,
+        viewerOf(data).role.kind === "host" ? t("chat:room.youHost") : data.organiser_name ? t("chat:room.hostedBy", { name: person(data.organiser_name, data.organiser_deleted) }) : null,
       ]
         .filter(Boolean)
         .join(" · ")

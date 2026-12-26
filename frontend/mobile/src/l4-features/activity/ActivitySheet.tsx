@@ -24,6 +24,7 @@ import { timeSpan, type RsvpLevel } from "../../lib/activity-facts";
 import { errorKey } from "../../lib/errors";
 import { useAppTranslation, useLocale } from "../../lib/i18n";
 import type { Activity } from "../../lib/models";
+import { usePersonName } from "../../lib/person-name";
 import { useNow } from "../../lib/use-now";
 import { viewerOf } from "../../lib/viewer";
 import { apiUrl } from "../auth/session";
@@ -166,6 +167,7 @@ type SummaryProps = {
 
 function Summary({ activity, fresh, now, from, onClose }: SummaryProps) {
   const { t } = useAppTranslation();
+  const person = usePersonName();
   const locale = useLocale();
   const { space } = useTheme();
   const categoryName = useCategoryName()(useCategory(activity));
@@ -188,7 +190,7 @@ function Summary({ activity, fresh, now, from, onClose }: SummaryProps) {
         {area !== undefined && <Fact icon={MapPin}>{area}</Fact>}
         <Fact icon={Wallet}>{price ? t("activity:bar.perPerson", { price }) : t("activity:bar.free")}</Fact>
         <Fact icon={UsersRound}>{fresh ? seats : null}</Fact>
-        <Fact icon={CircleUserRound}>{activity.organiser_hidden ? t("activity:host.hidden") : t("activity:host.by", { name: activity.organiser_name })}</Fact>
+        <Fact icon={CircleUserRound}>{activity.organiser_hidden ? t("activity:host.hidden") : t("activity:host.by", { name: person(activity.organiser_name, activity.organiser_deleted) })}</Fact>
       </View>
       {activity.description.trim() !== "" && <AppText numberOfLines={4}>{activity.description.trim()}</AppText>}
       <Row>

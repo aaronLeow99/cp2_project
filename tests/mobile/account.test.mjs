@@ -1,9 +1,10 @@
-// Settings, Account (A1.10): the username and password requests, what each refusal says, and the forms' rules.
+// Settings, Account (A1.10, A1.15): the username, password and deletion requests, what each refusal says, and the forms' rules.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { createAccountApi } from "../../frontend/mobile/src/l4-features/settings/account-api.ts";
+import { createAccountApi, HostingNotEnded, refusedDeletion } from "../../frontend/mobile/src/l4-features/settings/account-api.ts";
+import { NetworkError } from "../../frontend/mobile/src/lib/errors.ts";
 import { nextUsernameChange, passwordChangeSchema, sameUsername, usernameSchema } from "../../frontend/mobile/src/l4-features/settings/account-schema.ts";
 
 /** Answers the next request with `status` and `body`, and gives back what was sent. */
@@ -19,7 +20,7 @@ async function answering(status, body, work) {
   };
   try {
     // The client keeps the fetch it is created with.
-    await work(createAccountApi("http://api.test", async (send) => send("access-token")));
+    await work(createAccountApi("http://api.test", async (send) => send("access-token"), async (send) => send("deletion-token")));
     return sent;
   } finally {
     globalThis.fetch = original;
@@ -65,6 +66,39 @@ test("each refused password change says why", async () => {
 
 test("too many attempts is said even when the answer is not from the API", async () => {
   await answering(429, "Too Many Requests", (api) => assert.rejects(api.changePassword(passwords), { key: "app:account.passwordTooMany" }));
+});
+
+test("the account is deleted with the password and nothing else", async () => {
+  const sent = await answering(204, undefined, (api) => api.deleteAccount("the old password"));
+  assert.deepEqual(sent, { method: "DELETE", path: "/api/v1/users/me", authorization: "Bearer deletion-token", body: { password: "the old password" } });
+});
+
+test("each refused deletion says why, and whether the account is surely still there", async () => {
+  for (const [status, code, key, sure] of [
+    [422, "WRONG_PASSWORD", "settings:password.wrong", true],
+    [429, "RATE_LIMITED", "settings:password.tooMany", true],
+    [422, "VALIDATION_FAILED", "settings:delete.failed", false],
+    [503, "UNAVAILABLE", "settings:delete.failed", false],
+  ]) {
+    await answering(status, refusal(code), (api) =>
+      assert.rejects(api.deleteAccount("x"), (cause) => {
+        assert.deepEqual([cause.key, refusedDeletion(cause)], [key, sure]);
+        return true;
+      }),
+    );
+  }
+  assert.equal(refusedDeletion(new NetworkError()), false);
+});
+
+test("a host is told which activities have not ended", async () => {
+  const activities = [{ id: "a1", public_slug: "Futsal0001", title: "Friday futsal", starts_at: "2099-12-19T12:00:00Z", ends_at: "2099-12-19T14:00:00Z" }];
+  await answering(409, { ...refusal("HOSTING_NOT_ENDED"), activities }, (api) =>
+    assert.rejects(api.deleteAccount("x"), (cause) => {
+      assert.ok(cause instanceof HostingNotEnded && refusedDeletion(cause));
+      assert.deepEqual([cause.key, cause.activities], ["settings:delete.hosting.title", activities]);
+      return true;
+    }),
+  );
 });
 
 test("a username is stored in small letters, and the same name is no change", () => {

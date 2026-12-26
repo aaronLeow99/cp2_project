@@ -11,12 +11,14 @@ type Props = {
   stay: string;
   onStay: () => void;
   onConfirm: () => void;
+  /** The action is on its way: the sheet stays, and neither button does anything. */
+  pending?: boolean;
 };
 
 /** Asks before something that cannot be undone (ui-spec 6.1): the way back is always there too. */
-export function ConfirmSheet({ visible, title, body, action, stay, onStay, onConfirm }: Props) {
+export function ConfirmSheet({ visible, title, body, action, stay, onStay, onConfirm, pending = false }: Props) {
   return (
-    <Sheet visible={visible} title={title} onClose={onStay} closeLabel={stay} footer={<Button variant="danger" label={action} onPress={onConfirm} />}>
+    <Sheet visible={visible} title={title} onClose={() => !pending && onStay()} closeLabel={stay} footer={<Button variant="danger" label={action} pending={pending} onPress={onConfirm} />}>
       <AppText style={{ marginBottom: 4 }}>{body}</AppText>
     </Sheet>
   );

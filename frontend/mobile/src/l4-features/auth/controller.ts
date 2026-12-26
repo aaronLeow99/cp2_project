@@ -136,8 +136,28 @@ export function createMobileSession(storage: SessionStorage, transport: SessionT
     return withSession(({ accessToken }) => send(accessToken));
   }
 
-  /** Changes with every sign-in, sign-out and lost login. */
+  /**
+   * Sends the request that deletes the account. With it the server ends every login of the account and closes
+   * the live connection, perhaps before its answer is here: then the login is already gone, and the answer
+   * counts all the same. After a success the phone keeps no tokens and no push registration.
+   */
+  async function deleteAccount<T extends { response: Response }>(send: (token: string) => Promise<T>): Promise<T> {
+    const version = sessionVersion;
+    let answer: T | undefined;
+    const result = await withAccessToken(async (token) => (answer = await send(token))).catch((cause: unknown) => {
+      if (answer?.response.ok) return answer;
+      throw cause;
+    });
+    if (result.response.ok && sessionVersion === version) {
+      sessionVersion++;
+      // Tokens that could not be removed open nothing any more.
+      await serialize(storage.clear).catch(() => undefined);
+    }
+    return result;
+  }
+
+  /** Changes with every sign-in, sign-out, lost login and deleted account. */
   const version = () => sessionVersion;
 
-  return { restore, signIn, signOut, withSession, withAccessToken, version, end };
+  return { restore, signIn, signOut, withSession, withAccessToken, deleteAccount, version, end };
 }
