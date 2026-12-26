@@ -13,6 +13,7 @@ from gatherx.modules.auth import service as auth_service
 from gatherx.modules.chat import service as chat_service
 from gatherx.modules.checkin import service as attendance_service
 from gatherx.modules.gear import service as gear_service
+from gatherx.modules.grouping import service as grouping_service
 from gatherx.modules.media import service as media_service
 from gatherx.modules.notifications import service as notifications_service
 from gatherx.modules.rsvp import service as rsvp_service
@@ -79,6 +80,8 @@ def _scheduled_attendance_job(claim: Claim) -> None:
                 claim.correlation_id,
                 schedule_version=schedule_version,
             )
+            # Also on a later attempt, when the first one stopped in between (INV-09).
+            grouping_service.apply_result(session, activity_id)
         return
     with Session(get_engine()) as session:
         host = attendance_service.host_to_remind(

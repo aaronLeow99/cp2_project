@@ -24,6 +24,7 @@ from gatherx.modules.auth import service as auth
 from gatherx.modules.auth.exceptions import WrongPassword
 from gatherx.modules.chat import service as chat
 from gatherx.modules.gear import service as gear
+from gatherx.modules.grouping import service as grouping
 from gatherx.modules.media import service as media
 from gatherx.modules.notifications import service as notifications
 from gatherx.modules.recommend import service as recommend
@@ -145,6 +146,7 @@ def _forget_personal_rows(session: Session, user_id: UUID, _request_id: str) -> 
         notifications.forget_user(session, user_id)
         users.forget_devices(session, user_id, notifications.push_devices())
         gear.forget_user(session, user_id)
+        grouping.forget_ratings(session, user_id)
         chat.forget_state(session, user_id)
         rsvp.forget_requests(session, user_id)
         activities.forget_invite_uses(session, user_id)

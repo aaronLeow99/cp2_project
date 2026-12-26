@@ -1104,6 +1104,7 @@ GONE = {
     "recommendation_requests.user_id",
     "refresh_tokens.user_id",
     "rsvp_request_receipts.user_id",
+    "skill_ratings.user_id",
     "user_category_prefs.user_id",
     "user_interests.user_id",
     "user_settings.user_id",
@@ -1233,6 +1234,8 @@ def _full_life(scene: Scene, media_root: Path) -> tuple[UUID, list[Path]]:
         "INSERT INTO chat_user_state (activity_id, user_id) VALUES (:hosted, :user)",
         "INSERT INTO team_formations VALUES (:hosted, 2, 1, now())",
         "INSERT INTO team_members VALUES (:hosted, :user, 1)",
+        "INSERT INTO skill_ratings SELECT :user, id, 'beginner', 22.5, 7.5, now() FROM categories"
+        " WHERE code = 'sports'",
         "INSERT INTO attendance_events (id, rsvp_id, event_type, actor_id, recorded_at)"
         " VALUES (gen_random_uuid(), :seat, 'verified_present', :user, now())",
         "INSERT INTO attendance_labels (id, rsvp_id, label, label_version, source, verified_by,"

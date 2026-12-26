@@ -356,6 +356,11 @@ def hold_active_account(session: Session, user_id: UUID) -> bool:
     return user is not None and user.account_status == "active"
 
 
+def hold_active_accounts(session: Session, user_ids: set[UUID]) -> set[UUID]:
+    """The active accounts among these, held like `hold_active_account`, in id order (L1)."""
+    return repository.hold_active_users(session, user_ids)
+
+
 def _active_user(
     session: Session, user_id: UUID, *, lock: bool = False, hold: bool = False
 ) -> User:

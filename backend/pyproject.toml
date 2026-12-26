@@ -9,6 +9,7 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
     "alembic>=1.17,<2",
     "fastapi>=0.128,<1",
+    "openskill==6.2.0",
     "psycopg[binary]>=3.3,<4",
     "pwdlib[argon2]>=0.3,<1",
     "PyJWT>=2.12,<3",
@@ -101,7 +102,7 @@ layers = [
     # prediction reads users, activities, rsvp and checkin; nothing imports it (ADR 0029).
     # account deletes one account through the services of every module below (ADR 0028).
     "account | prediction | profiles",
-    # grouping reads users, activities and rsvp, and checkin once results count (ADR 0030).
+    # grouping reads users, activities, rsvp and checkin; account clears its ratings (ADR 0030).
     "grouping",
     # recommend reads users, activities, rsvp and regions; nothing imports it (ADR 0014).
     "chat | checkin | gear | notifications | recommend | share",

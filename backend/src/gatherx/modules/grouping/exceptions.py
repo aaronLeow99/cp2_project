@@ -4,7 +4,7 @@ from gatherx.core.errors import ApiError
 class TeamsLocked(ApiError):
     status = 409
     code = "TEAMS_LOCKED"
-    message = "Teams are turned off, or the activity is not published or has ended"
+    message = "Teams are turned off or have a result, or the activity is not published or has ended"
 
 
 class TeamsOutOfDate(ApiError):
@@ -17,6 +17,18 @@ class TeamsTooFewPeople(ApiError):
     status = 409
     code = "TEAMS_TOO_FEW_PEOPLE"
     message = "Teams need at least four confirmed people and two for each team"
+
+
+class TeamsResultClosed(ApiError):
+    status = 409
+    code = "TEAMS_RESULT_CLOSED"
+    message = "A result needs confirmed teams, from the start until 24 hours after the end"
+
+
+class InvalidPlaces(ApiError):
+    status = 422
+    code = "VALIDATION_FAILED"
+    message = "Send one place for each team"
 
 
 class SuggestionsRateLimited(ApiError):

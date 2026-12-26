@@ -10,7 +10,13 @@ from gatherx.core.errors import ErrorEnvelope
 from gatherx.core.redis_client import get_redis
 from gatherx.core.security import require_user_id
 from gatherx.modules.grouping import service
-from gatherx.modules.grouping.schemas import ConfirmTeams, SuggestTeams, TeamList, TeamSuggestion
+from gatherx.modules.grouping.schemas import (
+    ConfirmTeams,
+    SetResult,
+    SuggestTeams,
+    TeamList,
+    TeamSuggestion,
+)
 
 router = APIRouter(
     prefix="/api/v1/activities/{activity_id}/teams",
@@ -27,7 +33,9 @@ _conflict: dict[int | str, dict[str, object]] = {409: {"model": ErrorEnvelope}}
 def get_teams(
     activity_id: UUID, session: SessionDep, user_id: UserId, response: Response
 ) -> TeamList:
-    """The confirmed teams, for the host and everyone with a confirmed seat or an open offer."""
+    """The confirmed teams and their result.
+
+    For the host and everyone with a confirmed seat or an open offer."""
     response.headers["Cache-Control"] = "no-store"
     return service.read(session, activity_id, user_id)
 
@@ -58,3 +66,14 @@ def confirm_teams(
     """Save the host's teams. Members see them from now on, and the chat gets one notice."""
     response.headers["Cache-Control"] = "no-store"
     return service.confirm(session, activity_id, user_id, data, request.state.request_id)
+
+
+@router.put("/result", responses=_conflict)
+def set_result(
+    activity_id: UUID, data: SetResult, session: SessionDep, user_id: UserId, response: Response
+) -> TeamList:
+    """Enter, change or clear the result, from the start until 24 hours after the end. Host only.
+
+    Members see it. Nobody is told."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.set_result(session, activity_id, user_id, data)
