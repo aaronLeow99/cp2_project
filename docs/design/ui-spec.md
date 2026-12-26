@@ -503,7 +503,7 @@ Build only what a screen needs. `Slider`, `Box`, `Stack` and `Inline` are not ne
 | Link | Underlined in running text. Navigation uses a link, actions use a button. |
 | Input, TextArea | Visible label, not only a placeholder. Help text below, error replaces help text and is linked with `aria-describedby`. |
 | Checkbox, Radio | `border-control` outline, `primary` fill, check mark. Whole row is clickable. |
-| Switch | Applies at once. If saving fails, it returns to the old value and shows an error beside it. Not used inside forms with a Save button. |
+| Switch | Applies at once. If saving fails, it returns to the old value and shows an error beside it. In a form with a Save or Publish button it is one of the fields and is saved with them: the waitlist, "I'm joining" and Teams on Create and in the edit form. |
 | Avatar | Image or initials. Sizes 24, 32, 40, 80. Decorative when the name is next to it. |
 | Badge | Short neutral label: Free, Host, unread count (a number in `on-primary` on `primary`; in a muted chat an outlined number in `muted`, or in `ink` on the selected row). Not an achievement. The level uses LevelBadge (7.2). |
 | Skeleton | Matches the final layout so nothing shifts. |
@@ -674,7 +674,7 @@ stateDiagram-v2
 | Waitlisted | no: a waitlisted person has no member access | no |
 | Everyone else | no; after a cancellation, the people whose seat or open offer it withdrew can still read the chat | no |
 
-- The rule for member details is INV-20. What is built is narrower: the list of people is served to the host only, on the Manage page. No screen or endpoint gives it to confirmed or offered people yet.
+- The rule for member details is INV-20. What is built is narrower: the list of people is served to the host only, on the Manage page. Confirmed and offered people see names only in the teams the host has confirmed, without levels (T-W8.04, ADR 0030; built on the web, Android **Approved, not built**).
 - The calendar is not member access. It lists hosted, confirmed, offered and waitlisted activities, each with its status in words, and the `.ics` download works for the same people. Neither ever contains the address.
 - Joining is never optimistic: nothing in this table opens before the server confirms the place. Seats and the viewer's place are never taken from list data or a cache as the result of an action; they wait for the server.
 - The diagram is for display. The server decides every transition. After any conflict, refetch and show the new state with a sentence such as "The last spot was taken. You can join the waitlist."
@@ -844,13 +844,13 @@ Budget: static entry JS, gzip: reminder at 225 kB, hard limit 250 kB. Charts, ca
 
 ### 9.9 System suggestions (AI 交互)
 
-GatherX has no chat assistant and generates no text. These rules cover recommendations and the planned team formation.
+GatherX has no chat assistant and generates no text. These rules cover recommendations and team formation (T-W8.04; built on the web, Android **Approved, not built**).
 
 | Term | Rule | Level |
 |---|---|---|
-| Human in the loop (人在回路) | Suggested teams apply only after the host confirms. | WHEN T-W8.04 |
-| Diff review (差异审阅) | After "Shuffle again", show who moved. | WHEN T-W8.04 |
-| Autonomy (自主性调节) | The host can move people by hand, and the system does not override it. | WHEN T-W8.04 |
+| Human in the loop (人在回路) | Suggested teams apply only after the host confirms. | MUST |
+| Diff review (差异审阅) | After "Shuffle again", show who moved, with one button that brings the previous teams back. A new suggestion keeps the team numbers that most people already had, because its own order is random. | MUST |
+| Autonomy (自主性调节) | The host can move people by hand, and the system does not override it. When somebody joins or leaves meanwhile, the host's teams stay as they are, and the host looks at the change before confirming. | MUST |
 | Trust calibration (信任校准) | Say why an activity is suggested only when the reason is true and comes from the API. Never show a no-show probability or risk (INV-13). | MUST |
 | Shortfall warning (人数不足提示) | Built on the web (T-W8.02), on the manage page and the host's own view of the activity page. Only the host sees it, for the whole activity, in words only, never as a percentage and never who (INV-13). It shows from 24 hours before the start until the start, when the chance that fewer than the minimum come is over 25%, there are at least five confirmed participants besides the host and at least as many bookings as the minimum; ADR 0029 has the full rule. With no warning, or no answer, the page says nothing: that does not mean that enough people will come. | MUST |
 | Ghost text (幽灵文本) | Not used. | NO |
