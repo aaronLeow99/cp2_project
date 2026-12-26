@@ -1,7 +1,11 @@
 # GatherX System Design
 
 - Location in repo: `docs/architecture/system_design.md`
-- Version: 3.25 (owner decision 2026-12-25, ADR 0030, approved before it is built: teams with
+- Version: 3.26 (2026-12-26, T-W8.04 PR 2, ADR 0030 addendum, migration 0043: teams from the levels
+  are built, with the `grouping` module, three team endpoints, their error codes, a
+  roster token, a limit on suggestions and the `teams_confirmed` chat notice. Results and ratings are
+  still approved, not built).
+  Previous: 3.25 (owner decision 2026-12-25, ADR 0030, approved before it is built: teams with
   match results and hidden OpenSkill ratings, INV-09 back, INV-31 new, §6.7 and the team endpoints
   rewritten).
   Previous: 3.24 (owner approval 2026-12-25, ADR 0028 addendum, migration 0042: the backend of
@@ -238,7 +242,7 @@ Simple modules omit unused files.
 | media | uploads, image processing, storage paths |
 | recommend | candidates, ranking, requests, impressions |
 | prediction | features, predictions, model versions, risk and intervention |
-| grouping | confirmed teams, match results, hidden ratings (T-W8.04, ADR 0030, **Approved, not built**) |
+| grouping | suggested and confirmed teams (T-W8.04, ADR 0030); match results and hidden ratings (**Approved, not built**) |
 | experiment | experiments, configs, assignments, freezing |
 | analytics | read-only projections, profile statistics, research exports |
 | account | deleting an account: the request and the cleanup, through the services of the modules that own the data (ADR 0028) |
@@ -260,9 +264,10 @@ share      -> activities, users, rsvp (read-only)
 media      -> users
 recommend  -> users, activities, rsvp, regions, experiment (never observes RSVP writes; ADR 0014)
 prediction -> rsvp, checkin (labels), experiment
-grouping   -> users, activities, rsvp, checkin (labels) (**Approved, not built**, ADR 0030)
+grouping   -> users, activities, rsvp (ADR 0030); checkin (labels) once results are built
 account    -> every module that keeps a person's data (users, auth, activities, rsvp, chat, gear,
-              media, notifications, recommend, share, and grouping once built); no module imports it
+              media, notifications, recommend, share, and grouping once it keeps ratings); no module
+              imports it
 analytics  -> read-only views across modules
 cli        -> the services it calls (users, activities, checkin, experiment, analytics)
 ```
@@ -301,16 +306,17 @@ that has not ended needs them (ADR 0028).
 | Time change | Every active RSVP user | The host |
 | Capacity increase | Waitlisted users who may be promoted | The host; each user promoted, as above |
 | Publish, host cancel | No user advisory lock | The host |
-| Confirm teams, enter or clear a result (**Approved, not built**) | No user advisory lock | The host |
-
-Applying a result to the ratings (ADR 0030, **Approved, not built**) locks no activity. It locks the
-activity's `team_formations` row, then holds the accounts in ascending id order, skipping those that
-are not active, and then locks their `skill_ratings` rows in the same order.
+| Read or suggest teams | No user advisory lock; `FOR SHARE` on the activity | None |
+| Confirm teams; enter or clear a result (**Approved, not built**) | No user advisory lock | The host |
 | Attendance writes, reminder lookup | No user advisory lock | None beyond the foreign keys |
 | Any notification written with one of these | None added | Its recipient; an account that is not active gets no notification |
 | Chat message or system notice | No user advisory lock; `FOR UPDATE`, the clock read after it (ADR 0020 amendment) | None beyond the foreign keys |
 | Delete an account | No activity lock, no user advisory lock | `FOR UPDATE` on that account, then its username key |
 | Cleanup of a deleted account | One activity per transaction; a place is given up as for a leave | Each user promoted |
+
+Applying a result to the ratings (ADR 0030, **Approved, not built**) locks no activity. It locks the
+activity's `team_formations` row, then holds the accounts in ascending id order, skipping those that
+are not active, and then locks their `skill_ratings` rows in the same order.
 
 For a `40P01` deadlock, RSVP join, accept, cancel and expiry plus activity update
 and transition retry once after rollback. Attendance listing uses a plain read.
@@ -325,6 +331,7 @@ A module writes its own tables. Cross-module writes go through the owning servic
 | auth | email_tokens, refresh_tokens |
 | checkin | attendance_events, attendance_labels |
 | gear | gear_items, gear_checks, gear_claims |
+| grouping | team_formations, team_members |
 | notifications | notifications |
 | outbox | outbox_events, scheduled_tasks |
 | recommend | recommendation_requests, recommendation_candidates, recommendation_impressions |
@@ -492,10 +499,11 @@ attendance_labels  id, rsvp_id, label (attended|no_show|unknown|excused|not_appl
 chat_messages      id, activity_id, user_id NULL (NULL for system messages),
                    kind (text|system|poll) DEFAULT 'text', client_message_id uuid NULL,
                    body (<= 1000 chars, plain text; for a poll the question, <= 200), system_code NULL
-                   (cancelled|time_changed|venue_changed|gear_renamed|level_changed|teams_ready;
+                   (cancelled|time_changed|venue_changed|gear_renamed|level_changed|teams_confirmed;
                    no joined or left), system_params jsonb NULL (cancelled: none, the reason lives
                    on the activity; time_changed: starts_at, ends_at; gear_renamed: from, to;
-                   level_changed: level, the activity's new level: unread, no push, no email),
+                   level_changed: level, the activity's new level: unread, no push, no email;
+                   teams_confirmed: none, also unread, no push, no email),
                    created_at (when it is written to the chat, read after the chat lock, also for
                    a notice the worker posts late: ADR 0020 amendment 2026-12-23),
                    deleted_at NULL     -- responses add sender_name and sender_is_organiser, read from
@@ -602,7 +610,7 @@ risk_interventions id, activity_id, experiment_assignment_id, config_version, as
 risk_intervention_predictions  risk_intervention_id, prediction_id   PK(both)
 ```
 
-### 6.7 Grouping (T-W8.04, ADR 0030, **Approved, not built**)
+### 6.7 Grouping (T-W8.04, ADR 0030; migration 0044 is **Approved, not built**)
 
 ```
 activities.teams_enabled   boolean, default false                                  (migration 0043)
@@ -614,8 +622,9 @@ skill_ratings      user_id, category_id, level, mu, sigma, updated_at
 ```
 
 Only confirmed teams are stored, at most one set for each activity; a suggestion is not. The API shows
-the people in `team_members` who still have a confirmed seat. Past teammates are read from the teams of
-completed activities in the same category. A `skill_ratings` row exists only after a first result, and
+the people in `team_members` who still have the confirmed seat they had then: whoever leaves and comes
+back has no team until the host confirms again. Past teammates are read by the same rule from the teams
+of completed activities in the same category. A `skill_ratings` row exists only after a first result, and
 no API returns it (INV-31).
 
 ### 6.8 Experiments (P0)
@@ -811,7 +820,7 @@ activity's end the host gets an in-app notification to verify before the 24 h de
 (`verify_last_call`). Same in both arms (§12.7); rescheduled with `schedule_version` and
 cancelled with the activity, like `label_finalise`.
 
-### 7.4 Teams (T-W8.04, ADR 0030, **Approved, not built**)
+### 7.4 Teams (T-W8.04, ADR 0030; results and ratings are **Approved, not built**)
 
 ```
 no teams -> confirmed          (the host sends every confirmed person exactly once)
@@ -819,6 +828,10 @@ confirmed -> confirmed         (again, until the activity ends or a result is en
 confirmed -> with a result     (from the start until 24 h after the end; may change or be cleared)
 with a result -> rated         (once, after attendance is finalised, §7.3)
 ```
+
+Turning teams off hides confirmed teams, and turning them on again shows them again. After the start
+the switch is fixed. An edit that makes teams impossible (fewer than 4 players, or a draft moved to a
+category without levels) turns them off, unless the same request asks for them: that is refused.
 
 ### 7.5 Task processing (scheduled_tasks, outbox_events)
 
@@ -852,7 +865,7 @@ Each invariant has a test named `test_invXX_*`.
 | INV-11 | `attendance_labels` is authoritative; `unknown` is never a negative training example |
 | INV-12 | A frozen experiment config is immutable; each unit has exactly one stable assignment per experiment |
 | INV-13 | No UI or API shows an individual's attendance probability or risk. The host sees only an activity-level shortfall warning, in words and never as a percentage, and not when so few people have joined that it would point to one person (at least five participants besides the host, ADR 0029; built in #108 and #117). In a pilot control arm no risk information is shown |
-| INV-14 | Every grouping output assigns each participant exactly once and matches the team size vector. Teams the host confirms have each confirmed person exactly once and no empty team; their sizes may differ (ADR 0030, **Approved, not built**) |
+| INV-14 | Every grouping output assigns each participant exactly once and matches the team size vector. Teams the host confirms have each confirmed person exactly once and no empty team; their sizes may differ (ADR 0030) |
 | INV-15 | All timestamps are UTC `timestamptz`; ranges are half-open `[start, end)` |
 | INV-16 | Logs, Sentry and exports never contain tokens, passwords or precise coordinates |
 | INV-17 | Losing Redis loses no business data |
@@ -903,6 +916,7 @@ Codes: `AUTH_REQUIRED`, `PERMISSION_DENIED`, `VALIDATION_FAILED`, `RATE_LIMITED`
 `HOST_CANNOT_LEAVE`, `RSVP_BLOCKED_BY_ORGANISER`, `INVITE_INVALID`, `INVITE_EXPIRED`,
 `CHAT_NOT_ALLOWED`, `CHAT_READ_ONLY`, `MEDIA_INVALID`, `MEDIA_TOO_LARGE`, `POLL_CLOSED`,
 `POLL_LIMIT_REACHED`, `GEAR_ALREADY_CLAIMED`, `LEVEL_REQUIRED`, `LEVEL_NOT_ASKED`,
+`TEAMS_LOCKED`, `TEAMS_OUT_OF_DATE`, `TEAMS_TOO_FEW_PEOPLE` (all 409, §9.3),
 `IDEMPOTENCY_CONFLICT` (a join key reused with another level), `WRONG_PASSWORD` (the current
 password does not match), `HOSTING_NOT_ENDED` (409 on `DELETE /users/me`; the body also has
 `activities`, the ones to cancel or wait for).
@@ -960,10 +974,10 @@ GET    /share/activity/{slug}           (public HTML with Open Graph and browser
 GET    /api/v1/share/activity/{slug}    (public activity preview)
 POST   /api/v1/share/activity/{slug}/click  (public daily aggregate)
 GET    /share/profile/{username}        (public, W6)
-POST   /activities/{id}/teams/suggestion                  (host; not stored; T-W8.04, not built)
-GET    /activities/{id}/teams           (members and host; the host also gets the number of people
-                                        without a team; T-W8.04, not built)
-PUT    /activities/{id}/teams           PUT   /activities/{id}/teams/result   (host; T-W8.04, not built)
+POST   /activities/{id}/teams/suggestion                  (host; not stored)
+GET    /activities/{id}/teams           (members and host; the host also gets who has no team yet)
+PUT    /activities/{id}/teams           (host; confirms the whole assignment)
+PUT    /activities/{id}/teams/result    (host; T-W8.04, not built)
 GET    /activities/{id}/risk            (host; activity-level shortfall warning only, INV-13; T-W8.02)
 GET    /health/live                     GET   /health/ready
 ```
@@ -999,6 +1013,19 @@ again. Research metrics and exports are server CLI commands, not HTTP endpoints.
 - **`ActivityView.asks_level` (PR 6):** every activity response carries its category's
   `asks_level`, so the detail and the invite preview say whether joining, the waitlist and a level
   change ask the participant's level without a categories request.
+- **Teams (T-W8.04):** `ActivityView.teams_enabled` is the host's switch, optional on create and edit.
+  `GET /activities/{id}/teams` returns `{version, confirmed_at, teams, without_team, roster_token,
+  can_edit}`. `teams` is null until the host has confirmed, while teams are off and after a cancellation, with `version` 0;
+  that is an answer, not an error. `without_team` and `roster_token` are for the host only. A person is
+  `{rsvp_id, display_name, is_deleted, is_organiser}`, with the `rsvp_id` of the roster and never a level
+  (INV-29). `POST .../suggestion` `{team_count}` returns `{teams, roster_token}` and
+  saves nothing; at most 30 in 10 minutes for each host (429 `RATE_LIMITED`, §15.2).
+  `PUT .../teams` `{version, roster_token, teams: [[rsvp_id]]}` saves every confirmed person exactly
+  once; sending the saved teams again changes nothing. `roster_token` stands for the confirmed seats and
+  when each began, never for a level; the host sends the one from the answer their teams are based on.
+  Conflicts: `TEAMS_OUT_OF_DATE` (somebody left, arrived, or left and came back, or the teams were
+  confirmed elsewhere: read again), `TEAMS_TOO_FEW_PEOPLE` (at least 4 people, and 2 for each
+  team), `TEAMS_LOCKED` (teams off, not published, or ended), `ACTIVITY_CANCELLED`.
 - **Notifications (T-W5.02):** `GET /notifications?cursor=&limit=` (1 to 50) returns the caller's
   in-app rows, newest first, never research snapshots: `{items, next_cursor, unread_count}`. An
   item is `{id, kind, created_at, read_at, activity {id, public_slug, title, starts_at, status},
@@ -1287,7 +1314,8 @@ Given N participants, K teams, a skill value μ per participant, pair history an
 vector, minimise `F = α B_norm + β R_norm`, α + β = 1 (default α = 0.70, β = 0.30).
 
 Online (ADR 0030, T-W8.04), μ is the person's rating for the category and the level of the booking,
-or the start of that level when they have no result yet (§13.4). Teams exist only where the host turns
+or the start of that level when they have no result yet (§13.4). Results are not built, so today it is
+always the start of the level. Teams exist only where the host turns
 them on: the switch is shown when the category asks for a level and the activity allows at least 4
 players, and the host can change it in the edit page until the start. The host generates, adjusts and
 confirms; members see teams only after that.
@@ -1461,7 +1489,7 @@ A Member holds a confirmed seat or an unexpired offer (INV-19); the Host created
 | Discover, RSVP | | yes | yes | yes |
 | Check in, chat, start and vote in polls, read the gear list, tick or claim gear (INV-19) | | | yes | yes |
 | Create an activity | | yes (verified email) | yes | yes |
-| See the confirmed teams and the result (ADR 0030, **Approved, not built**) | | | yes | yes |
+| See the confirmed teams, and the result once built (ADR 0030) | | | yes | yes |
 | Manage the activity, edit the gear list, invites, remove participants, verify attendance, form teams | | | | yes |
 | See the activity-level shortfall warning (INV-13) | | | | yes |
 
@@ -1472,7 +1500,8 @@ rules below.
 Rate limits (Nginx plus Redis): auth endpoints per IP and per account; `/share/*` 60 requests per
 minute per IP. Chat allows 10 messages per 10 seconds per user per activity and 20 per minute
 per user across activities. Uploads are limited to 10 per hour per user. Activity
-creation 10 per day per user until the account is 7 days old.
+creation 10 per day per user until the account is 7 days old. Team suggestions 30 per 10 minutes
+per host, over all their activities.
 
 ### 15.3 Check-in
 

@@ -293,6 +293,44 @@ def gear_activity(session: Session, activity_id: UUID, *, write: bool) -> GearAc
 
 
 @dataclass(frozen=True)
+class TeamActivity:
+    id: UUID
+    host_id: UUID
+    category_id: UUID
+    level: str
+    teams_enabled: bool
+    status: str
+    ends_at: datetime
+
+
+def team_activity(session: Session, activity_id: UUID, *, write: bool) -> TeamActivity | None:
+    """Hold the activity row across membership and the teams."""
+    activity = session.scalar(
+        select(Activity).where(Activity.id == activity_id).with_for_update(read=not write)
+    )
+    if activity is None:
+        return None
+    return TeamActivity(
+        activity.id,
+        activity.organiser_id,
+        activity.category_id,
+        activity.level,
+        activity.teams_enabled,
+        activity.status,
+        activity.ends_at,
+    )
+
+
+def completed_with_teams(category_id: UUID) -> Select[tuple[UUID]]:
+    """Where people of this category played in teams before."""
+    return select(Activity.id).where(
+        Activity.category_id == category_id,
+        Activity.status == ActivityStatus.COMPLETED,
+        Activity.teams_enabled,
+    )
+
+
+@dataclass(frozen=True)
 class NoticeActivity:
     """What a notification email says about an activity: no address, venue or reason (INV-20)."""
 
@@ -944,11 +982,21 @@ def _add_venue(session: Session, creator: UUID, data: VenueInput, area_id: UUID)
     return repository.add_venue(session, creator, area_id, data.name, data.address, point)
 
 
+# Two teams of two (ADR 0030 decision 1).
+TEAMS_MIN_PLAYERS = 4
+
+
+def _teams_possible(session: Session, fields: ActivityFields) -> bool:
+    return fields.max_players >= TEAMS_MIN_PLAYERS and category_asks_level(
+        session, fields.category_id
+    )
+
+
 CreateGear = Callable[[Session, UUID, UUID, list[GearItemInput]], None]
 
 
 def _create_fingerprint(data: ActivityCreate) -> str:
-    fields = {"gear_items", "meeting_point", "tags"}
+    fields = {"gear_items", "meeting_point", "tags", "teams_enabled"}
     exclude = {name for name in fields if not getattr(data, name)}
     return sha256(data.model_dump_json(exclude=exclude).encode()).hexdigest()
 
@@ -1028,6 +1076,8 @@ def create_activity(
             venue_id = data.venue_id
             _require_visible_venue(session, user_id, venue_id, hooks)
         _check_references(session, data.category_id, venue_id)
+        if data.teams_enabled and not _teams_possible(session, data):
+            raise InvalidActivity
         if data.tags:
             _activity_tags(session, data.category_id, data.tags)
         activity = Activity(
@@ -1123,6 +1173,14 @@ def update_activity(
             _require_visible_venue(session, user_id, venue_id, rsvp_hooks)
         _check_references(session, revised.category_id, venue_id)
         now = datetime.now(UTC)
+        started = activity.status == ActivityStatus.PUBLISHED and now >= activity.starts_at
+        if started and revised.teams_enabled != activity.teams_enabled:
+            raise InvalidActivityTransition
+        if not started and revised.teams_enabled and not _teams_possible(session, revised):
+            if patch.teams_enabled:
+                raise InvalidActivity
+            # A client that does not know teams must still be able to make this edit.
+            revised.teams_enabled = False
         changed = {name for name in edits if getattr(revised, name) != getattr(current, name)}
         limits.validate_activity(revised, changed, now)
         if "meeting_point" in patch.model_fields_set:

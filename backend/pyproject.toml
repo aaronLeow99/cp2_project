@@ -101,6 +101,8 @@ layers = [
     # prediction reads users, activities, rsvp and checkin; nothing imports it (ADR 0029).
     # account deletes one account through the services of every module below (ADR 0028).
     "account | prediction | profiles",
+    # grouping reads users, activities and rsvp, and checkin once results count (ADR 0030).
+    "grouping",
     # recommend reads users, activities, rsvp and regions; nothing imports it (ADR 0014).
     "chat | checkin | gear | notifications | recommend | share",
     "rsvp",

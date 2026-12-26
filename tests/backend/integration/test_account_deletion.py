@@ -1119,6 +1119,7 @@ KEPT = {
     "gear_items.created_by",
     "rsvp_status_history.actor_id",
     "rsvps.user_id",
+    "team_members.user_id",  # shown as "Deleted user" once the activity has started
     "username_history.user_id",
     "venues.created_by",  # without the address
 }
@@ -1230,6 +1231,8 @@ def _full_life(scene: Scene, media_root: Path) -> tuple[UUID, list[Path]]:
         "INSERT INTO gear_claims (item_id, user_id, claimed_at, seen_label_version)"
         " VALUES (:item, :user, now(), 1)",
         "INSERT INTO chat_user_state (activity_id, user_id) VALUES (:hosted, :user)",
+        "INSERT INTO team_formations VALUES (:hosted, 2, 1, now())",
+        "INSERT INTO team_members VALUES (:hosted, :user, 1)",
         "INSERT INTO attendance_events (id, rsvp_id, event_type, actor_id, recorded_at)"
         " VALUES (gen_random_uuid(), :seat, 'verified_present', :user, now())",
         "INSERT INTO attendance_labels (id, rsvp_id, label, label_version, source, verified_by,"

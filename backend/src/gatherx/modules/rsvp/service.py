@@ -950,6 +950,26 @@ def confirmed_people(session: Session, activity_id: UUID) -> tuple[list[UUID], b
     return [user_id for user_id, host in rows if not host], any(host for _, host in rows)
 
 
+@dataclass(frozen=True)
+class TeamSeat:
+    """A confirmed seat, for forming teams. The level goes to nobody but the host (INV-29)."""
+
+    rsvp_id: UUID
+    user_id: UUID
+    level: str | None
+    is_organiser: bool
+    since: datetime  # coming back starts a new seat with the same RSVP id
+
+
+def team_seats(session: Session, activity_id: UUID) -> list[TeamSeat]:
+    return [TeamSeat(*row) for row in repository.team_seats(session, activity_id)]
+
+
+def seat_starts() -> Select[tuple[UUID, UUID, datetime]]:
+    """(activity, person, since when) of every confirmed seat. Coming back starts a new one."""
+    return repository.seat_starts()
+
+
 def finished_bookings(
     people: Select[tuple[UUID]], *, since: datetime, until: datetime
 ) -> Select[tuple[UUID, UUID]]:
@@ -1016,6 +1036,10 @@ def socket_seats(user_ids: set[UUID], now: datetime) -> Select[tuple[UUID, UUID,
 
 def gear_seats(session: Session, activity_id: UUID, now: datetime) -> dict[UUID, datetime]:
     return repository.gear_seats(session, activity_id, now)
+
+
+def has_activity_seat(session: Session, activity_id: UUID, user_id: UUID) -> bool:
+    return bool(seated_in(session, user_id, [activity_id]))
 
 
 @dataclass(frozen=True)

@@ -34,7 +34,9 @@ _RETENTION = timedelta(days=30)
 _WRITE_GRACE = timedelta(days=7)
 # The notices other modules ask for through the outbox. `cancelled` is recorded by the
 # cancellation transaction itself. There is no join or leave notice (owner, T-W4.03).
-NOTICE_CODES = frozenset({"time_changed", "venue_changed", "level_changed", "gear_renamed"})
+NOTICE_CODES = frozenset(
+    {"time_changed", "venue_changed", "level_changed", "gear_renamed", "teams_confirmed"}
+)
 _MEMBER_KINDS = ("text", "poll")
 
 

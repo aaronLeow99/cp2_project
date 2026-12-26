@@ -402,6 +402,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activities/{activity_id}/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Teams
+         * @description The confirmed teams, for the host and everyone with a confirmed seat or an open offer.
+         */
+        get: operations["get_teams_api_v1_activities__activity_id__teams_get"];
+        /**
+         * Confirm Teams
+         * @description Save the host's teams. Members see them from now on, and the chat gets one notice.
+         */
+        put: operations["confirm_teams_api_v1_activities__activity_id__teams_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activity_id}/teams/suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Teams
+         * @description New teams for the host to look at and change. Nothing is saved and nobody is told.
+         */
+        post: operations["suggest_teams_api_v1_activities__activity_id__teams_suggestion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/activity-tags": {
         parameters: {
             query?: never;
@@ -1374,6 +1418,11 @@ export interface components {
             starts_at: string;
             /** Tags */
             tags?: string[];
+            /**
+             * Teams Enabled
+             * @description Whether the host forms teams (ADR 0030). Only where the category asks for a level and the activity allows at least 4 players; fixed once the activity has started.
+             */
+            teams_enabled?: boolean;
             /** Title */
             title: string;
             venue?: components["schemas"]["VenueInput"] | null;
@@ -1426,6 +1475,11 @@ export interface components {
             starts_at?: string | null;
             /** Tags */
             tags?: string[] | null;
+            /**
+             * Teams Enabled
+             * @description Left out, teams turn off by themselves when the edit makes them impossible.
+             */
+            teams_enabled?: boolean | null;
             /** Title */
             title?: string | null;
             /** Venue Id */
@@ -1536,6 +1590,11 @@ export interface components {
             status: components["schemas"]["ActivityStatus"];
             /** Tags */
             tags?: string[];
+            /**
+             * Teams Enabled
+             * @description Whether the host forms teams (ADR 0030). Only where the category asks for a level and the activity allows at least 4 players; fixed once the activity has started.
+             */
+            teams_enabled?: boolean;
             /** Title */
             title: string;
             venue: components["schemas"]["VenueView"];
@@ -1731,6 +1790,21 @@ export interface components {
             title: string;
             /** Unread Count */
             unread_count: number;
+        };
+        /**
+         * ConfirmTeams
+         * @description Every confirmed person exactly once, by `rsvp_id`; the first list is team 1.
+         */
+        ConfirmTeams: {
+            /**
+             * Roster Token
+             * @description From the answer the host's teams are based on: the teams or a suggestion.
+             */
+            roster_token: string;
+            /** Teams */
+            teams: string[][];
+            /** Version */
+            version: number;
         };
         /** Consent */
         Consent: {
@@ -2800,6 +2874,11 @@ export interface components {
             /** Rate */
             rate: number;
         };
+        /** SuggestTeams */
+        SuggestTeams: {
+            /** Team Count */
+            team_count: number;
+        };
         /** TagLabels */
         TagLabels: {
             /** En */
@@ -2816,6 +2895,80 @@ export interface components {
             /** Code */
             code: string;
             labels: components["schemas"]["TagLabels"];
+        };
+        /** Team */
+        Team: {
+            /**
+             * Members
+             * @description Empty when everybody in the team has left since it was confirmed.
+             */
+            members: components["schemas"]["TeamPerson"][];
+            /**
+             * Team No
+             * @description 1 for the first team. It says nothing about strength.
+             */
+            team_no: number;
+        };
+        /** TeamList */
+        TeamList: {
+            /**
+             * Can Edit
+             * @description Whether the caller can suggest and confirm teams now.
+             */
+            can_edit: boolean;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /**
+             * Roster Token
+             * @description For the host: stands for the people with a confirmed seat. Send it back when confirming. Null whenever `without_team` is.
+             */
+            roster_token: string | null;
+            /**
+             * Teams
+             * @description Null until the host has confirmed teams, while teams are turned off and after the activity is cancelled.
+             */
+            teams: components["schemas"]["Team"][] | null;
+            /**
+             * Version
+             * @description Send it back when confirming; 0 before the first time.
+             */
+            version: number;
+            /**
+             * Without Team
+             * @description For the host: the people with a confirmed seat who are in no confirmed team, so everybody before the first time. Its length is how many still need a team. Null for anyone else, while teams are turned off and after the activity is cancelled.
+             */
+            without_team: components["schemas"]["TeamPerson"][] | null;
+        };
+        /**
+         * TeamPerson
+         * @description No level and nothing that says how strong the person is (INV-29, INV-31).
+         */
+        TeamPerson: {
+            /** Display Name */
+            display_name: string;
+            /** Is Deleted */
+            is_deleted: boolean;
+            /** Is Organiser */
+            is_organiser: boolean;
+            /**
+             * Rsvp Id
+             * Format: uuid
+             * @description The same id as in the host's roster and attendance list, and as `viewer.rsvp.id` of the activity for the person themselves.
+             */
+            rsvp_id: string;
+        };
+        /**
+         * TeamSuggestion
+         * @description Not stored, and seen by the host only. The order of teams and people is random.
+         */
+        TeamSuggestion: {
+            /**
+             * Roster Token
+             * @description Send this one back to confirm these teams.
+             */
+            roster_token: string;
+            /** Teams */
+            teams: components["schemas"]["Team"][];
         };
         /**
          * Theme
@@ -5578,6 +5731,242 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_teams_api_v1_activities__activity_id__teams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    confirm_teams_api_v1_activities__activity_id__teams_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmTeams"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    suggest_teams_api_v1_activities__activity_id__teams_suggestion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestTeams"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamSuggestion"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
