@@ -210,7 +210,8 @@ export function Roster({
         <SkeletonRows />
       </Waiting>
     );
-  if (roster.isError)
+  // It asks again when somebody joins or leaves. An update that fails leaves the list as it is.
+  if (!roster.data)
     return <p role="alert">{t(errorKey(roster.error, "activity:manage.failed"))}</p>;
   const rows = roster.data.pages.flatMap(({ items }) => items);
   if (!rows.length) return <p>{t("activity:manage.emptyRoster")}</p>;
@@ -243,6 +244,9 @@ export function Roster({
           </li>
         ))}
       </ul>
+      {roster.isFetchNextPageError && (
+        <p role="alert">{t(errorKey(roster.error, "activity:manage.failed"))}</p>
+      )}
       {roster.hasNextPage && (
         <Button variant="outline" onClick={() => void roster.fetchNextPage()}>
           {t("activity:manage.more")}

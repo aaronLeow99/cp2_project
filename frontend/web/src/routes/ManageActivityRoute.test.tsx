@@ -46,6 +46,8 @@ function open(search: string, over: object = {}) {
   const world = {
     warning: "may_fall_short" as string | null,
     broken: false,
+    /** The roster in pages; null for a server that cannot answer. */
+    roster: [["Sam Lee"]] as string[][] | null,
     /** A save is stored at once, and its answer waits for this. */
     answer: Promise.resolve(),
   };
@@ -111,6 +113,24 @@ function open(search: string, over: object = {}) {
     http.get("*/api/v1/activities/act-1/risk", () => {
       asked.push("risk");
       return HttpResponse.json({ warning: world.warning });
+    }),
+    http.get("*/api/v1/activities/act-1/rsvps", ({ request }) => {
+      asked.push("roster");
+      const page = Number(new URL(request.url).searchParams.get("cursor") ?? 0);
+      if (!world.roster?.[page]) return HttpResponse.json({}, { status: 503 });
+      return HttpResponse.json({
+        items: world.roster[page].map((display_name) => ({
+          id: display_name,
+          activity_id: "act-1",
+          status: "confirmed",
+          version: 1,
+          is_organiser: false,
+          is_deleted: false,
+          display_name,
+          level: null,
+        })),
+        next_cursor: page + 1 < world.roster.length ? String(page + 1) : null,
+      });
     }),
     http.get("*/api/v1/activities/act-1/attendance", () =>
       HttpResponse.json({
@@ -193,6 +213,50 @@ describe("ManageActivityRoute", () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(times("risk")).toBe(3);
     expect(title).toHaveValue("Friday badminton doubles");
+  });
+
+  it("shows who joined and who left at once in the roster", async () => {
+    const user = userEvent.setup();
+    const { world, times } = open("");
+    await user.click(await screen.findByRole("tab", { name: "RSVPs" }));
+    await screen.findByText("Sam Lee");
+
+    world.roster = [["Sam Lee", "Priya Nair"]];
+    await hear("rsvp.updated");
+    expect(await screen.findByText("Priya Nair")).toBeInTheDocument();
+    world.roster = [["Priya Nair"]];
+    await hear("rsvp.updated");
+    await waitFor(() => expect(screen.queryByText("Sam Lee")).not.toBeInTheDocument());
+    expect(times("roster")).toBe(3);
+
+    await hear("rsvp.updated", "act-2");
+    await hear("chat.message_created");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(times("roster")).toBe(3);
+  });
+
+  it("keeps the roster when an update or the next page cannot be loaded", async () => {
+    const user = userEvent.setup();
+    const { world, times } = open("");
+    world.roster = [["Sam Lee"], ["Priya Nair"]];
+    await user.click(await screen.findByRole("tab", { name: "RSVPs" }));
+    await screen.findByText("Sam Lee");
+
+    const pages = world.roster;
+    world.roster = null;
+    await hear("rsvp.updated");
+    await waitFor(() => expect(times("roster")).toBe(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.getByText("Sam Lee")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not complete the request.");
+    expect(screen.getByText("Sam Lee")).toBeInTheDocument();
+    world.roster = pages;
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("Priya Nair")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("has Cancel activity last on the page, under every tab", async () => {
