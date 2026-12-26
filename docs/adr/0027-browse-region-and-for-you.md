@@ -1,8 +1,10 @@
 # ADR 0027: Browse region and For You from interests
 
-- Status: Accepted 2026-12-24 (owner, D-37). **Approved, not built.** Supersedes in part ADR 0014
-  (the home area in the candidate rule and in the request context, and decision 4's open question
-  on randomised exposure).
+- Status: Accepted 2026-12-24 (owner, D-37); built (#97 backend, #102/#106/#109 web, #110
+  Android). Supersedes in part ADR 0014 (the home area in the candidate rule and in the request
+  context, and decision 4's open question on randomised exposure). Note (D-45, owner 2026-12-26):
+  the research consent flow (T-W8.08) and online experiment exports will not be built; existing
+  recommendation context and withdrawal handling stays untouched for now.
 - Changes: `system_design.md` 3.22 -> 3.23 (applied in place), `PLAN.md`, `web-roadmap.md`,
   `web_architecture.md`, `docs/plans/a1.md`, `docs/design/ui-spec.md`, `docs/design/refs/LAYOUT.md`.
 

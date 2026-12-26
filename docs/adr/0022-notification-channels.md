@@ -1,6 +1,9 @@
 # ADR 0022: Notification channels, links and research data
 
-- Status: Accepted (owner, 2026-12-19, T-W5.01)
+- Status: Accepted (owner, 2026-12-19, T-W5.01). Superseded in part by D-45 (owner, 2026-12-26):
+  online RQ2 intervention arms, the research consent flow (T-W8.08) and research exports will not
+  be built; notification channels, rules, deep links and operational delivery stay (existing
+  `research_snapshot_at` code untouched for now).
 - Extends: ADR 0010 (web-first client), ADR 0014 (research data and consent). INV-24 gains one
   item: removal by the host.
 

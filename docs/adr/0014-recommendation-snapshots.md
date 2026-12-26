@@ -2,7 +2,9 @@
 
 - Status: Accepted 2026-12-11 (owner). Superseded in part by ADR 0027 (2026-12-24): the home area
   in the candidate rule and the request context, and decision 4's open question (there is no
-  randomised exposure).
+  randomised exposure). Superseded in part by D-45 (owner, 2026-12-26): the formal online
+  experiment module, research consent flow (T-W8.08) and T-W8.05 research exports will not be
+  built; existing snapshot and consent-withdrawal code remains untouched for now.
 - Changes: `system_design.md` 3.3 -> 3.4 (applied in place: §5.3, §6.5, §11.2, §15.4),
   `web-roadmap.md` (T-W2.02, T-W3.02, T-W8.05).
 

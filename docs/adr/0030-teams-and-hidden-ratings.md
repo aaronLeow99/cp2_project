@@ -1,7 +1,9 @@
 # ADR 0030: Teams with hidden ratings
 
-- Status: Accepted 2026-12-25 (owner). Decisions 1 to 7 are built (T-W8.04 PR 2, migration 0043, see the
-  addendum); results and ratings, decisions 8 to 11, are **Approved, not built**. Follows D-22 and D-42.
+- Status: Accepted 2026-12-25 (owner). Decisions 1 to 7 are built (T-W8.04 PR 2, #126, migration
+  0043, see the addendum); results and ratings, decisions 8 to 11, are **Approved, not built**.
+  Follows D-22 and D-42. Note (D-45, owner 2026-12-26): online E-RQ3 experiment arms and the pilot
+  study will not be built; completed offline `levels-v1` results stay unchanged.
 - Replaces ADR 0026 decision 6 in part, its sentence on INV-09 in decision 9, and its rejected
   alternative "OpenSkill online". Adds an item to the addendum of ADR 0028.
 - Changes: `system_design.md` 3.24 -> 3.25 (§5, §6.7, §7.4, §8, §9, §10, §13, §14.1, §15),

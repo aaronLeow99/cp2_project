@@ -1,8 +1,10 @@
 # ADR 0028: Deleting an account
 
-- Status: Accepted 2026-12-24 (owner, D-38), with the addendum of 2026-12-25. The backend is built:
-  INV-30 first, then the deletion (migration 0042). The page is built on the web; the one in the App
-  is **Approved, not built**. Replaces the "delete with 30-day grace" in T-W7.02 (`web-roadmap.md`).
+- Status: Accepted 2026-12-24 (owner, D-38), with the addendum of 2026-12-25. Built across
+  backend (INV-30 #86/#100, deletion #115 migration 0042), web (#121), and Android (#128).
+  Replaces the "delete with 30-day grace" in T-W7.02 (`web-roadmap.md`). Note (D-45, owner
+  2026-12-26): T-W7.02 session revocation UI and T-W8.08 research consent/exports will not be
+  built; INV-30 and account deletion cleanup stay.
 - Changes: `system_design.md` 3.22 -> 3.23 (INV-30, §6.1, §15.4; applied in place), `PLAN.md`,
   `web-roadmap.md`, `docs/design/ui-spec.md`, `docs/design/refs/LAYOUT.md`. With the backend:
   `system_design.md` 3.23 -> 3.24.

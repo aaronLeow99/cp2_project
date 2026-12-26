@@ -1,6 +1,8 @@
 # ADR 0018: Activity share links and RSVP attribution
 
-- Status: Accepted (owner, T-W3.05)
+- Status: Accepted (owner, T-W3.05). Note (D-45, owner 2026-12-26): the research consent flow
+  (T-W8.08) and research exports will not be built; share links, click counts and optional
+  join-source handling stay untouched for now.
 - Extends ADR 0014 (recommendation attribution) and ADR 0017 (activity invitations)
 
 ## Activity links

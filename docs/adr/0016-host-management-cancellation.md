@@ -1,6 +1,7 @@
 # ADR 0016: Activity cancellation and host removal
 
-Status: accepted for T-W3.03 by the owner.
+Status: accepted for T-W3.03 by the owner. Note (D-45, owner 2026-12-26): pseudonymised research
+exports will not be built; `cancelled_after_start` and host-removal semantics stay in place.
 
 ## Decision
 
