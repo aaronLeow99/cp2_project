@@ -709,6 +709,63 @@ describe("CreateRoute", () => {
     });
   });
 
+  it("offers teams only with a level and at least 4 spots, and sends them only then", async () => {
+    const calls = backend();
+    server.use(
+      http.get("*/api/v1/categories", () =>
+        HttpResponse.json({
+          items: [
+            ...categories,
+            { ...categories[0], id: "cat-food", code: "food-drink", asks_level: false },
+          ],
+        }),
+      ),
+    );
+    renderPage();
+    const teams = () => screen.queryByRole("switch", { name: "Teams" });
+    await screen.findByLabelText("Activity name");
+    // No category yet.
+    expect(teams()).not.toBeInTheDocument();
+    const user = await fill();
+    await newPlace(user);
+    expect(teams()).not.toBeChecked();
+    await user.click(teams()!);
+    const spots = screen.getByLabelText("Total spots");
+    fireEvent.change(spots, { target: { value: "3" } });
+    expect(teams()).not.toBeInTheDocument();
+    fireEvent.change(spots, { target: { value: "4" } });
+    expect(teams()).toBeChecked();
+
+    await user.selectOptions(screen.getByLabelText("Category"), "cat-food");
+    expect(teams()).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    let review = await screen.findByRole("dialog");
+    expect(within(review).queryByText("Teams")).not.toBeInTheDocument();
+    await user.click(within(review).getByRole("button", { name: "Back to editing" }));
+
+    await user.selectOptions(screen.getByLabelText("Category"), "cat-badminton");
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    review = await screen.findByRole("dialog");
+    expect(within(review).getByText("You can split people into teams.")).toBeInTheDocument();
+    await user.click(within(review).getByRole("button", { name: "Publish activity" }));
+    await waitFor(() => expect(calls.creates).toHaveLength(1));
+    expect(calls.creates[0]).toMatchObject({ teams_enabled: true, max_players: 4 });
+  });
+
+  it("does not send teams that were on before the spots became too few", async () => {
+    const calls = backend();
+    renderPage();
+    const user = await fill();
+    await newPlace(user);
+    await user.click(screen.getByRole("switch", { name: "Teams" }));
+    fireEvent.change(screen.getByLabelText("Total spots"), { target: { value: "3" } });
+    await user.click(screen.getByRole("button", { name: "Publish" }));
+    await user.click(await screen.findByRole("button", { name: "Publish activity" }));
+    await waitFor(() => expect(calls.creates).toHaveLength(1));
+    expect(calls.creates[0]).toMatchObject({ max_players: 3 });
+    expect(calls.creates[0]).not.toHaveProperty("teams_enabled");
+  });
+
   it("saves an unfinished draft on request, and says so when the device refuses", async () => {
     const calls = backend();
     renderPage();

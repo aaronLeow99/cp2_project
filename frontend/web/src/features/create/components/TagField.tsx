@@ -6,7 +6,7 @@ import { Button } from "../../../components/ui/button";
 import { Disclosure } from "../../../components/ui/disclosure";
 import { errorKey } from "../../../lib/errors";
 import { useAppTranslation } from "../../../lib/i18n";
-import { CREATE_LIMITS, type ActivityFormValues } from "../../../lib/schemas";
+import { CREATE_LIMITS, type WebFormValues } from "../../../lib/schemas";
 import { isCategoryCode, useTagCatalogue, type Category, type Tag } from "../../activities/api";
 
 const MOST = CREATE_LIMITS.tags;
@@ -67,7 +67,7 @@ export function TagField({
   open,
   onOpenChange,
 }: {
-  form: UseFormReturn<ActivityFormValues>;
+  form: UseFormReturn<WebFormValues>;
   category: Category | undefined;
   locked: boolean;
   open: boolean;

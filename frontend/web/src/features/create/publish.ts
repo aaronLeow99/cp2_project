@@ -1,4 +1,4 @@
-import { activityTimes, feeMinorUnits, type ActivityFormValues } from "../../lib/schemas";
+import { activityTimes, feeMinorUnits, type WebFormValues } from "../../lib/schemas";
 import type { Schemas } from "../../lib/api";
 import { fromLocalInput } from "../../lib/time";
 import {
@@ -23,10 +23,7 @@ export type PublishOutcome =
   | { kind: "address_conflict"; venue: SavedVenue };
 
 /** The POST /activities body for valid form values. */
-export function activityBody(
-  values: ActivityFormValues,
-  venueId: string,
-): Schemas["ActivityCreate"] {
+export function activityBody(values: WebFormValues, venueId: string): Schemas["ActivityCreate"] {
   const times = activityTimes(values, toInstant);
   if (!times) throw new CreateFailure("activity:create.failed");
   const note = values.payment_note.trim();
@@ -48,6 +45,7 @@ export function activityBody(
     payment_note: values.paid && note ? note : null,
     ...(meeting_point ? { meeting_point } : {}),
     ...(values.tags.length ? { tags: values.tags } : {}),
+    ...(values.teams_enabled ? { teams_enabled: true } : {}),
     ...(values.gear_items?.length ? { gear_items: values.gear_items } : {}),
   };
 }

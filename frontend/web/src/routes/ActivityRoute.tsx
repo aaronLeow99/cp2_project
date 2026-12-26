@@ -26,6 +26,7 @@ import { OfferLinkNotice } from "../features/rsvp/components/OfferLinkNotice";
 import { RsvpPanel } from "../features/rsvp/components/RsvpPanel";
 import { CopyLinkButton } from "../features/share/components/CopyLinkButton";
 import { SharePreviewPage } from "../features/share/components/SharePreviewPage";
+import { ActivityTeams } from "../features/teams/components/ActivityTeams";
 import { canShare } from "../lib/activity-links";
 import { useAppTranslation } from "../lib/i18n";
 
@@ -168,6 +169,7 @@ function ActivityContent({ slug, account }: { slug: string; account?: string }) 
                 now.getTime() < Date.parse(data.starts_at) && (
                   <ActivityReminders activityId={data.id} rsvpId={viewer.rsvp.id} />
                 )}
+              <ActivityTeams account={account} activity={data} viewer={viewer} now={now} />
               <GearListPanel
                 account={account}
                 activity={data}

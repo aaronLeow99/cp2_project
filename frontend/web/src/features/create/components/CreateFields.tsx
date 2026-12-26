@@ -1,4 +1,4 @@
-import { CREATE_LIMITS, type ActivityFormValues } from "../../../lib/schemas";
+import { CREATE_LIMITS, teamsPossible, type WebFormValues } from "../../../lib/schemas";
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { useController, useWatch, type FieldPath, type UseFormReturn } from "react-hook-form";
 import { Disclosure } from "../../../components/ui/disclosure";
@@ -20,7 +20,7 @@ const SELECT =
   "h-12 w-full rounded-full border border-input bg-surface px-4 text-body text-text transition-colors hover:border-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger md:h-11";
 const byOrder = <T extends { sort_order: number }>(a: T, b: T) => a.sort_order - b.sort_order;
 
-type Form = UseFormReturn<ActivityFormValues>;
+type Form = UseFormReturn<WebFormValues>;
 
 /** The ids a field's aria-describedby lists: its hint, then its error. */
 function describedBy(name: string, hint: boolean, error: boolean): string | undefined {
@@ -37,7 +37,7 @@ function Field({
   children,
 }: {
   form: Form;
-  name: Extract<FieldPath<ActivityFormValues>, keyof ActivityFormValues>;
+  name: Extract<FieldPath<WebFormValues>, keyof WebFormValues>;
   label: string;
   hint?: string;
   className?: string;
@@ -375,23 +375,31 @@ function SwitchRow({
 const WAITLIST = EMPTY_VALUES.waitlist;
 
 /**
- * Section 03: spots, the host's own seat, the waitlist and the price. With `minimumFollows` the
- * folded minimum follows a smaller group; a minimum the host typed stays.
+ * Section 03: spots, teams, the host's own seat, the waitlist and the price. With `minimumFollows`
+ * the folded minimum follows a smaller group; a minimum the host typed stays. Teams are offered
+ * only where they are possible (ADR 0030); the switch keeps its place when they become so again.
  */
 export function SpotsAndFee({
   form,
   locked,
+  asksLevel,
   editing = false,
   minimumFollows = false,
 }: {
   form: Form;
   locked: boolean;
+  /** The chosen category's `asks_level`. */
+  asksLevel: boolean | undefined;
   editing?: boolean;
   minimumFollows?: boolean;
 }) {
   const { t } = useAppTranslation();
   const { register, control, setValue, getValues } = form;
-  const [paid, waitlist] = useWatch({ control, name: ["paid", "waitlist"] });
+  const [paid, waitlist, spots, teams] = useWatch({
+    control,
+    name: ["paid", "waitlist", "max_players", "teams_enabled"],
+  });
+  const teamsOffered = teamsPossible(asksLevel, spots);
   const plays = useController({ control, name: "host_plays" });
   const placesBefore = useRef(WAITLIST);
   return (
@@ -423,6 +431,20 @@ export function SpotsAndFee({
             />
           )}
         </Field>
+        {teamsOffered && (
+          <SwitchRow
+            id="create-teams"
+            label={t("activity:create.teams")}
+            hint={t("activity:create.teamsHint")}
+            checked={teams}
+            onCheckedChange={(on) => setValue("teams_enabled", on, { shouldDirty: true })}
+          />
+        )}
+        {editing && form.formState.defaultValues?.teams_enabled && !teamsOffered && (
+          <p role="status" className="text-body">
+            {t("activity:create.teamsOff")}
+          </p>
+        )}
       </fieldset>
       {/* Outside the lock: the seat is chosen at publish time, so it stays editable. */}
       {!editing && (

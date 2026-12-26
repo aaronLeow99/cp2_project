@@ -174,7 +174,8 @@
       "you": "You",
       "spotsValue": "{{min}} to {{max}} players, {{waitlist}} on the waitlist",
       "youPlay": "You play and take one spot.",
-      "youHost": "You host without taking a spot."
+      "youHost": "You host without taking a spot.",
+      "teams": "You can split people into teams."
     },
     "titleLimit": "Use 2 to 80 characters.",
     "startLimit": "Choose a start at least 15 minutes from now and within 180 days.",
@@ -235,7 +236,10 @@
     "saveDraft": "Save draft",
     "draftSaved": "Draft saved on this device.",
     "draftNotSaved": "Could not save the draft on this device.",
-    "publishNext": "Publish"
+    "publishNext": "Publish",
+    "teams": "Teams",
+    "teamsHint": "Split people into teams by level. Members see the teams after you confirm them.",
+    "teamsOff": "Teams need at least 4 spots and a category that asks for a level. Saving turns them off."
   },
   "manage": {
     "hosted": "My hosted activities",
@@ -417,5 +421,59 @@
     "mine": "My RSVPs",
     "mineLoading": "Loading your RSVPs…",
     "mineEmpty": "You have no RSVPs yet."
+  },
+  "teams": {
+    "title": "Teams",
+    "intro": "A suggestion spreads the levels, and where it can it separates people who were in the same team before. Only you see it until you confirm.",
+    "count": "Number of teams",
+    "suggest": "Suggest teams",
+    "again": "Shuffle again",
+    "byHand": "Start with empty teams",
+    "tooFew": "Teams need at least 4 people with a confirmed place. So far: {{people}}.",
+    "none": "No team yet",
+    "team": "Team {{number}}",
+    "people": "People: {{people}}",
+    "empty": "Nobody is in this team.",
+    "option": "Team {{number}} ({{people}})",
+    "move": "Move",
+    "moveName": "Move {{name}}",
+    "place": "Choose a team",
+    "placeName": "Choose a team for {{name}}",
+    "movedTo": "{{name}} is now in team {{number}}.",
+    "was": "Was in team {{number}}",
+    "changed": "Changed teams: {{people}}",
+    "suggested": "Suggested teams: {{teams}}",
+    "emptied": "Empty teams: {{teams}}",
+    "previous": "Bring back the previous teams",
+    "back": "The previous teams are back.",
+    "outdated": "Something changed since you started: somebody joined or left, or teams were confirmed on another device. Your teams are kept. People who left are gone, and new people are under “No team yet”. Check the teams before you confirm.",
+    "checked": "I have checked the teams",
+    "checkedDone": "You can go on with these teams.",
+    "confirm": "Confirm teams",
+    "confirmHint": "Members will see the teams, and the chat gets a message.",
+    "confirmed": "Teams confirmed.",
+    "saved": "Members see these teams.",
+    "unsaved": "Not confirmed yet. Leaving or reloading this page loses your changes.",
+    "problem": {
+      "outdated": "Check the changes at the top first.",
+      "place": "Put everyone in a team first.",
+      "empty": "Every team needs at least one person.",
+      "tooMany": "{{people}} people can make at most {{teams}} teams. Choose a smaller number at the top."
+    },
+    "waiting": "The host has not confirmed the teams yet.",
+    "waitingHost": "Members see the teams after you confirm them.",
+    "without": "People without a team: {{people}}",
+    "manage": "Manage teams",
+    "you": "You",
+    "noTeams": "No teams were confirmed.",
+    "loadFailed": "Could not load the teams.",
+    "levelsFailed": "Could not load the levels. You can still make teams.",
+    "errors": {
+      "outOfDate": "The people or the teams have changed. Check them and confirm again.",
+      "tooFewPeople": "There are not enough confirmed people for this many teams.",
+      "locked": "Teams can no longer be changed: they are turned off, or the activity has ended.",
+      "tooManySuggestions": "That was a lot of suggestions. Wait a few minutes, or make the teams by hand.",
+      "unavailable": "Suggestions do not work right now. Try again later, or make the teams by hand."
+    }
   }
 }

@@ -1,10 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { SkeletonRows, Waiting } from "../../../components/common/Waiting";
 import {
-  activityFormSchema,
+  webFormSchema,
   activityTimes,
   feeMinorUnits,
-  type ActivityFormValues,
+  teamsPossible,
+  type WebFormValues,
 } from "../../../lib/schemas";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -25,7 +26,7 @@ import { VisibilityField, VISIBILITIES } from "../../invites/VisibilityField";
 import { useRegions } from "../../onboarding/api";
 import { ManagementError, useManagement, type ActivityPatch } from "../api";
 
-function valuesFor(activity: Activity): ActivityFormValues {
+function valuesFor(activity: Activity): WebFormValues {
   const start = toLocalInput(activity.starts_at);
   return {
     title: activity.title,
@@ -41,6 +42,7 @@ function valuesFor(activity: Activity): ActivityFormValues {
     venue_id: activity.venue.id,
     meeting_point: activity.meeting_point ?? "",
     tags: activity.tags ?? [],
+    teams_enabled: activity.teams_enabled === true,
     min_players: activity.min_players,
     max_players: activity.max_players,
     waitlist: activity.waitlist_capacity,
@@ -59,9 +61,9 @@ export function ActivityEditor({ account, activity }: { account: string; activit
   const [tagsOpen, setTagsOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const operations = useManagement(account, activity);
-  const form = useForm<ActivityFormValues>({
+  const form = useForm<WebFormValues>({
     defaultValues: defaults,
-    resolver: zodResolver(activityFormSchema(() => new Date(), toInstant, defaults)),
+    resolver: zodResolver(webFormSchema(() => new Date(), toInstant, defaults)),
   });
   const [area, visibility, place, address, categoryId] = useWatch({
     control: form.control,
@@ -70,8 +72,9 @@ export function ActivityEditor({ account, activity }: { account: string; activit
   const saveButton = useRef<HTMLButtonElement>(null);
   const categories = useCategories();
   const regions = useRegions();
+  const category = categories.data?.find(({ id }) => id === categoryId);
   const save = useMutation({
-    mutationFn: async (values: ActivityFormValues) => {
+    mutationFn: async (values: WebFormValues) => {
       let venue_id = values.venue_id;
       if (!venue_id) {
         const venue = await operations.createVenue({
@@ -119,6 +122,12 @@ export function ActivityEditor({ account, activity }: { account: string; activit
           Object.assign(patch, { [key]: body[key] });
         }
       }
+      // Left out where teams are not possible: the server then turns them off by itself.
+      if (
+        teamsPossible(category?.asks_level, values.max_players) &&
+        values.teams_enabled !== (base.teams_enabled === true)
+      )
+        patch.teams_enabled = values.teams_enabled;
       if (values.tags.join() !== (base.tags ?? []).join()) patch.tags = values.tags;
       const startChanged = values.date !== defaults.date || values.start !== defaults.start;
       if (startChanged || values.end !== defaults.end) {
@@ -216,10 +225,10 @@ export function ActivityEditor({ account, activity }: { account: string; activit
         locked={save.isPending}
         categoryLocked={activity.status === "published"}
       />
-      <SpotsAndFee form={form} locked={save.isPending} editing />
+      <SpotsAndFee form={form} locked={save.isPending} asksLevel={category?.asks_level} editing />
       <TagField
         form={form}
-        category={categories.data.find(({ id }) => id === categoryId)}
+        category={category}
         locked={save.isPending}
         open={tagsOpen}
         onOpenChange={setTagsOpen}

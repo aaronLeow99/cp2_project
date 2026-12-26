@@ -174,7 +174,8 @@
       "you": "你",
       "spotsValue": "{{min}} 到 {{max}} 人，候补 {{waitlist}} 人",
       "youPlay": "你也参加，占一个名额。",
-      "youHost": "你只组织，不占名额。"
+      "youHost": "你只组织，不占名额。",
+      "teams": "你可以把大家分成几队。"
     },
     "titleLimit": "请使用 2 到 80 个字符。",
     "startLimit": "开始时间要在 15 分钟以后、180 天以内。",
@@ -235,7 +236,10 @@
     "saveDraft": "保存草稿",
     "draftSaved": "草稿已保存在此设备上。",
     "draftNotSaved": "无法在此设备上保存草稿。",
-    "publishNext": "发布"
+    "publishNext": "发布",
+    "teams": "分队",
+    "teamsHint": "按水平把大家分成几队。你确认后，成员才看得到。",
+    "teamsOff": "分队需要至少 4 个名额，而且类别要会问水平。保存后分队会关闭。"
   },
   "manage": {
     "hosted": "我发起的活动",
@@ -417,5 +421,59 @@
     "mine": "我的报名",
     "mineLoading": "正在加载你的报名…",
     "mineEmpty": "你还没有报名任何活动。"
+  },
+  "teams": {
+    "title": "分队",
+    "intro": "系统会把不同水平的人分开，也尽量不让以前同队的人再同队。你确认之前，只有你看得到。",
+    "count": "队数",
+    "suggest": "帮我分队",
+    "again": "再分一次",
+    "byHand": "从空队开始",
+    "tooFew": "分队至少需要 4 位已确认的人。目前：{{people}} 位。",
+    "none": "还没分队",
+    "team": "第 {{number}} 队",
+    "people": "{{people}} 人",
+    "empty": "这一队没有人。",
+    "option": "第 {{number}} 队（{{people}} 人）",
+    "move": "换队",
+    "moveName": "给 {{name}} 换队",
+    "place": "选队伍",
+    "placeName": "给 {{name}} 选队伍",
+    "movedTo": "{{name}} 现在在第 {{number}} 队。",
+    "was": "原本在第 {{number}} 队",
+    "changed": "换了队的人：{{people}} 位",
+    "suggested": "已分成 {{teams}} 队",
+    "emptied": "已准备 {{teams}} 个空队",
+    "previous": "换回之前的分队",
+    "back": "已换回之前的分队。",
+    "outdated": "你开始分队后，情况有变：有人加入或退出，或者在另一台设备上确认过分队。你排好的部分还在，退出的人已经去掉，新来的人在“还没分队”里。请先检查，再确认。",
+    "checked": "我检查过了",
+    "checkedDone": "可以继续用这个分队。",
+    "confirm": "确认分队",
+    "confirmHint": "成员会看到分队，群聊也会收到一条通知。",
+    "confirmed": "分队已确认。",
+    "saved": "成员现在看到的就是这个分队。",
+    "unsaved": "还没确认。离开或刷新这一页，改动就没有了。",
+    "problem": {
+      "outdated": "请先查看上面的变化。",
+      "place": "请先让每个人都有队伍。",
+      "empty": "每一队至少要有一个人。",
+      "tooMany": "{{people}} 个人最多分成 {{teams}} 队。请在上面选小一点的队数。"
+    },
+    "waiting": "主办人还没确认分队。",
+    "waitingHost": "你确认后，成员才看得到分队。",
+    "without": "还没分队的人：{{people}} 位",
+    "manage": "管理分队",
+    "you": "你",
+    "noTeams": "没有确认过分队。",
+    "loadFailed": "无法加载分队。",
+    "levelsFailed": "无法加载水平，但仍然可以分队。",
+    "errors": {
+      "outOfDate": "名单或分队有变。请检查后再确认。",
+      "tooFewPeople": "已确认的人数不够分这么多队。",
+      "locked": "不能再改分队了：分队已关闭，或者活动已结束。",
+      "tooManySuggestions": "刚才分了很多次。请等几分钟，或者自己动手分队。",
+      "unavailable": "现在无法自动分队。请稍后再试，或者自己动手分队。"
+    }
   }
 }

@@ -1,10 +1,11 @@
 import {
-  activityFormSchema,
+  activityFormValues,
+  webFormSchema,
   activityTimes,
   createSchema,
   createValues,
   feeMinorUnits,
-  type ActivityFormValues,
+  type WebFormValues,
 } from "../../lib/schemas";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,7 +15,7 @@ import { activityBody, createAndPublish, placeLine, toInstant } from "./publish"
 
 const CSRF = "test-csrf-token";
 const NOW = new Date("2026-12-17T02:00:00Z"); // 10:00 in Kuala Lumpur
-const VALID: ActivityFormValues = {
+const VALID: WebFormValues = {
   ...EMPTY_VALUES,
   title: "Friday doubles",
   category_id: "cat-badminton",
@@ -26,8 +27,8 @@ const VALID: ActivityFormValues = {
   address: "1 Jalan SS2",
 };
 
-function issues(values: ActivityFormValues, original?: ActivityFormValues) {
-  const result = activityFormSchema(() => NOW, toInstant, original).safeParse(values);
+function issues(values: WebFormValues, original?: WebFormValues) {
+  const result = webFormSchema(() => NOW, toInstant, original).safeParse(values);
   const found: Record<string, string> = {};
   for (const issue of result.error?.issues ?? []) found[issue.path.join(".")] ??= issue.message;
   return found;
@@ -93,6 +94,7 @@ describe("create schema", () => {
   it("keeps the App's form as it is: a new field there would lose the drafts on phones", () => {
     expect(createValues.shape).not.toHaveProperty("meeting_point");
     expect(createValues.shape).not.toHaveProperty("tags");
+    expect(activityFormValues.shape).not.toHaveProperty("teams_enabled");
     const app = createSchema(() => NOW, toInstant).parse(VALID);
     expect(app).not.toHaveProperty("meeting_point");
   });
@@ -162,13 +164,19 @@ describe("device draft", () => {
     expect(readDraft("ada")).not.toHaveProperty("ownMinimum");
   });
 
-  it("still reads a draft from before the meeting point and the tags", () => {
-    const before: Partial<ActivityFormValues> = { ...VALID };
+  it("still reads a draft from before the meeting point, the tags and teams", () => {
+    const before: Partial<WebFormValues> = { ...VALID };
     delete before.meeting_point;
     delete before.tags;
+    delete before.teams_enabled;
     localStorage.setItem("gatherx.create.ada", JSON.stringify({ values: before }));
     expect(readDraft("ada")?.values).toEqual(VALID);
-    const values = { ...VALID, meeting_point: "Main entrance", tags: ["badminton"] };
+    const values = {
+      ...VALID,
+      meeting_point: "Main entrance",
+      tags: ["badminton"],
+      teams_enabled: true,
+    };
     writeDraft("ada", { values });
     expect(readDraft("ada")?.values).toEqual(values);
   });
@@ -352,10 +360,12 @@ describe("createAndPublish", () => {
 });
 
 describe("activityBody", () => {
-  it("sends the meeting point and the tags only when there are some", () => {
+  it("sends the meeting point, the tags and teams only when there are some", () => {
     const body = activityBody(VALID, "venue-1");
     expect(body).not.toHaveProperty("meeting_point");
     expect(body).not.toHaveProperty("tags");
+    expect(body).not.toHaveProperty("teams_enabled");
+    expect(activityBody({ ...VALID, teams_enabled: true }, "venue-1").teams_enabled).toBe(true);
     expect(
       activityBody({ ...VALID, meeting_point: "  Main entrance ", tags: ["badminton"] }, "venue-1"),
     ).toMatchObject({ meeting_point: "Main entrance", tags: ["badminton"] });

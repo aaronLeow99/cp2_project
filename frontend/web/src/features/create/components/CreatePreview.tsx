@@ -1,5 +1,5 @@
 import { matchLocale } from "@gatherx/i18n/metadata";
-import { activityTimes, feeMinorUnits, type ActivityFormValues } from "../../../lib/schemas";
+import { activityTimes, feeMinorUnits, type WebFormValues } from "../../../lib/schemas";
 import { ActivityCardFace } from "../../../components/common/ActivityCard";
 import { formatPrice } from "../../../lib/format";
 import { useAppTranslation } from "../../../lib/i18n";
@@ -13,7 +13,7 @@ function useCategoryName(category: Category | undefined): string {
   return isCategoryCode(category.code) ? t(`categories:${category.code}`) : category.name;
 }
 
-function usePrice(values: ActivityFormValues): string {
+function usePrice(values: WebFormValues): string {
   const { t } = useAppTranslation();
   const sen = feeMinorUnits(values);
   return (sen ? formatPrice(sen, "MYR") : null) ?? t("home:card.free");
@@ -29,7 +29,7 @@ export function CreatePreview({
   category,
   areaName,
 }: {
-  values: ActivityFormValues;
+  values: WebFormValues;
   category: Category | undefined;
   areaName: string;
 }) {
@@ -61,7 +61,7 @@ export function CreateSummary({
   category,
   areaName,
 }: {
-  values: ActivityFormValues;
+  values: WebFormValues;
   category: Category | undefined;
   areaName: string;
 }) {
@@ -99,6 +99,9 @@ export function CreateSummary({
       }),
     ],
     [t("activity:create.summary.level"), t(`common:levels.${values.level}`)],
+    ...(values.teams_enabled
+      ? [[t("activity:create.teams"), t("activity:create.summary.teams")] as [string, string]]
+      : []),
     [t("activity:create.summary.price"), note ? `${price} · ${note}` : price],
     [
       t("activity:create.summary.you"),

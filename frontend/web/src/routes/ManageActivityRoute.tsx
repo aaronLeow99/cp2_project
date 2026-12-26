@@ -12,6 +12,8 @@ import { ActivityEditor } from "../features/manage/components/ActivityEditor";
 import { Attendance } from "../features/manage/components/Attendance";
 import { CancelActivity, Roster } from "../features/manage/components/HostActions";
 import { ShortfallNotice } from "../features/manage/components/ShortfallNotice";
+import type { TeamsWork } from "../features/teams/arrangement";
+import { TeamsPanel } from "../features/teams/components/TeamsPanel";
 import { hanLang } from "../lib/han";
 import { useAppTranslation } from "../lib/i18n";
 
@@ -63,10 +65,15 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
   const started = published && now >= start;
   const canEdit = activity.status === "draft" || (published && !started);
   const canCancel = canEdit || (published && now < deadline);
-  // The reminders to confirm who came link to `?tab=attendance`.
-  const asked = useSearchParams()[0].get("tab") === "attendance";
-  const [tab, setTab] = useState(asked || started ? "attendance" : canEdit ? "edit" : "roster");
-  const visibleTab = !canEdit && tab === "edit" ? "attendance" : tab;
+  const hasTeams = !!activity.teams_enabled && (published || activity.status === "completed");
+  // The reminders to confirm who came link to `?tab=attendance`, the activity page to `?tab=teams`.
+  const asked = useSearchParams()[0].get("tab");
+  const usual = started ? "attendance" : canEdit ? "edit" : "roster";
+  const [tab, setTab] = useState(asked === "attendance" || asked === "teams" ? asked : usual);
+  const gone = (tab === "edit" && !canEdit) || (tab === "teams" && !hasTeams);
+  const visibleTab = !gone ? tab : tab === "edit" ? "attendance" : usual;
+  // Teams that are not confirmed yet stay while the host looks at another tab.
+  const [teams, setTeams] = useState<TeamsWork>({});
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -93,6 +100,7 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
         <TabsList className="mb-4 w-fit max-w-full overflow-x-auto *:shrink-0">
           {canEdit && <TabsTrigger value="edit">{t("activity:manage.edit")}</TabsTrigger>}
           <TabsTrigger value="roster">{t("activity:manage.roster")}</TabsTrigger>
+          {hasTeams && <TabsTrigger value="teams">{t("activity:teams.title")}</TabsTrigger>}
           <TabsTrigger value="attendance">{t("activity:manage.attendanceTab")}</TabsTrigger>
           <TabsTrigger value="gear">{t("activity:gear.title")}</TabsTrigger>
           <TabsTrigger value="invites">{t("activity:invites.tab")}</TabsTrigger>
@@ -105,6 +113,11 @@ function ManagePage({ activity, account }: { activity: Activity; account: string
         <TabsContent value="roster">
           <Roster activity={activity} account={account} canRemove={published && !started} />
         </TabsContent>
+        {hasTeams && (
+          <TabsContent value="teams">
+            <TeamsPanel account={account} activity={activity} work={teams} onWork={setTeams} />
+          </TabsContent>
+        )}
         <TabsContent value="attendance">
           <Attendance activity={activity} account={account} />
         </TabsContent>
