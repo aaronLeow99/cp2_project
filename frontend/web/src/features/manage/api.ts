@@ -125,6 +125,7 @@ export function useManagement(account: string, activity: Activity) {
       keys.roster(activity_id),
       keys.attendance(activity_id),
       keys.risk(activity_id),
+      ["teams", activity_id],
       keys.hosted,
       ["activities"],
       ["recommendations"],
