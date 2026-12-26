@@ -16,6 +16,8 @@ export const CREATE_LIMITS = {
   tags: 5,
   spots: { min: 2, max: 100 },
   waitlist: { min: 0, max: 50 },
+  /** Teams need room for two teams of two (ADR 0030). */
+  teamsFrom: 4,
   fee: { min: 1, max: 500 },
   leadMinutes: 15,
   aheadDays: 180,
@@ -74,6 +76,17 @@ export const activityFormValues = createValues.extend({
   tags: z.array(z.string()).max(L.tags),
 });
 export type ActivityFormValues = z.infer<typeof activityFormValues>;
+
+/** The web's form: teams are not in the App yet, and its form must name every field it is given. */
+export const webFormValues = activityFormValues.extend({
+  /** Whether the host forms teams (ADR 0030); see `teamsPossible`. */
+  teams_enabled: z.boolean(),
+});
+export type WebFormValues = z.infer<typeof webFormValues>;
+
+/** Teams need a category that asks for a level and enough spots. Elsewhere the API refuses them. */
+export const teamsPossible = (asksLevel: boolean | undefined, spots: number) =>
+  asksLevel === true && spots >= L.teamsFrom;
 
 /** Wall-clock date and time to a UTC ISO instant, or null; the app passes its zone helper. */
 export type ToInstant = (date: string, time: string) => string | null;
@@ -154,7 +167,12 @@ export function createSchema(now: () => Date, toInstant: ToInstant, original?: O
   return createValues.superRefine(formRules(now, toInstant, original));
 }
 
-/** The schema of the web's form. */
+/** The schema of the App's form with a meeting point and tags. */
 export function activityFormSchema(now: () => Date, toInstant: ToInstant, original?: Original) {
   return activityFormValues.superRefine(formRules(now, toInstant, original));
+}
+
+/** The schema of the web's form. */
+export function webFormSchema(now: () => Date, toInstant: ToInstant, original?: Original) {
+  return webFormValues.superRefine(formRules(now, toInstant, original));
 }

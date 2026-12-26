@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { activityFormSchema, type ActivityFormValues } from "../../../lib/schemas";
+import { webFormSchema, teamsPossible, type WebFormValues } from "../../../lib/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -71,12 +71,12 @@ export function CreatePage({
   const [unresolved, setUnresolved] = useState(false);
   const [ownMinimum, setOwnMinimum] = useState(() => Boolean(stored?.ownMinimum));
 
-  const schema = useMemo(() => activityFormSchema(() => new Date(), toInstant), []);
-  const form = useForm<ActivityFormValues>({
+  const schema = useMemo(() => webFormSchema(() => new Date(), toInstant), []);
+  const form = useForm<WebFormValues>({
     resolver: zodResolver(schema),
     defaultValues: stored?.values ?? EMPTY_VALUES,
   });
-  const values = useWatch({ control: form.control }) as ActivityFormValues;
+  const values = useWatch({ control: form.control }) as WebFormValues;
   const locked = Boolean(stored?.server || stored?.request);
 
   const dirty = form.formState.isDirty;
@@ -116,10 +116,17 @@ export function CreatePage({
     setStored(draft);
   };
 
+  /** Without a choice that the page no longer offers: another category, or fewer spots. */
+  const chosen = (values: WebFormValues): WebFormValues => {
+    const picked = categories.data?.find(({ id }) => id === values.category_id);
+    const teams = teamsPossible(picked?.asks_level, values.max_players);
+    return { ...values, teams_enabled: values.teams_enabled && teams };
+  };
+
   const publish = useMutation({
     mutationFn: () =>
       withDraftLock(user, () => {
-        const values = form.getValues();
+        const values = chosen(form.getValues());
         const completed = readPublishedDraft(user, draftId);
         if (completed)
           return createAndPublish({ values, server: completed, published: true }, save);
@@ -209,7 +216,7 @@ export function CreatePage({
   const category = categories.data?.find((item) => item.id === values.category_id);
   const areaName = regions.data?.find((region) => region.id === values.area_id)?.name ?? "";
   const today = toLocalInput(new Date()).slice(0, 10);
-  const shown = { values, category, areaName };
+  const shown = { values: locked ? values : chosen(values), category, areaName };
 
   return (
     <div className="mx-auto flex w-full max-w-272.5 flex-col gap-6">
@@ -266,7 +273,12 @@ export function CreatePage({
             today={today}
             locked={locked}
           />
-          <SpotsAndFee form={form} locked={locked} minimumFollows={!ownMinimum} />
+          <SpotsAndFee
+            form={form}
+            locked={locked}
+            asksLevel={category?.asks_level}
+            minimumFollows={!ownMinimum}
+          />
           <TagField
             form={form}
             category={category}

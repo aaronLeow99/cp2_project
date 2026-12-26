@@ -42,13 +42,22 @@ const activity = {
   venue,
 } as unknown as Activity;
 
-function backend(savedAddress = "") {
+function backend(savedAddress = "", { asksLevel = true, base = activity } = {}) {
   const calls = { venues: [] as unknown[], patches: [] as Record<string, unknown>[] };
-  let current = activity;
+  let current = base;
   server.use(
     http.get("*/api/v1/categories", () =>
       HttpResponse.json({
-        items: [{ id: "cat-sports", code: "sports", name: "Sports", icon: "x", sort_order: 0 }],
+        items: [
+          {
+            id: "cat-sports",
+            code: "sports",
+            name: "Sports",
+            icon: "x",
+            sort_order: 0,
+            asks_level: asksLevel,
+          },
+        ],
       }),
     ),
     http.get("*/api/v1/regions", () =>
@@ -91,6 +100,8 @@ function backend(savedAddress = "") {
     http.patch("*/api/v1/activities/act-1", async ({ request }) => {
       const patch = (await request.json()) as Record<string, unknown>;
       calls.patches.push(patch);
+      // As the server: an edit that makes teams impossible turns them off.
+      if (Number(patch.max_players ?? 10) < 4) current = { ...current, teams_enabled: false };
       const moved = patch.venue_id
         ? { ...venue, id: patch.venue_id as string, name: "Court One", address: "9 Jalan Lama" }
         : current.venue;
@@ -101,8 +112,8 @@ function backend(savedAddress = "") {
   return calls;
 }
 
-function renderEditor() {
-  const { client } = renderWithProviders(<ActivityEditor account="host" activity={activity} />);
+function renderEditor(shown = activity) {
+  const { client } = renderWithProviders(<ActivityEditor account="host" activity={shown} />);
   client.setQueryData(sessionKeys.session, { id: "host" });
   return userEvent.setup();
 }
@@ -232,6 +243,63 @@ describe("ActivityEditor", () => {
     await user.click(screen.getByRole("radio", { name: "Free" }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(calls.patches).toEqual([{ version: 3, fee_minor_units: 0 }]));
+  });
+
+  it("turns teams on and off, and sends only that", async () => {
+    const calls = backend();
+    const user = renderEditor();
+    await placeBox();
+    const teams = () => screen.getByRole("switch", { name: "Teams" });
+    const save = screen.getByRole("button", { name: "Save changes" });
+    expect(teams()).not.toBeChecked();
+    await user.click(teams());
+    await user.click(save);
+    await waitFor(() => expect(calls.patches).toEqual([{ version: 3, teams_enabled: true }]));
+    await waitFor(() => expect(teams()).toBeEnabled());
+    expect(teams()).toBeChecked();
+    await user.click(teams());
+    await user.click(save);
+    await waitFor(() => expect(calls.patches[1]).toEqual({ version: 4, teams_enabled: false }));
+  });
+
+  it("says that fewer than 4 spots turn teams off, and takes the answer of the server", async () => {
+    const on = { ...activity, min_players: 2, teams_enabled: true };
+    const calls = backend("", { base: on });
+    const user = renderEditor(on);
+    await placeBox();
+    const spots = screen.getByLabelText("Total spots");
+    const off = /Saving turns them off/;
+    fireEvent.change(spots, { target: { value: "4" } });
+    expect(screen.getByRole("switch", { name: "Teams" })).toBeChecked();
+    expect(screen.queryByText(off)).not.toBeInTheDocument();
+    fireEvent.change(spots, { target: { value: "3" } });
+    expect(screen.queryByRole("switch", { name: "Teams" })).not.toBeInTheDocument();
+    expect(screen.getByText(off)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(calls.patches).toEqual([{ version: 3, max_players: 3 }]));
+    await waitFor(() => expect(screen.queryByText(off)).not.toBeInTheDocument());
+    // Room again: teams stay off until the host turns them on.
+    fireEvent.change(spots, { target: { value: "8" } });
+    expect(screen.getByRole("switch", { name: "Teams" })).not.toBeChecked();
+  });
+
+  it("does not send teams that were turned on before the spots became too few", async () => {
+    const base = { ...activity, min_players: 2 };
+    const calls = backend("", { base });
+    const user = renderEditor(base);
+    await placeBox();
+    await user.click(screen.getByRole("switch", { name: "Teams" }));
+    fireEvent.change(screen.getByLabelText("Total spots"), { target: { value: "3" } });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(calls.patches).toEqual([{ version: 3, max_players: 3 }]));
+  });
+
+  it("offers no teams where the category asks for no level", async () => {
+    backend("", { asksLevel: false });
+    renderEditor();
+    await placeBox();
+    expect(screen.queryByRole("switch", { name: "Teams" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Saving turns them off/)).not.toBeInTheDocument();
   });
 
   it("leaves the minimum alone when the number of spots changes", async () => {

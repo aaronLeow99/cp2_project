@@ -174,7 +174,8 @@
       "you": "Anda",
       "spotsValue": "{{min}} hingga {{max}} pemain, {{waitlist}} dalam senarai menunggu",
       "youPlay": "Anda bermain dan mengambil satu tempat.",
-      "youHost": "Anda menganjur tanpa mengambil tempat."
+      "youHost": "Anda menganjur tanpa mengambil tempat.",
+      "teams": "Anda boleh membahagikan orang kepada pasukan."
     },
     "titleLimit": "Gunakan 2 hingga 80 aksara.",
     "startLimit": "Pilih masa mula sekurang-kurangnya 15 minit dari sekarang dan dalam 180 hari.",
@@ -235,7 +236,10 @@
     "saveDraft": "Simpan draf",
     "draftSaved": "Draf disimpan pada peranti ini.",
     "draftNotSaved": "Draf tidak dapat disimpan pada peranti ini.",
-    "publishNext": "Terbitkan"
+    "publishNext": "Terbitkan",
+    "teams": "Pasukan",
+    "teamsHint": "Bahagikan orang kepada pasukan mengikut tahap. Ahli melihat pasukan selepas anda mengesahkannya.",
+    "teamsOff": "Pasukan memerlukan sekurang-kurangnya 4 tempat dan kategori yang meminta tahap. Pasukan dimatikan apabila anda menyimpan."
   },
   "manage": {
     "hosted": "Aktiviti anjuran saya",
@@ -417,5 +421,59 @@
     "mine": "Tempahan saya",
     "mineLoading": "Memuatkan tempahan anda…",
     "mineEmpty": "Anda belum ada tempahan."
+  },
+  "teams": {
+    "title": "Pasukan",
+    "intro": "Cadangan mengagihkan tahap dan, jika boleh, mengasingkan orang yang pernah sepasukan. Hanya anda melihatnya sehingga anda mengesahkan.",
+    "count": "Bilangan pasukan",
+    "suggest": "Cadangkan pasukan",
+    "again": "Kocok semula",
+    "byHand": "Mula dengan pasukan kosong",
+    "tooFew": "Pasukan memerlukan sekurang-kurangnya 4 orang dengan tempat disahkan. Setakat ini: {{people}}.",
+    "none": "Belum ada pasukan",
+    "team": "Pasukan {{number}}",
+    "people": "Orang: {{people}}",
+    "empty": "Tiada sesiapa dalam pasukan ini.",
+    "option": "Pasukan {{number}} ({{people}})",
+    "move": "Pindahkan",
+    "moveName": "Pindahkan {{name}}",
+    "place": "Pilih pasukan",
+    "placeName": "Pilih pasukan untuk {{name}}",
+    "movedTo": "{{name}} kini dalam pasukan {{number}}.",
+    "was": "Dahulu dalam pasukan {{number}}",
+    "changed": "Bertukar pasukan: {{people}}",
+    "suggested": "Pasukan dicadangkan: {{teams}}",
+    "emptied": "Pasukan kosong: {{teams}}",
+    "previous": "Kembalikan pasukan sebelumnya",
+    "back": "Pasukan sebelumnya telah dikembalikan.",
+    "outdated": "Ada perubahan sejak anda bermula: seseorang menyertai atau keluar, atau pasukan disahkan pada peranti lain. Pasukan anda disimpan. Orang yang keluar telah dibuang, dan orang baharu berada di bawah “Belum ada pasukan”. Semak pasukan sebelum mengesahkan.",
+    "checked": "Saya sudah menyemak pasukan",
+    "checkedDone": "Anda boleh teruskan dengan pasukan ini.",
+    "confirm": "Sahkan pasukan",
+    "confirmHint": "Ahli akan melihat pasukan, dan sembang menerima mesej.",
+    "confirmed": "Pasukan disahkan.",
+    "saved": "Ahli melihat pasukan ini.",
+    "unsaved": "Belum disahkan. Perubahan anda hilang jika anda meninggalkan atau memuat semula halaman ini.",
+    "problem": {
+      "outdated": "Semak perubahan di atas dahulu.",
+      "place": "Letakkan semua orang dalam pasukan dahulu.",
+      "empty": "Setiap pasukan memerlukan sekurang-kurangnya seorang.",
+      "tooMany": "{{people}} orang boleh membentuk paling banyak {{teams}} pasukan. Pilih bilangan yang lebih kecil di atas."
+    },
+    "waiting": "Penganjur belum mengesahkan pasukan.",
+    "waitingHost": "Ahli melihat pasukan selepas anda mengesahkannya.",
+    "without": "Orang tanpa pasukan: {{people}}",
+    "manage": "Urus pasukan",
+    "you": "Anda",
+    "noTeams": "Tiada pasukan yang disahkan.",
+    "loadFailed": "Tidak dapat memuatkan pasukan.",
+    "levelsFailed": "Tidak dapat memuatkan tahap. Anda masih boleh membuat pasukan.",
+    "errors": {
+      "outOfDate": "Orang atau pasukan telah berubah. Semak dan sahkan semula.",
+      "tooFewPeople": "Orang yang disahkan tidak cukup untuk bilangan pasukan ini.",
+      "locked": "Pasukan tidak boleh diubah lagi: ia telah dimatikan, atau aktiviti sudah tamat.",
+      "tooManySuggestions": "Terlalu banyak cadangan diminta. Tunggu beberapa minit, atau buat pasukan sendiri.",
+      "unavailable": "Cadangan tidak berfungsi sekarang. Cuba lagi kemudian, atau buat pasukan sendiri."
+    }
   }
 }

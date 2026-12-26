@@ -6,7 +6,7 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { cn } from "../../../lib/cn";
 import { useAppTranslation } from "../../../lib/i18n";
-import { CREATE_LIMITS, type ActivityFormValues } from "../../../lib/schemas";
+import { CREATE_LIMITS, type WebFormValues } from "../../../lib/schemas";
 import { SEARCH_DEBOUNCE } from "../../activities/explore-filters";
 import type { Region } from "../../onboarding/api";
 import { useVenueSearch, type Venue } from "../api";
@@ -51,7 +51,7 @@ export function placeSuggestions(
 }
 
 /** Puts a saved venue in the form: its own name, area and address. */
-export function pickVenue(form: UseFormReturn<ActivityFormValues>, venue: Venue) {
+export function pickVenue(form: UseFormReturn<WebFormValues>, venue: Venue) {
   const options = { shouldDirty: true, shouldValidate: form.formState.isSubmitted } as const;
   form.setValue("venue", venue.name, options);
   form.setValue("venue_id", venue.id, options);
@@ -71,7 +71,7 @@ export function PlaceField({
   regions,
   children,
 }: {
-  form: UseFormReturn<ActivityFormValues>;
+  form: UseFormReturn<WebFormValues>;
   account: string;
   homeArea?: string | null;
   regions: Region[];
