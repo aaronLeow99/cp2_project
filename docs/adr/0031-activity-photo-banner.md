@@ -1,10 +1,10 @@
 # ADR 0031: Activity photo banner
 
 - Status: Accepted 2026-12-26 (owner). **Approved, not built** (D-32, D-33).
-- Changes: `system_design.md` 3.25 -> 3.26 (§5.3, §5.4, §6.1, §6.2, §9.1, §9.3, §15.2, §15.4,
+- Changes: `system_design.md` 3.26 -> 3.27 (§5.3, §5.4, §6.1, §6.2, §9.1, §9.3, §15.2, §15.4,
   §16.2), `docs/design/ui-spec.md`, `docs/plans/web-roadmap.md`, `docs/plans/a1.md`, `PLAN.md`.
-- Migration: uses **the next available migration number at merge time** (after T-W8.04's migrations
-  `0043` and `0044`).
+- Migration: uses **the next available migration number at merge time** (after T-W8.04's migration
+  `0043` merged in #126, and `0044` if merged first).
 
 ## Context
 
@@ -107,5 +107,5 @@ handling, privacy enforcement, and disk usage simple with zero new dependencies.
   `pg_dump` grows only by metadata rows (< 200 KB per 1,000 photos).
 - Anonymous `GET /media/cover/{file_id}.webp` is allowed only for current covers of `public` and
   `unlisted` activities; `invite_only`, `draft`, and deleted/replaced covers return `404`.
-- Implementation rolls out in three code PRs after this ADR: backend (after T-W8.04 migrations
-  `0043` and `0044`), Web, and Android.
+- Implementation rolls out in three code PRs after this ADR: backend (using the next available
+  migration number at merge time), Web, and Android.

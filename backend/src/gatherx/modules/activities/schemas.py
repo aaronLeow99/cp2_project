@@ -163,6 +163,12 @@ class ActivityFields(BaseModel):
     fee_minor_units: Count = 0
     currency: Currency = "MYR"
     level: ActivityLevel = "all_levels"
+    # The factory keeps it optional in the generated types, so clients written before it compile.
+    teams_enabled: bool = Field(
+        default_factory=bool,
+        description="Whether the host forms teams (ADR 0030). Only where the category asks for a "
+        "level and the activity allows at least 4 players; fixed once the activity has started.",
+    )
 
     @field_validator("starts_at", "ends_at")
     @classmethod
@@ -233,6 +239,10 @@ class ActivityPatch(VersionRequest):
     tags: ActivityTags | None = None
     currency: Currency | None = None
     level: ActivityLevel | None = None
+    teams_enabled: bool | None = Field(
+        default=None,
+        description="Left out, teams turn off by themselves when the edit makes them impossible.",
+    )
 
     @model_validator(mode="after")
     def validate_patch(self) -> Self:

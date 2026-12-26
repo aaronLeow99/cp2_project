@@ -1,6 +1,8 @@
 # ADR 0024 RQ2 production risk score
 
-Accepted 2026-12-21 (D-24).
+Accepted 2026-12-21 (D-24). Note (D-45, owner 2026-12-26): the formal online pilot, frozen
+pilot-arm prior and individual intervention thresholds will not be built; completed offline RQ2
+comparisons stay unchanged, and production uses the uniform Bayesian shortfall warning (ADR 0029).
 
 Use the Beta-Binomial posterior mean for production attendance probabilities.
 Fix the prior strength at ten and center the prior on the verified no-show rate

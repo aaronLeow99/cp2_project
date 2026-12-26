@@ -1,6 +1,8 @@
 # ADR 0015: Lock order and table ownership
 
-- Status: Accepted 2026-12-13 (owner).
+- Status: Accepted 2026-12-13 (owner). Note (D-45, owner 2026-12-26): the research consent UI/flow
+  (T-W8.08) and formal online pilot will not be built; existing backend consent locking and
+  snapshot reuse code remains untouched for now.
 - Changes: `system_design.md` 3.4 -> 3.5 and the T-W2.07 roadmap.
 
 ## Context

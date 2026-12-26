@@ -21,6 +21,7 @@ import { LevelBadge } from "../../l3-components/LevelBadge";
 import { isFull, moreNeeded, phase, seatShare, seatsLeft, timeSpan } from "../../lib/activity-facts";
 import { useAppTranslation, useLocale } from "../../lib/i18n";
 import type { Activity } from "../../lib/models";
+import { usePersonName } from "../../lib/person-name";
 import { notify } from "../../lib/toast-store";
 import { viewerOf } from "../../lib/viewer";
 
@@ -47,7 +48,8 @@ export function ActivityDetails({ activity, category, area, now, notice }: Props
   const price = formatPrice(activity.fee_minor_units, activity.currency);
   const venue = activity.venue;
   const panel = { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface } as const;
-  const hostName = activity.organiser_hidden ? t("activity:host.hidden") : activity.organiser_name;
+  const host = usePersonName()(activity.organiser_name, activity.organiser_deleted);
+  const hostName = activity.organiser_hidden ? t("activity:host.hidden") : host;
 
   const openMaps = (url: string) => {
     Linking.openURL(url).catch(() => notify("error", t("activity:facts.mapsFailed")));

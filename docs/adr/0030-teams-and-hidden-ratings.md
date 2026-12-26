@@ -1,6 +1,9 @@
 # ADR 0030: Teams with hidden ratings
 
-- Status: Accepted 2026-12-25 (owner). **Approved, not built** (T-W8.04). Follows D-22 and D-42.
+- Status: Accepted 2026-12-25 (owner). Decisions 1 to 7 are built (T-W8.04 PR 2, #126, migration
+  0043, see the addendum); results and ratings, decisions 8 to 11, are **Approved, not built**.
+  Follows D-22 and D-42. Note (D-45, owner 2026-12-26): online E-RQ3 experiment arms and the pilot
+  study will not be built; completed offline `levels-v1` results stay unchanged.
 - Replaces ADR 0026 decision 6 in part, its sentence on INV-09 in decision 9, and its rejected
   alternative "OpenSkill online". Adds an item to the addendum of ADR 0028.
 - Changes: `system_design.md` 3.24 -> 3.25 (§5, §6.7, §7.4, §8, §9, §10, §13, §14.1, §15),
@@ -103,3 +106,24 @@ optimum in all 252 cases that have one; snake reached it in 106.
 - OpenSkill adds up a team, while §13 compares averages. With uneven teams the larger one is expected
   to win, which is wrong where the extra player only rotates.
 - A host can enter a wrong result. It only affects how later teams are balanced.
+
+## Addendum 2026-12-26: details settled while building PR 2
+
+1. **Who arrives (decision 7).** Somebody who leaves and comes back has arrived: they have no team until
+   the host confirms again. Votes and gear claims follow the same rule (INV-27, ADR 0019).
+2. **The switch (decision 1).** An edit that makes teams impossible turns them off, because a client that
+   does not know teams must still be able to make it. A request that asks for teams at the same time is
+   refused. Turning teams off hides confirmed teams and does not delete them.
+3. **Confirming again (decision 6).** Every change posts one chat notice, `teams_confirmed`. Sending the
+   teams that are already saved changes nothing and posts nothing, so a request can be repeated.
+4. **Something changed meanwhile.** The host sends the version of the teams they saw and a roster token.
+   The token stands for who has a confirmed seat and since when. Another version, or another token
+   because somebody left, arrived, or left and came back, is a conflict. The version and the RSVP ids
+   alone miss the last case. The token has no level in it and only the host gets it (owner,
+   2026-12-26). So it stays the same when somebody changes their level without leaving, which the host
+   is not told about either; the teams they confirm then still use the level of the suggestion.
+5. **Order (decision 5).** A suggestion has a random order. Confirmed teams keep the host's numbers and
+   list their people by name.
+6. **After the end** the teams stay readable for members. After a cancellation there are none.
+7. **How often (decision 5).** A host gets at most 30 suggestions in 10 minutes, over all their
+   activities; only requests that lead to a search count (owner, 2026-12-26). Confirming has no limit.

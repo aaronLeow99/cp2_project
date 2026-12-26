@@ -57,7 +57,7 @@ frontend/web/
     ├── components/
     │   ├── ui/                  shadcn primitives (styled by tokens)
     │   ├── icons/               coolicons.tsx (coolicons Duotone, MIT notice beside it)
-    │   └── common/              ActivityCard, LevelBadge, StarField, EmptyState, ErrorState, Skeletons, PriceBadge, UserChip, ShareDialog
+    │   └── common/              ActivityCard, LevelBadge, StarField, EmptyState, ErrorState, Skeletons, PriceBadge, UserChip
     ├── lib/                     api.ts (client, CSRF, refresh), ws.ts, time.ts, share.ts, errors.ts
     └── styles/                  tokens.css, globals.css, aurora.css
 frontend/shared/
@@ -214,9 +214,9 @@ to the SPA at `/a/{slug}?preview=share`. Unlisted and generic HTML carry `noinde
 Static product images are in `public/og/`. The preview API uses the same metadata allowlist
 for guests, hosts and members (INV-20, D-08). The browser counts each interactive share entry by
 day using the nil-ref bucket or an explicit valid ref. Share buttons and QR codes use clean URLs.
-The share button copies the link and shows "Link copied" in the activity panel and card menu
-(built in #101/#109). Replacing `ShareDialog` (native share sheet, WhatsApp, Telegram and QR
-code) on the full activity page and in the chat details panel is **Approved, not built** (D-39).
+The share button copies the link and shows "Link copied" everywhere on the web (activity panel
+and card menu in #101/#109; full activity page and chat details panel in #125, which removed
+`ShareDialog`; D-39).
 
 The browser carries the activity link through registration, sign-in and onboarding and sends
 `source=share_link` on RSVP. Invitation secrets stay in sessionStorage for one hour from capture.

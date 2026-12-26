@@ -4,8 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { matchLocale } from "@gatherx/i18n/metadata";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import type { Text } from "react-native";
 
 import { errorKey, type TranslationKey } from "../../lib/errors";
 import { useAppTranslation } from "../../lib/i18n";
@@ -13,7 +14,7 @@ import { useNotice } from "../../lib/notice-store";
 import { meKey } from "../../lib/query";
 import { registerSchema, signInBody, signInSchema, type RegisterValues, type SignInValues } from "../../lib/schemas";
 import { AppText, Button, Card, Row } from "../../l1-controls";
-import { FormTextField, Notice, Screen } from "../../l2-compositions";
+import { FormTextField, moveReaderTo, Notice, Screen } from "../../l2-compositions";
 import { mobileSession } from "./session";
 import { useMe } from "./use-me";
 
@@ -182,6 +183,9 @@ export function AuthScreen({ initialMode }: { initialMode: Mode }) {
   // A failed session check still lets the user sign in.
   const shownError = error ?? (me.isError ? "auth:error.sessionCheck" : null);
   const shownNotice = notice ?? leftover.key;
+  // The screen that left the message is gone, and with it the place of a screen reader.
+  const message = useRef<Text>(null);
+  useEffect(() => (leftover.key ? moveReaderTo(message) : undefined), [leftover.key]);
 
   function show(next: Mode, text: string, message: TranslationKey | null = null) {
     leftover.clear();
@@ -219,7 +223,7 @@ export function AuthScreen({ initialMode }: { initialMode: Mode }) {
           <SignInForm key="login" {...props} onSwitch={(text) => show("register", text)} />
         )}
         {shownError && <Notice tone="error" message={t(shownError)} />}
-        {shownNotice && <Notice tone="info" message={t(shownNotice)} />}
+        {shownNotice && <Notice tone="info" message={t(shownNotice)} text={message} />}
       </Card>
     </Screen>
   );

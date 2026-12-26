@@ -3,6 +3,7 @@
 import { router } from "expo-router";
 import IdCard from "lucide-react-native/icons/id-card";
 import KeyRound from "lucide-react-native/icons/key-round";
+import Trash2 from "lucide-react-native/icons/trash-2";
 
 import { LinkRow, Screen } from "../../../l2-compositions";
 import { useAppTranslation } from "../../../lib/i18n";
@@ -13,6 +14,7 @@ export default function AccountSettingsScreen() {
     <Screen edges={["left", "right", "bottom"]}>
       <LinkRow icon={IdCard} title={t("settings:account.info")} hint={t("app:account.infoHint")} onPress={() => router.push("/settings/account-information")} />
       <LinkRow icon={KeyRound} title={t("app:account.password")} hint={t("app:account.passwordHint")} onPress={() => router.push("/settings/change-password")} />
+      <LinkRow icon={Trash2} title={t("settings:delete.title")} hint={t("settings:delete.hint")} onPress={() => router.push("/settings/delete-account")} />
     </Screen>
   );
 }

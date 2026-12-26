@@ -1,8 +1,10 @@
 # ADR 0029: The shortfall warning for hosts
 
-- Status: Accepted 2026-12-24 (owner, with the T-W8.02 plan). This includes the use of attendance
-  data that D-41 leaves to the project lead.
-- Extends ADR 0024 for the time before the formal pilot. The pilot's rules in ADR 0024 stay.
+- Status: Accepted 2026-12-24 (owner, with the T-W8.02 plan); built (#108 backend, #117 web, #124
+  Android). This includes the use of attendance data that D-41 leaves to the project lead.
+- Amended by D-45 (owner, 2026-12-26): the formal online pilot, scheduled predictions, intervention
+  arms and research export (decision 6) will not be built; this rolling-average shortfall warning
+  is the permanent production behaviour. Completed offline RQ2 results in ADR 0024 stay unchanged.
 
 ## Context
 

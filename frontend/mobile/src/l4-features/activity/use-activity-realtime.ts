@@ -25,7 +25,7 @@ export function useActivityRealtime(activity: Activity, routeId = activity.id): 
     }
     void client.invalidateQueries({ queryKey: ["gear", activityId] });
     void client.invalidateQueries({ queryKey: ["rsvps"] });
-    // The host's shortfall warning depends on who is coming, not only on how many.
-    void client.invalidateQueries({ queryKey: ["risk", activityId] });
+    // For the host's Manage page: who is on the lists, and the shortfall warning, which depends on them.
+    for (const list of ["roster", "attendance", "risk"]) void client.invalidateQueries({ queryKey: [list, activityId] });
   });
 }

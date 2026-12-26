@@ -2,7 +2,10 @@
 
 - Status: Accepted 2026-12-22 (owner, D-30). Supersedes in part ADR 0010 and ADR 0011. Superseded in
   part by ADR 0030 (2026-12-25): decision 6 on match results and online ratings, and INV-09 in
-  decision 9.
+  decision 9. Superseded in part by D-45 (owner, 2026-12-26): T-W8.05 experiment freeze and
+  pseudonymised research exports in decision 2, and the online pilot control arm in INV-13
+  (decision 9), will not be built; operational server CLI commands (deactivate account, take down
+  activity, attendance audit) stay.
 - Changes: `system_design.md` 3.20 -> 3.21 (applied in place), `PLAN.md`, `web-roadmap.md`,
   `web_architecture.md`, `docs/plans/a1.md`, `docs/design/ui-spec.md` 2.0, `README.md`.
 

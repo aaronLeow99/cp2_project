@@ -503,6 +503,7 @@ _NOTICE_KEYS: dict[str, set[str] | None] = {
     "venue_changed": None,
     "level_changed": {"level"},
     "gear_renamed": {"from", "to"},
+    "teams_confirmed": None,
 }
 _ACTIVITY_LEVELS = {"all_levels", *LEVELS}
 _LEVEL_FIELDS = {"level", "last_level"}

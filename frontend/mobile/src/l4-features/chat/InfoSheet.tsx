@@ -13,6 +13,7 @@ import { Sheet } from "../../l2-compositions";
 import { errorKey } from "../../lib/errors";
 import { useAppTranslation, useLocale } from "../../lib/i18n";
 import type { Activity } from "../../lib/models";
+import { usePersonName } from "../../lib/person-name";
 import { notify } from "../../lib/toast-store";
 import { chatKeys, setMute } from "./api";
 import { isMuted, mutedForever } from "./timeline";
@@ -30,6 +31,7 @@ type Props = {
 
 export function InfoSheet({ visible, activity, mutedUntil, onClose, onDetails, onCopyLink, onLeave }: Props) {
   const { t } = useAppTranslation();
+  const person = usePersonName();
   const locale = useLocale();
   const { colors, space } = useTheme();
   const client = useQueryClient();
@@ -52,7 +54,7 @@ export function InfoSheet({ visible, activity, mutedUntil, onClose, onDetails, o
   return (
     <Sheet visible={visible} title={t("chat:panel.title")} onClose={onClose} closeLabel={t("common:close")}>
       <AppText variant="card">{activity.title}</AppText>
-      {activity.organiser_name !== "" && <AppText variant="muted">{t("chat:room.hostedBy", { name: activity.organiser_name })}</AppText>}
+      {activity.organiser_name !== "" && <AppText variant="muted">{t("chat:room.hostedBy", { name: person(activity.organiser_name, activity.organiser_deleted) })}</AppText>}
       <View style={{ gap: space.sm, paddingVertical: space.md }}>
         <AppText variant="label">{t("chat:panel.plan")}</AppText>
         {line(CalendarDays, formatDateTime(activity.starts_at, locale))}
