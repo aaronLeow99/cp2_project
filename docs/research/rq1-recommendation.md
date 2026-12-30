@@ -1,4 +1,4 @@
-# T-6.08 RQ1 offline recommendation replay
+# RQ1: offline recommendation replay (T-6.08)
 
 Approved by the owner on 2026-12-21 (D-26). Scope is an offline comparison under
 [system design §11](../architecture/system_design.md#11-rq1-recommendation).

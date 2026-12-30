@@ -1,4 +1,4 @@
-# T-6.02 ExecPlan — Kaggle pipeline validation
+# RQ2: the Kaggle dataset (T-6.02)
 
 The owner supplied the v5 source file at `research/data/KaggleV2-May-2016.csv`.
 Its SHA-256 is `9132d3e7d0246617df9041d3764f20ad6f08e7b0d9f0997fa254fc5e52eda27d`.

@@ -90,7 +90,7 @@ Everything below is built.
 | Badges removed | PR 4 |
 | Twelve categories, pilot categories, profile statistics (always shown, twelve radar axes) | PR 5 |
 | Activity and RSVP levels; onboarding without levels | PR 6 |
-| Server CLI | T-W8.05 ([plan](../plans/t-w8.05.md)) |
+| Server CLI | T-W8.05 |
 | Teams from RSVP levels | T-W8.04 |
 
 ## Alternatives rejected

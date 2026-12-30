@@ -1,4 +1,4 @@
-// Expo config plugin: Google's file for push (A1.21, docs/plans/a1.md section 4).
+// Expo config plugin: Google's file for push (frontend/mobile/README.md, "Push").
 //
 // `google-services.json` stays outside the repository. Its place is GATHERX_GOOGLE_SERVICES_FILE, or else
 // ~/gatherx-secrets/google-services.json. `expo prebuild` copies it into the generated, git-ignored android/ folder and

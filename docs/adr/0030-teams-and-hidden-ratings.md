@@ -7,7 +7,7 @@
 - Replaces ADR 0026 decision 6 in part, its sentence on INV-09 in decision 9, and its rejected
   alternative "OpenSkill online". Adds an item to the addendum of ADR 0028.
 - Changes: `system_design.md` 3.24 -> 3.25 (§5, §6.7, §7.4, §8, §9, §10, §13, §14.1, §15),
-  `PLAN.md`, `web-roadmap.md`, `README.md`. Plan: `docs/plans/t-w8.04.md`.
+  `PLAN.md`, `web-roadmap.md`, `README.md`.
 
 ## Context
 
@@ -20,7 +20,7 @@ without results the teams are as good as ADR 0026 made them.
 Categories are broad (ADR 0026 decision 3). Sports holds badminton and football, so one rating per
 category would let a badminton result overrule the "Beginner" a person chose for football.
 
-The offline experiment on three levels (`levels-v1`, [plan](../plans/t-w8.04.md)) supports D-22: local
+The offline experiment on three levels (`levels-v1`, [record](../research/rq3-levels.md)) supports D-22: local
 search was better than snake in 228 of 360 synthetic cases and the same in 132, and reached the certified
 optimum in all 252 cases that have one; snake reached it in 106.
 

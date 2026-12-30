@@ -84,12 +84,12 @@ The T-6.03 verifier checks the authorised source hash, reports cutoff exclusions
 and diagnostic counts, and reproduces date partitions for the Kaggle feature groups
 and the synthetic T-24h/T-2h cohorts. It prints only aggregates and hashes.
 The exact column lists, availability assumptions and fold audit are in
-[the T-6.03 plan](../docs/plans/t-6.03.md). T-6.04 owns the model comparison.
+[the feature record](../docs/research/rq2-features.md). T-6.04 owns the model comparison.
 
 ## RQ3 on three discrete levels
 
 The levels Beginner, Intermediate and Advanced as 1, 2 and 3 (T-W8.04). The result is in
-[the T-W8.04 plan](../docs/plans/t-w8.04.md). Use a new output directory:
+[the levels record](../docs/research/rq3-levels.md). Use a new output directory:
 
 ```powershell
 $env:PYTHONPATH = "$PWD;$PWD\backend\src"
@@ -101,7 +101,7 @@ uv run --project research --locked python -m research.rq3.levels research/artifa
 
 T-6.08 compares Chronological, Popularity, Weighted and Weighted + MMR rankers on a separate
 synthetic world. The protocol, simulator design and its limits are in
-[the T-6.08 plan](../docs/plans/t-6.08.md). Tests and stages:
+[the replay record](../docs/research/rq1-recommendation.md). Tests and stages:
 
 ```powershell
 $env:PYTHONPATH = "$PWD;$PWD\backend\src"

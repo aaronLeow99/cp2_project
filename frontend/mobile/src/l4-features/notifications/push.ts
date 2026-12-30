@@ -1,4 +1,4 @@
-// Phone push (A1.21, docs/plans/a1.md section 4): which account this phone is registered for, and that it never gets
+// Phone push (frontend/mobile/README.md): which account this phone is registered for, and that it never gets
 // the push of another one. No React Native APIs, so tests/mobile/push.test.mjs can run it; registration.ts has the
 // phone and the server.
 //

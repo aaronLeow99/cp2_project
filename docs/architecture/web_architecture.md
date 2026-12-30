@@ -157,7 +157,7 @@ roles (ADR 0026); PR 3 removed `RequireRole`.
   (LAYOUT.md, ui-spec.md section 2). Content max 1200 px; right rail from 1280 px.
 - Grid: `repeat(auto-fill, minmax(220px, 1fr))`, gap 20.
 - Token values live only in `styles/tokens.css`, specified by ui-spec.md section 3, which
-  also maps its colour names to the names in the code. Old and new values: `docs/plans/u1.md`.
+  also maps its colour names to the names in the code.
   The tests in `styles/tokens.test.ts` keep the contrast, border and neutrality rules.
 
 ## 9. Polish checklist (every screen)
@@ -281,3 +281,15 @@ is read again, an unwanted photo removed, and the publish repeated; the draft is
 | E2E | Playwright against `make dev` | each phase exit in web-roadmap |
 | A11y | axe in Playwright | every route |
 | Backend | pytest | authz per relation (anonymous, signed-in non-member, waitlisted, member, host), INV-19 to INV-25 |
+
+### Real-stack journeys
+
+`frontend/web/e2e-real/` runs against the real API, not in CI. Use an empty local database named `gatherx_w3_exit_*` with
+the extensions of `database/init/`, and Mailpit with relay off (`MAILPIT_API_URL` if its port is not 8025). Give the same
+`DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `WEB_ORIGIN=http://localhost:5173` and SMTP settings to the API and the tests.
+
+```sh
+uv run --project backend --locked alembic -c backend/alembic.ini upgrade head
+uv run --project backend --locked uvicorn gatherx.main:app --host 127.0.0.1 --port 8000
+pnpm --filter web exec playwright test --config playwright.real.config.ts     # second terminal; starts Vite itself
+```

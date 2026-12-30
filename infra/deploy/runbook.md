@@ -1,7 +1,7 @@
 # GatherX Tester Deployment Runbook
 
 Production-like short-term deployment for `gatherx.me` on Azure for Students, following
-[docs/plans/deploy-azure.md](../../docs/plans/deploy-azure.md) (owner decision D-04). Keep all
+[azure.md](azure.md) (owner decision D-04). Keep all
 secrets, private keys, and `.env` files on the server only; never copy them into Git, PRs, or chat.
 
 ## Server directory layout
@@ -168,7 +168,7 @@ before changing it, and run only what is not yet configured:
 ## 3. Email and `/opt/gatherx/.env`
 
 The steps show Brevo. The live site has used Resend since 2026-12-24 (`smtp.resend.com:587`, STARTTLS, user
-`resend`, an API key as the password; DNS records in `docs/plans/deploy-azure.md` section 6). The
+`resend`, an API key as the password; DNS records in `azure.md` section 6). The
 variables are the same.
 
 1. Add Brevo's domain authentication DNS records in Cloudflare as **DNS only** (grey cloud):
@@ -338,7 +338,7 @@ and restore the placeholder page.
 
 ## 7. Later releases (with existing data)
 
-Follow the strict migration order in `deploy-azure.md` §9 so an old worker or API never runs
+Follow the strict migration order in `azure.md` §9 so an old worker or API never runs
 against a migrated schema. Record the current release first so rollback knows what to restore:
 
 ```sh
@@ -564,7 +564,7 @@ To rehearse `compose.prod.yaml` locally without touching the development `gather
 
 ## 11. End the test and delete all resources
 
-Follow `deploy-azure.md` §10:
+Follow `azure.md` §10:
 
 1. Notify testers that the test has ended and ask them to uninstall the APK.
 2. Export nothing and keep no backup; delete all data.

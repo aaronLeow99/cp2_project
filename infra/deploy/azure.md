@@ -1,7 +1,7 @@
-# Short-term test deployment on Azure (plan only)
+# Azure test deployment: choices and reasons
 
-> **Record of a finished plan.** It shows how this part was planned and built. The current state is in
-> `docs/architecture/system_design.md` and `PLAN.md`. PR numbers and commit ids refer to the original private repository.
+> **Record of the decisions, not the current steps.** The steps are in `runbook.md`. The plan was written on 2026-12-21, before
+> the server existed; the live site uses Resend for email.
 
 Status: **plan, decisions recorded, nothing implemented** (2026-12-21). Owner decision D-04
 (2026-12-21): an Azure for Students Linux virtual machine, a free student domain, Cloudflare DNS
@@ -20,8 +20,8 @@ page (the Azure pricing calculator for prices) before anything is created.
 3. **Deploy** (the deploy half of T-W8.06, brought forward; section 9): the files in section 2,
    the VM, domain, Cloudflare and mail (sections 3 to 6).
 4. Build the release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (A1.08's signing runbook,
-   `docs/plans/a1.md` section 9).
-5. The owner tests on the OPPO Reno 13 as a tester (a1.md section 3, final check).
+   `frontend/mobile/README.md`).
+5. The owner tests on the OPPO Reno 13 as a tester.
 6. The APK and the web address go to the testers (iPhone users can use only the web address).
 7. After the test: stop the VM and delete the resource group (section 10).
 
@@ -261,7 +261,7 @@ deploy. The other tasks do not block it.
 |---|---|---|
 | **T-W7.05 Hardening audit** (security part) | **Yes, before deploy, after A1** | A public server needs: the authorization matrix reviewed, security headers and CSP set behind Nginx, rate limits working on real client IPs, `pnpm audit` and `pip-audit` with no high findings, log redaction of tokens and locations checked (INV-16), and the f-string SQL review (deferred from T-W0.06). The roadmap's W7 exit is "no open high findings". Its other parts (outbox migration to the API, axe and Lighthouse on every route, the share-click limit) follow after deploy; the split is approved. |
 | **T-W7.02 Sessions and account** | **Partly: the immediate refusal (INV-30), built in D-40 step 4 and rechecked before deploy** | Today a revoked session, a password reset or a disabled account keeps its access token for up to 15 minutes (PLAN.md Known issues, W3 follow-up). The immediate revocation lets an abused account be stopped at once. Account deletion (ADR 0028) and the password change come in the same step, so they exist before the deployment. The rest (the session list and the email change) is not needed for the test because all data is deleted afterwards. |
-| T-W7.01 MFA | No | Every account is an ordinary user (ADR 0026); the owner's account uses a long unique password. If it lands first, A1.02 adds the MFA step (a1.md section 1). |
+| T-W7.01 MFA | No | Every account is an ordinary user (ADR 0026); the owner's account uses a long unique password. If it lands first, A1.02 adds the MFA step. |
 | T-W7.03 Privacy | No | `profile_visibility` is already enforced server-side in the profiles module (T-W6.01); the rest of the task can follow, testers being a known group. |
 | T-W7.04 Translation | No | Machine-drafted zh-CN and ms are acceptable in a test that says so; human review stays open. |
 | T-W7.06 Google sign-in | No | Optional (P2); email sign-in is enough. |
@@ -312,7 +312,7 @@ section 7 are merged:
    merges each user's interests at the higher self-rated level, which then applies to every
    activity of the broad category, while joins still check the old `skill_min` and `skill_max`
    range until PR 6 removes that check (PLAN.md D-34).
-4. Release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (a1.md section 9); A1.08 adds a build
+4. Release APK with `EXPO_PUBLIC_API_URL=https://<domain>` (`frontend/mobile/README.md`); A1.08 adds a build
    check that refuses a release without an `https://` address.
 5. Smoke test: register through the app and the web, verify the email, join an activity, chat
    between two accounts, receive a notification; then the owner's Reno 13 check.

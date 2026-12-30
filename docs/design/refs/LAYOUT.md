@@ -70,7 +70,7 @@ Developer pages, not for users: `/status`, `/dev/ui`.
 ## Android app
 
 Same features, data, wording and states as the web, arranged for a phone. Visual rules are in
-`docs/design/ui-spec.md`. Feature coverage is tracked in the parity table in `docs/plans/a1.md`.
+`docs/design/ui-spec.md`.
 
 ### Shell
 

@@ -1,4 +1,4 @@
-# T-6.03 · Point-in-time features
+# RQ2: point-in-time features (T-6.03)
 
 The owner approved implementation and the 60%/15%/10%/15% date split. D-23
 assigns model comparison to Kaggle, timestamp and workflow
@@ -9,7 +9,7 @@ and calibration. This task will establish separate feature contracts and tests.
 ## Kaggle · day precision
 
 - Verify the v5 file at `research/data/KaggleV2-May-2016.csv` against the SHA-256
-  and validation rules recorded in [T-6.02](t-6.02.md). For appointment day D,
+  and validation rules recorded in [the dataset record](rq2-dataset.md). For appointment day D,
   use information knowable through calendar day D−1. Keep appointment dates as
   dates in the source calendar. Filter appointments created after the end of
   D−1 before establishing any split, including appointments scheduled and held

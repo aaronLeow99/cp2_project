@@ -1,7 +1,7 @@
 // Expo config plugin: short CMake staging directories for local Windows builds (A1.00).
 //
 // React Native's CMake and Ninja steps build object paths from the full source path, which
-// exceeds Windows' 260-character limit under the pnpm layout (docs/plans/a1.md section 10).
+// exceeds Windows' 260-character limit under the pnpm layout (frontend/mobile/README.md).
 // On Windows this plugin adds a block to the generated android/settings.gradle that moves every
 // Android module's CMake staging directory to <repository root>/.cxx/<8-character hash>.
 // The hook is registered in settings.gradle (gradle.beforeProject) because the root build.gradle

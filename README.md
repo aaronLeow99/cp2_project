@@ -38,10 +38,8 @@ GatherX changes what people do.
 | RQ2 Attendance | Historical rate, overall rate, Beta-Binomial, logistic regression, LightGBM and CatBoost on 14,409 held-out medical appointments | Brier score (lower is better): 0.239 for the historical rate, 0.194 for the overall rate and the classifiers, 0.193 for Beta-Binomial, a small but clear gain over the overall rate | Beta-Binomial and a Poisson-binomial shortfall risk, shown to the host in words only |
 | RQ3 Team formation | Random, snake draft, genetic algorithm, local search and exact CP-SAT on 360 synthetic cases with three levels | Local search is better than snake in 228 cases, the same in 132 and never worse; it reached the proven optimum in all 252 cases small enough to prove one | Local search with hidden OpenSkill ratings |
 
-Protocols and full results: [`docs/plans/t-6.08.md`](docs/plans/t-6.08.md) (RQ1),
-[`t-6.04.md`](docs/plans/t-6.04.md) and [`t-6.04-followup.md`](docs/plans/t-6.04-followup.md) (RQ2),
-[`t-6.07-followup.md`](docs/plans/t-6.07-followup.md) and [`t-w8.04.md`](docs/plans/t-w8.04.md) (RQ3). How to run
-them: [`research/README.md`](research/README.md).
+Protocols and full results are in [`docs/research/`](docs/research/); how to run them is in
+[`research/README.md`](research/README.md).
 
 ## Architecture
 
@@ -74,7 +72,7 @@ them: [`research/README.md`](research/README.md).
 | `research/` | Simulators, experiments and published results |
 | `infra/` | Nginx configuration and the deployment runbook |
 | `tests/` | Backend and App tests; the web's tests are next to its code and in `frontend/web/e2e/` |
-| `docs/` | [System design](docs/architecture/system_design.md), [web architecture](docs/architecture/web_architecture.md), [decisions](docs/adr/), [UI rules](docs/design/ui-spec.md), [security review](docs/security/asvs-l1.md) |
+| `docs/` | [System design](docs/architecture/system_design.md), [web architecture](docs/architecture/web_architecture.md), [decisions](docs/adr/), [research records](docs/research/), [UI rules](docs/design/ui-spec.md), [security review](docs/security/asvs-l1.md) |
 
 Status and open points are in [`PLAN.md`](PLAN.md).
 
@@ -92,7 +90,7 @@ pnpm --filter web dev        # http://localhost:5173
 
 Emails sent in development arrive in Mailpit, <http://localhost:8025>. Celery runs in Docker, because it does
 not run natively on Windows: `docker compose build worker beat`, then `docker compose up -d worker beat`.
-Android: `pnpm --filter mobile android` (setup in [`docs/plans/a1.md`](docs/plans/a1.md)).
+Android: `pnpm --filter mobile android` (setup in [`frontend/mobile/README.md`](frontend/mobile/README.md)).
 
 Check everything before a commit, and turn on the Git hooks once per clone (they block secrets, screenshots
 and changes to published migrations and research results):

@@ -1,5 +1,5 @@
 // The links the app copies. One domain serves the web app, the API and the share pages
-// (docs/plans/deploy-azure.md), so they are built from the API's address.
+// (infra/deploy/runbook.md), so they are built from the API's address.
 import type { Activity } from "../../lib/models";
 
 /** The page that shows an activity's preview and hands the browser on to it. */

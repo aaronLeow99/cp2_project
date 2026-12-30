@@ -74,7 +74,7 @@ of other people refer to the account's id.
 9. **Backups.** A deleted account can remain in a database dump until that dump is deleted. On the
    development machine the owner deletes old `backups/*.dump` files by hand; on the deployment the
    only dump is the one taken before a migration, deleted once the migration check passes
-   (`deploy-azure.md` section 9).
+   (`infra/deploy/azure.md` section 9).
 
 ## Consequences
 
@@ -90,7 +90,7 @@ of other people refer to the account's id.
   in open and ended polls.
 - A host who deletes their account after their activities ended leaves those activities in place
   with "Deleted user" as the host.
-- Logs and backups are covered by their retention, not by the deletion (`deploy-azure.md`).
+- Logs and backups are covered by their retention, not by the deletion (`infra/deploy/azure.md`).
 
 ## Alternatives considered
 

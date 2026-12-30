@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { waitForFiniteAnimations } from "./animations";
 
 // Smoke test only: every API call is answered by page.route, so no backend is needed. Phase exit
-// journeys in docs/plans/web-roadmap.md run against the real backend (`make dev`).
+// journeys in docs/architecture/web_architecture.md section 15 run against the real backend (`make dev`).
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/**", (route) =>
     route.fulfill({

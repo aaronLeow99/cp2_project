@@ -1,4 +1,4 @@
-# T-6.07 follow-up · stronger RQ3 baselines
+# RQ3: stronger baselines (T-6.07 follow-up)
 
 ## Goal and scope
 

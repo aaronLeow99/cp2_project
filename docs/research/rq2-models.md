@@ -1,7 +1,7 @@
-# T-6.04 Model comparison and calibration
+# RQ2: model comparison and calibration (T-6.04)
 
 Planned after T-6.03. The owner approved the three-layer RQ2 evidence design
-(D-23). See [the shared feature and split plan](t-6.03.md).
+(D-23). See [the shared feature and split plan](rq2-features.md).
 
 Compare logistic regression, LightGBM, CatBoost, historical no-show rate and
 overall no-show rate on the same Kaggle rows and chronological training,

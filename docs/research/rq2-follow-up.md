@@ -1,4 +1,4 @@
-# T-6.04 follow-up: Bayesian baseline and history strata
+# RQ2: Bayesian baseline and history strata (T-6.04 follow-up)
 
 Keep [publication-v1](../../research/artifacts/rq2/publication-v1/) intact.
 Reuse its exact Kaggle rows, fitted checkpoint, validation choice, test dates,

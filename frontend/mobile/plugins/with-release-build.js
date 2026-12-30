@@ -1,4 +1,4 @@
-// Expo config plugin: the release build (A1.08, docs/plans/a1.md section 9).
+// Expo config plugin: the release build (frontend/mobile/README.md, "Release APK").
 //
 // Appends one block to the generated android/app/build.gradle:
 //  - The release APK is signed with the owner's key. Its file, passwords and alias come from the

@@ -1,6 +1,6 @@
 # GatherX System Design
 
-- Version: 4.0 (2026-12-30). It describes the system as it is built: the backend up to migration
+- Version: 4.1 (2026-12-31). It describes the system as it is built: the backend up to migration
   `0047`, the web app and the Android app. It brings versions 3.0 to 3.32 together and changes no
   decision. The version history is in §19.
 - Sources: decisions are in `docs/adr/`, the web app in `docs/architecture/web_architecture.md`, the
@@ -613,7 +613,7 @@ outbox_events      id, event_type, event_version, aggregate_type, aggregate_id,
                    last_error NULL, created_at
                    partial INDEX(available_at) WHERE status IN ('pending','retry_pending')
 audit_logs         id, actor_id, action, entity_type, entity_id, request_id,
-                   details jsonb, created_at        -- every server command, ids and counts only
+                   metadata jsonb, created_at       -- every server command, ids and counts only
                    -- (INV-16); actor_id NULL: the owner has no account there
 share_clicks       link_type (activity|profile), target_id, ref_user_id (nil UUID when none; the
                    -- clicks of a deleted account's links move there, ADR 0028),
@@ -718,8 +718,14 @@ COMMIT
 - A started activity moved to a new time (the new start is in the future) frees, in the same
   transaction, the places of deleted and deactivated accounts, by the leave and promotion rules
   (ADR 0028 addendum, item 9). The accounts of all active places are held (`FOR KEY SHARE`).
-- Phase 4 refinements (active offers on capacity and time change) in `docs/plans/phase-4-rsvp.md`
-  and `docs/plans/t-4.02.md` are part of this design.
+- A capacity below `confirmed + offered` is rejected (`CAPACITY_BELOW_OCCUPIED`), so an open offer keeps its place. A
+  waitlist limit below the number of people waiting is rejected (`WAITLIST_FULL`).
+- After a time change an open offer keeps its deadline or gets the earlier new cutoff, never a later one.
+- Promotion offers the place to the oldest waiting person who has no time conflict. Someone who is skipped keeps their
+  position.
+- An idempotency key belongs to the signed-in user and the operation. The same key with the same target and version
+  returns the first answer; with another target or version it is 422. A failed transaction keeps no receipt. Join sends
+  the activity version, accept and cancel the RSVP version.
 - Host RSVP: publish with `host_plays = true` inserts a confirmed RSVP with `is_organiser = true`
   (takes a seat; cancelling it returns `HOST_CANNOT_LEAVE`). Omitted or `false`: no RSVP, no
   seat, chat access as host; the web sends the choice explicitly, ticked by default.
@@ -1169,7 +1175,7 @@ NDCG@10 is the primary metric (D-06); Recall@10, intra-list diversity and catego
 secondary. In the replay (`replay-v1`, 1,140 evaluable requests in a simulated world, three seeds) the
 pooled NDCG@10 was 0.265 for chronological, 0.279 for popularity, 0.508 for weighted alone and 0.478 for
 weighted + MMR, which gives up a little relevance for a more varied list. Synthetic data shows how an
-algorithm behaves, not user satisfaction. Protocol and results: `docs/plans/t-6.08.md`.
+algorithm behaves, not user satisfaction. Protocol and results: `docs/research/rq1-recommendation.md`.
 
 ---
 
@@ -1221,8 +1227,8 @@ from at least 10 people with both results among them (ADR 0029). Individual prob
 ### 12.4 Evaluation
 
 Brier score is the primary offline metric (D-06). Secondary analyses include
-log loss, calibration curves, ROC-AUC, PR-AUC and ECE. Results: `docs/plans/t-6.04.md` and
-`docs/plans/t-6.04-followup.md`.
+log loss, calibration curves, ROC-AUC, PR-AUC and ECE. Results: `docs/research/rq2-models.md` and
+`docs/research/rq2-follow-up.md`.
 
 ### 12.5 Evidence and cold start
 
@@ -1293,7 +1299,7 @@ Use snake-start local search for production (D-22). Scan cross-team swaps in
 deterministic seat-pair order, accept the first improvement, and restart from the
 best partition with a seeded perturbation after a full unsuccessful scan. Use the
 shared integer score. Online it runs in the request (ADR 0030). The offline v2 comparison uses 15,680
-scored candidates per run. On three discrete levels (`levels-v1`, `docs/plans/t-w8.04.md`) local search
+scored candidates per run. On three discrete levels (`levels-v1`, `docs/research/rq3-levels.md`) local search
 was better than snake in 228 of 360 cases, the same in 132 and never worse.
 GA remains an offline comparator with both initializations.
 
@@ -1586,6 +1592,7 @@ Designing a test is not passing it. A requirement is met only when its test is g
 
 | Version | Date | What changed |
 |---|---|---|
+| 4.1 | 2026-12-31 | The RSVP rules of the finished Phase 4 plan moved into §7.2; `audit_logs.metadata` corrected |
 | 4.0 | 2026-12-30 | Rewritten to the system as built; cut features summarised; no decision changed |
 | 3.0 to 3.32 | up to 2026-12-30 | One user type, twelve categories, levels (ADR 0026); browse region (ADR 0027); account deletion (ADR 0028); shortfall warning (ADR 0029); teams and hidden ratings (ADR 0030); activity photos (ADR 0031); phone push and fewer emails (ADR 0022 addenda); server commands |
 | 1.0 to 2.x | before 3.0 | First design: backend, RSVP and waitlist, realtime, research methods |

@@ -1,8 +1,8 @@
-# T-6.07 RQ3 benchmark and evidence
+# RQ3: benchmark and evidence (T-6.07)
 
 The owner approved the 360 instances, five algorithm seeds, 252 CP-SAT instances, the
 snake-initialization ablation and the Wilcoxon comparisons. The benchmark depends on
-[T-6.06](t-6.06.md) and the independent research environment. Follow system_design §13
+the algorithms of T-6.06 and the independent research environment. Follow system_design §13
 and §14.5. The online trial and the RQ2 data-source decision remain separate.
 
 ## Frozen benchmark proposal

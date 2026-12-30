@@ -1,8 +1,8 @@
 # GatherX OWASP ASVS Level 1 Verification Record (Pre-Deploy T-W7.05)
 
 Date: 2026-12-24 (updated 2026-12-25; dependency audit repeated 2026-12-30)
-Scope: Pre-deploy security verification defined in `docs/plans/deploy-azure.md` §7 and
-`docs/plans/web-roadmap.md` T-W7.05 (security part).
+Scope: Pre-deploy security verification defined in `infra/deploy/azure.md` §7 and T-W7.05
+(security part).
 Rule: Only controls directly inspected in code, tests, or the local deployment rehearsal are marked
 **verified** or **finding**. Every uninspected control is explicitly marked **not verified**.
 
@@ -49,7 +49,7 @@ Rule: Only controls directly inspected in code, tests, or the local deployment r
   `/api/v1/auth/` (`120r/m`, `burst=60`) and `/share/` (`60r/m`, `burst=15`)
   (`infra/nginx/gatherx.conf`, PR #96).
 - **V2.5–V2.10 (MFA / T-W7.01, recovery UX, OAuth / T-W7.06) — not verified** (deferred past
-  tester deployment per `deploy-azure.md` §7).
+  tester deployment per `infra/deploy/azure.md` §7).
 
 ### V3 Session Management
 - **V3.2–V3.5 Cookie flags, CSRF, immediate revocation (INV-30) — verified:**
@@ -128,7 +128,7 @@ Rule: Only controls directly inspected in code, tests, or the local deployment r
     `test_inv25_notification_module_never_reads_chat_mute_state`,
     `test_inv24_and_inv25_critical_notifications_ignore_opt_out_and_chat_mute`).
   - Backup encryption / offsite key rotation — **not verified** (short-term throwaway test data,
-    no long-term backups per `deploy-azure.md` §4 & §10).
+    no long-term backups per `infra/deploy/azure.md` §4 & §10).
 
 ### V9 Communication
 - **V9.1–V9.2 Client & server TLS — partially verified:**
