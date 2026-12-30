@@ -1,0 +1,6 @@
+/* Radix's overlay injects a scroll-lock stylesheet. The dialogs with a picture to crop, here and in
+   features/photo, ship their lock with their CSS. */
+body:has([data-css-scroll-lock][data-state="open"]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}

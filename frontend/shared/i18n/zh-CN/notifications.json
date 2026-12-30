@@ -1,0 +1,81 @@
+{
+  "title": "通知",
+  "unreadSummary": "{{count}} 条未读",
+  "caughtUp": "已全部查看",
+  "markAll": "全部标为已读",
+  "markingAll": "处理中…",
+  "markAllFailed": "标记失败，请重试。",
+  "tabs": {
+    "label": "筛选",
+    "all": "全部",
+    "unread": "未读",
+    "reminders": "提醒"
+  },
+  "unread": "未读",
+  "bell": "{{count}} 条未读",
+  "failed": "无法加载通知。",
+  "more": "显示更早的通知",
+  "empty": {
+    "title": "这里还没有内容",
+    "body": "与你的活动有关的消息会出现在这里：补位、变更、提醒和取消。",
+    "cta": "找活动",
+    "unreadTitle": "没有未读通知",
+    "unreadBody": "所有通知都已查看。",
+    "remindersTitle": "还没有提醒",
+    "remindersBody": "你参加的活动提醒会显示在这里。"
+  },
+  "kind": {
+    "rsvp_confirmed": "你已加入“{{title}}”。",
+    "rsvp_offer": "“{{title}}”为你留了一个名额。",
+    "rsvp_changed": "“{{title}}”的时间有变化。",
+    "venue_changed": "“{{title}}”的地点有变化。",
+    "rsvp_removed": "主办人已将你移出“{{title}}”。",
+    "activity_cancelled": "“{{title}}”已取消。",
+    "rsvp_expired": "你在“{{title}}”保留的名额已过期。",
+    "t24_standard": "“{{title}}”大约一天后开始。",
+    "t2_standard": "“{{title}}”大约 2 小时后开始。",
+    "other": "关于“{{title}}”的更新。",
+    "user_reminder": "你为“{{title}}”设置的提醒",
+    "verify_reminder": "“{{title}}”结束了，请在结束后 24 小时内确认谁到场。",
+    "verify_last_call": "最后提醒：“{{title}}”还有人没确认，结束满 24 小时后就不能再确认。"
+  },
+  "when": "开始于 {{time}}",
+  "offer": {
+    "until": "名额为你保留到 {{time}}",
+    "ended": "这个名额已不再为你保留。",
+    "accept": "确认参加",
+    "accepting": "正在确认…",
+    "accepted": "你已加入，到时见。",
+    "view": "查看活动"
+  },
+  "popup": {
+    "title": "有一个名额在等你",
+    "titleMany": "有名额在等你",
+    "body": "请在保留时间结束前确认，否则名额会给下一位。",
+    "close": "暂不处理"
+  },
+  "reminders": {
+    "title": "自选提醒",
+    "activityHint": "选择希望在这场活动开始前多久收到提醒。",
+    "defaultTitle": "默认提醒",
+    "defaultHint": "以后参加的活动在名额确认时采用这些设置。",
+    "offset": "提前 {{minutes}} 分钟",
+    "loadFailed": "无法加载提醒。",
+    "saveFailed": "无法保存提醒，请重试。",
+    "offsets": "活动开始前"
+  },
+  "push": {
+    "enable": "开启推送通知",
+    "disable": "关闭推送通知",
+    "updateFailed": "无法更新推送通知设置。",
+    "noProject": "推送通知需要带有 Expo 项目 ID 的版本。",
+    "disableFailed": "无法关闭推送通知，请重试。",
+    "androidOnly": "推送通知仅在 Android 应用中可用。",
+    "rebuild": "请重新构建 Android 应用以开启推送通知。",
+    "channel": "活动更新",
+    "permission": "请在 Android 设置中允许通知，以接收活动更新。",
+    "tokenFailed": "无法为此设备注册推送通知，请重试。",
+    "enableFailed": "无法开启推送通知，请重试。",
+    "saveFailed": "无法保存设备注册，请重试。"
+  }
+}

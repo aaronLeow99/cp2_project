@@ -1,0 +1,328 @@
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./aurora.css";
+@import "./motion.css";
+
+/* Dark mode follows the `.dark` class on <html> (src/lib/theme.ts), not the media query. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Tailwind reads only the tokens: the default palette, radii and type scale are removed, so
+ * classes like bg-slate-100 do not exist. Use bg-surface, text-text-muted, rounded-md, text-sm.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--teal);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-hover: var(--primary-hover);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-teal: var(--teal);
+  --color-violet: var(--violet);
+  --color-level-all: var(--level-all);
+  --color-level-beginner: var(--level-beginner);
+  --color-level-intermediate: var(--level-intermediate);
+  --color-level-advanced: var(--level-advanced);
+  --color-on-level: var(--on-level);
+  --color-sky: var(--sky);
+  --color-sky-star: var(--sky-star);
+  --color-overlay: var(--overlay);
+  --color-glass-fill: var(--glass-fill);
+  --color-glass-fill-strong: var(--glass-fill-strong);
+  --color-glass-fill-selected: var(--glass-fill-selected);
+  --color-glass-edge: var(--glass-edge);
+  --color-brand-panel: var(--brand-panel);
+  --color-brand-panel-fg: var(--brand-panel-fg);
+  --color-brand-panel-muted: var(--brand-panel-muted);
+  --color-brand-panel-edge: var(--brand-panel-edge);
+  --color-qr-bg: var(--qr-bg);
+  --color-qr-fg: var(--qr-fg);
+  --color-on-photo: var(--on-photo);
+  --color-photo-shade: var(--photo-shade);
+  --color-cover-slate: var(--cover-slate-bg);
+  --color-cover-slate-fg: var(--cover-slate-fg);
+  --color-heat-0: var(--heat-0);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
+
+  --radius-*: initial;
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  /* ui-spec 3.6. shadow-control: small buttons; shadow-float: floating bars (with the inner
+     highlight); shadow-overlay: menus, popovers, dialogs, sheets and toasts. */
+  --shadow-*: initial;
+  --shadow-control: var(--shadow-control);
+  --shadow-float: var(--glass-highlight), var(--shadow-float);
+  --shadow-overlay: var(--shadow-overlay);
+
+  --font-*: initial;
+  --font-sans: var(--font-sans);
+  /* 600 is the heaviest weight (ui-spec 3.3): font-bold does not exist. */
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* The type roles of ui-spec 3.3; each class sets the size, the line height and the weight. */
+  --text-*: initial;
+  --text-display: var(--type-display);
+  --text-display--line-height: var(--type-display-line);
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: var(--type-tracking);
+  --text-h1: var(--type-h1);
+  --text-h1--line-height: var(--type-h1-line);
+  --text-h1--font-weight: 600;
+  --text-h1--letter-spacing: var(--type-tracking);
+  --text-h2: var(--type-h2);
+  --text-h2--line-height: var(--type-h2-line);
+  --text-h2--font-weight: 600;
+  --text-h2--letter-spacing: var(--type-tracking);
+  --text-h3: var(--type-h3);
+  --text-h3--line-height: var(--type-h3-line);
+  --text-h3--letter-spacing: 0em;
+  --text-h3--font-weight: 600;
+  --text-body: var(--type-body);
+  --text-body--line-height: var(--type-body-line);
+  --text-body--letter-spacing: 0em;
+  --text-label: var(--type-label);
+  --text-label--line-height: var(--type-label-line);
+  --text-label--letter-spacing: 0em;
+  --text-label--font-weight: 500;
+  --text-meta: var(--type-meta);
+  --text-meta--line-height: var(--type-meta-line);
+  --text-meta--letter-spacing: 0em;
+  --text-small: var(--type-small);
+  --text-small--line-height: var(--type-small-line);
+  --text-small--letter-spacing: 0em;
+  --text-count: var(--type-count);
+  --text-count--line-height: var(--type-count-line);
+  --text-count--letter-spacing: 0em;
+  --text-count--font-weight: 600;
+
+  --ease-*: initial;
+  --ease-enter: var(--ease-enter);
+  --ease-exit: var(--ease-exit);
+  --default-transition-duration: var(--motion-state);
+  --default-transition-timing-function: var(--ease-enter);
+
+  /* Dialogs and sheets, then menus, popovers and tooltips, which grow from their trigger
+     (transform-origin set by the component). The keyframes are in motion.css. */
+  --animate-fade-in: fade-in var(--motion-dialog) var(--ease-enter);
+  --animate-fade-out: fade-out var(--motion-dialog-exit) var(--ease-exit);
+  --animate-zoom-in: zoom-in var(--motion-dialog) var(--ease-enter);
+  --animate-zoom-out: zoom-out var(--motion-dialog-exit) var(--ease-exit);
+  --animate-slide-in-right: slide-in-right var(--motion-dialog) var(--ease-enter);
+  --animate-slide-in-left: slide-in-left var(--motion-dialog) var(--ease-enter);
+  --animate-slide-in-bottom: slide-in-bottom var(--motion-dialog) var(--ease-enter);
+  --animate-slide-out-right: slide-out-right var(--motion-dialog-exit) var(--ease-exit);
+  --animate-slide-out-left: slide-out-left var(--motion-dialog-exit) var(--ease-exit);
+  --animate-slide-out-bottom: slide-out-bottom var(--motion-dialog-exit) var(--ease-exit);
+  --animate-pop-in: zoom-in var(--motion-popover) var(--ease-enter);
+  --animate-pop-out: zoom-out var(--motion-state) var(--ease-exit);
+}
+
+/*
+ * Glass material (ui-spec 3.2), for navigation bars and floating controls only. Solid where
+ * backdrop-filter is unsupported or the user prefers reduced transparency. Pair with shadow-float on floating layers.
+ */
+@utility glass {
+  background-color: var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/*
+ * Control state timing (ui-spec 3.7): colours change in 150 ms, a press scales down in 100 ms.
+ * Disabled controls do not move; reduced motion keeps them still.
+ */
+@utility pressable {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--motion-state);
+  transition-timing-function: var(--ease-enter);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(var(--press-scale, 0.975));
+    transition-duration: var(--motion-press);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled, [aria-disabled="true"]) {
+      transform: none;
+    }
+  }
+}
+
+/*
+ * The light at the centre of the placeholder's star cluster (ui-spec 7.2), in the card's `--level`.
+ * It is full under the 28 px category icon.
+ */
+@utility cluster-light {
+  background-image: radial-gradient(
+    circle at var(--light-x) var(--light-y),
+    var(--level) 19px,
+    color-mix(in srgb, var(--level) 60%, transparent) 26px,
+    color-mix(in srgb, var(--level) 26%, transparent) 38px,
+    color-mix(in srgb, var(--level) 9%, transparent) 52px,
+    transparent 84px
+  );
+}
+
+/*
+ * The star field's canvas (ui-spec 3.10), 12% wider than its place: it pans there and back in 180 s,
+ * by transform only. It fades in once drawn, stops while the page is hidden, and with reduced
+ * motion it holds still.
+ */
+@utility star-field {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 112%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 600ms var(--ease-enter);
+  animation: star-pan 90s linear infinite alternate;
+  &[data-drawn] {
+    opacity: 1;
+  }
+  &[data-paused] {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    transition-duration: 100ms;
+  }
+}
+/* The same sky as a negative in light theme: black stars on the page. */
+@utility star-field-negative {
+  :root:not(.dark) & {
+    filter: grayscale(1) invert(1);
+    &[data-drawn] {
+      opacity: 0.7;
+    }
+  }
+}
+@keyframes star-pan {
+  to {
+    transform: translateX(-10%);
+  }
+}
+/* Home's sky fades out before the first heading and at both sides. */
+@utility star-fade {
+  mask-image:
+    linear-gradient(to bottom, black 62%, transparent),
+    linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
+  mask-composite: intersect;
+}
+/* Text on the brand panel: the panel's own colour with a soft edge covers the stars behind it. */
+@utility sky-clear {
+  background: var(--brand-panel);
+  box-shadow: 0 0 20px 14px var(--brand-panel);
+}
+
+/*
+ * Behind the title and the date on an activity's cover (ui-spec 7.2). It starts 4rem above them
+ * (`-top-16`), so it is already `--photo-veil` where the first letter is, and darker further down.
+ */
+@utility photo-veil {
+  background-image: linear-gradient(
+    to top,
+    var(--photo-veil-deep),
+    var(--photo-veil) calc(100% - 4rem),
+    transparent
+  );
+}
+
+/* A control on a photo (M2p): clearer than the bars, so the photo stays visible around the icon. */
+@utility glass-photo {
+  background-color: var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: var(--glass-photo);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Denser glass (M4) for menus, popovers, dialogs, sheets, tooltips and toasts. */
+@utility glass-strong {
+  background-color: var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: var(--glass-bg-strong);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@layer base {
+  /* The page behind the activity panel does not scroll and keeps its width without the scrollbar. */
+  html:has([data-panel][data-state="open"]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+  html {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+  }
+  /* 14 px body text, 16 px on a phone; the root stays 16 px so rem spacing keeps the 4 px grid. */
+  body {
+    font-size: var(--type-body);
+    line-height: var(--type-body-line);
+  }
+  /* A long word in a title wraps and never runs past its box (ui-spec 3.3). */
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: anywhere;
+  }
+  :focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * ListRow separators (components/ui/list-group.tsx, docs/design/refs/sample/glass-list.png): a row
+ * that follows another row draws a hairline above its label, not under its icon. Rows sit in
+ * ListGroup items, or directly in a menu.
+ */
+@layer components {
+  :where(li + li) > [data-slot="list-row"] > [data-slot="list-row-body"],
+  [data-slot="list-row"] + [data-slot="list-row"] > [data-slot="list-row-body"] {
+    border-top: 1px solid var(--glass-edge);
+  }
+}

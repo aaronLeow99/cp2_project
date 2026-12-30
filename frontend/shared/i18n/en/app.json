@@ -1,0 +1,88 @@
+{
+  "tabs": {
+    "home": "Home",
+    "notifications": "Alerts"
+  },
+  "search": {
+    "clear": "Clear search"
+  },
+  "filters": {
+    "remove": "Remove filter: {{name}}"
+  },
+  "activity": {
+    "back": "Back",
+    "openChat": "Open chat"
+  },
+  "date": {
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "hour": "Hour",
+    "minute": "Minute"
+  },
+  "create": {
+    "step": "Step {{number}} of 3",
+    "next": "Next"
+  },
+  "region": {
+    "title": "Browse region",
+    "current": "Browse region: {{region}}",
+    "allMalaysia": "All of Malaysia",
+    "change": "Change region",
+    "yours": "your region",
+    "activitiesIn": "Activities in {{region}}",
+    "empty": "Nothing is planned in {{region}} yet.",
+    "emptyInterests": "Nothing for your interests in {{region}} yet."
+  },
+  "onboarding": {
+    "intro": "Pick a username and the activities you play, so we can show you games for your interests."
+  },
+  "pins": {
+    "description": "Add your interests and pin 1 to 3. Your pins are the tabs in Explore."
+  },
+  "account": {
+    "infoHint": "See your email and change your username.",
+    "emailNote": "Your email cannot be changed.",
+    "usernameNote": "3 to 20 lowercase letters, digits or underscores. You can change it once every 30 days. Your old name leads to your new profile for 90 days.",
+    "usernameNext": "You can change your username again on {{date}}.",
+    "saveUsername": "Save username",
+    "usernameSaved": "Username saved. Your old name leads to your profile for 90 days.",
+    "usernameTooSoon": "You already changed your username in the last 30 days.",
+    "usernameFailed": "Could not save your username. Try again.",
+    "password": "Change your password",
+    "passwordHint": "Your other devices will be signed out.",
+    "passwordIntro": "Your other devices will be signed out. You stay signed in on this one.",
+    "currentPassword": "Current password",
+    "savePassword": "Change password",
+    "passwordSaved": "Password changed. Your other devices are signed out.",
+    "wrongPassword": "This is not your current password. Check it and try again.",
+    "passwordTooMany": "Too many attempts. Wait 15 minutes and try again.",
+    "passwordFailed": "Could not change your password. Try again."
+  },
+  "profile": {
+    "location": "Location",
+    "locationNote": "Optional. Everyone who can see your profile sees it.",
+    "noLocation": "No location",
+    "clearLocation": "Clear location",
+    "previewNote": "Your profile with the changes on this page. They are not saved yet."
+  },
+  "photo": {
+    "partTooLarge": "The part you chose is too large to send. Choose a smaller part, or another photo.",
+    "pngTooLarge": "PNG and WebP photos become too large when they are cut. Choose a smaller part, or a JPEG photo."
+  },
+  "push": {
+    "intro": "Choose which emails and phone notifications you get.",
+    "label": "Push for your own reminders",
+    "hint": "Reminders you set yourself also go to your phone. Important notices are not affected: they are always sent.",
+    "offerTitle": "Get important changes on your phone",
+    "offerBody": "GatherX can notify this phone when a spot opens for you, the time or place changes, an activity is cancelled, or one you joined starts soon.",
+    "offerPrivacy": "Nothing on the lock screen names the activity, the place, the time or a person.",
+    "turnOn": "Turn on notifications",
+    "on": "Notifications are on for this phone.",
+    "offTitle": "Notifications are off on this phone",
+    "offBody": "Important changes still show in Alerts, and the reminder a day before is still emailed, but nothing shows on your lock screen.",
+    "howTo": "Android does not ask again. Open its settings, turn on notifications for GatherX, and come back here.",
+    "openSettings": "Open Android settings",
+    "failed": "This phone could not be registered for notifications. Check your connection and try again.",
+    "taken": "Notifications cannot be turned on yet: this phone is still registered for another account. Try again later. Alerts still work."
+  }
+}

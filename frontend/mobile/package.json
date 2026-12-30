@@ -1,0 +1,62 @@
+{
+  "name": "mobile",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start --dev-client --localhost",
+    "android": "expo run:android",
+    "lint": "eslint --max-warnings 0 .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ../../tests/mobile/ts-resolve.mjs --test ../../tests/mobile/*.test.mjs"
+  },
+  "dependencies": {
+    "@expo-google-fonts/inter": "0.4.3",
+    "@gatherx/api-client": "workspace:*",
+    "@gatherx/i18n": "workspace:*",
+    "@gatherx/schemas": "workspace:*",
+    "@hookform/resolvers": "7.0.12",
+    "@react-native/metro-config": "0.86.3",
+    "@tanstack/react-query": "5.90.2",
+    "expo": "~57.0.34",
+    "expo-blur": "57.0.3",
+    "expo-clipboard": "57.0.2",
+    "expo-constants": "~57.0.25",
+    "expo-dev-client": "~57.0.22",
+    "expo-file-system": "57.0.7",
+    "expo-font": "57.0.4",
+    "expo-image-picker": "57.0.22",
+    "expo-linking": "~57.0.14",
+    "expo-localization": "57.0.2",
+    "expo-notifications": "~57.0.26",
+    "expo-router": "~57.0.32",
+    "expo-secure-store": "~57.0.4",
+    "expo-sharing": "57.0.27",
+    "i18next": "27.2.11",
+    "lucide-react-native": "1.89.0",
+    "react": "19.2.9",
+    "react-hook-form": "7.93.0",
+    "react-i18next": "18.0.3",
+    "react-native": "0.86.3",
+    "react-native-gesture-handler": "2.32.0",
+    "react-native-reanimated": "4.5.1",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.26.0",
+    "react-native-svg": "15.15.4",
+    "react-native-worklets": "0.10.1",
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "eslint": "9.39.5",
+    "eslint-config-expo": "57.0.2",
+    "typescript": "~6.0.3"
+  },
+  "expo": {
+    "install": {
+      "exclude": [
+        "react"
+      ]
+    }
+  }
+}

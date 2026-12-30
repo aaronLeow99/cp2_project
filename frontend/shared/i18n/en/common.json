@@ -1,0 +1,38 @@
+{
+  "approximateArea": "Approximate area",
+  "loading": "Loading GatherX…",
+  "pageFailed": "This page could not be loaded.",
+  "home": "GatherX home",
+  "retry": "Retry",
+  "systemStatus": "System status",
+  "pleaseWait": "Please wait…",
+  "waiting": {
+    "status": "Loading…",
+    "slow": "This is taking longer than usual.",
+    "tryAgain": "Try again"
+  },
+  "deletedUser": "Deleted user",
+  "comingSoon": "Coming soon",
+  "forbidden": {
+    "title": "You don't have access to this page",
+    "home": "Back to home"
+  },
+  "unsaved": {
+    "title": "Discard changes?",
+    "body": "What you changed here is not saved.",
+    "keep": "Keep editing",
+    "discard": "Discard"
+  },
+  "close": "Close",
+  "notifications": "Notifications",
+  "loadMore": "Load more",
+  "loadingMore": "Loading more…",
+  "checkingSession": "Checking your session…",
+  "levels": {
+    "all_levels": "All levels",
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
+    "notSet": "Not set"
+  }
+}

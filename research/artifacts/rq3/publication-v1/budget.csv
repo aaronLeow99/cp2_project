@@ -1,0 +1,7 @@
+method,runs,candidate_evaluations_histogram,additional_setup_objective_calls_per_run,evaluation_cap_stops,generation_cap_stops,other_stops
+random,1800,1:1800,0,0,0,1800
+snake,360,1:360,0,0,0,360
+ga_snake,1800,15680:1800,1,0,1800,0
+ga_unseeded,1800,15680:1800,1,0,1800,0
+random_budget,1800,15680:1800,0,1800,0,0
+cp_sat,252,unlogged:252,,0,0,252

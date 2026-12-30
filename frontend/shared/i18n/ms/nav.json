@@ -1,0 +1,29 @@
+{
+  "forYou": "Untuk Anda",
+  "explore": "Teroka",
+  "create": "Cipta",
+  "createActivity": "Cipta aktiviti",
+  "chat": "Sembang",
+  "profile": "Profil",
+  "account": "Akaun",
+  "main": "Navigasi utama",
+  "skipToContent": "Langkau ke kandungan utama",
+  "notifications": "Pemberitahuan",
+  "history": "Sejarah",
+  "calendar": "Kalendar",
+  "settings": "Tetapan",
+  "newMessages": "mesej baharu",
+  "unreadNotifications": "{{count}} belum dibaca",
+  "hosted": "Aktiviti anjuran saya",
+  "activity": "Aktiviti",
+  "home": "Utama",
+  "region": {
+    "label": "Kawasan carian",
+    "trigger": "Kawasan carian: {{region}}",
+    "title": "Kawasan carian",
+    "malaysia": "Malaysia",
+    "allMalaysia": "Seluruh Malaysia",
+    "wholeState": "Seluruh {{name}}",
+    "back": "Kembali ke senarai negeri"
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "results": {
+    "showingOne": "Showing {{count}} activity",
+    "showingMany": "Showing {{count}} activities",
+    "totalOne": "{{count}} activity",
+    "totalMany": "{{count}} activities"
+  },
+  "tabs": {
+    "label": "Activity types",
+    "all": "All"
+  },
+  "area": {
+    "label": "Area",
+    "all": "All areas",
+    "choose": "Choose an area",
+    "back": "Back to states",
+    "wholeState": "All of {{name}}"
+  },
+  "when": {
+    "label": "When",
+    "any": "Any time",
+    "today": "Today",
+    "weekend": "This weekend",
+    "week": "Next 7 days",
+    "custom": "Custom dates: {{range}}",
+    "clearCustom": "Clear custom dates {{range}}",
+    "tomorrow": "Tomorrow"
+  },
+  "price": {
+    "label": "Price",
+    "any": "Any price",
+    "free": "Free",
+    "paid": "Paid",
+    "upTo": "Up to {{price}}"
+  },
+  "empty": "No activities match these filters.",
+  "clear": "Clear filters",
+  "filters": {
+    "open": "Filters",
+    "selected": "({{count}} selected)",
+    "title": "Filters",
+    "apply": "Apply",
+    "clear": "Clear",
+    "show": "Show {{result}}",
+    "showing": "Show activities"
+  },
+  "pins": {
+    "edit": "Edit pinned activity types",
+    "title": "Pinned activity types",
+    "description": "Add your interests and pin 1 to 3. Your pins are the tabs in Explore.",
+    "order": "Order",
+    "pick": "Activity types",
+    "hint": "Add an interest to make it available to pin.",
+    "max": "You can pin up to 3. Untick one to pick another.",
+    "min": "Add an interest and pin it to save.",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "moved": "{{name}} is now number {{position}} of {{count}}.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "last": "Keep at least one pinned interest. Pin another before removing the last one.",
+    "legacyHint": "Pins that are not among your interests will be unpinned when you save.",
+    "pin": "Pin",
+    "add": "Add interest",
+    "addName": "Add interest in {{name}}",
+    "removeName": "Remove interest in {{name}}",
+    "remove": "Remove interest",
+    "unpinnedLegacy": "Unpinned because they are not among your interests: {{names}}.",
+    "saving": "Saving…",
+    "pinName": "Pin {{name}}"
+  },
+  "search": {
+    "title": "Search",
+    "guide": "Search activity titles, then press Enter.",
+    "tooShort": "Type at least {{count}} characters, then press Enter.",
+    "tooLong": "Use {{count}} characters or fewer.",
+    "empty": "No activities match “{{term}}” with these filters.",
+    "clear": "Clear the search",
+    "short": "Type at least {{count}} characters.",
+    "term": "Search: {{term}}"
+  },
+  "upcoming": "Upcoming activities",
+  "loading": "Loading activities…",
+  "legacy": {
+    "hideFilters": "Hide filters",
+    "next24": "Next 24 hours",
+    "distance": "Distance from a reference point",
+    "anyDistance": "Any distance",
+    "km": "{{count}} km",
+    "hint": "Enter the coordinates of a public landmark.",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "invalid": "Enter a valid latitude and longitude for your reference point."
+  },
+  "region": "Activities in {{region}}",
+  "category": {
+    "label": "Category",
+    "any": "All categories"
+  },
+  "date": {
+    "label": "Date",
+    "any": "Any date",
+    "pick": "On one day"
+  },
+  "level": {
+    "label": "Level",
+    "any": "Any level"
+  },
+  "time": {
+    "label": "Time of day",
+    "any": "Any time",
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "evening": "Evening"
+  },
+  "seats": {
+    "label": "Seats left",
+    "any": "Any",
+    "atLeast": "{{count}} or more",
+    "pill": "{{count}} or more seats left"
+  },
+  "sort": {
+    "label": "Sort by",
+    "soonest": "Soonest",
+    "fee_asc": "Lowest price",
+    "fee_desc": "Highest price",
+    "seats_desc": "Most seats left"
+  },
+  "chosen": {
+    "label": "Filters in use",
+    "remove": "Remove filter: {{name}}",
+    "clear": "Clear all"
+  },
+  "none": {
+    "region": "Nothing is planned in {{region}} yet.",
+    "advice": "Filters to remove",
+    "withoutOne": "Remove “{{name}}” to see {{count}} activity",
+    "withoutMany": "Remove “{{name}}” to see {{count}} activities",
+    "several": "Removing one filter is not enough. Clear them all to start again."
+  }
+}

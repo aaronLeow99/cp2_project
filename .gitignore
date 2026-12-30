@@ -1,0 +1,51 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.local-media/
+.expo/
+/frontend/mobile/android/
+/frontend/mobile/ios/
+/research/data/*
+!/research/data/README.md
+/research/artifacts/
+exports/
+# Database dumps from pnpm db:backup (scripts/db.mjs); they hold the accounts of the database.
+/backups/
+*.pkl
+*.pickle
+*.joblib
+*.onnx
+*.safetensors
+*.pt
+*.pth
+*.cbm
+*.ubj
+# Review screenshots from frontend/web/e2e/screenshots.spec.ts
+/frontend/web/screenshots/
+# Emulator screenshots for A1 pull requests (docs/plans/a1.md section 1)
+/frontend/mobile/screenshots/
+# Android Studio, Gradle and signing files (A1). Never commit keys or google-services.json.
+.idea/
+*.iml
+local.properties
+.gradle/
+.kotlin/
+.cxx/
+*.apk
+*.aab
+*.hprof
+*.jks
+*.keystore
+google-services.json
+*service-account*.json
+*firebase-adminsdk*.json
+/secrets/

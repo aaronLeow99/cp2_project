@@ -1,0 +1,29 @@
+{
+  "forYou": "For You",
+  "explore": "Explore",
+  "create": "Create",
+  "createActivity": "Create activity",
+  "chat": "Chat",
+  "profile": "Profile",
+  "account": "Account",
+  "main": "Main",
+  "skipToContent": "Skip to main content",
+  "notifications": "Notifications",
+  "history": "History",
+  "calendar": "Calendar",
+  "settings": "Settings",
+  "newMessages": "new messages",
+  "unreadNotifications": "{{count}} unread",
+  "hosted": "My hosted activities",
+  "activity": "Activity",
+  "home": "Home",
+  "region": {
+    "label": "Browse region",
+    "trigger": "Browse region: {{region}}",
+    "title": "Browse region",
+    "malaysia": "Malaysia",
+    "allMalaysia": "All of Malaysia",
+    "wholeState": "All of {{name}}",
+    "back": "Back to states"
+  }
+}

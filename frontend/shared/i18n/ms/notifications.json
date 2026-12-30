@@ -1,0 +1,81 @@
+{
+  "title": "Pemberitahuan",
+  "unreadSummary": "{{count}} belum dibaca",
+  "caughtUp": "Semua sudah dibaca",
+  "markAll": "Tandakan semua sebagai dibaca",
+  "markingAll": "Sedang diproses…",
+  "markAllFailed": "Tidak dapat menandakannya sebagai dibaca. Cuba lagi.",
+  "tabs": {
+    "label": "Papar",
+    "all": "Semua",
+    "unread": "Belum dibaca",
+    "reminders": "Peringatan"
+  },
+  "unread": "Belum dibaca",
+  "bell": "{{count}} belum dibaca",
+  "failed": "Kami tidak dapat memuatkan pemberitahuan anda.",
+  "more": "Papar pemberitahuan lebih lama",
+  "empty": {
+    "title": "Belum ada apa-apa di sini",
+    "body": "Maklumat tentang aktiviti anda akan muncul di sini: tawaran, perubahan, peringatan dan pembatalan.",
+    "cta": "Cari aktiviti",
+    "unreadTitle": "Tiada pemberitahuan belum dibaca",
+    "unreadBody": "Semuanya sudah dibaca.",
+    "remindersTitle": "Belum ada peringatan",
+    "remindersBody": "Peringatan untuk aktiviti yang anda sertai akan dipaparkan di sini."
+  },
+  "kind": {
+    "rsvp_confirmed": "Anda telah menyertai {{title}}.",
+    "rsvp_offer": "Satu tempat telah dibuka untuk anda dalam {{title}}.",
+    "rsvp_changed": "Jadual {{title}} telah berubah.",
+    "venue_changed": "Tempat {{title}} telah berubah.",
+    "rsvp_removed": "Penganjur telah mengeluarkan anda daripada {{title}}.",
+    "activity_cancelled": "{{title}} telah dibatalkan.",
+    "rsvp_expired": "Masa untuk menerima tempat anda dalam {{title}} telah tamat.",
+    "t24_standard": "{{title}} bermula dalam kira-kira sehari.",
+    "t2_standard": "{{title}} bermula dalam kira-kira 2 jam.",
+    "other": "Satu kemas kini tentang {{title}}.",
+    "user_reminder": "Peringatan anda untuk {{title}}",
+    "verify_reminder": "{{title}} telah tamat. Sila sahkan siapa yang hadir. Anda boleh berbuat demikian sehingga 24 jam selepas tamat.",
+    "verify_last_call": "Peringatan terakhir: sahkan siapa yang hadir ke {{title}}. Ini ditutup 24 jam selepas tamat."
+  },
+  "when": "Bermula {{time}}",
+  "offer": {
+    "until": "Disimpan untuk anda sehingga {{time}}",
+    "ended": "Tawaran ini tidak lagi terbuka.",
+    "accept": "Terima",
+    "accepting": "Sedang menerima…",
+    "accepted": "Anda telah menyertai. Jumpa nanti.",
+    "view": "Lihat aktiviti"
+  },
+  "popup": {
+    "title": "Ada satu tempat menunggu anda",
+    "titleMany": "Ada tempat menunggu anda",
+    "body": "Terima sebelum masa tamat, atau tempat itu akan diberikan kepada orang seterusnya.",
+    "close": "Bukan sekarang"
+  },
+  "reminders": {
+    "title": "Peringatan pilihan anda",
+    "activityHint": "Pilih bila anda mahu diingatkan sebelum aktiviti ini.",
+    "defaultTitle": "Peringatan lalai",
+    "defaultHint": "Pilihan ini digunakan apabila tempat anda untuk aktiviti akan datang disahkan.",
+    "offset": "{{minutes}} minit sebelum bermula",
+    "loadFailed": "Peringatan anda tidak dapat dimuatkan.",
+    "saveFailed": "Peringatan anda tidak dapat disimpan. Cuba lagi.",
+    "offsets": "Sebelum aktiviti ini"
+  },
+  "push": {
+    "enable": "Hidupkan pemberitahuan tolak",
+    "disable": "Matikan pemberitahuan tolak",
+    "updateFailed": "Tidak dapat mengemas kini pemberitahuan tolak.",
+    "noProject": "Pemberitahuan tolak memerlukan binaan dengan ID projek Expo.",
+    "disableFailed": "Tidak dapat mematikan pemberitahuan tolak. Cuba lagi.",
+    "androidOnly": "Pemberitahuan tolak hanya berfungsi dalam aplikasi Android.",
+    "rebuild": "Bina semula aplikasi Android untuk menghidupkan pemberitahuan tolak.",
+    "channel": "Kemas kini aktiviti",
+    "permission": "Benarkan pemberitahuan dalam tetapan Android untuk menerima kemas kini aktiviti.",
+    "tokenFailed": "Tidak dapat mendaftarkan peranti ini untuk pemberitahuan tolak. Cuba lagi.",
+    "enableFailed": "Tidak dapat menghidupkan pemberitahuan tolak. Cuba lagi.",
+    "saveFailed": "Tidak dapat menyimpan pendaftaran peranti. Cuba lagi."
+  }
+}

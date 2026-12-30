@@ -1,0 +1,61 @@
+{
+  "search": {
+    "label": "Cari",
+    "placeholder": "Cari aktiviti"
+  },
+  "region": "Malaysia",
+  "tabs": {
+    "label": "Suapan aktiviti",
+    "nearby": "Berdekatan",
+    "thisWeekend": "Hujung minggu ini",
+    "free": "Percuma sahaja"
+  },
+  "next": {
+    "title": "Permainan anda seterusnya",
+    "empty": "Belum ada permainan akan datang."
+  },
+  "short": {
+    "title": "Masih kurang seorang pemain?",
+    "body": "Buka bilik, tetapkan slot, dan sembang kumpulan dicipta untuk anda.",
+    "action": "Cipta aktiviti"
+  },
+  "card": {
+    "free": "Percuma",
+    "joined": "{{confirmed}}/{{max}} menyertai",
+    "full": "Penuh",
+    "waitlist": "Senarai menunggu {{count}}",
+    "hosting": "Anjuran anda",
+    "member": "Anda sertai",
+    "open": "Buka",
+    "details": "Lihat butiran",
+    "copyLink": "Salin pautan",
+    "linkCopied": "Pautan disalin",
+    "copyFailed": "Pautan tidak dapat disalin.",
+    "newTab": "Buka dalam tab baharu",
+    "manage": "Urus",
+    "panel": "Aktiviti"
+  },
+  "regionLabel": "Kawasan anda",
+  "sections": {
+    "picked": "Pilihan untuk anda"
+  },
+  "pickedEmpty": "Belum ada aktiviti pilihan anda berhampiran {{area}}.",
+  "seeNearby": "Lihat aktiviti berhampiran",
+  "sectionEmpty": "Belum ada yang dijadualkan.",
+  "feedEmpty": {
+    "nearby": "Belum ada aktiviti akan datang di {{area}}.",
+    "thisWeekend": "Tiada aktiviti di {{area}} hujung minggu ini.",
+    "free": "Tiada aktiviti percuma di {{area}} buat masa ini."
+  },
+  "loadMore": "Muatkan lagi",
+  "nextStatus": {
+    "confirmed": "Akan hadir",
+    "offered": "Tempat ditawarkan",
+    "waitlisted": "Senarai menunggu"
+  },
+  "seeAll": "Lihat semua",
+  "seeAllIn": "Lihat semua {{category}}",
+  "areaLink": "{{label}}: {{area}}. Tukar dalam Tetapan",
+  "forYouEmpty": "Belum ada aktiviti untuk minat anda di {{region}}.",
+  "exploreAll": "Teroka semua aktiviti"
+}

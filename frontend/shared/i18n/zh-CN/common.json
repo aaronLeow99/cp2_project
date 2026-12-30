@@ -1,0 +1,38 @@
+{
+  "approximateArea": "大致区域",
+  "loading": "正在加载 GatherX…",
+  "pageFailed": "无法加载此页面。",
+  "home": "GatherX 首页",
+  "retry": "重试",
+  "systemStatus": "系统状态",
+  "pleaseWait": "请稍候…",
+  "waiting": {
+    "status": "正在加载…",
+    "slow": "加载时间比平时长。",
+    "tryAgain": "重试"
+  },
+  "deletedUser": "已注销用户",
+  "comingSoon": "即将推出",
+  "forbidden": {
+    "title": "你没有权限访问此页面",
+    "home": "返回首页"
+  },
+  "unsaved": {
+    "title": "放弃修改？",
+    "body": "这里的修改还没有保存。",
+    "keep": "继续编辑",
+    "discard": "放弃"
+  },
+  "close": "关闭",
+  "notifications": "通知",
+  "loadMore": "加载更多",
+  "loadingMore": "正在加载更多…",
+  "checkingSession": "正在检查登录状态…",
+  "levels": {
+    "all_levels": "不限水平",
+    "beginner": "初级",
+    "intermediate": "中级",
+    "advanced": "高级",
+    "notSet": "未填写"
+  }
+}

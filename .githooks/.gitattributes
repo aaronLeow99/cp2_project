@@ -1,0 +1,2 @@
+# Hooks run under sh; CRLF from core.autocrlf would break them.
+* text eol=lf

@@ -1,0 +1,126 @@
+{
+  "calibration": "isotonic",
+  "calibration_class_counts": [
+    5187,
+    2278
+  ],
+  "checkpoint_sha256": "f711868b29b8da222ca52255ea06568b28badcf12cbf2a3bf1f7092537c09eba",
+  "commit": "01299d0610c19ca791f2d4b54a6a47fa3062fc95",
+  "config": {
+    "baseline_methods": [
+      "historical_rate",
+      "overall_rate"
+    ],
+    "calibration_min_each_class": 500,
+    "calibration_min_rows": 5000,
+    "candidate_tie_order": [
+      "logistic",
+      "lightgbm",
+      "catboost"
+    ],
+    "date_bootstrap_draws": 10000,
+    "date_bootstrap_seed": 2026,
+    "deployment_candidate_group": "main",
+    "ece_bins": 10,
+    "models": {
+      "catboost": {
+        "allow_writing_files": false,
+        "depth": 5,
+        "iterations": 300,
+        "learning_rate": 0.05,
+        "random_seed": 42,
+        "thread_count": 1,
+        "verbose": false
+      },
+      "lightgbm": {
+        "deterministic": true,
+        "force_col_wise": true,
+        "learning_rate": 0.05,
+        "min_child_samples": 40,
+        "n_estimators": 200,
+        "n_jobs": 1,
+        "num_leaves": 15,
+        "random_state": 42,
+        "verbosity": -1
+      },
+      "logistic": {
+        "alpha": 1.0,
+        "max_iter": 1000,
+        "random_state": 42,
+        "solver": "lbfgs"
+      }
+    },
+    "seed": 42,
+    "version": "t-6.04-kaggle-v1"
+  },
+  "config_sha256": "382bf83709d42b3e61bda4f27fb3d0a0e4685796efa9f0de98fd5b06d64f3ae1",
+  "deployment_candidate": "catboost",
+  "fold_rows": {
+    "calibration": 7465,
+    "test": 14409,
+    "train": 38532,
+    "validation": 2866
+  },
+  "input_hashes": {
+    "main_features_hash": "e87c39b6b642db633700e93e26da5fa00cab9608415489925293f255fbe87312",
+    "partition_hash": "c874dccc75f595605e995661dbeef7827b926113b780101b6dbc3d9f10e1f9ae",
+    "supplemental_additions_hash": "7d99b1100be6ca9ba45ad7ac2c68fe1e15a362eb19d6967a948c056cb621235e"
+  },
+  "kaggle_sha256": "9132d3e7d0246617df9041d3764f20ad6f08e7b0d9f0997fa254fc5e52eda27d",
+  "outputs": {
+    ".gitattributes": {
+      "bytes": 82,
+      "sha256": "b184a00a89cd9ffc2166bc1c2d3ef0f78b48a1be04d78708ffa70337b4635d63"
+    },
+    "calibration.csv": {
+      "bytes": 7589,
+      "sha256": "8d34f818a73a50da22a0fbd6ae421c49c9902826996de04916d197e5cc239e05"
+    },
+    "calibration.svg": {
+      "bytes": 74958,
+      "sha256": "d13d897d68428cc410d5b52fb6982852f6fc1ec3d75861e3c0ecb154bfdbfffc"
+    },
+    "metrics.csv": {
+      "bytes": 2355,
+      "sha256": "8422f77656bf5e96f738deab938fd6408ba095daa74dc2b13633e77a8a388cd0"
+    },
+    "paired-brier.csv": {
+      "bytes": 1859,
+      "sha256": "f26db5acd481457808ffbb6707451779d7ecd5a74489c77d9874b85efcabe84c"
+    }
+  },
+  "packages": {
+    "catboost": "1.2.10",
+    "joblib": "1.6.0",
+    "lightgbm": "4.7.0",
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.10.0",
+    "threadpoolctl": "3.8.0"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.6",
+  "research_lock_lf_sha256": "9340ab1d4aff8ab81b2944604d4a2a774b5e655e894564d628066161d0c065ae",
+  "test_rows_by_date": {
+    "2016-06-02": 2844,
+    "2016-06-03": 2679,
+    "2016-06-06": 3073,
+    "2016-06-07": 2871,
+    "2016-06-08": 2942
+  },
+  "validation_calibrated_brier": {
+    "main": {
+      "catboost": 0.1907636558088914,
+      "lightgbm": 0.1923446953237057,
+      "logistic": 0.191395505440701
+    },
+    "supplemental": {
+      "catboost": 0.18995294350303304,
+      "lightgbm": 0.18904303652110677,
+      "logistic": 0.18852006743724956
+    }
+  },
+  "validation_dates": [
+    "2016-05-31"
+  ]
+}

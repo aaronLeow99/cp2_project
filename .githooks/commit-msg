@@ -1,0 +1,3 @@
+#!/bin/sh
+# Rejects trailers that tools add to a commit message (scripts/guard.mjs).
+exec node scripts/guard.mjs commit-msg "$1"

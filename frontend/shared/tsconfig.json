@@ -1,0 +1,16 @@
+{
+  "//": "Type-checks the shared i18n and schemas code without the DOM library, so window, document, localStorage, navigator and other browser APIs fail here: the web and the Android app both use this code. api-client is generated and excluded. The tests run in the web's Vitest and are type-checked by frontend/web/tsconfig.json.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": [],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true
+  },
+  "include": ["i18n/src", "schemas/src"],
+  "exclude": ["**/*.test.ts"]
+}

@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+.venv
+**/.venv
+**/node_modules
+**/__pycache__
+research/data
+research/artifacts
+**/exports

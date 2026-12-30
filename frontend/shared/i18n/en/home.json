@@ -1,0 +1,61 @@
+{
+  "search": {
+    "label": "Search",
+    "placeholder": "Search activities"
+  },
+  "region": "Malaysia",
+  "tabs": {
+    "label": "Activity feeds",
+    "nearby": "Nearby",
+    "thisWeekend": "This weekend",
+    "free": "Free only"
+  },
+  "next": {
+    "title": "Your next games",
+    "empty": "No upcoming games yet."
+  },
+  "short": {
+    "title": "Short a player?",
+    "body": "Open a room, set the slots, and the group chat is created for you.",
+    "action": "Create activity"
+  },
+  "card": {
+    "free": "Free",
+    "joined": "{{confirmed}}/{{max}} joined",
+    "full": "Full",
+    "waitlist": "Waitlist {{count}}",
+    "hosting": "Hosting",
+    "member": "Joined",
+    "open": "Open",
+    "details": "View details",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "copyFailed": "Could not copy the link.",
+    "newTab": "Open in new tab",
+    "manage": "Manage",
+    "panel": "Activity"
+  },
+  "regionLabel": "Your area",
+  "sections": {
+    "picked": "Picked for you"
+  },
+  "pickedEmpty": "Nothing in your pinned activities near {{area}} yet.",
+  "seeNearby": "See what's on nearby",
+  "sectionEmpty": "Nothing scheduled yet.",
+  "feedEmpty": {
+    "nearby": "No upcoming activities in {{area}} yet.",
+    "thisWeekend": "Nothing on in {{area}} this weekend.",
+    "free": "No free activities in {{area}} right now."
+  },
+  "loadMore": "Load more",
+  "nextStatus": {
+    "confirmed": "Going",
+    "offered": "Seat offered",
+    "waitlisted": "Waitlist"
+  },
+  "seeAll": "See all",
+  "seeAllIn": "See all {{category}}",
+  "areaLink": "{{label}}: {{area}}. Change it in Settings",
+  "forYouEmpty": "Nothing for your interests in {{region}} yet.",
+  "exploreAll": "Explore all activities"
+}

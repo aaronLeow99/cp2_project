@@ -1,0 +1,38 @@
+{
+  "approximateArea": "Kawasan anggaran",
+  "loading": "Memuatkan GatherX…",
+  "pageFailed": "Halaman ini tidak dapat dimuatkan.",
+  "home": "Laman utama GatherX",
+  "retry": "Cuba lagi",
+  "systemStatus": "Status sistem",
+  "pleaseWait": "Sila tunggu…",
+  "waiting": {
+    "status": "Memuatkan…",
+    "slow": "Ini mengambil masa lebih lama daripada biasa.",
+    "tryAgain": "Cuba lagi"
+  },
+  "deletedUser": "Pengguna dipadam",
+  "comingSoon": "Akan datang",
+  "forbidden": {
+    "title": "Anda tiada akses ke halaman ini",
+    "home": "Kembali ke laman utama"
+  },
+  "unsaved": {
+    "title": "Buang perubahan?",
+    "body": "Perubahan anda di sini belum disimpan.",
+    "keep": "Teruskan mengedit",
+    "discard": "Buang"
+  },
+  "close": "Tutup",
+  "notifications": "Pemberitahuan",
+  "loadMore": "Muatkan lagi",
+  "loadingMore": "Memuatkan lagi…",
+  "checkingSession": "Menyemak sesi anda…",
+  "levels": {
+    "all_levels": "Semua tahap",
+    "beginner": "Permulaan",
+    "intermediate": "Pertengahan",
+    "advanced": "Mahir",
+    "notSet": "Belum ditetapkan"
+  }
+}

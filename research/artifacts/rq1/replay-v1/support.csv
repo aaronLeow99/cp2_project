@@ -1,0 +1,5 @@
+seed,requests,truncated_window,matured,empty_inventory,nonempty,evaluable_primary,no_positive_primary,evaluable_verified,positives_in_snapshot,positives_outside_snapshot,capped_requests,candidates_min,candidates_mean,candidates_max
+6081,5180,0,5180,83,5097,317,4780,172,319,164,0,1,13.042966450853443,35
+6082,4945,0,4945,8,4937,382,4555,215,387,138,0,1,18.332793194247518,40
+6083,5085,0,5085,8,5077,441,4636,251,446,155,0,1,18.790624384479024,43
+pooled,15210,0,15210,99,15111,1140,13971,638,1152,457,0,,,

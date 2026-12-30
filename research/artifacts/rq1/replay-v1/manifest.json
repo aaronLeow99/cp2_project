@@ -1,0 +1,326 @@
+{
+  "code_sha256": {
+    "backend/src/gatherx/ml/recommend/chronological.py": "802ef1ebdd298de79ca5833dd07316343aaef6b8889c27890f7b237be448d3b0",
+    "backend/src/gatherx/ml/recommend/popularity.py": "3347f7819857f1d9cda3dee552ace5ceb3e3ed0c96e45fb7ce7f821a26351255",
+    "backend/src/gatherx/ml/recommend/ranker.py": "6e539ac228f2cc614acf963f31d3ce07a8ab4eb905f1d1e888562171c0e2d29e",
+    "backend/src/gatherx/ml/recommend/weighted.py": "28cb8f9732ac61a5c28c2586ffd7f03ac8765403502d0db46fde76f97e385dc6",
+    "research/pipelines/temporal_split.py": "b3c202495296f8ffb572a0f9a6bfa9e308043afada96915b746a64d0c2e873e9",
+    "research/rq1/config.py": "72263a5ae2bc092b2a2fa3c1f03fe953229cf54d90980fe69f563081efed982b",
+    "research/rq1/evaluate.py": "fcc982aea1b38682680293f1ce38eba2acfb4e0a30a2ea67bdf3fd30434592fc",
+    "research/rq1/labels.py": "23c36d976e758117c88615e74ab47dfbcde40eed44f703870863afc89d9f44f3",
+    "research/rq1/metrics.py": "f8bb24f23480cc74744e5189eac659ed8df936ea8902311a6dfc60e0d43a7b5e",
+    "research/rq1/model.py": "e986374a160927d9012f8a0caf0b4cc463c5675e6829c60aa872fd8861405079",
+    "research/rq1/publish.py": "ec59b67fb84204368419e94dca6ad633e1df71df0ffa4dcb63f531234c40fedc",
+    "research/rq1/replay.py": "4a7d8f2da2b6a6223b182df2ad627086f33ebc5cb7ef9fa94d0d7f16780db2cd",
+    "research/rq1/run.py": "8a7ff23981e33346d7dcb399dcb283208716a40a2a8b2f734660f15c39b8c30c",
+    "research/rq1/signals.py": "df61755cb3233b1b3c712482c497dce6fbce665f8c25f641220e21b187541ab4",
+    "research/rq1/simulator.py": "8705a75e22a1164f70275b64f8e7f6d2c9e35777ef82af705c5034b5d720d0ca",
+    "research/rq1/stats.py": "43dfde21bbe1b4ea21f93fec4c3dc2b1f3a148934a8acab4c67e324b0ad4bc91",
+    "research/uv.lock": "9340ab1d4aff8ab81b2944604d4a2a774b5e655e894564d628066161d0c065ae"
+  },
+  "commit": "9a25e6630f2f3a689daaf10e3c066c0bd839590a",
+  "evaluation_commit": "e41652824add632b953d86abb68be6ac6418a9bc",
+  "outputs": {
+    "categories.csv": {
+      "bytes": 2816,
+      "sha256": "eac616464b53b8af83251a69f235c87d0109762f395584e2c81b1f4b582e2e66"
+    },
+    "metrics.csv": {
+      "bytes": 2676,
+      "sha256": "d216d5e1c8552a51321e5be3241faa666172a48d635bf7db2c2205fb99cb3efc"
+    },
+    "paired-ndcg.csv": {
+      "bytes": 4482,
+      "sha256": "7368d9ee17871602a0e61c3676c1b1979074d7989f1aa5f29bded9a01c668536"
+    },
+    "support.csv": {
+      "bytes": 505,
+      "sha256": "ec1c5626bd4122ba35bf701104c124ef463259a1753190505b6cc23a511d357b"
+    }
+  },
+  "packages": {
+    "numpy": "2.5.5"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "protocol": {
+    "bootstrap_draws": 2000,
+    "bootstrap_seed": 20260621,
+    "candidate_cap": 200,
+    "fold_percent": [
+      60,
+      20,
+      20
+    ],
+    "follow_up_days": 2,
+    "k": 10,
+    "label_window_hours": 24.0,
+    "request_days": 120,
+    "rule_grid": {
+      "distance_scale_km": [
+        3.0,
+        6.0,
+        12.0
+      ],
+      "social_saturation": [
+        2,
+        4
+      ],
+      "urgency_hours": [
+        48.0,
+        168.0
+      ]
+    },
+    "seeds": [
+      6081,
+      6082,
+      6083
+    ],
+    "simulator": {
+      "activities": 600,
+      "activity_cancel_rate": 0.04,
+      "areas": 12,
+      "capacity_raise_rate": 0.08,
+      "cold_start_share": 0.2,
+      "friends_per_user": 4,
+      "move_rate": 0.05,
+      "outside_utility": 5.0,
+      "pin_change_rate": 0.15,
+      "skill_missing_rate": 0.15,
+      "unknown_outcome_rate": 0.12,
+      "users": 600,
+      "venues": 36,
+      "visit_rate_per_day": 0.35,
+      "withdrawal_rate": 0.06
+    },
+    "version": "t-6.08-rq1-v1",
+    "warmup_days": 28
+  },
+  "protocol_sha256": "4bc570dc77cb28a64d36568a06e884f891619b16ab95eaf9047da18af997eb60",
+  "python": "3.14.6",
+  "rule_table": [
+    {
+      "development_ndcg10": 0.48615614026219667,
+      "development_requests": 2997,
+      "distance_scale_km": 3.0,
+      "social_saturation": 2,
+      "urgency_hours": 48.0,
+      "validation_ndcg10": 0.5294295912835653,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.485187055484257,
+      "development_requests": 2997,
+      "distance_scale_km": 3.0,
+      "social_saturation": 2,
+      "urgency_hours": 168.0,
+      "validation_ndcg10": 0.5331564755752464,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.48377858308004146,
+      "development_requests": 2997,
+      "distance_scale_km": 3.0,
+      "social_saturation": 4,
+      "urgency_hours": 48.0,
+      "validation_ndcg10": 0.5340377533633739,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.48437587886329525,
+      "development_requests": 2997,
+      "distance_scale_km": 3.0,
+      "social_saturation": 4,
+      "urgency_hours": 168.0,
+      "validation_ndcg10": 0.5383500929306785,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.49787543937208045,
+      "development_requests": 2997,
+      "distance_scale_km": 6.0,
+      "social_saturation": 2,
+      "urgency_hours": 48.0,
+      "validation_ndcg10": 0.5440890930590524,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.49745909759023904,
+      "development_requests": 2997,
+      "distance_scale_km": 6.0,
+      "social_saturation": 2,
+      "urgency_hours": 168.0,
+      "validation_ndcg10": 0.5463942324746413,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.49861802458462595,
+      "development_requests": 2997,
+      "distance_scale_km": 6.0,
+      "social_saturation": 4,
+      "urgency_hours": 48.0,
+      "validation_ndcg10": 0.5506934948893097,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.4992902771227564,
+      "development_requests": 2997,
+      "distance_scale_km": 6.0,
+      "social_saturation": 4,
+      "urgency_hours": 168.0,
+      "validation_ndcg10": 0.5499785850081259,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.5009653467162796,
+      "development_requests": 2997,
+      "distance_scale_km": 12.0,
+      "social_saturation": 2,
+      "urgency_hours": 48.0,
+      "validation_ndcg10": 0.5463760296067353,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.5021729922071219,
+      "development_requests": 2997,
+      "distance_scale_km": 12.0,
+      "social_saturation": 2,
+      "urgency_hours": 168.0,
+      "validation_ndcg10": 0.5487914122602946,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.5034110326055685,
+      "development_requests": 2997,
+      "distance_scale_km": 12.0,
+      "social_saturation": 4,
+      "urgency_hours": 48.0,
+      "validation_ndcg10": 0.5515174410996957,
+      "validation_requests": 977
+    },
+    {
+      "development_ndcg10": 0.504041264444037,
+      "development_requests": 2997,
+      "distance_scale_km": 12.0,
+      "social_saturation": 4,
+      "urgency_hours": 168.0,
+      "validation_ndcg10": 0.5539768903374622,
+      "validation_requests": 977
+    }
+  ],
+  "seeds": {
+    "6081": {
+      "development": {
+        "candidates_max": 42,
+        "candidates_mean": 17.201644566264168,
+        "candidates_min": 1,
+        "capped_requests": 0,
+        "empty_inventory": 121,
+        "evaluable_primary": 1050,
+        "evaluable_verified": 563,
+        "matured": 13620,
+        "no_positive_primary": 12449,
+        "nonempty": 13499,
+        "positives_in_snapshot": 1059,
+        "positives_outside_snapshot": 392,
+        "requests": 13807,
+        "truncated_window": 187
+      },
+      "observed_sha256": "f4a960d138d9161ba10d04f360b04cda8e3fc120b2dc08d1188b13882c697af1",
+      "snapshots_sha256": "ab06eb47a6f3494c68b2accbaf20b6f5efc06a0d42101c5544bbc5af9a14b0af",
+      "validation": {
+        "candidates_max": 43,
+        "candidates_mean": 16.018781302170282,
+        "candidates_min": 1,
+        "capped_requests": 0,
+        "empty_inventory": 46,
+        "evaluable_primary": 361,
+        "evaluable_verified": 217,
+        "matured": 4838,
+        "no_positive_primary": 4431,
+        "nonempty": 4792,
+        "positives_in_snapshot": 362,
+        "positives_outside_snapshot": 135,
+        "requests": 5047,
+        "truncated_window": 209
+      }
+    },
+    "6082": {
+      "development": {
+        "candidates_max": 49,
+        "candidates_mean": 18.405663211656904,
+        "candidates_min": 1,
+        "capped_requests": 0,
+        "empty_inventory": 157,
+        "evaluable_primary": 1062,
+        "evaluable_verified": 592,
+        "matured": 13471,
+        "no_positive_primary": 12252,
+        "nonempty": 13314,
+        "positives_in_snapshot": 1077,
+        "positives_outside_snapshot": 412,
+        "requests": 13665,
+        "truncated_window": 194
+      },
+      "observed_sha256": "01c212e0f574c3c0f717491ee084263ceecdfb2d8402a9e95649256b401a626a",
+      "snapshots_sha256": "e66d06ae4c20ee8e217a0d149107163a4028618692569b4ed5f572556e4dca85",
+      "validation": {
+        "candidates_max": 33,
+        "candidates_mean": 14.322903363133248,
+        "candidates_min": 1,
+        "capped_requests": 0,
+        "empty_inventory": 94,
+        "evaluable_primary": 288,
+        "evaluable_verified": 166,
+        "matured": 4792,
+        "no_positive_primary": 4410,
+        "nonempty": 4698,
+        "positives_in_snapshot": 288,
+        "positives_outside_snapshot": 102,
+        "requests": 5007,
+        "truncated_window": 215
+      }
+    },
+    "6083": {
+      "development": {
+        "candidates_max": 40,
+        "candidates_mean": 15.260988178235829,
+        "candidates_min": 1,
+        "capped_requests": 0,
+        "empty_inventory": 42,
+        "evaluable_primary": 885,
+        "evaluable_verified": 530,
+        "matured": 13238,
+        "no_positive_primary": 12311,
+        "nonempty": 13196,
+        "positives_in_snapshot": 895,
+        "positives_outside_snapshot": 332,
+        "requests": 13459,
+        "truncated_window": 221
+      },
+      "observed_sha256": "b823ca5684dfbfaeec0e134f3f8f7f7dc3a842c69cdf8d7150872c7f2d86d96a",
+      "snapshots_sha256": "dfd0a03d3e16682133c961d5b944e47a192bb2922684e469eca0e7cf9385b45f",
+      "validation": {
+        "candidates_max": 35,
+        "candidates_mean": 13.912534002929483,
+        "candidates_min": 1,
+        "capped_requests": 0,
+        "empty_inventory": 13,
+        "evaluable_primary": 328,
+        "evaluable_verified": 190,
+        "matured": 4792,
+        "no_positive_primary": 4451,
+        "nonempty": 4779,
+        "positives_in_snapshot": 333,
+        "positives_outside_snapshot": 132,
+        "requests": 5003,
+        "truncated_window": 211
+      }
+    }
+  },
+  "selected_rules": {
+    "distance_scale_km": 12.0,
+    "social_saturation": 4,
+    "urgency_hours": 168.0
+  },
+  "selection": "highest pooled validation mean NDCG@10 of weighted relevance; ties keep grid order"
+}

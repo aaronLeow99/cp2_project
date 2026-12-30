@@ -1,0 +1,141 @@
+{
+  "results": {
+    "showingOne": "Memaparkan {{count}} aktiviti",
+    "showingMany": "Memaparkan {{count}} aktiviti",
+    "totalOne": "Jumlah {{count}} aktiviti",
+    "totalMany": "Jumlah {{count}} aktiviti"
+  },
+  "tabs": {
+    "label": "Jenis aktiviti",
+    "all": "Semua"
+  },
+  "area": {
+    "label": "Kawasan",
+    "all": "Semua kawasan",
+    "choose": "Pilih kawasan",
+    "back": "Kembali ke senarai negeri",
+    "wholeState": "Seluruh {{name}}"
+  },
+  "when": {
+    "label": "Bila",
+    "any": "Bila-bila masa",
+    "today": "Hari ini",
+    "weekend": "Hujung minggu ini",
+    "week": "7 hari akan datang",
+    "custom": "Tarikh tersuai: {{range}}",
+    "clearCustom": "Kosongkan tarikh tersuai {{range}}",
+    "tomorrow": "Esok"
+  },
+  "price": {
+    "label": "Harga",
+    "any": "Sebarang harga",
+    "free": "Percuma",
+    "paid": "Berbayar",
+    "upTo": "Hingga {{price}}"
+  },
+  "empty": "Tiada aktiviti yang sepadan dengan penapis ini.",
+  "clear": "Kosongkan penapis",
+  "filters": {
+    "open": "Penapis",
+    "selected": "({{count}} dipilih)",
+    "title": "Penapis",
+    "apply": "Guna",
+    "clear": "Kosongkan",
+    "show": "Papar: {{result}}",
+    "showing": "Papar aktiviti"
+  },
+  "pins": {
+    "edit": "Edit jenis aktiviti yang disematkan",
+    "title": "Jenis aktiviti disematkan",
+    "description": "Tambah minat anda dan sematkan 1 hingga 3 jenis. Pilihan yang disematkan menjadi tab dalam Teroka.",
+    "order": "Susunan",
+    "pick": "Jenis aktiviti",
+    "hint": "Tambah minat untuk membolehkan anda menyematkannya.",
+    "max": "Anda boleh sematkan sehingga 3. Nyahtanda satu untuk memilih yang lain.",
+    "min": "Tambah minat dan sematkannya untuk menyimpan.",
+    "up": "Alihkan {{name}} ke atas",
+    "down": "Alihkan {{name}} ke bawah",
+    "moved": "{{name}} kini nombor {{position}} daripada {{count}}.",
+    "save": "Simpan",
+    "cancel": "Batal",
+    "last": "Kekalkan sekurang-kurangnya satu minat yang disematkan. Sematkan minat lain sebelum membuang sematan terakhir.",
+    "legacyHint": "Sematan yang bukan minat anda akan dibuang apabila anda menyimpan.",
+    "pin": "Sematkan",
+    "add": "Tambah minat",
+    "addName": "Tambah minat {{name}}",
+    "removeName": "Alih keluar minat {{name}}",
+    "remove": "Alih keluar minat",
+    "unpinnedLegacy": "Sematan dibuang kerana bukan minat anda: {{names}}.",
+    "saving": "Sedang menyimpan…",
+    "pinName": "Sematkan {{name}}"
+  },
+  "search": {
+    "title": "Cari",
+    "guide": "Cari tajuk aktiviti, kemudian tekan Enter.",
+    "tooShort": "Taip sekurang-kurangnya {{count}} aksara, kemudian tekan Enter.",
+    "tooLong": "Gunakan {{count}} aksara atau kurang.",
+    "empty": "Tiada aktiviti yang sepadan dengan “{{term}}” bagi penapis ini.",
+    "clear": "Kosongkan carian",
+    "short": "Taip sekurang-kurangnya {{count}} aksara.",
+    "term": "Carian: {{term}}"
+  },
+  "upcoming": "Aktiviti akan datang",
+  "loading": "Memuatkan aktiviti…",
+  "legacy": {
+    "hideFilters": "Sembunyikan penapis",
+    "next24": "24 jam akan datang",
+    "distance": "Jarak dari titik rujukan",
+    "anyDistance": "Sebarang jarak",
+    "km": "{{count}} km",
+    "hint": "Masukkan koordinat mercu tanda awam.",
+    "latitude": "Latitud",
+    "longitude": "Longitud",
+    "invalid": "Masukkan latitud dan longitud yang sah untuk titik rujukan anda."
+  },
+  "region": "Aktiviti di {{region}}",
+  "category": {
+    "label": "Kategori",
+    "any": "Semua kategori"
+  },
+  "date": {
+    "label": "Tarikh",
+    "any": "Sebarang tarikh",
+    "pick": "Pada satu hari"
+  },
+  "level": {
+    "label": "Tahap",
+    "any": "Sebarang tahap"
+  },
+  "time": {
+    "label": "Waktu",
+    "any": "Bila-bila masa",
+    "morning": "Pagi",
+    "afternoon": "Petang",
+    "evening": "Malam"
+  },
+  "seats": {
+    "label": "Tempat kosong",
+    "any": "Sebarang",
+    "atLeast": "{{count}} atau lebih",
+    "pill": "{{count}} atau lebih tempat kosong"
+  },
+  "sort": {
+    "label": "Susun mengikut",
+    "soonest": "Paling awal",
+    "fee_asc": "Harga terendah",
+    "fee_desc": "Harga tertinggi",
+    "seats_desc": "Paling banyak tempat kosong"
+  },
+  "chosen": {
+    "label": "Penapis yang digunakan",
+    "remove": "Buang penapis: {{name}}",
+    "clear": "Kosongkan semua"
+  },
+  "none": {
+    "region": "Belum ada aktiviti yang dirancang di {{region}}.",
+    "advice": "Penapis yang boleh dibuang",
+    "withoutOne": "Buang “{{name}}” untuk melihat {{count}} aktiviti",
+    "withoutMany": "Buang “{{name}}” untuk melihat {{count}} aktiviti",
+    "several": "Membuang satu penapis tidak mencukupi. Kosongkan semuanya untuk bermula semula."
+  }
+}

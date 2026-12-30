@@ -1,0 +1,7 @@
+strength,contrast,group,method,reference,gain,low,high
+5,baseline_minus_beta_binomial,shared,beta_binomial,historical_rate,0.04580599407500038,0.04358897973915111,0.04811600582364781
+5,baseline_minus_beta_binomial,shared,beta_binomial,overall_rate,0.000789433947394757,-7.049425737341726e-05,0.00152433016931904
+10,baseline_minus_beta_binomial,shared,beta_binomial,historical_rate,0.04629022825844068,0.04380438154120621,0.0488803491382638
+10,baseline_minus_beta_binomial,shared,beta_binomial,overall_rate,0.001273668130835057,0.0007842227068145665,0.0017256278499390642
+20,baseline_minus_beta_binomial,shared,beta_binomial,historical_rate,0.04601364624688261,0.043356236461864456,0.048782526774671646
+20,baseline_minus_beta_binomial,shared,beta_binomial,overall_rate,0.0009970861192769881,0.0007300202413256998,0.0012524411258492106

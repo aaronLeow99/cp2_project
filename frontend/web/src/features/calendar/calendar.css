@@ -1,0 +1,68 @@
+.gatherx-calendar {
+  --fc-classic-primary: var(--primary);
+  --fc-classic-primary-foreground: var(--primary-fg);
+  --fc-classic-event: var(--primary);
+  --fc-classic-event-contrast: var(--primary-fg);
+  --fc-classic-background-event: var(--success);
+  --fc-classic-highlight: var(--glass-fill-selected);
+  --fc-classic-today: var(--glass-fill-selected);
+  --fc-classic-now: var(--text);
+  --fc-classic-background: var(--surface);
+  --fc-classic-faint: var(--surface-muted);
+  --fc-classic-muted: var(--surface-muted);
+  --fc-classic-strong: var(--glass-fill-strong);
+  --fc-classic-foreground: var(--text);
+  --fc-classic-faint-foreground: var(--text-muted);
+  --fc-classic-muted-foreground: var(--text-muted);
+  --fc-classic-border: var(--border);
+  --fc-classic-strong-border: var(--input);
+  --fc-classic-view-radius: var(--radius-md);
+  --fc-classic-popover-radius: var(--radius-md);
+  --fc-classic-popover-shadow: var(--shadow-overlay);
+  --fc-classic-event-radius: var(--radius-xs);
+  --fc-classic-event-padding: 0.25rem;
+  --fc-classic-slot-header-font-size: 0.75rem;
+}
+
+.calendar-event-icon {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline-end: 0.125rem;
+  vertical-align: -0.125rem;
+}
+
+/* In a month the text is not on the colour of the status, so the icon has it. */
+.calendar-list-event .calendar-event-icon {
+  color: var(--fc-event-color);
+}
+
+/* The icon takes the place of the library's dot. */
+.calendar-event-dot {
+  display: none;
+}
+
+.calendar-marker {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.calendar-marker-hosting {
+  color: var(--primary);
+}
+
+.calendar-marker-confirmed {
+  color: var(--success);
+}
+
+.calendar-marker-offered {
+  color: var(--warning);
+}
+
+@media (width < 768px) {
+  .gatherx-calendar {
+    --fc-classic-day-header-font-size: 0.75rem;
+    --fc-classic-day-number-font-size: 0.75rem;
+    --fc-classic-event-padding: 0.125rem;
+  }
+}

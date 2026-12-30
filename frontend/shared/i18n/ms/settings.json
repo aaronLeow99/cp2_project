@@ -1,0 +1,142 @@
+{
+  "title": "Tetapan",
+  "intro": "Beberapa tetapan lalai, semuanya boleh anda ubah.",
+  "sections": {
+    "label": "Bahagian tetapan",
+    "account": "Akaun",
+    "privacy": "Privasi dan keselamatan",
+    "appearance": "Penampilan",
+    "language": "Bahasa",
+    "notifications": "Pemberitahuan"
+  },
+  "back": "Semua tetapan",
+  "saving": "Menyimpan…",
+  "account": {
+    "intro": "Maklumat akaun anda.",
+    "info": "Maklumat akaun",
+    "displayName": "Nama paparan",
+    "username": "Nama pengguna",
+    "email": "E-mel",
+    "verified": "Disahkan",
+    "unverified": "Belum disahkan",
+    "profileHint": "Edit nama paparan, bio, avatar dan sepanduk pada profil anda.",
+    "editProfile": "Edit profil",
+    "homeArea": "Kawasan utama",
+    "homeAreaHint": "Dipaparkan pada profil anda.",
+    "change": "Tukar",
+    "choose": "Pilih kawasan utama anda",
+    "save": "Simpan kawasan utama",
+    "saved": "Kawasan utama disimpan.",
+    "none": "Belum ditetapkan",
+    "infoHint": "E-mel dan nama pengguna anda.",
+    "infoIntro": "E-mel untuk log masuk, dan nama pengguna dalam pautan profil anda.",
+    "back": "Kembali ke Akaun"
+  },
+  "username": {
+    "new": "Nama pengguna baharu",
+    "note": "3 hingga 20 huruf kecil, digit atau garis bawah. Huruf besar disimpan sebagai huruf kecil.",
+    "rule": "Anda boleh menukar nama pengguna sekali setiap 30 hari. Selama 90 hari selepas pertukaran, nama lama anda membawa ke profil baharu anda.",
+    "save": "Tukar nama pengguna",
+    "changed": "Nama pengguna anda kini @{{username}}.",
+    "wait": "Anda boleh menukarnya lagi mulai {{date}}.",
+    "tooSoon": "Anda menukar nama pengguna kurang daripada 30 hari lalu, jadi ia belum boleh ditukar lagi.",
+    "failed": "Nama pengguna gagal ditukar. Cuba lagi."
+  },
+  "password": {
+    "title": "Tukar kata laluan anda",
+    "hint": "Peranti lain akan dilog keluar.",
+    "intro": "Peranti lain dilog keluar serta-merta. Peranti ini kekal log masuk.",
+    "current": "Kata laluan semasa",
+    "save": "Tukar kata laluan",
+    "saved": "Kata laluan telah ditukar. Peranti lain telah dilog keluar, dan peranti ini kekal log masuk.",
+    "wrong": "Ini bukan kata laluan semasa anda.",
+    "tooMany": "Terlalu banyak percubaan. Tunggu 15 minit dan cuba lagi.",
+    "failed": "Kata laluan gagal ditukar. Cuba lagi."
+  },
+  "delete": {
+    "title": "Padam akaun",
+    "hint": "Memadam akaun anda untuk selama-lamanya.",
+    "intro": "Akaun anda dipadam serta-merta dan tidak boleh dipulihkan.",
+    "goes": {
+      "title": "Apa yang dipadam",
+      "profile": "Nama, nama pengguna, e-mel, kata laluan, bio, avatar dan sepanduk anda",
+      "choices": "Minat, lokasi, tetapan dan pemberitahuan anda",
+      "places": "Tempat anda dalam aktiviti yang belum bermula. Tempat itu diberikan kepada senarai menunggu.",
+      "votes": "Undi anda dalam undian yang belum tamat",
+      "lists": "Senarai peralatan peribadi dan rekod cadangan anda",
+      "hosting": "Draf anda, serta nota bayaran, tempat berkumpul dan alamat yang anda masukkan. Alamat yang masih digunakan oleh aktiviti lain dipadam selepas aktiviti itu tamat."
+    },
+    "stays": {
+      "title": "Apa yang kekal",
+      "name": "Orang lain melihat “Pengguna dipadam” dan bukan nama anda.",
+      "messages": "Mesej sembang anda, dan undi anda dalam undian yang telah tamat, sehingga sembang itu dibuang",
+      "activities": "Aktiviti yang anda anjurkan atau sertai yang telah bermula, tamat atau dibatalkan, termasuk tajuk dan penerangannya",
+      "attendance": "Rekod kehadiran"
+    },
+    "after": "Nama pengguna anda tidak akan diberikan kepada sesiapa. Anda boleh mendaftar semula dengan e-mel yang sama, tetapi itu akaun yang baharu.",
+    "confirm": {
+      "title": "Padam akaun anda untuk selama-lamanya?",
+      "body": "Semua peranti anda dilog keluar, dan akaun ini tidak boleh dipulihkan.",
+      "keep": "Kekalkan akaun saya",
+      "delete": "Padam selama-lamanya"
+    },
+    "hosting": {
+      "title": "Aktiviti yang anda anjurkan masih belum tamat.",
+      "body": "Buka setiap satu untuk membatalkannya, atau tunggu sehingga ia tamat. Kemudian kembali ke sini untuk memadam akaun anda."
+    },
+    "failed": "Akaun anda gagal dipadam. Cuba lagi."
+  },
+  "privacy": {
+    "intro": "Pilih siapa yang boleh melihat profil anda.",
+    "visibility": "Keterlihatan profil",
+    "everyone": "Semua orang",
+    "everyoneHint": "Sesiapa sahaja boleh melihat profil anda, termasuk pelawat yang belum log masuk.",
+    "members": "Ahli aktiviti bersama",
+    "membersHint": "Anda dan orang yang pernah menjadi penganjur atau memegang tempat yang disahkan dalam aktiviti yang sama, sama ada sudah lepas atau akan datang, boleh melihat profil anda.",
+    "private": "Anda sahaja",
+    "privateHint": "Hanya anda boleh melihat profil anda.",
+    "saved": "Keterlihatan profil disimpan."
+  },
+  "images": {
+    "title": "Imej profil",
+    "avatar": "Avatar",
+    "banner": "Sepanduk",
+    "chooseAvatar": "Pilih avatar",
+    "chooseBanner": "Pilih sepanduk",
+    "uploadAvatar": "Muat naik avatar",
+    "uploadBanner": "Muat naik sepanduk",
+    "removeAvatar": "Buang avatar",
+    "removeBanner": "Buang sepanduk",
+    "hint": "JPEG, PNG atau WebP. Sehingga {{limit}} MB.",
+    "tooLarge": "Imej melebihi had saiz fail atau piksel.",
+    "unsupported": "Pilih imej JPEG, PNG atau WebP yang boleh dibaca.",
+    "loadFailed": "Imej profil anda tidak dapat dimuatkan.",
+    "saveFailed": "Imej gagal dimuat naik. Cuba lagi.",
+    "removeFailed": "Imej gagal dibuang. Cuba lagi.",
+    "saved": "Imej disimpan.",
+    "removed": "Imej dibuang."
+  },
+  "appearance": {
+    "intro": "Permukaan tenang, kandungan jelas.",
+    "theme": "Tema",
+    "light": "Terang",
+    "dark": "Gelap",
+    "system": "Sistem",
+    "systemHint": "Ikut peranti anda"
+  },
+  "language": {
+    "intro": "Menu dan butang mengikut pilihan anda. Tajuk aktiviti dan mesej kekal seperti ditulis.",
+    "names": {
+      "en": "Inggeris",
+      "zh": "Cina",
+      "ms": "Melayu"
+    },
+    "timeNote": "Masa aktiviti sentiasa dipaparkan dalam waktu Malaysia. Menukar bahasa tidak mengubah masa mula."
+  },
+  "notifications": {
+    "intro": "Pilih e-mel yang anda mahu terima.",
+    "emailLabel": "E-mel pilihan",
+    "emailHint": "E-mel peringatan pilihan anda.",
+    "always": "E-mel peringatan sehari sebelum aktiviti yang anda sertai bermula sentiasa dihantar. Tawaran tempat, pembatalan, penyingkiran oleh penganjur, perubahan masa atau tempat dan peringatan 2 jam sebelum ia bermula dipaparkan dalam aplikasi, dan turut dihantar ke telefon anda jika pemberitahuannya dihidupkan."
+  }
+}

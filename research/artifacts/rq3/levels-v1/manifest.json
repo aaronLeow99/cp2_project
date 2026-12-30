@@ -1,0 +1,147 @@
+{
+  "version": "levels-v1",
+  "code_commit": "11f9675c6299dd495969dd6fa3d3034092022ba5",
+  "config": {
+    "sizes": [
+      [
+        4,
+        2
+      ],
+      [
+        6,
+        2
+      ],
+      [
+        8,
+        2
+      ],
+      [
+        10,
+        2
+      ],
+      [
+        12,
+        3
+      ],
+      [
+        14,
+        3
+      ],
+      [
+        16,
+        4
+      ],
+      [
+        20,
+        4
+      ],
+      [
+        24,
+        4
+      ],
+      [
+        30,
+        5
+      ]
+    ],
+    "mixes": {
+      "even": [
+        0.3333333333333333,
+        0.3333333333333333,
+        0.3333333333333333
+      ],
+      "mostly_beginner": [
+        0.6,
+        0.3,
+        0.1
+      ],
+      "two_poles": [
+        0.45,
+        0.1,
+        0.45
+      ]
+    },
+    "densities_pct": [
+      0,
+      25,
+      60
+    ],
+    "case_seeds": [
+      2001,
+      2002,
+      2003,
+      2004
+    ],
+    "algorithm_seeds": [
+      11,
+      23,
+      42,
+      71,
+      101
+    ],
+    "candidate_budget": 15680,
+    "ga_candidate_cap": 16000,
+    "ga_generation_limit": 200,
+    "cp_sat": {
+      "max_players": 16,
+      "seed": 42,
+      "timeout_seconds": 10.0
+    }
+  },
+  "config_sha256": "a20afe9def5acbaa5fc765983b099aa41413d1f9e73799ff8d98051ea467200f",
+  "lock_file": "research/uv.lock",
+  "lock_file_lf_sha256": "9340ab1d4aff8ab81b2944604d4a2a774b5e655e894564d628066161d0c065ae",
+  "environment": {
+    "python": "3.14.6",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "workers": 6,
+    "packages": {
+      "ortools": "9.15.6755"
+    }
+  },
+  "wall_seconds": 205.17835279996507,
+  "run_count": 7812,
+  "runs_sha256": "3298ac184f53cbdf73c9c5044330cd35684fad64f25b11aea88e1119208a9d7a",
+  "summary": {
+    "cases": 360,
+    "cases_with_certified_optimum": 252,
+    "methods": {
+      "snake": {
+        "median_f": 0.1625,
+        "better_than_snake": 0,
+        "same_as_snake": 360,
+        "worse_than_snake": 0,
+        "optimum_reached": 106
+      },
+      "random": {
+        "median_f": 0.3,
+        "better_than_snake": 26,
+        "same_as_snake": 67,
+        "worse_than_snake": 267,
+        "optimum_reached": 45
+      },
+      "random_budget": {
+        "median_f": 0.1,
+        "better_than_snake": 228,
+        "same_as_snake": 132,
+        "worse_than_snake": 0,
+        "optimum_reached": 218
+      },
+      "ga_snake": {
+        "median_f": 0.0875,
+        "better_than_snake": 228,
+        "same_as_snake": 132,
+        "worse_than_snake": 0,
+        "optimum_reached": 239
+      },
+      "local_search": {
+        "median_f": 0.0875,
+        "better_than_snake": 228,
+        "same_as_snake": 132,
+        "worse_than_snake": 0,
+        "optimum_reached": 252
+      }
+    }
+  }
+}
